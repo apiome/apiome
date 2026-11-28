@@ -76,7 +76,7 @@ that pact, version or pacticipant does not exist.
 
 {/* pact-broker-compat:begin — generated, do not edit by hand. Regenerate with: cd apiome-rest && uv run python scripts/generate_pact_broker_compat_doc.py */}
 
-Checked against Pact Broker **2.124.0**: 108 endpoints — **44** supported, **6** partial, **0** planned, **58** not planned.
+Checked against Pact Broker **2.124.0**: 109 endpoints — **45** supported, **6** partial, **0** planned, **58** not planned.
 
 ### Index
 
@@ -252,6 +252,7 @@ Checked against Pact Broker **2.124.0**: 108 endpoints — **44** supported, **6
 | --- | --- | --- | --- | --- |
 | `/pacts/check` — Check a pact against provider versions before publishing | `POST` | — | ✅ Supported | Used by `apiome pact check`, the Publish page. Not a Pact Broker endpoint. Compares an unpublished pact with the provider contracts of the versions `against` names (`main`, `deployed:<env>`, `version:<n>`, `draft:<revision>`) and stores nothing (PFX-8.4, #7301). |
 | `/pacts/generate` — Generate a pact from a mock capture session | `POST` | — | ✅ Supported | Used by `apiome pact record`, the Pact from a mock page. Not a Pact Broker endpoint. Turns the calls a consumer made to the hosted mock with `X-Mock-Capture` into a Pact v4 document and a report (left-out calls, overrides, the check against the mocked spec, the change since the previous pact); stores nothing (PFX-9.2, #7320). Also takes `traffic` (the capture history: window, caller) or `scenarios` (operations × mock scenarios) instead of a session (PFX-9.5, #7323). |
+| `/pacts/record` — Publish, hold or skip a pact recorded in CI | `POST` | — | ✅ Supported | Used by `apiome pact record --publish`, the `record` command of the GitHub Action. Not a Pact Broker endpoint. Applies the mock's standing recording policy to a pact generated from a capture session: publish only when the tests passed (or always), and publish a pact that got looser while telling the owners, or hold it for review (PFX-9.6, #7324). |
 | `/pacts/generate/traffic` — Count the past traffic a pact can be generated from | `GET` | — | ✅ Supported | Used by The Pact from a mock page. Not a Pact Broker endpoint. How many captured calls one mock version holds for a consumer in a window and from a caller, and the callers in the window; stores nothing (PFX-9.5, #7323). |
 | `/pacts/generate/scenarios` — List the operation × scenario pairs a pact can be built from | `GET` | — | ✅ Supported | Used by The Pact from a mock page. Not a Pact Broker endpoint. Operations × the version's mock scenarios: what the mock answers to each pair, or why it cannot serve it; stores nothing (PFX-9.5, #7323). |
 | `/contracts/provider/{provider}/version/{providerVersion}/check` — Check a provider contract before publishing it | `POST` | — | ✅ Supported | Used by The Publish a provider contract page. Not a Pact Broker endpoint. Takes the publish body (or `contentUrl`) and reports what the publish would record against each consumer's pact, the operations no pact uses, and a conflicting earlier contract; stores nothing (PFX-8.6, #7303). |

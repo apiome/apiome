@@ -105,7 +105,7 @@ GitLab CI, Bitbucket Pipelines, Jenkins and Azure Pipelines
 | `mock` | `record` | — | The mocked API, `<project>/<version>` (required) |
 | `run` | `record` | — | The test command, run with `bash -c`, such as `npm test` (required) |
 | `matching` | `record` | `type` | `exact` (the recorded values), `type` (any value of the same type) or `spec` (type plus the spec's formats) |
-| `publish` | `record` | `true` | Publish the pact when the tests pass; `false` only writes it |
+| `publish` | `record` | `true` | Hand the pact to the mock's recording policy (by default it publishes when the tests pass, and publishes a looser pact with its owners told or holds it for review); `false` only writes it |
 | `provider` | `record` | the pacticipant bound to the mocked project | The provider's name |
 | `version` | all | the PR's head commit, or the commit the workflow runs on | The application version |
 | `branch` | `publish`, `record` | the PR's head branch, or the branch the workflow runs on | The branch the version came from |

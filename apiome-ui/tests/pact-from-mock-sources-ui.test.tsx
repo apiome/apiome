@@ -1,7 +1,8 @@
 /**
  * **Generate a pact from a mock — more sources** — PFX-9.5 (#7323), `/ade/dashboard/pacts/from-mock`.
  *
- * * the source choice: **Record a session**, **Use past traffic**, **Build from scenarios**;
+ * * the source choice: **Record a session**, **Use past traffic**, **Build from scenarios** (and
+ *   PFX-9.6's **Keep it current from CI**, tested in `pact-recording-ui.test.tsx`);
  * * past traffic: the window and the caller are read from the capture history and sent to the
  *   generation; the environment label is shown disabled and says why; an empty range and a refused
  *   read say so; the mock need not be on;
@@ -135,10 +136,11 @@ function choose(source: 'record' | 'traffic' | 'scenarios') {
 }
 
 describe('the source choice', () => {
-  it('offers the three sources and starts on recording', async () => {
+  it('offers the four sources and starts on recording', async () => {
     await open();
     const radios = within(screen.getByTestId('pfm-sources')).getAllByRole('radio');
-    expect(radios).toHaveLength(3);
+    expect(radios).toHaveLength(4);
+    expect(screen.getByRole('radio', { name: /Keep it current from CI/ })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: /Record a session/ })).toBeChecked();
     expect(screen.getByRole('radio', { name: /Use past traffic/ })).not.toBeChecked();
     expect(screen.getByRole('radio', { name: /Build from scenarios/ })).not.toBeChecked();

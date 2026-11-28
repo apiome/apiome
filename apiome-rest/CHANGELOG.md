@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.893.0] - 2026-11-30
+
+### Added
+- **Standing CI recording and the "pact got looser" policy (PFX-9.6, #7324).** OpenAPI 1.717.0.
+  - `POST /v1/tenants/{t}/pact-broker/pacts/record` — what `apiome pact record --publish` calls after a test run:
+    `session` (the capture session the pact came from; it names the mocked version, consumer and consumer version),
+    `pact`, `tests_passed`, optional `test_exit_code`, `branch`, `tags`, `build_url`. The policy of that version
+    and consumer decides the `outcome`: `skipped` (the tests failed and it publishes only when they pass),
+    `held` (the pact no longer expects an interaction or response field the consumer's latest pact did, and the
+    policy holds looser pacts) or `published` (through the same path as `POST …/contracts/publish`; a looser pact
+    under `publish-notify` also tells the provider's and the consumer's owner teams through PFX-6.4 routing,
+    reported in `notified`). `reason` says why in one sentence; `change` is `first`, `unchanged`, `changed` or
+    `looser`, with the diff in `changes`. `pacts:create`; a `pact:publish` API key may call it; audited
+    `pacts.recording.run`; catalogued as an Apiome addition.
+  - `GET` / `PUT /v1/tenants/{t}/pact-recording/settings` (`project`, `version`, `consumer`) — `publish_when`
+    (`tests-pass` default / `always`) and `if_looser` (`publish-notify` default / `hold`), `saved`, and the
+    `last_run`. `pacts:view` / `pacts:edit`; saving is audited `pacts.recording.settings`.
+  - `GET /v1/tenants/{t}/pact-recording/held` (`status` `held` default / `published` / `discarded` / `all`,
+    `limit`; `held_count` counts those waiting), `GET …/held/{id}` (with the document), `POST …/held/{id}/approve`
+    (publishes exactly the held document for its consumer version, branch, tags and build; a refused publish leaves
+    it held; `pacts:create`, audited `pacts.held.approve`) and `POST …/held/{id}/discard` (`note`; kept, marked
+    discarded; `pacts:edit`, audited `pacts.held.discard`). `404 pact-held-not-found`,
+    `409 pact-held-already-decided`.
+  - apiome-db V463: `pact_recording_setting`, `pact_held_pact` (the document stored as text; kept when the mocked
+    version is deleted).
+
 ## [1.892.0] - 2026-11-30
 
 ### Added

@@ -23,6 +23,10 @@ There are three ways to do it:
   `record` command wraps the consumer's tests and publishes the pact when they pass.
 - [With the REST request](#generate-the-pact-with-the-rest-request) — from your own script.
 
+Once a pipeline records on every build, [keep it current from CI](#keep-it-current-from-ci): set,
+per mock and consumer, when a build's pact is published and what happens when it asks for less
+than the last one.
+
 No new run is needed when the consumer already called the mock, and no traffic at all is needed to
 start: see [Other sources](#other-sources-past-traffic-and-scenarios).
 
@@ -257,8 +261,10 @@ command and does the whole round trip:
    default).
 4. **Generate.** It generates the pact as the page does (`--matching exact|type|spec`) and writes it
    to `pacts/<consumer>-<provider>.json` (`--pact-dir` changes the folder).
-5. **Publish.** With `--publish`, and only when the tests passed, it publishes the pact with the
-   branch, tags and build URL, like `apiome pact publish`.
+5. **Publish.** With `--publish`, it hands the pact, the tests' result, the branch, tags and build
+   URL to the mock's [recording policy](#keep-it-current-from-ci). By default the policy publishes
+   the pact only when the tests passed; a pact that got looser is published and the owners are
+   told, or held for review. The report prints what the policy did and why.
 
 ```bash
 apiome pact record \
@@ -294,16 +300,99 @@ refused by the mock) and fields left out of an interaction.
 
 | Exit code | When |
 | --- | --- |
-| The tests' own | The tests failed. The pact is still written, so you can look at it, but it is not published. |
+| The tests' own | The tests failed. The pact is still written, so you can look at it. With `--publish` the policy decides: by default it is not published (*Publish when* **Always** publishes it anyway). |
 | `1` | The tests passed but something else did not happen: no call was recorded, nothing could become an interaction, or the generation or the publish was refused. The reason is printed. |
 | `127` | The command could not be started. |
-| `0` | The tests passed and every step you asked for worked. |
+| `0` | The tests passed and every step you asked for worked. A pact the policy held for review counts as worked: the report says where to review it. |
 
 ### The permissions the key needs
 
 Reading the captures and generating need **Pacts** → **View** and **Versions** → **View**. Starting
 clean needs **Pacts** → **Delete** (or pass `--append`). `--capture-url` needs **Pacts** → **Create**
-and **Edit**, and `--publish` needs the usual publish permission.
+and **Edit**, and `--publish` needs the usual publish permission (**Pacts** → **Create**; an API key
+with the `pact:publish` scope may call it).
+
+## Keep it current from CI
+
+A pact recorded once goes stale, and a pact that silently drops an expectation removes protection
+without anyone noticing. **Keep it current from CI** runs the recording on every build and lets you
+decide what happens to each build's pact.
+
+<Screenshot id="pact-from-mock-ci" alt="Generate a pact from a mock with Keep it current from CI chosen for Billing API 2.7.0 and Orders UI: the pipeline step apiome pact record --mock billing-api/2.7.0 --consumer Orders UI --publish -- npm test, the Publish when select on The tests pass and the If the pact got looser select on Publish and tell me, the line Last run: main · 3.4.0+a1c9e02 · 6 interactions · unchanged, and under Held for review one pact from Orders UI 3.4.1+b2d0f13 that no longer expects one field, with its Review button." />
+
+1. Go to **Contracts** → **Generate a pact from a mock**, choose the mock (project and version) and
+   the consumer, and under **Where the interactions come from** choose **Keep it current from CI**.
+2. Copy the pipeline step into the consumer's CI:
+
+   ```yaml
+   - run: apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --publish -- npm test
+   ```
+
+   Set `PACT_BROKER_BASE_URL` and `PACT_BROKER_TOKEN` in the pipeline. The GitHub Action's `record`
+   command does the same (its `publish` input is on by default).
+3. Choose the policy. Each choice is saved as soon as you change it and applies from the next run:
+
+   | Setting | Choice | What a build's pact does |
+   | --- | --- | --- |
+   | **Publish when** | **The tests pass** (default) | Published only when the wrapped tests passed. A failed run publishes nothing and says so. |
+   | | **Always** | Published whatever the tests did. |
+   | **If the pact got looser** | **Publish and tell me** (default) | Published, and the provider's and the consumer's owner teams are told. |
+   | | **Hold for review** | Not published. It waits under **Held for review** until someone decides. |
+
+The line under the selects shows the last run: its branch, consumer version, how many interactions
+the pact had, and whether it was the first pact, unchanged, changed or looser — or that it was held,
+or not published because the tests failed. Until someone saves a policy, the defaults apply.
+
+### When a pact counts as looser
+
+Each run's pact is compared with the consumer's latest published pact for the same provider, the way
+**Review pact** compares them. The pact got **looser** when it no longer expects an interaction the
+last pact did, or no longer expects a response field of an interaction both have. A provider verified
+against the old pact stays verified for what is unchanged, but nothing protects what was dropped.
+
+Owner teams are found the way every Pact finding is: the pacticipant's own owner, else the owner of
+its consumer-registry entry or project, else it is reported as unowned (see
+[Give a pacticipant an owner](./pacticipants.mdx#give-a-pacticipant-an-owner)). A team that owns both sides is told once. The
+notification links to the published pact.
+
+### Review a held pact
+
+A held pact is never lost: it stays under **Held for review** until someone decides, and the
+**Contracts** landing's status strip says how many wait.
+
+1. Select **Review** next to the pact.
+2. Read **Changes since the last pact**: what it no longer expects comes first. **Pact JSON** shows
+   the document.
+3. Decide:
+   - **Publish pact** publishes exactly that document, for the consumer version, branch and tags it
+     was recorded with.
+   - **Discard** does not publish it. Optionally say why first, under **Why discard it**. The pact is
+     kept, marked discarded.
+   - **Keep it held** closes the dialog and changes nothing.
+
+If the publish is refused — for example because that consumer version already has a different pact
+for the provider — the reason is shown and the pact stays held.
+
+### The same over REST
+
+```bash
+# Read, then save, the policy of one mock and consumer
+curl -H "X-API-Key: $APIOME_API_KEY" \
+  "$APIOME_URL/v1/tenants/acme/pact-recording/settings?project=billing-api&version=2.7.0&consumer=Orders%20UI"
+curl -X PUT -H "X-API-Key: $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"project":"billing-api","version":"2.7.0","consumer":"Orders UI","publish_when":"tests-pass","if_looser":"hold"}' \
+  "$APIOME_URL/v1/tenants/acme/pact-recording/settings"
+
+# The pacts waiting for review, then publish or discard one
+curl -H "X-API-Key: $APIOME_API_KEY" "$APIOME_URL/v1/tenants/acme/pact-recording/held"
+curl -X POST -H "X-API-Key: $APIOME_API_KEY" "$APIOME_URL/v1/tenants/acme/pact-recording/held/$HELD_ID/approve"
+curl -X POST -H "X-API-Key: $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"note":"The field moved to v2"}' "$APIOME_URL/v1/tenants/acme/pact-recording/held/$HELD_ID/discard"
+```
+
+`apiome pact record --publish` calls `POST …/pact-broker/pacts/record` with the capture session, the
+pact and the tests' result. Its answer's `outcome` is `published`, `held` or `skipped`, with the
+reason in `reason`. Every field is in the [Pact Broker API reference](../../reference/rest/pact-broker.md).
 
 ## Generate the pact with the REST request
 
@@ -485,6 +574,11 @@ method, spec path, status and provider state, so a hand-written previous pact co
 Generating a pact needs **Pacts** → **View** and **Versions** → **View**, because the mocked spec
 revision is read. It writes nothing. Publishing the result needs the usual publish permission. A
 workspace may generate as many pacts per minute as it may run pre-publish checks.
+
+For **Keep it current from CI**: reading the policy and the held pacts needs **Pacts** → **View**;
+changing the policy and discarding a held pact need **Pacts** → **Edit**; a CI run with `--publish`
+and **Publish pact** on a held pact need **Pacts** → **Create**. Saving the policy, each run, each
+approval and each discard is in the audit log.
 
 ## Related
 

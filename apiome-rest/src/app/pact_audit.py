@@ -96,6 +96,9 @@ AUDIT_ACTIONS = (
     "pacts.contract.auto_publish",
     # PFX-8.15 (#7312): an MCP agent action the workspace's Agents switches refused.
     "pacts.agent.refused",
+    # PFX-9.6 (#7324): a pact recorded in CI run through its mock's policy; a held pact approved.
+    "pacts.recording.run",
+    "pacts.held.approve",
 )
 
 #: Every endpoint :func:`audited_write` wraps, by qualified name, with the action it writes. The

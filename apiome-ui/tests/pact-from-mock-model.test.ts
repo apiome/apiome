@@ -642,7 +642,7 @@ describe('the status line', () => {
 });
 
 describe('the address', () => {
-  it('reads the four parameters and reports the rest', () => {
+  it('reads the five parameters and reports the rest', () => {
     expect(
       readFromMockPrefill({
         project: 'billing-api',
@@ -655,6 +655,7 @@ describe('the address', () => {
       version: '2.7.0',
       consumer: 'Orders UI',
       consumerVersion: '3.4.0',
+      source: '',
       problems: [],
     });
     const odd = readFromMockPrefill({

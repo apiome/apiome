@@ -48,6 +48,7 @@ import { PROVIDER_CONTRACT_ROUTE } from '@lib/pact-provider-contract';
 import { VERIFY_RUN_ROUTE } from '@lib/pact-verify-run';
 import { EXPORT_ROUTE } from '@lib/pact-export';
 import type { HealthOverview } from '@lib/pact-health';
+import { heldStatus, type HeldList } from '@lib/pact-recording';
 import {
   CONTRACTS_CRUMBS,
   FILTER_LABEL,
@@ -63,6 +64,7 @@ import {
 } from '@lib/pact-overview';
 import { describeFailure } from '../pactPacticipants/describeFailure';
 import { fetchHealth } from '../pactHealth/healthApi';
+import { fetchHeldPacts } from '../pactFromMock/recordingApi';
 import { HealthKpis } from '../pactHealth/HealthPanels';
 import { NetworkGraphSvg } from '../pactNetwork/NetworkGraphSvg';
 import { networkLayout } from '../pactNetwork/networkLayoutModel';
@@ -98,6 +100,8 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
     error: null,
   });
   const [command, setCommand] = React.useState<CommandRequest | null>(null);
+  /** Pacts recorded in CI and held for review (PFX-9.6); the first rows name a pair. */
+  const [held, setHeld] = React.useState<HeldList | null>(null);
   const [search, setSearch] = React.useState(query.q);
   const [checklistOpen, setChecklistOpen] = React.useState<boolean | null>(null);
 
@@ -124,6 +128,11 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
     fetchHealth()
       .then((data) => setHealth({ data, error: null }))
       .catch((caught) => setHealth({ data: null, error: describeFailure(caught, 'Could not load the contract health') }));
+  }, []);
+
+  React.useEffect(() => {
+    // Only a status of the strip: an unreadable list shows no status rather than a banner.
+    void fetchHeldPacts(3).then((answer) => setHeld('error' in answer ? null : answer));
   }, []);
 
   const go = (next: Partial<Omit<OverviewQuery, 'problems'>>) =>
@@ -158,6 +167,21 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
       </Button>
     ) : undefined,
   }));
+  const waiting = heldStatus(held);
+  if (waiting) {
+    stripItems.push({
+      id: 'held',
+      tone: 'warn',
+      label: waiting.label,
+      title: waiting.title,
+      body: waiting.body,
+      actions: (
+        <Button size="sm" variant="outline" asChild data-testid="ctx-held-review">
+          <Link href={waiting.href}>Review held pacts</Link>
+        </Button>
+      ),
+    });
+  }
 
   return (
     <Page>

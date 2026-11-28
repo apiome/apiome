@@ -1,6 +1,6 @@
 ---
 title: "Pact broker"
-description: "REST endpoints tagged pact-broker: 129 operations."
+description: "REST endpoints tagged pact-broker: 136 operations."
 sidebar_position: 70
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.716.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.717.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `pact-broker` · 129 operations
+Tag: `pact-broker` · 136 operations
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker` {#pact-broker-index-v1-tenants-tenant-slug-pact-broker-get}
 
@@ -1875,6 +1875,46 @@ Operation id: `read_latest_tagged_provider_pacts_v1_tenants__tenant_slug__pact_b
 | 200 | Successful response for the latest pact of every consumer of a provider, for a tag. | `application/hal+json` any |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `POST /v1/tenants/{tenant_slug}/pact-broker/pacts/record` {#record-pact-v1-tenants-tenant-slug-pact-broker-pacts-record-post}
+
+**Publish, hold or skip a pact recorded in CI**
+
+Apply the mock's standing recording policy to one pact `apiome pact record --publish` generated from a capture session. The session names the mocked version, the consumer and the consumer version; the policy of that version and consumer (`GET …/pact-recording/settings`) decides:
+
+1. **Publish when.** Under `tests-pass` (the default) a run whose tests failed publishes nothing (`outcome: skipped`); under `always` it publishes anyway.
+2. **If the pact got looser.** The pact is compared with the consumer's latest published pact for the provider (the generator's diff: interactions and response fields no longer expected). When it got looser, `publish-notify` (the default) publishes it and tells the provider's and the consumer's owner teams (`notified`); `hold` stores the document for review instead (`outcome: held`, `held`), where approving publishes exactly that document.
+3. Anything else is published through the same path as `POST …/contracts/publish` (webhooks, commit statuses, comparisons), and `publish` is that route's answer.
+
+`reason` says why in one sentence, whatever the outcome. The run is kept as the setting's `last_run`.
+
+Requires `pacts:create`. Not a Pact Broker endpoint.
+
+Operation id: `record_pact_v1_tenants__tenant_slug__pact_broker_pacts_record_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for publish, hold or skip a pact recorded in ci.
+
+- `application/json` — [`PactRecordBody`](#schema-pactrecordbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for publish, hold or skip a pact recorded in ci. | `application/json` object |
+| 404 | `capture-session-not-found`: unknown, expired or another workspace's session. | — |
+| 409 | The consumer version already has a different pact for the provider. | — |
+| 422 | `pact-invalid` (with a pointer), `pact-record-provider-missing`, or an invalid body (an unknown field). | — |
+| 429 | Over the workspace's publish budget; see `Retry-After`. | — |
+
 ## `GET /v1/tenants/{tenant_slug}/pact-broker/released-versions/{uuid}` {#read-released-version-v1-tenants-tenant-slug-pact-broker-released-versions-uuid-get}
 
 **Read a release**
@@ -3059,6 +3099,183 @@ Operation id: `scaffold_provider_tests_v1_tenants__tenant_slug__pact_provider_te
 | 403 | The credential lacks `pacts:view`. | — |
 | 404 | `pacticipant-not-found`: no such provider in this workspace. | — |
 | 422 | `provider-scaffold-language-unsupported`, or `pact-verify-too-many-pacts` when the selectors choose more pacts than a run takes. | — |
+
+## `GET /v1/tenants/{tenant_slug}/pact-recording/held` {#list-held-pacts-v1-tenants-tenant-slug-pact-recording-held-get}
+
+**List pacts held for review**
+
+Pacts recorded in CI that got looser under a `hold` policy, newest first. `status` filters (`held` by default; `all` for every status); `held_count` always counts those still waiting.
+
+Requires `pacts:view`.
+
+Operation id: `list_held_pacts_v1_tenants__tenant_slug__pact_recording_held_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `status` | query | enum `"held"`, `"published"`, `"discarded"`, `"all"` | no | Query parameter: status. |
+| `limit` | query | integer | no | Maximum number of rows to return. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list pacts held for review. | `application/json` [`PactHeldList`](#schema-pactheldlist) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}` {#read-held-pact-v1-tenants-tenant-slug-pact-recording-held-held-id-get}
+
+**Read a held pact**
+
+One held pact with the document approving it publishes.
+
+Requires `pacts:view`.
+
+Operation id: `read_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `held_id` | path | string | yes | Path parameter identifying the held id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a held pact. | `application/json` [`PactHeldDetail`](#schema-pacthelddetail) |
+| 404 | `pact-held-not-found`. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}/approve` {#approve-held-pact-v1-tenants-tenant-slug-pact-recording-held-held-id-approve-post}
+
+**Publish a held pact**
+
+Publish exactly the held document for the consumer version it was recorded for (its branch, tags and build), through the same path as `POST …/contracts/publish`. The pact is then `published`; if the publish is refused it stays held. Audited as `pacts.held.approve`.
+
+Requires `pacts:create`.
+
+Operation id: `approve_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__approve_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `held_id` | path | string | yes | Path parameter identifying the held id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for publish a held pact. | `application/json` [`PactHeldApproval`](#schema-pactheldapproval) |
+| 404 | `pact-held-not-found`. | — |
+| 409 | `pact-held-already-decided`, or the consumer version already has a different pact for the provider. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}/discard` {#discard-held-pact-v1-tenants-tenant-slug-pact-recording-held-held-id-discard-post}
+
+**Discard a held pact**
+
+Decide not to publish a held pact. It is kept, marked `discarded`, with the note. Audited as `pacts.held.discard`.
+
+Requires `pacts:edit`.
+
+Operation id: `discard_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__discard_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `held_id` | path | string | yes | Path parameter identifying the held id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for discard a held pact.
+
+- `application/json` — [`PactHeldDiscardBody`](#schema-pacthelddiscardbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for discard a held pact. | `application/json` [`PactHeld`](#schema-pactheld) |
+| 404 | `pact-held-not-found`. | — |
+| 409 | `pact-held-already-decided`. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/pact-recording/settings` {#read-recording-setting-v1-tenants-tenant-slug-pact-recording-settings-get}
+
+**Read the standing recording policy of a mock and consumer**
+
+What a pact recorded in CI for this mocked version and consumer does next — *Publish when* (`tests-pass` / `always`) and *If the pact got looser* (`publish-notify` / `hold`) — and the last run. With nothing saved, the defaults (`tests-pass`, `publish-notify`) and `saved: false`.
+
+Requires `pacts:view`.
+
+Operation id: `read_recording_setting_v1_tenants__tenant_slug__pact_recording_settings_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project` | query | string | yes | Required. Query parameter: project. |
+| `version` | query | string | yes | Endpoint or API version metadata. |
+| `consumer` | query | string | yes | Required. Query parameter: consumer. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read the standing recording policy of a mock and consumer. | `application/json` [`PactRecordingSetting`](#schema-pactrecordingsetting) |
+| 404 | `capture-version-not-found`: the version is not the workspace's. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/pact-recording/settings` {#save-recording-setting-v1-tenants-tenant-slug-pact-recording-settings-put}
+
+**Save the standing recording policy of a mock and consumer**
+
+Set *Publish when* and *If the pact got looser* for one mocked version and consumer. It applies to the next run; pacts already held stay held. Audited as `pacts.recording.settings`.
+
+Requires `pacts:edit`.
+
+Operation id: `save_recording_setting_v1_tenants__tenant_slug__pact_recording_settings_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for save the standing recording policy of a mock and consumer.
+
+- `application/json` — [`PactRecordingSettingSave`](#schema-pactrecordingsettingsave)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for save the standing recording policy of a mock and consumer. | `application/json` [`PactRecordingSetting`](#schema-pactrecordingsetting) |
+| 404 | `capture-version-not-found`: the version is not the workspace's. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-republish-requests` {#read-requests-v1-tenants-tenant-slug-pact-republish-requests-get}
 
@@ -4267,6 +4484,85 @@ The workspace's contract health over a window.
 | `truncated` | boolean | no | True when more than 500 pairs match (the rest are left out and counted). |
 | `omitted_pairs` | integer | no | How many matching pairs were left out by the cap. |
 
+### `PactHeld` {#schema-pactheld}
+
+A pact held for review.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `project` | string | yes | Project. |
+| `version` | string | yes | Version. |
+| `consumer` | string | yes | Consumer. |
+| `provider` | string | yes | Provider. |
+| `consumer_version` | string | yes | Consumer Version. |
+| `branch` | string or null | no | Branch. |
+| `tags` | array of string | no | Associated tag labels. |
+| `build_url` | string or null | no | Build URL. |
+| `sha` | string | yes | The pact version it becomes when published. |
+| `interaction_count` | integer | yes | Number of interaction. |
+| `changes` | object | yes | What changed since the previous pact: `added`, `removed`, `changed`, `unchanged`, `looser`. |
+| `previous_consumer_version` | string or null | no | Previous Consumer Version. |
+| `status` | enum `"held"`, `"published"`, `"discarded"` | yes | Status. |
+| `held_by_label` | string or null | no | Held By Label. |
+| `held_at` | string (date-time) | yes | Held At timestamp (ISO 8601). |
+| `decided_by_label` | string or null | no | Decided By Label. |
+| `decided_at` | string (date-time) or null | no | Decided At timestamp (ISO 8601). |
+| `decision_note` | string or null | no | Decision Note. |
+
+### `PactHeldApproval` {#schema-pactheldapproval}
+
+A held pact, published.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `held` | [`PactHeld`](#schema-pactheld) | yes | Held. |
+| `publish` | object | yes | The publish result, as `POST …/contracts/publish` answers it. |
+
+### `PactHeldDetail` {#schema-pacthelddetail}
+
+A held pact with its document.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `project` | string | yes | Project. |
+| `version` | string | yes | Version. |
+| `consumer` | string | yes | Consumer. |
+| `provider` | string | yes | Provider. |
+| `consumer_version` | string | yes | Consumer Version. |
+| `branch` | string or null | no | Branch. |
+| `tags` | array of string | no | Associated tag labels. |
+| `build_url` | string or null | no | Build URL. |
+| `sha` | string | yes | The pact version it becomes when published. |
+| `interaction_count` | integer | yes | Number of interaction. |
+| `changes` | object | yes | What changed since the previous pact: `added`, `removed`, `changed`, `unchanged`, `looser`. |
+| `previous_consumer_version` | string or null | no | Previous Consumer Version. |
+| `status` | enum `"held"`, `"published"`, `"discarded"` | yes | Status. |
+| `held_by_label` | string or null | no | Held By Label. |
+| `held_at` | string (date-time) | yes | Held At timestamp (ISO 8601). |
+| `decided_by_label` | string or null | no | Decided By Label. |
+| `decided_at` | string (date-time) or null | no | Decided At timestamp (ISO 8601). |
+| `decision_note` | string or null | no | Decision Note. |
+| `pact` | object | yes | The document approving publishes, exactly. |
+
+### `PactHeldDiscardBody` {#schema-pacthelddiscardbody}
+
+Why the held pact is not published.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string or null | no | Note. |
+
+### `PactHeldList` {#schema-pactheldlist}
+
+Held pacts, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `held` | array of [`PactHeld`](#schema-pactheld) | yes | Held. |
+| `held_count` | integer | yes | How many of the workspace's pacts wait for review (any filter aside). |
+
 ### `PactIntegrationsPage` {#schema-pactintegrationspage}
 
 What ``GET /v1/tenants/{tenant}/pact-integrations`` answers.
@@ -4409,6 +4705,50 @@ What to export: a stored pact (by pair and selection) or an inline Pact document
 | `allConsumers` | boolean | no | Export the latest pact of every consumer of `provider` (with `tag` or `branch`: the latest such pact), one folder per consumer. Leave `consumer`, `consumerVersion`, `pactVersionSha` and `pact` out. |
 | `stateSetup` | boolean | no | Give each request that needs provider states a pre-request script that first POSTs `{"state", "params", "action": "setup"}` per state to the `{{stateChangeUrl}}` variable. |
 | `stateChangeUrl` | string or null | no | The value of the `{{stateChangeUrl}}` variable (an http or https URL; only with `stateSetup`). Omitted: empty, to fill in. |
+
+### `PactRecordBody` {#schema-pactrecordbody}
+
+One recorded pact and the test run behind it.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `session` | string | yes | The capture session the pact was generated from; it names the mock, consumer and version. |
+| `pact` | object | yes | The generated Pact document (`POST …/pacts/generate`'s `pact`). |
+| `tests_passed` | boolean | yes | Whether the wrapped test command passed. |
+| `test_exit_code` | integer or null | no | Its exit code, for the reason. |
+| `branch` | string or null | no | The consumer build's branch. |
+| `tags` | array of string | no | Tags for the consumer version. |
+| `build_url` | string or null | no | http(s) URL of the CI build. |
+
+### `PactRecordingSetting` {#schema-pactrecordingsetting}
+
+The policy of one mock and consumer.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Project. |
+| `version` | string | yes | Version. |
+| `consumer` | string | yes | Consumer. |
+| `publish_when` | enum `"tests-pass"`, `"always"` | yes | Publish When. |
+| `if_looser` | enum `"publish-notify"`, `"hold"` | yes | If Looser. |
+| `saved` | boolean | yes | False while the defaults apply (nobody saved a policy). |
+| `saved_at` | string (date-time) or null | no | Saved At timestamp (ISO 8601). |
+| `updated_by_label` | string or null | no | Updated By Label. |
+| `last_run` | `PactRecordingLastRun` or null | no | Last Run. |
+| `last_run_at` | string (date-time) or null | no | Last Run At timestamp (ISO 8601). |
+| `can_edit` | boolean | yes | Whether the caller may change it (`pacts:edit`). |
+
+### `PactRecordingSettingSave` {#schema-pactrecordingsettingsave}
+
+The policy to save for one mock and consumer.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project` | string | yes | Slug of the mocked project. |
+| `version` | string | yes | Version label of the mocked API. |
+| `consumer` | string | yes | The consumer, as its pacts name it. |
+| `publish_when` | enum `"tests-pass"`, `"always"` | yes | `tests-pass`: publish only when the tests passed; `always`: publish whatever they did. |
+| `if_looser` | enum `"publish-notify"`, `"hold"` | yes | When the pact no longer expects an interaction or field the previous one did: `publish-notify` publishes it and tells the provider's and consumer's owners; `hold` keeps it for review. |
 
 ### `PactSuiteCompileRequest` {#schema-pactsuitecompilerequest}
 

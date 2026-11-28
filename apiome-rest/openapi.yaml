@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.716.0
+  version: 1.717.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -33306,6 +33306,579 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for listtheoperationscenariopairsapactcanbebresponse422.
+  /v1/tenants/{tenant_slug}/pact-broker/pacts/record:
+    post:
+      tags:
+      - pact-broker
+      summary: Publish, hold or skip a pact recorded in CI
+      description: 'Apply the mock''s standing recording policy to one pact `apiome
+        pact record --publish` generated from a capture session. The session names the
+        mocked version, the consumer and the consumer version; the policy of that version
+        and consumer (`GET …/pact-recording/settings`) decides:
+
+
+        1. **Publish when.** Under `tests-pass` (the default) a run whose tests failed
+        publishes nothing (`outcome: skipped`); under `always` it publishes anyway.
+
+        2. **If the pact got looser.** The pact is compared with the consumer''s latest
+        published pact for the provider (the generator''s diff: interactions and response
+        fields no longer expected). When it got looser, `publish-notify` (the default)
+        publishes it and tells the provider''s and the consumer''s owner teams (`notified`);
+        `hold` stores the document for review instead (`outcome: held`, `held`), where
+        approving publishes exactly that document.
+
+        3. Anything else is published through the same path as `POST …/contracts/publish`
+        (webhooks, commit statuses, comparisons), and `publish` is that route''s answer.
+
+
+        `reason` says why in one sentence, whatever the outcome. The run is kept as
+        the setting''s `last_run`.
+
+
+        Requires `pacts:create`. Not a Pact Broker endpoint.'
+      operationId: record_pact_v1_tenants__tenant_slug__pact_broker_pacts_record_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Publishholdorskipapactrecordedin Ciauthorization schema.
+          - type: 'null'
+            description: Publishholdorskipapactrecordedin Ciauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Publishholdorskipapactrecordedin Cixapikey schema.
+          - type: 'null'
+            description: Publishholdorskipapactrecordedin Cixapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PactRecordBody'
+              description: Request body for publishholdorskipapactrecordedin cirequest.
+        description: Request body for publish, hold or skip a pact recorded in ci.
+      responses:
+        '200':
+          description: Successful response for publish, hold or skip a pact recorded
+            in ci.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Record Pact V1 Tenants  Tenant Slug  Pact Broker Pacts
+                  Record Post
+                description: Response Record Pact V1 Tenants  Tenant Slug  Pact Broker
+                  Pacts Record Post schema.
+        '404':
+          description: '`capture-session-not-found`: unknown, expired or another workspace''s
+            session.'
+        '409':
+          description: The consumer version already has a different pact for the provider.
+        '422':
+          description: '`pact-invalid` (with a pointer), `pact-record-provider-missing`,
+            or an invalid body (an unknown field).'
+        '429':
+          description: Over the workspace's publish budget; see `Retry-After`.
+  /v1/tenants/{tenant_slug}/pact-recording/settings:
+    get:
+      tags:
+      - pact-broker
+      summary: Read the standing recording policy of a mock and consumer
+      description: 'What a pact recorded in CI for this mocked version and consumer
+        does next — *Publish when* (`tests-pass` / `always`) and *If the pact got looser*
+        (`publish-notify` / `hold`) — and the last run. With nothing saved, the defaults
+        (`tests-pass`, `publish-notify`) and `saved: false`.
+
+
+        Requires `pacts:view`.'
+      operationId: read_recording_setting_v1_tenants__tenant_slug__pact_recording_settings_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Project
+          description: Project schema.
+        description: 'Required. Query parameter: project.'
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Version
+          description: Version schema.
+        description: Endpoint or API version metadata.
+      - name: consumer
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          title: Consumer
+          description: Consumer schema.
+        description: 'Required. Query parameter: consumer.'
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readthestandingrecordingpolicyofamockandauthorization schema.
+          - type: 'null'
+            description: Readthestandingrecordingpolicyofamockandauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readthestandingrecordingpolicyofamockand Xapikey schema.
+          - type: 'null'
+            description: Readthestandingrecordingpolicyofamockand Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read the standing recording policy of
+            a mock and consumer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactRecordingSetting'
+                description: Response payload for readthestandingrecordingpolicyofamockandresponse200.
+        '404':
+          description: '`capture-version-not-found`: the version is not the workspace''s.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readthestandingrecordingpolicyofamockandresponse422.
+    put:
+      tags:
+      - pact-broker
+      summary: Save the standing recording policy of a mock and consumer
+      description: 'Set *Publish when* and *If the pact got looser* for one mocked version
+        and consumer. It applies to the next run; pacts already held stay held. Audited
+        as `pacts.recording.settings`.
+
+
+        Requires `pacts:edit`.'
+      operationId: save_recording_setting_v1_tenants__tenant_slug__pact_recording_settings_put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Savethestandingrecordingpolicyofamockandauthorization schema.
+          - type: 'null'
+            description: Savethestandingrecordingpolicyofamockandauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Savethestandingrecordingpolicyofamockand Xapikey schema.
+          - type: 'null'
+            description: Savethestandingrecordingpolicyofamockand Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PactRecordingSettingSave'
+              description: Request body for savethestandingrecordingpolicyofamockandrequest.
+        description: Request body for save the standing recording policy of a mock and
+          consumer.
+      responses:
+        '200':
+          description: Successful response for save the standing recording policy of
+            a mock and consumer.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactRecordingSetting'
+                description: Response payload for savethestandingrecordingpolicyofamockandresponse200.
+        '404':
+          description: '`capture-version-not-found`: the version is not the workspace''s.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for savethestandingrecordingpolicyofamockandresponse422.
+  /v1/tenants/{tenant_slug}/pact-recording/held:
+    get:
+      tags:
+      - pact-broker
+      summary: List pacts held for review
+      description: 'Pacts recorded in CI that got looser under a `hold` policy, newest
+        first. `status` filters (`held` by default; `all` for every status); `held_count`
+        always counts those still waiting.
+
+
+        Requires `pacts:view`.'
+      operationId: list_held_pacts_v1_tenants__tenant_slug__pact_recording_held_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: status
+        in: query
+        required: false
+        schema:
+          enum:
+          - held
+          - published
+          - discarded
+          - all
+          type: string
+          default: held
+          title: Status
+          description: Status schema.
+        description: 'Query parameter: status.'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          default: 50
+          title: Limit
+          description: Limit schema.
+        description: Maximum number of rows to return.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listpactsheldforreviewauthorization schema.
+          - type: 'null'
+            description: Listpactsheldforreviewauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listpactsheldforreview Xapikey schema.
+          - type: 'null'
+            description: Listpactsheldforreview Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list pacts held for review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactHeldList'
+                description: Response payload for listpactsheldforreviewresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listpactsheldforreviewresponse422.
+  /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}:
+    get:
+      tags:
+      - pact-broker
+      summary: Read a held pact
+      description: 'One held pact with the document approving it publishes.
+
+
+        Requires `pacts:view`.'
+      operationId: read_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: held_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Held Id
+          description: Held Id schema.
+        description: Path parameter identifying the held id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readaheldpactauthorization schema.
+          - type: 'null'
+            description: Readaheldpactauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readaheldpact Xapikey schema.
+          - type: 'null'
+            description: Readaheldpact Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read a held pact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactHeldDetail'
+                description: Response payload for readaheldpactresponse200.
+        '404':
+          description: '`pact-held-not-found`.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readaheldpactresponse422.
+  /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}/approve:
+    post:
+      tags:
+      - pact-broker
+      summary: Publish a held pact
+      description: 'Publish exactly the held document for the consumer version it was
+        recorded for (its branch, tags and build), through the same path as `POST …/contracts/publish`.
+        The pact is then `published`; if the publish is refused it stays held. Audited
+        as `pacts.held.approve`.
+
+
+        Requires `pacts:create`.'
+      operationId: approve_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__approve_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: held_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Held Id
+          description: Held Id schema.
+        description: Path parameter identifying the held id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Publishaheldpactauthorization schema.
+          - type: 'null'
+            description: Publishaheldpactauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Publishaheldpact Xapikey schema.
+          - type: 'null'
+            description: Publishaheldpact Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for publish a held pact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactHeldApproval'
+                description: Response payload for publishaheldpactresponse200.
+        '404':
+          description: '`pact-held-not-found`.'
+        '409':
+          description: '`pact-held-already-decided`, or the consumer version already
+            has a different pact for the provider.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for publishaheldpactresponse422.
+  /v1/tenants/{tenant_slug}/pact-recording/held/{held_id}/discard:
+    post:
+      tags:
+      - pact-broker
+      summary: Discard a held pact
+      description: 'Decide not to publish a held pact. It is kept, marked `discarded`,
+        with the note. Audited as `pacts.held.discard`.
+
+
+        Requires `pacts:edit`.'
+      operationId: discard_held_pact_v1_tenants__tenant_slug__pact_recording_held__held_id__discard_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: held_id
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Held Id
+          description: Held Id schema.
+        description: Path parameter identifying the held id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Discardaheldpactauthorization schema.
+          - type: 'null'
+            description: Discardaheldpactauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Discardaheldpact Xapikey schema.
+          - type: 'null'
+            description: Discardaheldpact Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/PactHeldDiscardBody'
+              description: Request body for discardaheldpactrequest.
+        description: Request body for discard a held pact.
+      responses:
+        '200':
+          description: Successful response for discard a held pact.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/PactHeld'
+                description: Response payload for discardaheldpactresponse200.
+        '404':
+          description: '`pact-held-not-found`.'
+        '409':
+          description: '`pact-held-already-decided`.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for discardaheldpactresponse422.
   /v1/tenants/{tenant_slug}/pact-broker/pacts/generate:
     post:
       tags:
@@ -178203,6 +178776,347 @@ components:
       - totals
       title: PactHealthOverview
       description: The workspace's contract health over a window.
+    PactHeld:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        project:
+          type: string
+          title: Project
+          description: Project.
+          example: example
+        version:
+          type: string
+          title: Version
+          description: Version.
+          example: 1.0.0
+        consumer:
+          type: string
+          title: Consumer
+          description: Consumer.
+          example: example
+        provider:
+          type: string
+          title: Provider
+          description: Provider.
+          example: example
+        consumer_version:
+          type: string
+          title: Consumer Version
+          description: Consumer Version.
+          example: 1.0.0
+        branch:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Branch
+          description: Branch.
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+          description: Associated tag labels.
+          maxItems: 1000
+        build_url:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Build Url
+          description: Build URL.
+        sha:
+          type: string
+          title: Sha
+          description: The pact version it becomes when published.
+          example: example
+        interaction_count:
+          type: integer
+          title: Interaction Count
+          description: Number of interaction.
+          example: 1
+        changes:
+          additionalProperties: true
+          type: object
+          title: Changes
+          description: 'What changed since the previous pact: `added`, `removed`, `changed`,
+            `unchanged`, `looser`.'
+        previous_consumer_version:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Previous Consumer Version
+          description: Previous Consumer Version.
+        status:
+          type: string
+          enum:
+          - held
+          - published
+          - discarded
+          title: Status
+          description: Status.
+          example: held
+        held_by_label:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Held By Label
+          description: Held By Label.
+        held_at:
+          type: string
+          format: date-time
+          title: Held At
+          description: Held At timestamp (ISO 8601).
+          example: '2026-11-28T19:15:54Z'
+        decided_by_label:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decided By Label
+          description: Decided By Label.
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decided At
+          description: Decided At timestamp (ISO 8601).
+        decision_note:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decision Note
+          description: Decision Note.
+      type: object
+      required:
+      - id
+      - project
+      - version
+      - consumer
+      - provider
+      - consumer_version
+      - sha
+      - interaction_count
+      - changes
+      - status
+      - held_at
+      title: PactHeld
+      description: A pact held for review.
+    PactHeldApproval:
+      properties:
+        held:
+          $ref: '#/components/schemas/PactHeld'
+          description: Held.
+        publish:
+          additionalProperties: true
+          type: object
+          title: Publish
+          description: The publish result, as `POST …/contracts/publish` answers it.
+      type: object
+      required:
+      - held
+      - publish
+      title: PactHeldApproval
+      description: A held pact, published.
+    PactHeldDetail:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        project:
+          type: string
+          title: Project
+          description: Project.
+          example: example
+        version:
+          type: string
+          title: Version
+          description: Version.
+          example: 1.0.0
+        consumer:
+          type: string
+          title: Consumer
+          description: Consumer.
+          example: example
+        provider:
+          type: string
+          title: Provider
+          description: Provider.
+          example: example
+        consumer_version:
+          type: string
+          title: Consumer Version
+          description: Consumer Version.
+          example: 1.0.0
+        branch:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Branch
+          description: Branch.
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+          description: Associated tag labels.
+          maxItems: 1000
+        build_url:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Build Url
+          description: Build URL.
+        sha:
+          type: string
+          title: Sha
+          description: The pact version it becomes when published.
+          example: example
+        interaction_count:
+          type: integer
+          title: Interaction Count
+          description: Number of interaction.
+          example: 1
+        changes:
+          additionalProperties: true
+          type: object
+          title: Changes
+          description: 'What changed since the previous pact: `added`, `removed`, `changed`,
+            `unchanged`, `looser`.'
+        previous_consumer_version:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Previous Consumer Version
+          description: Previous Consumer Version.
+        status:
+          type: string
+          enum:
+          - held
+          - published
+          - discarded
+          title: Status
+          description: Status.
+          example: held
+        held_by_label:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Held By Label
+          description: Held By Label.
+        held_at:
+          type: string
+          format: date-time
+          title: Held At
+          description: Held At timestamp (ISO 8601).
+          example: '2026-11-28T19:15:54Z'
+        decided_by_label:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decided By Label
+          description: Decided By Label.
+        decided_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decided At
+          description: Decided At timestamp (ISO 8601).
+        decision_note:
+          anyOf:
+          - type: string
+            description: Pact Held schema.
+          - type: 'null'
+            description: Pact Held schema.
+          title: Decision Note
+          description: Decision Note.
+        pact:
+          additionalProperties: true
+          type: object
+          title: Pact
+          description: The document approving publishes, exactly.
+      type: object
+      required:
+      - id
+      - project
+      - version
+      - consumer
+      - provider
+      - consumer_version
+      - sha
+      - interaction_count
+      - changes
+      - status
+      - held_at
+      - pact
+      title: PactHeldDetail
+      description: A held pact with its document.
+    PactHeldDiscardBody:
+      properties:
+        note:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for pact held discard.
+          - type: 'null'
+            description: Request body for pact held discard.
+          title: Note
+          description: Note.
+      additionalProperties: false
+      type: object
+      title: PactHeldDiscardBody
+      description: Why the held pact is not published.
+    PactHeldList:
+      properties:
+        held:
+          items:
+            $ref: '#/components/schemas/PactHeld'
+          type: array
+          title: Held
+          description: Held.
+          maxItems: 1000
+        held_count:
+          type: integer
+          title: Held Count
+          description: How many of the workspace's pacts wait for review (any filter aside).
+          example: 1
+      type: object
+      required:
+      - held
+      - held_count
+      title: PactHeldList
+      description: Held pacts, newest first.
     PactImportRequest:
       properties:
         pact:
@@ -178736,6 +179650,274 @@ components:
       - name
       title: PactProviderState
       description: A state the provider must be in before an interaction is replayed.
+    PactRecordBody:
+      properties:
+        session:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Session
+          description: The capture session the pact was generated from; it names the mock,
+            consumer and version.
+          example: example
+        pact:
+          additionalProperties: true
+          type: object
+          title: Pact
+          description: The generated Pact document (`POST …/pacts/generate`'s `pact`).
+        tests_passed:
+          type: boolean
+          title: Tests Passed
+          description: Whether the wrapped test command passed.
+          example: false
+        test_exit_code:
+          anyOf:
+          - type: integer
+            description: Request body for pact record.
+          - type: 'null'
+            description: Request body for pact record.
+          title: Test Exit Code
+          description: Its exit code, for the reason.
+        branch:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Request body for pact record.
+          - type: 'null'
+            description: Request body for pact record.
+          title: Branch
+          description: The consumer build's branch.
+        tags:
+          items:
+            type: string
+            maxLength: 200
+            minLength: 1
+          type: array
+          maxItems: 20
+          title: Tags
+          description: Tags for the consumer version.
+        build_url:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Request body for pact record.
+          - type: 'null'
+            description: Request body for pact record.
+          title: Build Url
+          description: http(s) URL of the CI build.
+      additionalProperties: false
+      type: object
+      required:
+      - session
+      - pact
+      - tests_passed
+      title: PactRecordBody
+      description: One recorded pact and the test run behind it.
+    PactRecordingLastRun:
+      properties:
+        outcome:
+          type: string
+          title: Outcome
+          description: '`published`, `held` or `skipped`.'
+          example: example
+        reason:
+          type: string
+          title: Reason
+          description: Reason.
+          example: example
+        consumer_version:
+          type: string
+          title: Consumer Version
+          description: Consumer Version.
+          example: 1.0.0
+        branch:
+          anyOf:
+          - type: string
+            description: Pact Recording Last Run schema.
+          - type: 'null'
+            description: Pact Recording Last Run schema.
+          title: Branch
+          description: Branch.
+        provider:
+          anyOf:
+          - type: string
+            description: Pact Recording Last Run schema.
+          - type: 'null'
+            description: Pact Recording Last Run schema.
+          title: Provider
+          description: Provider.
+        interactions:
+          type: integer
+          title: Interactions
+          default: 0
+          description: Interactions.
+          example: 1
+        change:
+          type: string
+          title: Change
+          description: '`first`, `unchanged`, `changed` or `looser`.'
+          example: example
+        tests_passed:
+          type: boolean
+          title: Tests Passed
+          default: true
+          description: Tests Passed.
+          example: false
+        held_id:
+          anyOf:
+          - type: string
+            description: Pact Recording Last Run schema.
+          - type: 'null'
+            description: Pact Recording Last Run schema.
+          title: Held Id
+          description: Held ID.
+      additionalProperties: true
+      type: object
+      required:
+      - outcome
+      - reason
+      - consumer_version
+      - change
+      title: PactRecordingLastRun
+      description: The last run recorded for the mock and consumer.
+    PactRecordingSetting:
+      properties:
+        project:
+          type: string
+          title: Project
+          description: Project.
+          example: example
+        version:
+          type: string
+          title: Version
+          description: Version.
+          example: 1.0.0
+        consumer:
+          type: string
+          title: Consumer
+          description: Consumer.
+          example: example
+        publish_when:
+          type: string
+          enum:
+          - tests-pass
+          - always
+          title: Publish When
+          description: Publish When.
+          example: tests-pass
+        if_looser:
+          type: string
+          enum:
+          - publish-notify
+          - hold
+          title: If Looser
+          description: If Looser.
+          example: publish-notify
+        saved:
+          type: boolean
+          title: Saved
+          description: False while the defaults apply (nobody saved a policy).
+          example: false
+        saved_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Recording Setting schema.
+          - type: 'null'
+            description: Pact Recording Setting schema.
+          title: Saved At
+          description: Saved At timestamp (ISO 8601).
+        updated_by_label:
+          anyOf:
+          - type: string
+            description: Pact Recording Setting schema.
+          - type: 'null'
+            description: Pact Recording Setting schema.
+          title: Updated By Label
+          description: Updated By Label.
+        last_run:
+          anyOf:
+          - $ref: '#/components/schemas/PactRecordingLastRun'
+          - type: 'null'
+            description: Pact Recording Setting schema.
+          description: Last Run.
+        last_run_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Recording Setting schema.
+          - type: 'null'
+            description: Pact Recording Setting schema.
+          title: Last Run At
+          description: Last Run At timestamp (ISO 8601).
+        can_edit:
+          type: boolean
+          title: Can Edit
+          description: Whether the caller may change it (`pacts:edit`).
+          example: false
+      type: object
+      required:
+      - project
+      - version
+      - consumer
+      - publish_when
+      - if_looser
+      - saved
+      - can_edit
+      title: PactRecordingSetting
+      description: The policy of one mock and consumer.
+    PactRecordingSettingSave:
+      properties:
+        project:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Project
+          description: Slug of the mocked project.
+          example: example
+        version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Version
+          description: Version label of the mocked API.
+          example: 1.0.0
+        consumer:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Consumer
+          description: The consumer, as its pacts name it.
+          example: example
+        publish_when:
+          type: string
+          enum:
+          - tests-pass
+          - always
+          title: Publish When
+          description: '`tests-pass`: publish only when the tests passed; `always`: publish
+            whatever they did.'
+          example: tests-pass
+        if_looser:
+          type: string
+          enum:
+          - publish-notify
+          - hold
+          title: If Looser
+          description: 'When the pact no longer expects an interaction or field the previous
+            one did: `publish-notify` publishes it and tells the provider''s and consumer''s
+            owners; `hold` keeps it for review.'
+          example: publish-notify
+      additionalProperties: false
+      type: object
+      required:
+      - project
+      - version
+      - consumer
+      - publish_when
+      - if_looser
+      title: PactRecordingSettingSave
+      description: The policy to save for one mock and consumer.
     PactResponseExpectation:
       properties:
         status:

@@ -320,3 +320,43 @@ describe('the Contracts tab row', () => {
     }
   });
 });
+
+describe('pacts held for review (PFX-9.6)', () => {
+  const HELD = {
+    id: '33333333-3333-4333-8333-333333333333',
+    project: 'billing-api',
+    version: '2.7.0',
+    consumer: 'Orders UI',
+    provider: 'Billing API',
+    consumer_version: '3.4.1',
+    branch: 'main',
+    tags: [],
+    sha: 'a'.repeat(64),
+    interaction_count: 3,
+    changes: { added: [], removed: ['GET /invoices/{id} returns 404'], changed: [], unchanged: 2, looser: true },
+    previous_consumer_version: '3.4.0',
+    status: 'held',
+    held_at: '2026-11-28T12:00:00Z',
+  };
+
+  it('adds a status naming the first pair, linking to Keep it current from CI', async () => {
+    answers['/api/pact/from-mock/held'] = () => ({ status: 200, body: { held: [HELD], held_count: 2 } });
+    const { container } = open();
+    const chip = await screen.findByText('2 held for review');
+    expect(calls).toContain('/api/pact/from-mock/held?status=held&limit=3');
+    fireEvent.click(chip);
+    expect(await screen.findByText(/Orders UI → Billing API \(3\.4\.1\) no longer expects/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Review held pacts' })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/pacts/from-mock?source=ci',
+    );
+    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
+  });
+
+  it('shows no status when nothing waits or the list cannot be read', async () => {
+    answers['/api/pact/from-mock/held'] = () => ({ status: 200, body: { held: [], held_count: 0 } });
+    open();
+    await screen.findByTestId('ctx-count');
+    expect(screen.queryByText(/held for review/)).not.toBeInTheDocument();
+  });
+});

@@ -1324,7 +1324,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'pact-from-mock',
     title: 'Pact from a mock',
     summary:
-      "Record a consumer's calls to the hosted mock — or use its past traffic, or build the pact from operations × mock scenarios with no traffic — review the pact Apiome writes, and publish it. No Pact library. From the page or a pipeline (apiome pact record). Grouping, provider states, strictness and overrides.",
+      "Record a consumer's calls to the hosted mock — or use its past traffic, or build the pact from operations × mock scenarios with no traffic — review the pact Apiome writes, and publish it. No Pact library. From the page or a pipeline (apiome pact record), and kept current from every CI run with a policy for pacts that got looser. Grouping, provider states, strictness and overrides.",
     page: 'apiome-docs/docs/ship/pact-broker/pact-from-mock.mdx',
     section: 'reference',
     keywords: [
@@ -1353,6 +1353,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
       'review pact',
       'changes since the last pact',
       'pact v4',
+      'keep it current from ci',
+      'standing ci recording',
+      'publish when the tests pass',
+      'pact got looser',
+      'looser pact',
+      'hold for review',
+      'held pacts',
+      'approve held pact',
     ],
   },
   {

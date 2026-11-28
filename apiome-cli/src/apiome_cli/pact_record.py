@@ -344,6 +344,8 @@ class RecordOutcome:
         pact_file: Where the pact was written, or ``None``.
         published: Whether the pact was published.
         publish_responses: The broker's publish answers.
+        recording: The recording policy's answer (``POST …/pacts/record``, PFX-9.6): ``outcome``
+            (published / held / skipped), ``reason``, ``held``, …; ``None`` without ``--publish``.
         problems: Why something did not happen, in order (each is printed).
         notes: Things worth knowing that are not failures.
     """
@@ -360,6 +362,7 @@ class RecordOutcome:
     pact_file: Optional[Path] = None
     published: bool = False
     publish_responses: list[Mapping[str, Any]] = field(default_factory=list)
+    recording: Optional[Mapping[str, Any]] = None
     problems: list[str] = field(default_factory=list)
     notes: list[str] = field(default_factory=list)
 
@@ -393,6 +396,11 @@ class RecordOutcome:
             "pact_file": str(self.pact_file) if self.pact_file else None,
             "published": self.published,
             "publish": self.publish_responses,
+            "recording": (
+                {key: value for key, value in self.recording.items() if key != "publish"}
+                if self.recording is not None
+                else None
+            ),
             "problems": self.problems,
             "notes": self.notes,
             "exit_code": self.exit_code(),
@@ -488,9 +496,32 @@ def report_lines(
     if outcome.pact_file is not None:
         lines.append(f"{bullet}Wrote {code(str(outcome.pact_file))}")
     lines += [f"{bullet}{line}" for line in publish_lines]
+    lines += [f"{bullet}{line}" for line in recording_lines(outcome.recording)]
     lines += [f"{bullet}Note: {note}" for note in outcome.notes]
     lines += [
         f"{bullet}{'**Not done:** ' if md else 'Not done: '}{problem}"
         for problem in outcome.problems
     ]
     return lines
+
+
+#: Where a held pact is reviewed, for the report.
+HELD_REVIEW_PAGE = "Contracts → Generate a pact from a mock → Keep it current from CI"
+
+
+def recording_lines(recording: Optional[Mapping[str, Any]]) -> list[str]:
+    """What the mock's recording policy did with the pact (``POST …/pacts/record``, PFX-9.6).
+
+    Args:
+        recording: The policy's answer, or ``None`` when the pact was not handed to it.
+
+    Returns:
+        The policy's reason and, for a held pact, where to review it.
+    """
+    if not recording:
+        return []
+    lines = [str(recording.get("reason") or recording.get("outcome") or "")]
+    held = recording.get("held") or {}
+    if recording.get("outcome") == "held" and held.get("id"):
+        lines.append(f"Review held pact {held['id']} on {HELD_REVIEW_PAGE}")
+    return [line for line in lines if line]
