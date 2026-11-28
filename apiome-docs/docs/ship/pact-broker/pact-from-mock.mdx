@@ -15,11 +15,13 @@ webhooks, pending pacts and verification work as for any other pact.
 The mock answers from the spec, so every captured call already agrees with the provider's contract.
 The pact adds the part only the consumer knows: which of it the consumer uses.
 
-There are two ways to do it:
+There are three ways to do it:
 
 - [From the page](#record-review-and-publish-from-the-page) — **Contracts** → **Generate a pact
   from a mock**. Best for the first pact, and for looking at what a consumer really calls.
-- [With the REST request](#generate-the-pact-with-the-rest-request) — from a script or a pipeline.
+- [From a pipeline](#record-from-a-pipeline) — `apiome pact record` or the GitHub Action's
+  `record` command wraps the consumer's tests and publishes the pact when they pass.
+- [With the REST request](#generate-the-pact-with-the-rest-request) — from your own script.
 
 ## Record, review and publish from the page
 
@@ -163,11 +165,82 @@ pact is [pending](./pending-and-wip.mdx) until the provider has passed it once.
 | *This session's calls are gone (kept 7 days).* | Captures expire. Record again. An admin can change how long they are kept. |
 | *…is a draft, so its mock is private…* | Send a workspace API key with every call, as well as the capture header. |
 
+## Record from a pipeline
+
+Recording by hand does not belong in a pipeline. `apiome pact record` wraps the consumer's test
+command and does the whole round trip:
+
+1. **Start.** It finds the version's hosted mock (and stops, saying how to turn it on, when the mock
+   is off). An earlier capture of the same consumer version is deleted, so the pact holds this run's
+   calls only. Pass `--append` to keep them.
+2. **Run.** It runs your command with three variables added to its environment:
+
+   | Variable | Value |
+   | --- | --- |
+   | `APIOME_MOCK_URL` | Where the mock answers, such as `https://mock.apiome.dev/acme/billing-api/2.7.0`. |
+   | `APIOME_MOCK_CAPTURE_HEADER` | `X-Mock-Capture`. |
+   | `APIOME_MOCK_CAPTURE` | `<consumer>@<version>`, such as `Orders UI@3.4.0`. |
+
+   Point the tests' HTTP client at `APIOME_MOCK_URL` and send the header on every request. A client
+   that cannot add a header can use `--capture-url`: the command also exports
+   `APIOME_MOCK_CAPTURE_URL`, a private capture URL that is revoked when the run ends.
+3. **Stop.** It waits until the mock has stored the calls (at most `--settle-timeout` seconds, 15 by
+   default).
+4. **Generate.** It generates the pact as the page does (`--matching exact|type|spec`) and writes it
+   to `pacts/<consumer>-<provider>.json` (`--pact-dir` changes the folder).
+5. **Publish.** With `--publish`, and only when the tests passed, it publishes the pact with the
+   branch, tags and build URL, like `apiome pact publish`.
+
+```bash
+apiome pact record \
+  --mock billing-api/2.7.0 \
+  --consumer "Orders UI" \
+  --matching type --publish \
+  -- npm test
+```
+
+The command runs as you write it after `--`, not through a shell. To run several commands, wrap them:
+`-- bash -c "npm ci && npm test"`. The version defaults to the commit (the CI's commit variable, then
+`git rev-parse HEAD`) and the branch to the CI's or git's; `--consumer-app-version` and `--branch`
+override them.
+
+In GitHub Actions, the [pact-action](../../reference/ci/pact-action.md) runs the same thing:
+
+```yaml
+- uses: apiome/apiome/pact-action@main
+  with:
+    command: record
+    mock: billing-api/2.7.0
+    pacticipant: Orders UI
+    run: npm test
+    broker-base-url: ${{ secrets.PACT_BROKER_BASE_URL }}
+    broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
+```
+
+### What the run reports, and its exit code
+
+The report lists every call that did not reach the pact, with its reason: calls the mock did not
+store (the session was full, or a credential was left after redaction), calls left out (chaos, off-spec,
+refused by the mock) and fields left out of an interaction.
+
+| Exit code | When |
+| --- | --- |
+| The tests' own | The tests failed. The pact is still written, so you can look at it, but it is not published. |
+| `1` | The tests passed but something else did not happen: no call was recorded, nothing could become an interaction, or the generation or the publish was refused. The reason is printed. |
+| `127` | The command could not be started. |
+| `0` | The tests passed and every step you asked for worked. |
+
+### The permissions the key needs
+
+Reading the captures and generating need **Pacts** → **View** and **Versions** → **View**. Starting
+clean needs **Pacts** → **Delete** (or pass `--append`). `--capture-url` needs **Pacts** → **Create**
+and **Edit**, and `--publish` needs the usual publish permission.
+
 ## Generate the pact with the REST request
 
 First [capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
-**capture session**. Then ask Apiome to generate the pact from it. `apiome pact record`, which wraps
-a test command and does both, is coming.
+**capture session**. Then ask Apiome to generate the pact from it. In a pipeline,
+[`apiome pact record`](#record-from-a-pipeline) does both for you.
 
 1. Run your consumer, or its tests, against the hosted mock with
    `X-Mock-Capture: <consumer>@<version>` on every request.
@@ -312,5 +385,7 @@ workspace may generate as many pacts per minute as it may run pre-publish checks
 
 - [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md) — record the calls.
 - [Publish pacts](./publish-pacts.mdx) — publish the generated pact.
+- [Run Pact in CI](./ci-pact.mdx#record-a-pact-from-the-hosted-mock) — the `record` step in a pipeline.
+- [Pact Broker CLI](./cli.mdx) — `apiome pact record` and its flags.
 - [Provider states](./provider-states.mdx) — register the states the pact names.
 - [Pact Broker API](../../reference/rest/pact-broker.md) — the `pacts/generate` request and its errors.

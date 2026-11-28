@@ -57,7 +57,7 @@ Prefer the variables to `-k`: a secret on the command line is visible to other p
 If your operator set up a [broker host](./publish-pacts.mdx#the-broker-host-alias), the short form
 `https://acme.<broker host>` works for the commands that call Pact Broker routes. `list-pacticipants`,
 `create-or-update-pacticipant`, `delete-pacticipant`, `describe-version --latest`, `create-version-tag`,
-`delete-version`, `restore-version`, `retention` and `verify` call Apiome's own API, which the short form does not
+`delete-version`, `restore-version`, `retention`, `record` and `verify` call Apiome's own API, which the short form does not
 serve; they stop and ask for the long form.
 
 A pipeline set up for basic auth works too: when no token or key is set, `PACT_BROKER_PASSWORD` is
@@ -117,6 +117,7 @@ Create a key with the matching preset on [API keys](../../workspace/api-keys.mdx
 | --- | --- | --- |
 | `publish` | Publish pact files for a consumer version | `pact-broker publish` |
 | `check` | Compare pact files with several provider versions before publishing; publishes nothing | — |
+| `record` | Run the consumer's tests against the hosted mock, turn the calls into a pact and publish it | — |
 | `list-pacticipants` | List the workspace's pacticipants | `pact-broker list-pacticipants` |
 | `create-or-update-pacticipant` | Create a pacticipant, or update the one with this name; never renames | `pact-broker create-or-update-pacticipant` |
 | `delete-pacticipant` | Delete a pacticipant with its history; restorable until purged | — |
@@ -166,6 +167,7 @@ with secrets written as variables. The first were the
 | `publish` | **Contracts** → **Publish a pact** (also a project's **Consumers** → **Import Pact file**) |
 | `publish-consumer-contract` | **Contracts** → **Publish a pact** → **Derive from a project** |
 | `check` | **Contracts** → **Publish a pact** → **Check it before it counts** |
+| `record` | **Contracts** → [**Generate a pact from a mock**](./pact-from-mock.mdx); **Start clean** is what `record` does before each run unless `--append` |
 | `create-environment` | **Contracts** → **Environments** → **New environment** |
 | `record-deployment` | **Contracts** → **Environments** → **Record a deployment**, or an environment's menu → **Record a deployment here** |
 | `record-release` | **Contracts** → **Environments** → **Record a release** |
@@ -221,6 +223,38 @@ to that commit as a GitHub or GitLab status: **pending** until the provider veri
 - `--tag` (`-t`) tags the version; `--tag-with-git-branch` (`-g`) tags it with the detected branch.
 - `--merge` is refused: Apiome keeps the pact a version published, and refuses a different one for
   the same version.
+
+## Record a pact from the hosted mock
+
+```bash
+apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --matching type --publish -- npm test
+```
+
+Runs the command after `--` with `APIOME_MOCK_URL` (the mock's address), `APIOME_MOCK_CAPTURE_HEADER`
+(`X-Mock-Capture`) and `APIOME_MOCK_CAPTURE` (`<consumer>@<version>`) in its environment, waits for
+the mock to store the calls, and writes the pact to `pacts/<consumer>-<provider>.json`. With
+`--publish`, and only when the command passed, it publishes the pact with the branch, tags and build
+URL. The version defaults to the commit and the branch to the CI's or git's, as with
+`publish --auto-detect-version-properties`.
+
+| Flag | What it does |
+| --- | --- |
+| `--mock` | The mocked API, `<project>/<version>`. Required. |
+| `--consumer` (`-c`) | The consumer, as its pacts name it. Required. |
+| `--consumer-app-version` (`-a`) | The consumer version. Default: the commit (the CI's commit variable, then `git rev-parse HEAD`). |
+| `--branch`, `--tag` (`-t`), `--build-url` | Recorded with the publish. The branch and build URL default to the CI's. |
+| `--provider` | The provider. Default: the pacticipant bound to the mocked project. |
+| `--matching` | `exact`, `type` (default) or `spec`. See [How values are matched](./pact-from-mock.mdx#how-values-are-matched). |
+| `--publish` | Publish the pact when the command passed. |
+| `--pact-dir` | Where to write the pact (default `pacts`). |
+| `--append` | Keep the calls an earlier run recorded for this consumer version. By default they are deleted first. |
+| `--capture-url` | Also export `APIOME_MOCK_CAPTURE_URL`, a private capture URL for clients that cannot add a header. It is revoked when the run ends. |
+| `--settle-timeout` | Seconds to wait for the mock to store the calls (default 15). |
+
+It exits with the command's own code when the command failed (the pact is written but not published),
+`1` when nothing was recorded or the pact could not be generated or published, and `0` otherwise. The
+report accounts for every call that did not reach the pact. See
+[Record from a pipeline](./pact-from-mock.mdx#record-from-a-pipeline).
 
 ## Check before publishing
 
@@ -453,6 +487,7 @@ apiome pact can-i-deploy -a "Billing Service" -e "$GIT_COMMIT" --to-environment 
 | --- | --- |
 | `0` | It worked; for `can-i-deploy`, the version can be deployed (or `--dry-run`); for `verify`, the run passed |
 | `1` | Anything else: the server refused (no permission, a key of another workspace, an unknown version, a conflict), a flag was wrong, `can-i-deploy` said no or could not decide, or `verify` failed |
+| The tests' own | `record` only: the wrapped command failed, so its code is passed on unchanged (even `2`) |
 
 The rest of the Apiome CLI exits `2` for a bad flag or a refused request; inside `apiome pact` both
 are `1`, so a script written for `pact-broker` keeps working. The message on stderr says what went

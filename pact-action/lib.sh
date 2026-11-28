@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
-# Pure helpers for apiome/pact-action (PFX-4.3 / #6940). Sourced by entrypoint.sh and the tests;
+# Pure helpers for apiome/pact-action (PFX-4.3 / #6940; record: PFX-9.4 / #7322). Sourced by entrypoint.sh and the tests;
 # nothing here reaches the network. Written for bash 3.2 (macOS) as well as the runners' bash 5.
+
+# How many lines of a record run's output the summary and comment show.
+RECORD_LOG_LINES=40
 
 # Write one step output, or print it when GITHUB_OUTPUT is unset (a local run).
 #
@@ -56,13 +59,16 @@ deployable_from_report() {
 # The key that names one sticky comment, safe inside an HTML comment.
 #
 # Args: $1 — command, $2 — comment-id input, $3 — pacticipant, $4 — environment.
-# Stdout: e.g. `can-i-deploy:Billing-Service@production`, `publish`, `publish:web-app`.
+# Stdout: e.g. `can-i-deploy:Billing-Service@production`, `publish`, `publish:web-app`,
+#   `record:Orders-UI` (a monorepo records one pact per consumer).
 comment_key() {
   local key="$1"
   if [[ -n "$2" ]]; then
     key="${key}:$2"
   elif [[ "$1" == "can-i-deploy" ]]; then
     key="${key}:$3@$4"
+  elif [[ "$1" == "record" ]]; then
+    key="${key}:$3"
   fi
   # Anything but a plain name character becomes '-', squeezed, so `-->` can never close the marker.
   printf '%s' "${key}" | tr -c 'A-Za-z0-9._@:/+' '-' | tr -s '-'
@@ -73,6 +79,7 @@ comment_key() {
 #
 # Args: $1 — command, $2 — exit code, $3 — report file (the CLI's markdown stdout),
 #   $4 — stderr file, $5 — pacticipant, $6 — environment, $7 — version, $8 — dry-run (true|false).
+#   For record, $4 holds the tests' output too, so only its last RECORD_LOG_LINES lines are shown.
 # Stdout: markdown.
 render_comment() {
   local command="$1" code="$2" report="$3" errors="$4"
@@ -106,6 +113,15 @@ render_comment() {
         echo "_Dry run: the verdict is reported but does not fail the check._"
       fi
       ;;
+    record)
+      echo "### Pact: recorded from the mock"
+      echo
+      if [[ "${code}" -eq 0 ]]; then
+        echo "\`${pacticipant}\` version \`${short}\` — **recorded**."
+      else
+        echo "\`${pacticipant}\` version \`${short}\` — **failed** (exit ${code})."
+      fi
+      ;;
     record-deployment)
       echo "### Pact: recorded deployment"
       echo
@@ -123,10 +139,18 @@ render_comment() {
   fi
   if [[ -s "${errors}" ]]; then
     echo
-    echo "<details><summary>Messages</summary>"
+    if [[ "${command}" == "record" ]]; then
+      echo "<details><summary>Messages (the last ${RECORD_LOG_LINES} lines; the full log is in the job)</summary>"
+    else
+      echo "<details><summary>Messages</summary>"
+    fi
     echo
     echo '```text'
-    cat "${errors}"
+    if [[ "${command}" == "record" ]]; then
+      tail -n "${RECORD_LOG_LINES}" "${errors}"
+    else
+      cat "${errors}"
+    fi
     echo '```'
     echo
     echo "</details>"

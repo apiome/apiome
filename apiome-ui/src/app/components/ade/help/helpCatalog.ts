@@ -1324,12 +1324,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'pact-from-mock',
     title: 'Pact from a mock',
     summary:
-      "Record a consumer's calls to the hosted mock, review the pact Apiome writes from them, and publish it — no Pact library. Grouping, provider states, strictness and overrides.",
+      "Record a consumer's calls to the hosted mock, review the pact Apiome writes from them, and publish it — no Pact library. From the page or a pipeline (apiome pact record). Grouping, provider states, strictness and overrides.",
     page: 'apiome-docs/docs/ship/pact-broker/pact-from-mock.mdx',
     section: 'reference',
     keywords: [
       'generate',
       'record',
+      'apiome pact record',
+      'pact-action record',
+      'record in ci',
       'record a session',
       'capture session',
       'capture url',

@@ -57,8 +57,8 @@ export interface PactVerbSurfaces {
 
 /**
  * Every `apiome pact` verb and its other surfaces. The Pact CLI column is the one
- * `ship/pact-broker/cli.mdx` documents; the action runs `publish`, `can-i-deploy` and
- * `record-deployment` (`pact-action/action.yml`).
+ * `ship/pact-broker/cli.mdx` documents; the action runs `publish`, `can-i-deploy`,
+ * `record-deployment` and `record` (`pact-action/action.yml`).
  */
 export const PACT_VERBS: Readonly<Record<string, PactVerbSurfaces>> = {
   'can-i-deploy': { pactCli: 'pact-broker can-i-deploy', action: true, rest: 'GET /v1/tenants/{tenant}/pact-broker/matrix' },
@@ -99,6 +99,7 @@ export const PACT_VERBS: Readonly<Record<string, PactVerbSurfaces>> = {
   'list-pacticipants': { pactCli: 'pact-broker list-pacticipants', action: false, rest: 'GET /v1/tenants/{tenant}/pacticipants' },
   migrate: { pactCli: null, action: false, rest: 'POST /v1/tenants/{tenant}/pact-migration/import' },
   publish: { pactCli: 'pact-broker publish', action: true, rest: 'POST /v1/tenants/{tenant}/pact-broker/contracts/publish' },
+  record: { pactCli: null, action: true, rest: 'POST /v1/tenants/{tenant}/pact-broker/pacts/generate' },
   'publish-consumer-contract': {
     pactCli: null,
     action: false,
@@ -204,6 +205,11 @@ export interface PactAction {
   args?: PactArgument[];
   options?: PactOption[];
   /**
+   * A command the verb runs, written after `--` as it is typed (`npm test`) — `apiome pact record`
+   * wraps the consumer's tests. `actionInput` is the `pact-action` input that carries it (`run`).
+   */
+  wrapped?: { value: string; actionInput?: string };
+  /**
    * The REST request: method, the path with the real tenant and ids, and the body. A secret field
    * of the body is shown as `$<variablePrefix><FIELD>`, so it matches the CLI's variable.
    */
@@ -277,7 +283,8 @@ function secretVariables(action: PactAction): string[] {
  */
 function commandLine(program: string, action: PactAction, options: PactOption[], extra: string[] = []): string {
   const args = (action.args ?? []).filter((arg) => arg.value.trim()).map((arg) => word(arg.value, arg.secret));
-  return shellLines([program, ...args].join(' '), [...options.flatMap(optionWords), ...extra]);
+  const wrapped = action.wrapped?.value.trim() ? [`-- ${action.wrapped.value.trim()}`] : [];
+  return shellLines([program, ...args].join(' '), [...options.flatMap(optionWords), ...extra, ...wrapped]);
 }
 
 /**
@@ -356,6 +363,11 @@ function githubActionSurface(action: PactAction): CommandSurface {
       const value = Array.isArray(option.value) ? option.value.filter((item) => item.trim()).join('\n') : String(option.value);
       inputs.push(`    ${option.actionInput}: ${yamlScalar(value, 4)}`);
     }
+    const wrapped = action.wrapped?.value.trim();
+    if (wrapped) {
+      if (action.wrapped?.actionInput) inputs.push(`    ${action.wrapped.actionInput}: ${yamlScalar(wrapped, 4)}`);
+      else left.push(`the command ${wrapped}`);
+    }
     return {
       ...surface,
       text: [
@@ -373,7 +385,7 @@ function githubActionSurface(action: PactAction): CommandSurface {
   return {
     ...surface,
     text: [`- name: apiome pact ${action.verb}`, '  run: |', ...command.split('\n').map((line) => `    ${line}`), '  env:', ...env].join('\n'),
-    notes: [`${PACT_ACTION_REF} runs publish, can-i-deploy and record-deployment; this step runs the CLI the action installs.`],
+    notes: [`${PACT_ACTION_REF} runs publish, can-i-deploy, record-deployment and record; this step runs the CLI the action installs.`],
   };
 }
 

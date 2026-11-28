@@ -36,7 +36,7 @@ import { Alert, Badge, Button, CommandBlock, Input, Label, Switch } from '@/app/
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
-import { pactCommandSurfaces } from '@lib/pact-commands';
+import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import {
   CODE_PROVIDER_UNKNOWN,
   CODE_SESSION_NOT_FOUND,
@@ -468,6 +468,10 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     : undefined;
   const hasPact = Boolean(pact && report?.interactions.length);
   const action = fromMockCommandAction({
+    project,
+    version: versionLabel,
+    consumer,
+    consumerVersion,
     session: sessionId,
     provider,
     matching,
@@ -803,8 +807,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
               <CommandBlock
                 className="ppub-command-block"
                 surfaces={pactCommandSurfaces(action)}
-                footnote="Replace {tenant} with your workspace’s handle. The answer’s pact is a Pact v4 file: publish it with apiome pact publish."
-                defaultSurface="rest"
+                unsupported={unsupportedLines(action)}
+                footnote="apiome pact record runs your tests (npm test here) against the mock, then writes the pact and publishes it when they pass. In the REST request, replace {tenant} with your workspace’s handle."
                 data-testid="pfm-command-block"
               />
             </aside>

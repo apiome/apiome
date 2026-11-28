@@ -17,6 +17,10 @@ Postman Collection v2.1 with test scripts, and prints what the collection does n
 ``apiome pact scaffold-provider-tests --provider … --language …`` writes a provider verification
 test (pact-js, pact-jvm, pact-go or pact-python) with a stub per provider state (PFX-8.19).
 
+``apiome pact record --mock <project>/<version> --consumer … -- <command>`` runs a test command
+against the hosted mock, then turns the calls it made into a pact and optionally publishes it
+(PFX-9.4; see :mod:`apiome_cli.commands.pact_record`). It exits with the wrapped command's own code.
+
 ``apiome pact publish-verification-results <report> --provider … --consumer … --pact-version …
 --provider-app-version …`` publishes the result of a verification that ran elsewhere
 (``pact_verifier_cli --json`` output or JUnit XML) as a verification result in the broker, so
@@ -92,7 +96,7 @@ from apiome_cli.client.pact_provider_contract import (
     is_verified,
     summary_lines,
 )
-from apiome_cli.commands import pact_broker, pact_retention, pact_setup
+from apiome_cli.commands import pact_broker, pact_record, pact_retention, pact_setup
 from apiome_cli.commands.pact_broker import BROKER_BASE_URL, BROKER_TOKEN
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SUCCESS, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -127,6 +131,8 @@ class PactBrokerGroup(TyperGroup):
         except click.UsageError as exc:
             exc.show()
             raise click.exceptions.Exit(EXIT_ERROR) from exc
+        except pact_record.PassthroughExit:
+            raise
         except click.exceptions.Exit as exc:
             if exc.exit_code == EXIT_USAGE:
                 raise click.exceptions.Exit(EXIT_ERROR) from exc
@@ -654,6 +660,9 @@ def publish_verification_results(
 
 for _name, _command in pact_broker.COMMANDS:
     app.command(_name)(_command)
+
+# PFX-9.4 (#7322): wrap a test command against the hosted mock and turn its calls into a pact.
+app.command("record")(pact_record.record)
 
 # `apiome pact retention show|set|preview` — the Contracts clean-up rules (PFX-8.14, #7311).
 app.add_typer(pact_retention.app, name="retention")

@@ -304,6 +304,31 @@
       ]
     },
     {
+      "name": "record",
+      "summary": "Record a pact from a test run against the hosted mock: start a capture, run, stop, generate, publish.",
+      "arguments": [
+        "command"
+      ],
+      "options": [
+        "--mock",
+        "--consumer",
+        "--consumer-app-version",
+        "--branch",
+        "--tag",
+        "--build-url",
+        "--provider",
+        "--matching",
+        "--publish",
+        "--pact-dir",
+        "--append",
+        "--capture-url",
+        "--settle-timeout",
+        "--output",
+        "--broker-base-url",
+        "--broker-token"
+      ]
+    },
+    {
       "name": "record-deployment",
       "summary": "Record that a version is deployed to an environment (POST …/deployed-versions/environment/{uuid}).",
       "arguments": [],

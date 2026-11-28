@@ -175,10 +175,11 @@ describe('the page', () => {
       'href',
       '/ade/dashboard/pacts/publish',
     );
-    // No `apiome pact record` yet: the block says so and carries the REST request.
-    expect(screen.getByTestId('pfm-command-block')).toHaveTextContent(
-      '/pact-broker/pacts/generate',
-    );
+    // The block opens on `apiome pact record` (PFX-9.4) for the chosen mock and consumer.
+    const block = screen.getByTestId('pfm-command-block');
+    expect(block).toHaveTextContent('apiome pact record');
+    expect(block).toHaveTextContent(`--mock ${BILLING.slug}/`);
+    expect(block).toHaveTextContent('-- npm test');
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
   });
 

@@ -59,8 +59,9 @@ curl -fsSL https://get.apiome.dev -o get-apiome.sh && sh ./get-apiome.sh --user
 
 ## Use the GitHub Action
 
-`apiome/pact-action` installs the CLI and runs one of `publish`, `can-i-deploy` or
-`record-deployment` per step. On a pull request, `publish` and `can-i-deploy` keep **one comment**
+`apiome/pact-action` installs the CLI and runs one of `publish`, `can-i-deploy`,
+`record-deployment` or `record` per step. On a pull request, `publish`, `can-i-deploy` and `record`
+keep **one comment**
 on the pull request up to date with their result, and every run writes the result to the job
 summary:
 
@@ -131,6 +132,37 @@ jobs:
 
 `--auto-detect-version-properties` records the branch and the link to this run. The job fails if
 a file is not a pact, or if this commit already published a different pact.
+
+### Record a pact from the hosted mock
+
+A consumer with no Pact tests can still publish a pact: run its ordinary tests against the
+[hosted mock](./pact-from-mock.mdx) and let `record` turn the calls into the pact. The tests get
+`APIOME_MOCK_URL`, `APIOME_MOCK_CAPTURE_HEADER` and `APIOME_MOCK_CAPTURE` in their environment; point
+the HTTP client at the first and send the header (`X-Mock-Capture: <consumer>@<version>`) on every
+request.
+
+```yaml
+      - uses: apiome/apiome/pact-action@main
+        with:
+          command: record
+          mock: billing-api/2.7.0
+          pacticipant: Orders UI
+          run: npm test            # or: pytest, go test ./...
+```
+
+`run` goes through `bash -c`, so `npm ci && npm test` works. The pact is written to
+`pacts/<consumer>-<provider>.json` and published when the tests pass (`publish: false` only writes
+it); `matching` is `type` by default (`exact` or `spec`). The step exits with the tests' own code when
+they fail, and `1` when they pass but nothing was recorded or the pact could not be published. The
+tests' output streams to the log; the job summary and the pull-request comment show the report and the
+last 40 lines. Outside GitHub, run the same thing as a command:
+
+```bash
+apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --publish -- npm test
+```
+
+The key needs **Pacts** → **View**, **Versions** → **View**, **Pacts** → **Delete** (an earlier
+capture of the same commit is deleted first) and the publish permission.
 
 ## 2. The provider is verified
 
@@ -585,7 +617,8 @@ verification result, so it does not count for `can-i-deploy`. Use
 
 ## What fails a job
 
-Every `apiome pact` command exits `0` when it worked and `1` otherwise, as `pact-broker` does:
+Every `apiome pact` command exits `0` when it worked and `1` otherwise, as `pact-broker` does —
+except `record`, which exits with the tests' own code when they fail:
 
 | The job fails when | The message says |
 | --- | --- |
@@ -595,6 +628,7 @@ Every `apiome pact` command exits `0` when it worked and `1` otherwise, as `pact
 | A file is not a pact, or a flag is wrong | the file or flag and the reason |
 | `can-i-deploy` says no, or cannot decide in time | the reason for each integration |
 | `verify` fails or cannot replay everything | each failed pact and each interaction it could not replay |
+| `record`'s tests fail (the job exits with their code), no call reached the mock, or the pact cannot be generated or published | the tests' output, or what to check and the server's refusal |
 
 To try `can-i-deploy` without blocking deploys yet, add `--dry-run`: it prints the verdict and
 exits `0`.

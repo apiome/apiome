@@ -47,7 +47,7 @@ import {
   type MockVersion,
   type StatusInput,
 } from '../lib/pact-from-mock';
-import { pactCommandSurfaces } from '../lib/pact-commands';
+import { pactCommandSurfaces, unsupportedLines } from '../lib/pact-commands';
 import { FIRST_PACT_CARDS } from '../lib/pact-setup';
 import { WAYS_IN } from '../lib/pact-overview';
 
@@ -673,17 +673,53 @@ describe('the address', () => {
 });
 
 describe('the same, from anywhere', () => {
-  it('shows the REST request and says when the command arrives', () => {
-    const action = fromMockCommandAction({
-      session: SESSION.id,
-      provider: ' Billing Service ',
-      matching: 'spec',
-      overrides: [{ interaction: 'POST /invoices', path: '$.id', match: 'uuid' }],
-      leaveOut: ['GET /health returns 200'],
-      tenant: 'acme',
-    });
-    expect(action.verb).toBeNull();
-    expect(action.noCommandReason).toContain('#7322');
+  const INPUT = {
+    project: 'billing-api',
+    version: '2.7.0',
+    consumer: 'Orders UI',
+    consumerVersion: '3.4.0',
+    session: SESSION.id,
+    provider: ' Billing Service ',
+    matching: 'spec' as const,
+    overrides: [{ interaction: 'POST /invoices', path: '$.id', match: 'uuid' as const }],
+    leaveOut: ['GET /health returns 200'],
+    tenant: 'acme',
+  };
+
+  it('is apiome pact record, wrapping the tests', () => {
+    const action = fromMockCommandAction(INPUT);
+    expect(action.verb).toBe('record');
+    expect(action.noCommandReason).toBeUndefined();
+    const apiome = pactCommandSurfaces(action).find((surface) => surface.id === 'apiome')!;
+    expect(apiome.text).toBe(
+      [
+        'apiome pact record \\',
+        '  --mock billing-api/2.7.0 \\',
+        "  --consumer 'Orders UI' \\",
+        '  --consumer-app-version 3.4.0 \\',
+        "  --provider 'Billing Service' \\",
+        '  --matching spec \\',
+        '  --publish \\',
+        '  -- npm test',
+      ].join('\n'),
+    );
+  });
+
+  it('is the GitHub Action record command', () => {
+    const action = pactCommandSurfaces(fromMockCommandAction(INPUT)).find((surface) => surface.id === 'github-action')!;
+    expect(action.text).toContain('command: record');
+    expect(action.text).toContain('mock: billing-api/2.7.0');
+    expect(action.text).toContain('pacticipant: Orders UI');
+    expect(action.text).toContain('version: "3.4.0"');
+    expect(action.text).toContain('run: npm test');
+    expect(action.notes).toEqual([]);
+    const pactCli = pactCommandSurfaces(fromMockCommandAction(INPUT)).find((surface) => surface.id === 'pact-cli')!;
+    expect(pactCli.text).toBeNull();
+    expect(pactCli.unavailable).toContain("Pact CLI has no command for apiome pact record");
+  });
+
+  it('keeps the REST request, and names what the command does not carry', () => {
+    const action = fromMockCommandAction(INPUT);
     expect(action.rest).toEqual({
       method: 'POST',
       path: '/v1/tenants/acme/pact-broker/pacts/generate',
@@ -695,19 +731,34 @@ describe('the same, from anywhere', () => {
         leave_out: ['GET /health returns 200'],
       },
     });
-    const surfaces = pactCommandSurfaces(
-      fromMockCommandAction({
-        session: null,
-        provider: '',
-        matching: 'type',
-        overrides: [],
-        leaveOut: [],
-      }),
-    );
+    expect(unsupportedLines(action)).toEqual([
+      expect.stringMatching(/^Per-field overrides \(1\) is not carried by the command \(REST carries it\)/),
+      expect.stringMatching(/^Interactions left out \(1\) is not carried by the command \(REST carries it\)/),
+    ]);
+  });
+
+  it('shows placeholders before anything is chosen', () => {
+    const action = fromMockCommandAction({
+      project: '',
+      version: '',
+      consumer: '',
+      consumerVersion: '',
+      session: null,
+      provider: '',
+      matching: 'type',
+      overrides: [],
+      leaveOut: [],
+    });
+    const surfaces = pactCommandSurfaces(action);
+    const apiome = surfaces.find((surface) => surface.id === 'apiome')!.text!;
+    expect(apiome).toContain("--mock '<project>/<version>'");
+    expect(apiome).toContain("--consumer '<consumer>'");
+    expect(apiome).not.toContain('--consumer-app-version');
+    expect(apiome).not.toContain('--provider');
+    expect(action.unsupported).toBeUndefined();
     const rest = surfaces.find((surface) => surface.id === 'rest')!;
     expect(rest.text).toContain('/v1/tenants/{tenant}/pact-broker/pacts/generate');
     expect(rest.text).toContain('<capture session id>');
-    expect(surfaces.find((surface) => surface.id === 'apiome')!.text).toBeNull();
   });
 });
 
