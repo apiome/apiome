@@ -642,7 +642,7 @@ describe('the status line', () => {
 });
 
 describe('the address', () => {
-  it('reads the five parameters and reports the rest', () => {
+  it('reads the seven parameters and reports the rest', () => {
     expect(
       readFromMockPrefill({
         project: 'billing-api',
@@ -656,8 +656,18 @@ describe('the address', () => {
       consumer: 'Orders UI',
       consumerVersion: '3.4.0',
       source: '',
+      provider: '',
+      stub: '',
       problems: [],
     });
+    expect(readFromMockPrefill({ stub: 'open', provider: 'Billing Service' })).toMatchObject({
+      stub: 'open',
+      provider: 'Billing Service',
+      problems: [],
+    });
+    expect(readFromMockPrefill({ stub: 'yes' }).problems).toEqual([
+      'The stub in the address must be open; it was not used.',
+    ]);
     const odd = readFromMockPrefill({
       session: 'x',
       consumer: ['a', 'b'],

@@ -20,6 +20,8 @@ test (pact-js, pact-jvm, pact-go or pact-python) with a stub per provider state 
 ``apiome pact record --mock <project>/<version> --consumer … -- <command>`` runs a test command
 against the hosted mock, then turns the calls it made into a pact and optionally publishes it
 (PFX-9.4; see :mod:`apiome_cli.commands.pact_record`). It exits with the wrapped command's own code.
+``apiome pact stub --provider … --pacts main,deployed`` serves the provider's pacts as a hosted mock
+(PFX-9.7; see :mod:`apiome_cli.commands.pact_stub`).
 
 ``apiome pact publish-verification-results <report> --provider … --consumer … --pact-version …
 --provider-app-version …`` publishes the result of a verification that ran elsewhere
@@ -96,7 +98,7 @@ from apiome_cli.client.pact_provider_contract import (
     is_verified,
     summary_lines,
 )
-from apiome_cli.commands import pact_broker, pact_record, pact_retention, pact_setup
+from apiome_cli.commands import pact_broker, pact_record, pact_retention, pact_setup, pact_stub
 from apiome_cli.commands.pact_broker import BROKER_BASE_URL, BROKER_TOKEN
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SUCCESS, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
@@ -663,6 +665,9 @@ for _name, _command in pact_broker.COMMANDS:
 
 # PFX-9.4 (#7322): wrap a test command against the hosted mock and turn its calls into a pact.
 app.command("record")(pact_record.record)
+
+# PFX-9.7 (#7325): serve a provider's pacts as a hosted mock.
+app.command("stub")(pact_stub.stub)
 
 # `apiome pact retention show|set|preview` — the Contracts clean-up rules (PFX-8.14, #7311).
 app.add_typer(pact_retention.app, name="retention")

@@ -163,9 +163,10 @@ describe('the page', () => {
     );
 
     const header = container.querySelector('[data-testid="page-header"]')!;
+    // Serve pacts as a mock (PFX-9.7) and Other ways to publish: DESIGN.md §5.3 allows two.
     expect(countHeaderActions(header)).toEqual({
       primary: 1,
-      secondary: 1,
+      secondary: 2,
       overflow: 0,
       selects: [],
     });

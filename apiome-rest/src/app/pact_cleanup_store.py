@@ -111,6 +111,9 @@ AUDIT_ACTIONS = (
     # PFX-9.6 (#7324): a mock's standing recording policy saved; a held pact discarded.
     "pacts.recording.settings",
     "pacts.held.discard",
+    # PFX-9.7 (#7325): a pact stub saved or deleted.
+    "pacts.stub.save",
+    "pacts.stub.delete",
     "pacts.purge",
 )
 

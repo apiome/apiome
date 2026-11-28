@@ -712,6 +712,23 @@ apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --matching ty
 apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" -a 3.4.0 -- pytest tests/contract
 ```
 
+`apiome pact stub` (PFX-9.7) serves a provider's published pacts as a hosted mock (`PUT
+/v1/tenants/{t}/pact-stubs/{provider}/{name}`). `--pacts` chooses them — `main` (each consumer's latest pact
+from its main branch), `deployed` or `deployed:<environment>`, `<consumer>@<version>`; comma-separated or
+repeated. The mock then answers `{mock}/{tenant}/~pacts/{provider}/{name}/…` with the example of the
+interaction each request matches; `X-Mock-Scenario: <provider state>` picks the state. A request no interaction
+matches is answered by the spec mock (`--fallback spec`, the default, with `--fallback-mock <project>/<version>`)
+or with a 501 (`--fallback not-implemented`); every answer carries `X-Mock-Stub: pact | fallback-spec | no-match`.
+The command prints the URL, the pacts and interactions served, the provider states, and everything not served
+with the reason. `--name` sets the URL's last segment (default: from `--pacts`); re-running replaces the stub;
+`--delete` stops serving it. Needs `pacts:create` (`pacts:delete` to delete). Callers of the stub send a
+workspace API key as `X-Api-Key`.
+
+```bash
+apiome pact stub --provider "Billing Service" --pacts main,deployed --fallback-mock billing-api/2.7.0
+apiome pact stub --provider "Billing Service" --pacts "Orders UI@3.4.0" --fallback not-implemented
+```
+
 `delete-version` is soft: `restore-version` brings the version back with its pacts, results and
 deployments until it is purged (`APIOME_PACT_DELETION_GRACE_DAYS`, default 30). A version that is
 deployed or released is refused — record its undeployment first; the CLI never forces it (PFX-8.11).

@@ -3070,6 +3070,16 @@
       ]
     },
     {
+      "id": "pact-stub-dialog",
+      "route": "/ade/dashboard/pacts/from-mock",
+      "waitFor": "[data-testid=\"pfm-stub\"]",
+      "data": "fixture:hive-a11y/pact-stub-dialog.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactFromMock/StubDialog.tsx",
+        "apiome-ui/lib/pact-stub.ts"
+      ]
+    },
+    {
       "id": "pact-export",
       "route": "/ade/dashboard/pacts/export",
       "waitFor": "[data-testid=\"pexp-operations\"]",

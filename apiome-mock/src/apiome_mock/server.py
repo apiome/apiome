@@ -8,6 +8,7 @@ from typing import AsyncIterator, cast
 
 import structlog
 from app.pact_capture import CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
+from app.pact_stub import STUB_HEADER, STUB_URL_SEGMENT
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse, Response
 from psycopg_pool import AsyncConnectionPool
@@ -38,6 +39,7 @@ from apiome_mock.guard import (
 )
 from apiome_mock.handler import handle_mock_request
 from apiome_mock.logging_config import configure_logging
+from apiome_mock.pact_stub_runtime import PactStubCache, run_stub_notify_listener, serve_pact_stub
 from apiome_mock.postgres_session_store import PostgresSessionStore, run_session_expiry_sweeper
 from apiome_mock.preview_routes import create_preview_router
 from apiome_mock.sandbox_routes import create_sandbox_router
@@ -120,6 +122,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
     )
     await grpc_runtime.start()
 
+    # Pact stubs (#7325, PFX-9.7): compiled once, rebuilt when V464's triggers say their pacts changed.
+    pact_stub_cache = PactStubCache(
+        ttl_seconds=settings.pact_stub_cache_ttl_seconds,
+        max_entries=settings.pact_stub_cache_max_entries,
+    )
+    stub_listener_task = asyncio.create_task(
+        run_stub_notify_listener(str(settings.database_url), pact_stub_cache, stop_event=stop_event)
+    )
+
     session_store = create_session_store(settings, pool)
     # Expired Postgres sessions are deleted here, in batches, never on the request path (#7209).
     session_sweeper_task: asyncio.Task[None] | None = None
@@ -181,6 +192,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
     app.state.capture_proxy = capture_proxy
     app.state.capture_recorder = capture_recorder
     app.state.grpc_runtime = grpc_runtime
+    app.state.pact_stub_cache = pact_stub_cache
     yield {
         MOCK_DB_POOL_KEY: pool,
         MOCK_SPEC_CACHE_KEY: cache,
@@ -199,6 +211,11 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
             await producer_task
         except asyncio.CancelledError:
             pass
+    stub_listener_task.cancel()
+    try:
+        await stub_listener_task
+    except asyncio.CancelledError:
+        pass
     capture_sweeper_task.cancel()
     try:
         await capture_sweeper_task
@@ -253,6 +270,59 @@ def create_app() -> FastAPI:
     # longer resolves anything itself; it forwards here, so the ephemeral instances it provisions
     # are answered by the same engine as every other mock request.
     app.include_router(create_sandbox_router())
+
+    # Pact stubs (#7325, PFX-9.7): `/{t}/~pacts/{provider}/{name}/…` answers with what the stub's pacts
+    # promise. Declared before every three-segment route; a project slug never starts with `~`.
+    @app.api_route(
+        f"/{{tenant}}/{STUB_URL_SEGMENT}/{{provider}}/{{name}}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    )
+    @app.api_route(
+        f"/{{tenant}}/{STUB_URL_SEGMENT}/{{provider}}/{{name}}/{{path:path}}",
+        methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD"],
+    )
+    async def pact_stub_route(request: Request, tenant: str, provider: str, name: str, path: str = "") -> Response:
+        pool: AsyncConnectionPool = app.state.db_pool
+        settings = get_settings()
+        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
+        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
+        stub_version = f"{provider}/{name}"
+        blocked = await enforce_mock_limits(
+            request, tenant=tenant, project=STUB_URL_SEGMENT, version=stub_version, pool=pool, settings=settings
+        )
+        if blocked is not None:
+            return blocked
+
+        async def spec_fallback(project: str, version: str) -> Response:
+            return await serve_rest(request, tenant, project, version, path, validated_key, limits_checked=True)
+
+        response = await serve_pact_stub(
+            request,
+            tenant=tenant,
+            provider=provider,
+            name=name,
+            path=path,
+            pool=pool,
+            cache=app.state.pact_stub_cache,
+            api_key_tenant=validated_key.tenant_slug if validated_key is not None else None,
+            spec_fallback=spec_fallback,
+        )
+        if response.headers.get(STUB_HEADER) == "pact":
+            limits = await resolve_limits_for_tenant(pool, tenant, settings=settings)
+            if limits is not None:
+                record_mock_request(
+                    pool=pool,
+                    request=request,
+                    tenant=tenant,
+                    project=STUB_URL_SEGMENT,
+                    version=stub_version,
+                    path=path,
+                    status_code=response.status_code,
+                    tenant_id=limits.tenant_id,
+                    api_key_id=validated_key.id if validated_key is not None else None,
+                    settings=settings,
+                )
+        return response
 
     @app.websocket("/{tenant}/{project}/{version}/events/ws/{channel_key:path}")
     async def event_websocket(
@@ -322,13 +392,15 @@ def create_app() -> FastAPI:
         path: str,
         validated_key: ValidatedApiKey | None | object = _unvalidated,
         capture_token: str | None = None,
+        limits_checked: bool = False,
     ) -> Response:
         """Serve one request through the REST (OpenAPI) mock path: limits, resolution, usage.
 
         ``validated_key`` is the key a caller already validated for this request (the GraphQL
         route falling through to REST), so a request's key is checked once (#7207).
         ``capture_token`` is the token of a private capture URL (#7319); the call is served for
-        the path after it and recorded for the link's consumer.
+        the path after it and recorded for the link's consumer. ``limits_checked`` is set by a
+        pact stub falling back to the spec mock (#7325): the stub already counted the request.
         """
         pool: AsyncConnectionPool = app.state.db_pool
         cache: SpecCache = app.state.spec_cache
@@ -345,16 +417,17 @@ def create_app() -> FastAPI:
             )
         api_key = cast("ValidatedApiKey | None", validated_key)
 
-        blocked = await enforce_mock_limits(
-            request,
-            tenant=tenant,
-            project=project,
-            version=version,
-            pool=pool,
-            settings=settings,
-        )
-        if blocked is not None:
-            return blocked
+        if not limits_checked:
+            blocked = await enforce_mock_limits(
+                request,
+                tenant=tenant,
+                project=project,
+                version=version,
+                pool=pool,
+                settings=settings,
+            )
+            if blocked is not None:
+                return blocked
 
         limits = await resolve_limits_for_tenant(pool, tenant, settings=settings)
         capture_link = None

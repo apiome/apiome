@@ -437,6 +437,22 @@
         "--broker-base-url": "The workspace you are signed in to",
         "--broker-token": "Your session"
       }
+    },
+    {
+      "cli": "stub",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "rest": "PUT /v1/tenants/{tenant}/pact-stubs/{provider}/{name}",
+      "fields": {
+        "--provider": "Serve pacts as a mock → Provider",
+        "--pacts": "Serve pacts as a mock → Pacts to serve",
+        "--name": "Serve pacts as a mock → the stub URL (named after the pacts to serve)",
+        "--fallback": "Serve pacts as a mock → When no interaction matches",
+        "--fallback-mock": "Where the interactions come from → Mock — project and Mock — version (the spec that answers)",
+        "--delete": "Serve pacts as a mock → Create stub replaces a stub of the same name; deleting one is the command's or REST's",
+        "--output": "Serve pacts as a mock → the result (pacts, provider states, what is not served)",
+        "--broker-base-url": "The workspace you are signed in to",
+        "--broker-token": "Your session"
+      }
     }
   ],
   "writeRoutes": [
@@ -899,6 +915,13 @@
       "ui": "/ade/dashboard/pacts/from-mock",
       "cli": null,
       "reason": "A held pact is reviewed on the page before it is discarded; no command reviews one (PFX-9.6, #7324)."
+    },
+    {
+      "method": "PUT",
+      "bff": "/api/pact/stubs/[provider]/[name]",
+      "rest": "PUT /v1/tenants/{tenant}/pact-stubs/{provider}/{name}",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": "stub"
     }
   ]
 }

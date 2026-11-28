@@ -29,6 +29,7 @@ import { verificationRoute } from '@lib/pact-verification';
 import { pairHealthRoute } from '@lib/pact-health';
 import { SETUP_ROUTE } from '@lib/pact-setup';
 import { CAN_I_DEPLOY_ROUTE } from '@lib/pact-matrix';
+import { stubDialogRoute } from '@lib/pact-stub';
 import {
   KIND_LABEL,
   WAYS_IN,
@@ -122,6 +123,15 @@ function RowMenu({ row }: { row: PactIntegration }) {
     { id: 'verification', label: 'Verification history', href: verificationRoute(row.provider, row.consumer) },
     { id: 'health', label: 'Pair health', href: pairHealthRoute(row.provider, row.consumer) },
     { id: 'can-i-deploy', label: 'Can I deploy?', href: canIDeploy },
+    {
+      id: 'stub',
+      label: 'Serve as a mock',
+      href: stubDialogRoute({
+        provider: row.provider_name,
+        consumer: row.consumer_name,
+        consumerVersion: row.consumer_version,
+      }),
+    },
   ];
   return (
     <DropdownMenu.Root>

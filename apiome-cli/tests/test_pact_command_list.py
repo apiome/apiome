@@ -44,7 +44,7 @@ def test_every_registered_pact_command_is_listed() -> None:
             for command in group.typer_instance.registered_commands
         }
     assert names == registered
-    assert len(names) == 29  # PFX-9.4 (#7322) added `record`
+    assert len(names) == 30  # PFX-9.4 (#7322) added `record`, PFX-9.7 (#7325) `stub`
     assert {"retention preview", "retention set", "retention show"} <= names
 
 

@@ -347,7 +347,8 @@ const ADDITIONAL: A11yRoute[] = [
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it
-    // current from CI, dumped by `tests/pact-recording-ui.test.tsx`.
+    // current from CI, dumped by `tests/pact-recording-ui.test.tsx`; PFX-9.7 (#7325): Serve pacts as
+    // a mock, dumped by `tests/pact-stub-ui.test.tsx`.
     id: 'pact-from-mock',
     mockup: 'contracts/pact-from-mock.html',
     subject: {
@@ -358,6 +359,7 @@ const ADDITIONAL: A11yRoute[] = [
         'pact-from-mock-review.html',
         'pact-from-mock-scenarios.html',
         'pact-from-mock-ci.html',
+        'pact-stub-dialog.html',
       ],
     },
   },

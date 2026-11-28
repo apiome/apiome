@@ -913,6 +913,25 @@
       "audit": "pacts.held.discard",
       "auditedBy": "transaction",
       "body": {}
+    },
+    {
+      "id": "stub.save",
+      "label": "Create or replace a pact stub (serve pacts as a mock)",
+      "permission": "pacts:create",
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/pact-stubs/{provider}/{name}",
+      "audit": "pacts.stub.save",
+      "auditedBy": "transaction",
+      "body": {"sources": [{"kind": "main"}], "fallback": "not-implemented"}
+    },
+    {
+      "id": "stub.delete",
+      "label": "Delete a pact stub",
+      "permission": "pacts:delete",
+      "method": "DELETE",
+      "path": "/v1/tenants/{tenant}/pact-stubs/{provider}/{name}",
+      "audit": "pacts.stub.delete",
+      "auditedBy": "transaction"
     }
   ],
   "reads": [

@@ -1,0 +1,33 @@
+{
+  "pacts": [
+    [
+      "Reporting Job",
+      "1.0.0",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      1
+    ]
+  ],
+  "answers": [
+    {
+      "interaction": "a request for the ledger summary",
+      "states": [
+        "the ledger has entries"
+      ],
+      "request": "GET /summary?year=2026",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json; charset=utf-8"
+        ]
+      ],
+      "body": "{\"year\": 2026, \"entries\": [{\"account\": \"4000\", \"balance\": 12.5}], \"currency\": \"EUR\"}",
+      "other_scenarios": []
+    }
+  ],
+  "skipped": [],
+  "notes": [],
+  "scenarios": [
+    "the ledger has entries"
+  ]
+}
