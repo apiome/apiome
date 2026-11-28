@@ -1,0 +1,205 @@
+[
+  {
+    "id": 1,
+    "method": "GET",
+    "path": "/reports/daily",
+    "path_template": "/reports/{name}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/reports/daily",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "text/plain"
+      },
+      "body": "date,total\n2026-11-27,4200\n",
+      "mediaType": "text/plain"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 2,
+    "method": "GET",
+    "path": "/exports/9",
+    "path_template": "/exports/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/exports/9",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": null,
+      "mediaType": "application/json"
+    },
+    "redactions": [
+      {
+        "pointer": "/response/body",
+        "rule": "body-too-large",
+        "reason": "The body is over the capture limit."
+      }
+    ],
+    "redaction_count": 0
+  },
+  {
+    "id": 3,
+    "method": "GET",
+    "path": "/orders/3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+    "path_template": "/orders/{orderId}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/orders/3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "orderId": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "state": "open"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 4,
+    "method": "GET",
+    "path": "/orders/9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+    "path_template": "/orders/{orderId}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/orders/9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "orderId": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+        "state": "paid"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 5,
+    "method": "GET",
+    "path": "/invoices/9",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 404,
+    "origin": "forced",
+    "origin_detail": "forced-status: Prefer code=404",
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/9",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "no invoice with that id"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 6,
+    "method": "GET",
+    "path": "/orders/not-a-uuid",
+    "path_template": "/orders/{orderId}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "rejected",
+    "origin_detail": "request-invalid: orderId is not a uuid",
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/orders/not-a-uuid",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "orderId": "not-a-uuid",
+        "state": "open"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  }
+]

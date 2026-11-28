@@ -920,6 +920,19 @@ ENDPOINTS: Tuple[BrokerEndpoint, ...] = (
     ),
     _e(
         _G_APIOME,
+        "/pacts/generate",
+        "Generate a pact from a mock capture session",
+        "POST",
+        "POST",
+        used_by="`apiome pact record`, the Pact from a mock page",
+        note=(
+            "Not a Pact Broker endpoint. Turns the calls a consumer made to the hosted mock with "
+            "`X-Mock-Capture` into a Pact v4 document and a report (left-out calls, overrides, the check "
+            "against the mocked spec, the change since the previous pact); stores nothing (PFX-9.2, #7320)."
+        ),
+    ),
+    _e(
+        _G_APIOME,
         "/contracts/provider/{provider}/version/{providerVersion}/check",
         "Check a provider contract before publishing it",
         "POST",

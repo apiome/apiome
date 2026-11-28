@@ -1,0 +1,203 @@
+{
+  "pact": {
+    "consumer": {
+      "name": "Orders UI"
+    },
+    "provider": {
+      "name": "Billing Service"
+    },
+    "interactions": [
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /exports/{id} returns 200",
+        "request": {
+          "method": "GET",
+          "path": "/exports/9"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices/{id} returns 404",
+        "request": {
+          "method": "GET",
+          "path": "/invoices/9"
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "error": "no invoice with that id"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /orders/{orderId} returns 200",
+        "request": {
+          "method": "GET",
+          "path": "/orders/3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b"
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "orderId": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+              "state": "open"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /reports/{name} returns 200",
+        "request": {
+          "method": "GET",
+          "path": "/reports/daily"
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "text/plain"
+            ]
+          },
+          "body": {
+            "content": "date,total\n2026-11-27,4200\n",
+            "contentType": "text/plain",
+            "encoded": false
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "pactSpecification": {
+        "version": "4.0"
+      }
+    }
+  },
+  "interactions": [
+    {
+      "description": "GET /exports/{id} returns 200",
+      "operation": "GET /exports/{id}",
+      "status": 200,
+      "state": null,
+      "state_source": null,
+      "calls": 1,
+      "call_ids": [
+        "2"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent.",
+        "The response body was not stored (The body is over the capture limit.); any body is accepted."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 0
+    },
+    {
+      "description": "GET /invoices/{id} returns 404",
+      "operation": "GET /invoices/{id}",
+      "status": 404,
+      "state": null,
+      "state_source": null,
+      "calls": 1,
+      "call_ids": [
+        "5"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "The status was forced with Prefer: code=; the provider must be able to return it.",
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 0
+    },
+    {
+      "description": "GET /orders/{orderId} returns 200",
+      "operation": "GET /orders/{orderId}",
+      "status": 200,
+      "state": null,
+      "state_source": null,
+      "calls": 2,
+      "call_ids": [
+        "3",
+        "4"
+      ],
+      "distinct_paths": 2,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent.",
+        "1 other call(s) returned different values; exact matching keeps the first."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 0
+    },
+    {
+      "description": "GET /reports/{name} returns 200",
+      "operation": "GET /reports/{name}",
+      "status": 200,
+      "state": null,
+      "state_source": null,
+      "calls": 1,
+      "call_ids": [
+        "1"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent.",
+        "The response body is not JSON; it is expected exactly as the first call returned it."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 0
+    }
+  ],
+  "excluded": [
+    {
+      "call_id": "6",
+      "method": "GET",
+      "path": "/orders/not-a-uuid",
+      "status": 200,
+      "origin": "rejected",
+      "reason": "The mock refused the request itself, so the request does not satisfy the spec; left out. (request-invalid: orderId is not a uuid)"
+    }
+  ],
+  "overrides": [
+    {
+      "interaction": "GET /reports/{name}",
+      "path": "$",
+      "match": "type",
+      "status": null,
+      "state": null,
+      "applied_to": [],
+      "not_applied": [
+        {
+          "interaction": "GET /reports/{name} returns 200",
+          "reason": "The response has no JSON body."
+        }
+      ],
+      "reason": "It applied to no interaction; see not_applied."
+    }
+  ],
+  "empty_reason": null
+}

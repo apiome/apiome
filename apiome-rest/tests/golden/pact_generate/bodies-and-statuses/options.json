@@ -1,0 +1,9 @@
+{
+  "overrides": [
+    {
+      "interaction": "GET /reports/{name}",
+      "path": "$",
+      "match": "type"
+    }
+  ]
+}

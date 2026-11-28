@@ -1,0 +1,402 @@
+[
+  {
+    "id": 1,
+    "method": "GET",
+    "path": "/invoices/42",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/42",
+      "query": [
+        {
+          "name": "expand",
+          "value": "lines"
+        }
+      ],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0",
+        "X-Tenant": "acme",
+        "Accept": "application/json"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 42,
+        "amount": 1250,
+        "currency": "EUR",
+        "uid": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+        "issued_at": "2026-11-07T09:30:00Z",
+        "due": "2026-12-01",
+        "lines": [
+          {
+            "sku": "SKU-42",
+            "qty": 1
+          }
+        ],
+        "memo": null
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 2,
+    "method": "GET",
+    "path": "/invoices/43",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/43",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0",
+        "X-Tenant": "acme"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 43,
+        "amount": 99,
+        "currency": "EUR",
+        "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "issued_at": "2026-11-08T09:30:00Z",
+        "due": "2026-12-01",
+        "lines": [
+          {
+            "sku": "SKU-43",
+            "qty": 1
+          }
+        ],
+        "memo": "paid by card",
+        "note": "first order"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 3,
+    "method": "GET",
+    "path": "/invoices/107",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/107",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0",
+        "X-Tenant": "acme"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 107,
+        "amount": 4000,
+        "currency": "EUR",
+        "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "issued_at": "2026-11-09T09:30:00Z",
+        "due": "2026-12-01",
+        "lines": [
+          {
+            "sku": "SKU-107",
+            "qty": 1
+          }
+        ],
+        "memo": "net 30"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 4,
+    "method": "GET",
+    "path": "/invoices/7",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 404,
+    "origin": "scenario",
+    "origin_detail": null,
+    "scenario": "not-found",
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/7",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "no invoice with that id"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 5,
+    "method": "GET",
+    "path": "/invoices/8",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 404,
+    "origin": "scenario",
+    "origin_detail": null,
+    "scenario": "not-found",
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/8",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "no invoice with that id"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 6,
+    "method": "GET",
+    "path": "/invoices/42",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 503,
+    "origin": "chaos",
+    "origin_detail": "chaos-error: 503 injected",
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/invoices/42",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 503,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "chaos"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 7,
+    "method": "GET",
+    "path": "/health",
+    "path_template": null,
+    "operation_key": null,
+    "status": 200,
+    "origin": "off-spec",
+    "origin_detail": "no-operation",
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/health",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "ok": true
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 8,
+    "method": "POST",
+    "path": "/invoices",
+    "path_template": "/invoices",
+    "operation_key": null,
+    "status": 400,
+    "origin": "rejected",
+    "origin_detail": "request-invalid: amount is required",
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "POST",
+      "path": "/invoices",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": {
+        "currency": "EUR"
+      },
+      "mediaType": "application/json"
+    },
+    "response": {
+      "status": 400,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "amount is required"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 9,
+    "method": "GET",
+    "path": "/customers/7",
+    "path_template": "/customers/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/customers/7",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 7,
+        "name": "Ada",
+        "phone": "+44 20 7946 0000"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [
+      {
+        "pointer": "/response/body/email",
+        "rule": "pattern:email",
+        "reason": "an email address"
+      }
+    ],
+    "redaction_count": 1
+  },
+  {
+    "id": 10,
+    "method": "GET",
+    "path": "/customers/8",
+    "path_template": "/customers/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "spec",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": null,
+    "request": {
+      "method": "GET",
+      "path": "/customers/8",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 8,
+        "name": "Grace",
+        "phone": "+1 555 0100"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [
+      {
+        "pointer": "/response/body/email",
+        "rule": "pattern:email",
+        "reason": "an email address"
+      },
+      {
+        "pointer": "/response/body/secret_hint",
+        "rule": "pattern:email",
+        "reason": "an email address"
+      }
+    ],
+    "redaction_count": 2
+  }
+]

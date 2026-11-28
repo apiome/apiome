@@ -947,6 +947,12 @@
       "path": "/v1/tenants/{tenant}/pact-broker/pacts/check",
       "permission": "pacts:view",
       "why": "The pre-publish check: compares an unpublished pact with provider contracts and writes nothing. A draft: selector also needs versions:view."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/pact-broker/pacts/generate",
+      "permission": "pacts:view",
+      "why": "Generates a pact from a mock capture session and returns it with its report; writes nothing. Also needs versions:view (the mocked spec revision is read)."
     }
   ]
 }

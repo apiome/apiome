@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.890.0] - 2026-11-30
+
+### Added
+- **Pact generation engine (PFX-9.2, #7320).** OpenAPI 1.714.0.
+  - `POST /v1/tenants/{t}/pact-broker/pacts/generate` turns a mock capture session (PFX-9.1) into a Pact v4
+    document and a report, and stores nothing. Not a Pact Broker endpoint: catalogued as an Apiome addition.
+  - Calls are grouped by operation (method + spec path), status and provider state. Chaos-injected, off-spec and
+    rejected calls are left out, each listed in `report.excluded` with its reason. A forced status is kept, noted.
+  - Provider states come from the scenario (named after it) or the stateful session (`a resource exists at
+    <path>`, `no resource exists at <path>` for a 404, `resources created earlier exist at <collection>`) behind
+    each answer; path parameter values are the state's `params`.
+  - `matching`: `exact` (first call's values), `type` (default; `type` on `$`) or `spec` (also `uuid` /
+    `date-time` / `date` formats, `pattern`s and integers). A matcher is written only when every captured value
+    satisfies it. A field is expected only when every response of the group has it; a field that is sometimes
+    `null` is matched as type-or-null; anything left out is listed with the reason. The request path is matched by
+    the spec's parameter shapes; undeclared request headers are left out and named.
+  - Redacted response fields are restored from the spec's example with a `type` match, or left out; both reported.
+  - Per-field `overrides` (`exact`, `type`, `integer`, `number`, `decimal`, `boolean`, `uuid`, `datetime`, `date`,
+    `regex`, `omit`), each reporting `applied_to` and `not_applied` with reasons.
+  - `report.spec_check` compares the pact with the mocked spec revision; `report.previous` diffs it against the
+    consumer's previous pact (`added`, `removed`, per-interaction `fields_added` / `fields_removed`, `looser`).
+  - `fields: read` is refused with `pact-generate-field-usage-unavailable` until field-usage reports exist
+    (PFX-9.8). A provider is taken from the pacticipant bound to the mocked project, else
+    `pact-generate-provider-unknown`.
+  - Requires `pacts:view` and `versions:view`; budgeted by `pact_check_rate_limit_per_minute`; permission-matrix
+    row. `app.pact_value_match.matcher_problem` is the verifier's value check, now public.
+  - Tests: golden corpus (`tests/golden/pact_generate`, three sessions × three modes), seeded property tests (a
+    generated pact is always compatible with the mocked spec, and satisfied by every response it came from), unit,
+    store and route tests (tenant isolation, RBAC, every failure path).
+
 ## [1.889.0] - 2026-11-30
 
 ### Added

@@ -68,6 +68,7 @@ __all__ = [
     "match_body",
     "match_headers",
     "match_response",
+    "matcher_problem",
     "mismatch_rule",
 ]
 
@@ -1015,6 +1016,23 @@ def _scalar_problem(
     if kind == "contenttype":
         return _content_type_problem(matcher, None if text is None else text.encode("utf-8"))
     return (f"the matcher '{kind}'", f"the matcher '{kind}' is not one this verifier applies, so it cannot be applied")
+
+
+def matcher_problem(matcher: Mapping[str, Any], value: Any) -> Optional[str]:
+    """Whether one JSON value satisfies a value-only matcher, as the verifier would judge it.
+
+    The pact generator (PFX-9.2) asks this before it writes a matcher, so a generated pact never
+    asks for something the captured response did not have.
+
+    Args:
+        matcher: A matcher object (``{"match": "regex", "regex": "…"}``, ``{"match": "integer"}``).
+        value: The value.
+
+    Returns:
+        ``None`` when the value satisfies it, else the clause saying why not.
+    """
+    problem = _scalar_problem(_matcher_kind(matcher), matcher, value)
+    return None if problem is None else problem[1]
 
 
 def _content_type_problem(matcher: Mapping[str, Any], data: Optional[bytes]) -> Optional[Tuple[str, str]]:
