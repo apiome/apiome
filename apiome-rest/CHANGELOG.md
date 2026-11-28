@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.894.0] - 2026-11-30
+
+### Added
+- **Serve pacts as a mock (PFX-9.7, #7325).** OpenAPI 1.718.0.
+  - `PUT /v1/tenants/{t}/pact-stubs/{provider}/{name}` — create or replace a **pact stub**: a hosted mock at
+    `{mock}/{tenant}/~pacts/{provider}/{name}/…` that answers each request with the example of the interaction it
+    matches in the selected pacts. `sources` (1–10): `{"kind": "main"}` (each consumer's latest pact from its main
+    branch), `{"kind": "deployed", "environment"?}` (every consumer version deployed there, or anywhere),
+    `{"kind": "version", "consumer", "version"}`. `fallback`: `spec` (default; needs `fallback_mock`
+    `{project, version}`, whose spec mock answers a request no interaction matches) or `not-implemented` (a 501).
+    Answers the stub with its `url` and `created`. `pacts:create`; audited `pacts.stub.save`. `422`
+    `pact-stub-name-invalid` / `pact-stub-source-invalid` / `pact-stub-fallback-mock-required`.
+  - `GET /v1/tenants/{t}/pact-stubs` (`provider` narrows) and `GET …/pact-stubs/{provider}/{name}` — the stub and its
+    `report`: the pacts its sources choose now (with the sources that chose each), every interaction served (method,
+    path, status, provider `states` to send as `X-Mock-Scenario`), and `skipped` — every source that chose nothing
+    and every interaction not served (a message, a plugin or non-HTTP interaction, an unreadable body or status, a
+    duplicate), each with its reason. `pacts:view`. `404 pact-stub-not-found`.
+  - `DELETE …/pact-stubs/{provider}/{name}` — stop serving it. `pacts:delete`; audited `pacts.stub.delete`.
+  - apiome-db V464: `pact_stub`, and `pact_stub_notify()` triggers on the stub, pact publication, branch, version,
+    pacticipant, deployment and release tables (`NOTIFY apiome_pact_stub_changed`, tenant id), so the mock rebuilds a
+    stub when its pacts change and serving reads nothing from the database.
+  - The provider-publication SQL the selectors read moved to `app.pact_candidate_sql` (shared with the mock).
+
 ## [1.893.0] - 2026-11-30
 
 ### Added

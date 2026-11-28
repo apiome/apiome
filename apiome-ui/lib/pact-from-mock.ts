@@ -1405,12 +1405,24 @@ export interface FromMockPrefill {
   consumerVersion: string;
   /** The source to open on (`?source=`, e.g. `ci` from the landing's held status); `''` = record. */
   source: string;
+  /** The provider **Serve pacts as a mock** starts on (`?provider=`, from the landing's row menu). */
+  provider: string;
+  /** `open` opens **Serve pacts as a mock** (`?stub=open`, PFX-9.7). */
+  stub: string;
   /** Parameters that could not be used, each said in a sentence. */
   problems: string[];
 }
 
 /** The parameters the page reads. */
-export const PREFILL_PARAMS = ['project', 'version', 'consumer', 'consumerVersion', 'source'] as const;
+export const PREFILL_PARAMS = [
+  'project',
+  'version',
+  'consumer',
+  'consumerVersion',
+  'source',
+  'provider',
+  'stub',
+] as const;
 
 /** The sources `?source=` may name (the page's source cards, PFX-9.5 / 9.6). */
 export const PREFILL_SOURCES = ['record', 'traffic', 'scenarios', 'ci'] as const;
@@ -1430,6 +1442,8 @@ export function readFromMockPrefill(
     consumer: '',
     consumerVersion: '',
     source: '',
+    provider: '',
+    stub: '',
     problems: [],
   };
   for (const [key, raw] of Object.entries(query)) {
@@ -1452,6 +1466,10 @@ export function readFromMockPrefill(
       prefill.problems.push(
         `The source in the address must be one of ${PREFILL_SOURCES.join(', ')}; it was not used.`,
       );
+      continue;
+    }
+    if (key === 'stub' && raw !== 'open') {
+      prefill.problems.push('The stub in the address must be open; it was not used.');
       continue;
     }
     prefill[key as (typeof PREFILL_PARAMS)[number]] = raw;

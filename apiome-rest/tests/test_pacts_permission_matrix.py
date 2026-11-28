@@ -61,6 +61,7 @@ PATH_VALUES = {
     "state": "00000000-0000-4000-8000-000000000004",
     "project": "payments",
     "run": "00000000-0000-4000-8000-000000000005",
+    "name": "main",
 }
 
 #: The status the stubbed predicate raises for a granted permission.

@@ -1,0 +1,45 @@
+{
+  "pacts": [
+    [
+      "Orders UI",
+      "1.0.0",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      2
+    ]
+  ],
+  "answers": [
+    {
+      "interaction": "list open invoices",
+      "states": [],
+      "request": "GET /invoices?status=open",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"invoices\": [{\"id\": 1, \"currency\": \"EUR\", \"tags\": {\"priority\": \"high\"}}], \"page\": {\"number\": 1, \"last\": false}}",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "create an invoice",
+      "states": [],
+      "request": "POST /invoices",
+      "status": 201,
+      "headers": [
+        [
+          "Location",
+          "/invoices/1"
+        ]
+      ],
+      "body": "",
+      "other_scenarios": []
+    }
+  ],
+  "skipped": [],
+  "notes": [
+    "1 interaction(s) declare response generators; the stub answers with the recorded example."
+  ],
+  "scenarios": []
+}

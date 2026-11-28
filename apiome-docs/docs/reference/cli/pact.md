@@ -18,7 +18,7 @@ Pact Broker: publish pacts, can-i-deploy, deployments, webhooks and verification
 apiome pact [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`can-i-deploy`](#pact-can-i-deploy), [`check`](#pact-check), [`create-environment`](#pact-create-environment), [`create-or-update-pacticipant`](#pact-create-or-update-pacticipant), [`create-version-tag`](#pact-create-version-tag), [`create-webhook`](#pact-create-webhook), [`delete-pacticipant`](#pact-delete-pacticipant), [`delete-version`](#pact-delete-version), [`describe-version`](#pact-describe-version), [`export-consumer-contract`](#pact-export-consumer-contract), [`export-postman`](#pact-export-postman), [`list-pacticipants`](#pact-list-pacticipants), [`migrate`](#pact-migrate), [`publish`](#pact-publish), [`publish-consumer-contract`](#pact-publish-consumer-contract), [`publish-provider-contract`](#pact-publish-provider-contract), [`publish-verification-results`](#pact-publish-verification-results), [`record`](#pact-record), [`record-deployment`](#pact-record-deployment), [`record-release`](#pact-record-release), [`record-support-ended`](#pact-record-support-ended), [`record-undeployment`](#pact-record-undeployment), [`restore-version`](#pact-restore-version), [`retention`](#pact-retention), [`scaffold-provider-tests`](#pact-scaffold-provider-tests), [`setup`](#pact-setup), [`verify`](#pact-verify).
+Subcommands: [`can-i-deploy`](#pact-can-i-deploy), [`check`](#pact-check), [`create-environment`](#pact-create-environment), [`create-or-update-pacticipant`](#pact-create-or-update-pacticipant), [`create-version-tag`](#pact-create-version-tag), [`create-webhook`](#pact-create-webhook), [`delete-pacticipant`](#pact-delete-pacticipant), [`delete-version`](#pact-delete-version), [`describe-version`](#pact-describe-version), [`export-consumer-contract`](#pact-export-consumer-contract), [`export-postman`](#pact-export-postman), [`list-pacticipants`](#pact-list-pacticipants), [`migrate`](#pact-migrate), [`publish`](#pact-publish), [`publish-consumer-contract`](#pact-publish-consumer-contract), [`publish-provider-contract`](#pact-publish-provider-contract), [`publish-verification-results`](#pact-publish-verification-results), [`record`](#pact-record), [`record-deployment`](#pact-record-deployment), [`record-release`](#pact-record-release), [`record-support-ended`](#pact-record-support-ended), [`record-undeployment`](#pact-record-undeployment), [`restore-version`](#pact-restore-version), [`retention`](#pact-retention), [`scaffold-provider-tests`](#pact-scaffold-provider-tests), [`setup`](#pact-setup), [`stub`](#pact-stub), [`verify`](#pact-verify).
 
 ## apiome pact can-i-deploy {#pact-can-i-deploy}
 
@@ -743,6 +743,30 @@ apiome pact setup [OPTIONS]
 | `--ci-environment` | text |  |  | The environment the pipeline asks about (default: production, else the first). |
 | `--write-secrets` | flag |  |  | Store this command's broker address and key as Actions secrets in the workspace's GitHub repositories. |
 | `--dry-run` | flag |  |  | Print what a run would do; change nothing. |
+| `--output`, `-o` | text | `table` |  | table, json or markdown. |
+| `--broker-base-url`, `-b` | text |  |  | Broker base URL, https://&lt;api&gt;/v1/tenants/&lt;tenant&gt;/pact-broker (overrides PACT_BROKER_BASE_URL). |
+| `--broker-token`, `-k` | text |  |  | Workspace API key (overrides PACT_BROKER_TOKEN). Prefer the variable: argv is visible to others. |
+
+## apiome pact stub {#pact-stub}
+
+Serve a provider's pacts as a hosted mock (PUT …/pact-stubs/{provider}/{name}).
+
+Prints the stub's URL, the pacts and interactions it serves, the provider states to send as X-Mock-Scenario, and everything not served with the reason. Re-running with the same name replaces the stub. Needs pacts:create (pacts:delete with --delete). Exits 1 on any refusal.
+
+```text
+apiome pact stub [OPTIONS]
+```
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--provider` | text |  | yes | The provider whose pacts the stub serves (name or handle). |
+| `--pacts` | text (repeatable) |  |  | The pacts to serve, comma-separated or repeated: main (each consumer's latest from its main branch), deployed, deployed:&lt;environment&gt;, or &lt;consumer&gt;@&lt;version&gt;. |
+| `--name` | text |  |  | The last segment of the stub's URL (default: from --pacts, as in main-deployed). |
+| `--fallback` | text | `spec` |  | When no interaction matches: spec (the spec mock) or not-implemented (501). |
+| `--fallback-mock` | text |  |  | With --fallback spec: the spec mock to answer from, &lt;project&gt;/&lt;version&gt;. |
+| `--delete` | flag |  |  | Stop serving the stub named by --name (or by --pacts). |
 | `--output`, `-o` | text | `table` |  | table, json or markdown. |
 | `--broker-base-url`, `-b` | text |  |  | Broker base URL, https://&lt;api&gt;/v1/tenants/&lt;tenant&gt;/pact-broker (overrides PACT_BROKER_BASE_URL). |
 | `--broker-token`, `-k` | text |  |  | Workspace API key (overrides PACT_BROKER_TOKEN). Prefer the variable: argv is visible to others. |

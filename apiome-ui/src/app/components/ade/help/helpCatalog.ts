@@ -859,6 +859,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['X-Mock-Capture', 'pact', 'record', 'session', 'redaction', 'traffic'],
   },
   {
+    id: 'mock-pact-stubs',
+    title: 'Pact stubs',
+    summary:
+      'A hosted stub at /{tenant}/~pacts/{provider}/{name} that answers with what the published pacts promise: X-Mock-Scenario picks the provider state, the spec mock or a 501 answers the rest.',
+    page: 'apiome-docs/docs/reference/mock-runtime/mock-pact-stubs.md',
+    section: 'reference',
+    keywords: ['serve pacts as a mock', 'X-Mock-Stub', 'X-Mock-Scenario', 'apiome pact stub', 'fallback', 'provider state'],
+  },
+  {
     id: 'serverless-mock-adapter',
     title: 'Serverless mock adapter',
     summary: 'Run a mock bundle as a Lambda, Cloud Run or Azure function — limits, cold start, preflight.',
@@ -1324,13 +1333,19 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     id: 'pact-from-mock',
     title: 'Pact from a mock',
     summary:
-      "Record a consumer's calls to the hosted mock — or use its past traffic, or build the pact from operations × mock scenarios with no traffic — review the pact Apiome writes, and publish it. No Pact library. From the page or a pipeline (apiome pact record), and kept current from every CI run with a policy for pacts that got looser. Grouping, provider states, strictness and overrides.",
+      "Record a consumer's calls to the hosted mock — or use its past traffic, or build the pact from operations × mock scenarios with no traffic — review the pact Apiome writes, and publish it. No Pact library. From the page or a pipeline (apiome pact record), and kept current from every CI run with a policy for pacts that got looser. Grouping, provider states, strictness and overrides. In reverse, serve the published pacts as a mock: a hosted stub that answers what the pacts promise (apiome pact stub).",
     page: 'apiome-docs/docs/ship/pact-broker/pact-from-mock.mdx',
     section: 'reference',
     keywords: [
       'generate',
       'record',
       'apiome pact record',
+      'serve pacts as a mock',
+      'pact stub',
+      'apiome pact stub',
+      'stub',
+      'X-Mock-Stub',
+      'consumer stub',
       'pact-action record',
       'record in ci',
       'record a session',

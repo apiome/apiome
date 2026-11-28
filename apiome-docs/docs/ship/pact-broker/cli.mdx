@@ -57,7 +57,7 @@ Prefer the variables to `-k`: a secret on the command line is visible to other p
 If your operator set up a [broker host](./publish-pacts.mdx#the-broker-host-alias), the short form
 `https://acme.<broker host>` works for the commands that call Pact Broker routes. `list-pacticipants`,
 `create-or-update-pacticipant`, `delete-pacticipant`, `describe-version --latest`, `create-version-tag`,
-`delete-version`, `restore-version`, `retention`, `record` and `verify` call Apiome's own API, which the short form does not
+`delete-version`, `restore-version`, `retention`, `record`, `stub` and `verify` call Apiome's own API, which the short form does not
 serve; they stop and ask for the long form.
 
 A pipeline set up for basic auth works too: when no token or key is set, `PACT_BROKER_PASSWORD` is
@@ -118,6 +118,7 @@ Create a key with the matching preset on [API keys](../../workspace/api-keys.mdx
 | `publish` | Publish pact files for a consumer version | `pact-broker publish` |
 | `check` | Compare pact files with several provider versions before publishing; publishes nothing | — |
 | `record` | Run the consumer's tests against the hosted mock, turn the calls into a pact and publish it | — |
+| `stub` | Serve a provider's published pacts as a hosted mock ([Serve pacts as a mock](./pact-from-mock.mdx#serve-pacts-as-a-mock)) | — |
 | `list-pacticipants` | List the workspace's pacticipants | `pact-broker list-pacticipants` |
 | `create-or-update-pacticipant` | Create a pacticipant, or update the one with this name; never renames | `pact-broker create-or-update-pacticipant` |
 | `delete-pacticipant` | Delete a pacticipant with its history; restorable until purged | — |

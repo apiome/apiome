@@ -1,0 +1,76 @@
+{
+  "pacts": [
+    [
+      "Reports Job",
+      "1.0.0",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      3
+    ]
+  ],
+  "answers": [
+    {
+      "interaction": "the invoice as a PDF",
+      "states": [
+        "invoice inv-7 exists"
+      ],
+      "request": "GET /invoices/inv-7/pdf",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/pdf"
+        ]
+      ],
+      "body": "%PDF-1.4\n%äüöß",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "the invoice summary",
+      "states": [],
+      "request": "POST /invoices/summary",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"total\": 1250, \"count\": 1}",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "the summary as JSON text",
+      "states": [],
+      "request": "GET /invoices/summary.json",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"total\": 1250}",
+      "other_scenarios": []
+    }
+  ],
+  "skipped": [
+    {
+      "reason": "It is not served: it is a Asynchronous/Messages interaction, which has no HTTP request to answer.",
+      "consumer": "Reports Job",
+      "consumer_version": "1.0.0",
+      "description": "an invoice was issued",
+      "pointer": "/interactions/3"
+    },
+    {
+      "reason": "It is not served: it uses the grpc transport, not HTTP.",
+      "consumer": "Reports Job",
+      "consumer_version": "1.0.0",
+      "description": "a gRPC call",
+      "pointer": "/interactions/4"
+    }
+  ],
+  "notes": [],
+  "scenarios": [
+    "invoice inv-7 exists"
+  ]
+}

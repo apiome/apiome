@@ -100,6 +100,7 @@ export const PACT_VERBS: Readonly<Record<string, PactVerbSurfaces>> = {
   migrate: { pactCli: null, action: false, rest: 'POST /v1/tenants/{tenant}/pact-migration/import' },
   publish: { pactCli: 'pact-broker publish', action: true, rest: 'POST /v1/tenants/{tenant}/pact-broker/contracts/publish' },
   record: { pactCli: null, action: true, rest: 'POST /v1/tenants/{tenant}/pact-broker/pacts/generate' },
+  stub: { pactCli: null, action: false, rest: 'PUT /v1/tenants/{tenant}/pact-stubs/{provider}/{name}' },
   'publish-consumer-contract': {
     pactCli: null,
     action: false,

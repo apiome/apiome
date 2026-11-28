@@ -33,7 +33,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ArrowRight, CircleDot, ShieldCheck, WandSparkles } from 'lucide-react';
+import { ArrowRight, CircleDot, Server, ShieldCheck, WandSparkles } from 'lucide-react';
 import { Alert, Badge, Button, CommandBlock, Input, Label, Switch } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
@@ -108,6 +108,7 @@ import {
 import { ciCommandAction, type IfLooser, type PublishWhen } from '@lib/pact-recording';
 import { CiPanel } from './CiPanel';
 import { ReviewDialog } from './ReviewDialog';
+import { StubDialog } from './StubDialog';
 import { ScenarioPanel, SourceChoice, TrafficPanel } from './SourcePanels';
 
 /** The permission publishing needs. */
@@ -211,6 +212,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
 
   // The review and the checks.
   const [reviewOpen, setReviewOpen] = React.useState(false);
+  // Serve pacts as a mock (PFX-9.7): `?stub=open` (the landing's row menu) opens it.
+  const [stubOpen, setStubOpen] = React.useState(prefill.stub === 'open');
   const [branch, setBranch] = React.useState('');
   const [publishing, setPublishing] = React.useState(false);
   const [publishProblem, setPublishProblem] = React.useState<string | null>(null);
@@ -684,9 +687,15 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
         description="Run your consumer against the hosted mock. Apiome watches what it asks for and writes the pact — no Pact library, no test rewrite."
         tabs={<ContractsTabs active="overview" />}
         actions={
-          <Button variant="outline" asChild>
-            <Link href={PUBLISH_ROUTE}>Other ways to publish</Link>
-          </Button>
+          <>
+            <Button variant="outline" onClick={() => setStubOpen(true)} data-testid="pfm-stub-open">
+              <Server aria-hidden />
+              Serve pacts as a mock
+            </Button>
+            <Button variant="outline" asChild>
+              <Link href={PUBLISH_ROUTE}>Other ways to publish</Link>
+            </Button>
+          </>
         }
         primaryAction={
           <Button
@@ -1058,6 +1067,19 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
               />
             </aside>
           </div>
+          <StubDialog
+            open={stubOpen}
+            onClose={() => setStubOpen(false)}
+            provider={prefill.provider || provider}
+            providers={names}
+            consumer={consumer}
+            consumerVersion={consumerVersion}
+            project={version ? project : ''}
+            version={version ? versionLabel : ''}
+            cannotCreate={
+              canPublish ? null : 'Creating a stub needs the pacts:create permission; ask a workspace admin.'
+            }
+          />
           <ReviewDialog
             answer={answer}
             open={reviewOpen}

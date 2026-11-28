@@ -107,6 +107,21 @@ class Settings(BaseSettings):
             "Maximum compiled specs held in each in-process LRU cache (REST and canonical); was 128 before #7208."
         ),
     )
+    pact_stub_cache_ttl_seconds: float = Field(
+        default=300.0,
+        gt=0,
+        le=86_400.0,
+        description=(
+            "How long a compiled pact stub (PFX-9.7, #7325) is served before it is compiled again (seconds). "
+            "The apiome_pact_stub_changed NOTIFY rebuilds it as soon as its pacts change; this is a backstop."
+        ),
+    )
+    pact_stub_cache_max_entries: int = Field(
+        default=256,
+        ge=1,
+        le=10_000,
+        description="Compiled pact stubs held in memory; the least recently used goes first.",
+    )
     spec_cache_ttl_seconds: float = Field(
         default=300.0,
         gt=0,

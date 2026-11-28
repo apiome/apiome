@@ -36,7 +36,7 @@ function errorOf(body: unknown, status: number, fallback: string): string {
  * @param fallback - The failure's sentence without REST's.
  * @returns What the reader read, or the failure.
  */
-async function call<T>(
+export async function call<T>(
   url: string,
   init: RequestInit | undefined,
   read: (body: unknown) => T | null,
@@ -58,7 +58,7 @@ async function call<T>(
 }
 
 /** A JSON `POST` / `PUT`. */
-function json(method: string, body: unknown): RequestInit {
+export function json(method: string, body: unknown): RequestInit {
   return { method, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
 }
 

@@ -50340,3 +50340,42 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   font-family: var(--font-mono);
   font-weight: 600;
 }
+
+/* Serve pacts as a mock (PFX-9.7, #7325): the dialog's head (an icon tile beside the title, as the
+   mockup's `.icon-tile--violet`), the saved stub's result and the command block. */
+.pfm-stub__head {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.pfm-stub__tile {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.25rem;
+  block-size: 2.25rem;
+  border-radius: var(--r-md);
+  background: var(--violet-soft);
+  color: var(--violet-fg);
+}
+
+.pfm-stub__tile svg {
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+}
+
+.pfm-stub__result,
+.pfm-stub__cli {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.pfm-stub__skipped {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  list-style: disc;
+}
+

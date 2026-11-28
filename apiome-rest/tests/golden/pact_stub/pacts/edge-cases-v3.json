@@ -1,0 +1,86 @@
+{
+  "consumer": {"name": "Orders UI"},
+  "provider": {"name": "Billing Service"},
+  "interactions": [
+    {
+      "description": "list open invoices",
+      "request": {
+        "method": "GET",
+        "path": "/invoices",
+        "query": {"status": ["open"], "limit": ["10"]},
+        "headers": {"Accept": "application/json"},
+        "matchingRules": {"query": {"limit": {"combine": "AND", "matchers": [{"match": "regex", "regex": "^\\d+$"}]}}}
+      },
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json; charset=utf-8", "X-Total-Count": "1"},
+        "body": [{"id": "inv-7", "amount": 1250, "currency": "EUR"}]
+      }
+    },
+    {
+      "description": "an invoice that exists",
+      "providerStates": [{"name": "invoice inv-7 exists"}],
+      "request": {
+        "method": "GET",
+        "path": "/invoices/inv-7",
+        "matchingRules": {"path": {"combine": "AND", "matchers": [{"match": "regex", "regex": "^/invoices/[a-z0-9-]+$"}]}}
+      },
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": "application/json"},
+        "body": {"id": "inv-7", "amount": 1250, "currency": "EUR", "customer": {"id": 7}},
+        "generators": {"body": {"$.id": {"type": "Uuid"}}}
+      }
+    },
+    {
+      "description": "an invoice that does not exist",
+      "providerStates": [{"name": "no invoice exists"}],
+      "request": {"method": "GET", "path": "/invoices/inv-7"},
+      "response": {"status": 404, "headers": {"Content-Type": "application/json"}, "body": {"error": "no invoice with that id"}}
+    },
+    {
+      "description": "create an invoice",
+      "providerStates": [{"name": "customer 7 exists", "params": {"id": 7}}],
+      "request": {
+        "method": "POST",
+        "path": "/invoices",
+        "headers": {"Content-Type": "application/json", "Authorization": "Bearer token-1"},
+        "body": {"customer": 7, "amount": 1250, "currency": "EUR"},
+        "matchingRules": {
+          "header": {"Authorization": {"combine": "AND", "matchers": [{"match": "regex", "regex": "^Bearer .+$"}]}},
+          "body": {"$.amount": {"combine": "AND", "matchers": [{"match": "integer"}]}}
+        }
+      },
+      "response": {"status": 201, "headers": {"Content-Type": "application/json", "Location": "/invoices/inv-8"}, "body": {"id": "inv-8"}}
+    },
+    {
+      "description": "delete an invoice",
+      "request": {"method": "DELETE", "path": "/invoices/inv-7"},
+      "response": {"status": 204}
+    },
+    {
+      "description": "the invoice as plain text",
+      "request": {"method": "GET", "path": "/invoices/inv-7/text", "headers": {"Accept": "text/plain"}},
+      "response": {"status": 200, "headers": {"Content-Type": "text/plain"}, "body": "Invoice inv-7: 12.50 EUR"}
+    },
+    {
+      "description": "list open invoices again",
+      "request": {
+        "method": "GET",
+        "path": "/invoices",
+        "query": {"status": ["open"], "limit": ["10"]},
+        "headers": {"Accept": "application/json"}
+      },
+      "response": {"status": 200, "headers": {"Content-Type": "application/json"}, "body": []}
+    },
+    {
+      "description": "a broken status",
+      "request": {"method": "GET", "path": "/broken"},
+      "response": {"status": 999}
+    }
+  ],
+  "messages": [
+    {"description": "an invoice was paid", "contents": {"id": "inv-7"}}
+  ],
+  "metadata": {"pactSpecification": {"version": "3.0.0"}}
+}

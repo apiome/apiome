@@ -1,6 +1,6 @@
 ---
 title: "Pact broker"
-description: "REST endpoints tagged pact-broker: 136 operations."
+description: "REST endpoints tagged pact-broker: 140 operations."
 sidebar_position: 70
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.717.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.718.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `pact-broker` · 136 operations
+Tag: `pact-broker` · 140 operations
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker` {#pact-broker-index-v1-tenants-tenant-slug-pact-broker-get}
 
@@ -3513,6 +3513,123 @@ Operation id: `remove_secret_v1_tenants__tenant_slug__pact_secrets__secret_id__d
 | 409 | `pact-secret-in-use`: names what still refers to it. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/tenants/{tenant_slug}/pact-stubs` {#list-pact-stubs-v1-tenants-tenant-slug-pact-stubs-get}
+
+**List pact stubs**
+
+The workspace's pact stubs, newest change first; `provider` narrows to one.
+
+Requires `pacts:view`.
+
+Operation id: `list_pact_stubs_v1_tenants__tenant_slug__pact_stubs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `provider` | query | string or null | no | The provider, by handle, id or name. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list pact stubs. | `application/json` [`PactStubList`](#schema-pactstublist) |
+| 404 | `pacticipant-not-found`: an unknown provider. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/pact-stubs/{provider}/{name}` {#read-pact-stub-v1-tenants-tenant-slug-pact-stubs-provider-name-get}
+
+**Read a pact stub and what it serves**
+
+One stub and its report: the pacts its sources choose now, every interaction it answers (with the provider states to send as `X-Mock-Scenario`), and everything it does not serve with the reason.
+
+Requires `pacts:view`.
+
+Operation id: `read_pact_stub_v1_tenants__tenant_slug__pact_stubs__provider___name__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `provider` | path | string | yes | Path parameter identifying the provider segment. |
+| `name` | path | string | yes | Path parameter identifying the name segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a pact stub and what it serves. | `application/json` [`PactStubDetail`](#schema-pactstubdetail) |
+| 404 | `pacticipant-not-found` or `pact-stub-not-found`. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/pact-stubs/{provider}/{name}` {#save-pact-stub-v1-tenants-tenant-slug-pact-stubs-provider-name-put}
+
+**Create or replace a pact stub**
+
+Serve a provider's pacts as a mock at `{mock}/{tenant}/~pacts/{provider}/{name}/…`. `sources` chooses the pacts (each consumer's latest from its main branch, whatever is deployed, or one consumer version); a request no interaction matches is answered by `fallback_mock` (`fallback: spec`) or with a 501. The mock rebuilds the stub when the stub or its pacts change. Audited as `pacts.stub.save`.
+
+Requires `pacts:create`.
+
+Operation id: `save_pact_stub_v1_tenants__tenant_slug__pact_stubs__provider___name__put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `provider` | path | string | yes | Path parameter identifying the provider segment. |
+| `name` | path | string | yes | Path parameter identifying the name segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for create or replace a pact stub.
+
+- `application/json` — [`PactStubSave`](#schema-pactstubsave)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for create or replace a pact stub. | `application/json` [`PactStubDetail`](#schema-pactstubdetail) |
+| 404 | `pacticipant-not-found`, or `capture-version-not-found` for the fallback mock. | — |
+| 422 | `pact-stub-name-invalid`, `pact-stub-source-invalid`, or `pact-stub-fallback-mock-required` (a spec fallback with no mock); or an unknown field. | — |
+
+## `DELETE /v1/tenants/{tenant_slug}/pact-stubs/{provider}/{name}` {#delete-pact-stub-v1-tenants-tenant-slug-pact-stubs-provider-name-delete}
+
+**Delete a pact stub**
+
+Stop serving a stub; its URL answers 404 from then on. Audited as `pacts.stub.delete`.
+
+Requires `pacts:delete`.
+
+Operation id: `delete_pact_stub_v1_tenants__tenant_slug__pact_stubs__provider___name__delete`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `provider` | path | string | yes | Path parameter identifying the provider segment. |
+| `name` | path | string | yes | Path parameter identifying the name segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 204 | Successful response for delete a pact stub. | — |
+| 404 | `pacticipant-not-found` or `pact-stub-not-found`. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `POST /v1/tenants/{tenant_slug}/pact-suites/provider/{provider}/consumer/{consumer}/pact-version/{sha}` {#compile-pact-version-suite-v1-tenants-tenant-slug-pact-suites-provider-provider-consumer-consumer-pact-version-sha-post}
 
 **Compile a pact version into a contract suite**
@@ -4749,6 +4866,47 @@ The policy to save for one mock and consumer.
 | `consumer` | string | yes | The consumer, as its pacts name it. |
 | `publish_when` | enum `"tests-pass"`, `"always"` | yes | `tests-pass`: publish only when the tests passed; `always`: publish whatever they did. |
 | `if_looser` | enum `"publish-notify"`, `"hold"` | yes | When the pact no longer expects an interaction or field the previous one did: `publish-notify` publishes it and tells the provider's and consumer's owners; `hold` keeps it for review. |
+
+### `PactStubDetail` {#schema-pactstubdetail}
+
+A stub and its report.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `provider` | string | yes | The provider's name. |
+| `provider_slug` | string | yes | Provider Slug. |
+| `name` | string | yes | The last segment of the stub's URL. |
+| `sources` | array of `PactStubSource` | yes | Sources. |
+| `source_tokens` | array of string | yes | The sources as `apiome pact stub --pacts` writes them. |
+| `source_labels` | array of string | yes | The sources as a person reads them. |
+| `fallback` | enum `"spec"`, `"not-implemented"` | yes | Fallback. |
+| `fallback_mock` | `PactStubMock` or null | no | `null` when not set, or when the version was deleted (the stub then answers 501). |
+| `path` | string | yes | `/{tenant}/~pacts/{provider}/{name}` on the mock host. |
+| `url` | string | yes | The stub's base URL: append the API path. |
+| `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
+| `updated_at` | string (date-time) | yes | Last update timestamp (ISO 8601). |
+| `updated_by_label` | string or null | no | Updated By Label. |
+| `report` | `PactStubReport` | yes | Report. |
+| `created` | boolean or null | no | On `PUT`: whether the stub is new. |
+
+### `PactStubList` {#schema-pactstublist}
+
+The workspace's stubs.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `stubs` | array of `PactStub` | yes | Stubs. |
+
+### `PactStubSave` {#schema-pactstubsave}
+
+``PUT …/pact-stubs/{provider}/{name}``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `sources` | array of `PactStubSource` | yes | The pacts to serve. |
+| `fallback` | enum `"spec"`, `"not-implemented"` | no | What answers a request no interaction matches: the spec mock (`spec`) or a 501 (`not-implemented`). |
+| `fallback_mock` | `PactStubMock` or null | no | The spec mock to answer from; required with `fallback: spec`. |
 
 ### `PactSuiteCompileRequest` {#schema-pactsuitecompilerequest}
 

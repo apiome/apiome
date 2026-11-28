@@ -468,6 +468,22 @@
       ]
     },
     {
+      "name": "stub",
+      "summary": "Serve a provider's pacts as a hosted mock (PUT …/pact-stubs/{provider}/{name}).",
+      "arguments": [],
+      "options": [
+        "--provider",
+        "--pacts",
+        "--name",
+        "--fallback",
+        "--fallback-mock",
+        "--delete",
+        "--output",
+        "--broker-base-url",
+        "--broker-token"
+      ]
+    },
+    {
       "name": "verify",
       "summary": "Verify a provider against its pacts with Apiome's hosted verifier (POST …/pact-verifier/…/verify).",
       "arguments": [],

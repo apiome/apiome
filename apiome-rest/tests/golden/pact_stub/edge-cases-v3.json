@@ -1,0 +1,140 @@
+{
+  "pacts": [
+    [
+      "Orders UI",
+      "1.0.0",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      6
+    ]
+  ],
+  "answers": [
+    {
+      "interaction": "list open invoices",
+      "states": [],
+      "request": "GET /invoices?status=open&limit=10",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json; charset=utf-8"
+        ],
+        [
+          "X-Total-Count",
+          "1"
+        ]
+      ],
+      "body": "[{\"id\": \"inv-7\", \"amount\": 1250, \"currency\": \"EUR\"}]",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "an invoice that exists",
+      "states": [
+        "invoice inv-7 exists"
+      ],
+      "request": "GET /invoices/inv-7",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"id\": \"inv-7\", \"amount\": 1250, \"currency\": \"EUR\", \"customer\": {\"id\": 7}}",
+      "other_scenarios": [
+        "no invoice exists"
+      ]
+    },
+    {
+      "interaction": "an invoice that does not exist",
+      "states": [
+        "no invoice exists"
+      ],
+      "request": "GET /invoices/inv-7",
+      "status": 404,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"error\": \"no invoice with that id\"}",
+      "other_scenarios": [
+        "invoice inv-7 exists"
+      ]
+    },
+    {
+      "interaction": "create an invoice",
+      "states": [
+        "customer 7 exists"
+      ],
+      "request": "POST /invoices",
+      "status": 201,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ],
+        [
+          "Location",
+          "/invoices/inv-8"
+        ]
+      ],
+      "body": "{\"id\": \"inv-8\"}",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "delete an invoice",
+      "states": [],
+      "request": "DELETE /invoices/inv-7",
+      "status": 204,
+      "headers": [],
+      "body": "",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "the invoice as plain text",
+      "states": [],
+      "request": "GET /invoices/inv-7/text",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "text/plain"
+        ]
+      ],
+      "body": "Invoice inv-7: 12.50 EUR",
+      "other_scenarios": []
+    }
+  ],
+  "skipped": [
+    {
+      "reason": "It is a message, which has no HTTP request to answer.",
+      "consumer": "Orders UI",
+      "consumer_version": "1.0.0",
+      "description": "an invoice was paid",
+      "pointer": "/messages/0"
+    },
+    {
+      "reason": "The same request in the same state is answered by 'Orders UI 1.0.0: list open invoices', first.",
+      "consumer": "Orders UI",
+      "consumer_version": "1.0.0",
+      "description": "list open invoices again",
+      "pointer": "/interactions/6"
+    },
+    {
+      "reason": "It is not served: its response status is not an HTTP status.",
+      "consumer": "Orders UI",
+      "consumer_version": "1.0.0",
+      "description": "a broken status",
+      "pointer": "/interactions/7"
+    }
+  ],
+  "notes": [
+    "1 interaction(s) declare response generators; the stub answers with the recorded example."
+  ],
+  "scenarios": [
+    "customer 7 exists",
+    "invoice inv-7 exists",
+    "no invoice exists"
+  ]
+}

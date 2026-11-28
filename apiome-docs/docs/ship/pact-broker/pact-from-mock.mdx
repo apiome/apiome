@@ -30,6 +30,9 @@ than the last one.
 No new run is needed when the consumer already called the mock, and no traffic at all is needed to
 start: see [Other sources](#other-sources-past-traffic-and-scenarios).
 
+The other direction is here too: [serve pacts as a mock](#serve-pacts-as-a-mock) gives consumer
+teams a hosted stub that answers only with what the published pacts promise.
+
 ## Record, review and publish from the page
 
 Open **Contracts**, find **Start something**, and **click “Generate a pact from a mock”** (or go to
@@ -394,6 +397,75 @@ curl -X POST -H "X-API-Key: $APIOME_API_KEY" -H "Content-Type: application/json"
 pact and the tests' result. Its answer's `outcome` is `published`, `held` or `skipped`, with the
 reason in `reason`. Every field is in the [Pact Broker API reference](../../reference/rest/pact-broker.md).
 
+## Serve pacts as a mock
+
+A consumer developed against the spec mock gets everything the spec allows, so it can come to rely
+on fields no pact protects. A **pact stub** answers with what the published pacts promise instead.
+Each request gets the example of the interaction it matches, and each provider state is a scenario.
+A request no pact covers is answered by the spec mock, so the stub is never a dead end, or with a
+`501`.
+
+<Screenshot id="pact-stub-dialog" alt="The Serve pacts as a mock dialog: Provider set to Billing Service, Pacts to serve on All consumers · latest on main with Orders UI · 3.4.0 and Whatever is deployed to production among the options, When no interaction matches on Answer from the spec with the hint that falling back to the spec mock means the stub is never a dead end, the stub URL ending in ~pacts/billing-service/main, The same, from anywhere with the apiome pact stub command, and the Cancel and Create stub buttons." />
+
+1. Open **Contracts** → **Generate a pact from a mock**, and choose the mock in section 1. Its spec
+   answers what no pact covers. You can also choose **Serve as a mock** in the ⋯ menu of a row on
+   the **Contracts** landing.
+2. Select **Serve pacts as a mock** in the page header.
+3. Choose the **Provider** whose pacts the stub serves.
+4. Choose the **Pacts to serve**:
+   - **All consumers · latest on main** — each consumer's latest pact from its main branch;
+   - ***consumer* · *version*** — the pact of the consumer version named in section 1 (for example
+     **Orders UI · 3.4.0**);
+   - **Whatever is deployed to** an environment, or **anywhere** — every consumer version deployed
+     there now.
+5. Under **When no interaction matches**, choose **Answer from the spec** (the mock of section 1) or
+   **Return 501**. **Answer from the spec** is unavailable until section 1 names a mock.
+6. Select **Create stub**.
+
+The dialog then shows the stub's URL and what it serves: the pacts, the provider states to send as
+`X-Mock-Scenario`, and a ready `curl` call. Everything it does not serve is listed with the reason:
+messages, plugin interactions, duplicates, or a source that chose no pact. Select **Update stub**
+after a change; a stub of the same name is replaced.
+
+Call the stub with a workspace API key:
+
+```bash
+export STUB=https://mock.apiome.dev/acme/~pacts/billing-service/main
+
+curl -H "X-Api-Key: $APIOME_API_KEY" -H 'X-Mock-Scenario: invoice 7 exists' "$STUB/invoices/7"
+```
+
+Every answer carries `X-Mock-Stub`: `pact` when an interaction answered, `fallback-spec` when the spec
+mock did, or `no-match` for the `501`. `X-Mock-Stub-Reason` says why no interaction answered. The
+stub is rebuilt as soon as its pacts change, for example when a consumer publishes a new pact or a
+deployment is recorded. How the mock matches requests is on
+[Pact stubs](../../reference/mock-runtime/mock-pact-stubs.md).
+
+### From a pipeline or over REST
+
+`apiome pact stub` saves the same stub and prints what it serves:
+
+```bash
+apiome pact stub --provider "Billing Service" --pacts main,deployed --fallback-mock billing-api/2.7.0
+apiome pact stub --provider "Billing Service" --pacts "Orders UI@3.4.0" --fallback not-implemented
+```
+
+`--pacts` takes `main`, `deployed`, `deployed:<environment>` and `<consumer>@<version>`,
+comma-separated or repeated. `--name` sets the URL's last segment (by default it is made from
+`--pacts`). `--delete` stops serving the stub.
+
+Over REST, `PUT /v1/tenants/{tenant}/pact-stubs/{provider}/{name}` saves it:
+
+```bash
+curl -X PUT https://api.apiome.dev/v1/tenants/acme/pact-stubs/billing-service/main \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"sources": [{"kind": "main"}], "fallback": "spec",
+       "fallback_mock": {"project": "billing-api", "version": "2.7.0"}}'
+```
+
+`GET …/pact-stubs/{provider}/{name}` reads the stub and its report. `GET …/pact-stubs` lists the
+workspace's stubs. `DELETE …/pact-stubs/{provider}/{name}` deletes one.
+
 ## Generate the pact with the REST request
 
 First [capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
@@ -580,11 +652,16 @@ changing the policy and discarding a held pact need **Pacts** → **Edit**; a CI
 and **Publish pact** on a held pact need **Pacts** → **Create**. Saving the policy, each run, each
 approval and each discard is in the audit log.
 
+For **Serve pacts as a mock**: creating or replacing a stub needs **Pacts** → **Create**, reading
+stubs **Pacts** → **View**, and deleting one **Pacts** → **Delete**. Each save and delete is in the
+audit log. Calling a stub needs a workspace API key.
+
 ## Related
 
 - [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md) — record the calls.
+- [Pact stubs](../../reference/mock-runtime/mock-pact-stubs.md) — how a stub answers, and its headers.
 - [Publish pacts](./publish-pacts.mdx) — publish the generated pact.
 - [Run Pact in CI](./ci-pact.mdx#record-a-pact-from-the-hosted-mock) — the `record` step in a pipeline.
-- [Pact Broker CLI](./cli.mdx) — `apiome pact record` and its flags.
+- [Pact Broker CLI](./cli.mdx) — `apiome pact record`, `apiome pact stub` and their flags.
 - [Provider states](./provider-states.mdx) — register the states the pact names.
 - [Pact Broker API](../../reference/rest/pact-broker.md) — the `pacts/generate` request and its errors.

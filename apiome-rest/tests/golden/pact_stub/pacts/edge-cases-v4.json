@@ -1,0 +1,55 @@
+{
+  "consumer": {"name": "Reports Job"},
+  "provider": {"name": "Billing Service"},
+  "interactions": [
+    {
+      "type": "Synchronous/HTTP",
+      "key": "pdf-1",
+      "description": "the invoice as a PDF",
+      "providerStates": [{"name": "invoice inv-7 exists"}],
+      "request": {"method": "GET", "path": "/invoices/inv-7/pdf", "headers": {"Accept": ["application/pdf"]}},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": ["application/pdf"]},
+        "body": {"content": "JVBERi0xLjQKJcOkw7zDtsOf", "contentType": "application/pdf", "encoded": "base64"}
+      }
+    },
+    {
+      "type": "Synchronous/HTTP",
+      "description": "the invoice summary",
+      "request": {
+        "method": "POST",
+        "path": "/invoices/summary",
+        "headers": {"Content-Type": ["application/json"]},
+        "body": {"content": {"ids": ["inv-7"]}, "contentType": "application/json", "encoded": false}
+      },
+      "response": {
+        "status": 200,
+        "body": {"content": {"total": 1250, "count": 1}, "contentType": "application/json", "encoded": false}
+      }
+    },
+    {
+      "type": "Synchronous/HTTP",
+      "description": "the summary as JSON text",
+      "request": {"method": "GET", "path": "/invoices/summary.json"},
+      "response": {
+        "status": 200,
+        "headers": {"Content-Type": ["application/json"]},
+        "body": {"content": "{\"total\": 1250}", "contentType": "application/json", "encoded": "json"}
+      }
+    },
+    {
+      "type": "Asynchronous/Messages",
+      "description": "an invoice was issued",
+      "contents": {"content": {"id": "inv-7"}, "contentType": "application/json"}
+    },
+    {
+      "type": "Synchronous/HTTP",
+      "description": "a gRPC call",
+      "transport": "grpc",
+      "request": {"method": "POST", "path": "/billing.Billing/Get"},
+      "response": {"status": 200}
+    }
+  ],
+  "metadata": {"pactSpecification": {"version": "4.0"}}
+}

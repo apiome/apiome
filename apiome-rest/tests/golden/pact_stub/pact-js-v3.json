@@ -1,0 +1,47 @@
+{
+  "pacts": [
+    [
+      "Billing Service",
+      "1.0.0",
+      "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      2
+    ]
+  ],
+  "answers": [
+    {
+      "interaction": "a request for invoice 1042",
+      "states": [
+        "invoice 1042 exists"
+      ],
+      "request": "GET /invoices/1042",
+      "status": 200,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"id\": 1042, \"status\": \"open\", \"total\": 129.5, \"issuedAt\": \"2026-11-02T09:30:00+00:00\", \"lines\": [{\"sku\": \"SKU-1\", \"quantity\": 2}]}",
+      "other_scenarios": []
+    },
+    {
+      "interaction": "a request for a missing invoice",
+      "states": [],
+      "request": "GET /invoices/9999",
+      "status": 404,
+      "headers": [
+        [
+          "Content-Type",
+          "application/json"
+        ]
+      ],
+      "body": "{\"error\": \"not found\"}",
+      "other_scenarios": []
+    }
+  ],
+  "skipped": [],
+  "notes": [],
+  "scenarios": [
+    "invoice 1042 exists"
+  ]
+}
