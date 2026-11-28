@@ -3059,6 +3059,17 @@
       ]
     },
     {
+      "id": "pact-from-mock-ci",
+      "route": "/ade/dashboard/pacts/from-mock",
+      "waitFor": "[data-testid=\"pfm-ci\"]",
+      "data": "fixture:hive-a11y/pact-from-mock-ci.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactFromMock/CiPanel.tsx",
+        "apiome-ui/src/app/components/ade/pactFromMock/FromMockClient.tsx",
+        "apiome-ui/lib/pact-recording.ts"
+      ]
+    },
+    {
       "id": "pact-export",
       "route": "/ade/dashboard/pacts/export",
       "waitFor": "[data-testid=\"pexp-operations\"]",

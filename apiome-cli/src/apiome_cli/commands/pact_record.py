@@ -16,18 +16,21 @@
    the capture URL.
 4. **Generate.** ``POST …/pact-broker/pacts/generate`` (PFX-9.2) turns the session into a pact,
    written to ``--pact-dir`` (``pacts/<consumer>-<provider>.json``).
-5. **Publish** (``--publish``, only when the command passed): ``POST …/contracts/publish``, as
-   ``apiome pact publish`` would, with the branch, tags and build URL.
+5. **Publish** (``--publish``): ``POST …/pact-broker/pacts/record`` (PFX-9.6) hands the pact, the
+   command's result, the branch, tags and build URL to the mock's standing recording policy, which
+   publishes it (by default only when the command passed), holds it for review when it got looser
+   and the policy says so, or skips it — always with the reason.
 
 The exit code is the command's when it failed; otherwise ``1`` when any step did not happen
 (nothing recorded, nothing to put in a pact, the generation or the publish refused) and ``0`` when
-everything worked. Every call that does not reach the pact is reported with its reason.
+everything worked — a pact held for review or skipped by the policy is reported, not a failure.
+Every call that does not reach the pact is reported with its reason.
 
 The version defaults to the commit (CI variables, then ``git rev-parse HEAD``) and the branch to the
 CI branch or git's, like ``apiome pact publish --auto-detect-version-properties``. The server
 enforces tenant isolation and the ``pacts`` permissions: reading captures and generating need
 ``pacts:view`` (and ``versions:view``), starting clean ``pacts:delete``, ``--capture-url``
-``pacts:create`` and ``pacts:edit``, and ``--publish`` ``pacts:create``.
+``pacts:create`` and ``pacts:edit``, and ``--publish`` ``pacts:create`` (a ``pact:publish`` key may call it).
 """
 
 from __future__ import annotations
@@ -46,11 +49,7 @@ import typer
 from apiome_cli.client.errors import CliError, format_api_error
 from apiome_cli.client.mock_settings import fetch_version_record
 from apiome_cli.client.pact_broker_connection import BrokerConnection, connect
-from apiome_cli.client.pact_broker_requests import (
-    PactFile,
-    build_publish_bodies,
-    detect_version_properties,
-)
+from apiome_cli.client.pact_broker_requests import detect_version_properties
 from apiome_cli.client.project_version_resolve import (
     resolve_project_uuid,
     resolve_version_uuid,
@@ -278,29 +277,40 @@ def _generate(
 def _publish(
     conn: BrokerConnection,
     outcome: RecordOutcome,
-    pact: PactFile,
+    pact: dict[str, Any],
     *,
+    session_id: str,
     tags: Optional[list[str]],
     build_url: Optional[str],
 ) -> None:
-    """Publish the pact as ``apiome pact publish`` does; records a problem when it is refused."""
-    for body in build_publish_bodies(
-        [pact],
-        consumer_app_version=outcome.consumer_version,
-        branch=outcome.branch,
-        tags=tags,
-        build_url=build_url,
-    ):
-        response = conn.client.post_raw(
-            conn.broker_path("/contracts/publish"), json=body
+    """Hand the pact to the mock's recording policy (``POST …/pacts/record``, PFX-9.6).
+
+    The server publishes it, holds it for review or skips it, and says why; a refusal (an invalid
+    pact, a conflicting pact for this version, no ``pacts:create``) is recorded as a problem.
+    """
+    exit_code = outcome.command_exit_code or 0
+    body: dict[str, Any] = {
+        "session": session_id,
+        "pact": pact,
+        "tests_passed": exit_code == 0,
+        "test_exit_code": exit_code,
+        "tags": list(tags or []),
+    }
+    if outcome.branch:
+        body["branch"] = outcome.branch
+    if build_url:
+        body["build_url"] = build_url
+    response = conn.client.post_raw(conn.broker_path("/pacts/record"), json=body)
+    if response.status_code >= 400:
+        outcome.problems.append(
+            f"the pact was not published: {format_api_error(response)}"
         )
-        if response.status_code >= 400:
-            outcome.problems.append(
-                f"the pact was not published: {format_api_error(response)}"
-            )
-            return
-        outcome.publish_responses.append(response.json())
-    outcome.published = True
+        return
+    answer = dict(response.json())
+    outcome.recording = answer
+    if answer.get("publish"):
+        outcome.publish_responses.append(answer["publish"])
+    outcome.published = answer.get("outcome") == "published"
 
 
 def record(
@@ -349,7 +359,12 @@ def record(
         help="exact: the recorded values; type: any value of the same type; spec: type plus the spec's formats.",
     ),
     publish: bool = typer.Option(
-        False, "--publish", help="Publish the pact when the command passed."
+        False,
+        "--publish",
+        help=(
+            "Publish the pact through the mock's recording policy: by default only when the command passed, "
+            "and a pact that got looser is published with its owners told, or held for review."
+        ),
     ),
     pact_dir: Path = typer.Option(
         Path("pacts"),
@@ -381,9 +396,10 @@ def record(
 
     Runs the command after -- with APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER (X-Mock-Capture) and
     APIOME_MOCK_CAPTURE (<consumer>@<version>) in its environment; point the tests at the mock and send
-    the header. Then turns the calls into a pact (pacts/<consumer>-<provider>.json) and, with --publish
-    and a passing command, publishes it. Exits with the command's code when it failed, 1 when nothing was
-    recorded or the generation or publish was refused, else 0.
+    the header. Then turns the calls into a pact (pacts/<consumer>-<provider>.json) and, with --publish,
+    hands it to the mock's recording policy, which publishes it, holds it for review or skips it. Exits with
+    the command's code when it failed, 1 when nothing was recorded or the generation or publish was refused,
+    else 0.
     """
     fmt = _format(ctx, output)
     argv = list(command or [])
@@ -587,22 +603,17 @@ def _finish_steps(
     outcome.pact_file = path
     if not publish:
         return
-    if outcome.command_exit_code:
-        outcome.notes.append(
-            f"not published: the command exited {outcome.command_exit_code}"
-        )
-        return
     if report.get("publish_problem"):
         outcome.problems.append(
             f"the pact was not published: {report['publish_problem']}"
         )
         return
+    # The mock's policy decides, the command's result included (it may publish "always").
     _publish(
         conn,
         outcome,
-        PactFile(
-            path=path, consumer=pact_consumer, provider=pact_provider, content=content
-        ),
+        dict(pact),
+        session_id=str(session["id"]),
         tags=tags,
         build_url=build_url,
     )

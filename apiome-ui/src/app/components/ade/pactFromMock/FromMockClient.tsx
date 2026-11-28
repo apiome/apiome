@@ -82,6 +82,7 @@ import {
 import {
   DEFAULT_TRAFFIC_WINDOW,
   defaultTicks,
+  isFromMockSource,
   pairKey,
   sourceCommandAction,
   tickedPairs,
@@ -104,11 +105,15 @@ import {
   turnMockOn,
   type CaptureLink,
 } from './fromMockApi';
+import { ciCommandAction, type IfLooser, type PublishWhen } from '@lib/pact-recording';
+import { CiPanel } from './CiPanel';
 import { ReviewDialog } from './ReviewDialog';
 import { ScenarioPanel, SourceChoice, TrafficPanel } from './SourcePanels';
 
 /** The permission publishing needs. */
 const WRITE_PERMISSION = 'pacts:create';
+/** The permission discarding a held pact needs (PFX-9.6). */
+const EDIT_PERMISSION = 'pacts:edit';
 
 /** The steps of the flow strip, in order; the emphasised ones are the consumer's own. */
 const FLOW = [
@@ -138,6 +143,7 @@ function clock(): number {
 export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
   const permissions = useMyPermissions();
   const canPublish = permissions.can(WRITE_PERMISSION);
+  const canEdit = permissions.can(EDIT_PERMISSION);
 
   // Section 1: the mock, the consumer, the provider.
   const [projects, setProjects] = React.useState<ProjectChoice[] | null>(null);
@@ -167,9 +173,22 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
   const [startProblem, setStartProblem] = React.useState<string | null>(null);
 
   // The other sources (PFX-9.5): past traffic and operations × scenarios.
-  const [source, setSource] = React.useState<FromMockSource>('record');
+  const [source, setSource] = React.useState<FromMockSource>(
+    isFromMockSource(prefill.source) ? prefill.source : 'record',
+  );
   const [trafficWindow, setTrafficWindow] = React.useState<TrafficWindow>(DEFAULT_TRAFFIC_WINDOW);
-  const [since, setSince] = React.useState<string | undefined>(undefined);
+  const [since, setSince] = React.useState<string | undefined>(() =>
+    prefill.source === 'traffic' ? windowSince(DEFAULT_TRAFFIC_WINDOW, clock()) : undefined,
+  );
+  // Keep it current from CI (PFX-9.6): the policy the panel shows, for the command block.
+  const [ciPolicy, setCiPolicy] = React.useState<{ publishWhen: PublishWhen; ifLooser: IfLooser }>({
+    publishWhen: 'tests-pass',
+    ifLooser: 'publish-notify',
+  });
+  const onCiPolicy = React.useCallback(
+    (publishWhen: PublishWhen, ifLooser: IfLooser) => setCiPolicy({ publishWhen, ifLooser }),
+    [],
+  );
   const [caller, setCaller] = React.useState('');
   const [summary, setSummary] = React.useState<TrafficSummary | null>(null);
   const [summaryProblem, setSummaryProblem] = React.useState<string | null>(null);
@@ -606,32 +625,34 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     : undefined;
   const hasPact = Boolean(pact && report?.interactions.length);
   const action =
-    source === 'record'
-      ? fromMockCommandAction({
-          project,
-          version: versionLabel,
-          consumer,
-          consumerVersion,
-          session: sessionId,
-          provider,
-          matching,
-          overrides,
-          leaveOut,
-        })
-      : sourceCommandAction({
-          source,
-          project,
-          version: versionLabel,
-          consumer,
-          consumerVersion,
-          provider,
-          matching,
-          overrides,
-          leaveOut,
-          since,
-          caller: caller || undefined,
-          pairs,
-        });
+    source === 'ci'
+      ? ciCommandAction({ project, version: versionLabel, consumer, ...ciPolicy })
+      : source === 'record'
+        ? fromMockCommandAction({
+            project,
+            version: versionLabel,
+            consumer,
+            consumerVersion,
+            session: sessionId,
+            provider,
+            matching,
+            overrides,
+            leaveOut,
+          })
+        : sourceCommandAction({
+            source,
+            project,
+            version: versionLabel,
+            consumer,
+            consumerVersion,
+            provider,
+            matching,
+            overrides,
+            leaveOut,
+            since,
+            caller: caller || undefined,
+            pairs,
+          });
   const notReady = !version
     ? 'Choose the mock: a project and one of its versions.'
     : (consumerIssue ?? versionIssue);
@@ -888,6 +909,16 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                     loading={namesReady && !summary && !summaryProblem}
                     problem={summaryProblem ?? notReady}
                   />
+                ) : source === 'ci' ? (
+                  <CiPanel
+                    project={project}
+                    version={versionLabel}
+                    consumer={consumer}
+                    notReady={notReady}
+                    canPublish={canPublish}
+                    canEdit={canEdit}
+                    onPolicy={onCiPolicy}
+                  />
                 ) : source === 'scenarios' ? (
                   <ScenarioPanel
                     matrix={matrix}
@@ -942,65 +973,74 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                   />
                 )}
               </section>
-              <CapturedCalls
-                title={source === 'scenarios' ? 'Interactions' : 'Captured calls'}
-                report={report}
-                loading={generating && !report}
-                empty={tableEmpty}
-                onToggle={(name, include) =>
-                  setLeaveOut((list) =>
-                    include
-                      ? list.filter((item) => item !== name)
-                      : [...list.filter((item) => item !== name), name],
-                  )
-                }
-                onToggleAll={(include) =>
-                  setLeaveOut(
-                    include
-                      ? []
-                      : [...(report?.interactions ?? []), ...(report?.leftOutInteractions ?? [])]
-                          .filter((row) => row.calls > 0)
-                          .map((row) => row.description),
-                  )
-                }
-              />
-              <StrictnessCard
-                matching={matching}
-                onMatching={setMatching}
-                overrides={overrides}
-                onOverrides={setOverrides}
-                report={report}
-              />
-            </div>
-            <aside className="ppub__aside" aria-label="The pact so far and the same, from anywhere">
-              <PactSoFar report={report} versionLabel={versionLabel}>
-                {check ? (
-                  <CheckResultCard
-                    pair={`${report?.consumer} → ${report?.provider}`}
-                    state={check}
-                    onRecheck={() => void compare()}
-                    onOpen={(interaction, picked, providerName) =>
-                      setDifference(differenceView(interaction, picked, providerName))
+              {source === 'ci' ? null : (
+                <>
+                  <CapturedCalls
+                    title={source === 'scenarios' ? 'Interactions' : 'Captured calls'}
+                    report={report}
+                    loading={generating && !report}
+                    empty={tableEmpty}
+                    onToggle={(name, include) =>
+                      setLeaveOut((list) =>
+                        include
+                          ? list.filter((item) => item !== name)
+                          : [...list.filter((item) => item !== name), name],
+                      )
+                    }
+                    onToggleAll={(include) =>
+                      setLeaveOut(
+                        include
+                          ? []
+                          : [
+                              ...(report?.interactions ?? []),
+                              ...(report?.leftOutInteractions ?? []),
+                            ]
+                              .filter((row) => row.calls > 0)
+                              .map((row) => row.description),
+                      )
                     }
                   />
-                ) : (
-                  <div className="ppub-row-actions">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      onClick={() => void compare()}
-                      data-testid="pfm-compare"
-                    >
-                      <ShieldCheck aria-hidden />
-                      Compare with the provider’s versions
-                    </Button>
-                    <span className="ppub-hint">
-                      Its main branch, what is deployed, and the latest draft.
-                    </span>
-                  </div>
-                )}
-              </PactSoFar>
+                  <StrictnessCard
+                    matching={matching}
+                    onMatching={setMatching}
+                    overrides={overrides}
+                    onOverrides={setOverrides}
+                    report={report}
+                  />
+                </>
+              )}
+            </div>
+            <aside className="ppub__aside" aria-label="The pact so far and the same, from anywhere">
+              {source === 'ci' ? null : (
+                <PactSoFar report={report} versionLabel={versionLabel}>
+                  {check ? (
+                    <CheckResultCard
+                      pair={`${report?.consumer} → ${report?.provider}`}
+                      state={check}
+                      onRecheck={() => void compare()}
+                      onOpen={(interaction, picked, providerName) =>
+                        setDifference(differenceView(interaction, picked, providerName))
+                      }
+                    />
+                  ) : (
+                    <div className="ppub-row-actions">
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => void compare()}
+                        data-testid="pfm-compare"
+                      >
+                        <ShieldCheck aria-hidden />
+                        Compare with the provider’s versions
+                      </Button>
+                      <span className="ppub-hint">
+                        Its main branch, what is deployed, and the latest draft.
+                      </span>
+                    </div>
+                  )}
+                </PactSoFar>
+              )}
               <CommandBlock
                 key={source}
                 className="ppub-command-block"
@@ -1008,9 +1048,11 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                 surfaces={pactCommandSurfaces(action)}
                 unsupported={unsupportedLines(action)}
                 footnote={
-                  source === 'record'
-                    ? 'apiome pact record runs your tests (npm test here) against the mock, then writes the pact and publishes it when they pass. In the REST request, replace {tenant} with your workspace’s handle.'
-                    : 'The REST request generates the same pact and stores nothing; publish the answer’s pact with apiome pact publish. Replace {tenant} with your workspace’s handle.'
+                  source === 'ci'
+                    ? 'Saving the policy is this REST request; every CI run then applies it through apiome pact record --publish (the pipeline line in section 1). Replace {tenant} with your workspace’s handle.'
+                    : source === 'record'
+                      ? 'apiome pact record runs your tests (npm test here) against the mock, then writes the pact and publishes it when they pass. In the REST request, replace {tenant} with your workspace’s handle.'
+                      : 'The REST request generates the same pact and stores nothing; publish the answer’s pact with apiome pact publish. Replace {tenant} with your workspace’s handle.'
                 }
                 data-testid="pfm-command-block"
               />

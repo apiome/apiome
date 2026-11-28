@@ -935,6 +935,19 @@ ENDPOINTS: Tuple[BrokerEndpoint, ...] = (
     ),
     _e(
         _G_APIOME,
+        "/pacts/record",
+        "Publish, hold or skip a pact recorded in CI",
+        "POST",
+        "POST",
+        used_by="`apiome pact record --publish`, the `record` command of the GitHub Action",
+        note=(
+            "Not a Pact Broker endpoint. Applies the mock's standing recording policy to a pact generated from a "
+            "capture session: publish only when the tests passed (or always), and publish a pact that got looser "
+            "while telling the owners, or hold it for review (PFX-9.6, #7324)."
+        ),
+    ),
+    _e(
+        _G_APIOME,
         "/pacts/generate/traffic",
         "Count the past traffic a pact can be generated from",
         "GET",

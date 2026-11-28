@@ -875,6 +875,30 @@
       "rest": "DELETE /v1/tenants/{tenant}/pact-captures/sessions/{session}",
       "ui": "/ade/dashboard/pacts/from-mock",
       "cli": "record"
+    },
+    {
+      "method": "PUT",
+      "bff": "/api/pact/from-mock/recording-settings",
+      "rest": "PUT /v1/tenants/{tenant}/pact-recording/settings",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "No command sets the recording policy; apiome pact record --publish applies it on every CI run (PFX-9.6, #7324)."
+    },
+    {
+      "method": "POST",
+      "bff": "/api/pact/from-mock/held/[heldId]/approve",
+      "rest": "POST /v1/tenants/{tenant}/pact-recording/held/{held}/approve",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "A held pact is reviewed on the page, changes first and JSON second, before it is published; no command reviews one (PFX-9.6, #7324)."
+    },
+    {
+      "method": "POST",
+      "bff": "/api/pact/from-mock/held/[heldId]/discard",
+      "rest": "POST /v1/tenants/{tenant}/pact-recording/held/{held}/discard",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "A held pact is reviewed on the page before it is discarded; no command reviews one (PFX-9.6, #7324)."
     }
   ]
 }

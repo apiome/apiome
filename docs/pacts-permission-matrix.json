@@ -873,6 +873,46 @@
       "path": "/v1/tenants/{tenant}/pact-captures/links/{uuid}",
       "audit": "pacts.capture.link.revoke",
       "auditedBy": "transaction"
+    },
+    {
+      "id": "recording.run",
+      "label": "Publish, hold or skip a pact recorded in CI",
+      "permission": "pacts:create",
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/pact-broker/pacts/record",
+      "audit": "pacts.recording.run",
+      "auditedBy": "route",
+      "body": {"session": "00000000-0000-4000-8000-000000000001", "pact": {}, "tests_passed": true},
+      "note": "A held pact is written in the same request; the run's outcome is kept on the setting."
+    },
+    {
+      "id": "recording.settings.save",
+      "label": "Save a mock's standing recording policy for a consumer",
+      "permission": "pacts:edit",
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/pact-recording/settings",
+      "audit": "pacts.recording.settings",
+      "auditedBy": "transaction",
+      "body": {"project": "payments", "version": "1.0.0", "consumer": "Orders UI", "publish_when": "always", "if_looser": "hold"}
+    },
+    {
+      "id": "recording.held.approve",
+      "label": "Publish a pact held for review",
+      "permission": "pacts:create",
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/pact-recording/held/{uuid}/approve",
+      "audit": "pacts.held.approve",
+      "auditedBy": "route"
+    },
+    {
+      "id": "recording.held.discard",
+      "label": "Discard a pact held for review",
+      "permission": "pacts:edit",
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/pact-recording/held/{uuid}/discard",
+      "audit": "pacts.held.discard",
+      "auditedBy": "transaction",
+      "body": {}
     }
   ],
   "reads": [

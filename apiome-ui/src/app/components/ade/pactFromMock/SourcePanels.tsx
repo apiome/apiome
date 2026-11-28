@@ -5,7 +5,7 @@
  * `docs/mockups/contracts/pact-from-mock.html`:
  *
  * * {@link SourceChoice} — the radio group: **Record a session**, **Use past traffic**,
- *   **Build from scenarios**;
+ *   **Build from scenarios**, **Keep it current from CI** (PFX-9.6, its panel in `CiPanel.tsx`);
  * * {@link TrafficPanel} — **From**, **Caller** and **Environment label** (shown, disabled, with
  *   why: captured calls carry no environment label), and the line of what the range holds;
  * * {@link ScenarioPanel} — operations × scenarios: each servable pair a checkbox, each pair the
@@ -17,6 +17,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { Label, MethodChip } from '@/app/components/ui';
+import { badgeVariants } from '@/app/components/ui/Badge';
 import {
   ENVIRONMENT_UNAVAILABLE,
   FROM_MOCK_SOURCES,
@@ -49,7 +50,7 @@ export interface SourceChoiceProps {
 }
 
 /**
- * **Where the interactions come from** — the three sources as selectable cards.
+ * **Where the interactions come from** — the four sources as selectable cards.
  *
  * @param props - The choice.
  * @returns The radio group.
@@ -73,7 +74,18 @@ export function SourceChoice({ value, onChange, disabled }: SourceChoiceProps) {
             onChange={() => onChange(source)}
           />
           <span>
-            <span className="ver-radio-card__title">{SOURCE_CHOICES[source].title}</span>
+            <span className="ver-radio-card__title">
+              {SOURCE_CHOICES[source].title}
+              {SOURCE_CHOICES[source].badge ? (
+                <>
+                  {' '}
+                  {/* A span, not <Badge/> (a div): it sits inside the card's label text. */}
+                  <span className={badgeVariants({ variant: 'honey' })}>
+                    {SOURCE_CHOICES[source].badge}
+                  </span>
+                </>
+              ) : null}
+            </span>
             <span className="ver-radio-card__desc">{SOURCE_CHOICES[source].description}</span>
           </span>
         </label>

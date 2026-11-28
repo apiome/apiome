@@ -485,7 +485,7 @@ apiome pact publish-verification-results [OPTIONS] REPORT
 
 Record a pact from a test run against the hosted mock: start a capture, run, stop, generate, publish.
 
-Runs the command after -- with APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER (X-Mock-Capture) and APIOME_MOCK_CAPTURE (&lt;consumer&gt;@&lt;version&gt;) in its environment; point the tests at the mock and send the header. Then turns the calls into a pact (pacts/&lt;consumer&gt;-&lt;provider&gt;.json) and, with --publish and a passing command, publishes it. Exits with the command's code when it failed, 1 when nothing was recorded or the generation or publish was refused, else 0.
+Runs the command after -- with APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER (X-Mock-Capture) and APIOME_MOCK_CAPTURE (&lt;consumer&gt;@&lt;version&gt;) in its environment; point the tests at the mock and send the header. Then turns the calls into a pact (pacts/&lt;consumer&gt;-&lt;provider&gt;.json) and, with --publish, hands it to the mock's recording policy, which publishes it, holds it for review or skips it. Exits with the command's code when it failed, 1 when nothing was recorded or the generation or publish was refused, else 0.
 
 ```text
 apiome pact record [OPTIONS] [COMMAND]...
@@ -509,7 +509,7 @@ apiome pact record [OPTIONS] [COMMAND]...
 | `--build-url` | text |  |  | http(s) URL of the CI build. Default: the CI's. |
 | `--provider` | text |  |  | The provider's name. Default: the pacticipant bound to the mocked project. |
 | `--matching` | `exact` \| `type` \| `spec` | `type` |  | exact: the recorded values; type: any value of the same type; spec: type plus the spec's formats. |
-| `--publish` | flag |  |  | Publish the pact when the command passed. |
+| `--publish` | flag |  |  | Publish the pact through the mock's recording policy: by default only when the command passed, and a pact that got looser is published with its owners told, or held for review. |
 | `--pact-dir` | directory | `pacts` |  | Where to write &lt;consumer&gt;-&lt;provider&gt;.json. |
 | `--append` | flag |  |  | Keep calls an earlier run recorded for this consumer version (default: start clean). |
 | `--capture-url` | flag |  |  | Also export APIOME_MOCK_CAPTURE_URL, a private capture URL for clients that cannot add a header. |

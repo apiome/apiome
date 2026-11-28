@@ -51,7 +51,7 @@ inputs:
     required: false
     default: type
   publish:
-    description: record — when true (default), publish the pact when the tests pass.
+    description: record — when true (default), hand the pact to the mock's recording policy (publishes when the tests pass by default; a looser pact is published with its owners told, or held for review).
     required: false
     default: "true"
   provider:

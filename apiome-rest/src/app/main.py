@@ -150,6 +150,7 @@ from .pact_broker_webhook_routes import router as pact_broker_webhook_router
 from .pact_check_routes import router as pact_check_router
 from .pact_generate_routes import router as pact_generate_router
 from .pact_generate_source_routes import router as pact_generate_source_router
+from .pact_recording_routes import router as pact_recording_router
 from .pact_commit_status_routes import router as pact_commit_status_router
 from .pact_comparison_routes import router as pact_comparison_router
 from .pact_contract_settings_routes import router as pact_contract_settings_router
@@ -603,6 +604,7 @@ app.include_router(pact_broker_router)
 app.include_router(pact_check_router)  # PFX-8.4 (#7301): check a pact before publishing
 app.include_router(pact_generate_router)  # PFX-9.2 (#7320): a pact from a mock capture session
 app.include_router(pact_generate_source_router)  # PFX-9.5 (#7323): past traffic and operations × scenarios
+app.include_router(pact_recording_router)  # PFX-9.6 (#7324): standing CI recording, the "looser" policy
 app.include_router(pact_broker_verification_router)
 app.include_router(pact_comparison_router)  # PFX-2.5 (#6929): comparison fidelity reports
 app.include_router(pact_webhook_delivery_router)  # PFX-5.6 (#6950): webhook delivery log, redeliver

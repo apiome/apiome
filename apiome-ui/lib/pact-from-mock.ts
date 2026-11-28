@@ -1319,7 +1319,7 @@ export interface StatusInput {
    * Where the interactions come from (PFX-9.5). Only a recording needs the mock on, waits for a
    * first call, or sends a workspace key to a private mock; past traffic and scenarios do not.
    */
-  source?: 'record' | 'traffic' | 'scenarios';
+  source?: 'record' | 'traffic' | 'scenarios' | 'ci';
 }
 
 /** The page's status line. */
@@ -1337,8 +1337,10 @@ export interface StatusLine {
  */
 export function statusLine(input: StatusInput): StatusLine | null {
   if (input.error) return { id: 'error', tone: 'danger', text: input.error };
+  // CI runs record against the mock too, so a mock that is off matters to both.
   const recording = (input.source ?? 'record') === 'record';
-  if (recording && input.version && !mockIsOn(input.version)) {
+  const againstMock = recording || input.source === 'ci';
+  if (againstMock && input.version && !mockIsOn(input.version)) {
     return {
       id: 'mock-off',
       tone: 'warn',
@@ -1401,12 +1403,17 @@ export interface FromMockPrefill {
   version: string;
   consumer: string;
   consumerVersion: string;
+  /** The source to open on (`?source=`, e.g. `ci` from the landing's held status); `''` = record. */
+  source: string;
   /** Parameters that could not be used, each said in a sentence. */
   problems: string[];
 }
 
 /** The parameters the page reads. */
-export const PREFILL_PARAMS = ['project', 'version', 'consumer', 'consumerVersion'] as const;
+export const PREFILL_PARAMS = ['project', 'version', 'consumer', 'consumerVersion', 'source'] as const;
+
+/** The sources `?source=` may name (the page's source cards, PFX-9.5 / 9.6). */
+export const PREFILL_SOURCES = ['record', 'traffic', 'scenarios', 'ci'] as const;
 
 /**
  * Read the page's query string. Anything it cannot use is reported, never dropped.
@@ -1422,6 +1429,7 @@ export function readFromMockPrefill(
     version: '',
     consumer: '',
     consumerVersion: '',
+    source: '',
     problems: [],
   };
   for (const [key, raw] of Object.entries(query)) {
@@ -1437,6 +1445,12 @@ export function readFromMockPrefill(
     if (raw.length > MAX_NAME_CHARS) {
       prefill.problems.push(
         `The ${key} in the address is longer than ${MAX_NAME_CHARS} characters; it was not used.`,
+      );
+      continue;
+    }
+    if (key === 'source' && !(PREFILL_SOURCES as readonly string[]).includes(raw)) {
+      prefill.problems.push(
+        `The source in the address must be one of ${PREFILL_SOURCES.join(', ')}; it was not used.`,
       );
       continue;
     }

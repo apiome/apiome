@@ -217,6 +217,8 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("POST", re.compile(_PACT_VERIFIER_PATH + r"/pacts/provider/[^/]+/verify/preview/?$"), API_KEY_SCOPE_PACT_READ),
     # The consumer / deploy pipeline's writes take ``pact:publish``.
     ("POST", re.compile(_PACT_BROKER_PATH + r"/contracts/publish/?$"), API_KEY_SCOPE_PACT_PUBLISH),
+    # PFX-9.6 (#7324): `apiome pact record --publish` publishes (or holds) through the mock's policy.
+    ("POST", re.compile(_PACT_BROKER_PATH + r"/pacts/record/?$"), API_KEY_SCOPE_PACT_PUBLISH),
     (
         "PUT",
         re.compile(_PACT_BROKER_PATH + r"/pacts/provider/[^/]+/consumer/[^/]+/version/[^/]+/?$"),

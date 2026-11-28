@@ -697,8 +697,12 @@ command after `--` (as given, not through a shell) with three variables added to
 send the header. `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
 when the run ends. Afterwards it waits for the mock to store the calls (`--settle-timeout`, default 15 s),
 generates the pact (`POST …/pact-broker/pacts/generate`, `--matching exact|type|spec`), writes it to
-`--pact-dir` (default `pacts/<consumer>-<provider>.json`) and, with `--publish` and a passing command,
-publishes it with the branch, tags and build URL. The version defaults to the commit (CI variables, then
+`--pact-dir` (default `pacts/<consumer>-<provider>.json`) and, with `--publish`, hands it to the mock's
+standing recording policy (`POST …/pact-broker/pacts/record`, PFX-9.6) with the command's result, branch,
+tags and build URL. The policy is set per mock and consumer on **Generate a pact from a mock → Keep it
+current from CI**: publish only when the tests pass (default) or always, and, when the pact no longer
+expects something the last one did, publish it and tell the owners (default) or hold it for review. The
+report prints the policy's reason; a held or skipped pact is not a failure. The version defaults to the commit (CI variables, then
 `git rev-parse HEAD`) and the branch to the CI's or git's. An earlier capture of the same consumer version
 is deleted first (`--append` keeps it). Exit code: the command's own when it failed (even `2`), else `1`
 when nothing was recorded or the generation or publish was refused, else `0`.

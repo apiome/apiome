@@ -90,6 +90,9 @@ class FakeApi:
         self.status: dict[str, int] = {}
         self.bodies: dict[str, Any] = {}
         self.growth: list[int] = []
+        #: What ``POST …/pacts/record`` answers; ``None`` = what a default policy would do
+        #: (publish when the tests passed, else skip).
+        self.recorded: Optional[dict[str, Any]] = None
 
     @staticmethod
     def _session(calls: int, **overrides: Any) -> dict[str, Any]:
@@ -147,20 +150,39 @@ class FakeApi:
         if key == "POST /v1/tenants/acme/pact-broker/pacts/generate":
             self.bodies["generate"] = json.loads(request.content)
             return httpx.Response(200, json=self.generated)
-        if key == "POST /v1/tenants/acme/pact-broker/contracts/publish":
-            self.bodies["publish"] = json.loads(request.content)
+        if key == "POST /v1/tenants/acme/pact-broker/pacts/record":
+            body = json.loads(request.content)
+            self.bodies["publish"] = body
+            if self.recorded is not None:
+                return httpx.Response(200, json=self.recorded)
+            if not body["tests_passed"]:
+                return httpx.Response(
+                    200,
+                    json={
+                        "outcome": "skipped",
+                        "reason": f"Not published: the tests failed (exit {body['test_exit_code']}) and "
+                        "this mock publishes only when they pass.",
+                        "publish": None,
+                        "held": None,
+                    },
+                )
             return httpx.Response(
                 200,
                 json={
-                    "notices": [
-                        {
-                            "type": "success",
-                            "text": "Published pact for Orders UI version 3.4.0",
-                        }
-                    ],
-                    "_embedded": {
-                        "pacticipant": {"name": "Orders UI"},
-                        "version": {"number": "3.4.0"},
+                    "outcome": "published",
+                    "reason": "Published.",
+                    "held": None,
+                    "publish": {
+                        "notices": [
+                            {
+                                "type": "success",
+                                "text": "Published pact for Orders UI version 3.4.0",
+                            }
+                        ],
+                        "_embedded": {
+                            "pacticipant": {"name": "Orders UI"},
+                            "version": {"number": "3.4.0"},
+                        },
                     },
                 },
             )
@@ -275,12 +297,10 @@ def test_records_generates_writes_and_publishes(
     written = tmp_path / "pacts" / "Orders-UI-Billing-Service.json"
     assert json.loads(written.read_text()) == _PACT
     body = api.bodies["publish"]
-    assert (
-        body["pacticipantName"] == "Orders UI"
-        and body["pacticipantVersionNumber"] == "3.4.0"
-    )
+    assert body["session"] == _SESSION_ID and body["pact"] == _PACT
+    assert body["tests_passed"] is True and body["test_exit_code"] == 0
     assert body["branch"] == "feature/invoices" and body["tags"] == ["rc"]
-    assert body["contracts"][0]["providerName"] == "Billing Service"
+    assert "build_url" not in body
     for request in api.requests:
         assert request.headers["X-API-Key"] == "broker-token"
         assert "/tenants/acme/" in request.url.path or request.url.path.startswith(
@@ -303,7 +323,7 @@ def test_without_publish_nothing_is_published(
         "matching": "type",
         "provider": "Ledger",
     }
-    assert not api.calls("POST", r".*/contracts/publish")
+    assert not api.calls("POST", r".*/pacts/record")
     assert Path("out/pacts/Orders-UI-Billing-Service.json").exists()
 
 
@@ -325,7 +345,7 @@ def test_version_and_branch_flags_win_over_detection(
     assert child.env[ENV_CAPTURE_VALUE] == "Orders UI@9.9.9"
     assert (
         api.bodies["publish"]["branch"] == "main"
-        and api.bodies["publish"]["buildUrl"] == "https://ci.example/1"
+        and api.bodies["publish"]["build_url"] == "https://ci.example/1"
     )
 
 
@@ -512,8 +532,10 @@ def test_the_commands_exit_code_passes_through(
     assert Path(
         "pacts/Orders-UI-Billing-Service.json"
     ).exists()  # still written, to look at
-    assert not api.calls("POST", r".*/contracts/publish")
-    assert f"Note: not published: the command exited {code}" in result.output
+    # The mock's policy decides, told the command failed; by default it skips.
+    sent = api.bodies["publish"]
+    assert sent["tests_passed"] is False and sent["test_exit_code"] == code
+    assert f"Not published: the tests failed (exit {code})" in result.output
 
 
 def test_a_failed_command_keeps_its_code_when_generation_fails_too(
@@ -619,7 +641,7 @@ def test_a_refused_generation_exits_1(
     result = _record("--publish")
     assert result.exit_code == 1
     assert "the pact could not be generated" in result.output
-    assert not api.calls("POST", r".*/contracts/publish")
+    assert not api.calls("POST", r".*/pacts/record")
 
 
 def test_nothing_usable_exits_1_with_the_reason(
@@ -649,14 +671,14 @@ def test_a_pact_over_the_publish_limit_is_not_published(
     result = _record("--publish")
     assert result.exit_code == 1
     assert "over the publish limit" in result.output
-    assert not api.calls("POST", r".*/contracts/publish")
+    assert not api.calls("POST", r".*/pacts/record")
 
 
 @pytest.mark.parametrize("status", [403, 409])
 def test_a_refused_publish_exits_1(
     api: FakeApi, monkeypatch: pytest.MonkeyPatch, status: int
 ) -> None:
-    api.status[r"POST .*/contracts/publish"] = status
+    api.status[r"POST .*/pacts/record"] = status
     _child(monkeypatch, api)
     result = _record("--publish")
     assert result.exit_code == 1
@@ -671,7 +693,7 @@ def test_an_unwritable_pact_dir_exits_1(
     result = _record("--pact-dir", "blocked/pacts", "--publish")
     assert result.exit_code == 1
     assert "the pact could not be written" in result.output
-    assert not api.calls("POST", r".*/contracts/publish")
+    assert not api.calls("POST", r".*/pacts/record")
 
 
 # --- --capture-url ------------------------------------------------------------------------------
@@ -788,4 +810,51 @@ def test_works_with_a_real_pytest_run(
         ),
     )
     assert result.exit_code == code, result.output
-    assert bool(api.calls("POST", r".*/contracts/publish")) is (not fail)
+    assert api.bodies["publish"]["tests_passed"] is (not fail)
+    assert ("Published pact for Orders UI" in result.output) is (not fail)
+
+
+# --- the recording policy (PFX-9.6) ---------------------------------------------------------------
+
+
+def test_a_held_pact_is_reported_with_where_to_review_it_and_exits_0(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.recorded = {
+        "outcome": "held",
+        "reason": "Held for review: the pact asks for less than the previous one. Approve it to publish "
+        "exactly this pact.",
+        "held": {"id": "held-1"},
+        "publish": None,
+        "looser": True,
+    }
+    _child(monkeypatch, api)
+    result = _record("--publish")
+    assert result.exit_code == 0, result.output
+    assert "Held for review: the pact asks for less than the previous one" in result.output
+    assert "Review held pact held-1 on Contracts → Generate a pact from a mock" in result.output
+    assert "Published pact" not in result.output
+
+
+def test_a_failed_command_is_published_when_the_policy_says_always(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.recorded = {
+        "outcome": "published",
+        "reason": "Published although the tests failed (exit 1) (this mock publishes always).",
+        "held": None,
+        "publish": {"notices": [{"type": "success", "text": "Published pact for Orders UI version 3.4.0"}]},
+    }
+    _child(monkeypatch, api, code=1)
+    result = _record("--publish")
+    assert result.exit_code == 1  # still the command's own code
+    assert "Published although the tests failed" in result.output
+    assert "Published pact for Orders UI version 3.4.0" in result.output
+
+
+def test_the_json_report_carries_the_policys_answer(api: FakeApi, monkeypatch: pytest.MonkeyPatch) -> None:
+    _child(monkeypatch, api)
+    result = _record("-o", "json", "--publish")
+    payload = json.loads(result.stdout)
+    assert payload["published"] is True and payload["recording"]["outcome"] == "published"
+    assert "publish" not in payload["recording"] and payload["publish"][0]["notices"]

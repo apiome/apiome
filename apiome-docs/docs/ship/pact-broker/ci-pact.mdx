@@ -151,8 +151,10 @@ request.
 ```
 
 `run` goes through `bash -c`, so `npm ci && npm test` works. The pact is written to
-`pacts/<consumer>-<provider>.json` and published when the tests pass (`publish: false` only writes
-it); `matching` is `type` by default (`exact` or `spec`). The step exits with the tests' own code when
+`pacts/<consumer>-<provider>.json` and handed to the mock's
+[recording policy](./pact-from-mock.mdx#keep-it-current-from-ci), which by default publishes it when
+the tests pass and publishes a looser pact with its owners told — or holds it for review
+(`publish: false` only writes it); `matching` is `type` by default (`exact` or `spec`). The step exits with the tests' own code when
 they fail, and `1` when they pass but nothing was recorded or the pact could not be published. The
 tests' output streams to the log; the job summary and the pull-request comment show the report and the
 last 40 lines. Outside GitHub, run the same thing as a command:

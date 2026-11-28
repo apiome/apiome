@@ -108,6 +108,9 @@ AUDIT_ACTIONS = (
     "pacts.capture.session.delete",
     "pacts.capture.link.create",
     "pacts.capture.link.revoke",
+    # PFX-9.6 (#7324): a mock's standing recording policy saved; a held pact discarded.
+    "pacts.recording.settings",
+    "pacts.held.discard",
     "pacts.purge",
 )
 

@@ -19,7 +19,10 @@ Findings:
 * the PFX-6.2 remediation sweep's re-publish requests and their escalations
   (:mod:`app.pact_remediation_sweep` calls :func:`route_pacticipant_finding`);
 * a **failed verification result** — published by a Pact verifier or run by Apiome's hosted
-  verifier — sent to the provider's and the consumer's owners (:func:`notify_failed_verification`).
+  verifier — sent to the provider's and the consumer's owners (:func:`notify_failed_verification`);
+* a **pact that got looser** — a recorded pact published under the PFX-9.6 policy *Publish and
+  tell me* although it dropped an interaction or field — sent to the same two owners
+  (:func:`notify_looser_pact`).
 
 Every finding uses the inbox type ``owner_verification_drift``, so the notification preferences a
 person already set for verification drift apply. Owner routing throttles each (team, entity,
@@ -54,6 +57,7 @@ __all__ = [
     "ROLE_PROVIDER",
     "OwnerTarget",
     "notify_failed_verification",
+    "notify_looser_pact",
     "resolve_owner_target",
     "route_pacticipant_finding",
 ]
@@ -267,4 +271,106 @@ def notify_failed_verification(
             told = target.team_id or told
     except Exception:  # noqa: BLE001 - a notification never fails the verification
         logger.exception("pact owners: failed to notify owners of verification result %s", result.id)
+    return outcomes
+
+
+def _pact_link(consumer: str, provider: str, consumer_version: str) -> str:
+    """The pact's page in the Contracts workspace (PFX-5.2), opened on the consumer version.
+
+    Args:
+        consumer: The consumer's handle.
+        provider: The provider's handle.
+        consumer_version: The consumer version.
+    """
+    return (
+        f"/ade/dashboard/pacts/pacticipants/{quote(consumer, safe='')}/pacts/{quote(provider, safe='')}"
+        f"?version={quote(consumer_version, safe='')}"
+    )
+
+
+def _looser_summary(consumer: str, provider: str, consumer_version: str, dropped: Mapping[str, int]) -> str:
+    """One sentence saying what the consumer's new pact no longer asks the provider for."""
+    parts = []
+    if dropped.get("interactions"):
+        count = dropped["interactions"]
+        parts.append(f"{count} interaction{'s' if count != 1 else ''}")
+    if dropped.get("fields"):
+        count = dropped["fields"]
+        parts.append(f"{count} response field{'s' if count != 1 else ''}")
+    what = " and ".join(parts) or "an expectation"
+    return (
+        f"{consumer}'s pact with {provider} got looser in version {consumer_version}: {what} no longer expected. "
+        "It was published; nothing protects the dropped parts any more"
+    )
+
+
+def notify_looser_pact(
+    db: Any,
+    tenant_id: str,
+    *,
+    consumer: str,
+    provider: str,
+    consumer_version: str,
+    previous_consumer_version: Optional[str],
+    dropped: Mapping[str, int],
+    sha: str,
+) -> Dict[str, str]:
+    """Tell the provider's and the consumer's owners that a published pact asks for less than before.
+
+    Call it after the publish committed. Like :func:`notify_failed_verification`, a team that owns
+    both parties is told once, about the provider.
+
+    Args:
+        db: Database handle.
+        tenant_id: The pact's tenant.
+        consumer: The consumer's name or handle.
+        provider: The provider's name or handle.
+        consumer_version: The version that published the looser pact.
+        previous_consumer_version: The version of the pact it was compared with.
+        dropped: ``interactions`` and ``fields`` no longer expected.
+        sha: The published pact version.
+
+    Returns:
+        What happened per role (``provider`` / ``consumer``): an owner-routing outcome,
+        ``same-team``, or ``skipped`` when the pacticipant is gone. Never raises.
+    """
+    outcomes: Dict[str, str] = {}
+    try:
+        told: Optional[str] = None
+        parties = {ROLE_PROVIDER: _party(db, tenant_id, provider), ROLE_CONSUMER: _party(db, tenant_id, consumer)}
+        names = {ROLE_PROVIDER: provider, ROLE_CONSUMER: consumer}
+        handles = {role: (party.slug if party else names[role]) for role, party in parties.items()}
+        link = _pact_link(handles[ROLE_CONSUMER], handles[ROLE_PROVIDER], consumer_version)
+        for role, party in parties.items():
+            if party is None:
+                outcomes[role] = OUTCOME_SKIPPED
+                continue
+            target = resolve_owner_target(db, tenant_id, party)
+            if target.team_id is not None and target.team_id == told:
+                outcomes[role] = "same-team"
+                continue
+            outcome = route_pacticipant_finding(
+                db,
+                tenant_id,
+                party,
+                summary=_looser_summary(consumer, provider, consumer_version, dropped),
+                link=link,
+                finding_id=f"{sha}:{consumer_version}",
+                details={
+                    "kind": "pact-got-looser",
+                    "role": role,
+                    "consumer": consumer,
+                    "provider": provider,
+                    "consumerVersion": consumer_version,
+                    "previousConsumerVersion": previous_consumer_version,
+                    "pactVersionSha": sha,
+                    "interactionsDropped": int(dropped.get("interactions") or 0),
+                    "fieldsDropped": int(dropped.get("fields") or 0),
+                },
+                target=target,
+            )
+            outcomes[role] = outcome.status
+            told = target.team_id or told
+    except Exception:  # noqa: BLE001 - a notification never fails the publish
+        logger.exception("pact owners: failed to notify owners of a looser pact %s", sha)
     return outcomes

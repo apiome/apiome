@@ -1,6 +1,7 @@
 /**
  * **Generate a pact from a mock — more sources** (PFX-9.5, #7323): the model of the page's
- * **Use past traffic** and **Build from scenarios** panels.
+ * **Use past traffic** and **Build from scenarios** panels (the fourth source, **Keep it current from
+ * CI**, is `pact-recording.ts`, PFX-9.6).
  *
  * A recording (PFX-9.3) needs a run. Past traffic reads the capture history instead — one mock
  * version, the consumer, a window and a caller — and scenarios need no traffic at all: a matrix of
@@ -31,12 +32,20 @@ import {
 export const TRAFFIC_PROXY_PATH = 'pact-broker/pacts/generate/traffic';
 export const SCENARIOS_PROXY_PATH = 'pact-broker/pacts/generate/scenarios';
 
-/** Where the interactions come from. */
-export const FROM_MOCK_SOURCES = ['record', 'traffic', 'scenarios'] as const;
+/** Where the interactions come from (`ci`: Keep it current from CI, PFX-9.6). */
+export const FROM_MOCK_SOURCES = ['record', 'traffic', 'scenarios', 'ci'] as const;
 export type FromMockSource = (typeof FROM_MOCK_SOURCES)[number];
 
-/** The source cards, as the mockup words them. */
-export const SOURCE_CHOICES: Record<FromMockSource, { title: string; description: string }> = {
+/** Whether a value names a source (the page's `?source=`). */
+export function isFromMockSource(value: string): value is FromMockSource {
+  return (FROM_MOCK_SOURCES as readonly string[]).includes(value);
+}
+
+/** The source cards, as the mockup words them (`badge`: the card's tag). */
+export const SOURCE_CHOICES: Record<
+  FromMockSource,
+  { title: string; description: string; badge?: string }
+> = {
   record: {
     title: 'Record a session',
     description: 'Start, run your app or its tests against the mock, stop.',
@@ -48,6 +57,11 @@ export const SOURCE_CHOICES: Record<FromMockSource, { title: string; description
   scenarios: {
     title: 'Build from scenarios',
     description: 'No traffic at all: operations × mock scenarios become interactions.',
+  },
+  ci: {
+    title: 'Keep it current from CI',
+    description: 'Every CI run against the mock publishes that build’s pact.',
+    badge: 'Set once',
   },
 };
 
