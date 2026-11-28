@@ -1,10 +1,14 @@
-"""``POST /v1/tenants/{tenant}/pact-broker/pacts/generate`` — a pact from a mock capture, PFX-9.2 (#7320).
+"""``POST /v1/tenants/{tenant}/pact-broker/pacts/generate`` — a pact from a mock, PFX-9.2 (#7320), PFX-9.5 (#7323).
 
 A consumer that ran against the hosted mock with ``X-Mock-Capture: <consumer>@<version>``
 (PFX-9.1) has a capture session. This route turns it into a Pact v4 document
 (:mod:`app.pact_generate`) and answers it with the report of how it was derived: the
 interactions and the calls behind each, every call left out with its reason, the overrides, the
 check against the mocked spec revision, and the changes since the consumer's previous pact.
+
+Two more sources give the same report (PFX-9.5): ``traffic`` — the capture history of one mock
+version for one consumer, narrowed to a window and a caller — and ``scenarios`` — operations ×
+mock scenarios with no traffic at all, each pair one interaction in the scenario's state.
 
 **Nothing is written.** The pact is published through the existing publish route, so webhooks,
 pending pacts and verification work as for any other pact. The route sits under the broker base
@@ -18,20 +22,32 @@ workspace by ``pact_check_rate_limit_per_minute``, separately from checks.
 from __future__ import annotations
 
 import time
+from datetime import datetime
 from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator, model_validator
 
 from .config import settings
 from .database import db
 from .pact_broker_auth import validate_broker_authentication
 from .pact_broker_routes import _tenant_id
+from .pact_capture import name_problem
 from .pact_capture_store import CaptureNotFoundError
 from .pact_generate import MAX_OVERRIDES, OVERRIDE_MATCHERS, FieldOverride, GenerateOptions
-from .pact_generate_store import PREVIOUS_LATEST, GenerateError, GenerateRequest, run_generation
+from .pact_generate_scenarios import MAX_PAIRS
+from .pact_generate_sources_store import CALLER_NONE
+from .pact_generate_store import (
+    PREVIOUS_LATEST,
+    GenerateError,
+    GenerateRequest,
+    ScenarioSource,
+    TrafficSource,
+    run_generation,
+)
 from .permissions import Action, Resource, enforce_permission
 from .rate_limit import FixedWindowRateLimiter
+from .revision_deprecation import is_uuid_string
 
 __all__ = ["router"]
 
@@ -65,12 +81,90 @@ class PactGenerateOverride(BaseModel):
     regex: Optional[str] = Field(default=None, max_length=2000, description="The expression, for `match: regex`.")
 
 
-class PactGenerateBody(BaseModel):
-    """``POST …/pact-broker/pacts/generate``."""
+_Name = Annotated[str, StringConstraints(min_length=1, max_length=200)]
+
+
+class _MockAndConsumer(BaseModel):
+    """The mocked version and the pact's consumer, for a source other than a session."""
 
     model_config = ConfigDict(extra="forbid")
 
-    session: str = Field(min_length=1, max_length=64, description="The capture session id (PFX-9.1).")
+    project: _Name = Field(description="The mocked project's slug.")
+    version: _Name = Field(description="The mocked version's label.")
+    consumer: _Name = Field(description="The pact's consumer (for `traffic`, also whose tagged calls are read).")
+    consumer_version: _Name = Field(description="The version the pact is generated for.")
+
+    @field_validator("consumer", "consumer_version")
+    @classmethod
+    def _name(cls, value: str, info: Any) -> str:
+        problem = name_problem(value, info.field_name.replace("_", " "))
+        if problem:
+            raise ValueError(problem)
+        return value
+
+
+class PactGenerateTraffic(_MockAndConsumer):
+    """Past traffic: the capture history of one mock version for one consumer (PFX-9.5)."""
+
+    since: Optional[datetime] = Field(
+        default=None, description="Only calls captured at or after this instant. Default: everything kept."
+    )
+    until: Optional[datetime] = Field(default=None, description="Only calls captured before this instant.")
+    caller: Optional[str] = Field(
+        default=None,
+        max_length=64,
+        description="Only calls made with this API key (its id), or `none` for calls made without one. Default: any.",
+    )
+
+    @field_validator("caller")
+    @classmethod
+    def _caller(cls, value: Optional[str]) -> Optional[str]:
+        if value is not None and value != CALLER_NONE and not is_uuid_string(value):
+            raise ValueError("caller must be an API key id or 'none'")
+        return value
+
+    @model_validator(mode="after")
+    def _window(self) -> "PactGenerateTraffic":
+        if self.since is not None and self.until is not None and self.since >= self.until:
+            raise ValueError("since must be before until")
+        for name in ("since", "until"):
+            value = getattr(self, name)
+            if value is not None and value.tzinfo is None:
+                raise ValueError(f"{name} must carry a time zone, e.g. 2026-11-28T09:00:00Z")
+        return self
+
+
+class PactGenerateScenarioPair(BaseModel):
+    """One ticked operation × scenario pair."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation: str = Field(
+        min_length=3, max_length=500, description="`<METHOD> <spec path>`, e.g. `GET /invoices/{id}`."
+    )
+    scenario: _Name = Field(description="The scenario's name, e.g. `not-found`; it becomes the provider state.")
+
+
+class PactGenerateScenarios(_MockAndConsumer):
+    """Operations × mock scenarios, with no traffic at all (PFX-9.5)."""
+
+    pairs: List[PactGenerateScenarioPair] = Field(min_length=1, max_length=MAX_PAIRS)
+
+
+class PactGenerateBody(BaseModel):
+    """``POST …/pact-broker/pacts/generate``: exactly one of ``session``, ``traffic`` and ``scenarios``."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session: Optional[str] = Field(
+        default=None, min_length=1, max_length=64, description="The capture session id (PFX-9.1)."
+    )
+    traffic: Optional[PactGenerateTraffic] = Field(
+        default=None, description="Past traffic instead of a session: the capture history of a mock version."
+    )
+    scenarios: Optional[PactGenerateScenarios] = Field(
+        default=None, description="Operations × mock scenarios instead of captured calls."
+    )
     provider: Optional[str] = Field(
         default=None,
         min_length=1,
@@ -105,6 +199,13 @@ class PactGenerateBody(BaseModel):
         description="Diff against `latest` (the consumer's newest pact for the provider), `none`, or a consumer "
         "version number.",
     )
+
+    @model_validator(mode="after")
+    def _one_source(self) -> "PactGenerateBody":
+        given = [name for name in ("session", "traffic", "scenarios") if getattr(self, name) is not None]
+        if len(given) != 1:
+            raise ValueError("give exactly one of session, traffic or scenarios")
+        return self
 
 
 _EXAMPLE = {
@@ -144,6 +245,12 @@ def _enforce_budget(tenant_id: str) -> None:
     description=(
         "Turn a capture session — the calls a consumer made to the hosted mock with `X-Mock-Capture` — into a "
         "Pact v4 document, and store nothing.\n\n"
+        "- **Sources.** Exactly one of `session`; `traffic` — the capture history of a mock version for one "
+        "consumer (any of its versions), narrowed by `since`, `until` and `caller` (an API key id, or `none`), "
+        "newest 5,000 calls at most (`report.source.truncated` says when the range holds more); or `scenarios` "
+        "— operations × mock scenarios with no traffic, each servable pair one interaction whose provider state "
+        "is the scenario. A pair the mock cannot serve as one fixed answer is in `report.excluded` with the "
+        "reason. `report.source.kind` says which; the report is otherwise the same.\n"
         "- **Grouping.** Calls are grouped by operation (method and spec path), status and provider state; each "
         "group is one interaction. Calls injected by chaos mode, calls nothing in the spec matched and calls the "
         "mock refused are left out, each listed in `report.excluded` with its reason.\n"
@@ -169,11 +276,18 @@ def _enforce_budget(tenant_id: str) -> None:
     ),
     openapi_extra={"requestBody": {"content": {"application/json": {"example": _EXAMPLE}}}},
     responses={
-        404: {"description": "`capture-session-not-found`: unknown, expired or another workspace's session."},
+        404: {
+            "description": (
+                "`capture-session-not-found`: unknown, expired or another workspace's session; "
+                "`capture-version-not-found`: the `traffic` or `scenarios` mock version is not the workspace's."
+            )
+        },
         422: {
             "description": (
                 "`pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name "
-                "`provider`), `pact-generate-field-usage-unavailable` (`fields: read`), or an invalid body."
+                "`provider`), `pact-generate-field-usage-unavailable` (`fields: read`), "
+                "`pact-generate-scenarios-spec-unavailable` (the spec cannot be read to answer scenarios), or an "
+                "invalid body (none or several sources, a window that ends before it starts)."
             )
         },
         429: {"description": "`pact-generate-rate-limited`: over the workspace's budget; see `Retry-After`."},
@@ -195,7 +309,7 @@ def generate_pact_from_capture(
         ``{"pact": …, "report": …}``.
 
     Raises:
-        HTTPException: 403 without ``pacts:view`` or ``versions:view``; 404 for an unknown session;
+        HTTPException: 403 without ``pacts:view`` or ``versions:view``; 404 for an unknown session or version;
             422 for ``fields: read``, an unknown provider or an invalid body; 429 over the budget.
     """
     del tenant_slug  # the tenant comes from the credential
@@ -224,6 +338,15 @@ def generate_pact_from_capture(
             leave_out=tuple(body.leave_out),
         ),
         previous=body.previous,
+        traffic=(TrafficSource(**body.traffic.model_dump()) if body.traffic is not None else None),
+        scenarios=(
+            ScenarioSource(
+                **body.scenarios.model_dump(exclude={"pairs"}),
+                pairs=tuple((pair.operation, pair.scenario) for pair in body.scenarios.pairs),
+            )
+            if body.scenarios is not None
+            else None
+        ),
     )
     try:
         outcome = run_generation(db, tenant_id, request)

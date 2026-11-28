@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.892.0] - 2026-11-30
+
+### Added
+- **More sources for a pact from a mock: past traffic and operations × scenarios (PFX-9.5, #7323).** OpenAPI 1.716.0.
+  - `POST /v1/tenants/{t}/pact-broker/pacts/generate` takes exactly one of `session`, `traffic` or `scenarios`
+    (none, or more than one, is a 422). `traffic` — `project`, `version`, `consumer`, `consumer_version`, optional
+    `since` / `until` (with a time zone) and `caller` (an API key id, or `none` for calls made without one) — reads
+    the capture history of that mock version for the consumer (any of its versions), newest 5,000 calls at most.
+    `scenarios` — the same four names plus `pairs` (1–500 `{operation, scenario}`) — builds one interaction per
+    pair, its provider state the scenario, with no traffic at all.
+  - The report is the same for every source; `report.source.kind` says which (`session`, `traffic`,
+    `scenarios`) and `report.session` is `null` for the other two. A traffic range holding more than one
+    generation reads says so in `report.source.truncated` / `reason`. A pair the mock cannot serve as one fixed
+    answer is in `report.excluded` with `scenario` and the reason; a sequence's note (its first answer is used)
+    is in the interaction's `notes`. `404 capture-version-not-found` for another workspace's version;
+    `422 pact-generate-scenarios-spec-unavailable` when the spec cannot be read to answer scenarios.
+  - `GET …/pact-broker/pacts/generate/traffic` — calls, sessions and the first / last call of a traffic filter,
+    the window's callers (API key, or `none`) most calls first, `max_calls` and `retention_days`.
+  - `GET …/pact-broker/pacts/generate/scenarios` — every operation of the mocked spec × every scenario the version
+    resolves (the four built-ins, then the stored ones): `servable`, `status` and `note`, or the `reason` it cannot
+    be served — the scenario does not change the operation (or only adds latency), answers by rules over the
+    request, renders a template, is marked off-spec, answers a status the spec does not declare, answers a body
+    that does not fit the spec's schema for it, or needs a request (or a default body) the spec gives no example
+    for and none built from its schema fits. Built examples follow `pattern`, length and range bounds.
+  - All three need `pacts:view` and `versions:view` and read inside the credential's tenant only. Both GETs are
+    Apiome additions in the Pact Broker compatibility catalog.
+
+
 ## [1.891.0] - 2026-11-30
 
 ### Added

@@ -254,6 +254,8 @@ export function RecordPanel(props: RecordPanelProps) {
 
 /** What {@link CapturedCalls} shows and does. */
 export interface CapturedCallsProps {
+  /** The section's heading: *Captured calls*, or *Interactions* for scenarios (PFX-9.5). */
+  title?: string;
   /** The report, or `null` before the first generation. */
   report: GenerateReport | null;
   /** Whether a generation is running. */
@@ -273,6 +275,7 @@ export interface CapturedCallsProps {
  * @returns The card.
  */
 export function CapturedCalls({
+  title = 'Captured calls',
   report,
   loading,
   empty,
@@ -289,7 +292,7 @@ export function CapturedCalls({
           <span className="ppub-step" aria-hidden>
             2
           </span>
-          Captured calls
+          {title}
         </h2>
         <span className="ppub-hint" role="status" data-testid="pfm-captured-count">
           {loading ? 'Reading the calls…' : report ? capturedCountLine(report, rows) : ''}
@@ -347,7 +350,11 @@ export function CapturedCalls({
                     </div>
                   </td>
                   <td>
-                    <Badge variant={STATUS_BADGE[statusTone(row.status)]}>{row.status}</Badge>
+                    {row.status ? (
+                      <Badge variant={STATUS_BADGE[statusTone(row.status)]}>{row.status}</Badge>
+                    ) : (
+                      <span className="ppub-hint">—</span>
+                    )}
                   </td>
                   <td>
                     {row.stateTag ? <Badge variant="neutral">{row.stateTag}</Badge> : null}

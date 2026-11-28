@@ -6,8 +6,10 @@
  * Built to `docs/mockups/contracts/pact-from-mock.html`:
  *
  * 1. **Where the interactions come from** — the mock (a project and one of its versions), the
- *    consumer and its version, the provider, and **Record a session**: the set-up snippet, a live
- *    counter while the page watches the capture session, stop, start clean, a private capture URL.
+ *    consumer and its version, the provider, and the source: **Record a session** (the set-up
+ *    snippet, a live counter while the page watches the capture session, stop, start clean, a
+ *    private capture URL), **Use past traffic** (a window and a caller from the capture history) or
+ *    **Build from scenarios** (operations × the mock's scenarios, no traffic at all) — PFX-9.5.
  * 2. **Captured calls** — grouped as the generation engine groups them, with the reason on every
  *    row; unticking an interaction leaves it out of the pact, and a call no pact can use (chaos,
  *    off-spec, refused) is listed with why.
@@ -39,6 +41,7 @@ import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import {
   CODE_PROVIDER_UNKNOWN,
+  type GenerateBody,
   CODE_SESSION_NOT_FOUND,
   POLL_MS,
   elapsedLabel,
@@ -76,18 +79,33 @@ import {
   publishBatch,
   type ProjectChoice,
 } from '../pactPublish/publishApi';
+import {
+  DEFAULT_TRAFFIC_WINDOW,
+  defaultTicks,
+  pairKey,
+  sourceCommandAction,
+  tickedPairs,
+  windowSince,
+  type FromMockSource,
+  type ScenarioMatrix,
+  type TrafficSummary,
+  type TrafficWindow,
+} from '@lib/pact-from-mock-sources';
 import { CapturedCalls, PactSoFar, RecordPanel, StrictnessCard } from './FromMockPanels';
 import {
   createCaptureLink,
   deleteSession,
   fetchMockVersions,
   fetchPacticipantNames,
+  fetchScenarioMatrix,
   fetchSessions,
+  fetchTrafficSummary,
   generatePact,
   turnMockOn,
   type CaptureLink,
 } from './fromMockApi';
 import { ReviewDialog } from './ReviewDialog';
+import { ScenarioPanel, SourceChoice, TrafficPanel } from './SourcePanels';
 
 /** The permission publishing needs. */
 const WRITE_PERMISSION = 'pacts:create';
@@ -147,6 +165,17 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
   const [recordProblem, setRecordProblem] = React.useState<string | null>(null);
   const [link, setLink] = React.useState<CaptureLink | null>(null);
   const [startProblem, setStartProblem] = React.useState<string | null>(null);
+
+  // The other sources (PFX-9.5): past traffic and operations × scenarios.
+  const [source, setSource] = React.useState<FromMockSource>('record');
+  const [trafficWindow, setTrafficWindow] = React.useState<TrafficWindow>(DEFAULT_TRAFFIC_WINDOW);
+  const [since, setSince] = React.useState<string | undefined>(undefined);
+  const [caller, setCaller] = React.useState('');
+  const [summary, setSummary] = React.useState<TrafficSummary | null>(null);
+  const [summaryProblem, setSummaryProblem] = React.useState<string | null>(null);
+  const [matrix, setMatrix] = React.useState<ScenarioMatrix | null>(null);
+  const [matrixProblem, setMatrixProblem] = React.useState<string | null>(null);
+  const [ticks, setTicks] = React.useState<ReadonlySet<string>>(new Set());
 
   // The generation.
   const [matching, setMatching] = React.useState<Matching>('type');
@@ -224,6 +253,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     seenCalls.current = false;
     generation.current += 1;
     watching.current += 1;
+    setSummary(null);
+    setMatrix(null);
   };
 
   /** Read the session of the chosen mock version, consumer and consumer version once. */
@@ -268,15 +299,100 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     };
   }, [phase, poll, startedAt]);
 
-  // Generate whenever the session's calls or the choices change. The newest request wins.
+  const consumerIssue = nameProblem(consumer, 'consumer');
+  const versionIssue = nameProblem(consumerVersion, 'consumer version');
+  const namesReady = Boolean(version) && !consumerIssue && !versionIssue;
+
+  // Past traffic: what the window and caller hold, whenever they or the mock and consumer change.
+  React.useEffect(() => {
+    if (source !== 'traffic' || !namesReady) return;
+    let live = true;
+    setSummaryProblem(null);
+    void fetchTrafficSummary({
+      project,
+      version: versionLabel,
+      consumer,
+      ...(since ? { since } : {}),
+      ...(caller ? { caller } : {}),
+    }).then((next) => {
+      if (!live) return;
+      if ('error' in next) {
+        setSummary(null);
+        setSummaryProblem(next.error);
+      } else setSummary(next);
+    });
+    return () => {
+      live = false;
+    };
+  }, [source, namesReady, project, versionLabel, consumer, since, caller]);
+
+  // Scenarios: the matrix of the mocked version, ticked with every default answer to start.
+  React.useEffect(() => {
+    if (source !== 'scenarios' || !project || !versionLabel) return;
+    let live = true;
+    setMatrixProblem(null);
+    void fetchScenarioMatrix(project, versionLabel).then((next) => {
+      if (!live) return;
+      if ('error' in next) {
+        setMatrix(null);
+        setMatrixProblem(next.error);
+      } else {
+        setMatrix(next);
+        setTicks(defaultTicks(next));
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, [source, project, versionLabel]);
+
+  const pairs = React.useMemo(() => (matrix ? tickedPairs(matrix, ticks) : []), [matrix, ticks]);
   const sessionId = session?.id ?? null;
   const callCount = session?.callCount ?? 0;
+  /** The source part of the generation request, or `null` while there is nothing to generate from. */
+  const sourceBody = React.useMemo((): Pick<
+    GenerateBody,
+    'session' | 'traffic' | 'scenarios'
+  > | null => {
+    const mock = {
+      project,
+      version: versionLabel,
+      consumer,
+      consumer_version: consumerVersion,
+    };
+    if (source === 'record') return sessionId && callCount ? { session: sessionId } : null;
+    if (!namesReady) return null;
+    if (source === 'traffic')
+      return summary?.calls
+        ? { traffic: { ...mock, ...(since ? { since } : {}), ...(caller ? { caller } : {}) } }
+        : null;
+    return pairs.length ? { scenarios: { ...mock, pairs } } : null;
+  }, [
+    source,
+    sessionId,
+    callCount,
+    namesReady,
+    project,
+    versionLabel,
+    consumer,
+    consumerVersion,
+    summary,
+    since,
+    caller,
+    pairs,
+  ]);
+
+  // Generate whenever the source's calls (a session's count included) or the choices change. The
+  // newest request wins.
   React.useEffect(() => {
-    if (!sessionId || !callCount) return;
+    if (!sourceBody) {
+      if (source !== 'record') setAnswer(null);
+      return;
+    }
     const mine = ++generation.current;
     setGenerating(true);
     void generatePact({
-      session: sessionId,
+      ...sourceBody,
       ...(provider ? { provider } : {}),
       matching,
       fields: 'all',
@@ -303,10 +419,31 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
         setError(next.error);
       }
     });
-  }, [sessionId, callCount, provider, matching, overrides, leaveOut]);
+  }, [sourceBody, callCount, source, provider, matching, overrides, leaveOut]);
 
-  const consumerIssue = nameProblem(consumer, 'consumer');
-  const versionIssue = nameProblem(consumerVersion, 'consumer version');
+  /** Choose the source: what was generated from the last one is forgotten. */
+  const chooseSource = (next: FromMockSource) => {
+    forget();
+    setSource(next);
+    if (next === 'traffic') setSince(windowSince(trafficWindow, clock()));
+  };
+
+  /** Choose the past-traffic window; its start is read from the clock now. */
+  const chooseWindow = (next: TrafficWindow) => {
+    setTrafficWindow(next);
+    setSince(windowSince(next, clock()));
+    setLeaveOut([]);
+  };
+
+  /** Tick or untick one operation × scenario pair. */
+  const tick = (operation: string, scenario: string, ticked: boolean) => {
+    setTicks((current) => {
+      const next = new Set(current);
+      if (ticked) next.add(pairKey(operation, scenario));
+      else next.delete(pairKey(operation, scenario));
+      return next;
+    });
+  };
 
   /** **Start recording**: begin watching the session; calls already in it are part of it. */
   const start = async () => {
@@ -454,6 +591,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     report,
     error: error ?? listProblem,
     address: prefill.problems.length ? prefill.problems.join(' ') : null,
+    source,
   });
   const elapsed = elapsedLabel(elapsedMs);
   /** The matrix rows of the consumer version just published: where its verdict appears. */
@@ -467,26 +605,55 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
       }).toString()}`
     : undefined;
   const hasPact = Boolean(pact && report?.interactions.length);
-  const action = fromMockCommandAction({
-    project,
-    version: versionLabel,
-    consumer,
-    consumerVersion,
-    session: sessionId,
-    provider,
-    matching,
-    overrides,
-    leaveOut,
-  });
+  const action =
+    source === 'record'
+      ? fromMockCommandAction({
+          project,
+          version: versionLabel,
+          consumer,
+          consumerVersion,
+          session: sessionId,
+          provider,
+          matching,
+          overrides,
+          leaveOut,
+        })
+      : sourceCommandAction({
+          source,
+          project,
+          version: versionLabel,
+          consumer,
+          consumerVersion,
+          provider,
+          matching,
+          overrides,
+          leaveOut,
+          since,
+          caller: caller || undefined,
+          pairs,
+        });
+  const notReady = !version
+    ? 'Choose the mock: a project and one of its versions.'
+    : (consumerIssue ?? versionIssue);
   const tableEmpty =
-    phase === 'idle'
-      ? 'Nothing recorded yet. Start recording, then run your app or its tests against the mock.'
-      : expired
-        ? 'This session’s calls are gone.'
-        : providerProblem
-          ? 'The calls are captured, but the pact needs its provider: name it in section 1.'
-          : (report?.emptyReason ??
-            'No calls yet. Each call that carries the header appears here within a few seconds.');
+    source === 'traffic'
+      ? (notReady ??
+        (summary && !summary.calls
+          ? 'No captured calls for this consumer in the range: widen it, choose another caller, or record a session.'
+          : (report?.emptyReason ?? 'Reading the capture history…')))
+      : source === 'scenarios'
+        ? (notReady ??
+          (matrix && !pairs.length
+            ? 'Tick at least one operation × scenario pair.'
+            : (report?.emptyReason ?? 'Reading the mock’s scenarios…')))
+        : phase === 'idle'
+          ? 'Nothing recorded yet. Start recording, then run your app or its tests against the mock.'
+          : expired
+            ? 'This session’s calls are gone.'
+            : providerProblem
+              ? 'The calls are captured, but the pact needs its provider: name it in section 1.'
+              : (report?.emptyReason ??
+                'No calls yet. Each call that carries the header appears here within a few seconds.');
 
   return (
     <Page>
@@ -504,7 +671,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
           <Button
             onClick={() => setReviewOpen(true)}
             disabled={!hasPact}
-            title={hasPact ? undefined : 'Record at least one call the spec knows first'}
+            title={hasPact ? undefined : 'Generate at least one interaction the spec knows first'}
             data-testid="pfm-review-open"
           >
             <WandSparkles aria-hidden />
@@ -703,7 +870,36 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                     <option key={name} value={name} />
                   ))}
                 </datalist>
-                {phase === 'idle' ? (
+                <SourceChoice
+                  value={source}
+                  onChange={chooseSource}
+                  disabled={phase === 'recording'}
+                />
+                {source === 'traffic' ? (
+                  <TrafficPanel
+                    window={trafficWindow}
+                    onWindow={chooseWindow}
+                    caller={caller}
+                    onCaller={(next) => {
+                      setCaller(next);
+                      setLeaveOut([]);
+                    }}
+                    summary={summary}
+                    loading={namesReady && !summary && !summaryProblem}
+                    problem={summaryProblem ?? notReady}
+                  />
+                ) : source === 'scenarios' ? (
+                  <ScenarioPanel
+                    matrix={matrix}
+                    loading={Boolean(version) && !matrix && !matrixProblem}
+                    problem={
+                      matrixProblem ??
+                      (version ? null : 'Choose the mock: a project and one of its versions.')
+                    }
+                    ticks={ticks}
+                    onTick={tick}
+                  />
+                ) : phase === 'idle' ? (
                   <div className="pfm-record" data-testid="pfm-record-idle">
                     <div className="pfm-record__head">
                       <span className="pfm-record__title">Record a session</span>
@@ -747,6 +943,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                 )}
               </section>
               <CapturedCalls
+                title={source === 'scenarios' ? 'Interactions' : 'Captured calls'}
                 report={report}
                 loading={generating && !report}
                 empty={tableEmpty}
@@ -805,10 +1002,16 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                 )}
               </PactSoFar>
               <CommandBlock
+                key={source}
                 className="ppub-command-block"
+                defaultSurface={source === 'record' ? undefined : 'rest'}
                 surfaces={pactCommandSurfaces(action)}
                 unsupported={unsupportedLines(action)}
-                footnote="apiome pact record runs your tests (npm test here) against the mock, then writes the pact and publishes it when they pass. In the REST request, replace {tenant} with your workspace’s handle."
+                footnote={
+                  source === 'record'
+                    ? 'apiome pact record runs your tests (npm test here) against the mock, then writes the pact and publishes it when they pass. In the REST request, replace {tenant} with your workspace’s handle.'
+                    : 'The REST request generates the same pact and stores nothing; publish the answer’s pact with apiome pact publish. Replace {tenant} with your workspace’s handle.'
+                }
                 data-testid="pfm-command-block"
               />
             </aside>

@@ -1,9 +1,12 @@
-"""Read what a pact is generated from, then generate it — PFX-9.2 (#7320).
+"""Read what a pact is generated from, then generate it — PFX-9.2 (#7320), PFX-9.5 (#7323).
 
-``POST …/pact-broker/pacts/generate`` (:mod:`app.pact_generate_routes`) names a capture session
-(PFX-9.1). This module reads, inside the caller's tenant only:
+``POST …/pact-broker/pacts/generate`` (:mod:`app.pact_generate_routes`) names one source: a
+capture session (PFX-9.1), past traffic (the capture history of one mock version and consumer,
+narrowed to a window and a caller), or operations × mock scenarios with no traffic at all
+(:mod:`app.pact_generate_scenarios`). This module reads, inside the caller's tenant only:
 
-* the session and every live call in it (expired captures are never read);
+* the calls: the session's live calls, the history's (:mod:`app.pact_generate_sources_store`),
+  or one synthetic call per servable scenario pair (expired captures are never read);
 * the mocked spec revision — the version the calls were made against — rendered as OpenAPI;
 * the provider: the one the request names, else the pacticipant bound to the mocked project;
 * the consumer's previous pact with that provider, for the diff.
@@ -17,12 +20,15 @@ written: publishing is the existing publish route's job.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
-from typing import Any, Dict, List, Optional
+from dataclasses import dataclass, field
+from datetime import datetime
+from typing import Any, Dict, List, Optional, Tuple
 
 from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, read_session
 from .pact_generate import GenerateOptions, Generation, generate_pact
 from .pact_generate_diff import diff_pacts, response_fields
+from .pact_generate_scenarios import scenario_calls
+from .pact_generate_sources_store import TrafficFilter, find_version, traffic_calls
 from .pact_generate_spec import SpecView
 from .pact_oas_compare import compare_pact_to_oas
 from .pact_oas_result import PactOasCompareError
@@ -33,15 +39,22 @@ from .rendered_documents import KIND_OPENAPI, rendered_document
 
 __all__ = [
     "CODE_PROVIDER_UNKNOWN",
+    "CODE_SCENARIOS_SPEC_UNAVAILABLE",
     "PREVIOUS_LATEST",
     "PREVIOUS_NONE",
     "GenerateError",
     "GenerateRequest",
+    "ScenarioSource",
+    "TrafficSource",
     "run_generation",
+    "spec_document",
 ]
 
 #: The provider could not be told from the mocked project; the request must name it.
 CODE_PROVIDER_UNKNOWN = "pact-generate-provider-unknown"
+
+#: Scenarios are answered from the spec; without one there is nothing to answer with.
+CODE_SCENARIOS_SPEC_UNAVAILABLE = "pact-generate-scenarios-spec-unavailable"
 
 #: ``previous``: diff against the newest pact the consumer published for the provider, or not at all.
 PREVIOUS_LATEST = "latest"
@@ -69,20 +82,88 @@ class GenerateError(ValueError):
 
 
 @dataclass(frozen=True)
-class GenerateRequest:
-    """A validated generation request.
+class TrafficSource:
+    """Past traffic: the capture history of one mock version, for one consumer.
 
     Attributes:
-        session_id: The capture session.
+        project: The mocked project's slug.
+        version: The mocked version's label.
+        consumer: The consumer the calls were tagged for, and the pact's consumer.
+        consumer_version: The version the pact is generated for.
+        since: Only calls captured at or after this instant.
+        until: Only calls captured before this instant.
+        caller: ``None`` for any caller, ``"none"`` for calls without an API key, else a key id.
+    """
+
+    project: str
+    version: str
+    consumer: str
+    consumer_version: str
+    since: Optional[datetime] = None
+    until: Optional[datetime] = None
+    caller: Optional[str] = None
+
+
+@dataclass(frozen=True)
+class ScenarioSource:
+    """Operations × mock scenarios, with no traffic at all.
+
+    Attributes:
+        project: The mocked project's slug.
+        version: The mocked version's label.
+        consumer: The pact's consumer.
+        consumer_version: The version the pact is generated for.
+        pairs: ``(operation, scenario)`` pairs, each ``<METHOD> <spec path>`` and a scenario name.
+    """
+
+    project: str
+    version: str
+    consumer: str
+    consumer_version: str
+    pairs: Tuple[Tuple[str, str], ...] = ()
+
+
+@dataclass(frozen=True)
+class GenerateRequest:
+    """A validated generation request: exactly one of ``session_id``, ``traffic`` and ``scenarios``.
+
+    Attributes:
+        session_id: The capture session, or ``None`` for another source.
         provider: The provider's name, or ``None`` to take the one bound to the mocked project.
         options: Matching mode and overrides.
         previous: :data:`PREVIOUS_LATEST`, :data:`PREVIOUS_NONE`, or a consumer version number.
+        traffic: Past traffic, or ``None``.
+        scenarios: Operations × scenarios, or ``None``.
     """
 
-    session_id: str
+    session_id: Optional[str]
     provider: Optional[str]
     options: GenerateOptions
     previous: str = PREVIOUS_LATEST
+    traffic: Optional[TrafficSource] = None
+    scenarios: Optional[ScenarioSource] = None
+
+
+@dataclass
+class _Loaded:
+    """What one source gives the engine, and how to describe it in the report."""
+
+    calls: List[Dict[str, Any]]
+    consumer: str
+    consumer_version: str
+    version_id: str
+    project_id: str
+    project: str
+    version: str
+    session: Optional[Dict[str, Any]]
+    source: Dict[str, Any]
+    generated_from: Dict[str, Any]
+    document: Optional[Dict[str, Any]] = None
+    spec_reason: Optional[str] = None
+    refused: int = 0
+    excluded: List[Dict[str, Any]] = field(default_factory=list)
+    notes: Dict[Tuple[str, str], str] = field(default_factory=dict)
+    empty_reason: Optional[str] = None
 
 
 def _version_row(execute_query: Any, tenant_id: str, session_id: str) -> Dict[str, Any]:
@@ -142,8 +223,17 @@ def _bound_provider(execute_query: Any, tenant_id: str, project_id: str) -> str:
     raise GenerateError(CODE_PROVIDER_UNKNOWN, f"{why}; name the provider with 'provider'.")
 
 
-def _spec_document(db: Any, tenant_id: str, version_id: str) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
-    """The mocked spec revision as OpenAPI, or why it could not be rendered."""
+def spec_document(db: Any, tenant_id: str, version_id: str) -> tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """The mocked spec revision as OpenAPI, or why it could not be rendered.
+
+    Args:
+        db: The database.
+        tenant_id: The caller's tenant.
+        version_id: The mocked version.
+
+    Returns:
+        ``(document, None)``, or ``(None, reason)``.
+    """
     try:
         document = rendered_document(version_id, KIND_OPENAPI, tenant_id=tenant_id, database=db)
     except Exception as exc:  # noqa: BLE001 — a revision that cannot be rendered degrades, never crashes
@@ -226,8 +316,127 @@ def _spec_usage(spec: SpecView, generation: Generation) -> Optional[Dict[str, in
     }
 
 
+def _load_session(db: Any, tenant_id: str, request: GenerateRequest) -> _Loaded:
+    """A recorded capture session (PFX-9.2)."""
+    session_id = str(request.session_id)
+    session = read_session(db.execute_query, tenant_id, session_id)
+    version = _version_row(db.execute_query, tenant_id, session_id)
+    loaded = _Loaded(
+        calls=_all_calls(db.execute_query, tenant_id, session_id),
+        consumer=session["consumer"],
+        consumer_version=session["consumer_version"],
+        version_id=version["version_id"],
+        project_id=version["project_id"],
+        project=session["project"],
+        version=session["version"],
+        session=session,
+        source={"kind": "session", "session": session["id"]},
+        generated_from={"captureSession": session["id"]},
+        refused=session["refused_count"],
+    )
+    loaded.document, loaded.spec_reason = spec_document(db, tenant_id, loaded.version_id)
+    return loaded
+
+
+def _iso(value: Optional[datetime]) -> Optional[str]:
+    return value.isoformat() if value is not None else None
+
+
+def _load_traffic(db: Any, tenant_id: str, traffic: TrafficSource) -> _Loaded:
+    """Past traffic: the history's calls for the consumer, the window and the caller."""
+    version = find_version(db.execute_query, tenant_id, traffic.project, traffic.version)
+    calls, total = traffic_calls(
+        db.execute_query,
+        tenant_id,
+        TrafficFilter(version["version_id"], traffic.consumer, traffic.since, traffic.until, traffic.caller),
+    )
+    window = {"since": _iso(traffic.since), "until": _iso(traffic.until), "caller": traffic.caller}
+    truncated = total > len(calls)
+    source: Dict[str, Any] = {
+        "kind": "traffic",
+        **window,
+        "calls_in_range": total,
+        "calls_read": len(calls),
+        "sessions": len({str(call.get("session_id")) for call in calls if call.get("session_id")}),
+        "truncated": truncated,
+        "reason": (
+            f"Only the newest {len(calls):,} of the {total:,} calls in range were read; narrow the window or "
+            "choose a caller to use the rest."
+            if truncated
+            else None
+        ),
+    }
+    loaded = _Loaded(
+        calls=calls,
+        consumer=traffic.consumer,
+        consumer_version=traffic.consumer_version,
+        version_id=version["version_id"],
+        project_id=version["project_id"],
+        project=traffic.project,
+        version=traffic.version,
+        session=None,
+        source=source,
+        generated_from={"captureHistory": window},
+        empty_reason=None
+        if calls
+        else "No captured calls for this consumer in the range: widen it, or record a session.",
+    )
+    loaded.document, loaded.spec_reason = spec_document(db, tenant_id, loaded.version_id)
+    return loaded
+
+
+def _load_scenarios(db: Any, tenant_id: str, scenarios: ScenarioSource) -> _Loaded:
+    """Operations × scenarios: one synthetic call per servable pair, the rest excluded with why."""
+    version = find_version(db.execute_query, tenant_id, scenarios.project, scenarios.version)
+    document, spec_reason = spec_document(db, tenant_id, version["version_id"])
+    if document is None:
+        raise GenerateError(
+            CODE_SCENARIOS_SPEC_UNAVAILABLE,
+            f"{spec_reason} Scenarios are answered from the spec, so no pact can be built from them.",
+        )
+    calls, excluded, notes = scenario_calls(SpecView(document), version["mock_settings"], scenarios.pairs)
+    return _Loaded(
+        calls=calls,
+        consumer=scenarios.consumer,
+        consumer_version=scenarios.consumer_version,
+        version_id=version["version_id"],
+        project_id=version["project_id"],
+        project=scenarios.project,
+        version=scenarios.version,
+        session=None,
+        source={"kind": "scenarios", "pairs": len(scenarios.pairs), "servable": len(calls)},
+        generated_from={"mockScenarios": [f"{operation} given {scenario}" for operation, scenario in scenarios.pairs]},
+        document=document,
+        spec_reason=spec_reason,
+        excluded=excluded,
+        notes=notes,
+        empty_reason=None
+        if calls
+        else "None of the ticked pairs can be served by the mock, so there is nothing to put in a pact.",
+    )
+
+
+def _load(db: Any, tenant_id: str, request: GenerateRequest) -> _Loaded:
+    if request.traffic is not None:
+        return _load_traffic(db, tenant_id, request.traffic)
+    if request.scenarios is not None:
+        return _load_scenarios(db, tenant_id, request.scenarios)
+    return _load_session(db, tenant_id, request)
+
+
+def _add_notes(generation: Generation, notes: Dict[Tuple[str, str], str]) -> None:
+    """Add each scenario answer's note to the interaction it became."""
+    for row in [*generation.interactions, *generation.left_out_interactions]:
+        note = notes.get((row.get("operation", ""), row.get("state") or ""))
+        if note and note not in row.get("notes", []):
+            row.setdefault("notes", []).append(note)
+
+
 def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[str, Any]:
-    """Generate a pact from one capture session.
+    """Generate a pact from one source: a capture session, past traffic, or operations × scenarios.
+
+    Every source gives the same report shape; ``report.source`` says which it was (``kind``:
+    ``session``, ``traffic`` or ``scenarios``) and ``report.session`` is the session, or ``None``.
 
     Args:
         db: The database.
@@ -239,52 +448,57 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
 
     Raises:
         CaptureNotFoundError: ``capture-session-not-found`` for an unknown, expired or other
-            workspace's session.
-        GenerateError: ``pact-generate-provider-unknown`` when the provider cannot be told.
+            workspace's session; ``capture-version-not-found`` for a mock version that is not the
+            workspace's.
+        GenerateError: ``pact-generate-provider-unknown`` when the provider cannot be told;
+            ``pact-generate-scenarios-spec-unavailable`` when the spec cannot be read for scenarios.
     """
-    session = read_session(db.execute_query, tenant_id, request.session_id)
-    version = _version_row(db.execute_query, tenant_id, request.session_id)
-    provider = request.provider or _bound_provider(db.execute_query, tenant_id, version["project_id"])
-    calls = _all_calls(db.execute_query, tenant_id, request.session_id)
-    document, spec_reason = _spec_document(db, tenant_id, version["version_id"])
-    spec = SpecView(document)
+    loaded = _load(db, tenant_id, request)
+    provider = request.provider or _bound_provider(db.execute_query, tenant_id, loaded.project_id)
+    spec = SpecView(loaded.document)
     generation: Generation = generate_pact(
-        calls,
+        loaded.calls,
         spec=spec,
-        consumer=session["consumer"],
+        consumer=loaded.consumer,
         provider=provider,
         options=request.options,
         metadata={
             "generatedFrom": {
-                "captureSession": session["id"],
-                "project": session["project"],
-                "version": session["version"],
+                **loaded.generated_from,
+                "project": loaded.project,
+                "version": loaded.version,
                 "matching": request.options.matching,
             }
         },
     )
+    _add_notes(generation, loaded.notes)
+    excluded = [*loaded.excluded, *generation.excluded]
+    empty_reason = generation.empty_reason
+    if generation.pact is None and not loaded.calls and loaded.empty_reason:
+        empty_reason = loaded.empty_reason
     report: Dict[str, Any] = {
-        "session": session,
-        "consumer": session["consumer"],
-        "consumer_version": session["consumer_version"],
+        "source": loaded.source,
+        "session": loaded.session,
+        "consumer": loaded.consumer,
+        "consumer_version": loaded.consumer_version,
         "provider": provider,
         "matching": request.options.matching,
         "fields": "all",
         "summary": {
-            "calls": len(calls),
+            "calls": len(loaded.calls) + len(loaded.excluded),
             "included": sum(row["calls"] for row in generation.interactions),
-            "excluded": len(generation.excluded),
+            "excluded": len(excluded),
             "left_out": sum(row["calls"] for row in generation.left_out_interactions),
-            "refused_at_capture": session["refused_count"],
+            "refused_at_capture": loaded.refused,
             "interactions": len(generation.interactions),
             "overrides_applied": sum(1 for row in generation.overrides if row["applied_to"]),
             "overrides_not_applied": sum(1 for row in generation.overrides if not row["applied_to"]),
             "left_out_interactions": sum(1 for row in generation.left_out_interactions if row["calls"]),
         },
-        "empty_reason": generation.empty_reason,
-        "spec_reason": spec_reason,
+        "empty_reason": empty_reason,
+        "spec_reason": loaded.spec_reason,
         "interactions": generation.interactions,
-        "excluded": generation.excluded,
+        "excluded": excluded,
         "overrides": generation.overrides,
         "left_out_interactions": generation.left_out_interactions,
         "spec_usage": _spec_usage(spec, generation),
@@ -294,9 +508,9 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
         "bytes": 0,
     }
     if generation.pact is not None:
-        report["spec_check"] = _spec_check(generation.pact, document, spec_reason)
+        report["spec_check"] = _spec_check(generation.pact, loaded.document, loaded.spec_reason)
         report["previous"] = _previous(
-            db, tenant_id, provider, session["consumer"], request.previous, generation.pact, spec
+            db, tenant_id, provider, loaded.consumer, request.previous, generation.pact, spec
         )
         report["sha"] = pact_content_sha(generation.pact)
         report["bytes"] = len(json.dumps(generation.pact, separators=(",", ":"), ensure_ascii=False).encode("utf-8"))

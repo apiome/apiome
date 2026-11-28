@@ -1,5 +1,5 @@
 /**
- * The calls of **Generate a pact from a mock** (PFX-9.3, #7321). Each goes through an `/api/*`
+ * The calls of **Generate a pact from a mock** (PFX-9.3, #7321; past traffic and scenarios, PFX-9.5, #7323). Each goes through an `/api/*`
  * proxy as the signed-in user; tenant scoping and the `pacts` permissions are REST's. None of them
  * throws: the page shows every answer where it belongs.
  */
@@ -14,6 +14,12 @@ import {
   type LinkBody,
   type MockVersion,
 } from '@lib/pact-from-mock';
+import {
+  readScenarioMatrix,
+  readTrafficSummary,
+  type ScenarioMatrix,
+  type TrafficSummary,
+} from '@lib/pact-from-mock-sources';
 import type { CallFailure } from '../pactPublish/publishApi';
 
 /** A refusal with REST's code, when it has one. */
@@ -139,6 +145,58 @@ export async function fetchSessions(
 }
 
 /**
+ * What a past-traffic filter holds, and the window's callers.
+ *
+ * @param query - `project`, `version`, `consumer`, and `since` / `caller` when set.
+ * @returns The summary, or the failure.
+ */
+export async function fetchTrafficSummary(
+  query: Record<string, string>,
+): Promise<TrafficSummary | CallFailure> {
+  const answer = await send(`/api/pact/from-mock/traffic?${new URLSearchParams(query).toString()}`);
+  if (!answer) return { error: UNREACHABLE, status: 503 };
+  if (answer.status >= 400)
+    return {
+      error: errorOf(answer.body, answer.status, 'Could not read the capture history'),
+      status: answer.status,
+    };
+  return (
+    readTrafficSummary(answer.body) ?? {
+      error: 'The capture history came back in a shape this page cannot read.',
+      status: 502,
+    }
+  );
+}
+
+/**
+ * Operations × the mocked version's scenarios.
+ *
+ * @param project - The project's slug.
+ * @param version - The version label.
+ * @returns The matrix, or the failure.
+ */
+export async function fetchScenarioMatrix(
+  project: string,
+  version: string,
+): Promise<ScenarioMatrix | CallFailure> {
+  const answer = await send(
+    `/api/pact/from-mock/scenarios?${new URLSearchParams({ project, version }).toString()}`,
+  );
+  if (!answer) return { error: UNREACHABLE, status: 503 };
+  if (answer.status >= 400)
+    return {
+      error: errorOf(answer.body, answer.status, 'Could not read the mock’s scenarios'),
+      status: answer.status,
+    };
+  return (
+    readScenarioMatrix(answer.body) ?? {
+      error: 'The scenarios came back in a shape this page cannot read.',
+      status: 502,
+    }
+  );
+}
+
+/**
  * Delete a session and its calls (**Start clean**).
  *
  * @param id - The session.
@@ -159,9 +217,9 @@ export async function deleteSession(id: string): Promise<null | CallFailure> {
 }
 
 /**
- * Generate the pact from a session. Writes nothing.
+ * Generate the pact from a session, past traffic or scenarios. Writes nothing.
  *
- * @param body - The session and the choices.
+ * @param body - The source and the choices.
  * @returns The pact and report, or the refusal with REST's code.
  */
 export async function generatePact(body: GenerateBody): Promise<GenerateAnswer | CodedFailure> {

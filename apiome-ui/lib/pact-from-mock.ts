@@ -376,9 +376,33 @@ export function overrideProblem(override: FieldOverride, existing: FieldOverride
   return null;
 }
 
-/** The body of the generate proxy, as REST reads it. */
+/** The mock version and the pact's consumer, for a source other than a session (PFX-9.5). */
+export interface MockAndConsumerBody {
+  project: string;
+  version: string;
+  consumer: string;
+  consumer_version: string;
+}
+
+/** Past traffic: the capture history of one mock version for one consumer (PFX-9.5, #7323). */
+export interface TrafficBody extends MockAndConsumerBody {
+  /** ISO-8601 with a time zone. */
+  since?: string;
+  until?: string;
+  /** An API key id, or `none` for calls made without one. */
+  caller?: string;
+}
+
+/** Operations × mock scenarios, with no traffic (PFX-9.5, #7323). */
+export interface ScenariosBody extends MockAndConsumerBody {
+  pairs: Array<{ operation: string; scenario: string }>;
+}
+
+/** The body of the generate proxy, as REST reads it: exactly one of `session`, `traffic`, `scenarios`. */
 export interface GenerateBody {
-  session: string;
+  session?: string;
+  traffic?: TrafficBody;
+  scenarios?: ScenariosBody;
   provider?: string;
   matching: Matching;
   fields: FieldMode;
@@ -389,12 +413,130 @@ export interface GenerateBody {
 /** The fields the generate proxy accepts. */
 export const GENERATE_FIELDS = [
   'session',
+  'traffic',
+  'scenarios',
   'provider',
   'matching',
   'fields',
   'overrides',
   'leave_out',
 ] as const;
+
+/** The most operation × scenario pairs one generation takes (REST's `MAX_PAIRS`). */
+export const MAX_PAIRS = 500;
+
+/** The `caller` of calls made without an API key. */
+export const CALLER_NONE = 'none';
+
+/** An ISO-8601 instant with a time zone, as REST requires for a window. */
+export function isZonedInstant(value: unknown): value is string {
+  return (
+    typeof value === 'string' &&
+    value.length <= 40 &&
+    /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?(Z|[+-]\d{2}:\d{2})$/.test(value) &&
+    !Number.isNaN(Date.parse(value))
+  );
+}
+
+/**
+ * Check the mock version and consumer of a `traffic` or `scenarios` source.
+ *
+ * @param raw - The source object.
+ * @param where - Its field name, for the sentence.
+ * @param extra - The other fields the source takes.
+ * @returns The four names, or the sentence that refuses them.
+ */
+function pickMockAndConsumer(
+  raw: unknown,
+  where: string,
+  extra: readonly string[],
+): Checked<MockAndConsumerBody> {
+  if (!isObject(raw)) return { ok: false, error: `${where} must be an object.` };
+  const allowed = ['project', 'version', 'consumer', 'consumer_version', ...extra];
+  const unknown = Object.keys(raw).find((key) => !allowed.includes(key));
+  if (unknown) return { ok: false, error: `Unsupported field ${where}.${unknown}.` };
+  for (const key of ['project', 'version'] as const) {
+    const value = raw[key];
+    if (typeof value !== 'string' || !value || value.length > MAX_NAME_CHARS)
+      return { ok: false, error: `${where}.${key} must be a name of at most ${MAX_NAME_CHARS} characters.` };
+  }
+  for (const [key, label] of [
+    ['consumer', 'consumer'],
+    ['consumer_version', 'consumer version'],
+  ] as const) {
+    const problem = nameProblem(text(raw[key]), label);
+    if (problem) return { ok: false, error: `${where}.${key}: ${problem}` };
+  }
+  return {
+    ok: true,
+    value: {
+      project: text(raw.project),
+      version: text(raw.version),
+      consumer: text(raw.consumer),
+      consumer_version: text(raw.consumer_version),
+    },
+  };
+}
+
+/**
+ * Check a `traffic` source.
+ *
+ * @param raw - The source object.
+ * @returns The source, or the sentence that refuses it.
+ */
+function pickTraffic(raw: unknown): Checked<TrafficBody> {
+  const base = pickMockAndConsumer(raw, 'traffic', ['since', 'until', 'caller']);
+  if (!base.ok) return base;
+  const source = raw as Record<string, unknown>;
+  const body: TrafficBody = { ...base.value };
+  for (const key of ['since', 'until'] as const) {
+    if (source[key] === undefined) continue;
+    if (!isZonedInstant(source[key]))
+      return {
+        ok: false,
+        error: `traffic.${key} must be an ISO-8601 instant with a time zone, e.g. 2026-11-28T09:00:00Z.`,
+      };
+    body[key] = source[key] as string;
+  }
+  if (body.since && body.until && Date.parse(body.since) >= Date.parse(body.until))
+    return { ok: false, error: 'traffic.since must be before traffic.until.' };
+  if (source.caller !== undefined) {
+    if (
+      typeof source.caller !== 'string' ||
+      (source.caller !== CALLER_NONE && !isSessionId(source.caller))
+    )
+      return { ok: false, error: `traffic.caller must be an API key id or ${CALLER_NONE}.` };
+    body.caller = source.caller;
+  }
+  return { ok: true, value: body };
+}
+
+/**
+ * Check a `scenarios` source.
+ *
+ * @param raw - The source object.
+ * @returns The source, or the sentence that refuses it.
+ */
+function pickScenarios(raw: unknown): Checked<ScenariosBody> {
+  const base = pickMockAndConsumer(raw, 'scenarios', ['pairs']);
+  if (!base.ok) return base;
+  const pairs = (raw as Record<string, unknown>).pairs;
+  if (!Array.isArray(pairs) || !pairs.length || pairs.length > MAX_PAIRS)
+    return { ok: false, error: `scenarios.pairs must list 1 to ${MAX_PAIRS} pairs.` };
+  const picked: ScenariosBody['pairs'] = [];
+  for (const [index, pair] of pairs.entries()) {
+    const where = `scenarios.pairs[${index}]`;
+    if (!isObject(pair)) return { ok: false, error: `${where} must be an object.` };
+    const extra = Object.keys(pair).find((key) => key !== 'operation' && key !== 'scenario');
+    if (extra) return { ok: false, error: `Unsupported field ${where}.${extra}.` };
+    if (typeof pair.operation !== 'string' || pair.operation.length < 3 || pair.operation.length > 500)
+      return { ok: false, error: `${where}.operation must be an operation, e.g. GET /invoices/{id}.` };
+    if (typeof pair.scenario !== 'string' || !pair.scenario || pair.scenario.length > MAX_NAME_CHARS)
+      return { ok: false, error: `${where}.scenario must be a scenario name.` };
+    picked.push({ operation: pair.operation, scenario: pair.scenario });
+  }
+  return { ok: true, value: { ...base.value, pairs: picked } };
+}
 
 /**
  * Check the generate proxy's body. `fields: read` is passed on: REST refuses it with the reason
@@ -413,15 +555,30 @@ export function pickGenerateBody(raw: unknown): Checked<GenerateBody> {
       };
     }
   }
-  if (typeof raw.session !== 'string' || !isSessionId(raw.session))
-    return { ok: false, error: 'session must be a capture session id.' };
+  const sources = (['session', 'traffic', 'scenarios'] as const).filter(
+    (key) => raw[key] !== undefined,
+  );
+  if (sources.length !== 1)
+    return { ok: false, error: 'Give exactly one of session, traffic or scenarios.' };
   const body: GenerateBody = {
-    session: raw.session,
     matching: 'type',
     fields: 'all',
     overrides: [],
     leave_out: [],
   };
+  if (sources[0] === 'session') {
+    if (typeof raw.session !== 'string' || !isSessionId(raw.session))
+      return { ok: false, error: 'session must be a capture session id.' };
+    body.session = raw.session;
+  } else if (sources[0] === 'traffic') {
+    const traffic = pickTraffic(raw.traffic);
+    if (!traffic.ok) return traffic;
+    body.traffic = traffic.value;
+  } else {
+    const scenarios = pickScenarios(raw.scenarios);
+    if (!scenarios.ok) return scenarios;
+    body.scenarios = scenarios.value;
+  }
   if (raw.provider !== undefined) {
     if (
       typeof raw.provider !== 'string' ||
@@ -630,13 +787,25 @@ export interface ReportInteraction {
   reason: string | null;
 }
 
-/** One call the pact does not use. */
+/** One call (or, for scenarios, one pair) the pact does not use. */
 export interface ReportExcluded {
   method: string;
   path: string;
+  /** `0` for a scenario pair the mock cannot serve. */
   status: number;
   origin: string;
+  /** The scenario of a pair the mock cannot serve, else `null`. */
+  scenario: string | null;
   reason: string;
+}
+
+/** Where the interactions came from (PFX-9.5): a session, past traffic, or scenarios. */
+export interface ReportSource {
+  kind: 'session' | 'traffic' | 'scenarios';
+  /** Past traffic: the range held more calls than one generation reads. */
+  truncated: boolean;
+  /** Why, when it did. */
+  reason: string | null;
 }
 
 /** What one override did. */
@@ -663,6 +832,7 @@ export interface ReportPrevious {
 
 /** How the pact was derived. */
 export interface GenerateReport {
+  source: ReportSource;
   consumer: string;
   consumerVersion: string;
   provider: string;
@@ -744,9 +914,16 @@ export function readGenerateAnswer(body: unknown): GenerateAnswer | null {
   const usage = isObject(report.spec_usage) ? report.spec_usage : null;
   const check = isObject(report.spec_check) ? report.spec_check : null;
   const previous = isObject(report.previous) ? report.previous : null;
+  const source = isObject(report.source) ? report.source : {};
+  const kind = text(source.kind);
   return {
     pact: isObject(body.pact) ? body.pact : null,
     report: {
+      source: {
+        kind: kind === 'traffic' || kind === 'scenarios' ? kind : 'session',
+        truncated: source.truncated === true,
+        reason: text(source.reason) || null,
+      },
       consumer: text(report.consumer),
       consumerVersion: text(report.consumer_version),
       provider: text(report.provider),
@@ -761,6 +938,7 @@ export function readGenerateAnswer(body: unknown): GenerateAnswer | null {
           path: text(item.path),
           status: count(item.status),
           origin: text(item.origin),
+          scenario: text(item.scenario) || null,
           reason: text(item.reason),
         })),
       overrides: list(report.overrides)
@@ -898,7 +1076,7 @@ export function capturedRows(report: GenerateReport): CapturedRow[] {
   });
   const grouped = new Map<string, CapturedRow>();
   for (const call of report.excluded) {
-    const key = `x:${call.method} ${call.path} ${call.status} ${call.origin}`;
+    const key = `x:${call.method} ${call.path} ${call.status} ${call.origin} ${call.scenario ?? ''}`;
     const row = grouped.get(key);
     if (row) row.calls += 1;
     else {
@@ -910,7 +1088,7 @@ export function capturedRows(report: GenerateReport): CapturedRow[] {
         method: call.method,
         path: call.path,
         status: call.status,
-        stateTag: call.origin || null,
+        stateTag: call.scenario ? `scenario: ${call.scenario}` : call.origin || null,
         stateName: null,
         reason: call.reason || 'Left out.',
         calls: 1,
@@ -935,7 +1113,8 @@ export function capturedRows(report: GenerateReport): CapturedRow[] {
  * @returns The line beside the table's heading.
  */
 export function capturedCountLine(report: GenerateReport, rows: CapturedRow[]): string {
-  return `${report.calls} ${report.calls === 1 ? 'call' : 'calls'} → ${rows.length} distinct`;
+  const noun = report.source.kind === 'scenarios' ? 'pair' : 'call';
+  return `${report.calls} ${report.calls === 1 ? noun : `${noun}s`} → ${rows.length} distinct`;
 }
 
 /** One sensitive value and what became of it. */
@@ -1136,6 +1315,11 @@ export interface StatusInput {
   error: string | null;
   /** What in the address could not be used; said only while nothing more pressing is. */
   address?: string | null;
+  /**
+   * Where the interactions come from (PFX-9.5). Only a recording needs the mock on, waits for a
+   * first call, or sends a workspace key to a private mock; past traffic and scenarios do not.
+   */
+  source?: 'record' | 'traffic' | 'scenarios';
 }
 
 /** The page's status line. */
@@ -1153,7 +1337,8 @@ export interface StatusLine {
  */
 export function statusLine(input: StatusInput): StatusLine | null {
   if (input.error) return { id: 'error', tone: 'danger', text: input.error };
-  if (input.version && !mockIsOn(input.version)) {
+  const recording = (input.source ?? 'record') === 'record';
+  if (recording && input.version && !mockIsOn(input.version)) {
     return {
       id: 'mock-off',
       tone: 'warn',
@@ -1170,7 +1355,7 @@ export function statusLine(input: StatusInput): StatusLine | null {
       text: `This session’s calls are gone (${kept}). Record again to capture new ones.`,
     };
   }
-  if (input.phase === 'recording' && !input.session?.callCount) {
+  if (recording && input.phase === 'recording' && !input.session?.callCount) {
     return {
       id: 'waiting',
       tone: 'info',
@@ -1185,7 +1370,7 @@ export function statusLine(input: StatusInput): StatusLine | null {
   ) {
     return { id: 'off-spec', tone: 'warn', text: input.report.emptyReason };
   }
-  if (input.version?.mockPrivate && input.phase !== 'stopped') {
+  if (recording && input.version?.mockPrivate && input.phase !== 'stopped') {
     return {
       id: 'private',
       tone: 'info',

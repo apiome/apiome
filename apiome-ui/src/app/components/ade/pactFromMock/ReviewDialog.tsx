@@ -92,10 +92,21 @@ export function ReviewDialog(props: ReviewDialogProps) {
             <DialogDescription>
               {report.consumer} {report.consumerVersion} → {report.provider} ·{' '}
               {report.interactions.length}{' '}
-              {report.interactions.length === 1 ? 'interaction' : 'interactions'} · from capture{' '}
-              <span className="ppx__mono">
-                {captureTag(report.consumer, report.consumerVersion)}
-              </span>
+              {report.interactions.length === 1 ? 'interaction' : 'interactions'} ·{' '}
+              {report.source.kind === 'scenarios' ? (
+                'from the mock’s scenarios'
+              ) : report.source.kind === 'traffic' ? (
+                <>
+                  from past traffic of <span className="ppx__mono">{report.consumer}</span>
+                </>
+              ) : (
+                <>
+                  from capture{' '}
+                  <span className="ppx__mono">
+                    {captureTag(report.consumer, report.consumerVersion)}
+                  </span>
+                </>
+              )}
             </DialogDescription>
           </DialogHeader>
           <DialogBody>

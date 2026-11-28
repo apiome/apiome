@@ -1,6 +1,6 @@
 ---
 title: "Pact broker"
-description: "REST endpoints tagged pact-broker: 127 operations."
+description: "REST endpoints tagged pact-broker: 129 operations."
 sidebar_position: 70
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.715.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.716.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `pact-broker` · 127 operations
+Tag: `pact-broker` · 129 operations
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker` {#pact-broker-index-v1-tenants-tenant-slug-pact-broker-get}
 
@@ -1062,6 +1062,7 @@ Request body for check a pact against provider versions before publishing.
 
 Turn a capture session — the calls a consumer made to the hosted mock with `X-Mock-Capture` — into a Pact v4 document, and store nothing.
 
+- **Sources.** Exactly one of `session`; `traffic` — the capture history of a mock version for one consumer (any of its versions), narrowed by `since`, `until` and `caller` (an API key id, or `none`), newest 5,000 calls at most (`report.source.truncated` says when the range holds more); or `scenarios` — operations × mock scenarios with no traffic, each servable pair one interaction whose provider state is the scenario. A pair the mock cannot serve as one fixed answer is in `report.excluded` with the reason. `report.source.kind` says which; the report is otherwise the same.
 - **Grouping.** Calls are grouped by operation (method and spec path), status and provider state; each group is one interaction. Calls injected by chaos mode, calls nothing in the spec matched and calls the mock refused are left out, each listed in `report.excluded` with its reason.
 - **Provider states** come from the `X-Mock-Scenario` behind a scenario answer (named after the scenario) or the stateful `X-Mock-Session` behind a session answer; path parameter values are its `params`.
 - **Matching.** `exact`, `type` (default) or `spec` (type plus the spec's `uuid`, `date-time`, `date` formats, `pattern`s and integers). A field is expected when every response of the group has it; anything left out is in the interaction's `left_out` with the reason. A field redaction removed is restored from the spec's example with a type match, or left out.
@@ -1094,9 +1095,69 @@ Request body for generate a pact from a mock capture session.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for generate a pact from a mock capture session. | `application/json` object |
-| 404 | `capture-session-not-found`: unknown, expired or another workspace's session. | — |
-| 422 | `pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read`), or an invalid body. | — |
+| 404 | `capture-session-not-found`: unknown, expired or another workspace's session; `capture-version-not-found`: the `traffic` or `scenarios` mock version is not the workspace's. | — |
+| 422 | `pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read`), `pact-generate-scenarios-spec-unavailable` (the spec cannot be read to answer scenarios), or an invalid body (none or several sources, a window that ends before it starts). | — |
 | 429 | `pact-generate-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
+
+## `GET /v1/tenants/{tenant_slug}/pact-broker/pacts/generate/scenarios` {#get-generate-scenarios-v1-tenants-tenant-slug-pact-broker-pacts-generate-scenarios-get}
+
+**List the operation × scenario pairs a pact can be built from**
+
+Every operation of the mocked spec × every scenario the version resolves (the four built-ins, then the stored ones): for each pair, whether the mock serves it as one fixed answer (`servable`, `status`, a `note` such as the first of a sequence) or why not (`reason`): the scenario does not change the operation, answers by rules over the request, renders a template, is marked off-spec, or answers a status the spec does not declare. `default_scenario` (`happy-path`) answers with the spec's success response. At most 300 operations are listed (`truncated`, `operations_total`). `spec_reason` says why there are no operations when the spec cannot be read.
+
+Send the ticked pairs as `scenarios.pairs` to `POST …/pacts/generate`. Requires `pacts:view` and `versions:view`. Not a Pact Broker endpoint.
+
+Operation id: `get_generate_scenarios_v1_tenants__tenant_slug__pact_broker_pacts_generate_scenarios_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project` | query | string | yes | The mocked project's slug. |
+| `version` | query | string | yes | The mocked version's label. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list the operation × scenario pairs a pact can be built from. | `application/json` object |
+| 404 | `capture-version-not-found`: the mock version is not the workspace's. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/pact-broker/pacts/generate/traffic` {#get-generate-traffic-v1-tenants-tenant-slug-pact-broker-pacts-generate-traffic-get}
+
+**Count the past traffic a pact can be generated from**
+
+How many live captured calls one mock version holds for one consumer (any of its versions), in a window and from a caller: `calls`, `sessions`, `first_call_at`, `last_call_at`. `callers` lists every caller of the window whatever `caller` says — an API key (`id`, `name`; `name` is null for a deleted key) or `none` for calls made without one — most calls first, at most 50. `max_calls` is how many one generation reads (the newest); `retention_days` how long captures are kept. Captured calls carry no environment label, so the history cannot be narrowed by one.
+
+Requires `pacts:view` and `versions:view`. Not a Pact Broker endpoint.
+
+Operation id: `get_generate_traffic_v1_tenants__tenant_slug__pact_broker_pacts_generate_traffic_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project` | query | string | yes | The mocked project's slug. |
+| `version` | query | string | yes | The mocked version's label. |
+| `consumer` | query | string | yes | The consumer the calls were tagged for. |
+| `since` | query | string (date-time) or null | no | Only calls captured at or after this instant. |
+| `until` | query | string (date-time) or null | no | Only calls captured before this instant. |
+| `caller` | query | string or null | no | An API key id, or `none` for calls made without one. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for count the past traffic a pact can be generated from. | `application/json` object |
+| 404 | `capture-version-not-found`: the mock version is not the workspace's. | — |
+| 422 | `pact-generate-invalid-query`: a bad consumer, window or caller. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker/pacts/provider/{provider}/consumer/{consumer}/branch/{branch}/latest` {#read-latest-branch-pact-v1-tenants-tenant-slug-pact-broker-pacts-provider-provider-consumer-consumer-branch-branch-latest-get}
 
@@ -4175,11 +4236,13 @@ A stored override.
 
 ### `PactGenerateBody` {#schema-pactgeneratebody}
 
-``POST …/pact-broker/pacts/generate``.
+``POST …/pact-broker/pacts/generate``: exactly one of ``session``, ``traffic`` and ``scenarios``.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `session` | string | yes | The capture session id (PFX-9.1). |
+| `session` | string or null | no | The capture session id (PFX-9.1). |
+| `traffic` | `PactGenerateTraffic` or null | no | Past traffic instead of a session: the capture history of a mock version. |
+| `scenarios` | `PactGenerateScenarios` or null | no | Operations × mock scenarios instead of captured calls. |
 | `provider` | string or null | no | The provider's name. Default: the pacticipant bound to the mocked project. |
 | `matching` | enum `"exact"`, `"type"`, `"spec"` | no | `exact`: the first call's values. `type`: any value of the same type. `spec`: by type, plus the spec's formats and patterns. |
 | `fields` | enum `"all"`, `"read"` | no | `all`: every field in every response. `read` needs field-usage reports and is refused for now. |

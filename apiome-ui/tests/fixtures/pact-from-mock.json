@@ -441,5 +441,902 @@
       "bytes": 2140,
       "publish_problem": null
     }
+  },
+  "scenarioMatrix": {
+    "project": "billing-api",
+    "version": "2.7.0",
+    "spec_reason": null,
+    "default_scenario": "happy-path",
+    "scenarios": [
+      {
+        "name": "happy-path",
+        "description": "Default: every operation returns its generated success response.",
+        "builtin": true,
+        "stored": false
+      },
+      {
+        "name": "server-error",
+        "description": "Every endpoint returns HTTP 500.",
+        "builtin": true,
+        "stored": false
+      },
+      {
+        "name": "not-found",
+        "description": "Every endpoint returns HTTP 404.",
+        "builtin": true,
+        "stored": false
+      },
+      {
+        "name": "slow",
+        "description": "Every endpoint responds normally but with 1500ms of added latency.",
+        "builtin": true,
+        "stored": false
+      },
+      {
+        "name": "validation-error",
+        "description": "Every create is refused.",
+        "builtin": false,
+        "stored": true
+      },
+      {
+        "name": "rate-limited",
+        "description": "Reads are throttled.",
+        "builtin": false,
+        "stored": true
+      }
+    ],
+    "operations": [
+      {
+        "operation": "GET /invoices",
+        "method": "GET",
+        "path": "/invoices",
+        "summary": null
+      },
+      {
+        "operation": "POST /invoices",
+        "method": "POST",
+        "path": "/invoices",
+        "summary": null
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "method": "GET",
+        "path": "/invoices/{id}",
+        "summary": null
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "method": "DELETE",
+        "path": "/invoices/{id}",
+        "summary": null
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "method": "GET",
+        "path": "/customers/{id}",
+        "summary": null
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "method": "GET",
+        "path": "/orders/{orderId}",
+        "summary": null
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "method": "GET",
+        "path": "/reports/{name}",
+        "summary": null
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "method": "GET",
+        "path": "/exports/{id}",
+        "summary": null
+      }
+    ],
+    "cells": [
+      {
+        "operation": "GET /invoices",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 200,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /invoices",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /invoices, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /invoices",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for GET /invoices, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /invoices",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /invoices; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /invoices",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /invoices: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /invoices",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited answers GET /invoices by rules over the request, so no single answer can be told without a request; record a session instead."
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 201,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for POST /invoices, so the provider is not held to one."
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for POST /invoices, so the provider is not held to one."
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to POST /invoices; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "validation-error",
+        "servable": true,
+        "status": 400,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "POST /invoices",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change POST /invoices: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 200,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /invoices/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "not-found",
+        "servable": true,
+        "status": 404,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /invoices/{id}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /invoices/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /invoices/{id}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 429 response for GET /invoices/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 204,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for DELETE /invoices/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for DELETE /invoices/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to DELETE /invoices/{id}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change DELETE /invoices/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "DELETE /invoices/{id}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change DELETE /invoices/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 200,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /customers/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for GET /customers/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /customers/{id}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /customers/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /customers/{id}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change GET /customers/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 200,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /orders/{orderId}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for GET /orders/{orderId}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /orders/{orderId}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /orders/{orderId}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /orders/{orderId}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change GET /orders/{orderId}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "happy-path",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The 200 response of GET /reports/{name} is text/plain, not JSON, and the spec gives no example to send; record a session instead."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /reports/{name}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for GET /reports/{name}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /reports/{name}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /reports/{name}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /reports/{name}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change GET /reports/{name}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "happy-path",
+        "servable": true,
+        "status": 200,
+        "note": null,
+        "reason": null
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "server-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 500 response for GET /exports/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "not-found",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "The spec declares no 404 response for GET /exports/{id}, so the provider is not held to one."
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "slow",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "slow only adds latency or injected failures to GET /exports/{id}; its answer is the same as happy-path's."
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "validation-error",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "validation-error does not change GET /exports/{id}: the mock answers it as happy-path does."
+      },
+      {
+        "operation": "GET /exports/{id}",
+        "scenario": "rate-limited",
+        "servable": false,
+        "status": null,
+        "note": null,
+        "reason": "rate-limited does not change GET /exports/{id}: the mock answers it as happy-path does."
+      }
+    ],
+    "operations_total": 8,
+    "truncated": false,
+    "settings_problem": null
+  },
+  "generatedScenarios": {
+    "pact": {
+      "consumer": {
+        "name": "Orders UI"
+      },
+      "provider": {
+        "name": "Billing Service"
+      },
+      "interactions": [
+        {
+          "type": "Synchronous/HTTP",
+          "description": "POST /invoices returns 201 given happy-path",
+          "providerStates": [
+            {
+              "name": "happy-path"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "path": "/invoices",
+            "body": {
+              "content": {
+                "amount": 0,
+                "currency": "string"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            }
+          },
+          "response": {
+            "status": 201,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "id": 0,
+                "amount": 0,
+                "currency": "EUR",
+                "uid": "00000000-0000-4000-8000-000000000000",
+                "issued_at": "2024-01-01T00:00:00Z",
+                "due": "2024-01-01",
+                "memo": "string",
+                "note": "string",
+                "lines": [
+                  {
+                    "sku": "SKU-0",
+                    "qty": 0
+                  }
+                ]
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "POST /invoices returns 400 given validation-error",
+          "providerStates": [
+            {
+              "name": "validation-error"
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "path": "/invoices",
+            "body": {
+              "content": {
+                "amount": 0,
+                "currency": "string"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            }
+          },
+          "response": {
+            "status": 400,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "error": {
+                  "code": "invalid",
+                  "message": "amount is required"
+                }
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "GET /invoices/{id} returns 200 given happy-path",
+          "providerStates": [
+            {
+              "name": "happy-path",
+              "params": {
+                "id": "0"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "path": "/invoices/0",
+            "matchingRules": {
+              "path": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^/invoices/-?\\d+$"
+                  }
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "id": 0,
+                "amount": 0,
+                "currency": "EUR",
+                "uid": "00000000-0000-4000-8000-000000000000",
+                "issued_at": "2024-01-01T00:00:00Z",
+                "due": "2024-01-01",
+                "memo": "string",
+                "note": "string",
+                "lines": [
+                  {
+                    "sku": "SKU-0",
+                    "qty": 0
+                  }
+                ]
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "GET /invoices/{id} returns 404 given not-found",
+          "providerStates": [
+            {
+              "name": "not-found",
+              "params": {
+                "id": "0"
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "path": "/invoices/0",
+            "matchingRules": {
+              "path": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^/invoices/-?\\d+$"
+                  }
+                ]
+              }
+            }
+          },
+          "response": {
+            "status": 404,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "error": {
+                  "code": "not_found",
+                  "message": "Simulated not-found."
+                }
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      ],
+      "metadata": {
+        "pactSpecification": {
+          "version": "4.0"
+        },
+        "apiome": {
+          "generatedFrom": {
+            "mockScenarios": [
+              "GET /invoices/{id} given happy-path",
+              "GET /invoices/{id} given not-found",
+              "POST /invoices given happy-path",
+              "POST /invoices given validation-error"
+            ],
+            "project": "billing-api",
+            "version": "2.7.0",
+            "matching": "type"
+          }
+        }
+      }
+    },
+    "report": {
+      "source": {
+        "kind": "scenarios",
+        "pairs": 4,
+        "servable": 4
+      },
+      "session": null,
+      "consumer": "Orders UI",
+      "consumer_version": "3.4.0",
+      "provider": "Billing Service",
+      "matching": "type",
+      "fields": "all",
+      "summary": {
+        "calls": 4,
+        "included": 4,
+        "excluded": 0,
+        "left_out": 0,
+        "refused_at_capture": 0,
+        "interactions": 4,
+        "overrides_applied": 0,
+        "overrides_not_applied": 0,
+        "left_out_interactions": 0
+      },
+      "empty_reason": null,
+      "spec_reason": null,
+      "interactions": [
+        {
+          "description": "POST /invoices returns 201 given happy-path",
+          "operation": "POST /invoices",
+          "status": 201,
+          "state": "happy-path",
+          "state_source": "scenario",
+          "calls": 1,
+          "call_ids": [
+            "scenario-3"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [],
+          "redacted": [],
+          "rules": 1
+        },
+        {
+          "description": "POST /invoices returns 400 given validation-error",
+          "operation": "POST /invoices",
+          "status": 400,
+          "state": "validation-error",
+          "state_source": "scenario",
+          "calls": 1,
+          "call_ids": [
+            "scenario-4"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [],
+          "redacted": [],
+          "rules": 1
+        },
+        {
+          "description": "GET /invoices/{id} returns 200 given happy-path",
+          "operation": "GET /invoices/{id}",
+          "status": 200,
+          "state": "happy-path",
+          "state_source": "scenario",
+          "calls": 1,
+          "call_ids": [
+            "scenario-1"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [],
+          "redacted": [],
+          "rules": 1
+        },
+        {
+          "description": "GET /invoices/{id} returns 404 given not-found",
+          "operation": "GET /invoices/{id}",
+          "status": 404,
+          "state": "not-found",
+          "state_source": "scenario",
+          "calls": 1,
+          "call_ids": [
+            "scenario-2"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [],
+          "redacted": [],
+          "rules": 1
+        }
+      ],
+      "excluded": [],
+      "overrides": [],
+      "left_out_interactions": [],
+      "spec_usage": {
+        "operations_used": 2,
+        "operations_total": 8,
+        "response_fields_used": 28,
+        "response_fields_total": 28
+      },
+      "spec_check": {
+        "verdict": "partial",
+        "success": true,
+        "failures": [],
+        "reason": null
+      },
+      "previous": {
+        "compared": false,
+        "reason": "No previous pact to compare with: no pact."
+      },
+      "sha": "8f877669b026931b4c3fceead8774d8ff10d31376f3f1843b4c998736fcd46a0",
+      "bytes": 3075,
+      "publish_problem": null
+    }
+  },
+  "traffic": {
+    "project": "billing-api",
+    "version": "2.7.0",
+    "consumer": "Orders UI",
+    "caller": null,
+    "calls": 1840,
+    "sessions": 3,
+    "first_call_at": "2026-11-27T09:12:00+00:00",
+    "last_call_at": "2026-11-28T08:40:00+00:00",
+    "callers": [
+      {
+        "id": "44444444-4444-4444-8444-444444444444",
+        "name": "orders-ui-ci",
+        "calls": 1796
+      },
+      {
+        "id": "none",
+        "name": null,
+        "calls": 44
+      }
+    ],
+    "max_calls": 5000,
+    "retention_days": 7
   }
 }
