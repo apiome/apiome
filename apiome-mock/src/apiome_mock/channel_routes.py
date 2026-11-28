@@ -19,6 +19,9 @@
     is refused (``rejected``); ``429`` when the tenant's rate cap is reached; ``502`` when the broker
     is unreachable (with the category, e.g. ``auth``).
 
+A publish carrying ``X-Mock-Capture: <consumer>@<version>`` records the published payload for that
+consumer as an event message (PFX-9.8, #7326), and the answer's ``X-Mock-Capture`` header says so.
+
 Both answer exactly as the version's other mock routes do for access: a disabled or missing mock is
 ``404``, and a private draft needs its API key.
 """
@@ -46,9 +49,10 @@ from apiome_mock.broker_producer import (
 )
 from apiome_mock.canonical_compiler import CompiledCanonicalSpec
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
-from apiome_mock.event_payloads import encoding_for
+from apiome_mock.event_payloads import SOURCE_SCENARIO, encoding_for
 from apiome_mock.event_transport import _find_channel, _parse_seed, _resolve_canonical_spec
 from apiome_mock.problems import not_found
+from apiome_mock.protocol_capture import MessageCapture, mark_capture_outcome
 from apiome_mock.scenarios import MOCK_SCENARIO_HEADER
 
 __all__ = ["CHANNELS_SEGMENT", "handle_channel_publish", "handle_list_channels"]
@@ -123,8 +127,13 @@ async def handle_channel_publish(
     cache: CanonicalSpecCache,
     publisher: BrokerPublisher,
     api_key: ValidatedApiKey | None,
+    capture: Any = None,
+    capture_recorder: Any = None,
 ) -> Response:
-    """Answer ``POST …/__channels__/{channel}/publish``."""
+    """Answer ``POST …/__channels__/{channel}/publish``.
+
+    ``capture`` is the consumer a published record is captured for (PFX-9.8), or ``None``.
+    """
     resolved = await _resolve_canonical_spec(
         pool=pool, cache=cache, tenant=tenant, project=project, version=version, api_key=api_key
     )
@@ -146,11 +155,12 @@ async def handle_channel_publish(
                 {"status": STATUS_REJECTED, "channel": route.key, "reason": "invalid-json"}, status_code=422
             )
 
+    chosen = scenario_for(resolved, request.headers.get(MOCK_SCENARIO_HEADER))
     outcomes = await publisher.publish_channel(
         resolved,
         route,
         trigger=TRIGGER_ON_DEMAND,
-        scenario=scenario_for(resolved, request.headers.get(MOCK_SCENARIO_HEADER)),
+        scenario=chosen,
         message_name=request.query_params.get("message"),
         seed=_parse_seed(request.query_params) or 0,
         api_key_id=api_key.id if api_key is not None else None,
@@ -159,4 +169,23 @@ async def handle_channel_publish(
     if not outcomes:
         return not_found("No outbound message matches.", instance=request.url.path)
     outcome = outcomes[0]
-    return JSONResponse(outcome.as_json(), status_code=_STATUS_HTTP.get(outcome.status, 502))
+    response = JSONResponse(outcome.as_json(), status_code=_STATUS_HTTP.get(outcome.status, 502))
+    if capture is not None:
+        recording = MessageCapture(
+            capture_recorder,
+            capture,
+            version_id=resolved.loaded.revision_id,
+            project=project,
+            version=version,
+            channel_key=route.key,
+            address=route.kafka.topic or route.address,
+            transport="kafka",
+            api_key_id=api_key.id if api_key is not None else None,
+        )
+        if outcome.status == STATUS_PUBLISHED:
+            scenario = chosen.name if chosen is not None and outcome.source == SOURCE_SCENARIO else None
+            recording.record(outcome.message or route.key, outcome.payload, scenario=scenario)
+        elif recording.last[0] == "queued":
+            recording.last = ("not-recorded", "Nothing was published, so there is no message to record.")
+        mark_capture_outcome(response, recording.last)
+    return response

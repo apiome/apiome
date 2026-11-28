@@ -38,6 +38,7 @@ from .pact_generate import MAX_OVERRIDES, OVERRIDE_MATCHERS, FieldOverride, Gene
 from .pact_generate_scenarios import MAX_PAIRS
 from .pact_generate_sources_store import CALLER_NONE
 from .pact_generate_store import (
+    CODE_FIELD_USAGE_UNAVAILABLE,
     PREVIOUS_LATEST,
     GenerateError,
     GenerateRequest,
@@ -55,8 +56,6 @@ router = APIRouter(prefix="/v1/tenants", tags=["pact-broker"])
 
 _limiter = FixedWindowRateLimiter()
 
-#: ``fields: read`` needs field-usage reports from the client SDK or browser recorder (PFX-9.8).
-CODE_FIELD_USAGE_UNAVAILABLE = "pact-generate-field-usage-unavailable"
 CODE_RATE_LIMITED = "pact-generate-rate-limited"
 
 #: Most interactions one request may leave out (a session groups into far fewer).
@@ -180,7 +179,10 @@ class PactGenerateBody(BaseModel):
     )
     fields: Literal["all", "read"] = Field(
         default="all",
-        description="`all`: every field in every response. `read` needs field-usage reports and is refused for now.",
+        description=(
+            "`all`: every field in every response. `read`: only the fields the consumer's field-usage reports say it "
+            "read (an operation no report covers keeps every field); refused when the source has no report."
+        ),
     )
     overrides: List[PactGenerateOverride] = Field(default_factory=list, max_length=MAX_OVERRIDES)
     leave_out: List[Annotated[str, StringConstraints(min_length=1, max_length=1200)]] = Field(
@@ -261,13 +263,22 @@ def _enforce_budget(tenant_id: str) -> None:
         "formats, `pattern`s and integers). A field is expected when every response of the group has it; "
         "anything left out is in the interaction's `left_out` with the reason. A field redaction removed is "
         "restored from the spec's example with a type match, or left out.\n"
+        "- **Only what was read.** `fields: read` keeps only the response fields the consumer reported reading "
+        "(the SDK's `fieldUsage` hook or the mock's browser recorder post them to the mock); each removed field "
+        "is in `left_out` with the reason, and an interaction no report covers says so and keeps every field "
+        "(`fields: all` on its row). `report.field_usage` says what reports the source has.\n"
+        "- **Protocols.** GraphQL operations become GraphQL-over-HTTP interactions, gRPC calls protobuf-plugin "
+        "`Synchronous/Messages` interactions (the version's descriptors in `metadata.plugins`), and event "
+        "messages `Asynchronous/Messages` interactions; `interactions[].protocol` says which. A call that cannot "
+        "be expressed (a streaming gRPC method) is in `report.excluded` with the reason.\n"
         "- **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it "
         "did not apply, why (`not_applied`).\n"
         "- **Leaving interactions out.** `leave_out` names interactions that stay out of the pact; each is "
         "listed in `report.left_out_interactions` with its calls.\n"
         "- **Checked and compared.** `report.spec_usage` says how many of the spec's operations, and of the "
         "response fields those operations declare, the pact uses. `report.spec_check` compares the pact with "
-        "the mocked spec revision; "
+        "the mocked spec revision (AsyncAPI for message pacts; GraphQL and gRPC pacts are checked by replay "
+        "instead, and `reason` says so); "
         "`report.previous` lists what changed since the consumer's previous pact, and `looser` is true when "
         "an interaction or field it expected is no longer expected.\n\n"
         "`pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact "
@@ -285,7 +296,8 @@ def _enforce_budget(tenant_id: str) -> None:
         422: {
             "description": (
                 "`pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name "
-                "`provider`), `pact-generate-field-usage-unavailable` (`fields: read`), "
+                "`provider`), `pact-generate-field-usage-unavailable` (`fields: read` and no field-usage "
+                "report for the source), "
                 "`pact-generate-scenarios-spec-unavailable` (the spec cannot be read to answer scenarios), or an "
                 "invalid body (none or several sources, a window that ends before it starts)."
             )
@@ -310,24 +322,13 @@ def generate_pact_from_capture(
 
     Raises:
         HTTPException: 403 without ``pacts:view`` or ``versions:view``; 404 for an unknown session or version;
-            422 for ``fields: read``, an unknown provider or an invalid body; 429 over the budget.
+            422 for ``fields: read`` without field usage, an unknown provider or an invalid body; 429 over
+            the budget.
     """
     del tenant_slug  # the tenant comes from the credential
     enforce_permission(db, auth_data, Resource.PACTS, Action.VIEW)
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.VIEW)
     tenant_id = _tenant_id(auth_data)
-    if body.fields == "read":
-        raise HTTPException(
-            status_code=422,
-            detail={
-                "code": CODE_FIELD_USAGE_UNAVAILABLE,
-                "message": (
-                    "'Only what was read' needs field-usage reports from the client SDK or the browser recorder, "
-                    "and this session has none; use fields 'all'."
-                ),
-                "pointer": "/fields",
-            },
-        )
     _enforce_budget(tenant_id)
     request = GenerateRequest(
         session_id=body.session,
@@ -336,6 +337,7 @@ def generate_pact_from_capture(
             matching=body.matching,
             overrides=tuple(FieldOverride(**override.model_dump()) for override in body.overrides),
             leave_out=tuple(body.leave_out),
+            fields=body.fields,
         ),
         previous=body.previous,
         traffic=(TrafficSource(**body.traffic.model_dump()) if body.traffic is not None else None),
@@ -353,7 +355,10 @@ def generate_pact_from_capture(
     except CaptureNotFoundError as exc:
         raise HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)}) from exc
     except GenerateError as exc:
-        raise HTTPException(status_code=exc.status, detail={"code": exc.code, "message": str(exc)}) from exc
+        detail = {"code": exc.code, "message": str(exc)}
+        if exc.code == CODE_FIELD_USAGE_UNAVAILABLE:
+            detail["pointer"] = "/fields"
+        raise HTTPException(status_code=exc.status, detail=detail) from exc
     report = outcome["report"]
     limit = max(1, settings.pact_max_bytes)
     report["publish_problem"] = (

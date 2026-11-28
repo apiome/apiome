@@ -318,6 +318,7 @@
         "--build-url",
         "--provider",
         "--matching",
+        "--fields",
         "--publish",
         "--pact-dir",
         "--append",

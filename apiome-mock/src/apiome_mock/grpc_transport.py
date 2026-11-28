@@ -1,4 +1,11 @@
-"""gRPC reflection mock transport for canonical RPC models (SIM-4.4)."""
+"""gRPC reflection mock transport for canonical RPC models (SIM-4.4).
+
+A unary call carrying the ``x-mock-capture: <consumer>@<version>`` metadata entry is recorded for
+that consumer (PFX-9.8, #7326): its request and reply as protobuf-JSON and its status code. The
+reply's trailing metadata says ``x-mock-capture: queued`` (with ``x-mock-capture-session``) or
+``not-recorded`` (with ``x-mock-capture-reason``). Streaming calls are not recorded: a
+protobuf-plugin pact replays one unary call.
+"""
 
 from __future__ import annotations
 
@@ -9,6 +16,7 @@ from dataclasses import dataclass
 import grpc
 import structlog
 from app.canonical_model import MessageRole, StreamingMode
+from app.pact_field_usage import grpc_operation_key
 from google.protobuf import descriptor_pb2, descriptor_pool, json_format, message_factory
 from google.protobuf.message import Message
 from grpc_reflection.v1alpha import reflection
@@ -19,9 +27,11 @@ from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GrpcMethodRout
 from apiome_mock.canonical_loader import get_canonical_access_status, load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
+from apiome_mock.consumer_capture import ConsumerCaptureRecorder
 from apiome_mock.guard import enforce_mock_limits_for_context, record_mock_transport_event, resolve_limits_for_tenant
 from apiome_mock.message_resolver import resolve_message_body
 from apiome_mock.proto_descriptor_builder import build_descriptor_set
+from apiome_mock.protocol_capture import GRPC_CAPTURE_METADATA, consumer_for, submit_protocol_call
 from apiome_mock.settings import Settings
 
 _log = structlog.get_logger(__name__)
@@ -43,10 +53,19 @@ class _GrpcRouteKey:
 class GrpcMockRuntime:
     """Multi-tenant gRPC mock runtime with reflection and metadata routing."""
 
-    def __init__(self, *, pool: AsyncConnectionPool, cache: CanonicalSpecCache, settings: Settings) -> None:
+    def __init__(
+        self,
+        *,
+        pool: AsyncConnectionPool,
+        cache: CanonicalSpecCache,
+        settings: Settings,
+        capture_recorder: ConsumerCaptureRecorder | None = None,
+    ) -> None:
         self._pool = pool
         self._cache = cache
         self._settings = settings
+        #: Writer of consumer-tagged captures (PFX-9.8); ``None`` answers ``not-recorded``.
+        self.capture_recorder = capture_recorder
         self._server: grpc.aio.Server | None = None
         self._registered_services: set[str] = set()
 
@@ -280,11 +299,21 @@ class GrpcMockRuntime:
             pool.Add(file_proto)
         return pool
 
-    def _response_message_type(self, pool: descriptor_pool.DescriptorPool, route: GrpcMethodRoute) -> type[Message]:
-        type_name = route.response_message_key or "google.protobuf.Empty"
-        short_name = type_name.rsplit(".", 1)[-1]
-        descriptor = pool.FindMessageTypeByName(short_name)
+    @staticmethod
+    def _message_type(pool: descriptor_pool.DescriptorPool, type_name: str) -> type[Message]:
+        """The message class for a type key: by its full name (``echo.v1.User``), else its short name.
+
+        The descriptor builder files messages under the API's package, so the full name is the one
+        that resolves; the short name is kept for package-less models.
+        """
+        try:
+            descriptor = pool.FindMessageTypeByName(type_name)
+        except KeyError:
+            descriptor = pool.FindMessageTypeByName(type_name.rsplit(".", 1)[-1])
         return message_factory.GetMessageClass(descriptor)
+
+    def _response_message_type(self, pool: descriptor_pool.DescriptorPool, route: GrpcMethodRoute) -> type[Message]:
+        return self._message_type(pool, route.response_message_key or "google.protobuf.Empty")
 
     async def _serve_unary(
         self,
@@ -327,9 +356,64 @@ class GrpcMockRuntime:
             message_cls = self._response_message_type(pool, route)
             message = message_cls()
             json_format.ParseDict(synthesized.body, message, ignore_unknown_fields=True)
-            return message.SerializeToString()
+            reply = message.SerializeToString()
         except Exception:
             return b""
+        if route.operation.streaming is StreamingMode.NONE:
+            self._capture(context, compiled, route, pool, request, message, service_name, method_name, api_key)
+        return reply
+
+    def _capture(
+        self,
+        context: grpc.aio.ServicerContext[bytes, bytes],
+        compiled: CompiledCanonicalSpec,
+        route: GrpcMethodRoute,
+        pool: descriptor_pool.DescriptorPool,
+        request: bytes,
+        reply: Message,
+        service_name: str,
+        method_name: str,
+        api_key: ValidatedApiKey | None,
+    ) -> None:
+        """Record a tagged unary call for its consumer and say so in trailing metadata (PFX-9.8)."""
+        metadata = {
+            key.lower(): self._decode_metadata_value(value) for key, value in context.invocation_metadata() or ()
+        }
+        consumer = consumer_for(metadata.get(GRPC_CAPTURE_METADATA))
+        if consumer is None:
+            return
+        request_json: dict[str, object] | None = None
+        try:
+            decoded = self._message_type(pool, route.request_message_key or "google.protobuf.Empty")()
+            decoded.ParseFromString(request)
+            request_json = json_format.MessageToDict(decoded)
+        except Exception:  # noqa: BLE001 - an undecodable request is recorded as rejected
+            request_json = None
+        procedure = f"/{service_name}/{method_name}"
+        outcome = submit_protocol_call(
+            self.capture_recorder,
+            consumer,
+            version_id=compiled.loaded.revision_id,
+            project=compiled.loaded.project_slug,
+            version=compiled.loaded.version_label,
+            protocol="grpc",
+            method="GRPC",
+            path=procedure,
+            template=procedure,
+            operation_key=grpc_operation_key(procedure),
+            status=0,
+            origin="spec" if request_json is not None else "rejected",
+            origin_detail=None if request_json is not None else "The request does not decode as the input type.",
+            request_body=request_json,
+            response_body=json_format.MessageToDict(reply),
+            api_key_id=api_key.id if api_key is not None else None,
+        )
+        status, detail = outcome
+        name = "x-mock-capture-session" if status == "queued" else "x-mock-capture-reason"
+        try:
+            context.set_trailing_metadata(((GRPC_CAPTURE_METADATA, status), (name, detail)))
+        except Exception:  # noqa: BLE001 - reporting must never fail the call
+            _log.debug("grpc_capture_metadata_failed")
 
     async def _serve_server_stream(
         self,

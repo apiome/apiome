@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.895.0] - 2026-11-30
+
+### Added
+- **Field usage and other protocols (PFX-9.8, #7326).** OpenAPI 1.719.0.
+  - `POST /v1/tenants/{t}/pact-broker/pacts/generate` takes `fields: read` (it was refused): only the response fields
+    the consumer reported reading are expected; reading an object or array keeps everything under it. Each removed
+    field is in the interaction's `left_out` (*Not read by the consumer*); an interaction no report covers keeps every
+    field and says so (`interactions[].fields: all`). Without any report for the source the request is still refused
+    with `422 pact-generate-field-usage-unavailable` (pointer `/fields`) and the reason. `report.fields` and
+    `report.field_usage` (`available`, `operations`, `reports`, `sources`, `unmatched`) say what was used. For past
+    traffic, the reports of every session the range read are merged.
+  - Captured GraphQL operations become GraphQL-over-HTTP interactions grouped by operation
+    (`graphql query GetInvoice returns 200`), gRPC calls protobuf-plugin `Synchronous/Messages` interactions with the
+    mocked version's descriptors in `metadata.plugins`, and event-channel messages `Asynchronous/Messages`
+    interactions (`metadata.channel`, rules under `matchingRules.content`). `interactions[].protocol` says which. A
+    streaming gRPC method, a version whose descriptors cannot be built, or a message that no longer fits its type is
+    in `report.excluded` with the reason. `report.spec_check` compares a message pact with the AsyncAPI form of the
+    mocked version; GraphQL and gRPC pacts are not compared (they are verified by replay) and `reason` says so.
+  - `GET …/pact-captures/sessions` and `…/sessions/{id}`: each session's `field_usage` totals; the session detail
+    lists the reported fields per operation (`field_usage[]`); each call's `protocol` (`http`, `graphql`, `grpc`,
+    `message`).
+  - apiome-db V465: `mock_consumer_capture_call.protocol` (a gRPC call stores its gRPC status, 0–16) and
+    `mock_consumer_capture_field_usage` (one row per session and operation, at most 500 paths, expires with the
+    session's retention).
+  - The protobuf descriptor builder moved from the mock to `app.canonical_proto_descriptors` (shared).
+  - The SDK's npm package (SDK-4.1) ships the opt-in field-usage hook `fieldUsage.js` / `fieldUsage.d.ts`
+    (`import { recordFieldUsage } from '<package>/fieldUsage'`), the same script the mock serves as its browser
+    recorder (`app.pact_field_usage_recorder`).
+
 ## [1.894.0] - 2026-11-30
 
 ### Added

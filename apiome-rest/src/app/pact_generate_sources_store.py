@@ -169,7 +169,7 @@ def traffic_calls(execute_query: Any, tenant_id: str, traffic: TrafficFilter) ->
             f"""
         SELECT c.id, c.captured_at, c.via, c.link_id, c.method, c.path, c.path_template, c.operation_key,
                c.status, c.origin, c.origin_detail, c.scenario, c.mock_session, c.request, c.response,
-               c.redactions, c.redaction_count
+               c.redactions, c.redaction_count, c.protocol, c.session_id::text AS session_id
         {sql}
         ORDER BY c.id DESC
         LIMIT %s

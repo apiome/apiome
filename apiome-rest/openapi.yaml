@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.718.0
+  version: 1.719.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -34223,6 +34223,18 @@ paths:
         `left_out` with the reason. A field redaction removed is restored from the spec''s
         example with a type match, or left out.
 
+        - **Only what was read.** `fields: read` keeps only the response fields the
+        consumer reported reading (the SDK''s `fieldUsage` hook or the mock''s browser
+        recorder post them to the mock); each removed field is in `left_out` with the
+        reason, and an interaction no report covers says so and keeps every field (`fields:
+        all` on its row). `report.field_usage` says what reports the source has.
+
+        - **Protocols.** GraphQL operations become GraphQL-over-HTTP interactions, gRPC
+        calls protobuf-plugin `Synchronous/Messages` interactions (the version''s descriptors
+        in `metadata.plugins`), and event messages `Asynchronous/Messages` interactions;
+        `interactions[].protocol` says which. A call that cannot be expressed (a streaming
+        gRPC method) is in `report.excluded` with the reason.
+
         - **Overrides** set one field''s matcher or leave it out; each says what it
         `applied_to` and, where it did not apply, why (`not_applied`).
 
@@ -34231,9 +34243,11 @@ paths:
 
         - **Checked and compared.** `report.spec_usage` says how many of the spec''s
         operations, and of the response fields those operations declare, the pact uses.
-        `report.spec_check` compares the pact with the mocked spec revision; `report.previous`
-        lists what changed since the consumer''s previous pact, and `looser` is true
-        when an interaction or field it expected is no longer expected.
+        `report.spec_check` compares the pact with the mocked spec revision (AsyncAPI
+        for message pacts; GraphQL and gRPC pacts are checked by replay instead, and
+        `reason` says so); `report.previous` lists what changed since the consumer''s
+        previous pact, and `looser` is true when an interaction or field it expected
+        is no longer expected.
 
 
         `pact` is `null` with `report.empty_reason` when no call could become an interaction.
@@ -34310,9 +34324,9 @@ paths:
         '422':
           description: '`pact-generate-provider-unknown` (no single pacticipant is bound
             to the mocked project; name `provider`), `pact-generate-field-usage-unavailable`
-            (`fields: read`), `pact-generate-scenarios-spec-unavailable` (the spec cannot
-            be read to answer scenarios), or an invalid body (none or several sources,
-            a window that ends before it starts).'
+            (`fields: read` and no field-usage report for the source), `pact-generate-scenarios-spec-unavailable`
+            (the spec cannot be read to answer scenarios), or an invalid body (none
+            or several sources, a window that ends before it starts).'
         '429':
           description: '`pact-generate-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -129716,6 +129730,17 @@ components:
             description: Capture Call schema.
           title: Operation Key
           description: Operation Key.
+        protocol:
+          type: string
+          enum:
+          - http
+          - graphql
+          - grpc
+          - message
+          title: Protocol
+          description: REST, GraphQL, gRPC (`status` is the gRPC code) or an event message.
+          default: http
+          example: http
         status:
           type: integer
           title: Status
@@ -129797,6 +129822,76 @@ components:
       - redaction_count
       title: CaptureCall
       description: One recorded call, as stored after redaction.
+    CaptureFieldUsage:
+      properties:
+        operation:
+          type: string
+          title: Operation
+          description: '`GET /invoices/{id}`, `graphql query GetInvoice`, `grpc /pkg.Svc/Method`,
+            `message <channel>`.'
+          example: GET
+        paths:
+          items:
+            type: string
+          type: array
+          title: Paths
+          description: Pact paths read, indexes widened to `[*]`.
+          maxItems: 1000
+        reports:
+          type: integer
+          title: Reports
+          description: Reports.
+          example: 1
+        source:
+          type: string
+          enum:
+          - sdk
+          - browser
+          - api
+          title: Source
+          description: Provenance source for the record (for example human or imported).
+          example: sdk
+        last_reported_at:
+          type: string
+          format: date-time
+          title: Last Reported At
+          description: Last Reported At timestamp (ISO 8601).
+          example: '2026-11-28T21:15:49Z'
+      type: object
+      required:
+      - operation
+      - paths
+      - reports
+      - source
+      - last_reported_at
+      title: CaptureFieldUsage
+      description: The fields a consumer reported reading for one operation (PFX-9.8).
+    CaptureFieldUsageTotals:
+      properties:
+        operations:
+          type: integer
+          title: Operations
+          description: Operations with at least one report.
+          default: 0
+          example: 1
+        reports:
+          type: integer
+          title: Reports
+          description: Report items merged into them.
+          default: 0
+          example: 1
+        last_reported_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Capture Field Usage Totals schema.
+          - type: 'null'
+            description: Capture Field Usage Totals schema.
+          title: Last Reported At
+          description: Last Reported At timestamp (ISO 8601).
+      type: object
+      title: CaptureFieldUsageTotals
+      description: How much field usage a session has (PFX-9.8).
     CaptureLimits:
       properties:
         max_calls_per_session:
@@ -130158,6 +130253,10 @@ components:
           title: Expires At
           description: When the session goes, unless more calls arrive.
           example: '2026-11-28T07:16:46Z'
+        field_usage:
+          $ref: '#/components/schemas/CaptureFieldUsageTotals'
+          description: 'Field-usage reports received (PFX-9.8); `operations: 0` means
+            *Only what was read* is unavailable.'
       type: object
       required:
       - id
@@ -130178,6 +130277,13 @@ components:
         session:
           $ref: '#/components/schemas/CaptureSession'
           description: Session.
+        field_usage:
+          items:
+            $ref: '#/components/schemas/CaptureFieldUsage'
+          type: array
+          title: Field Usage
+          description: Per operation, the fields the consumer reported reading (PFX-9.8).
+          maxItems: 1000
         calls:
           items:
             $ref: '#/components/schemas/CaptureCall'
@@ -232979,8 +233085,9 @@ components:
           - all
           - read
           title: Fields
-          description: '`all`: every field in every response. `read` needs field-usage
-            reports and is refused for now.'
+          description: '`all`: every field in every response. `read`: only the fields
+            the consumer''s field-usage reports say it read (an operation no report covers
+            keeps every field); refused when the source has no report.'
           default: all
           example: all
         overrides:

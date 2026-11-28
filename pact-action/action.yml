@@ -50,6 +50,10 @@ inputs:
     description: record — exact, type (default) or spec.
     required: false
     default: type
+  fields:
+    description: record — all (default) or read, only the response fields the tests reported reading with the SDK's fieldUsage hook or the mock's browser recorder.
+    required: false
+    default: all
   publish:
     description: record — when true (default), hand the pact to the mock's recording policy (publishes when the tests pass by default; a looser pact is published with its owners told, or held for review).
     required: false
@@ -157,6 +161,7 @@ runs:
         INPUT_MOCK: ${{ inputs.mock }}
         INPUT_RUN: ${{ inputs.run }}
         INPUT_MATCHING: ${{ inputs.matching }}
+        INPUT_FIELDS: ${{ inputs.fields }}
         INPUT_PUBLISH: ${{ inputs.publish }}
         INPUT_PROVIDER: ${{ inputs.provider }}
         INPUT_VERSION: ${{ inputs.version || github.event.pull_request.head.sha || github.sha }}

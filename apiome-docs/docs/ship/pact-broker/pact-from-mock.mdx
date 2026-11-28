@@ -13,7 +13,10 @@ review the pact Apiome writes from them, and publish it. You get an ordinary Pac
 webhooks, pending pacts and verification work as for any other pact.
 
 The mock answers from the spec, so every captured call already agrees with the provider's contract.
-The pact adds the part only the consumer knows: which of it the consumer uses.
+The pact adds the part only the consumer knows: which of it the consumer uses. REST, GraphQL, gRPC
+and event channels all record the same way (see [Other protocols](#graphql-grpc-and-event-channels)),
+and a consumer that [reports which fields it reads](#report-which-fields-the-consumer-reads) gets a
+pact that expects only those.
 
 There are three ways to do it:
 
@@ -119,15 +122,18 @@ interaction. Rows that can never be in a pact cannot be ticked.
 
 Under **How strict the pact should be**, pick a preset or set **Values** yourself:
 
-| Preset | Values | What the provider must return |
-| --- | --- | --- |
-| **Balanced** (default) | **By type** | Any value of the same type as the one captured. |
-| **Strict** | **From the spec** | The same, and also the spec's formats (`uuid`, `date-time`, `date`), patterns and integers. |
-| — | **Exact** | Exactly the values of the first call. Use it for a field or two with an override, not for a whole pact. |
+| Preset | Values | Response fields | What the provider must return |
+| --- | --- | --- | --- |
+| **Loose** | **By type** | **Only what was read** | Only the fields the consumer read, each of the captured type. |
+| **Balanced** (default) | **By type** | **All returned** | Any value of the same type as the one captured. |
+| **Strict** | **From the spec** | **All returned** | The same, and also the spec's formats (`uuid`, `date-time`, `date`), patterns and integers. |
+| — | **Exact** | either | Exactly the values of the first call. Use it for a field or two with an override, not for a whole pact. |
 
-**Loose** and **Only what was read** are switched off for now. They need the consumer to report
-which response fields it actually read, and that report is not available yet. Until then every
-field the mock returned is expected.
+**Loose** and **Only what was read** need the consumer to [report which fields it
+reads](#report-which-fields-the-consumer-reads). Until the session has a report, both are switched off
+and the hint under **Response fields** says why, and every field the mock returned is expected. Once
+a report arrives they switch on by themselves. An operation no report covers keeps every field, and
+the hint says how many interactions that is.
 
 **Sensitive values** lists what the mock's redaction rules removed before the calls were stored. A
 value marked **Example** was replaced by the spec's example and is matched by type. One marked
@@ -176,6 +182,87 @@ pact is [pending](./pending-and-wip.mdx) until the provider has passed it once.
 | *Nothing here matches the spec, so there is nothing to put in a pact.* | Every call went to a path the spec does not have. Check the base URL and the version. |
 | *This session's calls are gone (kept 7 days).* | Captures expire. Record again. An admin can change how long they are kept. |
 | *…is a draft, so its mock is private…* | Send a workspace API key with every call, as well as the capture header. |
+
+## Report which fields the consumer reads
+
+The mock sees what it returned, not what the consumer used. To get a pact that expects only the
+fields the consumer relies on, let the consumer report what it read. Each report goes to the same
+capture session as the calls, and **Only what was read** uses every report the session holds.
+
+**In a browser app**, load the mock's recorder before your own code. It wraps `fetch` for calls to
+that mock and reports every second, and when the page is hidden:
+
+```html
+<script
+  src="https://mock.apiome.dev/acme/billing-api/2.7.0/__capture__/recorder.js"
+  data-capture="Orders UI@3.4.0"></script>
+```
+
+**In Node, tests or a TypeScript app**, use the hook in the SDK's npm package (or the same file from
+the mock's `recorder.js`). Nothing is reported until you call it:
+
+```ts
+import { recordFieldUsage } from '@acme/billing-sdk/fieldUsage';
+
+const usage = recordFieldUsage({
+  mockUrl: process.env.APIOME_MOCK_URL!, // a capture URL works too
+  capture: process.env.APIOME_MOCK_CAPTURE, // "<consumer>@<version>", as in X-Mock-Capture
+});
+const invoice = await (await usage.fetch(`${process.env.APIOME_MOCK_URL}/invoices/42`)).json();
+render(invoice.id, invoice.customer.name);
+await usage.stop(); // sends the last report
+```
+
+Send the calls themselves with the `X-Mock-Capture` header as usual; `usage.fetch` adds nothing to
+them.
+
+**What counts as read.** Every value your code reads from the parsed body (`response.json()`):
+`invoice.customer.name` reports `$.customer.name`, and reading any item of a list reports the field
+for all items (`$.lines[*].amount`). Passing an object on without reading it does not count;
+serialising it (`JSON.stringify`) reads every field in it. For GraphQL the paths are under `$.data`.
+
+**From any other client**, post the report yourself. The body is plain JSON, sent as `text/plain` or
+`application/json`, tagged like a call (the `X-Mock-Capture` header, a `capture` member or a capture
+URL):
+
+```bash
+curl -X POST https://mock.apiome.dev/acme/billing-api/2.7.0/__capture__/field-usage \
+  -H "X-Mock-Capture: Orders UI@3.4.0" \
+  -d '{"reports": [
+        {"method": "GET", "path": "/invoices/42", "read": ["$.id", "$.lines[*].amount"]},
+        {"graphql": {"query": "query GetInvoice { invoice { id } }"}, "read": ["$.data.invoice.id"]},
+        {"operation": "grpc /billing.Invoices/Get", "read": ["$.invoiceId"]}]}'
+```
+
+The answer (`202`) says how many items were `accepted` and lists each `refused` one with its index and
+reason, such as a path no operation of the spec matches. A report for a consumer version with no
+captured call is not stored; it is counted on the workspace's capture settings. Each operation keeps
+at most 500 read paths, and the reports expire with the session.
+
+## GraphQL, gRPC and event channels
+
+The mock records every protocol it serves into the same capture session, and each becomes the
+matching kind of pact interaction:
+
+| The consumer | Tag it with | Becomes |
+| --- | --- | --- |
+| Calls `…/graphql` (POST or GET) | The `X-Mock-Capture` header, or `…/~capture/{token}/graphql` | A GraphQL-over-HTTP interaction per operation, such as `graphql query GetInvoice returns 200`. Verified as [GraphQL over HTTP](./verification.mdx#graphql-over-http). |
+| Makes a unary gRPC call | The `x-mock-capture` metadata entry | A protobuf-plugin `Synchronous/Messages` interaction, with the version's descriptors in the pact. Verified as a [gRPC plugin call](./verification.mdx#grpc-calls-from-the-protobuf-plugin). |
+| Subscribes over WebSocket or SSE (`…/events/ws/…`, `…/events/sse/…`) | The header, or `…/~capture/{token}/events/…` | An `Asynchronous/Messages` interaction per channel. The first 20 messages of each subscription are recorded. See [Message pacts](./message-pacts.mdx). |
+| Publishes on demand (`…/__channels__/{channel}/publish`) | The `X-Mock-Capture` header | The record that was published, as a message interaction. |
+
+The mock says what it did on each answer: the `X-Mock-Capture` header on HTTP, WebSocket and SSE
+answers, and the `x-mock-capture` trailing metadata on a gRPC reply (`queued`, or `not-recorded` with
+`x-mock-capture-reason`). A record a consumer reads straight from Kafka cannot be told apart from any
+other reader's, so it is not recorded: subscribe through the mock, or publish on demand with the
+header.
+
+Some calls cannot become an interaction and are listed in `report.excluded` with the reason: a
+streaming gRPC method (a plugin pact replays one unary call), a GraphQL document the mock refused, or
+a gRPC message that no longer fits the version's types. Chaos-injected answers are left out as for
+REST. The pact is checked against the spec as follows: message pacts against the AsyncAPI form of the
+mocked version, REST pacts against its OpenAPI form. GraphQL and gRPC interactions are checked when
+the provider verifies the pact, and `report.spec_check.reason` says so.
 
 ## Other sources: past traffic and scenarios
 
@@ -263,7 +350,10 @@ command and does the whole round trip:
 3. **Stop.** It waits until the mock has stored the calls (at most `--settle-timeout` seconds, 15 by
    default).
 4. **Generate.** It generates the pact as the page does (`--matching exact|type|spec`) and writes it
-   to `pacts/<consumer>-<provider>.json` (`--pact-dir` changes the folder).
+   to `pacts/<consumer>-<provider>.json` (`--pact-dir` changes the folder). With `--fields read`, only
+   the fields the tests [reported reading](#report-which-fields-the-consumer-reads) are expected; give
+   `recordFieldUsage` the `APIOME_MOCK_URL` and `APIOME_MOCK_CAPTURE` variables. Without a report the
+   generation is refused, with the reason.
 5. **Publish.** With `--publish`, it hands the pact, the tests' result, the branch, tags and build
    URL to the mock's [recording policy](#keep-it-current-from-ci). By default the policy publishes
    the pact only when the tests passed; a pact that got looser is published and the owners are
@@ -291,6 +381,7 @@ In GitHub Actions, the [pact-action](../../reference/ci/pact-action.md) runs the
     mock: billing-api/2.7.0
     pacticipant: Orders UI
     run: npm test
+    fields: read # only the fields the tests reported reading; all is the default
     broker-base-url: ${{ secrets.PACT_BROKER_BASE_URL }}
     broker-token: ${{ secrets.PACT_BROKER_TOKEN }}
 ```
@@ -499,7 +590,7 @@ so publishing it again changes nothing.
 | `scenarios` | Operations × mock scenarios instead of captured calls. See [below](#past-traffic-and-scenarios-over-rest). |
 | `provider` | The provider's name. Defaults to the pacticipant bound to the mocked project. If none is bound, or more than one, the request is refused with `pact-generate-provider-unknown`. |
 | `matching` | `exact`, `type` (default) or `spec`. See [How values are matched](#how-values-are-matched). |
-| `fields` | `all` (default). `read` needs field-usage reports from the client SDK or the browser recorder, which are not available yet, so it is refused with `pact-generate-field-usage-unavailable`. |
+| `fields` | `all` (default) or `read`: only the fields the consumer [reported reading](#report-which-fields-the-consumer-reads). A source with no report is refused with `pact-generate-field-usage-unavailable`; for past traffic, the reports of every session in the range count. |
 | `overrides` | Up to 200 per-field changes. See [Override a field](#override-a-field). |
 | `leave_out` | Interactions to keep out of the pact, each by its description, such as `GET /invoices/{id} returns 404 given not-found`. Each is listed in `report.left_out_interactions`. A name the session has no interaction for is listed there too, never ignored silently. |
 | `previous` | What to compare with: `latest` (default) is the consumer's newest pact for the provider, `none` skips the comparison, or give a consumer version number. |
@@ -625,11 +716,12 @@ An override is applied only where the field exists and every captured value sati
 | --- | --- |
 | `source` | Where the interactions came from: `kind` is `session`, `traffic` or `scenarios`; for past traffic, the window, `calls_in_range`, `calls_read` and `truncated` |
 | `summary` | How many calls the session held (or pairs were asked for), were included and excluded, how many interactions there are, and how many overrides applied |
-| `interactions` | One row per interaction: its calls, `notes`, `left_out` and `redacted` fields |
+| `interactions` | One row per interaction: its `protocol` (`http`, `graphql`, `grpc`, `message`), its calls, `notes`, `left_out` and `redacted` fields, and `fields` (`read` when only the fields read are expected) |
+| `fields`, `field_usage` | The fields mode used, and the source's reports: `available`, `operations`, `reports`, `sources`, and `unmatched` operations no interaction has |
 | `excluded` | Every call left out, or scenario pair that cannot be served (with its `scenario`), with the reason |
 | `left_out_interactions` | Every interaction `leave_out` named, with its calls |
 | `spec_usage` | How much of the mocked spec the pact uses: `operations_used` of `operations_total`, and `response_fields_used` of `response_fields_total` (the fields the used operations declare). `null` when the spec could not be read |
-| `spec_check` | The pact compared with the mocked spec revision: `verdict` and any `failures` |
+| `spec_check` | The pact compared with the mocked spec revision (AsyncAPI for message pacts): `verdict` and any `failures`, or the `reason` it was not compared |
 | `previous` | The changes since the consumer's previous pact |
 | `sha`, `bytes` | The pact's content address and size; `publish_problem` says when it is too big to publish |
 | `empty_reason` | Why `pact` is `null`, for example when nothing matched the spec |

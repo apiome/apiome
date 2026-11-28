@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.718.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.719.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -1388,6 +1388,7 @@ A session and a page of its calls.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `session` | `CaptureSession` | yes | Session. |
+| `field_usage` | array of `CaptureFieldUsage` | no | Per operation, the fields the consumer reported reading (PFX-9.8). |
 | `calls` | array of `CaptureCall` | yes | Calls. |
 | `count` | integer | yes | Number of count. |
 | `has_more` | boolean | yes | Whether more. |

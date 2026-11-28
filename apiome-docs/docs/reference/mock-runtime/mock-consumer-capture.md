@@ -87,8 +87,9 @@ not take and why, and when it expires. Each call has:
 
 | Field | What it holds |
 | --- | --- |
-| `method`, `path`, `status` | The request and the answer's status |
-| `path_template`, `operation_key` | The spec's path (`/invoices/{id}`) and operation the call matched; `null` when nothing matched |
+| `protocol` | `http` (REST), `graphql`, `grpc` or `message` (an event the mock delivered or published) |
+| `method`, `path`, `status` | The request and the answer's status. A gRPC call is `GRPC`, `/pkg.Service/Method` and its gRPC status code (`0` is OK); a message is `MESSAGE` and the channel's address |
+| `path_template`, `operation_key` | The spec's path (`/invoices/{id}`) and operation the call matched (`graphql query GetInvoice`, `grpc /pkg.Service/Method`, `message <channel>`); `null` when nothing matched |
 | `origin` | Where the answer came from: `spec`, `scenario` (an `X-Mock-Scenario` or the version's active scenario), `session` (stateful `X-Mock-Session` data), `chaos` (an injected error), `forced` (`Prefer: code=`), `off-spec` (not in the spec) or `rejected` (the mock refused the request) |
 | `scenario` | The scenario in effect, if any |
 | `mock_session` | A digest of the `X-Mock-Session` token, so calls of one stateful conversation can be grouped; never the token |
@@ -96,9 +97,52 @@ not take and why, and when it expires. Each call has:
 | `request`, `response` | Query, headers and bodies as stored after redaction |
 | `redactions` | Each value removed, with the rule and a reason |
 
+A session also has `field_usage`: how many operations have a [field-usage report](#report-which-fields-were-read)
+and how many report items were merged into them. The first page of a session lists the reported
+fields per operation (`field_usage[]`: `operation`, `paths`, `reports`, `source`, `last_reported_at`).
+
 Sessions and calls are paged with `limit` and `cursor`. `DELETE …/sessions/{id}` deletes a session and
 its calls, so the next tagged call starts a new one. The routes are listed under
 [Pacticipants in the REST reference](../rest/pacticipants.md).
+
+## Other protocols
+
+GraphQL operations (`…/graphql`), unary gRPC calls and event-channel messages are recorded into the
+same session:
+
+- **GraphQL**: tag the request like a REST call, or send it through `…/~capture/{token}/graphql`.
+  A document the mock refused is `rejected`; an error chaos injected is `chaos`.
+- **gRPC**: add the `x-mock-capture: <consumer>@<version>` metadata entry. The reply's trailing
+  metadata carries `x-mock-capture` (`queued` or `not-recorded`) and the session or the reason.
+  Streaming calls are not recorded.
+- **Events**: open a WebSocket or SSE subscription with the header, or through
+  `…/~capture/{token}/events/ws/{channel}` (`…/events/sse/…`). The first 20 messages of each
+  subscription are recorded; the opening answer's `X-Mock-Capture` header says whether they are. An
+  on-demand `POST …/__channels__/{channel}/publish` with the header records the published record.
+  Records read straight from Kafka are not recorded.
+
+## Report which fields were read
+
+`POST /{tenant}/{project}/{version}/__capture__/field-usage` (or `…/~capture/{token}/__capture__/field-usage`)
+takes a consumer's report of which response fields it read. It is tagged like a call: the
+`X-Mock-Capture` header, a `capture` member in the body, or the capture URL. Each item names the call
+by `method` and `path` (resolved to the spec's path), by a `graphql` document, or by `operation`, and
+lists the Pact paths `read`:
+
+```json
+{"source": "sdk", "capture": "Orders UI@3.4.0",
+ "reports": [{"method": "GET", "path": "/invoices/42", "read": ["$.id", "$.lines[*].amount"]}]}
+```
+
+The answer is `202` with `accepted` and every `refused` item with its index and reason, `422` when
+nothing could be used, or `400` when the report is not tagged or not JSON. Reports are merged per
+operation (at most 500 paths each; more is counted as `field-usage-full`). A report for a consumer
+version with no session is counted in the settings' `refused_calls` as `usage-without-session`. The
+route and the recorder below answer cross-origin requests.
+
+`GET …/__capture__/recorder.js` serves the browser recorder, the same script as the SDK's
+`fieldUsage` hook. How to use both is on
+[Pact from a mock](../../ship/pact-broker/pact-from-mock.mdx#report-which-fields-the-consumer-reads).
 
 ## What is stored
 
@@ -120,6 +164,7 @@ still found after redaction, the call is **not stored** and is counted on the se
 | Limit | Value | When it is reached |
 | --- | --- | --- |
 | Calls per session | 5,000 | Further calls are counted on the session as `session-full` |
+| Read paths per operation | 500 | Further paths are counted on the session as `field-usage-full` |
 | Live sessions per workspace | 500 | Calls that would open another are counted in the settings' `refused_calls` |
 | Retention | 7 days by default, 1–30 | Each call expires that long after it was recorded; a session expires that long after its last call |
 

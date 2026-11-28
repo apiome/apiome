@@ -19,14 +19,24 @@ mock answered several times for the same thing — so this module derives one:
    integers). The request path is matched by the spec's parameter shapes in ``type`` and ``spec``
    modes. A matcher is only written when every captured value satisfies it.
 4. **Response fields.** All returned: a field is expected when it appears in *every* response of
-   the group; one that some responses lack, or whose type varies, is left out with the reason
-   ("only what was read" needs field-usage reports, PFX-9.8, and is refused by the route).
+   the group; one that some responses lack, or whose type varies, is left out with the reason.
+   Only what was read (PFX-9.8): of those, only the fields the consumer's field-usage reports
+   (:mod:`app.pact_field_usage`) say it read — reading an object or array keeps everything under
+   it. An operation no report covers keeps every field, and its report row says so.
 5. **Redaction.** A response field the mock's redaction rules removed is restored from the spec's
    example (with a ``type`` matcher, so the placeholder is never an exact expectation), or left out
    when the spec gives none — reported either way.
 6. **Overrides** set one field's matcher (``uuid``, ``datetime``, ``regex``, …) or leave it out
    (``omit``). An override that matches nothing, or whose matcher a captured value does not
    satisfy, is reported as not applied with the reason.
+7. **Protocols** (PFX-9.8). Each captured call names its ``protocol``. REST calls become
+   ``Synchronous/HTTP`` interactions as above; GraphQL operations become GraphQL-over-HTTP
+   interactions (the ``POST`` of ``{query, variables, operationName}`` PFX-3.7 verifies), grouped
+   by operation rather than by path; gRPC calls become protobuf-plugin ``Synchronous/Messages``
+   interactions with the version's descriptors filed in ``metadata.plugins``
+   (:mod:`app.pact_generate_grpc`); event-channel messages become ``Asynchronous/Messages``
+   interactions. A call whose protocol cannot be expressed (a streaming gRPC method, no
+   descriptors) is excluded with the reason.
 
 Pure and deterministic: equal inputs give byte-equal pacts, so republishing a session that did not
 change keeps the pact's content address. No I/O; :mod:`app.pact_generate_store` reads the inputs.
@@ -38,15 +48,20 @@ import copy
 import json
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, FrozenSet, List, Mapping, Optional, Sequence, Tuple
 
+from .pact_field_usage import PROTOCOLS, path_text, protocol_of_operation
+from .pact_generate_grpc import GrpcDescriptors
 from .pact_generate_spec import DATE_REGEX, DATETIME_REGEX, FORMAT_REGEXES, UUID_REGEX, SpecView, anchored_pattern
 from .pact_matching_rules import parse_path, select_path
+from .pact_plugin_grpc import GRPC_STATUS_NAMES
 from .pact_value_match import matcher_problem
 
 __all__ = [
     "EXCLUSION_REASONS",
     "FIELD_MODES",
+    "NO_USAGE_REASON",
+    "NOT_READ_REASON",
     "MATCHING_MODES",
     "MAX_OVERRIDES",
     "OVERRIDE_MATCHERS",
@@ -67,6 +82,15 @@ MATCHING_MODES = ("exact", "type", "spec")
 
 #: ``fields``: which response fields are expected. ``read`` needs field-usage reports (PFX-9.8).
 FIELD_MODES = ("all", "read")
+
+#: Why an operation keeps every field under ``fields: read``.
+NO_USAGE_REASON = "No field-usage report covers this operation, so every returned field is kept."
+
+#: Why a field is left out under ``fields: read``.
+NOT_READ_REASON = "Not read by the consumer (field-usage report)."
+
+#: Most "not read" rows listed per interaction (the count of the rest is said).
+_MAX_NOT_READ = 100
 
 #: What an override may set a field to.
 OVERRIDE_MATCHERS = (
@@ -154,11 +178,17 @@ class GenerateOptions:
         overrides: Per-field overrides, applied in order.
         leave_out: Descriptions of interactions to keep out of the pact (PFX-9.3); each is
             reported in ``Generation.left_out_interactions``, never dropped silently.
+        fields: One of :data:`FIELD_MODES`.
+        field_usage: For ``fields: read``: per operation key (``GET /invoices/{id}``,
+            ``graphql query GetInvoice`` …), the steps of every path the consumer read
+            (:func:`app.pact_field_usage.read_steps`).
     """
 
     matching: str = "type"
     overrides: Tuple[FieldOverride, ...] = ()
     leave_out: Tuple[str, ...] = ()
+    fields: str = "all"
+    field_usage: Mapping[str, Any] = field(default_factory=dict)
 
 
 def override_problem(override: FieldOverride) -> Optional[str]:
@@ -173,7 +203,10 @@ def override_problem(override: FieldOverride) -> Optional[str]:
     if override.match not in OVERRIDE_MATCHERS:
         return f"match must be one of {', '.join(OVERRIDE_MATCHERS)}"
     method, _, template = override.interaction.strip().partition(" ")
-    if not method or not template.startswith("/"):
+    if protocol_of_operation(override.interaction.strip()) != "http":
+        if not template.strip():
+            return "interaction must name the operation, e.g. 'graphql query GetInvoice'"
+    elif not method or not template.startswith("/"):
         return "interaction must read '<METHOD> <spec path>', e.g. 'POST /invoices'"
     steps = parse_path(override.path)
     if steps is None:
@@ -308,6 +341,13 @@ class _Group:
     state: Optional[str]
     state_source: Optional[str]
     calls: List[Dict[str, Any]] = field(default_factory=list)
+    protocol: str = "http"
+    key: str = ""
+
+    @property
+    def operation(self) -> str:
+        """The operation key: ``GET /invoices/{id}``, ``graphql query GetInvoice``, ``grpc /a.B/C`` …"""
+        return self.key or f"{self.method} {self.template}"
 
 
 def _state(call: Mapping[str, Any]) -> Tuple[Optional[str], Optional[str]]:
@@ -333,6 +373,23 @@ def _state(call: Mapping[str, Any]) -> Tuple[Optional[str], Optional[str]]:
             return None, None
         return f"resources created earlier exist at {template}", "session"
     return None, None
+
+
+def _protocol(call: Mapping[str, Any]) -> str:
+    """A stored call's protocol (``http`` for rows captured before PFX-9.8)."""
+    protocol = str(call.get("protocol") or "http")
+    return protocol if protocol in PROTOCOLS else "http"
+
+
+def _operation_key(call: Mapping[str, Any], protocol: str) -> str:
+    """The key a call is grouped by: the method and spec path, or the stored operation key."""
+    if protocol == "http":
+        return f"{str(call.get('method', '')).upper()} {call.get('path_template')}"
+    stored = call.get("operation_key")
+    if isinstance(stored, str) and stored.strip():
+        return stored.strip()
+    fallback = {"graphql": "graphql operation", "grpc": "grpc", "message": "message"}[protocol]
+    return f"{fallback} {call.get('path_template')}"
 
 
 def _exclusion(call: Mapping[str, Any]) -> Optional[str]:
@@ -376,13 +433,37 @@ def _group_calls(calls: Sequence[Mapping[str, Any]]) -> Tuple[List[_Group], List
                 }
             )
             continue
-        state, source = _state(call)
-        key = (str(call["path_template"]), str(call["method"]).upper(), int(call["status"]), state or "")
+        protocol = _protocol(call)
+        state, source = _state(call) if protocol == "http" else _protocol_state(call)
+        operation = _operation_key(call, protocol)
+        key = (
+            _PROTOCOL_ORDER[protocol],
+            str(call["path_template"]) if protocol == "http" else operation,
+            str(call["method"]).upper(),
+            int(call["status"]),
+            state or "",
+        )
         if key not in groups:
-            groups[key] = _Group(key[1], key[0], key[2], state, source)
+            groups[key] = _Group(
+                key[2], str(call["path_template"]), key[3], state, source, protocol=protocol,
+                key="" if protocol == "http" else operation,
+            )
         groups[key].calls.append(dict(call))
-    ordered = sorted(groups.items(), key=lambda item: (item[0][0], _METHOD_ORDER.get(item[0][1], 99), item[0][1:]))
+    ordered = sorted(
+        groups.items(), key=lambda item: (item[0][0], item[0][1], _METHOD_ORDER.get(item[0][2], 99), item[0][2:])
+    )
     return [group for _, group in ordered], excluded
+
+
+#: REST interactions first, then GraphQL, gRPC and messages.
+_PROTOCOL_ORDER = {protocol: index for index, protocol in enumerate(PROTOCOLS)}
+
+
+def _protocol_state(call: Mapping[str, Any]) -> Tuple[Optional[str], Optional[str]]:
+    """The provider state behind a GraphQL, gRPC or message capture: its scenario, if any."""
+    if call.get("origin") == "scenario" and call.get("scenario"):
+        return str(call["scenario"]), "scenario"
+    return None, None
 
 
 # =================================================================================================
@@ -584,6 +665,8 @@ class _Interaction:
     pact: Dict[str, Any]
     report: Dict[str, Any]
     group: _Group
+    body: Optional[Dict[str, Any]] = None
+    output_type: Optional[str] = None
 
 
 def _note(notes: List[str], text: str) -> None:
@@ -713,44 +796,247 @@ def _restore_exact(derived: _Body, example: Any, steps: Steps, reason: str) -> N
         parent[last] = value
 
 
-def _interaction(spec: SpecView, group: _Group, mode: str) -> _Interaction:
-    """Build one interaction and its report row."""
+def _description(group: _Group) -> str:
+    """An interaction's description: ``GET /invoices/{id} returns 200 given …`` and the like."""
+    if group.protocol == "http":
+        text = f"{group.method} {group.template} returns {group.status}"
+    elif group.protocol == "grpc":
+        text = f"{group.operation} returns {GRPC_STATUS_NAMES.get(group.status, str(group.status)).upper()}"
+    elif group.protocol == "message":
+        text = group.operation
+    else:
+        text = f"{group.operation} returns {group.status}"
+    return f"{text} given {group.state}" if group.state else text
+
+
+def _read_only(derived: _Body, body: Dict[str, Any], read: FrozenSet[Steps], notes: List[str]) -> List[Dict[str, str]]:
+    """Keep only the fields the consumer read in a derived response body (``fields: read``).
+
+    A read path keeps its field and everything under it; the fields on the way to a read path are
+    kept as containers. Every other field is removed, with its rules and captured values.
+
+    Args:
+        derived: The derived body (its rules and values are pruned too).
+        body: The Pact body ``{"content": …}``; its content is replaced.
+        read: The steps the consumer read.
+        notes: The interaction's notes, appended to.
+
+    Returns:
+        One ``left_out`` row per removed field (at most :data:`_MAX_NOT_READ`, then a count).
+    """
+    if () in read:
+        return []
+    prefixes = {path[:size] for path in read for size in range(len(path))}
+    removed: List[Steps] = []
+
+    def walk(value: Any, steps: Steps) -> Any:
+        if isinstance(value, dict):
+            kept: Dict[str, Any] = {}
+            for key, child_value in value.items():
+                child = steps + (key,)
+                if child in read:
+                    kept[key] = child_value
+                elif child in prefixes:
+                    kept[key] = walk(child_value, child)
+                else:
+                    removed.append(child)
+            return kept
+        if isinstance(value, list):
+            child = steps + (None,)
+            if child in read:
+                return value
+            if child in prefixes:
+                return [walk(item, child) for item in value]
+            if value:
+                removed.append(child)
+            return []
+        return value
+
+    body["content"] = walk(body.get("content"), ())
+    for steps in list(derived.rules):
+        if any(steps[: len(gone)] == gone for gone in removed):
+            del derived.rules[steps]
+    for steps in list(derived.values):
+        if any(steps[: len(gone)] == gone for gone in removed):
+            del derived.values[steps]
+    present = _present_steps(body["content"], ())
+    missing = sorted(path_text(path) for path in read if path not in present)
+    if missing:
+        shown = ", ".join(missing[:10]) + (f" and {len(missing) - 10} more" if len(missing) > 10 else "")
+        _note(notes, f"The consumer read {shown}, which no kept response field holds (see left out).")
+    rows = [{"path": rule_path_text(steps), "reason": NOT_READ_REASON} for steps in removed[:_MAX_NOT_READ]]
+    if len(removed) > _MAX_NOT_READ:
+        rows.append({"path": "…", "reason": f"{len(removed) - _MAX_NOT_READ} more fields not read by the consumer."})
+    return rows
+
+
+def _present_steps(value: Any, steps: Steps) -> set:
+    """Every location in a value, as steps (array items as ``None``)."""
+    found = {steps}
+    if isinstance(value, dict):
+        for key, child in value.items():
+            found |= _present_steps(child, steps + (key,))
+    elif isinstance(value, list):
+        for item in value:
+            found |= _present_steps(item, steps + (None,))
+    return found
+
+
+def _excluded_rows(group: _Group, reason: str) -> List[Dict[str, Any]]:
+    """One exclusion row per call of a group that cannot become an interaction."""
+    return [
+        {
+            "call_id": str(call.get("id")),
+            "method": str(call.get("method", "")).upper(),
+            "path": call.get("path"),
+            "status": call.get("status"),
+            "origin": call.get("origin"),
+            "reason": reason,
+        }
+        for call in group.calls
+    ]
+
+
+def _interaction(
+    spec: SpecView, group: _Group, options: GenerateOptions, grpc: Optional[GrpcDescriptors] = None
+) -> Tuple[Optional[_Interaction], Optional[str]]:
+    """Build one interaction and its report row.
+
+    Args:
+        spec: The mocked spec revision (OpenAPI; REST only).
+        group: The calls.
+        options: Matching mode, fields and field usage.
+        grpc: The version's descriptors, for a gRPC group.
+
+    Returns:
+        ``(interaction, None)``, or ``(None, why)`` when the group's protocol cannot be expressed.
+    """
+    mode = options.matching
     notes: List[str] = []
     left_out: List[Dict[str, str]] = []
-    description = f"{group.method} {group.template} returns {group.status}"
-    if group.state:
-        description += f" given {group.state}"
-    pact: Dict[str, Any] = {"type": "Synchronous/HTTP", "description": description}
+    method_info = None
+    if group.protocol == "grpc":
+        if grpc is None:
+            return None, "The mocked version's protobuf descriptors could not be built, so a gRPC pact cannot carry it."
+        method_info = grpc.method(group.template)
+        if method_info is None:
+            return None, f"The mocked version's descriptors declare no method {group.template}."
+        if method_info.streaming:
+            return None, f"{group.template} streams; a protobuf-plugin pact replays one unary call, so it is left out."
+    description = _description(group)
     first = group.calls[0]
+    pact: Dict[str, Any] = {"type": "Synchronous/HTTP", "description": description}
     if group.state:
         state: Dict[str, Any] = {"name": group.state}
-        params = spec.path_parameters(group.template, str(first.get("path") or ""))
+        params = spec.path_parameters(group.template, str(first.get("path") or "")) if group.protocol == "http" else {}
         if params:
             state["params"] = params
         pact["providerStates"] = [state]
     if any(call.get("origin") == "forced" for call in group.calls):
         _note(notes, "The status was forced with Prefer: code=; the provider must be able to return it.")
-    pact["request"] = _request(spec, group, mode, notes, left_out)
+    if group.protocol != "http" and mode == "spec":
+        _note(notes, "The spec gives no JSON Schema for this protocol's responses, so values are matched by type.")
+    request = _request(spec, group, mode, notes, left_out) if group.protocol in ("http", "graphql") else None
     response, derived = _response(spec, group, mode, notes)
     if derived is not None:
         left_out.extend(derived.left_out)
-    pact["response"] = response
+    body = response.get("body") if isinstance(response.get("body"), dict) else None
+    fields_used = "all"
+    if options.fields == "read" and body is not None and derived is not None:
+        read = options.field_usage.get(group.operation)
+        if read is None:
+            _note(notes, NO_USAGE_REASON)
+        else:
+            fields_used = "read"
+            left_out.extend(_read_only(derived, body, read, notes))
+    if group.protocol in ("http", "graphql"):
+        pact["request"] = request
+        pact["response"] = response
+    elif group.protocol == "message":
+        pact["type"] = "Asynchronous/Messages"
+        media_type = (body or {}).get("contentType") or "application/json"
+        pact["contents"] = body or _body(None, media_type)
+        pact["metadata"] = {"contentType": media_type, "channel": str(first.get("path") or group.template)}
+    else:
+        assert grpc is not None and method_info is not None
+        pact = _grpc_shell(pact, group, grpc, method_info, first, notes)
+        if pact.get("_problem"):
+            return None, pact["_problem"]
     report = {
         "description": description,
-        "operation": f"{group.method} {group.template}",
+        "operation": group.operation,
+        "protocol": group.protocol,
         "status": group.status,
         "state": group.state,
         "state_source": group.state_source,
         "calls": len(group.calls),
         "call_ids": [str(call.get("id")) for call in group.calls[:_MAX_CALL_IDS]],
         "distinct_paths": len({call.get("path") for call in group.calls}),
+        "fields": fields_used,
         "notes": notes,
         "left_out": left_out,
         "redacted": derived.restored if derived is not None else [],
     }
-    interaction = _Interaction(pact=pact, report=report, group=group)
+    interaction = _Interaction(
+        pact=pact,
+        report=report,
+        group=group,
+        body=body,
+        output_type=method_info.output_type if method_info is not None else None,
+    )
     interaction.report["_body"] = derived  # removed before the report is returned
-    return interaction
+    return interaction, None
+
+
+def _grpc_shell(
+    pact: Dict[str, Any], group: _Group, grpc: GrpcDescriptors, method: Any, first: Mapping[str, Any], notes: List[str]
+) -> Dict[str, Any]:
+    """A protobuf-plugin interaction with its request encoded; the reply is encoded by :func:`_finish`."""
+    contents, problem = grpc.contents(method.input_type, (first.get("request") or {}).get("body"))
+    if contents is None:
+        return {"_problem": f"The request cannot be encoded: {problem}."}
+    sent = (first.get("request") or {}).get("body")
+    if any((call.get("request") or {}).get("body") != sent for call in group.calls[1:]):
+        _note(notes, "Request messages differed between calls; the first call's is kept.")
+    shell: Dict[str, Any] = {
+        "type": "Synchronous/Messages",
+        "transport": "grpc",
+        "description": pact["description"],
+        "pluginConfiguration": {"protobuf": {"descriptorKey": grpc.key, "service": method.plugin_service}},
+        "request": {"contents": contents},
+        "response": [{}],
+    }
+    if "providerStates" in pact:
+        shell["providerStates"] = pact["providerStates"]
+    if group.status != 0:
+        name = GRPC_STATUS_NAMES.get(group.status, str(group.status)).upper()
+        shell["response"][0]["metadata"] = {"grpc-status": name}
+    return shell
+
+
+def _finish(item: _Interaction, derived: Optional[_Body], grpc: Optional[GrpcDescriptors]) -> Optional[str]:
+    """Place the derived rules where the interaction's kind files them, and encode a gRPC reply.
+
+    Returns:
+        Why the interaction cannot be kept, or ``None``.
+    """
+    rules = {"body": _rules_section(derived.rules)} if derived is not None and derived.rules else None
+    protocol = item.group.protocol
+    if protocol in ("http", "graphql"):
+        if rules:
+            item.pact["response"]["matchingRules"] = rules
+    elif protocol == "message":
+        if rules:
+            item.pact["matchingRules"] = {"content": rules["body"]}
+    elif item.group.status == 0 and item.body is not None and grpc is not None and item.output_type:
+        contents, problem = grpc.contents(item.output_type, item.body.get("content"))
+        if contents is None:
+            return f"The reply cannot be encoded: {problem}."
+        reply = item.pact["response"][0]
+        reply["contents"] = contents
+        if rules:
+            reply["matchingRules"] = rules
+    return None
 
 
 # =================================================================================================
@@ -774,13 +1060,15 @@ def _apply_override(interactions: Sequence[_Interaction], override: FieldOverrid
     if problem:
         row["reason"] = problem
         return row
-    method, _, template = override.interaction.strip().partition(" ")
+    wanted = override.interaction.strip()
+    if protocol_of_operation(wanted) == "http":
+        method, _, template = wanted.partition(" ")
+        wanted = f"{method.upper()} {template.strip()}"
     steps = parse_path(override.path) or []
     targets = [
         item
         for item in interactions
-        if item.group.method == method.upper()
-        and item.group.template == template.strip()
+        if item.group.operation == wanted
         and (override.status is None or item.group.status == override.status)
         and (override.state is None or item.group.state == override.state)
     ]
@@ -793,7 +1081,7 @@ def _apply_override(interactions: Sequence[_Interaction], override: FieldOverrid
         problems.append({"interaction": item.report["description"], "reason": why})
 
     for item in targets:
-        body = item.pact["response"].get("body")
+        body = item.body
         derived: Optional[_Body] = item.report.get("_body")
         if not isinstance(body, dict) or derived is None:
             skip(item, "The response has no JSON body.")
@@ -884,6 +1172,7 @@ def generate_pact(
     provider: str,
     options: GenerateOptions,
     metadata: Optional[Mapping[str, Any]] = None,
+    grpc: Optional[GrpcDescriptors] = None,
 ) -> Generation:
     """Derive a Pact v4 document from captured calls.
 
@@ -896,27 +1185,42 @@ def generate_pact(
         provider: The provider's name.
         options: Matching mode and overrides.
         metadata: Written under ``metadata.apiome`` (it does not change the content address).
+        grpc: The mocked version's protobuf descriptors, for gRPC calls (PFX-9.8); without them a
+            gRPC call is excluded with the reason.
 
     Returns:
         The :class:`Generation`.
 
     Raises:
-        ValueError: For a matching mode outside :data:`MATCHING_MODES`.
+        ValueError: For a matching mode outside :data:`MATCHING_MODES` or a fields mode outside
+            :data:`FIELD_MODES`.
     """
     if options.matching not in MATCHING_MODES:
         raise ValueError(f"matching must be one of {', '.join(MATCHING_MODES)}")
+    if options.fields not in FIELD_MODES:
+        raise ValueError(f"fields must be one of {', '.join(FIELD_MODES)}")
     groups, excluded = _group_calls(calls)
-    interactions = [_interaction(spec, group, options.matching) for group in groups]
+    interactions: List[_Interaction] = []
+    for group in groups:
+        built, reason = _interaction(spec, group, options, grpc)
+        if built is None:
+            excluded.extend(_excluded_rows(group, reason or "It cannot be expressed in a pact."))
+        else:
+            interactions.append(built)
     overrides = [_apply_override(interactions, override) for override in options.overrides]
+    finished: List[_Interaction] = []
     for item in interactions:
         derived: Optional[_Body] = item.report.pop("_body", None)
-        if derived is not None and derived.rules:
-            item.pact["response"]["matchingRules"] = {"body": _rules_section(derived.rules)}
+        problem = _finish(item, derived, grpc)
+        if problem:
+            excluded.extend(_excluded_rows(item.group, problem))
+            continue
+        finished.append(item)
         item.report["rules"] = len(derived.rules) if derived is not None else 0
         if len(item.report["notes"]) > _MAX_NOTES:
             more = len(item.report["notes"]) - _MAX_NOTES
             item.report["notes"] = item.report["notes"][:_MAX_NOTES] + [f"…and {more} more."]
-    interactions, left_out = _leave_out(interactions, options.leave_out)
+    interactions, left_out = _leave_out(finished, options.leave_out)
     if not interactions:
         if not calls:
             reason = "The session holds no calls."
@@ -931,6 +1235,8 @@ def generate_pact(
         "interactions": [item.pact for item in interactions],
         "metadata": {"pactSpecification": {"version": PACT_SPECIFICATION}},
     }
+    if grpc is not None and any(item.group.protocol == "grpc" for item in interactions):
+        document["metadata"]["plugins"] = [grpc.plugin_metadata()]
     if metadata:
         document["metadata"]["apiome"] = dict(metadata)
     return Generation(

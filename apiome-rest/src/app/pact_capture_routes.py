@@ -48,6 +48,7 @@ from .pact_capture_store import (
     create_link,
     delete_session,
     list_calls,
+    list_field_usage,
     list_links,
     list_sessions,
     read_session,
@@ -119,6 +120,35 @@ class CaptureSession(BaseModel):
         description="Refused calls by reason: `session-full`, `credential-residual`.",
     )
     expires_at: datetime = Field(description="When the session goes, unless more calls arrive.")
+    field_usage: "CaptureFieldUsageTotals" = Field(
+        default_factory=lambda: CaptureFieldUsageTotals(),
+        description=(
+            "Field-usage reports received (PFX-9.8); `operations: 0` means *Only what was read* is unavailable."
+        ),
+    )
+
+
+class CaptureFieldUsageTotals(BaseModel):
+    """How much field usage a session has (PFX-9.8)."""
+
+    operations: int = Field(default=0, description="Operations with at least one report.")
+    reports: int = Field(default=0, description="Report items merged into them.")
+    last_reported_at: Optional[datetime] = None
+
+
+class CaptureFieldUsage(BaseModel):
+    """The fields a consumer reported reading for one operation (PFX-9.8)."""
+
+    operation: str = Field(
+        description="`GET /invoices/{id}`, `graphql query GetInvoice`, `grpc /pkg.Svc/Method`, `message <channel>`."
+    )
+    paths: List[str] = Field(description="Pact paths read, indexes widened to `[*]`.")
+    reports: int
+    source: Literal["sdk", "browser", "api"]
+    last_reported_at: datetime
+
+
+CaptureSession.model_rebuild()
 
 
 class CaptureSessionList(BaseModel):
@@ -142,6 +172,9 @@ class CaptureCall(BaseModel):
     path: str
     path_template: Optional[str] = Field(default=None, description="The spec's path; `null` when off-spec.")
     operation_key: Optional[str] = None
+    protocol: Literal["http", "graphql", "grpc", "message"] = Field(
+        default="http", description="REST, GraphQL, gRPC (`status` is the gRPC code) or an event message."
+    )
     status: int
     origin: Origin
     origin_detail: Optional[str] = Field(default=None, description="The mock's one-line account of the answer.")
@@ -157,6 +190,9 @@ class CaptureSessionDetail(BaseModel):
     """A session and a page of its calls."""
 
     session: CaptureSession
+    field_usage: List[CaptureFieldUsage] = Field(
+        default_factory=list, description="Per operation, the fields the consumer reported reading (PFX-9.8)."
+    )
     calls: List[CaptureCall]
     count: int
     has_more: bool
@@ -341,8 +377,10 @@ def read_capture_session(
         raise _not_found(exc) from exc
     rows = list_calls(db.execute_query, tenant_id, session_id, limit=limit + 1, cursor=after)
     page = CALLS_ORDER.page(rows, limit)
+    usage = list_field_usage(db.execute_query, tenant_id, [session["id"]]) if after is None else []
     return CaptureSessionDetail(
         session=CaptureSession(**session),
+        field_usage=[CaptureFieldUsage(**row) for row in usage],
         calls=[CaptureCall(**{**row, "id": str(row["id"])}) for row in page.items],
         count=len(page.items),
         has_more=page.has_more,

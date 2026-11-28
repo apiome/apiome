@@ -1,4 +1,9 @@
-"""WebSocket and SSE mock transports for AsyncAPI canonical models (SIM-4.4)."""
+"""WebSocket and SSE mock transports for AsyncAPI canonical models (SIM-4.4).
+
+A subscription opened with ``X-Mock-Capture: <consumer>@<version>`` (or through a private capture
+URL) records the first messages it delivers for that consumer (PFX-9.8, #7326,
+:class:`apiome_mock.protocol_capture.MessageCapture`); the opening response says whether it does.
+"""
 
 from __future__ import annotations
 
@@ -20,6 +25,7 @@ from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.guard import enforce_mock_limits, record_mock_transport_event, resolve_limits_for_tenant
 from apiome_mock.message_resolver import encode_message_text, message_schema, resolve_message_body
 from apiome_mock.problems import not_found
+from apiome_mock.protocol_capture import MessageCapture
 from apiome_mock.schema_synthesizer import validate_value
 from apiome_mock.settings import Settings, get_settings
 
@@ -95,8 +101,14 @@ async def handle_event_websocket(
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
     settings: Settings | None = None,
+    capture: Any = None,
+    capture_recorder: Any = None,
 ) -> None:
-    """Accept a WebSocket connection and echo/publish schema-valid event messages."""
+    """Accept a WebSocket connection and echo/publish schema-valid event messages.
+
+    ``capture`` is the consumer the subscription is recorded for (from
+    :func:`apiome_mock.protocol_capture.consumer_for`), or ``None``.
+    """
     cfg = settings or get_settings()
     blocked = await enforce_mock_limits(
         websocket,
@@ -128,7 +140,10 @@ async def handle_event_websocket(
         await websocket.close(code=1008, reason="unknown channel")
         return
 
-    await websocket.accept()
+    recording = _message_capture(capture, capture_recorder, resolved, route, "ws", project, version, api_key)
+    await websocket.accept(
+        headers=[(name.encode(), value.encode()) for name, value in recording.header_pairs()] if recording else None
+    )
     limits = await resolve_limits_for_tenant(pool, tenant, settings=cfg)
     seed = _parse_seed(websocket.query_params)
     stop_event = asyncio.Event()
@@ -142,6 +157,8 @@ async def handle_event_websocket(
                     payload = resolve_message_body(resolved.api, message, seed=seed)
                     text = encode_message_text(payload)
                     await websocket.send_text(text)
+                    if recording is not None:
+                        recording.record(message.name or message.key, payload.body, media_type=payload.media_type)
                     if limits is not None:
                         record_mock_transport_event(
                             pool=pool,
@@ -223,8 +240,13 @@ async def handle_event_sse(
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
     settings: Settings | None = None,
+    capture: Any = None,
+    capture_recorder: Any = None,
 ) -> Response:
-    """Stream schema-valid event messages over Server-Sent Events."""
+    """Stream schema-valid event messages over Server-Sent Events.
+
+    ``capture`` is the consumer the subscription is recorded for, or ``None`` (PFX-9.8).
+    """
     cfg = settings or get_settings()
     blocked = await enforce_mock_limits(
         request,
@@ -255,6 +277,7 @@ async def handle_event_sse(
 
     limits = await resolve_limits_for_tenant(pool, tenant, settings=cfg)
     seed = _parse_seed(request.query_params)
+    recording = _message_capture(capture, capture_recorder, resolved, route, "sse", project, version, api_key)
 
     async def _event_stream() -> Any:
         if not route.subscribe_operations:
@@ -266,6 +289,8 @@ async def handle_event_sse(
                     payload = resolve_message_body(resolved.api, message, seed=seed)
                     text = encode_message_text(payload)
                     yield f"event: message\ndata: {text}\n\n"
+                    if recording is not None:
+                        recording.record(message.name or message.key, payload.body, media_type=payload.media_type)
                     if limits is not None:
                         record_mock_transport_event(
                             pool=pool,
@@ -281,4 +306,31 @@ async def handle_event_sse(
                         )
             await asyncio.sleep(route.periodic_interval_seconds)
 
-    return StreamingResponse(_event_stream(), media_type="text/event-stream")
+    headers = dict(recording.header_pairs()) if recording is not None else None
+    return StreamingResponse(_event_stream(), media_type="text/event-stream", headers=headers)
+
+
+def _message_capture(
+    capture: Any,
+    recorder: Any,
+    compiled: CompiledCanonicalSpec,
+    route: EventChannelRoute,
+    transport: str,
+    project: str,
+    version: str,
+    api_key: ValidatedApiKey | None,
+) -> MessageCapture | None:
+    """The recorder of one tagged subscription, or ``None`` when it is not tagged (PFX-9.8)."""
+    if capture is None:
+        return None
+    return MessageCapture(
+        recorder,
+        capture,
+        version_id=compiled.loaded.revision_id,
+        project=project,
+        version=version,
+        channel_key=route.key,
+        address=route.address,
+        transport=transport,
+        api_key_id=api_key.id if api_key is not None else None,
+    )

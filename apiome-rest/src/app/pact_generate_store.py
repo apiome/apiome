@@ -11,6 +11,12 @@ narrowed to a window and a caller), or operations × mock scenarios with no traf
 * the provider: the one the request names, else the pacticipant bound to the mocked project;
 * the consumer's previous pact with that provider, for the diff.
 
+Field usage (PFX-9.8): for ``fields: read`` the source's field-usage reports are read too — the
+session's, or every session the traffic's calls came from — and a source with none is refused
+with ``pact-generate-field-usage-unavailable``. A source with gRPC calls also reads the mocked
+version's canonical model to build its protobuf descriptors; one with event messages compares the
+pact with the AsyncAPI document emitted from it instead of OpenAPI.
+
 It then runs the pure engine (:func:`app.pact_generate.generate_pact`), compares the result with
 the mocked spec revision (:func:`app.pact_oas_compare.compare_pact_to_oas`) so the report says
 whether the pact is compatible with it, and diffs it against the previous pact. Nothing is
@@ -20,13 +26,18 @@ written: publishing is the existing publish route's job.
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
-from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, read_session
+import structlog
+
+from .pact_asyncapi_compare import compare_pact_to_asyncapi
+from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, list_field_usage, read_session
+from .pact_field_usage import read_steps
 from .pact_generate import GenerateOptions, Generation, generate_pact
 from .pact_generate_diff import diff_pacts, response_fields
+from .pact_generate_grpc import GrpcDescriptors
 from .pact_generate_scenarios import scenario_calls
 from .pact_generate_sources_store import TrafficFilter, find_version, traffic_calls
 from .pact_generate_spec import SpecView
@@ -38,6 +49,7 @@ from .pacticipant import PacticipantValidationError
 from .rendered_documents import KIND_OPENAPI, rendered_document
 
 __all__ = [
+    "CODE_FIELD_USAGE_UNAVAILABLE",
     "CODE_PROVIDER_UNKNOWN",
     "CODE_SCENARIOS_SPEC_UNAVAILABLE",
     "PREVIOUS_LATEST",
@@ -52,6 +64,11 @@ __all__ = [
 
 #: The provider could not be told from the mocked project; the request must name it.
 CODE_PROVIDER_UNKNOWN = "pact-generate-provider-unknown"
+
+#: ``fields: read`` needs field-usage reports from the SDK hook or the browser recorder (PFX-9.8).
+CODE_FIELD_USAGE_UNAVAILABLE = "pact-generate-field-usage-unavailable"
+
+_log = structlog.get_logger(__name__)
 
 #: Scenarios are answered from the spec; without one there is nothing to answer with.
 CODE_SCENARIOS_SPEC_UNAVAILABLE = "pact-generate-scenarios-spec-unavailable"
@@ -164,6 +181,7 @@ class _Loaded:
     excluded: List[Dict[str, Any]] = field(default_factory=list)
     notes: Dict[Tuple[str, str], str] = field(default_factory=dict)
     empty_reason: Optional[str] = None
+    session_ids: List[str] = field(default_factory=list)
 
 
 def _version_row(execute_query: Any, tenant_id: str, session_id: str) -> Dict[str, Any]:
@@ -244,12 +262,40 @@ def spec_document(db: Any, tenant_id: str, version_id: str) -> tuple[Optional[Di
     return (parsed, None) if isinstance(parsed, dict) else (None, "The mocked spec revision is not a JSON object.")
 
 
-def _spec_check(pact: Dict[str, Any], document: Optional[Dict[str, Any]], reason: Optional[str]) -> Dict[str, Any]:
-    """Whether the pact is compatible with the mocked spec revision."""
-    if document is None:
-        return {"verdict": None, "success": None, "failures": [], "reason": reason}
+#: Why a GraphQL or gRPC pact is not compared with a document (it is verified by replay, PFX-3.7).
+REPLAY_ONLY_REASON = (
+    "GraphQL and gRPC interactions are checked by replaying them against the provider (verification), "
+    "not by comparing them with a document."
+)
+
+
+def _spec_check(
+    pact: Dict[str, Any],
+    document: Optional[Dict[str, Any]],
+    reason: Optional[str],
+    *,
+    protocols: FrozenSet[str] = frozenset({"http"}),
+    asyncapi: Optional[Dict[str, Any]] = None,
+    asyncapi_reason: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Whether the pact is compatible with the mocked spec revision.
+
+    REST interactions are compared with the OpenAPI rendering; event messages with the AsyncAPI
+    document emitted from the version's canonical model (PFX-9.8); GraphQL and gRPC pacts are not
+    compared (``reason`` says so).
+    """
+    if protocols & {"graphql", "grpc"}:
+        return {"verdict": None, "success": None, "failures": [], "reason": REPLAY_ONLY_REASON}
+    if "message" in protocols:
+        if asyncapi is None:
+            return {"verdict": None, "success": None, "failures": [], "reason": asyncapi_reason}
+        compare, document = compare_pact_to_asyncapi, asyncapi
+    else:
+        if document is None:
+            return {"verdict": None, "success": None, "failures": [], "reason": reason}
+        compare = compare_pact_to_oas
     try:
-        result = compare_pact_to_oas(pact, document)
+        result = compare(pact, document)
     except PactOasCompareError as exc:
         return {"verdict": None, "success": None, "failures": [], "reason": str(exc)}
     failures = [
@@ -299,9 +345,16 @@ def _spec_usage(spec: SpecView, generation: Generation) -> Optional[Dict[str, in
     """
     if generation.pact is None or not spec.available:
         return None
-    used_operations = {row["operation"] for row in generation.interactions}
+    rest = [
+        (row, interaction)
+        for row, interaction in zip(generation.interactions, generation.pact["interactions"])
+        if row.get("protocol", "http") == "http"
+    ]
+    if not rest:
+        return None
+    used_operations = {row["operation"] for row, _ in rest}
     fields_used = fields_total = 0
-    for row, interaction in zip(generation.interactions, generation.pact["interactions"]):
+    for row, interaction in rest:
         method, _, template = row["operation"].partition(" ")
         declared = spec.schema_fields(spec.response_schema(method, template, row["status"], None))
         body = (interaction.get("response") or {}).get("body")
@@ -333,6 +386,7 @@ def _load_session(db: Any, tenant_id: str, request: GenerateRequest) -> _Loaded:
         source={"kind": "session", "session": session["id"]},
         generated_from={"captureSession": session["id"]},
         refused=session["refused_count"],
+        session_ids=[session["id"]],
     )
     loaded.document, loaded.spec_reason = spec_document(db, tenant_id, loaded.version_id)
     return loaded
@@ -377,6 +431,7 @@ def _load_traffic(db: Any, tenant_id: str, traffic: TrafficSource) -> _Loaded:
         session=None,
         source=source,
         generated_from={"captureHistory": window},
+        session_ids=sorted({str(call["session_id"]) for call in calls if call.get("session_id")}),
         empty_reason=None
         if calls
         else "No captured calls for this consumer in the range: widen it, or record a session.",
@@ -432,6 +487,65 @@ def _add_notes(generation: Generation, notes: Dict[Tuple[str, str], str]) -> Non
             row.setdefault("notes", []).append(note)
 
 
+def _field_usage(db: Any, tenant_id: str, loaded: _Loaded) -> Tuple[Dict[str, FrozenSet], Dict[str, Any]]:
+    """The source's field usage, by operation, and its summary for the report.
+
+    Returns:
+        ``(usage, summary)``: ``usage`` maps operation keys to read steps (merged across sessions);
+        ``summary`` is ``{"available", "operations", "reports", "sources"}``.
+    """
+    rows = list_field_usage(db.execute_query, tenant_id, loaded.session_ids)
+    paths: Dict[str, set] = {}
+    for row in rows:
+        paths.setdefault(row["operation"], set()).update(row["paths"])
+    usage = {operation: read_steps(found) for operation, found in paths.items()}
+    summary = {
+        "available": bool(rows),
+        "operations": len(usage),
+        "reports": sum(int(row["reports"]) for row in rows),
+        "sources": sorted({str(row["source"]) for row in rows}),
+    }
+    return usage, summary
+
+
+def _canonical(db: Any, tenant_id: str, version_id: str) -> Tuple[Any, Optional[str]]:
+    """The mocked version's canonical model, or why it could not be read."""
+    try:
+        api = db.load_canonical_api(tenant_id=tenant_id, version_id=version_id)
+    except Exception as exc:  # noqa: BLE001 - degrades to a reason, never a 500
+        _log.warning("pact_generate_canonical_failed", version_id=version_id, error=type(exc).__name__)
+        return None, f"The mocked version's model could not be read ({type(exc).__name__})."
+    if api is None:
+        return None, "The mocked version has no model to read."
+    return api, None
+
+
+def _grpc_descriptors(api: Any) -> Optional[GrpcDescriptors]:
+    """The version's protobuf descriptors, or ``None`` (the engine then excludes gRPC calls with why)."""
+    from .canonical_proto_descriptors import build_descriptor_set  # noqa: PLC0415 - only for gRPC
+
+    if api is None:
+        return None
+    try:
+        return GrpcDescriptors(build_descriptor_set(api))
+    except Exception as exc:  # noqa: BLE001 - surfaced as excluded calls
+        _log.warning("pact_generate_grpc_descriptors_failed", error=type(exc).__name__)
+        return None
+
+
+def _asyncapi(api: Any, reason: Optional[str]) -> Tuple[Optional[Dict[str, Any]], Optional[str]]:
+    """The AsyncAPI document emitted from the version's model, or why there is none."""
+    from .asyncapi_emitter import AsyncApiEmitter  # noqa: PLC0415 - only for message pacts
+
+    if api is None:
+        return None, reason
+    try:
+        document = AsyncApiEmitter().emit(api).document
+    except Exception as exc:  # noqa: BLE001 - degrades to a reason
+        return None, f"The mocked version could not be written as AsyncAPI ({type(exc).__name__})."
+    return (document, None) if isinstance(document, dict) else (None, "The mocked version has no AsyncAPI form.")
+
+
 def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[str, Any]:
     """Generate a pact from one source: a capture session, past traffic, or operations × scenarios.
 
@@ -451,9 +565,25 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
             workspace's session; ``capture-version-not-found`` for a mock version that is not the
             workspace's.
         GenerateError: ``pact-generate-provider-unknown`` when the provider cannot be told;
-            ``pact-generate-scenarios-spec-unavailable`` when the spec cannot be read for scenarios.
+            ``pact-generate-scenarios-spec-unavailable`` when the spec cannot be read for scenarios;
+            ``pact-generate-field-usage-unavailable`` for ``fields: read`` without field-usage reports.
     """
     loaded = _load(db, tenant_id, request)
+    options = request.options
+    usage_summary: Dict[str, Any] = {"available": False, "operations": 0, "reports": 0, "sources": []}
+    if loaded.session_ids:
+        usage, usage_summary = _field_usage(db, tenant_id, loaded)
+        options = replace(options, field_usage=usage)
+    if options.fields == "read" and not usage_summary["available"]:
+        raise GenerateError(
+            CODE_FIELD_USAGE_UNAVAILABLE,
+            "'Only what was read' needs field-usage reports from the SDK's fieldUsage hook or the mock's browser "
+            "recorder, and these calls have none; record with one of them, or use fields 'all'.",
+        )
+    protocols = frozenset(str(call.get("protocol") or "http") for call in loaded.calls)
+    api, api_reason = (None, None)
+    if protocols & {"grpc", "message"}:
+        api, api_reason = _canonical(db, tenant_id, loaded.version_id)
     provider = request.provider or _bound_provider(db.execute_query, tenant_id, loaded.project_id)
     spec = SpecView(loaded.document)
     generation: Generation = generate_pact(
@@ -461,13 +591,15 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
         spec=spec,
         consumer=loaded.consumer,
         provider=provider,
-        options=request.options,
+        options=options,
+        grpc=_grpc_descriptors(api) if "grpc" in protocols else None,
         metadata={
             "generatedFrom": {
                 **loaded.generated_from,
                 "project": loaded.project,
                 "version": loaded.version,
                 "matching": request.options.matching,
+                **({"fields": "read"} if options.fields == "read" else {}),
             }
         },
     )
@@ -483,7 +615,11 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
         "consumer_version": loaded.consumer_version,
         "provider": provider,
         "matching": request.options.matching,
-        "fields": "all",
+        "fields": options.fields,
+        "field_usage": {
+            **usage_summary,
+            "unmatched": sorted(set(options.field_usage) - {row["operation"] for row in generation.interactions}),
+        },
         "summary": {
             "calls": len(loaded.calls) + len(loaded.excluded),
             "included": sum(row["calls"] for row in generation.interactions),
@@ -508,7 +644,16 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
         "bytes": 0,
     }
     if generation.pact is not None:
-        report["spec_check"] = _spec_check(generation.pact, loaded.document, loaded.spec_reason)
+        pact_protocols = frozenset(row.get("protocol", "http") for row in generation.interactions)
+        asyncapi, asyncapi_reason = _asyncapi(api, api_reason) if "message" in pact_protocols else (None, None)
+        report["spec_check"] = _spec_check(
+            generation.pact,
+            loaded.document,
+            loaded.spec_reason,
+            protocols=pact_protocols,
+            asyncapi=asyncapi,
+            asyncapi_reason=asyncapi_reason,
+        )
         report["previous"] = _previous(
             db, tenant_id, provider, loaded.consumer, request.previous, generation.pact, spec
         )

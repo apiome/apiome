@@ -45,6 +45,7 @@ import {
   CODE_SESSION_NOT_FOUND,
   POLL_MS,
   elapsedLabel,
+  fieldUsageProblem,
   findSession,
   fromMockCommandAction,
   mockIsOn,
@@ -52,6 +53,7 @@ import {
   pactFileName,
   statusLine,
   type CaptureSession,
+  type FieldMode,
   type FieldOverride,
   type FromMockPrefill,
   type GenerateAnswer,
@@ -199,6 +201,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
 
   // The generation.
   const [matching, setMatching] = React.useState<Matching>('type');
+  // Which response fields the pact expects (PFX-9.8): `read` only once field-usage reports exist.
+  const [fields, setFields] = React.useState<FieldMode>('all');
   const [overrides, setOverrides] = React.useState<FieldOverride[]>([]);
   const [leaveOut, setLeaveOut] = React.useState<string[]>([]);
   const [answer, setAnswer] = React.useState<GenerateAnswer | null>(null);
@@ -303,7 +307,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     setSession((current) =>
       current?.id === found?.id &&
       current?.callCount === found?.callCount &&
-      current?.refusedCount === found?.refusedCount
+      current?.refusedCount === found?.refusedCount &&
+      current?.fieldUsage.reports === found?.fieldUsage.reports
         ? current
         : found,
     );
@@ -371,6 +376,8 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
   const pairs = React.useMemo(() => (matrix ? tickedPairs(matrix, ticks) : []), [matrix, ticks]);
   const sessionId = session?.id ?? null;
   const callCount = session?.callCount ?? 0;
+  // New field-usage reports change an "Only what was read" pact as new calls do.
+  const usageReports = session?.fieldUsage.reports ?? 0;
   /** The source part of the generation request, or `null` while there is nothing to generate from. */
   const sourceBody = React.useMemo((): Pick<
     GenerateBody,
@@ -404,6 +411,10 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     pairs,
   ]);
 
+  // *Only what was read* needs field-usage reports; without them every field is expected (PFX-9.8).
+  const usageProblem = fieldUsageProblem(source, session, answer?.report ?? null);
+  const readFields: FieldMode = usageProblem ? 'all' : fields;
+
   // Generate whenever the source's calls (a session's count included) or the choices change. The
   // newest request wins.
   React.useEffect(() => {
@@ -417,7 +428,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
       ...sourceBody,
       ...(provider ? { provider } : {}),
       matching,
-      fields: 'all',
+      fields: readFields,
       overrides,
       leave_out: leaveOut,
     }).then((next) => {
@@ -441,7 +452,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
         setError(next.error);
       }
     });
-  }, [sourceBody, callCount, source, provider, matching, overrides, leaveOut]);
+  }, [sourceBody, callCount, usageReports, source, provider, matching, readFields, overrides, leaveOut]);
 
   /** Choose the source: what was generated from the last one is forgotten. */
   const chooseSource = (next: FromMockSource) => {
@@ -639,6 +650,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
             session: sessionId,
             provider,
             matching,
+            fields: readFields,
             overrides,
             leaveOut,
           })
@@ -650,6 +662,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
             consumerVersion,
             provider,
             matching,
+            fields: readFields,
             overrides,
             leaveOut,
             since,
@@ -1012,6 +1025,9 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
                   <StrictnessCard
                     matching={matching}
                     onMatching={setMatching}
+                    fields={readFields}
+                    onFields={setFields}
+                    fieldUsageProblem={usageProblem}
                     overrides={overrides}
                     onOverrides={setOverrides}
                     report={report}

@@ -34,6 +34,12 @@ the version line, the generator versions and the settings fingerprint. An instal
 therefore be traced back to the spec revision that produced it with nothing but the package
 manager — which is the acceptance criterion, and the reason the manifest is not the only copy.
 
+**Field usage (PFX-9.8).** The npm package also carries ``fieldUsage.js`` (with
+``fieldUsage.d.ts``): an opt-in hook that wraps ``fetch`` for calls to the hosted mock and reports
+which response fields the code read, so a pact generated with *Only what was read* expects only
+those. It is the mock's browser recorder (:mod:`app.pact_field_usage_recorder`), byte for byte,
+and does nothing until ``recordFieldUsage`` is called.
+
 **Nothing secret is ever in here.** A distribution is built from a contract and its branding; the
 registry token is used by :mod:`app.sdk_registry_client` at upload time and never reaches this
 module.
@@ -49,6 +55,7 @@ from pprint import pformat
 from typing import Any, Dict, List, Optional
 
 from .canonical_model import CanonicalApi
+from .pact_field_usage_recorder import RECORDER_JS, RECORDER_TYPES
 from .sdk_generation_settings import ResolvedBranding
 from .sdk_kit import (
     KIT_SCHEMA_VERSION,
@@ -78,6 +85,10 @@ __all__ = [
 
 #: The addressable shape of the ``apiome`` provenance object both distributions carry.
 DISTRIBUTION_SCHEMA_VERSION = "sdk.distribution.v1"
+
+#: The opt-in field-usage hook the npm package ships (PFX-9.8), and its typings.
+FIELD_USAGE_JS = "fieldUsage.js"
+FIELD_USAGE_DTS = "fieldUsage.d.ts"
 
 #: Which snippet language each ecosystem ships. A Python package carrying TypeScript examples is
 #: noise; the contract itself is in both, and that is what a consumer codegens from.
@@ -474,9 +485,33 @@ def _readme(
             f"| `{spec_path}` | The API contract, verbatim as published. |",
             f"| `snippets/` | One runnable snippet per operation ({len(rendered)}). |",
             "| Package metadata | The provenance table below, machine-readable. |",
+            *(
+                [f"| `{FIELD_USAGE_JS}` | Opt-in field-usage hook for pacts recorded from the mock. |"]
+                if ecosystem == NPM_ECOSYSTEM
+                else []
+            ),
             "",
         ]
     )
+    if ecosystem == NPM_ECOSYSTEM:
+        lines.extend(
+            [
+                "## Field usage (opt-in)",
+                "",
+                "Recording a pact from the Apiome hosted mock? Wrap `fetch` so the mock learns which response "
+                "fields your code reads, and a pact generated with *Only what was read* expects only those. "
+                "Nothing is reported until you call it.",
+                "",
+                "```ts",
+                f"import {{ recordFieldUsage }} from '{package_name}/fieldUsage';",
+                "",
+                "const usage = recordFieldUsage({ mockUrl: process.env.APIOME_MOCK_URL!, capture: 'my-app@1.0.0' });",
+                "const invoice = await (await usage.fetch(`${process.env.APIOME_MOCK_URL}/invoices/42`)).json();",
+                "await usage.stop(); // sends the last report",
+                "```",
+                "",
+            ]
+        )
 
     if rendered:
         first = rendered[0]
@@ -620,7 +655,20 @@ def _npm_package_json(
         "type": "commonjs",
         "sideEffects": False,
         "keywords": sorted(set(keywords)),
-        "files": ["index.js", "index.d.ts", "README.md", spec_path, "snippets/"],
+        "files": [
+            "index.js",
+            "index.d.ts",
+            FIELD_USAGE_JS,
+            FIELD_USAGE_DTS,
+            "README.md",
+            spec_path,
+            "snippets/",
+        ],
+        "exports": {
+            ".": {"types": "./index.d.ts", "default": "./index.js"},
+            "./fieldUsage": {"types": f"./{FIELD_USAGE_DTS}", "default": f"./{FIELD_USAGE_JS}"},
+            "./package.json": "./package.json",
+        },
         "engines": {"node": ">=18"},
         "apiome": {**provenance, "operations": operations},
     }
@@ -986,6 +1034,8 @@ def build_distribution(
                     "index.js", _npm_index_js(spec_path, provenance, operations), "module"
                 ),
                 DistributionFile("index.d.ts", _npm_index_dts(spec_path), "module"),
+                DistributionFile(FIELD_USAGE_JS, RECORDER_JS, "module"),
+                DistributionFile(FIELD_USAGE_DTS, RECORDER_TYPES, "module"),
                 DistributionFile(spec_path, source_text or "", "contract"),
             ]
         )

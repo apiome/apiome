@@ -43,6 +43,7 @@ MockAccessStatus = Literal["ok", "disabled", "missing"]
 #: of the view (``v.deleted_at`` / ``p.deleted_at`` are already filtered by the joins below).
 _RESOLVE_MOCK_ACCESS = """
     SELECT
+      v.id AS version_id,
       v.mock_enabled,
       v.published,
       v.mock_settings->>'mode' AS mock_mode,
@@ -307,8 +308,8 @@ async def _fetch_access_row(
         version: Version label.
 
     Returns:
-        ``mock_enabled``, ``published``, ``mock_mode``, ``source_format``, ``is_public_spec``, or
-        ``None`` when the coordinates name no live version.
+        ``version_id``, ``mock_enabled``, ``published``, ``mock_mode``, ``source_format``,
+        ``is_public_spec``, or ``None`` when the coordinates name no live version.
     """
     return await _ACCESS_CACHE.get_or_load(
         (tenant, project, version),
