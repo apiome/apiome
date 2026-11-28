@@ -5,6 +5,7 @@ from __future__ import annotations
 from typing import Any
 
 from app.mock_routes import BUILTIN_SCENARIO_NAMES as REST_BUILTIN_SCENARIO_NAMES
+from app.pact_generate_scenarios import BUILTIN_SCENARIOS as PACT_GENERATE_BUILTIN_SCENARIOS
 
 from apiome_mock.builtin_scenarios import (
     BUILTIN_SCENARIO_NAMES,
@@ -29,6 +30,18 @@ def test_the_control_planes_mirrored_list_agrees_with_the_runtime() -> None:
     """
     assert set(REST_BUILTIN_SCENARIO_NAMES) == BUILTIN_SCENARIO_NAMES
     assert list(REST_BUILTIN_SCENARIO_NAMES) == list(BUILTIN_SCENARIOS)
+
+
+def test_the_pact_generators_mirrored_definitions_agree_with_the_runtime() -> None:
+    """PFX-9.5 (#7323) answers operations × scenarios from a copy of these definitions in apiome-rest.
+
+    A pact built from the ``not-found`` scenario must expect what the mock really answers, so the copy
+    must equal the runtime's definitions — names, order, operations, bodies and chaos alike.
+    """
+    assert list(PACT_GENERATE_BUILTIN_SCENARIOS) == list(BUILTIN_SCENARIOS)
+    assert {name: dict(entry) for name, entry in PACT_GENERATE_BUILTIN_SCENARIOS.items()} == {
+        name: dict(entry) for name, entry in BUILTIN_SCENARIOS.items()
+    }
 
 
 def test_happy_path_declares_no_overrides() -> None:

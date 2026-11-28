@@ -50226,3 +50226,78 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .pfm-change--changed .pfm-change__glyph {
   color: var(--ok-fg);
 }
+
+/* Generate a pact from a mock — more sources (PFX-9.5, #7323). */
+
+/* The three sources side by side, as selectable cards (`.ver-radio-card`). */
+.pfm-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+/* Past traffic: From, Caller, Environment label. */
+.pfm-traffic {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: var(--space-3);
+}
+
+/* Operations × scenarios: the operation column stays put while the scenarios scroll. */
+.pfm-matrix-wrap {
+  overflow-x: auto;
+}
+
+.pfm-matrix th,
+.pfm-matrix td {
+  white-space: nowrap;
+}
+
+.pfm-matrix__operation {
+  position: sticky;
+  inset-inline-start: 0;
+  background: var(--bg-surface);
+  text-align: start;
+  font-weight: 400;
+}
+
+.pfm-matrix__scenario,
+.pfm-matrix__cell {
+  text-align: center;
+}
+
+.pfm-matrix__scenario {
+  font-family: var(--font-mono);
+}
+
+/* A pair the mock cannot serve: a quiet dash that says why when chosen. */
+.pfm-matrix__off {
+  padding: 0 var(--space-1);
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  color: var(--fg-subtle);
+  font: inherit;
+  cursor: help;
+}
+
+.pfm-matrix__off:hover,
+.pfm-matrix__off.is-active {
+  color: var(--fg);
+  background: var(--bg-inset);
+}
+
+.pfm-matrix__off:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.pfm-matrix__why {
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-weight: 600;
+}

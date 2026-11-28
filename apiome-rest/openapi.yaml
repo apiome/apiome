@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.715.0
+  version: 1.716.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -33074,6 +33074,238 @@ paths:
               - draft:latest
         description: Request body for check a pact against provider versions before
           publishing.
+  /v1/tenants/{tenant_slug}/pact-broker/pacts/generate/traffic:
+    get:
+      tags:
+      - pact-broker
+      summary: Count the past traffic a pact can be generated from
+      description: 'How many live captured calls one mock version holds for one consumer
+        (any of its versions), in a window and from a caller: `calls`, `sessions`, `first_call_at`,
+        `last_call_at`. `callers` lists every caller of the window whatever `caller`
+        says — an API key (`id`, `name`; `name` is null for a deleted key) or `none`
+        for calls made without one — most calls first, at most 50. `max_calls` is how
+        many one generation reads (the newest); `retention_days` how long captures are
+        kept. Captured calls carry no environment label, so the history cannot be narrowed
+        by one.
+
+
+        Requires `pacts:view` and `versions:view`. Not a Pact Broker endpoint.'
+      operationId: get_generate_traffic_v1_tenants__tenant_slug__pact_broker_pacts_generate_traffic_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The mocked project's slug.
+          title: Project
+        description: The mocked project's slug.
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The mocked version's label.
+          title: Version
+        description: The mocked version's label.
+      - name: consumer
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The consumer the calls were tagged for.
+          title: Consumer
+        description: The consumer the calls were tagged for.
+      - name: since
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Countthepasttrafficapactcanbegeneratedfrsince schema.
+          - type: 'null'
+            description: Countthepasttrafficapactcanbegeneratedfrsince schema.
+          description: Only calls captured at or after this instant.
+          title: Since
+        description: Only calls captured at or after this instant.
+      - name: until
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Countthepasttrafficapactcanbegeneratedfruntil schema.
+          - type: 'null'
+            description: Countthepasttrafficapactcanbegeneratedfruntil schema.
+          description: Only calls captured before this instant.
+          title: Until
+        description: Only calls captured before this instant.
+      - name: caller
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Countthepasttrafficapactcanbegeneratedfrcaller schema.
+          - type: 'null'
+            description: Countthepasttrafficapactcanbegeneratedfrcaller schema.
+          description: An API key id, or `none` for calls made without one.
+          title: Caller
+        description: An API key id, or `none` for calls made without one.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Countthepasttrafficapactcanbegeneratedfrauthorization schema.
+          - type: 'null'
+            description: Countthepasttrafficapactcanbegeneratedfrauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Countthepasttrafficapactcanbegeneratedfr Xapikey schema.
+          - type: 'null'
+            description: Countthepasttrafficapactcanbegeneratedfr Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for count the past traffic a pact can be
+            generated from.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Generate Traffic V1 Tenants  Tenant Slug  Pact Broker
+                  Pacts Generate Traffic Get
+                description: Response Get Generate Traffic V1 Tenants  Tenant Slug  Pact
+                  Broker Pacts Generate Traffic Get schema.
+        '404':
+          description: '`capture-version-not-found`: the mock version is not the workspace''s.'
+        '422':
+          description: '`pact-generate-invalid-query`: a bad consumer, window or caller.'
+  /v1/tenants/{tenant_slug}/pact-broker/pacts/generate/scenarios:
+    get:
+      tags:
+      - pact-broker
+      summary: List the operation × scenario pairs a pact can be built from
+      description: 'Every operation of the mocked spec × every scenario the version
+        resolves (the four built-ins, then the stored ones): for each pair, whether
+        the mock serves it as one fixed answer (`servable`, `status`, a `note` such
+        as the first of a sequence) or why not (`reason`): the scenario does not change
+        the operation, answers by rules over the request, renders a template, is marked
+        off-spec, or answers a status the spec does not declare. `default_scenario`
+        (`happy-path`) answers with the spec''s success response. At most 300 operations
+        are listed (`truncated`, `operations_total`). `spec_reason` says why there are
+        no operations when the spec cannot be read.
+
+
+        Send the ticked pairs as `scenarios.pairs` to `POST …/pacts/generate`. Requires
+        `pacts:view` and `versions:view`. Not a Pact Broker endpoint.'
+      operationId: get_generate_scenarios_v1_tenants__tenant_slug__pact_broker_pacts_generate_scenarios_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The mocked project's slug.
+          title: Project
+        description: The mocked project's slug.
+      - name: version
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The mocked version's label.
+          title: Version
+        description: The mocked version's label.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listtheoperationscenariopairsapactcanbebauthorization schema.
+          - type: 'null'
+            description: Listtheoperationscenariopairsapactcanbebauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listtheoperationscenariopairsapactcanbeb Xapikey schema.
+          - type: 'null'
+            description: Listtheoperationscenariopairsapactcanbeb Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list the operation × scenario pairs a
+            pact can be built from.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Get Generate Scenarios V1 Tenants  Tenant Slug  Pact
+                  Broker Pacts Generate Scenarios Get
+                description: Response Get Generate Scenarios V1 Tenants  Tenant Slug  Pact
+                  Broker Pacts Generate Scenarios Get schema.
+        '404':
+          description: '`capture-version-not-found`: the mock version is not the workspace''s.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listtheoperationscenariopairsapactcanbebresponse422.
   /v1/tenants/{tenant_slug}/pact-broker/pacts/generate:
     post:
       tags:
@@ -33082,6 +33314,15 @@ paths:
       description: 'Turn a capture session — the calls a consumer made to the hosted
         mock with `X-Mock-Capture` — into a Pact v4 document, and store nothing.
 
+
+        - **Sources.** Exactly one of `session`; `traffic` — the capture history of
+        a mock version for one consumer (any of its versions), narrowed by `since`,
+        `until` and `caller` (an API key id, or `none`), newest 5,000 calls at most
+        (`report.source.truncated` says when the range holds more); or `scenarios` —
+        operations × mock scenarios with no traffic, each servable pair one interaction
+        whose provider state is the scenario. A pair the mock cannot serve as one fixed
+        answer is in `report.excluded` with the reason. `report.source.kind` says which;
+        the report is otherwise the same.
 
         - **Grouping.** Calls are grouped by operation (method and spec path), status
         and provider state; each group is one interaction. Calls injected by chaos mode,
@@ -33180,11 +33421,14 @@ paths:
                   Slug  Pact Broker Pacts Generate Post schema.
         '404':
           description: '`capture-session-not-found`: unknown, expired or another workspace''s
-            session.'
+            session; `capture-version-not-found`: the `traffic` or `scenarios` mock
+            version is not the workspace''s.'
         '422':
           description: '`pact-generate-provider-unknown` (no single pacticipant is bound
             to the mocked project; name `provider`), `pact-generate-field-usage-unavailable`
-            (`fields: read`), or an invalid body.'
+            (`fields: read`), `pact-generate-scenarios-spec-unavailable` (the spec cannot
+            be read to answer scenarios), or an invalid body (none or several sources,
+            a window that ends before it starts).'
         '429':
           description: '`pact-generate-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -231192,12 +231436,28 @@ components:
     PactGenerateBody:
       properties:
         session:
-          type: string
-          maxLength: 64
-          minLength: 1
+          anyOf:
+          - type: string
+            maxLength: 64
+            minLength: 1
+            description: Request body for pact generate.
+          - type: 'null'
+            description: Request body for pact generate.
           title: Session
           description: The capture session id (PFX-9.1).
-          example: example
+        traffic:
+          anyOf:
+          - $ref: '#/components/schemas/PactGenerateTraffic'
+          - type: 'null'
+            description: Request body for pact generate.
+          description: 'Past traffic instead of a session: the capture history of a mock
+            version.'
+        scenarios:
+          anyOf:
+          - $ref: '#/components/schemas/PactGenerateScenarios'
+          - type: 'null'
+            description: Request body for pact generate.
+          description: Operations × mock scenarios instead of captured calls.
         provider:
           anyOf:
           - type: string
@@ -231260,10 +231520,9 @@ components:
           example: example
       additionalProperties: false
       type: object
-      required:
-      - session
       title: PactGenerateBody
-      description: '``POST …/pact-broker/pacts/generate``.'
+      description: '``POST …/pact-broker/pacts/generate``: exactly one of ``session``,
+        ``traffic`` and ``scenarios``.'
     PactGenerateOverride:
       properties:
         interaction:
@@ -231334,6 +231593,149 @@ components:
       - match
       title: PactGenerateOverride
       description: One per-field override of the generated response matching.
+    PactGenerateScenarioPair:
+      properties:
+        operation:
+          type: string
+          maxLength: 500
+          minLength: 3
+          title: Operation
+          description: '`<METHOD> <spec path>`, e.g. `GET /invoices/{id}`.'
+          example: GET
+        scenario:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Scenario
+          description: The scenario's name, e.g. `not-found`; it becomes the provider
+            state.
+          example: example
+      additionalProperties: false
+      type: object
+      required:
+      - operation
+      - scenario
+      title: PactGenerateScenarioPair
+      description: One ticked operation × scenario pair.
+    PactGenerateScenarios:
+      properties:
+        project:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Project
+          description: The mocked project's slug.
+          example: example
+        version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Version
+          description: The mocked version's label.
+          example: 1.0.0
+        consumer:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Consumer
+          description: The pact's consumer (for `traffic`, also whose tagged calls are
+            read).
+          example: example
+        consumer_version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Consumer Version
+          description: The version the pact is generated for.
+          example: 1.0.0
+        pairs:
+          items:
+            $ref: '#/components/schemas/PactGenerateScenarioPair'
+          type: array
+          maxItems: 500
+          minItems: 1
+          title: Pairs
+          description: Pairs.
+      additionalProperties: false
+      type: object
+      required:
+      - project
+      - version
+      - consumer
+      - consumer_version
+      - pairs
+      title: PactGenerateScenarios
+      description: Operations × mock scenarios, with no traffic at all (PFX-9.5).
+    PactGenerateTraffic:
+      properties:
+        project:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Project
+          description: The mocked project's slug.
+          example: example
+        version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Version
+          description: The mocked version's label.
+          example: 1.0.0
+        consumer:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Consumer
+          description: The pact's consumer (for `traffic`, also whose tagged calls are
+            read).
+          example: example
+        consumer_version:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Consumer Version
+          description: The version the pact is generated for.
+          example: 1.0.0
+        since:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Generate Traffic schema.
+          - type: 'null'
+            description: Pact Generate Traffic schema.
+          title: Since
+          description: 'Only calls captured at or after this instant. Default: everything
+            kept.'
+        until:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Pact Generate Traffic schema.
+          - type: 'null'
+            description: Pact Generate Traffic schema.
+          title: Until
+          description: Only calls captured before this instant.
+        caller:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Pact Generate Traffic schema.
+          - type: 'null'
+            description: Pact Generate Traffic schema.
+          title: Caller
+          description: 'Only calls made with this API key (its id), or `none` for calls
+            made without one. Default: any.'
+      additionalProperties: false
+      type: object
+      required:
+      - project
+      - version
+      - consumer
+      - consumer_version
+      title: PactGenerateTraffic
+      description: 'Past traffic: the capture history of one mock version for one consumer
+        (PFX-9.5).'
   securitySchemes:
     Bearer:
       type: http

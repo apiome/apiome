@@ -1,7 +1,8 @@
 /**
- * Generate a pact from a capture session — PFX-9.3 (#7321).
+ * Generate a pact from a capture session — PFX-9.3 (#7321) — or from past traffic or mock
+ * scenarios — PFX-9.5 (#7323).
  *
- * `POST { session, provider?, matching?, fields?, overrides?, leave_out? }` proxies
+ * `POST { session | traffic | scenarios, provider?, matching?, fields?, overrides?, leave_out? }` proxies
  * `POST /v1/tenants/{slug}/pact-broker/pacts/generate` (PFX-9.2) as the signed-in user. It writes
  * nothing: the answer is the Pact v4 document and the report of how it was derived. An unknown or
  * mistyped field is a 400 naming it, without calling REST.

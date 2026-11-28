@@ -3038,6 +3038,17 @@
       ]
     },
     {
+      "id": "pact-from-mock-scenarios",
+      "route": "/ade/dashboard/pacts/from-mock",
+      "waitFor": "[data-testid=\"pfm-matrix\"]",
+      "data": "fixture:hive-a11y/pact-from-mock-scenarios.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactFromMock/SourcePanels.tsx",
+        "apiome-ui/src/app/components/ade/pactFromMock/FromMockClient.tsx",
+        "apiome-ui/lib/pact-from-mock-sources.ts"
+      ]
+    },
+    {
       "id": "pact-from-mock-review",
       "route": "/ade/dashboard/pacts/from-mock",
       "waitFor": "[data-testid=\"pfm-review\"]",

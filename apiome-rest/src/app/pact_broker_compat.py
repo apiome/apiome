@@ -928,7 +928,33 @@ ENDPOINTS: Tuple[BrokerEndpoint, ...] = (
         note=(
             "Not a Pact Broker endpoint. Turns the calls a consumer made to the hosted mock with "
             "`X-Mock-Capture` into a Pact v4 document and a report (left-out calls, overrides, the check "
-            "against the mocked spec, the change since the previous pact); stores nothing (PFX-9.2, #7320)."
+            "against the mocked spec, the change since the previous pact); stores nothing (PFX-9.2, #7320). Also takes "
+            "`traffic` (the capture history: window, caller) or `scenarios` (operations × mock scenarios) "
+            "instead of a session (PFX-9.5, #7323)."
+        ),
+    ),
+    _e(
+        _G_APIOME,
+        "/pacts/generate/traffic",
+        "Count the past traffic a pact can be generated from",
+        "GET",
+        "GET",
+        used_by="The Pact from a mock page",
+        note=(
+            "Not a Pact Broker endpoint. How many captured calls one mock version holds for a consumer in a window "
+            "and from a caller, and the callers in the window; stores nothing (PFX-9.5, #7323)."
+        ),
+    ),
+    _e(
+        _G_APIOME,
+        "/pacts/generate/scenarios",
+        "List the operation × scenario pairs a pact can be built from",
+        "GET",
+        "GET",
+        used_by="The Pact from a mock page",
+        note=(
+            "Not a Pact Broker endpoint. Operations × the version's mock scenarios: what the mock answers to "
+            "each pair, or why it cannot serve it; stores nothing (PFX-9.5, #7323)."
         ),
     ),
     _e(

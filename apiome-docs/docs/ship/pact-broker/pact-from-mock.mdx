@@ -1,6 +1,6 @@
 ---
 title: Pact from a mock
-description: Record a consumer's calls to the hosted mock and publish them as its pact.
+description: Turn calls to the hosted mock, or its scenarios, into a consumer's pact.
 sidebar_position: 2.2
 tags: [contracts, pact, mocks, rest]
 ---
@@ -22,6 +22,9 @@ There are three ways to do it:
 - [From a pipeline](#record-from-a-pipeline) — `apiome pact record` or the GitHub Action's
   `record` command wraps the consumer's tests and publishes the pact when they pass.
 - [With the REST request](#generate-the-pact-with-the-rest-request) — from your own script.
+
+No new run is needed when the consumer already called the mock, and no traffic at all is needed to
+start: see [Other sources](#other-sources-past-traffic-and-scenarios).
 
 ## Record, review and publish from the page
 
@@ -52,6 +55,8 @@ Under **Where the interactions come from**:
 3. Type the **Consumer version** the pact is for, for example `3.4.0`. A git SHA is ideal.
 4. Leave **Provider** empty when one pacticipant is linked to the mocked project. If none is, or
    more than one, the page asks for the name here.
+5. Keep **Record a session** chosen. The other two cards, **Use past traffic** and **Build from
+   scenarios**, are described under [Other sources](#other-sources-past-traffic-and-scenarios).
 
 ### 2. Record a session
 
@@ -165,6 +170,70 @@ pact is [pending](./pending-and-wip.mdx) until the provider has passed it once.
 | *This session's calls are gone (kept 7 days).* | Captures expire. Record again. An admin can change how long they are kept. |
 | *…is a draft, so its mock is private…* | Send a workspace API key with every call, as well as the capture header. |
 
+## Other sources: past traffic and scenarios
+
+A recording needs a run. Two more sources need none. Pick one under **Where the interactions come
+from**, after the mock and the consumer. Both give the same **Captured calls** table, the same
+strictness choices and the same review as a recording, and the hosted mock does not have to be on.
+
+### Use past traffic
+
+Calls the consumer already made with `X-Mock-Capture` stay in the capture history until they expire.
+To build the pact from them:
+
+1. **Click “Use past traffic”**.
+2. Choose **From**: *Last hour*, *Last 24 hours* (the default), *Last 7 days* or *Everything kept*.
+3. Choose the **Caller**: *Anyone*, one API key, or *No API key* (calls made through a capture URL or
+   to a public mock). Each choice shows how many calls it made.
+4. Read the line under the filters, for example *1,840 calls in range · 3 consumer versions · kept
+   for 7 days*. The calls of every version of the consumer count. The pact is generated for the
+   **Consumer version** you typed.
+
+**Environment label** is shown but cannot be changed yet: captured calls carry no environment label,
+so the history cannot be narrowed by one.
+
+One generation reads the newest 5,000 calls of the range. When the range holds more, the line says
+*the newest 5,000 are used*. Narrow the window or choose a caller to use the rest.
+
+### Build from scenarios
+
+To write a contract before any consumer code exists, tick what the consumer will rely on. Each
+**scenario** of the mock (the four built-in ones and those saved on the version, see [Mock
+scenarios](../published.mdx#scenarios)) is a column. Each operation of the spec is a row.
+
+<Screenshot id="pact-from-mock-scenarios" alt="Generate a pact from a mock with Build from scenarios chosen: the Operations × scenarios table for Billing API 2.7.0 with columns happy-path, server-error, not-found, slow, validation-error and rate-limited, the happy-path answers ticked, dashes for the pairs the mock cannot serve, and below it the Interactions table with each interaction in its scenario's provider state." />
+
+1. **Click “Build from scenarios”**. Every operation's *happy-path* answer is ticked to start with.
+2. Tick each other pair you want, for example **GET /invoices/{id}** in **not-found**. Each tick
+   becomes one interaction, and its **provider state** is the scenario's name. That is the same
+   name the provider registers, and the one a consumer sends as `X-Mock-Scenario`.
+3. A dash (**—**) marks a pair the mock cannot serve as one fixed answer. **Click the dash** to
+   read why under the table. To change what a scenario answers, **click “Edit scenarios”**.
+
+The answers come from the version's stored scenarios and the spec:
+
+- **happy-path** answers with the operation's lowest success status. Its body is the spec's example,
+  or one built from the schema that follows its formats, patterns, lengths and ranges.
+- A scenario's canned answer is used as it is. In a sequence, the first answer is used, and the
+  interaction's notes say so. A scenario that only pins a status answers it with a body from the
+  spec.
+- The built-in `server-error` and `not-found` apply to every operation, but only where the spec
+  declares a `500` or a `404`.
+
+| The dash says | Why |
+| --- | --- |
+| *…does not change GET /x: the mock answers it as happy-path does.* | The scenario has nothing for this operation. Tick **happy-path** instead. |
+| *…only adds latency or injected failures…* | Like `slow`: the answer is the same as happy-path's. |
+| *…answers GET /x by rules over the request…* | The answer depends on the request. Record a session instead. |
+| *…is a template rendered from each request…* | The body is built per request. Record a session instead. |
+| *…is marked off-spec…* | The answer is deliberately outside the spec, so no provider can be held to it. |
+| *The spec declares no 404 response for GET /x…* | The provider does not promise that status. |
+| *…does not fit the spec's 404 schema…* | The canned body breaks the spec, so no provider could satisfy it. |
+| *The spec gives no example… and one built from its schema does not fit it…* | Add an example to the spec, or record a session. This also covers a request body that cannot be built. |
+
+**The same, from anywhere** shows the REST request for both sources. No `apiome pact` command
+generates from past traffic or scenarios yet.
+
 ## Record from a pipeline
 
 Recording by hand does not belong in a pipeline. `apiome pact record` wraps the consumer's test
@@ -240,7 +309,9 @@ and **Edit**, and `--publish` needs the usual publish permission.
 
 First [capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
 **capture session**. Then ask Apiome to generate the pact from it. In a pipeline,
-[`apiome pact record`](#record-from-a-pipeline) does both for you.
+[`apiome pact record`](#record-from-a-pipeline) does both for you. To use
+[past traffic or scenarios](#past-traffic-and-scenarios-over-rest) instead, send `traffic` or
+`scenarios` in place of `session`.
 
 1. Run your consumer, or its tests, against the hosted mock with
    `X-Mock-Capture: <consumer>@<version>` on every request.
@@ -262,13 +333,46 @@ so publishing it again changes nothing.
 
 | Field | What it does |
 | --- | --- |
-| `session` | The capture session id. Required. |
+| `session` | The capture session id. Give exactly one of `session`, `traffic` and `scenarios`. |
+| `traffic` | Past traffic instead of a session. See [below](#past-traffic-and-scenarios-over-rest). |
+| `scenarios` | Operations × mock scenarios instead of captured calls. See [below](#past-traffic-and-scenarios-over-rest). |
 | `provider` | The provider's name. Defaults to the pacticipant bound to the mocked project. If none is bound, or more than one, the request is refused with `pact-generate-provider-unknown`. |
 | `matching` | `exact`, `type` (default) or `spec`. See [How values are matched](#how-values-are-matched). |
 | `fields` | `all` (default). `read` needs field-usage reports from the client SDK or the browser recorder, which are not available yet, so it is refused with `pact-generate-field-usage-unavailable`. |
 | `overrides` | Up to 200 per-field changes. See [Override a field](#override-a-field). |
 | `leave_out` | Interactions to keep out of the pact, each by its description, such as `GET /invoices/{id} returns 404 given not-found`. Each is listed in `report.left_out_interactions`. A name the session has no interaction for is listed there too, never ignored silently. |
 | `previous` | What to compare with: `latest` (default) is the consumer's newest pact for the provider, `none` skips the comparison, or give a consumer version number. |
+
+### Past traffic and scenarios over REST
+
+Both sources name the mock and the consumer the same way: `project` (slug), `version` (label),
+`consumer` and `consumer_version`.
+
+```bash
+# Past traffic: the consumer's calls of the last day, made with one API key
+curl -X POST https://api.apiome.dev/v1/tenants/acme/pact-broker/pacts/generate \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"traffic": {"project": "billing-api", "version": "2.7.0", "consumer": "Orders UI",
+       "consumer_version": "3.4.0", "since": "2026-11-27T09:00:00Z", "caller": "<API key id>"}}'
+
+# Scenarios: no traffic at all
+curl -X POST https://api.apiome.dev/v1/tenants/acme/pact-broker/pacts/generate \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"scenarios": {"project": "billing-api", "version": "2.7.0", "consumer": "Orders UI",
+       "consumer_version": "3.4.0", "pairs": [
+         {"operation": "GET /invoices/{id}", "scenario": "happy-path"},
+         {"operation": "GET /invoices/{id}", "scenario": "not-found"}]}}'
+```
+
+- `traffic` takes `since` and `until` (each with a time zone) and `caller`: an API key id, or
+  `none` for calls made without one. `GET …/pacts/generate/traffic` with the same query says how
+  many calls the filter holds and lists the window's callers.
+- `scenarios` takes 1 to 500 `pairs`. `GET …/pacts/generate/scenarios?project=…&version=…` lists every
+  pair with `servable`, or the `reason` it is not. A pair the mock cannot serve is listed in
+  `report.excluded` with its `scenario` and the reason, never dropped silently.
+- `report.source.kind` says which source the pact came from (`session`, `traffic` or `scenarios`),
+  and `report.session` is `null` for the other two. For past traffic, `report.source.truncated` is
+  `true` when the range held more than the 5,000 calls one generation reads.
 
 ## How calls become interactions
 
@@ -358,9 +462,10 @@ An override is applied only where the field exists and every captured value sati
 
 | Report field | What it holds |
 | --- | --- |
-| `summary` | How many calls the session held, were included and excluded, how many interactions there are, and how many overrides applied |
+| `source` | Where the interactions came from: `kind` is `session`, `traffic` or `scenarios`; for past traffic, the window, `calls_in_range`, `calls_read` and `truncated` |
+| `summary` | How many calls the session held (or pairs were asked for), were included and excluded, how many interactions there are, and how many overrides applied |
 | `interactions` | One row per interaction: its calls, `notes`, `left_out` and `redacted` fields |
-| `excluded` | Every call left out, with the reason |
+| `excluded` | Every call left out, or scenario pair that cannot be served (with its `scenario`), with the reason |
 | `left_out_interactions` | Every interaction `leave_out` named, with its calls |
 | `spec_usage` | How much of the mocked spec the pact uses: `operations_used` of `operations_total`, and `response_fields_used` of `response_fields_total` (the fields the used operations declare). `null` when the spec could not be read |
 | `spec_check` | The pact compared with the mocked spec revision: `verdict` and any `failures` |
