@@ -27,7 +27,6 @@ import {
   SegmentedItem,
 } from '@/app/components/ui';
 import {
-  FIELD_USAGE_UNAVAILABLE,
   MATCHING_HINTS,
   MATCHING_LABELS,
   MATCHING_MODES,
@@ -46,6 +45,7 @@ import {
   statusTone,
   usageSummary,
   type CaptureSession,
+  type FieldMode,
   type FieldOverride,
   type GenerateReport,
   type Matching,
@@ -381,6 +381,11 @@ export function CapturedCalls({
 export interface StrictnessCardProps {
   matching: Matching;
   onMatching: (matching: Matching) => void;
+  /** Which response fields the pact expects (PFX-9.8). */
+  fields: FieldMode;
+  onFields: (fields: FieldMode) => void;
+  /** Why *Only what was read* cannot be chosen, or `null` when it can ({@link fieldUsageProblem}). */
+  fieldUsageProblem: string | null;
   overrides: FieldOverride[];
   onOverrides: (overrides: FieldOverride[]) => void;
   /** The report, for the operations to choose from, the sensitive values and what each override did. */
@@ -396,11 +401,16 @@ export interface StrictnessCardProps {
 export function StrictnessCard({
   matching,
   onMatching,
+  fields,
+  onFields,
+  fieldUsageProblem,
   overrides,
   onOverrides,
   report,
 }: StrictnessCardProps) {
-  const preset = presetOf(matching, 'all');
+  const preset = presetOf(matching, fields);
+  const readOnly = report?.interactions.filter((row) => row.fields === 'read').length ?? 0;
+  const keptAll = fields === 'read' ? (report?.interactions.length ?? 0) - readOnly : 0;
   const operations = [...new Set((report?.interactions ?? []).map((row) => row.operation))];
   const redactions = report ? redactionRows(report) : [];
   const [adding, setAdding] = React.useState(false);
@@ -455,15 +465,23 @@ export function StrictnessCard({
           size="sm"
           aria-label="Preset"
           value={preset ?? ''}
-          onValueChange={(value) => onMatching(PRESETS[value as StrictnessPreset].matching)}
+          onValueChange={(value) => {
+            const chosen = PRESETS[value as StrictnessPreset];
+            onMatching(chosen.matching);
+            onFields(chosen.fields);
+          }}
           data-testid="pfm-preset"
         >
           {STRICTNESS_PRESETS.map((id) => (
             <SegmentedItem
               key={id}
               value={id}
-              disabled={PRESETS[id].fields === 'read'}
-              title={PRESETS[id].fields === 'read' ? FIELD_USAGE_UNAVAILABLE : PRESETS[id].hint}
+              disabled={PRESETS[id].fields === 'read' && fieldUsageProblem !== null}
+              title={
+                PRESETS[id].fields === 'read' && fieldUsageProblem
+                  ? fieldUsageProblem
+                  : PRESETS[id].hint
+              }
             >
               {PRESETS[id].label}
             </SegmentedItem>
@@ -500,17 +518,34 @@ export function StrictnessCard({
             size="sm"
             aria-labelledby="pfm-fields-label"
             aria-describedby="pfm-fields-hint"
-            value="all"
+            value={fieldUsageProblem ? 'all' : fields}
+            onValueChange={(value) => onFields(value as FieldMode)}
             data-testid="pfm-fields"
           >
-            <SegmentedItem value="read" disabled>
+            <SegmentedItem value="read" disabled={fieldUsageProblem !== null}>
               Only what was read
             </SegmentedItem>
             <SegmentedItem value="all">All returned</SegmentedItem>
           </Segmented>
           <p className="ppub-hint" id="pfm-fields-hint" data-testid="pfm-fields-hint">
-            <b>Only what was read</b> is not available:{' '}
-            {FIELD_USAGE_UNAVAILABLE.charAt(0).toLowerCase() + FIELD_USAGE_UNAVAILABLE.slice(1)}
+            {fieldUsageProblem ? (
+              <>
+                <b>Only what was read</b> is not available:{' '}
+                {fieldUsageProblem.charAt(0).toLowerCase() + fieldUsageProblem.slice(1)}
+              </>
+            ) : fields === 'read' ? (
+              keptAll ? (
+                `Only the fields the consumer read, from its field-usage reports. ${keptAll} ${
+                  keptAll === 1 ? 'interaction has' : 'interactions have'
+                } no report and keep every field.`
+              ) : (
+                'Only the fields the consumer read, from its field-usage reports.'
+              )
+            ) : (
+              `Field-usage reports are in: ${report?.fieldUsage.operations ?? 0} ${
+                (report?.fieldUsage.operations ?? 0) === 1 ? 'operation' : 'operations'
+              } say which fields were read.`
+            )}
           </p>
         </div>
       </div>

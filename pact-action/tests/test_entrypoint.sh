@@ -338,7 +338,7 @@ ORIGINAL_PATH="${PATH}"
 reset_record() {
   reset_env
   export INPUT_COMMAND=record INPUT_MOCK=billing-api/2.7.0 INPUT_PACTICIPANT="Orders UI" INPUT_RUN="npm test"
-  export INPUT_MATCHING=type INPUT_PUBLISH=true INPUT_TAGS="" INPUT_PROVIDER=""
+  export INPUT_MATCHING=type INPUT_FIELDS=all INPUT_PUBLISH=true INPUT_TAGS="" INPUT_PROVIDER=""
   unset FAKE_TEST_CODE
   export PATH="${BIN}:${ORIGINAL_PATH}"
   install_record_stub
@@ -406,6 +406,14 @@ expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consum
   -- bash -c "npm ci && npm test -- --runInBand"
 grep -q "npm test -- --runInBand against" <<<"${OUT}" || fail "the shell command line runs whole: ${OUT}"
 
+# Only what was read (PFX-9.8): fields=read passes --fields read.
+reset_record
+export INPUT_FIELDS=read INPUT_PUBLISH=false INPUT_BRANCH="" BUILD_URL=""
+run
+[[ "${CODE}" -eq 0 ]] || fail "record fields: expected 0, got ${CODE}: ${OUT}"
+expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consumer-app-version 0123456789abcdef \
+  --matching type --fields read --output markdown -- bash -c "npm test"
+
 # comment-id keys a record comment too.
 reset_record
 export INPUT_COMMENT_ID=web
@@ -419,6 +427,7 @@ reset_record; export INPUT_MOCK=a/b/c; run; expect_refused "input 'mock' must be
 reset_record; export INPUT_PACTICIPANT=""; run; expect_refused "input 'pacticipant' is required for record"
 reset_record; export INPUT_RUN=""; run; expect_refused "input 'run' is required for record"
 reset_record; export INPUT_MATCHING=loose; run; expect_refused "input 'matching' must be exact, type or spec (got: loose)"
+reset_record; export INPUT_FIELDS=some; run; expect_refused "input 'fields' must be all or read (got: some)"
 reset_record; export INPUT_PUBLISH=yes; run; expect_refused "input 'publish' must be true or false (got: yes)"
 reset_record; export INPUT_VERSION=""; run; expect_refused "input 'version' is empty"
 export PATH="${ORIGINAL_PATH}"

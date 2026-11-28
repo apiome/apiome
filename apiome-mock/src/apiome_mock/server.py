@@ -7,7 +7,8 @@ from contextlib import asynccontextmanager
 from typing import AsyncIterator, cast
 
 import structlog
-from app.pact_capture import CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
+from app.pact_capture import CAPTURE_HEADER, CAPTURE_URL_SEGMENT, REFUSAL_REASONS, CaptureHeaderProblem
+from app.pact_field_usage import FIELD_USAGE_SEGMENT, RECORDER_FILE, REPORT_FILE
 from app.pact_stub import STUB_HEADER, STUB_URL_SEGMENT
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.responses import JSONResponse, Response
@@ -22,6 +23,7 @@ from apiome_mock.canonical_spec_cache import CanonicalSpecCache
 from apiome_mock.capture import build_capture_proxy
 from apiome_mock.channel_routes import CHANNELS_SEGMENT, handle_channel_publish, handle_list_channels
 from apiome_mock.consumer_capture import (
+    CaptureLink,
     close_capture_recorder,
     configure_capture_link_cache,
     configure_capture_recorder,
@@ -30,6 +32,7 @@ from apiome_mock.consumer_capture import (
 )
 from apiome_mock.database_pool import create_async_pool, ping_pool
 from apiome_mock.event_transport import handle_event_sse, handle_event_websocket
+from apiome_mock.field_usage_routes import handle_field_usage_report, preflight, recorder_script
 from apiome_mock.graphql_transport import handle_graphql_request
 from apiome_mock.grpc_transport import GrpcMockRuntime
 from apiome_mock.guard import (
@@ -37,11 +40,13 @@ from apiome_mock.guard import (
     record_mock_request,
     resolve_limits_for_tenant,
 )
-from apiome_mock.handler import handle_mock_request
+from apiome_mock.handler import handle_mock_request, resolve_compiled_spec
 from apiome_mock.logging_config import configure_logging
 from apiome_mock.pact_stub_runtime import PactStubCache, run_stub_notify_listener, serve_pact_stub
 from apiome_mock.postgres_session_store import PostgresSessionStore, run_session_expiry_sweeper
 from apiome_mock.preview_routes import create_preview_router
+from apiome_mock.protocol_capture import consumer_for
+from apiome_mock.routing import match_request
 from apiome_mock.sandbox_routes import create_sandbox_router
 from apiome_mock.session_store_factory import create_session_store
 from apiome_mock.settings import get_settings
@@ -90,6 +95,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
         max_pending=settings.consumer_capture_max_pending,
     )
     configure_capture_link_cache(settings.consumer_capture_link_cache_ttl_seconds)
+    grpc_runtime.capture_recorder = capture_recorder
 
     _log.info("database_pool_opening")
     await pool.open()
@@ -246,6 +252,15 @@ async def lifespan(app: FastAPI) -> AsyncIterator[dict[str, object]]:
     await pool.close()
 
 
+async def _capture_link(pool: AsyncConnectionPool, token: str | None) -> CaptureLink | CaptureHeaderProblem | None:
+    """The link a capture URL token names, the problem with it, or ``None`` without a token (#7319)."""
+    if token is None:
+        return None
+    return await resolve_capture_link(pool, token) or CaptureHeaderProblem(
+        "unknown-link", REFUSAL_REASONS["unknown-link"]
+    )
+
+
 def create_app() -> FastAPI:
     app = FastAPI(title="Apiome Mock", lifespan=lifespan)
 
@@ -325,12 +340,14 @@ def create_app() -> FastAPI:
         return response
 
     @app.websocket("/{tenant}/{project}/{version}/events/ws/{channel_key:path}")
+    @app.websocket(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/events/ws/{{channel_key:path}}")
     async def event_websocket(
         websocket: WebSocket,
         tenant: str,
         project: str,
         version: str,
         channel_key: str,
+        token: str | None = None,
     ) -> None:
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
@@ -351,15 +368,19 @@ def create_app() -> FastAPI:
             cache=cache,
             api_key=validated_key,
             settings=settings,
+            capture=consumer_for(websocket.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
+            capture_recorder=getattr(app.state, "capture_recorder", None),
         )
 
     @app.get("/{tenant}/{project}/{version}/events/sse/{channel_key:path}")
+    @app.get(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/events/sse/{{channel_key:path}}")
     async def event_sse(
         request: Request,
         tenant: str,
         project: str,
         version: str,
         channel_key: str,
+        token: str | None = None,
     ) -> Response:
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
@@ -380,6 +401,8 @@ def create_app() -> FastAPI:
             cache=cache,
             api_key=validated_key,
             settings=settings,
+            capture=consumer_for(request.headers.get(CAPTURE_HEADER), await _capture_link(pool, token)),
+            capture_recorder=getattr(app.state, "capture_recorder", None),
         )
 
     _unvalidated = object()
@@ -430,11 +453,7 @@ def create_app() -> FastAPI:
                 return blocked
 
         limits = await resolve_limits_for_tenant(pool, tenant, settings=settings)
-        capture_link = None
-        if capture_token is not None:
-            capture_link = await resolve_capture_link(pool, capture_token) or CaptureHeaderProblem(
-                "unknown-link", REFUSAL_REASONS["unknown-link"]
-            )
+        capture_link = await _capture_link(pool, capture_token)
         response = await handle_mock_request(
             request,
             tenant=tenant,
@@ -498,6 +517,58 @@ def create_app() -> FastAPI:
             cache=app.state.canonical_spec_cache,
             publisher=app.state.broker_publisher,
             api_key=validated_key,
+            capture=consumer_for(request.headers.get(CAPTURE_HEADER)),
+            capture_recorder=getattr(app.state, "capture_recorder", None),
+        )
+
+    # Field usage and the browser recorder (#7326, PFX-9.8). Declared before the REST catch-all and
+    # the capture URL routes; `__capture__` is a reserved segment.
+    @app.get(f"/{{tenant}}/{{project}}/{{version}}/{FIELD_USAGE_SEGMENT}/{RECORDER_FILE}")
+    async def field_usage_recorder(tenant: str, project: str, version: str) -> Response:
+        return recorder_script()
+
+    @app.options(f"/{{tenant}}/{{project}}/{{version}}/{FIELD_USAGE_SEGMENT}/{{name}}")
+    @app.options(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/{FIELD_USAGE_SEGMENT}/{{name}}")
+    async def field_usage_preflight(tenant: str, project: str, version: str, name: str, token: str = "") -> Response:
+        return preflight()
+
+    @app.post(f"/{{tenant}}/{{project}}/{{version}}/{FIELD_USAGE_SEGMENT}/{REPORT_FILE}")
+    @app.post(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/{FIELD_USAGE_SEGMENT}/{REPORT_FILE}")
+    async def field_usage_report(
+        request: Request, tenant: str, project: str, version: str, token: str | None = None
+    ) -> Response:
+        pool: AsyncConnectionPool = app.state.db_pool
+        settings = get_settings()
+        raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
+        validated_key = await validate_api_key_for_tenant(pool, api_key=raw_api_key, tenant_slug=tenant)
+        blocked = await enforce_mock_limits(
+            request, tenant=tenant, project=project, version=version, pool=pool, settings=settings
+        )
+        if blocked is not None:
+            return blocked
+
+        async def resolve_templates(method: str, path: str) -> str | None:
+            try:
+                compiled = await resolve_compiled_spec(
+                    pool, app.state.spec_cache, tenant=tenant, project=project, version=version, api_key=validated_key
+                )
+            except Exception:  # noqa: BLE001 - a version without a REST spec names operations itself
+                return None
+            if compiled is None:
+                return None
+            operation, _, _ = match_request(compiled.operations, method, path)
+            return operation.path_template if operation is not None else None
+
+        return await handle_field_usage_report(
+            request,
+            tenant=tenant,
+            project=project,
+            version=version,
+            pool=pool,
+            api_key=validated_key,
+            recorder=getattr(app.state, "capture_recorder", None),
+            resolve_templates=resolve_templates,
+            capture_link=await _capture_link(pool, token),
         )
 
     # GraphQL mock route (#5729, XPC-1.1). Declared before the REST catch-all so it wins for
@@ -505,6 +576,16 @@ def create_app() -> FastAPI:
     # own ``/graphql`` operation is served exactly as before.
     @app.api_route("/{tenant}/{project}/{version}/graphql", methods=["GET", "POST"])
     async def graphql_route(request: Request, tenant: str, project: str, version: str) -> Response:
+        return await serve_graphql_or_rest(request, tenant, project, version)
+
+    async def serve_graphql_or_rest(
+        request: Request, tenant: str, project: str, version: str, capture_token: str | None = None
+    ) -> Response:
+        """Serve ``…/graphql``: the GraphQL mock for a GraphQL version, else the REST path.
+
+        ``capture_token`` is a private capture URL's token (#7319); a GraphQL operation sent
+        through it is recorded for the link's consumer (PFX-9.8, #7326).
+        """
         pool: AsyncConnectionPool = app.state.db_pool
         cache: CanonicalSpecCache = app.state.canonical_spec_cache
         raw_api_key = request.headers.get("X-Api-Key") or request.headers.get("x-api-key")
@@ -513,6 +594,7 @@ def create_app() -> FastAPI:
             api_key=raw_api_key,
             tenant_slug=tenant,
         )
+        capture_link = await _capture_link(pool, capture_token)
         response = await handle_graphql_request(
             request,
             tenant=tenant,
@@ -522,10 +604,14 @@ def create_app() -> FastAPI:
             cache=cache,
             api_key=validated_key,
             settings=get_settings(),
+            capture_recorder=getattr(app.state, "capture_recorder", None),
+            capture_link=capture_link,
         )
         if response is not None:
             return response
-        return await serve_rest(request, tenant, project, version, "graphql", validated_key)
+        return await serve_rest(
+            request, tenant, project, version, "graphql", validated_key, capture_token=capture_token
+        )
 
     # Private capture URLs (#7319, PFX-9.1): `/{t}/{p}/{v}/~capture/{token}/…` serves the path
     # after the token and records the call for the link's consumer. Declared before the catch-all.
@@ -545,6 +631,8 @@ def create_app() -> FastAPI:
         token: str,
         path: str = "",
     ) -> Response:
+        if path.strip("/") == "graphql" and request.method in ("GET", "POST"):
+            return await serve_graphql_or_rest(request, tenant, project, version, capture_token=token)
         return await serve_rest(request, tenant, project, version, path, capture_token=token)
 
     @app.api_route(

@@ -459,6 +459,7 @@
     {
       "description": "GET /invoices returns 200 given resources created earlier exist at /invoices",
       "operation": "GET /invoices",
+      "protocol": "http",
       "status": 200,
       "state": "resources created earlier exist at /invoices",
       "state_source": "session",
@@ -467,6 +468,7 @@
         "3"
       ],
       "distinct_paths": 1,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],
@@ -477,6 +479,7 @@
     {
       "description": "POST /invoices returns 201",
       "operation": "POST /invoices",
+      "protocol": "http",
       "status": 201,
       "state": null,
       "state_source": null,
@@ -485,6 +488,7 @@
         "1"
       ],
       "distinct_paths": 1,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],
@@ -495,6 +499,7 @@
     {
       "description": "GET /invoices/{id} returns 200 given a resource exists at /invoices/{id}",
       "operation": "GET /invoices/{id}",
+      "protocol": "http",
       "status": 200,
       "state": "a resource exists at /invoices/{id}",
       "state_source": "session",
@@ -503,6 +508,7 @@
         "2"
       ],
       "distinct_paths": 1,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],
@@ -513,6 +519,7 @@
     {
       "description": "GET /invoices/{id} returns 404 given no resource exists at /invoices/{id}",
       "operation": "GET /invoices/{id}",
+      "protocol": "http",
       "status": 404,
       "state": "no resource exists at /invoices/{id}",
       "state_source": "session",
@@ -521,6 +528,7 @@
         "5"
       ],
       "distinct_paths": 1,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],
@@ -531,6 +539,7 @@
     {
       "description": "DELETE /invoices/{id} returns 204 given a resource exists at /invoices/{id}",
       "operation": "DELETE /invoices/{id}",
+      "protocol": "http",
       "status": 204,
       "state": "a resource exists at /invoices/{id}",
       "state_source": "session",
@@ -539,6 +548,7 @@
         "4"
       ],
       "distinct_paths": 1,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],

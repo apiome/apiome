@@ -25,6 +25,14 @@ Bodies are stored after the mock's redaction rules (:func:`app.pact_capture.reda
 every row carries ``expires_at`` from the tenant's retention (default 7 days). The
 :func:`run_capture_expiry_sweeper` deletes expired rows in batches; every read already ignores them.
 
+Since PFX-9.8 (#7326) the same recorder takes GraphQL operations, gRPC calls and event messages
+(:mod:`apiome_mock.protocol_capture`; each call names its ``protocol``) and **field-usage reports**
+(:class:`PendingUsage`, from ``POST …/__capture__/field-usage``): which response fields the consumer
+read, merged per session and operation into ``mock_consumer_capture_field_usage`` in the same
+transaction as the calls. A report for a consumer version with no session is counted on the
+tenant (``usage-without-session``); paths beyond the per-operation bound are counted on the
+session (``field-usage-full``).
+
 Hosted only: the portable runtime has no database and never records.
 """
 
@@ -53,6 +61,7 @@ from app.pact_capture import (
     looks_like_link_token,
     redact_call,
 )
+from app.pact_field_usage import merge_paths
 from fastapi.responses import Response
 from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
@@ -64,7 +73,10 @@ __all__ = [
     "CaptureLink",
     "ConsumerCaptureRecorder",
     "PendingCall",
+    "PendingUsage",
     "SessionKey",
+    "UsageAllocation",
+    "allocate_usage",
     "SessionState",
     "allocate_calls",
     "capture_recorder_for",
@@ -254,10 +266,39 @@ class PendingCall:
     mock_session: str | None
     policy: Mapping[str, Any] = field(default_factory=dict)
     attempts: int = 0
+    protocol: str = "http"
 
     @property
     def session_key(self) -> SessionKey:
         """The session this call belongs to."""
+        return (self.version_id, self.tag.consumer, self.tag.version)
+
+
+@dataclass
+class PendingUsage:
+    """One field-usage report item waiting to be written (PFX-9.8).
+
+    Attributes:
+        version_id: The mock version the consumer called.
+        tag: Whose report it is.
+        operation: The operation key (``GET /invoices/{id}``, ``graphql query GetInvoice`` …).
+        paths: The canonical read paths.
+        source: ``sdk``, ``browser`` or ``api``.
+        reported_at: When it arrived (UTC).
+        attempts: Flushes it has already failed in.
+    """
+
+    version_id: UUID
+    tag: ConsumerTag
+    operation: str
+    paths: tuple[str, ...]
+    source: str
+    reported_at: datetime
+    attempts: int = 0
+
+    @property
+    def session_key(self) -> SessionKey:
+        """The session the report is about."""
         return (self.version_id, self.tag.consumer, self.tag.version)
 
 
@@ -340,6 +381,76 @@ def allocate_calls(
     return allocation
 
 
+@dataclass
+class UsageAllocation:
+    """What one flush does with its field-usage reports.
+
+    Attributes:
+        rows: One upsert per (session, operation): ``session_id``, ``operation``, ``paths`` (the
+            merged list), ``reports`` (items added), ``source``, ``first_at``, ``last_at``.
+        session_refusals: Per session id, refusals to add (``field-usage-full``), by reason.
+        tenant_refusals: Per tenant id, reports no session could take (``usage-without-session``).
+    """
+
+    rows: list[dict[str, Any]] = field(default_factory=list)
+    session_refusals: dict[UUID, Counter[str]] = field(default_factory=dict)
+    tenant_refusals: dict[UUID, Counter[str]] = field(default_factory=dict)
+
+
+def allocate_usage(
+    usages: Iterable[PendingUsage],
+    *,
+    sessions: Mapping[SessionKey, SessionState],
+    tenant_of: Mapping[UUID, UUID],
+    existing: Mapping[tuple[UUID, str], Sequence[str]],
+) -> UsageAllocation:
+    """Merge report items into one row per session and operation, counting what does not fit.
+
+    Pure: the flush reads the stored rows and decides nothing in SQL.
+
+    Args:
+        usages: The queued items, in arrival order.
+        sessions: The live session of each key (a report never opens one).
+        tenant_of: Tenant id per version id (a version missing here was deleted meanwhile).
+        existing: The stored paths per ``(session id, operation)``.
+
+    Returns:
+        The :class:`UsageAllocation`.
+    """
+    allocation = UsageAllocation()
+    rows: dict[tuple[UUID, str], dict[str, Any]] = {}
+    for usage in usages:
+        tenant_id = tenant_of.get(usage.version_id)
+        if tenant_id is None:
+            continue
+        session = sessions.get(usage.session_key)
+        if session is None:
+            allocation.tenant_refusals.setdefault(tenant_id, Counter())["usage-without-session"] += 1
+            continue
+        key = (session.id, usage.operation)
+        row = rows.get(key)
+        if row is None:
+            row = rows[key] = {
+                "session_id": session.id,
+                "tenant_id": tenant_id,
+                "operation": usage.operation,
+                "paths": list(existing.get(key, ())),
+                "reports": 0,
+                "source": usage.source,
+                "first_at": usage.reported_at,
+                "last_at": usage.reported_at,
+            }
+        row["paths"], left_over = merge_paths(row["paths"], usage.paths)
+        if left_over:
+            allocation.session_refusals.setdefault(session.id, Counter())["field-usage-full"] += 1
+        row["reports"] += 1
+        row["source"] = usage.source
+        row["first_at"] = min(row["first_at"], usage.reported_at)
+        row["last_at"] = max(row["last_at"], usage.reported_at)
+    allocation.rows = [rows[key] for key in sorted(rows, key=lambda k: (str(k[0]), k[1]))]
+    return allocation
+
+
 # ---------------------------------------------------------------------------------------------------
 # SQL of one flush (one transaction)
 # ---------------------------------------------------------------------------------------------------
@@ -395,20 +506,48 @@ _INSERT_CALLS = """
     INSERT INTO apiome.mock_consumer_capture_call
       (session_id, tenant_id, captured_at, via, link_id, api_key_id, method, path, path_template,
        operation_key, status, origin, origin_detail, scenario, mock_session, request, response,
-       redactions, redaction_count, expires_at)
+       redactions, redaction_count, expires_at, protocol)
     SELECT u.session_id, u.tenant_id, u.captured_at, u.via, u.link_id, u.api_key_id, u.method, u.path,
            u.path_template, u.operation_key, u.status, u.origin, u.origin_detail, u.scenario,
            u.mock_session, u.request::jsonb, u.response::jsonb, u.redactions::jsonb,
-           u.redaction_count, u.captured_at + make_interval(days => u.retention)
+           u.redaction_count, u.captured_at + make_interval(days => u.retention), u.protocol
     FROM unnest(%(session_id)s::uuid[], %(tenant_id)s::uuid[], %(captured_at)s::timestamptz[],
                 %(via)s::text[], %(link_id)s::uuid[], %(api_key_id)s::uuid[], %(method)s::text[],
                 %(path)s::text[], %(path_template)s::text[], %(operation_key)s::text[],
                 %(status)s::int[], %(origin)s::text[], %(origin_detail)s::text[], %(scenario)s::text[],
                 %(mock_session)s::text[], %(request)s::text[], %(response)s::text[],
-                %(redactions)s::text[], %(redaction_count)s::int[], %(retention)s::int[])
+                %(redactions)s::text[], %(redaction_count)s::int[], %(retention)s::int[],
+                %(protocol)s::text[])
          AS u(session_id, tenant_id, captured_at, via, link_id, api_key_id, method, path, path_template,
               operation_key, status, origin, origin_detail, scenario, mock_session, request, response,
-              redactions, redaction_count, retention)
+              redactions, redaction_count, retention, protocol)
+"""
+
+_USAGE_KEYS = "(SELECT * FROM unnest(%(u_session)s::uuid[], %(u_operation)s::text[]))"
+
+_SELECT_USAGE = f"""
+    SELECT session_id, operation, paths
+    FROM apiome.mock_consumer_capture_field_usage
+    WHERE (session_id, operation) IN {_USAGE_KEYS}
+    FOR UPDATE
+"""
+
+_UPSERT_USAGE = """
+    INSERT INTO apiome.mock_consumer_capture_field_usage
+      (session_id, tenant_id, operation, paths, reports, source, first_reported_at, last_reported_at, expires_at)
+    SELECT u.session_id, u.tenant_id, u.operation, u.paths::jsonb, u.reports, u.source, u.first_at, u.last_at,
+           u.last_at + make_interval(days => u.retention)
+    FROM unnest(%(session_id)s::uuid[], %(tenant_id)s::uuid[], %(operation)s::text[], %(paths)s::text[],
+                %(reports)s::int[], %(source)s::text[], %(first_at)s::timestamptz[], %(last_at)s::timestamptz[],
+                %(retention)s::int[])
+         AS u(session_id, tenant_id, operation, paths, reports, source, first_at, last_at, retention)
+    ON CONFLICT ON CONSTRAINT mock_consumer_capture_field_usage_key DO UPDATE
+    SET paths = EXCLUDED.paths,
+        reports = apiome.mock_consumer_capture_field_usage.reports + EXCLUDED.reports,
+        source = EXCLUDED.source,
+        last_reported_at = GREATEST(apiome.mock_consumer_capture_field_usage.last_reported_at,
+                                    EXCLUDED.last_reported_at),
+        expires_at = GREATEST(apiome.mock_consumer_capture_field_usage.expires_at, EXCLUDED.expires_at)
 """
 
 _UPDATE_SESSIONS = """
@@ -419,6 +558,7 @@ _UPDATE_SESSIONS = """
         first_call_at = LEAST(s.first_call_at, u.first_at),
         last_call_at = GREATEST(s.last_call_at, u.last_at),
         expires_at = GREATEST(s.expires_at, u.last_at + make_interval(days => u.retention))
+    -- LEAST / GREATEST ignore NULLs: a session touched only by field usage keeps its span (PFX-9.8).
     FROM unnest(%(id)s::uuid[], %(stored)s::int[], %(refused)s::int[], %(reasons)s::text[],
                 %(first_at)s::timestamptz[], %(last_at)s::timestamptz[], %(retention)s::int[])
          AS u(id, stored, refused, reasons, first_at, last_at, retention)
@@ -443,6 +583,12 @@ def _keys_params(keys: Sequence[SessionKey]) -> dict[str, list[Any]]:
         "k_consumer": [key[1] for key in keys],
         "k_cversion": [key[2] for key in keys],
     }
+
+
+def _paths_of(value: Any) -> list[str]:
+    """Stored paths (JSONB, read back as a list or as text)."""
+    parsed = value if isinstance(value, list) else json.loads(value or "[]")
+    return [str(path) for path in parsed]
 
 
 def _session_from_row(row: Mapping[str, Any]) -> tuple[SessionKey, SessionState]:
@@ -483,6 +629,7 @@ class ConsumerCaptureRecorder:
         self.flush_interval_seconds = flush_interval_seconds
         self.max_pending = max_pending
         self._pending: deque[PendingCall] = deque()
+        self._pending_usage: deque[PendingUsage] = deque()
         self._task: asyncio.Task[None] | None = None
         self._task_loop: asyncio.AbstractEventLoop | None = None
         self._flush_lock: asyncio.Lock | None = None
@@ -491,6 +638,22 @@ class ConsumerCaptureRecorder:
     def pending(self) -> int:
         """Calls queued and not yet written (tests and diagnostics)."""
         return len(self._pending)
+
+    def pending_usage(self) -> int:
+        """Field-usage items queued and not yet written (tests and diagnostics)."""
+        return len(self._pending_usage)
+
+    def submit_usage(self, usage: PendingUsage) -> bool:
+        """Queue one field-usage item (PFX-9.8). ``False`` when the queue is full.
+
+        Shares :attr:`max_pending` with calls; costs no I/O.
+        """
+        if len(self._pending) + len(self._pending_usage) >= self.max_pending:
+            _log.warning("mock_consumer_capture_queue_full", pending=len(self._pending) + len(self._pending_usage))
+            return False
+        self._pending_usage.append(usage)
+        self._ensure_running()
+        return True
 
     def submit(self, call: PendingCall) -> bool:
         """Queue one call. ``False`` when the queue is full (the caller says ``queue-full``).
@@ -513,28 +676,35 @@ class ConsumerCaptureRecorder:
         if self._flush_lock is None:
             self._flush_lock = asyncio.Lock()
         async with self._flush_lock:
-            if not self._pending:
+            if not self._pending and not self._pending_usage:
                 return
             batch = list(self._pending)
             self._pending.clear()
+            usages = list(self._pending_usage)
+            self._pending_usage.clear()
             try:
-                await self._write(batch)
+                await self._write(batch, usages)
             except Exception:
                 retry = [call for call in batch if call.attempts + 1 < MAX_FLUSH_ATTEMPTS]
                 for call in retry:
                     call.attempts += 1
                 room = max(0, self.max_pending - len(self._pending))
                 self._pending.extendleft(reversed(retry[:room]))
+                retry_usage = [usage for usage in usages if usage.attempts + 1 < MAX_FLUSH_ATTEMPTS]
+                for usage in retry_usage:
+                    usage.attempts += 1
+                self._pending_usage.extendleft(reversed(retry_usage))
                 _log.warning(
                     "mock_consumer_capture_flush_failed",
                     calls=len(batch),
+                    usage=len(usages),
                     requeued=min(len(retry), room),
                     dropped=len(batch) - min(len(retry), room),
                     exc_info=True,
                 )
 
-    async def _write(self, batch: list[PendingCall]) -> None:
-        """One flush: redact (CPU), then one transaction of at most seven statements."""
+    async def _write(self, batch: list[PendingCall], usages: Sequence[PendingUsage] = ()) -> None:
+        """One flush: redact (CPU), then one transaction of at most ten statements."""
         redacted = [
             (
                 call,
@@ -554,8 +724,9 @@ class ConsumerCaptureRecorder:
             )
             for call in batch
         ]
-        version_ids = sorted({call.version_id for call in batch}, key=str)
-        keys = sorted({call.session_key for call in batch}, key=lambda k: (str(k[0]), k[1], k[2]))
+        version_ids = sorted({call.version_id for call in batch} | {u.version_id for u in usages}, key=str)
+        call_keys = {call.session_key for call in batch}
+        keys = sorted(call_keys | {u.session_key for u in usages}, key=lambda k: (str(k[0]), k[1], k[2]))
         async with self.pool.connection() as conn:
             async with conn.transaction():
                 async with conn.cursor(row_factory=dict_row) as cur:
@@ -577,16 +748,71 @@ class ConsumerCaptureRecorder:
                     await cur.execute(_SELECT_SESSIONS, _keys_params(keys))
                     sessions = dict(_session_from_row(row) for row in await cur.fetchall())
 
-                    missing = [key for key in keys if key not in sessions]
+                    # A field-usage report never opens a session: only a call does.
+                    missing = [key for key in keys if key not in sessions and key in call_keys]
                     if missing:
                         await self._open_sessions(cur, missing, batch, tenant_of, retention_of)
                         await cur.execute(_SELECT_SESSIONS, _keys_params(missing))
                         sessions.update(_session_from_row(row) for row in await cur.fetchall())
 
                     allocation = allocate_calls(redacted, sessions=sessions, tenant_of=tenant_of)
+                    if usages:
+                        usage_allocation = await self._allocate_usage(cur, usages, sessions, tenant_of)
+                        await self._upsert_usage(cur, usage_allocation, retention_of, sessions)
+                        _merge_refusals(allocation.session_refusals, usage_allocation.session_refusals)
+                        _merge_refusals(allocation.tenant_refusals, usage_allocation.tenant_refusals)
                     await self._insert_calls(cur, allocation, sessions, tenant_of, retention_of)
                     await self._update_sessions(cur, allocation, batch, sessions, retention_of)
                     await self._count_tenant_refusals(cur, allocation)
+
+    async def _allocate_usage(
+        self,
+        cur: Any,
+        usages: Sequence[PendingUsage],
+        sessions: Mapping[SessionKey, SessionState],
+        tenant_of: Mapping[UUID, UUID],
+    ) -> UsageAllocation:
+        """Read the stored rows the reports touch (locked), then merge them in Python."""
+        pairs = sorted(
+            {(sessions[u.session_key].id, u.operation) for u in usages if u.session_key in sessions},
+            key=lambda pair: (str(pair[0]), pair[1]),
+        )
+        existing: dict[tuple[UUID, str], list[str]] = {}
+        if pairs:
+            await cur.execute(
+                _SELECT_USAGE,
+                {"u_session": [pair[0] for pair in pairs], "u_operation": [pair[1] for pair in pairs]},
+            )
+            for row in await cur.fetchall():
+                existing[(row["session_id"], row["operation"])] = _paths_of(row["paths"])
+        return allocate_usage(usages, sessions=sessions, tenant_of=tenant_of, existing=existing)
+
+    async def _upsert_usage(
+        self,
+        cur: Any,
+        allocation: UsageAllocation,
+        retention_of: Mapping[UUID, int],
+        sessions: Mapping[SessionKey, SessionState],
+    ) -> None:
+        """Write the merged rows in one statement."""
+        rows = allocation.rows
+        if not rows:
+            return
+        version_of = {state.id: key[0] for key, state in sessions.items()}
+        await cur.execute(
+            _UPSERT_USAGE,
+            {
+                "session_id": [row["session_id"] for row in rows],
+                "tenant_id": [row["tenant_id"] for row in rows],
+                "operation": [row["operation"] for row in rows],
+                "paths": [json.dumps(row["paths"]) for row in rows],
+                "reports": [row["reports"] for row in rows],
+                "source": [row["source"] for row in rows],
+                "first_at": [row["first_at"] for row in rows],
+                "last_at": [row["last_at"] for row in rows],
+                "retention": [retention_of[version_of[row["session_id"]]] for row in rows],
+            },
+        )
 
     async def _open_sessions(
         self,
@@ -663,6 +889,7 @@ class ConsumerCaptureRecorder:
                 "redactions": [json.dumps(record.redactions) for _, _, record in rows],
                 "redaction_count": [len(record.redactions) for _, _, record in rows],
                 "retention": [retention_of[call.version_id] for _, call, _ in rows],
+                "protocol": [call.protocol for _, call, _ in rows],
             },
         )
 
@@ -694,8 +921,9 @@ class ConsumerCaptureRecorder:
             stored_n.append(stored.get(sid, 0))
             refused_n.append(sum(added.values()))
             reasons.append(json.dumps(dict(sorted(merged.items()))))
-            first_at.append(spans[key][0])
-            last_at.append(spans[key][1])
+            span = spans.get(key, (None, None))  # a session touched only by field usage keeps its span
+            first_at.append(span[0])
+            last_at.append(span[1])
             retention.append(retention_of[key[0]])
         await cur.execute(
             _UPDATE_SESSIONS,
@@ -764,6 +992,12 @@ class ConsumerCaptureRecorder:
 _RECORDERS: dict[int, ConsumerCaptureRecorder] = {}
 
 
+def _merge_refusals(into: dict[UUID, Counter[str]], added: Mapping[UUID, Counter[str]]) -> None:
+    """Add one allocation's refusal counts to another's."""
+    for key, counts in added.items():
+        into.setdefault(key, Counter()).update(counts)
+
+
 def capture_recorder_for(pool: AsyncConnectionPool) -> ConsumerCaptureRecorder:
     """Return the recorder that writes captures for ``pool``, creating it on first use."""
     recorder = _RECORDERS.get(id(pool))
@@ -804,6 +1038,15 @@ _PURGE_CALLS = """
     ))
 """
 
+_PURGE_USAGE = """
+    DELETE FROM apiome.mock_consumer_capture_field_usage
+    WHERE id = ANY(ARRAY(
+      SELECT id FROM apiome.mock_consumer_capture_field_usage
+      WHERE expires_at <= CURRENT_TIMESTAMP
+      LIMIT %(batch)s
+    ))
+"""
+
 _PURGE_SESSIONS = """
     DELETE FROM apiome.mock_consumer_capture_session
     WHERE id = ANY(ARRAY(
@@ -815,7 +1058,7 @@ _PURGE_SESSIONS = """
 
 
 async def sweep_expired_captures(pool: AsyncConnectionPool, *, batch_size: int, max_batches: int = 100) -> int:
-    """Delete expired calls, then expired sessions, a batch per statement.
+    """Delete expired calls, field usage, then expired sessions, a batch per statement.
 
     Args:
         pool: The pool (autocommit: each batch is its own statement and transaction).
@@ -826,7 +1069,7 @@ async def sweep_expired_captures(pool: AsyncConnectionPool, *, batch_size: int, 
         Rows deleted.
     """
     total = 0
-    for statement in (_PURGE_CALLS, _PURGE_SESSIONS):
+    for statement in (_PURGE_CALLS, _PURGE_USAGE, _PURGE_SESSIONS):
         for _ in range(max_batches):
             async with pool.connection() as conn:
                 cur = await conn.execute(statement, {"batch": batch_size})

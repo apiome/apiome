@@ -480,6 +480,8 @@ export function sourceCommandAction(input: {
   consumerVersion: string;
   provider: string;
   matching: Matching;
+  /** Which response fields (PFX-9.8); `read` is sent as `fields: read`. */
+  fields?: 'all' | 'read';
   overrides: FieldOverride[];
   leaveOut: string[];
   since?: string;
@@ -513,6 +515,7 @@ export function sourceCommandAction(input: {
         ...source,
         ...(input.provider.trim() ? { provider: input.provider.trim() } : {}),
         matching: input.matching,
+        ...(input.fields === 'read' ? { fields: 'read' } : {}),
         ...(input.overrides.length ? { overrides: input.overrides } : {}),
         ...(input.leaveOut.length ? { leave_out: input.leaveOut } : {}),
       },

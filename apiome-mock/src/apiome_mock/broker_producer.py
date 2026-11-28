@@ -94,6 +94,8 @@ class PublishOutcome:
         message: The canonical message key.
         reason: Why it was not published, as a category.
         detail: A field-level explanation for a rejected payload (never the payload itself).
+        payload: The published payload before encoding, for a consumer capture (PFX-9.8); never
+            part of :meth:`as_json`.
     """
 
     status: str
@@ -106,10 +108,11 @@ class PublishOutcome:
     message: str | None = None
     reason: str | None = None
     detail: str | None = None
+    payload: Any = field(default=None, compare=False, repr=False)
 
     def as_json(self) -> dict[str, Any]:
-        """The outcome as a JSON object (``None`` fields omitted)."""
-        return {key: value for key, value in self.__dict__.items() if value is not None}
+        """The outcome as a JSON object (``None`` fields and the payload omitted)."""
+        return {key: value for key, value in self.__dict__.items() if value is not None and key != "payload"}
 
 
 def scenario_for(compiled: CompiledCanonicalSpec, requested: str | None) -> Scenario | None:
@@ -367,6 +370,7 @@ class BrokerPublisher:
                     encoding=event.encoding,
                     source=event.source,
                     message=message.key,
+                    payload=event.payload,
                 )
             )
         return outcomes

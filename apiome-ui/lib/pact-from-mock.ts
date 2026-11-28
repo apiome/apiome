@@ -177,6 +177,11 @@ export interface CaptureSession {
   refused: Record<string, number>;
   lastCallAt: string | null;
   expiresAt: string | null;
+  /**
+   * Field-usage reports received (PFX-9.8): operations with at least one report, and report items
+   * merged into them. `operations: 0` means *Only what was read* is not available.
+   */
+  fieldUsage: { operations: number; reports: number };
 }
 
 /** A page of sessions and how long captures are kept. */
@@ -211,6 +216,10 @@ export function readSessions(body: unknown): CaptureSessionList | null {
         refused,
         lastCallAt: text(raw.last_call_at) || null,
         expiresAt: text(raw.expires_at) || null,
+        fieldUsage: {
+          operations: isObject(raw.field_usage) ? count(raw.field_usage.operations) : 0,
+          reports: isObject(raw.field_usage) ? count(raw.field_usage.reports) : 0,
+        },
       },
     ];
   });
@@ -734,9 +743,36 @@ export const PRESETS: Record<
   },
 };
 
-/** Why *Only what was read* — and with it *Loose* — cannot be chosen yet. */
+/** Why *Only what was read* — and with it *Loose* — cannot be chosen. */
 export const FIELD_USAGE_UNAVAILABLE =
-  'Needs field-usage reports from the client SDK or the browser recorder, which this session does not have. Every returned field is expected instead.';
+  'Needs field-usage reports from the SDK’s fieldUsage hook or the mock’s browser recorder, which these calls do not have. Every returned field is expected instead.';
+
+/** Why *Only what was read* cannot be chosen for operations × scenarios: no consumer code ran. */
+export const FIELD_USAGE_NO_CONSUMER =
+  'Operations × scenarios involve no consumer code, so nothing reports which fields were read. Every returned field is expected instead.';
+
+/**
+ * Why *Only what was read* (and *Loose*) cannot be chosen, or `null` when it can (PFX-9.8).
+ *
+ * A recorded session needs at least one field-usage report; past traffic needs one in a session the
+ * range read (the last report says so); operations × scenarios and standing CI recording never have
+ * one here.
+ *
+ * @param source - The page's source.
+ * @param session - The watched capture session, for a recorded session.
+ * @param report - The last generation's report.
+ * @returns The reason, or `null`.
+ */
+export function fieldUsageProblem(
+  source: string,
+  session: Pick<CaptureSession, 'fieldUsage'> | null,
+  report: Pick<GenerateReport, 'fieldUsage'> | null,
+): string | null {
+  if (source === 'scenarios') return FIELD_USAGE_NO_CONSUMER;
+  if (source === 'record' && (session?.fieldUsage.operations ?? 0) > 0) return null;
+  if (source === 'traffic' && report?.fieldUsage.available) return null;
+  return FIELD_USAGE_UNAVAILABLE;
+}
 
 /** What each matching mode is called. */
 export const MATCHING_LABELS: Record<Matching, string> = {
@@ -772,8 +808,15 @@ export function presetOf(matching: Matching, fields: FieldMode): StrictnessPrese
 /** One interaction of the report. */
 export interface ReportInteraction {
   description: string;
-  /** `<METHOD> <spec path>`. */
+  /**
+   * `<METHOD> <spec path>`; for other protocols (PFX-9.8) `graphql query GetInvoice`,
+   * `grpc /pkg.Service/Method` or `message <channel>`.
+   */
   operation: string;
+  /** `http`, `graphql`, `grpc` or `message`. */
+  protocol: string;
+  /** `read` when only the fields the consumer read are expected; `all` otherwise. */
+  fields: FieldMode;
   status: number;
   state: string | null;
   /** Where the provider state came from: `scenario`, `session`, or `null`. */
@@ -837,6 +880,10 @@ export interface GenerateReport {
   consumerVersion: string;
   provider: string;
   matching: string;
+  /** The fields mode the pact was generated with. */
+  fields: FieldMode;
+  /** The source's field-usage reports (PFX-9.8). */
+  fieldUsage: { available: boolean; operations: number; reports: number; unmatched: string[] };
   calls: number;
   interactions: ReportInteraction[];
   leftOutInteractions: ReportInteraction[];
@@ -881,6 +928,8 @@ function readInteraction(raw: unknown): ReportInteraction[] {
     {
       description: text(raw.description),
       operation: text(raw.operation),
+      protocol: text(raw.protocol) || 'http',
+      fields: raw.fields === 'read' ? 'read' : 'all',
       status: count(raw.status),
       state: text(raw.state) || null,
       stateSource: text(raw.state_source) || null,
@@ -928,6 +977,13 @@ export function readGenerateAnswer(body: unknown): GenerateAnswer | null {
       consumerVersion: text(report.consumer_version),
       provider: text(report.provider),
       matching: text(report.matching),
+      fields: report.fields === 'read' ? 'read' : 'all',
+      fieldUsage: {
+        available: isObject(report.field_usage) && report.field_usage.available === true,
+        operations: isObject(report.field_usage) ? count(report.field_usage.operations) : 0,
+        reports: isObject(report.field_usage) ? count(report.field_usage.reports) : 0,
+        unmatched: isObject(report.field_usage) ? strings(report.field_usage.unmatched) : [],
+      },
       calls: isObject(report.summary) ? count(report.summary.calls) : 0,
       interactions: list(report.interactions).flatMap(readInteraction),
       leftOutInteractions: list(report.left_out_interactions).flatMap(readInteraction),
@@ -1500,10 +1556,13 @@ export function fromMockCommandAction(input: {
   session: string | null;
   provider: string;
   matching: Matching;
+  /** Which response fields (PFX-9.8); `read` adds `--fields read`. */
+  fields?: FieldMode;
   overrides: FieldOverride[];
   leaveOut: string[];
   tenant?: string;
 }): PactAction {
+  const fields = input.fields ?? 'all';
   const mock = `${input.project.trim() || '<project>'}/${input.version.trim() || '<version>'}`;
   const unsupported: PactAction['unsupported'] = [];
   if (input.overrides.length) {
@@ -1528,6 +1587,7 @@ export function fromMockCommandAction(input: {
       { flag: '--consumer-app-version', value: input.consumerVersion.trim(), actionInput: 'version' },
       { flag: '--provider', value: input.provider.trim(), actionInput: 'provider' },
       { flag: '--matching', value: input.matching, actionInput: 'matching' },
+      ...(fields === 'read' ? [{ flag: '--fields', value: 'read', actionInput: 'fields' }] : []),
       { flag: '--publish', value: true, actionInput: 'publish' },
     ],
     wrapped: { value: RECORD_EXAMPLE_COMMAND, actionInput: 'run' },
@@ -1538,6 +1598,7 @@ export function fromMockCommandAction(input: {
         session: input.session ?? '<capture session id>',
         ...(input.provider.trim() ? { provider: input.provider.trim() } : {}),
         matching: input.matching,
+        ...(fields === 'read' ? { fields } : {}),
         ...(input.overrides.length ? { overrides: input.overrides } : {}),
         ...(input.leaveOut.length ? { leave_out: input.leaveOut } : {}),
       },

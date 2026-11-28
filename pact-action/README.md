@@ -105,6 +105,7 @@ GitLab CI, Bitbucket Pipelines, Jenkins and Azure Pipelines
 | `mock` | `record` | — | The mocked API, `<project>/<version>` (required) |
 | `run` | `record` | — | The test command, run with `bash -c`, such as `npm test` (required) |
 | `matching` | `record` | `type` | `exact` (the recorded values), `type` (any value of the same type) or `spec` (type plus the spec's formats) |
+| `fields` | `record` | `all` | `all` (every response field) or `read` (only the fields the tests reported reading with the SDK's `fieldUsage` hook or the mock's browser recorder; refused without a report) |
 | `publish` | `record` | `true` | Hand the pact to the mock's recording policy (by default it publishes when the tests pass, and publishes a looser pact with its owners told or holds it for review); `false` only writes it |
 | `provider` | `record` | the pacticipant bound to the mocked project | The provider's name |
 | `version` | all | the PR's head commit, or the commit the workflow runs on | The application version |
@@ -154,7 +155,7 @@ Each refusal is an error annotation with the reason, exits `1`, and sends nothin
 | `can-i-deploy` or `record-deployment` without `pacticipant` or `environment` | The broker needs both to answer |
 | `retry-while-unknown`, `retry-interval`, `dry-run` or `comment` with a value of the wrong kind | No guessing what was meant |
 | An empty `pacts`, or a path that does not exist | Usually the Pact tests did not run before the step |
-| `record` without `mock` (or not `<project>/<version>`), `pacticipant` or `run`; a `matching` or `publish` of the wrong kind | The step would record nothing, or the wrong thing |
+| `record` without `mock` (or not `<project>/<version>`), `pacticipant` or `run`; a `matching`, `fields` or `publish` of the wrong kind | The step would record nothing, or the wrong thing |
 | `record-deployment` in a `pull_request` or `pull_request_target` run | Recording it would tell `can-i-deploy` the PR's commit is live; run it on push to your main branch |
 
 ## Tests

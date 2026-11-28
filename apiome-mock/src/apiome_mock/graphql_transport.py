@@ -41,6 +41,8 @@ import structlog
 from app.canonical_model import ApiParadigm
 from app.mock_match import MatchContext
 from app.mock_template import TemplateLimitError
+from app.pact_capture import CAPTURE_HEADER, CaptureHeaderProblem, ConsumerTag
+from app.pact_field_usage import graphql_operation, graphql_operation_key
 from fastapi.responses import HTMLResponse, JSONResponse, Response
 from graphql import (
     DocumentNode,
@@ -64,7 +66,7 @@ from psycopg_pool import AsyncConnectionPool
 from starlette.requests import Request
 
 from apiome_mock.api_key import ValidatedApiKey
-from apiome_mock.canonical_compiler import GraphQlRoute
+from apiome_mock.canonical_compiler import CompiledCanonicalSpec, GraphQlRoute
 from apiome_mock.canonical_loader import load_canonical_spec
 from apiome_mock.canonical_resolve import resolve_compiled_canonical
 from apiome_mock.canonical_spec_cache import CanonicalSpecCache
@@ -77,9 +79,11 @@ from apiome_mock.chaos import (
     effective_knobs,
     should_inject_error,
 )
+from apiome_mock.consumer_capture import CaptureLink, ConsumerCaptureRecorder
 from apiome_mock.graphql_resolver import GraphQlValueResolver, RootOverride
 from apiome_mock.graphql_schema import measure_operation
 from apiome_mock.guard import enforce_mock_limits, record_mock_request, resolve_limits_for_tenant
+from apiome_mock.protocol_capture import consumer_for, mark_capture_outcome, submit_protocol_call
 from apiome_mock.scenarios import (
     MOCK_SCENARIO_HEADER,
     Scenario,
@@ -590,6 +594,77 @@ def graphiql_page(endpoint: str, *, title: str) -> str:
 """
 
 
+def graphql_capture_origin(result: GraphQlHttpResult) -> str:
+    """Where a GraphQL answer came from, in the capture store's words (PFX-9.8).
+
+    ``chaos`` when chaos injected an error, ``rejected`` when the mock refused the document (an
+    ``errors``-only answer, or a non-200 status), ``scenario`` for a scenario answer, else ``spec``.
+    """
+    if result.headers.get(CHAOS_HEADER) == "error":
+        return "chaos"
+    body = result.body if isinstance(result.body, Mapping) else {}
+    if result.status != 200 or (body.get("errors") and body.get("data") is None):
+        return "rejected"
+    if result.scenario:
+        return "scenario"
+    return "spec"
+
+
+def capture_graphql_operation(
+    recorder: ConsumerCaptureRecorder | None,
+    consumer: CaptureLink | ConsumerTag | CaptureHeaderProblem,
+    request: GraphQlHttpRequest,
+    result: GraphQlHttpResult,
+    *,
+    version_id: Any,
+    project: str,
+    version: str,
+    api_key: ValidatedApiKey | None,
+) -> tuple[str, str]:
+    """Queue one served GraphQL operation for its consumer (PFX-9.8).
+
+    Returns:
+        ``("queued", "<consumer>@<version>")`` or ``("not-recorded", reason)``.
+    """
+    parameters = _request_parameters(request)
+    query, variables, operation_name = (None, None, None)
+    if not isinstance(parameters, GraphQlHttpResult):
+        query, variables, operation_name = parameters
+    named = graphql_operation(query or "", operation_name) if query else None
+    origin = graphql_capture_origin(result)
+    if named is None and origin != "chaos":
+        origin = "rejected"
+    sent: dict[str, Any] = {"query": query}
+    if variables:
+        sent["variables"] = variables
+    if operation_name:
+        sent["operationName"] = operation_name
+    errors = result.body.get("errors") if isinstance(result.body, Mapping) else None
+    detail = None
+    if origin == "rejected" and isinstance(errors, list) and errors and isinstance(errors[0], Mapping):
+        detail = str(errors[0].get("message") or "")[:300] or None
+    return submit_protocol_call(
+        recorder,
+        consumer,
+        version_id=version_id,
+        project=project,
+        version=version,
+        protocol="graphql",
+        method=request.method,
+        path=f"/{GRAPHQL_PATH_SEGMENT}",
+        template=f"/{GRAPHQL_PATH_SEGMENT}",
+        operation_key=graphql_operation_key(*named) if named else "graphql operation",
+        status=result.status,
+        origin=origin,
+        origin_detail=detail,
+        scenario=result.scenario,
+        request_body=sent if query is not None else None,
+        request_headers={k: v for k, v in request.headers.items() if k == "content-type"},
+        response_body=result.body,
+        api_key_id=api_key.id if api_key is not None else None,
+    )
+
+
 async def graphql_http_request(request: Request) -> GraphQlHttpRequest:
     """Project a Starlette request onto :class:`GraphQlHttpRequest`."""
     query: dict[str, tuple[str, ...]] = {}
@@ -625,11 +700,11 @@ async def _resolve_graphql_route(
     project: str,
     version: str,
     api_key: ValidatedApiKey | None,
-) -> GraphQlRoute | Response | None:
-    """Find the compiled GraphQL route of a version.
+) -> CompiledCanonicalSpec | Response | None:
+    """Find the compiled GraphQL version (its ``graphql`` route).
 
     Returns:
-        The route; ``None`` when the version is not a GraphQL version (or is not mockable), so the
+        The compiled version; ``None`` when the version is not a GraphQL version (or is not mockable), so the
         caller serves the request through the REST path instead; or an error response when the
         version is GraphQL but its schema cannot be built.
     """
@@ -661,9 +736,9 @@ async def _resolve_graphql_route(
             {"errors": [_error("This version's GraphQL schema could not be built for mocking.", CODE_UNSUPPORTED)]},
             status_code=200,
         )
-    if compiled is None or compiled.paradigm is not ApiParadigm.GRAPH:
+    if compiled is None or compiled.paradigm is not ApiParadigm.GRAPH or compiled.graphql is None:
         return None
-    return compiled.graphql
+    return compiled
 
 
 async def handle_graphql_request(
@@ -676,8 +751,13 @@ async def handle_graphql_request(
     cache: CanonicalSpecCache,
     api_key: ValidatedApiKey | None,
     settings: Settings | None = None,
+    capture_recorder: ConsumerCaptureRecorder | None = None,
+    capture_link: CaptureLink | CaptureHeaderProblem | None = None,
 ) -> Response | None:
     """Serve ``/{tenant}/{project}/{version}/graphql`` for a GraphQL version.
+
+    An operation tagged ``X-Mock-Capture`` (or sent through a capture URL) is recorded for its
+    consumer (PFX-9.8, #7326): see :func:`capture_graphql_operation`.
 
     Args:
         request: The incoming request.
@@ -688,6 +768,8 @@ async def handle_graphql_request(
         cache: Compiled canonical spec cache.
         api_key: The validated API key, if one was presented.
         settings: Runtime settings (resolved when omitted).
+        capture_recorder: Writer of consumer-tagged captures; ``None`` answers ``not-recorded``.
+        capture_link: For a call through a capture URL, its link (or the problem with the token).
 
     Returns:
         The response, or ``None`` when the version is not a GraphQL version. The caller then
@@ -702,6 +784,8 @@ async def handle_graphql_request(
         return None
     if isinstance(resolved, Response):
         return resolved
+    compiled, route = resolved, resolved.graphql
+    assert route is not None
 
     blocked = await enforce_mock_limits(
         request, tenant=tenant, project=project, version=version, pool=pool, settings=cfg
@@ -716,8 +800,21 @@ async def handle_graphql_request(
             graphiql_page(str(request.url.replace(query="")), title=f"{tenant}/{project}/{version}")
         )
     else:
-        result = await serve_graphql(resolved, graphql_request, tenant=tenant)
+        result = await serve_graphql(route, graphql_request, tenant=tenant)
         response = JSONResponse(result.body, status_code=result.status, headers=result.headers)
+        consumer = consumer_for(request.headers.get(CAPTURE_HEADER), capture_link)
+        if consumer is not None:
+            outcome = capture_graphql_operation(
+                capture_recorder,
+                consumer,
+                graphql_request,
+                result,
+                version_id=compiled.loaded.revision_id,
+                project=project,
+                version=version,
+                api_key=api_key,
+            )
+            mark_capture_outcome(response, outcome)
         _log.info(
             "graphql_mock_served",
             tenant=tenant,

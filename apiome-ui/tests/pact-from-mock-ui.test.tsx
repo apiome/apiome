@@ -587,6 +587,67 @@ describe('states', () => {
     ).toBeDisabled();
   });
 
+  it('field usage reported: Loose and Only what was read send fields read, and say what had no report', async () => {
+    const reported = {
+      ...SESSION,
+      field_usage: { operations: 1, reports: 4, last_reported_at: null },
+    };
+    answers[SESSIONS] = () => ({
+      status: 200,
+      body: { ...fixture.sessions, sessions: [reported] },
+    });
+    answers[GENERATE] = (call) => {
+      const read = (call.body as { fields?: string }).fields === 'read';
+      const interactions = (
+        fixture.generated.report.interactions as Array<Record<string, unknown>>
+      ).map((row, index) => ({ ...row, fields: read && index === 0 ? 'read' : 'all' }));
+      return {
+        status: 200,
+        body: generated({
+          fields: read ? 'read' : 'all',
+          field_usage: {
+            available: true,
+            operations: 1,
+            reports: 4,
+            sources: ['sdk'],
+            unmatched: [],
+          },
+          interactions,
+        }),
+      };
+    };
+    await open();
+    await record();
+    const fields = screen.getByTestId('pfm-fields');
+    const loose = within(screen.getByTestId('pfm-preset')).getByRole('radio', { name: 'Loose' });
+    await waitFor(() =>
+      expect(within(fields).getByRole('radio', { name: 'Only what was read' })).toBeEnabled(),
+    );
+    expect(loose).toBeEnabled();
+    expect(screen.getByTestId('pfm-fields-hint')).toHaveTextContent(
+      'Field-usage reports are in: 1 operation',
+    );
+
+    fireEvent.click(loose);
+    await waitFor(() => expect(lastGeneration().fields).toBe('read'));
+    expect(lastGeneration().matching).toBe('type');
+    expect(within(fields).getByRole('radio', { name: 'Only what was read' })).toBeChecked();
+    expect(loose).toBeChecked();
+    const others = fixture.generated.report.interactions.length - 1;
+    if (others > 0)
+      await waitFor(() =>
+        expect(screen.getByTestId('pfm-fields-hint')).toHaveTextContent(
+          'no report and keep every field',
+        ),
+      );
+
+    fireEvent.click(within(fields).getByRole('radio', { name: 'All returned' }));
+    await waitFor(() => expect(lastGeneration().fields).toBe('all'));
+    expect(
+      within(screen.getByTestId('pfm-preset')).getByRole('radio', { name: 'Balanced' }),
+    ).toBeChecked();
+  });
+
   it('capture expired: a generation that finds no session says the calls are gone', async () => {
     answers[GENERATE] = () => ({
       status: 404,

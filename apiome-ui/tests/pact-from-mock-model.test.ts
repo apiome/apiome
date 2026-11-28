@@ -47,6 +47,12 @@ import {
   type MockVersion,
   type StatusInput,
 } from '../lib/pact-from-mock';
+import {
+  FIELD_USAGE_NO_CONSUMER,
+  FIELD_USAGE_UNAVAILABLE as FIELD_USAGE_MISSING,
+  fieldUsageProblem,
+  readSessions as readSessionList,
+} from '../lib/pact-from-mock';
 import { pactCommandSurfaces, unsupportedLines } from '../lib/pact-commands';
 import { FIRST_PACT_CARDS } from '../lib/pact-setup';
 import { WAYS_IN } from '../lib/pact-overview';
@@ -777,5 +783,84 @@ describe('the ways here', () => {
   it('is the first start card of the landing page and the default first-pact path', () => {
     expect(WAYS_IN[0].ways[0]).toMatchObject({ id: 'pact-from-mock', route: FROM_MOCK_ROUTE });
     expect(FIRST_PACT_CARDS.mock.route).toBe(FROM_MOCK_ROUTE);
+  });
+});
+
+
+describe('field usage (PFX-9.8)', () => {
+  const session = (operations: number) => ({ fieldUsage: { operations, reports: operations * 2 } });
+  const report = (available: boolean) => ({
+    fieldUsage: { available, operations: available ? 1 : 0, reports: 0, unmatched: [] },
+  });
+
+  it('is available for a recorded session only once it has a report', () => {
+    expect(fieldUsageProblem('record', session(0), null)).toBe(FIELD_USAGE_MISSING);
+    expect(fieldUsageProblem('record', null, null)).toBe(FIELD_USAGE_MISSING);
+    expect(fieldUsageProblem('record', session(2), null)).toBeNull();
+  });
+
+  it('is available for past traffic when the last report says a session in range has one', () => {
+    expect(fieldUsageProblem('traffic', null, report(false))).toBe(FIELD_USAGE_MISSING);
+    expect(fieldUsageProblem('traffic', null, report(true))).toBeNull();
+  });
+
+  it('is never available for operations × scenarios or standing CI recording, and says why', () => {
+    expect(fieldUsageProblem('scenarios', session(3), report(true))).toBe(FIELD_USAGE_NO_CONSUMER);
+    expect(fieldUsageProblem('ci', session(3), report(true))).toBe(FIELD_USAGE_MISSING);
+  });
+
+  it('reads a session’s field usage, and none when REST has not sent it', () => {
+    const [withUsage, without] = readSessionList({
+      sessions: [
+        { id: 'a', call_count: 1, field_usage: { operations: 2, reports: 5 } },
+        { id: 'b', call_count: 1 },
+      ],
+    })!.sessions;
+    expect(withUsage.fieldUsage).toEqual({ operations: 2, reports: 5 });
+    expect(without.fieldUsage).toEqual({ operations: 0, reports: 0 });
+  });
+
+  it('reads the report’s fields mode, field usage and each interaction’s protocol', () => {
+    const answer = readGenerateAnswer({
+      pact: null,
+      report: {
+        fields: 'read',
+        field_usage: { available: true, operations: 1, reports: 3, unmatched: ['GET /gone'] },
+        interactions: [
+          { description: 'grpc /a.B/C returns OK', operation: 'grpc /a.B/C', protocol: 'grpc', fields: 'read' },
+          { description: 'GET /x returns 200', operation: 'GET /x' },
+        ],
+      },
+    })!;
+    expect(answer.report.fields).toBe('read');
+    expect(answer.report.fieldUsage).toEqual({ available: true, operations: 1, reports: 3, unmatched: ['GET /gone'] });
+    expect(answer.report.interactions.map((row) => [row.protocol, row.fields])).toEqual([
+      ['grpc', 'read'],
+      ['http', 'all'],
+    ]);
+  });
+
+  it('puts --fields read on the record command and fields on the REST body only when read', () => {
+    const base = {
+      project: 'billing-api',
+      version: '2.7.0',
+      consumer: 'Orders UI',
+      consumerVersion: '3.4.0',
+      session: 's1',
+      provider: '',
+      matching: 'type' as const,
+      overrides: [],
+      leaveOut: [],
+    };
+    const read = fromMockCommandAction({ ...base, fields: 'read' });
+    expect(read.options.find((option) => option.flag === '--fields')?.value).toBe('read');
+    expect((read.rest?.body as Record<string, unknown>).fields).toBe('read');
+    const all = fromMockCommandAction(base);
+    expect(all.options.some((option) => option.flag === '--fields')).toBe(false);
+    expect((all.rest?.body as Record<string, unknown>).fields).toBeUndefined();
+    const apiome = pactCommandSurfaces(read).find((surface) => surface.id === 'apiome')!;
+    expect(apiome.text).toContain('--fields read');
+    const action = pactCommandSurfaces(read).find((surface) => surface.id === 'github-action')!;
+    expect(action.text).toContain('fields: read');
   });
 });

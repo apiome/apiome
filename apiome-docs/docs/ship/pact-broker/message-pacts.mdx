@@ -19,7 +19,8 @@ that the matrix and [can-i-deploy](./can-i-deploy.mdx) read like any other.
 ## Before you start
 
 - The consumer [publishes its message pact](./publish-pacts.mdx) the usual way. Nothing changes
-  on the consumer side.
+  on the consumer side. A consumer with no Pact library can also
+  [record it from the hosted mock](#record-a-message-pact-from-the-mock).
 - The provider has an **AsyncAPI 2.x or 3.x document**, in JSON or YAML, that lists the messages
   it sends.
 - Your API key's member holds **Pacts** → **Create** to publish the contract, and **Pacts** →
@@ -144,6 +145,34 @@ comparison itself reads `contractType: asyncapi` and `asyncapiVersion`. The
 [fidelity report](./comparison-rules.mdx#the-fidelity-report) on the **Pact comparisons** page
 lists the five message checks instead of the HTTP ones.
 
+## Record a message pact from the mock
+
+A consumer that reads events from the hosted mock of an AsyncAPI version can get its message pact
+without writing one. Open the subscription with the consumer's tag and Apiome records the messages
+the mock delivers:
+
+```bash
+# SSE: the first 20 messages of the subscription are recorded for Orders UI 3.4.0
+curl -N -H "X-Mock-Capture: Orders UI@3.4.0" \
+  https://mock.apiome.dev/acme/ledger-events/1.2.0/events/sse/invoice-created
+```
+
+A WebSocket client that cannot send headers uses a private capture URL instead,
+`…/1.2.0/~capture/{token}/events/ws/invoice-created`. An on-demand publish
+(`POST …/__channels__/invoice-created/publish`) with the header records the record it published. A
+record a consumer reads straight from Kafka is not recorded, because the mock cannot tell which
+consumer read it.
+
+Then generate the pact as for HTTP calls, on **Contracts** → **Generate a pact from a mock** or with
+`apiome pact record` (see [Pact from a mock](./pact-from-mock.mdx#graphql-grpc-and-event-channels)).
+Each channel becomes one `Asynchronous/Messages` interaction named `message <channel>`, with the
+channel in `metadata.channel` and the payload matched by type. A message delivered under a scenario
+is in the provider state named after the scenario. The pact is checked against the AsyncAPI form of
+the mocked version before you publish it, with the checks on this page. With
+[field-usage reports](./pact-from-mock.mdx#report-which-fields-the-consumer-reads)
+(`{"operation": "message invoice-created", "read": ["$.id"]}`), **Only what was read** keeps only the
+payload fields the consumer reads.
+
 ## What is not compared
 
 - **HTTP and plugin interactions** of a pact that mixes them with messages. They are listed with
@@ -171,5 +200,6 @@ compare it.
   evidence.
 - [Comparison rules](./comparison-rules.mdx): every check, code and matching-rule mapping.
 - [Publish and fetch pacts](./publish-pacts.mdx): the consumer's side.
+- [Pact from a mock](./pact-from-mock.mdx): record a message pact from the hosted mock.
 - [Pact Broker REST reference](../../reference/rest/pact-broker.md): the full request and response
   schema.

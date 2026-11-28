@@ -176,7 +176,18 @@ def save_retention(db: Any, tenant_id: str, retention_days: int, *, actor: Consu
 
 _SESSION_COLUMNS = """
     s.id, s.project_slug, s.version_label, s.consumer, s.consumer_version, s.first_call_at,
-    s.last_call_at, s.call_count, s.refused_count, s.refused, s.expires_at
+    s.last_call_at, s.call_count, s.refused_count, s.refused, s.expires_at,
+    u.operations AS usage_operations, u.reports AS usage_reports, u.last_reported_at AS usage_last_reported_at
+"""
+
+#: Field-usage totals per session (PFX-9.8): one index range scan of the session's usage rows.
+_USAGE_JOIN = """
+    LEFT JOIN LATERAL (
+        SELECT COUNT(*) AS operations, COALESCE(SUM(fu.reports), 0) AS reports,
+               MAX(fu.last_reported_at) AS last_reported_at
+        FROM apiome.mock_consumer_capture_field_usage fu
+        WHERE fu.session_id = s.id AND fu.expires_at > CURRENT_TIMESTAMP
+    ) u ON TRUE
 """
 
 
@@ -193,6 +204,11 @@ def _session(row: Dict[str, Any]) -> Dict[str, Any]:
         "refused_count": int(row["refused_count"]),
         "refused": {str(k): int(v) for k, v in _json(row["refused"], {}).items()},
         "expires_at": row["expires_at"],
+        "field_usage": {
+            "operations": int(row.get("usage_operations") or 0),
+            "reports": int(row.get("usage_reports") or 0),
+            "last_reported_at": row.get("usage_last_reported_at"),
+        },
     }
 
 
@@ -231,7 +247,7 @@ def list_sessions(
         execute_query(
             f"""
         SELECT {_SESSION_COLUMNS}
-        FROM apiome.mock_consumer_capture_session s
+        FROM apiome.mock_consumer_capture_session s{_USAGE_JOIN}
         WHERE s.tenant_id = %s::uuid AND s.expires_at > CURRENT_TIMESTAMP{"".join(filters)}{after_sql}
         ORDER BY {SESSIONS_ORDER.order_by}{limit_sql}
         """,
@@ -252,7 +268,7 @@ def read_session(execute_query: Any, tenant_id: str, session_id: str) -> Dict[st
         execute_query(
             f"""
             SELECT {_SESSION_COLUMNS}
-            FROM apiome.mock_consumer_capture_session s
+            FROM apiome.mock_consumer_capture_session s{_USAGE_JOIN}
             WHERE s.id = %s::uuid AND s.tenant_id = %s::uuid AND s.expires_at > CURRENT_TIMESTAMP
             """,
             (session_id, tenant_id),
@@ -295,7 +311,7 @@ def list_calls(
             f"""
         SELECT c.id, c.captured_at, c.via, c.link_id, c.method, c.path, c.path_template, c.operation_key,
                c.status, c.origin, c.origin_detail, c.scenario, c.mock_session, c.request, c.response,
-               c.redactions, c.redaction_count
+               c.redactions, c.redaction_count, c.protocol
         FROM apiome.mock_consumer_capture_call c
         WHERE c.session_id = %s::uuid AND c.tenant_id = %s::uuid
           AND c.expires_at > CURRENT_TIMESTAMP{after_sql}
@@ -319,6 +335,35 @@ def list_calls(
             }
         )
     return calls
+
+
+def list_field_usage(execute_query: Any, tenant_id: str, session_ids: Sequence[str]) -> List[Dict[str, Any]]:
+    """The live field-usage rows of sessions (PFX-9.8), by operation.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant (checked on the usage row itself).
+        session_ids: Sessions already read as the tenant's.
+
+    Returns:
+        ``{"session_id", "operation", "paths", "reports", "source", "last_reported_at"}`` rows,
+        ordered by operation. At most 500 paths each (the database bound).
+    """
+    if not session_ids:
+        return []
+    rows = (
+        execute_query(
+            """
+        SELECT session_id::text AS session_id, operation, paths, reports, source, last_reported_at
+        FROM apiome.mock_consumer_capture_field_usage
+        WHERE session_id = ANY(%s::uuid[]) AND tenant_id = %s::uuid AND expires_at > CURRENT_TIMESTAMP
+        ORDER BY operation, session_id
+        """,
+            (list(session_ids), tenant_id),
+        )
+        or []
+    )
+    return [{**dict(row), "paths": [str(p) for p in _json(dict(row)["paths"], [])]} for row in rows]
 
 
 def delete_session(db: Any, tenant_id: str, session_id: str, *, actor: ConsumerActor) -> None:

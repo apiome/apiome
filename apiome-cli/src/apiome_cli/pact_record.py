@@ -33,6 +33,9 @@ ENV_CAPTURE_URL = "APIOME_MOCK_CAPTURE_URL"
 #: ``--matching`` values the generation route accepts.
 MATCHING = ("exact", "type", "spec")
 
+#: ``--fields`` values the generation route accepts (``read`` needs field-usage reports, PFX-9.8).
+FIELDS = ("all", "read")
+
 #: The longest consumer name or version the mock records (``pact_capture.MAX_NAME_CHARS``).
 MAX_NAME_CHARS = 200
 
@@ -466,7 +469,8 @@ def report_lines(
         lines.append(
             f"{bullet}Pact: {_plural(int(summary.get('interactions') or 0), 'interaction')} from "
             f"{_plural(int(summary.get('included') or 0), 'call')}, matching {report.get('matching')}, "
-            f"provider {code(str(report.get('provider')))}"
+            + ("only the fields read, " if report.get("fields") == "read" else "")
+            + f"provider {code(str(report.get('provider')))}"
         )
         for reason, count in _excluded_by_reason(report):
             lines.append(f"{bullet}Left out {_plural(count, 'call')}: {reason}")

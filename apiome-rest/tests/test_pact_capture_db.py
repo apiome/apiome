@@ -364,3 +364,70 @@ def test_the_routes_read_and_refuse_as_the_store_does(env: Dict[str, Any]) -> No
 
     assert client.delete(f"{base}/sessions/{session}").status_code == 204
     assert client.get(f"{base}/sessions/{session}").status_code == 404
+
+
+# ---------------------------------------------------------------------------------------------
+# Field usage and protocols (PFX-9.8, #7326)
+# ---------------------------------------------------------------------------------------------
+
+
+def _usage(env: Dict[str, Any], session: str, which: str = "seed", *, expired: bool = False) -> None:
+    expires = "now() - interval '1 minute'" if expired else "now() + interval '7 days'"
+    env["cursor"].execute(
+        f"""INSERT INTO apiome.mock_consumer_capture_field_usage
+              (session_id, tenant_id, operation, paths, reports, source, first_reported_at,
+               last_reported_at, expires_at)
+            VALUES (%s::uuid, %s::uuid, 'GET /invoices/{{id}}', '["$.id"]'::jsonb, 2, 'sdk', now(), now(),
+                    {expires})""",
+        (session, env[which]["tenant"]),
+    )
+
+
+def _has_field_usage(env: Dict[str, Any]) -> None:
+    env["cursor"].execute("SELECT to_regclass('apiome.mock_consumer_capture_field_usage') AS t")
+    if not env["cursor"].fetchone()["t"]:
+        pytest.skip("V465 not applied")
+
+
+def test_field_usage_is_read_per_workspace_and_summarised_on_the_session(env: Dict[str, Any]) -> None:
+    _has_field_usage(env)
+    from app.pact_capture_store import list_field_usage
+
+    db, seed = env["db"], env["seed"]["tenant"]
+    mine = _session(env)
+    _usage(env, mine)
+    theirs = _session(env, "other")
+    _usage(env, theirs, "other")
+    rows = list_field_usage(db.execute_query, seed, [mine, theirs])
+    assert [(row["session_id"], row["paths"]) for row in rows] == [(mine, ["$.id"])]
+    assert read_session(db.execute_query, seed, mine)["field_usage"]["operations"] == 1
+    assert read_session(db.execute_query, seed, mine)["field_usage"]["reports"] == 2
+
+
+def test_expired_field_usage_is_never_read(env: Dict[str, Any]) -> None:
+    _has_field_usage(env)
+    from app.pact_capture_store import list_field_usage
+
+    db, seed = env["db"], env["seed"]["tenant"]
+    mine = _session(env)
+    _usage(env, mine, expired=True)
+    assert list_field_usage(db.execute_query, seed, [mine]) == []
+    assert read_session(db.execute_query, seed, mine)["field_usage"]["operations"] == 0
+
+
+def test_a_grpc_call_may_store_a_grpc_status_and_a_rest_call_may_not(env: Dict[str, Any]) -> None:
+    _has_field_usage(env)
+    cursor = env["cursor"]
+    mine = _session(env)
+    insert = """INSERT INTO apiome.mock_consumer_capture_call
+          (session_id, tenant_id, captured_at, via, method, path, path_template, status, origin, request,
+           response, expires_at, protocol)
+        VALUES (%s::uuid, %s::uuid, now(), 'header', 'GRPC', '/a.B/C', '/a.B/C', 0, 'spec', '{}', '{}',
+                now() + interval '1 day', %s)"""
+    cursor.execute(insert, (mine, env["seed"]["tenant"], "grpc"))
+    cursor.execute("SAVEPOINT status")
+    with pytest.raises(psycopg2.errors.CheckViolation):
+        cursor.execute(insert, (mine, env["seed"]["tenant"], "http"))
+    cursor.execute("ROLLBACK TO SAVEPOINT status")
+    calls = list_calls(env["db"].execute_query, env["seed"]["tenant"], mine, limit=10)
+    assert [call["protocol"] for call in calls] == ["grpc"]

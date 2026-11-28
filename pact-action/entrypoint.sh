@@ -25,6 +25,7 @@
 #   INPUT_MOCK                  record: the mocked API, <project>/<version>
 #   INPUT_RUN                   record: the test command, run with bash -c
 #   INPUT_MATCHING              record: exact | type | spec
+#   INPUT_FIELDS                record: all | read (read needs field-usage reports, PFX-9.8)
 #   INPUT_PUBLISH               record: true | false
 #   INPUT_PROVIDER              record: optional provider name
 #   INPUT_VERSION               the application version (action.yml defaults it to the commit)
@@ -166,7 +167,13 @@ case "${COMMAND}" in
       exact | type | spec) ;;
       *) refuse "input 'matching' must be exact, type or spec (got: ${MATCHING})" ;;
     esac
+    FIELDS="${INPUT_FIELDS:-all}"
+    case "${FIELDS}" in
+      all | read) ;;
+      *) refuse "input 'fields' must be all or read (got: ${FIELDS})" ;;
+    esac
     args+=(--mock "${MOCK}" --consumer "${PACTICIPANT}" --consumer-app-version "${VERSION}" --matching "${MATCHING}")
+    [[ "${FIELDS}" == "all" ]] || args+=(--fields "${FIELDS}")
     [[ -z "${INPUT_BRANCH:-}" ]] || args+=(--branch "${INPUT_BRANCH}")
     while IFS= read -r tag; do args+=(--tag "${tag}"); done < <(input_lines "${INPUT_TAGS:-}")
     [[ -z "${BUILD_URL:-}" ]] || args+=(--build-url "${BUILD_URL}")

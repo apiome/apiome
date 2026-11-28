@@ -232,6 +232,41 @@ def test_the_npm_entry_point_declares_what_it_exports():
     assert "export declare const provenance: ApiomeProvenance;" in declarations
 
 
+def test_the_npm_package_ships_the_opt_in_field_usage_hook():
+    """PFX-9.8: the mock's recorder, byte for byte, under `<package>/fieldUsage` with typings."""
+    from app.pact_field_usage_recorder import RECORDER_JS, RECORDER_TYPES
+
+    dist = _build("npm")
+    assert _read(dist.content, "package/fieldUsage.js") == RECORDER_JS
+    assert _read(dist.content, "package/fieldUsage.d.ts") == RECORDER_TYPES
+    manifest = json.loads(_read(dist.content, "package/package.json"))
+    assert "fieldUsage.js" in manifest["files"] and "fieldUsage.d.ts" in manifest["files"]
+    assert manifest["exports"]["./fieldUsage"] == {"types": "./fieldUsage.d.ts", "default": "./fieldUsage.js"}
+    assert manifest["exports"]["."]["default"] == "./index.js"
+    readme = _read(dist.content, "package/README.md")
+    assert "## Field usage (opt-in)" in readme and "@acme/widgets-sdk/fieldUsage" in readme
+
+
+def test_the_pypi_package_has_no_field_usage_hook():
+    dist = _build("pypi")
+    assert not any("fieldUsage" in name for name in _names(dist.content))
+
+
+def test_the_field_usage_hook_loads_under_node_and_records_nothing_until_asked(tmp_path):
+    dist = _build("npm")
+    with tarfile.open(fileobj=io.BytesIO(dist.content)) as archive:
+        archive.extractall(tmp_path)
+    module = tmp_path / "package" / "fieldUsage.js"
+    script = (
+        f"const m = require({str(module)!r});"
+        "if (typeof m.recordFieldUsage !== 'function') throw new Error('no hook');"
+        "process.stdout.write(typeof globalThis.apiomeFieldUsage);"
+    )
+    result = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=60)
+    assert result.returncode == 0, result.stderr
+    assert result.stdout == "undefined", "requiring the module must not install anything"
+
+
 # --------------------------------------------------------------------------------------------
 # PyPI
 # --------------------------------------------------------------------------------------------

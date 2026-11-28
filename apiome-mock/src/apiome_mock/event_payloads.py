@@ -108,6 +108,7 @@ class EncodedEvent:
         encoding: ``json``, ``avro`` or ``protobuf``.
         source: Where the payload came from (``SOURCE_*``).
         message_key: The canonical message it was built for.
+        payload: The payload before encoding (what a consumer capture records, PFX-9.8).
     """
 
     value: bytes
@@ -116,6 +117,7 @@ class EncodedEvent:
     encoding: str
     source: str
     message_key: str
+    payload: Any = None
 
 
 def channel_scenario_key(channel_key: str) -> str:
@@ -256,14 +258,13 @@ def _protobuf_descriptor(api: CanonicalApi, message: Message) -> Any:
         EventRejectedError: ``unsupported-schema`` when the payload is not a modelled record type
             (an AsyncAPI ``.proto`` text payload is not compiled by the mock).
     """
-    from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
-
-    from apiome_mock.proto_descriptor_builder import (
+    from app.canonical_proto_descriptors import (
         _message_name,
         _package_name,
         _resolve_type_key,
         build_descriptor_set,
     )
+    from google.protobuf import descriptor_pb2, descriptor_pool, message_factory
 
     type_key = _resolve_type_key(api, message.payload) if message.payload is not None else None
     type_ = api.type_by_key(type_key) if type_key else None
@@ -446,4 +447,5 @@ def build_event(
         encoding=encoding,
         source=source,
         message_key=message.key,
+        payload=value,
     )

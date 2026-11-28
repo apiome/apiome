@@ -3,7 +3,7 @@
 ::
 
     apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" \\
-      [--consumer-app-version 3.4.0] [--matching type] [--publish] -- npm test
+      [--consumer-app-version 3.4.0] [--matching type] [--fields all] [--publish] -- npm test
 
 1. **Start.** Finds the mocked version and its hosted mock (refused, with how to turn it on, when
    the mock is off). An earlier capture of the same consumer version is deleted so the pact holds
@@ -15,7 +15,10 @@
 3. **Stop.** Waits until the mock has written the calls (the count stops changing), and revokes
    the capture URL.
 4. **Generate.** ``POST …/pact-broker/pacts/generate`` (PFX-9.2) turns the session into a pact,
-   written to ``--pact-dir`` (``pacts/<consumer>-<provider>.json``).
+   written to ``--pact-dir`` (``pacts/<consumer>-<provider>.json``). ``--fields read`` (PFX-9.8)
+   expects only the response fields the tests reported reading — wrap ``fetch`` with the SDK's
+   ``fieldUsage`` hook (``recordFieldUsage({mockUrl: $APIOME_MOCK_URL, capture: $APIOME_MOCK_CAPTURE})``);
+   without a report the generation is refused with the reason.
 5. **Publish** (``--publish``): ``POST …/pact-broker/pacts/record`` (PFX-9.6) hands the pact, the
    command's result, the branch, tags and build URL to the mock's standing recording policy, which
    publishes it (by default only when the command passed), holds it for review when it got looser
@@ -67,6 +70,7 @@ from apiome_cli.pact_record import (
     DEFAULT_SETTLE_SECONDS,
     EXIT_INTERRUPTED,
     EXIT_NOT_FOUND,
+    FIELDS,
     MATCHING,
     MockRef,
     MockTarget,
@@ -260,9 +264,12 @@ def _generate(
     *,
     matching: str,
     provider: Optional[str],
+    fields: str = "all",
 ) -> Optional[dict[str, Any]]:
     """``POST …/pacts/generate``; records a problem and returns ``None`` when it is refused."""
     body: dict[str, Any] = {"session": session_id, "matching": matching}
+    if fields != "all":
+        body["fields"] = fields
     if provider:
         body["provider"] = provider
     response = conn.client.post_raw(conn.broker_path("/pacts/generate"), json=body)
@@ -357,6 +364,15 @@ def record(
         "--matching",
         click_type=click.Choice(MATCHING),
         help="exact: the recorded values; type: any value of the same type; spec: type plus the spec's formats.",
+    ),
+    fields: str = typer.Option(
+        "all",
+        "--fields",
+        click_type=click.Choice(FIELDS),
+        help=(
+            "all: every response field the mock returned; read: only the fields the tests reported reading "
+            "(the SDK's fieldUsage hook or the mock's browser recorder)."
+        ),
     ),
     publish: bool = typer.Option(
         False,
@@ -491,6 +507,7 @@ def record(
             conn,
             outcome,
             matching=matching,
+            fields=fields,
             provider=provider,
             pact_dir=pact_dir,
             publish=publish,
@@ -519,6 +536,7 @@ def _finish(
     outcome: RecordOutcome,
     *,
     matching: str,
+    fields: str,
     provider: Optional[str],
     pact_dir: Path,
     publish: bool,
@@ -536,6 +554,7 @@ def _finish(
             conn,
             outcome,
             matching=matching,
+            fields=fields,
             provider=provider,
             pact_dir=pact_dir,
             publish=publish,
@@ -557,6 +576,7 @@ def _finish_steps(
     outcome: RecordOutcome,
     *,
     matching: str,
+    fields: str,
     provider: Optional[str],
     pact_dir: Path,
     publish: bool,
@@ -576,7 +596,7 @@ def _finish_steps(
         )
         return
     answer = _generate(
-        conn, outcome, str(session["id"]), matching=matching, provider=provider
+        conn, outcome, str(session["id"]), matching=matching, provider=provider, fields=fields
     )
     if answer is None:
         return

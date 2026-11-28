@@ -271,6 +271,108 @@ def test_calls_are_read_a_page_at_a_time(store: Dict[str, MagicMock]) -> None:
     assert report["summary"]["calls"] == 501 and seen[0] is None and seen[1] is not None
 
 
+# --- field usage and other protocols (PFX-9.8) ------------------------------------------------------
+
+_USAGE_ROW = {
+    "session_id": SESSION,
+    "operation": "GET /invoices/{id}",
+    "paths": ["$.id"],
+    "reports": 3,
+    "source": "sdk",
+    "last_reported_at": None,
+}
+
+
+def test_fields_read_without_any_report_is_refused(store: Dict[str, MagicMock]) -> None:
+    with pytest.raises(GenerateError) as raised:
+        run_generation(_FakeDb(), TENANT, _request(options=GenerateOptions(fields="read")))
+    assert raised.value.code == "pact-generate-field-usage-unavailable"
+    assert "fieldUsage" in str(raised.value)
+
+
+def test_fields_read_keeps_what_the_reports_say_and_summarises_them(store: Dict[str, MagicMock]) -> None:
+    with patch("app.pact_generate_store.list_field_usage", return_value=[dict(_USAGE_ROW)]) as usage:
+        outcome = run_generation(_FakeDb(), TENANT, _request(options=GenerateOptions(fields="read")))
+    assert usage.call_args.args[1:] == (TENANT, [SESSION])
+    report = outcome["report"]
+    assert report["fields"] == "read"
+    assert report["field_usage"] == {
+        "available": True,
+        "operations": 1,
+        "reports": 3,
+        "sources": ["sdk"],
+        "unmatched": [],
+    }
+    assert report["interactions"][0]["fields"] == "read"
+    assert outcome["pact"]["interactions"][0]["response"]["body"]["content"] == {"id": 1}
+    assert outcome["pact"]["metadata"]["apiome"]["generatedFrom"]["fields"] == "read"
+
+
+def test_usage_for_an_operation_the_pact_lacks_is_reported_unmatched(store: Dict[str, MagicMock]) -> None:
+    row = {**_USAGE_ROW, "operation": "GET /elsewhere"}
+    with patch("app.pact_generate_store.list_field_usage", return_value=[row]):
+        report = run_generation(_FakeDb(), TENANT, _request())["report"]
+    assert report["fields"] == "all"
+    assert report["field_usage"]["unmatched"] == ["GET /elsewhere"]
+
+
+def test_usage_rows_of_several_sessions_are_merged() -> None:
+    from app.pact_generate_store import _field_usage, _Loaded
+
+    loaded = _Loaded([], "c", "1", "v", "p", "proj", "1", None, {}, {}, session_ids=["s1", "s2"])
+    rows = [
+        {**_USAGE_ROW, "session_id": "s1", "paths": ["$.id"]},
+        {**_USAGE_ROW, "session_id": "s2", "paths": ["$.amount"], "source": "browser"},
+    ]
+    with patch("app.pact_generate_store.list_field_usage", return_value=rows):
+        usage, summary = _field_usage(MagicMock(), TENANT, loaded)
+    assert usage == {"GET /invoices/{id}": frozenset({("id",), ("amount",)})}
+    assert summary["reports"] == 6 and summary["sources"] == ["browser", "sdk"]
+
+
+def test_message_pacts_are_checked_against_the_asyncapi_form(store: Dict[str, MagicMock]) -> None:
+    from app.pact_generate_store import _spec_check
+
+    pact = {
+        "consumer": {"name": "c"},
+        "provider": {"name": "p"},
+        "interactions": [
+            {
+                "type": "Asynchronous/Messages",
+                "description": "message invoice-created",
+                "contents": {"content": {"id": 1}, "contentType": "application/json", "encoded": False},
+                "metadata": {"contentType": "application/json", "channel": "invoice-created"},
+            }
+        ],
+        "metadata": {"pactSpecification": {"version": "4.0"}},
+    }
+    asyncapi = {
+        "asyncapi": "2.6.0",
+        "info": {"title": "t", "version": "1"},
+        "channels": {
+            "invoice-created": {
+                "subscribe": {"message": {"payload": {"type": "object", "properties": {"id": {"type": "integer"}}}}}
+            }
+        },
+    }
+    checked = _spec_check(pact, None, None, protocols=frozenset({"message"}), asyncapi=asyncapi)
+    assert checked["success"] is True
+    missing = _spec_check(pact, None, None, protocols=frozenset({"message"}), asyncapi_reason="no model")
+    assert missing == {"verdict": None, "success": None, "failures": [], "reason": "no model"}
+    replay = _spec_check(pact, spec_document(), None, protocols=frozenset({"grpc"}))
+    assert replay["verdict"] is None and "replaying" in replay["reason"]
+
+
+def test_grpc_calls_read_the_model_and_a_model_that_fails_degrades(store: Dict[str, MagicMock]) -> None:
+    grpc_call = {**CALLS[0], "protocol": "grpc", "operation_key": "grpc /a.B/C", "path_template": "/a.B/C"}
+    store["list_calls"].side_effect = lambda *a, **k: [grpc_call]
+    db = _FakeDb()
+    db.load_canonical_api = MagicMock(side_effect=RuntimeError("boom"))  # type: ignore[attr-defined]
+    outcome = run_generation(db, TENANT, _request())
+    assert outcome["pact"] is None
+    assert "descriptors could not be built" in outcome["report"]["excluded"][0]["reason"]
+
+
 # --- the route --------------------------------------------------------------------------------------
 
 
@@ -327,13 +429,24 @@ def test_the_route_refuses_without_either_permission(allowed: MagicMock, denied:
     run.assert_not_called()
 
 
-def test_fields_read_is_refused_with_the_reason(allowed: MagicMock) -> None:
-    with patch("app.pact_generate_routes.run_generation") as run:
+def test_fields_read_without_usage_is_refused_with_the_reason(allowed: MagicMock) -> None:
+    refusal = GenerateError("pact-generate-field-usage-unavailable", "needs field-usage reports from the SDK")
+    with patch("app.pact_generate_routes.run_generation", side_effect=refusal):
         response = client.post(_URL, json={"session": SESSION, "fields": "read"})
     assert response.status_code == 422
-    assert response.json()["detail"]["code"] == "pact-generate-field-usage-unavailable"
-    assert "field-usage reports" in response.json()["detail"]["message"]
-    run.assert_not_called()
+    detail = response.json()["detail"]
+    assert detail["code"] == "pact-generate-field-usage-unavailable"
+    assert "field-usage reports" in detail["message"]
+    assert detail["pointer"] == "/fields"
+
+
+def test_fields_read_is_passed_to_the_engine(allowed: MagicMock) -> None:
+    with patch(
+        "app.pact_generate_routes.run_generation", return_value={"pact": None, "report": {"bytes": 0}}
+    ) as run:
+        response = client.post(_URL, json={"session": SESSION, "fields": "read"})
+    assert response.status_code == 200
+    assert run.call_args.args[2].options.fields == "read"
 
 
 @pytest.mark.parametrize(

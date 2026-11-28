@@ -216,6 +216,7 @@
     {
       "description": "GET /customers/{id} returns 200",
       "operation": "GET /customers/{id}",
+      "protocol": "http",
       "status": 200,
       "state": null,
       "state_source": null,
@@ -225,6 +226,7 @@
         "10"
       ],
       "distinct_paths": 2,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],
@@ -250,6 +252,7 @@
     {
       "description": "GET /invoices/{id} returns 200",
       "operation": "GET /invoices/{id}",
+      "protocol": "http",
       "status": 200,
       "state": null,
       "state_source": null,
@@ -260,6 +263,7 @@
         "3"
       ],
       "distinct_paths": 3,
+      "fields": "all",
       "notes": [
         "The query differed between calls; the first call's is kept.",
         "Request headers the spec does not declare are left out: accept, user-agent."
@@ -276,6 +280,7 @@
     {
       "description": "GET /invoices/{id} returns 404 given not-found",
       "operation": "GET /invoices/{id}",
+      "protocol": "http",
       "status": 404,
       "state": "not-found",
       "state_source": "scenario",
@@ -285,6 +290,7 @@
         "5"
       ],
       "distinct_paths": 2,
+      "fields": "all",
       "notes": [
         "Request headers the spec does not declare are left out: user-agent."
       ],

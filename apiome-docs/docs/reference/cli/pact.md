@@ -509,6 +509,7 @@ apiome pact record [OPTIONS] [COMMAND]...
 | `--build-url` | text |  |  | http(s) URL of the CI build. Default: the CI's. |
 | `--provider` | text |  |  | The provider's name. Default: the pacticipant bound to the mocked project. |
 | `--matching` | `exact` \| `type` \| `spec` | `type` |  | exact: the recorded values; type: any value of the same type; spec: type plus the spec's formats. |
+| `--fields` | `all` \| `read` | `all` |  | all: every response field the mock returned; read: only the fields the tests reported reading (the SDK's fieldUsage hook or the mock's browser recorder). |
 | `--publish` | flag |  |  | Publish the pact through the mock's recording policy: by default only when the command passed, and a pact that got looser is published with its owners told, or held for review. |
 | `--pact-dir` | directory | `pacts` |  | Where to write &lt;consumer&gt;-&lt;provider&gt;.json. |
 | `--append` | flag |  |  | Keep calls an earlier run recorded for this consumer version (default: start clean). |

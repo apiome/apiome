@@ -265,6 +265,7 @@
         "--build-url": "Review \u2192 Publish pact (the publish route records the build URL)",
         "--provider": "Where the interactions come from \u2192 Provider",
         "--matching": "How strict \u2192 Values",
+        "--fields": "How strict \u2192 Response fields (Only what was read needs field-usage reports)",
         "--publish": "Review \u2192 Publish pact",
         "--pact-dir": "Review \u2192 Download",
         "--append": "Record more (Start clean deletes the earlier calls)",

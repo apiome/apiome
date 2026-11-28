@@ -858,3 +858,50 @@ def test_the_json_report_carries_the_policys_answer(api: FakeApi, monkeypatch: p
     payload = json.loads(result.stdout)
     assert payload["published"] is True and payload["recording"]["outcome"] == "published"
     assert "publish" not in payload["recording"] and payload["publish"][0]["notices"]
+
+
+# --- field usage (PFX-9.8) ---------------------------------------------------------------------
+
+
+def test_fields_read_asks_for_only_what_was_read_and_says_so(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.generated = {"pact": _PACT, "report": _report(fields="read")}
+    _child(monkeypatch, api)
+    result = _record("--fields", "read")
+    assert result.exit_code == 0, result.output
+    assert api.bodies["generate"] == {
+        "session": _SESSION_ID,
+        "matching": "type",
+        "fields": "read",
+    }
+    assert "only the fields read" in result.output
+
+
+def test_fields_all_is_the_default_and_not_sent(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _child(monkeypatch, api)
+    result = _record()
+    assert result.exit_code == 0, result.output
+    assert "fields" not in api.bodies["generate"]
+    assert "only the fields read" not in result.output
+
+
+def test_fields_read_without_a_report_is_refused_with_the_reason(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    api.status[r"POST .*/pacts/generate"] = 422
+    _child(monkeypatch, api)
+    result = _record("--fields", "read")
+    assert result.exit_code == 1
+    assert "the pact could not be generated" in result.output
+
+
+def test_an_unknown_fields_value_is_a_usage_error(
+    api: FakeApi, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    child = _child(monkeypatch, api)
+    result = _record("--fields", "some")
+    assert result.exit_code != 0
+    assert child.argv is None and not api.requests

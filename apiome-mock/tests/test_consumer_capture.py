@@ -618,16 +618,19 @@ class _SweepPool:
         return _Ctx()
 
 
-def test_the_sweeper_deletes_calls_then_sessions_in_batches() -> None:
-    pool = _SweepPool([10, 10, 3, 2])
+def test_the_sweeper_deletes_calls_then_field_usage_then_sessions_in_batches() -> None:
+    pool = _SweepPool([10, 10, 3, 4, 2])
     deleted = asyncio.run(sweep_expired_captures(pool, batch_size=10))  # type: ignore[arg-type]
-    assert deleted == 25
-    assert [("call" in sql, "ANY(ARRAY(" in sql) for sql in pool.seen] == [
-        (True, True),
-        (True, True),
-        (True, True),
-        (False, True),
+    assert deleted == 29
+    tables = ["capture_call", "capture_field_usage", "capture_session"]
+    assert [next(t for t in tables if t in sql) for sql in pool.seen] == [
+        "capture_call",
+        "capture_call",
+        "capture_call",
+        "capture_field_usage",
+        "capture_session",
     ]
+    assert all("ANY(ARRAY(" in sql for sql in pool.seen)
 
 
 def test_the_module_never_reads_the_database_on_submit() -> None:

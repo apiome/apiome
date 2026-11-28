@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.718.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.719.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pact-broker` · 140 operations
 
@@ -1066,9 +1066,11 @@ Turn a capture session — the calls a consumer made to the hosted mock with `X-
 - **Grouping.** Calls are grouped by operation (method and spec path), status and provider state; each group is one interaction. Calls injected by chaos mode, calls nothing in the spec matched and calls the mock refused are left out, each listed in `report.excluded` with its reason.
 - **Provider states** come from the `X-Mock-Scenario` behind a scenario answer (named after the scenario) or the stateful `X-Mock-Session` behind a session answer; path parameter values are its `params`.
 - **Matching.** `exact`, `type` (default) or `spec` (type plus the spec's `uuid`, `date-time`, `date` formats, `pattern`s and integers). A field is expected when every response of the group has it; anything left out is in the interaction's `left_out` with the reason. A field redaction removed is restored from the spec's example with a type match, or left out.
+- **Only what was read.** `fields: read` keeps only the response fields the consumer reported reading (the SDK's `fieldUsage` hook or the mock's browser recorder post them to the mock); each removed field is in `left_out` with the reason, and an interaction no report covers says so and keeps every field (`fields: all` on its row). `report.field_usage` says what reports the source has.
+- **Protocols.** GraphQL operations become GraphQL-over-HTTP interactions, gRPC calls protobuf-plugin `Synchronous/Messages` interactions (the version's descriptors in `metadata.plugins`), and event messages `Asynchronous/Messages` interactions; `interactions[].protocol` says which. A call that cannot be expressed (a streaming gRPC method) is in `report.excluded` with the reason.
 - **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it did not apply, why (`not_applied`).
 - **Leaving interactions out.** `leave_out` names interactions that stay out of the pact; each is listed in `report.left_out_interactions` with its calls.
-- **Checked and compared.** `report.spec_usage` says how many of the spec's operations, and of the response fields those operations declare, the pact uses. `report.spec_check` compares the pact with the mocked spec revision; `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.
+- **Checked and compared.** `report.spec_usage` says how many of the spec's operations, and of the response fields those operations declare, the pact uses. `report.spec_check` compares the pact with the mocked spec revision (AsyncAPI for message pacts; GraphQL and gRPC pacts are checked by replay instead, and `reason` says so); `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.
 
 `pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact with the usual publish route.
 
@@ -1096,7 +1098,7 @@ Request body for generate a pact from a mock capture session.
 | --- | --- | --- |
 | 200 | Successful response for generate a pact from a mock capture session. | `application/json` object |
 | 404 | `capture-session-not-found`: unknown, expired or another workspace's session; `capture-version-not-found`: the `traffic` or `scenarios` mock version is not the workspace's. | — |
-| 422 | `pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read`), `pact-generate-scenarios-spec-unavailable` (the spec cannot be read to answer scenarios), or an invalid body (none or several sources, a window that ends before it starts). | — |
+| 422 | `pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read` and no field-usage report for the source), `pact-generate-scenarios-spec-unavailable` (the spec cannot be read to answer scenarios), or an invalid body (none or several sources, a window that ends before it starts). | — |
 | 429 | `pact-generate-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker/pacts/generate/scenarios` {#get-generate-scenarios-v1-tenants-tenant-slug-pact-broker-pacts-generate-scenarios-get}
@@ -4579,7 +4581,7 @@ A stored override.
 | `scenarios` | `PactGenerateScenarios` or null | no | Operations × mock scenarios instead of captured calls. |
 | `provider` | string or null | no | The provider's name. Default: the pacticipant bound to the mocked project. |
 | `matching` | enum `"exact"`, `"type"`, `"spec"` | no | `exact`: the first call's values. `type`: any value of the same type. `spec`: by type, plus the spec's formats and patterns. |
-| `fields` | enum `"all"`, `"read"` | no | `all`: every field in every response. `read` needs field-usage reports and is refused for now. |
+| `fields` | enum `"all"`, `"read"` | no | `all`: every field in every response. `read`: only the fields the consumer's field-usage reports say it read (an operation no report covers keeps every field); refused when the source has no report. |
 | `overrides` | array of `PactGenerateOverride` | no | Overrides. |
 | `leave_out` | array of string | no | Interactions to keep out of the pact, each by its description (`GET /invoices/{id} returns 404 given not-found`, as `report.interactions[].description` names it). Each is listed in `report.left_out_interactions`; a name the session has no interaction for is listed there too. |
 | `previous` | string | no | Diff against `latest` (the consumer's newest pact for the provider), `none`, or a consumer version number. |
