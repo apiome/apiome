@@ -26,6 +26,10 @@ screen there, and every screen that changes something shows the command that doe
 - **You are moving off a self-hosted Pact Broker.** Point the same CLI commands and library
   options at Apiome; [Pact Broker compatibility](./compatibility.mdx) lists every endpoint and
   whether Apiome serves it.
+- **You want consumer pacts without writing Pact tests.** Run the consumer against Apiome's hosted
+  mock and let Apiome [write the pact from its calls](./pact-from-mock.mdx) — recorded on the page,
+  from past traffic, from mock scenarios, or on every CI run — then serve the published pacts back
+  as a stub. Neither Pact Broker nor PactFlow does this.
 - **You want deploys gated on contracts.** Ask [can-i-deploy](./can-i-deploy.mdx) before each
   deployment, and let [contract webhooks](./webhooks.mdx) start a provider build when a pact
   changes.
@@ -265,6 +269,11 @@ Publish page** link carries the pact over to the full page.
 | Read a pact's interactions, verification status and changes since the previous one | [Pact detail](./pact-detail.mdx) |
 | See which applications depend on each other, and where a pact fails | [Integration network](./network.mdx) |
 | Publish a consumer's pacts and fetch them back | [Publish and fetch pacts](./publish-pacts.mdx) |
+| Get a consumer's pact from its calls to the hosted mock, with no Pact library | [Pact from a mock](./pact-from-mock.mdx) |
+| Build a pact from past mock traffic, or from operations × mock scenarios with no traffic | [Other sources](./pact-from-mock.mdx#other-sources-past-traffic-and-scenarios) |
+| Record a pact on every CI run; hold one that asks for less than the last | [Record from a pipeline](./pact-from-mock.mdx#record-from-a-pipeline) and [keep it current from CI](./pact-from-mock.mdx#keep-it-current-from-ci) |
+| Expect only the response fields a consumer reads; record GraphQL, gRPC and event pacts | [Report which fields the consumer reads](./pact-from-mock.mdx#report-which-fields-the-consumer-reads) and [other protocols](./pact-from-mock.mdx#graphql-grpc-and-event-channels) |
+| Give consumer teams a stub that answers only what the published pacts promise | [Serve pacts as a mock](./pact-from-mock.mdx#serve-pacts-as-a-mock) |
 | Tell a provider's verifier which pacts to check | [Choose pacts to verify with selectors](./selectors.mdx) |
 | Verify a new expectation without breaking the provider's build | [Pending and work-in-progress pacts](./pending-and-wip.mdx) |
 | Report whether a provider version honours each pact | [Publish verification results](./verification-results.mdx) |
@@ -296,7 +305,8 @@ Publish page** link carries the pact over to the full page.
 
 ## How the pieces fit
 
-1. **The consumer publishes.** Its Pact tests write a pact file, and its build
+1. **The consumer publishes.** Its Pact tests write a pact file — or Apiome
+   [writes it from the consumer's calls to the hosted mock](./pact-from-mock.mdx) — and its build
    [publishes it](./publish-pacts.mdx) with the consumer version and branch. The consumer and the
    provider are registered as [pacticipants](./concepts.mdx) the first time a pact names them.
    Identical pacts are stored once as one **pact version**, so an unchanged pact is verified once.
@@ -334,6 +344,17 @@ as a verification result, so steps 4 and 6 work the same way. A consumer without
 [export a pact](./bi-directional.mdx#consumers-without-a-pact-file) from the surface it declared in
 Apiome. A provider that sends messages publishes its AsyncAPI document instead, and its consumers'
 [message pacts](./message-pacts.mdx) are compared with it the same way.
+
+**Pacts from mocks.** A consumer that runs against the hosted mock already shows what it relies on.
+Tag its calls with `X-Mock-Capture` and Apiome turns them into the consumer's pact: grouped by
+operation, provider states taken from the scenario or session behind each answer, values matched by
+type or by the spec, and — when the consumer [reports which fields it reads](./pact-from-mock.mdx#report-which-fields-the-consumer-reads)
+— only those fields. REST, GraphQL, gRPC and event-channel calls all record. `apiome pact record`
+and the GitHub Action's `record` command do it from CI, and a
+[recording policy](./pact-from-mock.mdx#keep-it-current-from-ci) decides per mock and consumer
+whether each build's pact is published or held for review when it got looser. In the other
+direction, a [pact stub](./pact-from-mock.mdx#serve-pacts-as-a-mock) answers consumer teams with what
+the published pacts promise rather than everything the spec allows.
 
 **Inside the registry.** The broker is not a separate tool beside your specifications; its data
 flows into them:
