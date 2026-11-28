@@ -1,27 +1,35 @@
 #!/usr/bin/env bash
-# apiome/pact-action entrypoint (PFX-4.3 / #6940).
+# apiome/pact-action entrypoint (PFX-4.3 / #6940; record: PFX-9.4 / #7322).
 #
 # Runs one `apiome pact` command for a GitHub Actions job:
 #
 #   publish            publish the consumer's pacts for this commit and branch
 #   can-i-deploy       gate a pull request or a deploy on the broker's verdict
 #   record-deployment  record what was deployed, after the deploy (on merge)
+#   record             run the consumer's tests against the hosted mock, turn the calls into a
+#                      pact and publish it (`apiome pact record … -- bash -c "<run>"`)
 #
 # The command's markdown output (`-o markdown`) is written to apiome-pact-<command>.md in the
 # workspace, appended to the job summary and — for publish and can-i-deploy on a pull request —
 # upserted as one sticky PR comment. The step exits with the CLI's code, as pact-broker does:
-# 0 when it worked (or the version is deployable), 1 otherwise. Input problems are refused here
-# with the reason, before anything is sent, and also exit 1.
+# 0 when it worked (or the version is deployable), 1 otherwise — for record, the tests' own exit
+# code when they failed. Input problems are refused here with the reason, before anything is sent,
+# and also exit 1.
 #
 # Env (set by action.yml from the inputs):
-#   INPUT_COMMAND               publish | can-i-deploy | record-deployment
+#   INPUT_COMMAND               publish | can-i-deploy | record-deployment | record
 #   INPUT_BROKER_BASE_URL       broker base URL; empty reads PACT_BROKER_BASE_URL
 #   INPUT_BROKER_TOKEN          API key; empty reads PACT_BROKER_TOKEN (or PACT_BROKER_PASSWORD)
 #   INPUT_PACTS                 publish: paths, one per line
-#   INPUT_PACTICIPANT           can-i-deploy / record-deployment: the application
+#   INPUT_PACTICIPANT           can-i-deploy / record-deployment: the application; record: the consumer
+#   INPUT_MOCK                  record: the mocked API, <project>/<version>
+#   INPUT_RUN                   record: the test command, run with bash -c
+#   INPUT_MATCHING              record: exact | type | spec
+#   INPUT_PUBLISH               record: true | false
+#   INPUT_PROVIDER              record: optional provider name
 #   INPUT_VERSION               the application version (action.yml defaults it to the commit)
-#   INPUT_BRANCH                publish: the branch (action.yml defaults it to the PR head branch)
-#   INPUT_TAGS                  publish: tags, one per line
+#   INPUT_BRANCH                publish / record: the branch (action.yml defaults it to the PR head branch)
+#   INPUT_TAGS                  publish / record: tags, one per line
 #   INPUT_ENVIRONMENT           can-i-deploy / record-deployment: the environment's name
 #   INPUT_APPLICATION_INSTANCE  record-deployment: optional instance
 #   INPUT_RETRY_WHILE_UNKNOWN   can-i-deploy: non-negative integer
@@ -64,11 +72,11 @@ refuse() {
 # ---------------------------------------------------------------------------------------------
 
 case "${COMMAND}" in
-  publish | can-i-deploy | record-deployment) ;;
-  "") refuse "input 'command' is required: publish, can-i-deploy or record-deployment" ;;
+  publish | can-i-deploy | record-deployment | record) ;;
+  "") refuse "input 'command' is required: publish, can-i-deploy, record-deployment or record" ;;
   *)
-    refuse "unsupported command '${COMMAND}': pact-action runs publish, can-i-deploy or" \
-      "record-deployment; run any other apiome pact command in a run: step"
+    refuse "unsupported command '${COMMAND}': pact-action runs publish, can-i-deploy," \
+      "record-deployment or record; run any other apiome pact command in a run: step"
     ;;
 esac
 
@@ -88,6 +96,7 @@ esac
 
 COMMENT="$(bool_input comment "${INPUT_COMMENT:-true}")" || refuse "${COMMENT}"
 DRY_RUN="$(bool_input dry-run "${INPUT_DRY_RUN:-false}")" || refuse "${DRY_RUN}"
+PUBLISH="$(bool_input publish "${INPUT_PUBLISH:-true}")" || refuse "${PUBLISH}"
 
 VERSION="${INPUT_VERSION:-}"
 PACTICIPANT="${INPUT_PACTICIPANT:-}"
@@ -144,8 +153,30 @@ case "${COMMAND}" in
     args+=(--pacticipant "${PACTICIPANT}" --version "${VERSION}" --environment "${ENVIRONMENT}")
     [[ -z "${INPUT_APPLICATION_INSTANCE:-}" ]] || args+=(--application-instance "${INPUT_APPLICATION_INSTANCE}")
     ;;
+  record)
+    MOCK="${INPUT_MOCK:-}"
+    [[ -n "${MOCK}" ]] ||
+      refuse "input 'mock' is required for record: the mocked API as <project>/<version>, such as billing-api/2.7.0"
+    [[ "${MOCK}" =~ ^[^/]+/[^/]+$ ]] ||
+      refuse "input 'mock' must be <project>/<version>, such as billing-api/2.7.0 (got: ${MOCK})"
+    [[ -n "${PACTICIPANT}" ]] || refuse "input 'pacticipant' is required for record: the consumer whose tests run"
+    [[ -n "${INPUT_RUN:-}" ]] || refuse "input 'run' is required for record: the test command, such as npm test"
+    MATCHING="${INPUT_MATCHING:-type}"
+    case "${MATCHING}" in
+      exact | type | spec) ;;
+      *) refuse "input 'matching' must be exact, type or spec (got: ${MATCHING})" ;;
+    esac
+    args+=(--mock "${MOCK}" --consumer "${PACTICIPANT}" --consumer-app-version "${VERSION}" --matching "${MATCHING}")
+    [[ -z "${INPUT_BRANCH:-}" ]] || args+=(--branch "${INPUT_BRANCH}")
+    while IFS= read -r tag; do args+=(--tag "${tag}"); done < <(input_lines "${INPUT_TAGS:-}")
+    [[ -z "${BUILD_URL:-}" ]] || args+=(--build-url "${BUILD_URL}")
+    [[ -z "${INPUT_PROVIDER:-}" ]] || args+=(--provider "${INPUT_PROVIDER}")
+    [[ "${PUBLISH}" != "true" ]] || args+=(--publish)
+    ;;
 esac
 args+=(--output markdown)
+# The tests run last, after `--`, through bash so `run:` reads as it would in a run: step.
+[[ "${COMMAND}" != "record" ]] || args+=(-- bash -c "${INPUT_RUN}")
 
 # ---------------------------------------------------------------------------------------------
 # Run
@@ -156,12 +187,19 @@ ERRORS="$(mktemp)"
 trap 'rm -f "${ERRORS}"' EXIT
 
 echo "pact-action: apiome ${args[*]}"
-"${APIOME_BIN}" "${args[@]}" >"${REPORT}" 2>"${ERRORS}"
-code=$?
-
-cat "${REPORT}"
-if [[ -s "${ERRORS}" ]]; then
-  cat "${ERRORS}" >&2
+if [[ "${COMMAND}" == "record" ]]; then
+  # The tests' output streams to the log as it happens (the CLI sends it to stderr) and is kept
+  # for the summary's Messages; the report alone goes to the report file.
+  { "${APIOME_BIN}" "${args[@]}" 2>&1 1>&3 | tee "${ERRORS}" >&2; } 3>"${REPORT}"
+  code=${PIPESTATUS[0]}
+  cat "${REPORT}"
+else
+  "${APIOME_BIN}" "${args[@]}" >"${REPORT}" 2>"${ERRORS}"
+  code=$?
+  cat "${REPORT}"
+  if [[ -s "${ERRORS}" ]]; then
+    cat "${ERRORS}" >&2
+  fi
 fi
 
 set_output exit-code "${code}"
@@ -179,7 +217,7 @@ if [[ -n "${GITHUB_STEP_SUMMARY:-}" ]]; then
 fi
 
 # ---------------------------------------------------------------------------------------------
-# Sticky PR comment (publish and can-i-deploy, pull requests only)
+# Sticky PR comment (publish, can-i-deploy and record, pull requests only)
 # ---------------------------------------------------------------------------------------------
 
 if [[ "${COMMENT}" == "true" && "${COMMAND}" != "record-deployment" ]]; then

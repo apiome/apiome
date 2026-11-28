@@ -18,7 +18,7 @@ Pact Broker: publish pacts, can-i-deploy, deployments, webhooks and verification
 apiome pact [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`can-i-deploy`](#pact-can-i-deploy), [`check`](#pact-check), [`create-environment`](#pact-create-environment), [`create-or-update-pacticipant`](#pact-create-or-update-pacticipant), [`create-version-tag`](#pact-create-version-tag), [`create-webhook`](#pact-create-webhook), [`delete-pacticipant`](#pact-delete-pacticipant), [`delete-version`](#pact-delete-version), [`describe-version`](#pact-describe-version), [`export-consumer-contract`](#pact-export-consumer-contract), [`export-postman`](#pact-export-postman), [`list-pacticipants`](#pact-list-pacticipants), [`migrate`](#pact-migrate), [`publish`](#pact-publish), [`publish-consumer-contract`](#pact-publish-consumer-contract), [`publish-provider-contract`](#pact-publish-provider-contract), [`publish-verification-results`](#pact-publish-verification-results), [`record-deployment`](#pact-record-deployment), [`record-release`](#pact-record-release), [`record-support-ended`](#pact-record-support-ended), [`record-undeployment`](#pact-record-undeployment), [`restore-version`](#pact-restore-version), [`retention`](#pact-retention), [`scaffold-provider-tests`](#pact-scaffold-provider-tests), [`setup`](#pact-setup), [`verify`](#pact-verify).
+Subcommands: [`can-i-deploy`](#pact-can-i-deploy), [`check`](#pact-check), [`create-environment`](#pact-create-environment), [`create-or-update-pacticipant`](#pact-create-or-update-pacticipant), [`create-version-tag`](#pact-create-version-tag), [`create-webhook`](#pact-create-webhook), [`delete-pacticipant`](#pact-delete-pacticipant), [`delete-version`](#pact-delete-version), [`describe-version`](#pact-describe-version), [`export-consumer-contract`](#pact-export-consumer-contract), [`export-postman`](#pact-export-postman), [`list-pacticipants`](#pact-list-pacticipants), [`migrate`](#pact-migrate), [`publish`](#pact-publish), [`publish-consumer-contract`](#pact-publish-consumer-contract), [`publish-provider-contract`](#pact-publish-provider-contract), [`publish-verification-results`](#pact-publish-verification-results), [`record`](#pact-record), [`record-deployment`](#pact-record-deployment), [`record-release`](#pact-record-release), [`record-support-ended`](#pact-record-support-ended), [`record-undeployment`](#pact-record-undeployment), [`restore-version`](#pact-restore-version), [`retention`](#pact-retention), [`scaffold-provider-tests`](#pact-scaffold-provider-tests), [`setup`](#pact-setup), [`verify`](#pact-verify).
 
 ## apiome pact can-i-deploy {#pact-can-i-deploy}
 
@@ -478,6 +478,43 @@ apiome pact publish-verification-results [OPTIONS] REPORT
 | `--verifier` | text |  |  | The tool that wrote the report. |
 | `--verifier-version` | text |  |  | That tool's version. |
 | `--fail-on-failure` | flag |  |  | Exit 1 when the published result is a failure. |
+| `--broker-base-url`, `-b` | text |  |  | Broker base URL, https://&lt;api&gt;/v1/tenants/&lt;tenant&gt;/pact-broker (overrides PACT_BROKER_BASE_URL). |
+| `--broker-token`, `-k` | text |  |  | Workspace API key (overrides PACT_BROKER_TOKEN). Prefer the variable: argv is visible to others. |
+
+## apiome pact record {#pact-record}
+
+Record a pact from a test run against the hosted mock: start a capture, run, stop, generate, publish.
+
+Runs the command after -- with APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER (X-Mock-Capture) and APIOME_MOCK_CAPTURE (&lt;consumer&gt;@&lt;version&gt;) in its environment; point the tests at the mock and send the header. Then turns the calls into a pact (pacts/&lt;consumer&gt;-&lt;provider&gt;.json) and, with --publish and a passing command, publishes it. Exits with the command's code when it failed, 1 when nothing was recorded or the generation or publish was refused, else 0.
+
+```text
+apiome pact record [OPTIONS] [COMMAND]...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `COMMAND...` | text |  | The test command, after --: e.g. -- npm test. It runs as given, not through a shell. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--mock` | text |  | yes | The mocked API, &lt;project&gt;/&lt;version&gt; (slug or id, version label). |
+| `--consumer`, `-c` | text |  | yes | The consumer's name, as its pacts name it. |
+| `--consumer-app-version`, `-a` | text |  |  | The consumer build's version. Default: the commit (CI variables, then git rev-parse HEAD). |
+| `--branch` | text |  |  | The branch the build came from. Default: the CI branch, then git's. |
+| `--tag`, `-t` | text (repeatable) |  |  | Tag the consumer version when publishing (repeatable). |
+| `--build-url` | text |  |  | http(s) URL of the CI build. Default: the CI's. |
+| `--provider` | text |  |  | The provider's name. Default: the pacticipant bound to the mocked project. |
+| `--matching` | `exact` \| `type` \| `spec` | `type` |  | exact: the recorded values; type: any value of the same type; spec: type plus the spec's formats. |
+| `--publish` | flag |  |  | Publish the pact when the command passed. |
+| `--pact-dir` | directory | `pacts` |  | Where to write &lt;consumer&gt;-&lt;provider&gt;.json. |
+| `--append` | flag |  |  | Keep calls an earlier run recorded for this consumer version (default: start clean). |
+| `--capture-url` | flag |  |  | Also export APIOME_MOCK_CAPTURE_URL, a private capture URL for clients that cannot add a header. |
+| `--settle-timeout` | float range | `15.0` |  | Seconds to wait, after the command, for the mock to write the calls. |
+| `--output`, `-o` | text | `table` |  | table, json or markdown. |
 | `--broker-base-url`, `-b` | text |  |  | Broker base URL, https://&lt;api&gt;/v1/tenants/&lt;tenant&gt;/pact-broker (overrides PACT_BROKER_BASE_URL). |
 | `--broker-token`, `-k` | text |  |  | Workspace API key (overrides PACT_BROKER_TOKEN). Prefer the variable: argv is visible to others. |
 

@@ -1262,14 +1262,24 @@ export function readFromMockPrefill(
 
 // --- the same, from anywhere -----------------------------------------------------------------------
 
+/** The test command **The same, from anywhere** shows; the page has no field for it. */
+export const RECORD_EXAMPLE_COMMAND = 'npm test';
+
 /**
- * What the page would do, for **The same, from anywhere**. `apiome pact record` wraps a test
- * command and ships with PFX-9.4 (#7322); until then the REST request is the way from a pipeline.
+ * What the page would do, for **The same, from anywhere**: `apiome pact record` (PFX-9.4, #7322)
+ * wraps the consumer's tests — it starts a capture, runs them against the mock, waits for the calls,
+ * generates the pact and publishes it — and the GitHub Action's `record` command does the same.
+ * The REST pill is the generation request itself. Overrides and left-out interactions are the
+ * review's, which the command has no flag for, so each is listed as not carried.
  *
- * @param input - The session and the choices.
+ * @param input - The mock, the consumer, the session and the choices.
  * @returns The action a `CommandBlock` renders.
  */
 export function fromMockCommandAction(input: {
+  project: string;
+  version: string;
+  consumer: string;
+  consumerVersion: string;
   session: string | null;
   provider: string;
   matching: Matching;
@@ -1277,10 +1287,33 @@ export function fromMockCommandAction(input: {
   leaveOut: string[];
   tenant?: string;
 }): PactAction {
+  const mock = `${input.project.trim() || '<project>'}/${input.version.trim() || '<version>'}`;
+  const unsupported: PactAction['unsupported'] = [];
+  if (input.overrides.length) {
+    unsupported.push({
+      what: `Per-field overrides (${input.overrides.length})`,
+      reason: 'apiome pact record generates with the Values and Response fields choices only; review the overrides here.',
+      inRest: true,
+    });
+  }
+  if (input.leaveOut.length) {
+    unsupported.push({
+      what: `Interactions left out (${input.leaveOut.length})`,
+      reason: 'apiome pact record keeps every interaction the tests made; leave some out here, or stop the tests making them.',
+      inRest: true,
+    });
+  }
   return {
-    verb: null,
-    noCommandReason:
-      'apiome pact record — which starts a capture, runs your tests, and writes the pact — ships with PFX-9.4 (#7322). Until then, generate from a pipeline with the REST request, then publish the answer’s pact with apiome pact publish.',
+    verb: 'record',
+    options: [
+      { flag: '--mock', value: mock, actionInput: 'mock' },
+      { flag: '--consumer', value: input.consumer.trim() || '<consumer>', actionInput: 'pacticipant' },
+      { flag: '--consumer-app-version', value: input.consumerVersion.trim(), actionInput: 'version' },
+      { flag: '--provider', value: input.provider.trim(), actionInput: 'provider' },
+      { flag: '--matching', value: input.matching, actionInput: 'matching' },
+      { flag: '--publish', value: true, actionInput: 'publish' },
+    ],
+    wrapped: { value: RECORD_EXAMPLE_COMMAND, actionInput: 'run' },
     rest: {
       method: 'POST',
       path: tenantPath(input.tenant ?? '', `/${GENERATE_PROXY_PATH}`),
@@ -1292,5 +1325,6 @@ export function fromMockCommandAction(input: {
         ...(input.leaveOut.length ? { leave_out: input.leaveOut } : {}),
       },
     },
+    ...(unsupported.length ? { unsupported } : {}),
   };
 }

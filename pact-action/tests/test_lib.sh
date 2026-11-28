@@ -51,6 +51,8 @@ eq "key publish id" "publish:web-app" "$(comment_key publish web-app "" "")"
 eq "key can-i-deploy" "can-i-deploy:Billing-Service@production" \
   "$(comment_key can-i-deploy "" "Billing Service" production)"
 eq "key cannot close the marker" "can-i-deploy:x-y-z@prod" "$(comment_key can-i-deploy "" "x-->y <z" prod)"
+eq "key record" "record:Orders-UI" "$(comment_key record "" "Orders UI" "")"
+eq "key record id" "record:web" "$(comment_key record web "Orders UI" "")"
 
 # render_comment
 printf 'Published the pacts of web version abc\n' >"${TMP}/publish.md"
@@ -79,6 +81,17 @@ body="$(render_comment record-deployment 0 "${TMP}/empty.md" "${TMP}/noerr.txt" 
 grep -q '`Billing` version `abc` — \*\*recorded\*\* in `production`' <<<"${body}" || fail "record line"
 body="$(render_comment record-deployment 1 "${TMP}/empty.md" "${TMP}/noerr.txt" "Billing" production abc false)"
 grep -q "not recorded\*\* (exit 1)" <<<"${body}" || fail "record failure"
+
+body="$(render_comment record 0 "${TMP}/publish.md" "${TMP}/noerr.txt" "Orders UI" "" 0123456789abcdef false)"
+grep -q "### Pact: recorded from the mock" <<<"${body}" || fail "record heading"
+grep -q '`Orders UI` version `0123456789ab` — \*\*recorded\*\*' <<<"${body}" || fail "record verdict: ${body}"
+for n in $(seq 1 60); do echo "test log line ${n}"; done >"${TMP}/long.txt"
+body="$(render_comment record 2 "${TMP}/empty.md" "${TMP}/long.txt" "Orders UI" "" abc false)"
+grep -q "\*\*failed\*\* (exit 2)" <<<"${body}" || fail "record failure line"
+grep -q "Messages (the last 40 lines" <<<"${body}" || fail "record messages are labelled as trimmed"
+grep -qxF "test log line 60" <<<"${body}" || fail "the last line is shown"
+grep -qxF "test log line 21" <<<"${body}" || fail "the 40th-from-last line is shown"
+if grep -qxF "test log line 20" <<<"${body}"; then fail "older lines are trimmed"; fi
 
 # set_output
 export GITHUB_OUTPUT="${TMP}/out"

@@ -141,7 +141,7 @@ describe('the four surfaces', () => {
     const surface = pactCommandSurfaces(action).find((s) => s.id === 'github-action')!;
     expect(surface.text).toContain('  run: |\n    apiome pact create-environment \\\n      --name staging');
     expect(surface.text).toContain('    PACT_BROKER_TOKEN: ${{ secrets.PACT_BROKER_TOKEN }}');
-    expect(surface.notes?.[0]).toContain('runs publish, can-i-deploy and record-deployment');
+    expect(surface.notes?.[0]).toContain('runs publish, can-i-deploy, record-deployment and record');
   });
 
   it('say why Pact CLI cannot do an Apiome-only verb', () => {

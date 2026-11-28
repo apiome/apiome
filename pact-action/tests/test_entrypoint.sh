@@ -1,6 +1,8 @@
 #!/usr/bin/env bash
-# Tests for pact-action/entrypoint.sh (PFX-4.3 / #6940): the CLI arguments each command sends,
-# exit-code propagation, every refusal, the job summary, and the sticky PR comment.
+# Tests for pact-action/entrypoint.sh (PFX-4.3 / #6940; record: PFX-9.4 / #7322): the CLI arguments
+# each command sends, exit-code propagation, every refusal, the job summary, and the sticky PR comment.
+# `record` runs npm, pytest and go test commands (stand-ins on PATH) through a stub CLI that runs the
+# command after `--` the way apiome pact record does.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -200,7 +202,7 @@ reset_env; export INPUT_COMMENT=1; run; expect_refused "input 'comment' must be 
 
 reset_env; export INPUT_COMMAND=""; run; expect_refused "input 'command' is required"
 reset_env; export INPUT_COMMAND=create-webhook; run
-expect_refused "unsupported command 'create-webhook': pact-action runs publish, can-i-deploy or record-deployment"
+expect_refused "unsupported command 'create-webhook': pact-action runs publish, can-i-deploy, record-deployment or record"
 reset_env; export INPUT_BROKER_BASE_URL=""; run; expect_refused "input 'broker-base-url' is required"
 reset_env; export INPUT_BROKER_BASE_URL=api.example.com; run; expect_refused "must be an http(s) URL"
 reset_env; export INPUT_BROKER_TOKEN=""; run; expect_refused "input 'broker-token' is required"
@@ -285,5 +287,140 @@ reset_env; export INPUT_COMMAND=record-deployment GITHUB_EVENT_NAME=push INPUT_P
 expect_refused "input 'pacticipant' is required for record-deployment"
 reset_env; export INPUT_COMMAND=record-deployment GITHUB_EVENT_NAME=push INPUT_ENVIRONMENT=""; run
 expect_refused "input 'environment' is required for record-deployment"
+
+# --- record -----------------------------------------------------------------------------------
+
+# Write a stub CLI that behaves like `apiome pact record`: it logs its arguments, runs the command
+# after `--` with the mock's variables (test output to stderr, as the real CLI does with
+# --output markdown), prints a markdown report and exits with the command's code — or with `$1`
+# when that is set and the command passed (a failed generation or publish).
+install_record_stub() {
+  cat >"${BIN}/apiome" <<EOF
+#!/usr/bin/env bash
+printf '%s\n' "\$@" >"\${ARGS_LOG}"
+while [[ \$# -gt 0 && "\$1" != "--" ]]; do shift; done
+shift
+export APIOME_MOCK_URL=https://mock.example/acme/billing-api/2.7.0
+export APIOME_MOCK_CAPTURE_HEADER=X-Mock-Capture
+export APIOME_MOCK_CAPTURE="Orders UI@0123456789abcdef"
+"\$@" >&2
+code=\$?
+echo '**Recorded \`Orders UI@0123456789abcdef\` against \`billing-api/2.7.0\`**'
+if [[ \${code} -eq 0 && -n "${1:-}" ]]; then
+  echo "- **Not done:** the pact was not published"
+  exit ${1:-0}
+fi
+exit \${code}
+EOF
+  chmod +x "${BIN}/apiome"
+}
+
+# Write stand-ins for npm, pytest and go: each checks it got the mock's variables, prints like the
+# real tool, and fails with exit FAKE_TEST_CODE when it is set.
+install_test_runners() {
+  local tool
+  for tool in npm pytest go; do
+    cat >"${BIN}/${tool}" <<EOF
+#!/usr/bin/env bash
+[[ "\${APIOME_MOCK_URL:-}" == https://mock.example/* ]] || { echo "${tool}: no APIOME_MOCK_URL"; exit 90; }
+[[ "\${APIOME_MOCK_CAPTURE_HEADER:-}" == X-Mock-Capture ]] || { echo "${tool}: no capture header"; exit 91; }
+[[ -n "\${APIOME_MOCK_CAPTURE:-}" ]] || { echo "${tool}: no capture value"; exit 92; }
+echo "${tool} \$* against \${APIOME_MOCK_URL} as \${APIOME_MOCK_CAPTURE}"
+exit \${FAKE_TEST_CODE:-0}
+EOF
+    chmod +x "${BIN}/${tool}"
+  done
+}
+
+ORIGINAL_PATH="${PATH}"
+
+# Reset to a pull-request run of `record` with every input valid and the stubs on PATH.
+reset_record() {
+  reset_env
+  export INPUT_COMMAND=record INPUT_MOCK=billing-api/2.7.0 INPUT_PACTICIPANT="Orders UI" INPUT_RUN="npm test"
+  export INPUT_MATCHING=type INPUT_PUBLISH=true INPUT_TAGS="" INPUT_PROVIDER=""
+  unset FAKE_TEST_CODE
+  export PATH="${BIN}:${ORIGINAL_PATH}"
+  install_record_stub
+  install_test_runners
+}
+
+reset_record
+run
+[[ "${CODE}" -eq 0 ]] || fail "record: expected 0, got ${CODE}: ${OUT}"
+expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consumer-app-version 0123456789abcdef \
+  --matching type --branch feature/x --build-url https://github.com/acme/web/actions/runs/7 --publish \
+  --output markdown -- bash -c "npm test"
+grep -q "npm test against https://mock.example/acme/billing-api/2.7.0 as Orders UI@0123456789abcdef" <<<"${OUT}" ||
+  fail "npm's output must stream to the log: ${OUT}"
+grep -q 'Recorded `Orders UI@0123456789abcdef`' "${GITHUB_WORKSPACE}/apiome-pact-record.md" || fail "record report file"
+if grep -q "npm test against" "${GITHUB_WORKSPACE}/apiome-pact-record.md"; then fail "test output must stay out of the report"; fi
+grep -q "### Pact: recorded from the mock" "${GITHUB_STEP_SUMMARY}" || fail "record summary heading"
+grep -q '`Orders UI` version `0123456789ab` — \*\*recorded\*\*' "${GITHUB_STEP_SUMMARY}" || fail "record summary verdict"
+grep -q "Messages (the last 40 lines" "${GITHUB_STEP_SUMMARY}" || fail "record messages are trimmed"
+grep -qxF "marker=<!-- apiome-pact-action:record:Orders-UI -->" "${STICKY_LOG}" || fail "record marker: $(cat "${STICKY_LOG}")"
+grep -qxF "exit-code=0" "${GITHUB_OUTPUT}" || fail "record exit-code output"
+
+# pytest and go test pass through the same way.
+for command in "pytest -q tests/contract" "go test ./..."; do
+  reset_record
+  export INPUT_RUN="${command}"
+  run
+  [[ "${CODE}" -eq 0 ]] || fail "record ${command}: expected 0, got ${CODE}: ${OUT}"
+  grep -qF -- "${command} against https://mock.example" <<<"${OUT}" || fail "${command} output: ${OUT}"
+  tail -n 1 "${ARGS_LOG}" | grep -qxF "${command}" || fail "${command} is the last argument"
+done
+
+# Failing tests: their own exit code is the step's.
+for code in 1 2; do
+  reset_record
+  export INPUT_RUN="go test ./..." FAKE_TEST_CODE="${code}"
+  run
+  [[ "${CODE}" -eq "${code}" ]] || fail "failing go test: expected ${code}, got ${CODE}: ${OUT}"
+  grep -qxF "exit-code=${code}" "${GITHUB_OUTPUT}" || fail "exit-code=${code} output"
+  grep -q -- "— \*\*failed\*\* (exit ${code})" "${STICKY_LOG}" || fail "failed record comment"
+  grep -q "::error::pact-action: apiome pact record exited ${code}" <<<"${OUT}" || fail "record failure annotation"
+done
+for runner in "pytest" "npm test"; do
+  reset_record
+  export INPUT_RUN="${runner}" FAKE_TEST_CODE=1
+  run
+  [[ "${CODE}" -eq 1 ]] || fail "failing ${runner}: expected 1, got ${CODE}"
+done
+
+# Tests pass but the pact is not published: the CLI's 1 is the step's, with the reason.
+reset_record
+install_record_stub 1
+run
+[[ "${CODE}" -eq 1 ]] || fail "unpublished pact: expected 1, got ${CODE}: ${OUT}"
+grep -q "the pact was not published" "${STICKY_LOG}" || fail "the reason reaches the comment"
+
+# Options: tags, a provider, strict matching, no publish; a whole shell command line.
+reset_record
+export INPUT_TAGS=$'rc\nbeta' INPUT_PROVIDER="Billing Service" INPUT_MATCHING=spec INPUT_PUBLISH=false
+export INPUT_RUN="npm ci && npm test -- --runInBand" INPUT_BRANCH="" BUILD_URL=""
+run
+[[ "${CODE}" -eq 0 ]] || fail "record options: expected 0, got ${CODE}: ${OUT}"
+expect_args pact record --mock billing-api/2.7.0 --consumer "Orders UI" --consumer-app-version 0123456789abcdef \
+  --matching spec --tag rc --tag beta --provider "Billing Service" --output markdown \
+  -- bash -c "npm ci && npm test -- --runInBand"
+grep -q "npm test -- --runInBand against" <<<"${OUT}" || fail "the shell command line runs whole: ${OUT}"
+
+# comment-id keys a record comment too.
+reset_record
+export INPUT_COMMENT_ID=web
+run
+grep -qxF "marker=<!-- apiome-pact-action:record:web -->" "${STICKY_LOG}" || fail "record comment-id marker"
+
+# Refusals.
+reset_record; export INPUT_MOCK=""; run; expect_refused "input 'mock' is required for record"
+reset_record; export INPUT_MOCK=billing-api; run; expect_refused "input 'mock' must be <project>/<version>"
+reset_record; export INPUT_MOCK=a/b/c; run; expect_refused "input 'mock' must be <project>/<version>"
+reset_record; export INPUT_PACTICIPANT=""; run; expect_refused "input 'pacticipant' is required for record"
+reset_record; export INPUT_RUN=""; run; expect_refused "input 'run' is required for record"
+reset_record; export INPUT_MATCHING=loose; run; expect_refused "input 'matching' must be exact, type or spec (got: loose)"
+reset_record; export INPUT_PUBLISH=yes; run; expect_refused "input 'publish' must be true or false (got: yes)"
+reset_record; export INPUT_VERSION=""; run; expect_refused "input 'version' is empty"
+export PATH="${ORIGINAL_PATH}"
 
 echo "test_entrypoint: ok"

@@ -252,6 +252,30 @@
       }
     },
     {
+      "cli": "record",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "rest": "POST /v1/tenants/{tenant}/pact-broker/pacts/generate",
+      "fields": {
+        "command": "Record a session \u2192 the set-up snippet: run your app or its tests with the header",
+        "--mock": "Where the interactions come from \u2192 Mock \u2014 project and Mock \u2014 version",
+        "--consumer": "Where the interactions come from \u2192 Consumer",
+        "--consumer-app-version": "Where the interactions come from \u2192 Consumer version",
+        "--branch": "Review \u2192 Publish pact (the publish route records the branch)",
+        "--tag": "Review \u2192 Publish pact (the publish route records the tags)",
+        "--build-url": "Review \u2192 Publish pact (the publish route records the build URL)",
+        "--provider": "Where the interactions come from \u2192 Provider",
+        "--matching": "How strict \u2192 Values",
+        "--publish": "Review \u2192 Publish pact",
+        "--pact-dir": "Review \u2192 Download",
+        "--append": "Record more (Start clean deletes the earlier calls)",
+        "--capture-url": "No way to add a header? \u2192 the private capture URL",
+        "--settle-timeout": "The live counter while recording",
+        "--output": "Captured calls and The pact so far (the CLI\u2019s text, markdown or JSON output)",
+        "--broker-base-url": "The workspace you are signed in to",
+        "--broker-token": "Your session"
+      }
+    },
+    {
       "cli": "record-deployment",
       "ui": "/ade/dashboard/pacts/environments",
       "rest": "POST /v1/tenants/{tenant}/pact-broker/pacticipants/{pacticipant}/versions/{version}/deployed-versions/environment/{environment}",
@@ -836,24 +860,21 @@
       "bff": "/api/pact/from-mock/generate",
       "rest": "POST /v1/tenants/{tenant}/pact-broker/pacts/generate",
       "ui": "/ade/dashboard/pacts/from-mock",
-      "cli": null,
-      "reason": "Generates a pact from a capture session and stores nothing. apiome pact record, which wraps a test command and calls the same route, ships with PFX-9.4 (#7322)."
+      "cli": "record"
     },
     {
       "method": "POST",
       "bff": "/api/pact/from-mock/links",
       "rest": "POST /v1/tenants/{tenant}/pact-captures/links",
       "ui": "/ade/dashboard/pacts/from-mock",
-      "cli": null,
-      "reason": "Creates a private capture URL for a consumer that cannot add the X-Mock-Capture header. A command line sets the header itself; apiome pact record (PFX-9.4, #7322) exports it to the wrapped command."
+      "cli": "record"
     },
     {
       "method": "DELETE",
       "bff": "/api/pact/from-mock/sessions/[sessionId]",
       "rest": "DELETE /v1/tenants/{tenant}/pact-captures/sessions/{session}",
       "ui": "/ade/dashboard/pacts/from-mock",
-      "cli": null,
-      "reason": "Start clean: deletes the capture session the page is watching. apiome pact record (PFX-9.4, #7322) starts each run on a fresh consumer version instead."
+      "cli": "record"
     }
   ]
 }

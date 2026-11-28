@@ -1,8 +1,9 @@
 name: Apiome Pact
 description: >
   Publish pacts, gate a pull request or a deploy on can-i-deploy with one sticky
-  PR comment, and record a deployment on merge — the apiome pact commands, with
-  pact-broker's flags and exit codes, against your Apiome workspace's Pact Broker.
+  PR comment, record a deployment on merge, and record a consumer's pact from its
+  tests against the hosted mock — the apiome pact commands, with pact-broker's
+  flags and exit codes, against your Apiome workspace's Pact Broker.
 author: Apiome
 
 branding:
@@ -11,7 +12,7 @@ branding:
 
 inputs:
   command:
-    description: What to run — publish, can-i-deploy or record-deployment.
+    description: What to run — publish, can-i-deploy, record-deployment or record.
     required: true
   broker-base-url:
     description: >
@@ -30,7 +31,31 @@ inputs:
     required: false
     default: pacts
   pacticipant:
-    description: can-i-deploy / record-deployment — the application being deployed.
+    description: >
+      can-i-deploy / record-deployment — the application being deployed; record — the
+      consumer whose tests run, as its pacts name it.
+    required: false
+    default: ""
+  mock:
+    description: record — the mocked API, <project>/<version>, such as billing-api/2.7.0.
+    required: false
+    default: ""
+  run:
+    description: >
+      record — the test command, such as npm test, pytest or go test ./... It runs with
+      bash -c and gets APIOME_MOCK_URL, APIOME_MOCK_CAPTURE_HEADER and APIOME_MOCK_CAPTURE.
+    required: false
+    default: ""
+  matching:
+    description: record — exact, type (default) or spec.
+    required: false
+    default: type
+  publish:
+    description: record — when true (default), publish the pact when the tests pass.
+    required: false
+    default: "true"
+  provider:
+    description: record — the provider's name. Empty uses the pacticipant bound to the mocked project.
     required: false
     default: ""
   version:
@@ -41,12 +66,12 @@ inputs:
     default: ""
   branch:
     description: >
-      publish — the branch the version came from. Empty uses the pull request's head
+      publish / record — the branch the version came from. Empty uses the pull request's head
       branch, or the branch the workflow runs on.
     required: false
     default: ""
   tags:
-    description: publish — tags for the consumer version, one per line.
+    description: publish / record — tags for the consumer version, one per line.
     required: false
     default: ""
   environment:
@@ -71,8 +96,8 @@ inputs:
     default: "false"
   comment:
     description: >
-      When true (default), publish and can-i-deploy upsert one sticky comment on the pull
-      request with their result. Outside a pull request nothing is posted.
+      When true (default), publish, can-i-deploy and record upsert one sticky comment on the
+      pull request with their result. Outside a pull request nothing is posted.
     required: false
     default: "true"
   comment-id:
@@ -98,7 +123,9 @@ inputs:
 
 outputs:
   exit-code:
-    description: Exit code of the apiome pact command (0 = it worked / deployable, 1 = anything else).
+    description: >
+      Exit code of the apiome pact command (0 = it worked / deployable, 1 = anything else;
+      record — the tests' own code when they failed).
     value: ${{ steps.pact.outputs.exit-code }}
   report-path:
     description: Path to the command's markdown output inside the workspace.
@@ -127,6 +154,11 @@ runs:
         INPUT_BROKER_TOKEN: ${{ inputs.broker-token }}
         INPUT_PACTS: ${{ inputs.pacts }}
         INPUT_PACTICIPANT: ${{ inputs.pacticipant }}
+        INPUT_MOCK: ${{ inputs.mock }}
+        INPUT_RUN: ${{ inputs.run }}
+        INPUT_MATCHING: ${{ inputs.matching }}
+        INPUT_PUBLISH: ${{ inputs.publish }}
+        INPUT_PROVIDER: ${{ inputs.provider }}
         INPUT_VERSION: ${{ inputs.version || github.event.pull_request.head.sha || github.sha }}
         INPUT_BRANCH: ${{ inputs.branch || github.head_ref || github.ref_name }}
         INPUT_TAGS: ${{ inputs.tags }}

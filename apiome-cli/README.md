@@ -690,6 +690,24 @@ apiome pact retention set --main-branch-latest 5 --other-branch-latest 1 --other
   --keep-tag keep --nightly --restore-days 30
 ```
 
+`apiome pact record` (PFX-9.4) records a pact from a test run against the hosted mock. It runs the
+command after `--` (as given, not through a shell) with three variables added to its environment —
+`APIOME_MOCK_URL` (the mock's address), `APIOME_MOCK_CAPTURE_HEADER` (`X-Mock-Capture`) and
+`APIOME_MOCK_CAPTURE` (`<consumer>@<version>`) — so the tests point their HTTP client at the mock and
+send the header. `--capture-url` also exports `APIOME_MOCK_CAPTURE_URL`, a private capture URL revoked
+when the run ends. Afterwards it waits for the mock to store the calls (`--settle-timeout`, default 15 s),
+generates the pact (`POST …/pact-broker/pacts/generate`, `--matching exact|type|spec`), writes it to
+`--pact-dir` (default `pacts/<consumer>-<provider>.json`) and, with `--publish` and a passing command,
+publishes it with the branch, tags and build URL. The version defaults to the commit (CI variables, then
+`git rev-parse HEAD`) and the branch to the CI's or git's. An earlier capture of the same consumer version
+is deleted first (`--append` keeps it). Exit code: the command's own when it failed (even `2`), else `1`
+when nothing was recorded or the generation or publish was refused, else `0`.
+
+```bash
+apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" --matching type --publish -- npm test
+apiome pact record --mock billing-api/2.7.0 --consumer "Orders UI" -a 3.4.0 -- pytest tests/contract
+```
+
 `delete-version` is soft: `restore-version` brings the version back with its pacts, results and
 deployments until it is purged (`APIOME_PACT_DELETION_GRACE_DAYS`, default 30). A version that is
 deployed or released is refused — record its undeployment first; the CLI never forces it (PFX-8.11).
