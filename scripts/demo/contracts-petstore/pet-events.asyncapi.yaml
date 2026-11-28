@@ -1,0 +1,61 @@
+asyncapi: 2.6.0
+info:
+  title: Pet Store Events
+  version: 1.0.0
+  description: >-
+    Events the Pet Store publishes when pets are added and adopted. Used by the Contracts demo:
+    the Notification Service's message pact is checked against this document, and its hosted mock
+    delivers these messages over WebSocket and SSE.
+channels:
+  pet/added:
+    description: A pet was added to the store.
+    subscribe:
+      operationId: onPetAdded
+      message:
+        $ref: '#/components/messages/PetAdded'
+  pet/adopted:
+    description: A pet found a home.
+    subscribe:
+      operationId: onPetAdopted
+      message:
+        $ref: '#/components/messages/PetAdopted'
+components:
+  messages:
+    PetAdded:
+      name: PetAdded
+      title: Pet added
+      contentType: application/json
+      payload:
+        type: object
+        required: [petId, name]
+        properties:
+          petId:
+            type: integer
+            format: int64
+            description: The new pet's id.
+          name:
+            type: string
+            description: The pet's name.
+          category:
+            type: string
+            description: Dog, cat, bird and so on.
+    PetAdopted:
+      name: PetAdopted
+      title: Pet adopted
+      contentType: application/json
+      payload:
+        type: object
+        required: [petId, adopterEmail, adoptedAt]
+        properties:
+          petId:
+            type: integer
+            format: int64
+            description: The adopted pet's id.
+          adopterEmail:
+            type: string
+            format: email
+            description: Who adopted it.
+          adoptedAt:
+            type: string
+            format: date-time
+            description: When the adoption was confirmed.
