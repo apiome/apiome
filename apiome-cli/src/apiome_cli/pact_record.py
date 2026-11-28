@@ -36,7 +36,7 @@ MATCHING = ("exact", "type", "spec")
 #: The longest consumer name or version the mock records (``pact_capture.MAX_NAME_CHARS``).
 MAX_NAME_CHARS = 200
 
-#: Seconds the mock may hold calls before writing them (its flush interval is 2 s).
+#: Seconds to wait, after the command, for the mock to write its calls (it flushes every 2 s).
 DEFAULT_SETTLE_SECONDS = 15.0
 
 #: Exit code when the wrapped command cannot be started (as a shell reports it).

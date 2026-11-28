@@ -85,7 +85,9 @@ from apiome_cli.pact_record import (
 )
 
 #: Seconds between two reads of the capture while waiting for it to settle (tests set it to 0).
-POLL_SECONDS = 1.0
+#: Longer than the mock's flush interval (2 s), so two equal reads always span a flush and calls
+#: still queued in the mock are never mistaken for a settled capture.
+POLL_SECONDS = 2.5
 
 #: Days a ``--capture-url`` link lasts; it is revoked when the run ends.
 CAPTURE_URL_DAYS = 1
