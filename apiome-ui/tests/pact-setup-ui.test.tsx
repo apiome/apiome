@@ -10,7 +10,7 @@
  * * **Connect your pipelines**: the key is created with the Pact consumer + deploy scopes, shown once
  *   and recorded by id and prefix; secrets are written with it; each repository's outcome is listed;
  *   without a linked GitHub account the action is a copyable snippet;
- * * **The first consumer pact**: two paths, the choice saved, the button going to the page that does it;
+ * * **The first consumer pact**: three paths (the mock first), the choice saved, the button going to the page that does it;
  * * **The provider's side**: the spec-as-contract switch is put through the existing sources route;
  * * **Gate deploys**: pull requests for linked repositories; a skipped one shows its workflow;
  *   **Show the workflow** previews; **Finish set-up** marks the section;
@@ -383,12 +383,15 @@ describe('Connect your pipelines', () => {
 });
 
 describe('The first consumer pact', () => {
-  it('offers two paths, saves the choice and goes to the page that does it', async () => {
+  it('offers three paths with the mock first, saves the choice and goes to the page that does it', async () => {
     render(<SetupClient />);
     const form = await open('first-pact');
-    expect(within(form).getAllByRole('radio')).toHaveLength(2);
-    expect(within(form).queryByText(/mock/i)).not.toBeInTheDocument();
-    expect(within(form).getByTestId('pset-first-pact-go')).toHaveAttribute('href', '/ade/dashboard/pacts/publish');
+    expect(within(form).getAllByRole('radio')).toHaveLength(3);
+    // Record it from the mock is the default (PFX-9.3, #7321) until the workspace picks another.
+    expect(within(form).getByLabelText(/Record it from the mock/)).toBeChecked();
+    expect(within(form).getByTestId('pset-first-pact-go')).toHaveAttribute('href', '/ade/dashboard/pacts/from-mock');
+    expect(within(form).getByTestId('pset-first-pact-go')).toHaveTextContent('Record from the mock');
+    expect(writes()).toEqual([]);
     fireEvent.click(within(form).getByLabelText(/Start from the spec/));
     await waitFor(() => expect(writes()).toEqual([{ url: SETUP, method: 'PUT', body: { first_pact_path: 'spec' } }]));
     expect(within(form).getByTestId('pset-first-pact-go')).toHaveAttribute('href', '/ade/dashboard/pacts/export?kind=pact');

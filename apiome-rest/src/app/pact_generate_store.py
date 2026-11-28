@@ -22,7 +22,7 @@ from typing import Any, Dict, List, Optional
 
 from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, read_session
 from .pact_generate import GenerateOptions, Generation, generate_pact
-from .pact_generate_diff import diff_pacts
+from .pact_generate_diff import diff_pacts, response_fields
 from .pact_generate_spec import SpecView
 from .pact_oas_compare import compare_pact_to_oas
 from .pact_oas_result import PactOasCompareError
@@ -194,6 +194,38 @@ def _previous(
     }
 
 
+def _spec_usage(spec: SpecView, generation: Generation) -> Optional[Dict[str, int]]:
+    """How much of the mocked spec the pact uses.
+
+    Args:
+        spec: The mocked spec revision.
+        generation: The generation.
+
+    Returns:
+        ``operations_used`` of ``operations_total`` (the spec's operations), and
+        ``response_fields_used`` of ``response_fields_total``: over the pact's interactions, the
+        fields each response's schema declares and how many of them the pact expects. ``None``
+        when the spec could not be read or there is no pact.
+    """
+    if generation.pact is None or not spec.available:
+        return None
+    used_operations = {row["operation"] for row in generation.interactions}
+    fields_used = fields_total = 0
+    for row, interaction in zip(generation.interactions, generation.pact["interactions"]):
+        method, _, template = row["operation"].partition(" ")
+        declared = spec.schema_fields(spec.response_schema(method, template, row["status"], None))
+        body = (interaction.get("response") or {}).get("body")
+        content = body.get("content") if isinstance(body, dict) else None
+        fields_total += len(declared)
+        fields_used += len(declared & response_fields(content))
+    return {
+        "operations_used": len(used_operations),
+        "operations_total": len(spec.operations()),
+        "response_fields_used": fields_used,
+        "response_fields_total": fields_total,
+    }
+
+
 def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[str, Any]:
     """Generate a pact from one capture session.
 
@@ -242,16 +274,20 @@ def run_generation(db: Any, tenant_id: str, request: GenerateRequest) -> Dict[st
             "calls": len(calls),
             "included": sum(row["calls"] for row in generation.interactions),
             "excluded": len(generation.excluded),
+            "left_out": sum(row["calls"] for row in generation.left_out_interactions),
             "refused_at_capture": session["refused_count"],
             "interactions": len(generation.interactions),
             "overrides_applied": sum(1 for row in generation.overrides if row["applied_to"]),
             "overrides_not_applied": sum(1 for row in generation.overrides if not row["applied_to"]),
+            "left_out_interactions": sum(1 for row in generation.left_out_interactions if row["calls"]),
         },
         "empty_reason": generation.empty_reason,
         "spec_reason": spec_reason,
         "interactions": generation.interactions,
         "excluded": generation.excluded,
         "overrides": generation.overrides,
+        "left_out_interactions": generation.left_out_interactions,
+        "spec_usage": _spec_usage(spec, generation),
         "spec_check": None,
         "previous": None,
         "sha": None,

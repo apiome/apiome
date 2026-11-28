@@ -11,8 +11,9 @@ with who is calling. Apiome keeps those calls, redacted, as a **capture session*
 and version. Untagged calls are never recorded, so other callers of the same mock are unaffected.
 
 The mock still answers from the spec, so every captured call already agrees with the provider's
-contract. To turn a session into a pact, see [Pact from a mock](../../ship/pact-broker/pact-from-mock.mdx);
-this page covers recording and reading back.
+contract. To record, review and publish a pact from the app, or to turn a session into a pact with
+one request, see [Pact from a mock](../../ship/pact-broker/pact-from-mock.mdx); this page covers
+recording and reading back.
 
 ## Tag your calls
 
@@ -145,6 +146,6 @@ never holds a capture URL's token.
 ## Related
 
 - [Guarded proxy capture](./mock-proxy-capture.md) — record a real upstream into fixtures.
-- [Pact from a mock](../../ship/pact-broker/pact-from-mock.mdx) — generate the consumer's pact from a session.
+- [Pact from a mock](../../ship/pact-broker/pact-from-mock.mdx) — record from the app, or generate the consumer's pact from a session.
 - [Pact Broker overview](../../ship/pact-broker/overview.mdx) — where a consumer's pact goes next.
 - [Operating Apiome](../../admin/operating-apiome.mdx) — the runtime's capture settings.

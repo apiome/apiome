@@ -830,6 +830,30 @@
       "rest": "POST /v1/tenants/{tenant}/pact-setup/github/pull-requests",
       "ui": "/ade/dashboard/pacts/setup",
       "cli": "setup"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/pact/from-mock/generate",
+      "rest": "POST /v1/tenants/{tenant}/pact-broker/pacts/generate",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "Generates a pact from a capture session and stores nothing. apiome pact record, which wraps a test command and calls the same route, ships with PFX-9.4 (#7322)."
+    },
+    {
+      "method": "POST",
+      "bff": "/api/pact/from-mock/links",
+      "rest": "POST /v1/tenants/{tenant}/pact-captures/links",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "Creates a private capture URL for a consumer that cannot add the X-Mock-Capture header. A command line sets the header itself; apiome pact record (PFX-9.4, #7322) exports it to the wrapped command."
+    },
+    {
+      "method": "DELETE",
+      "bff": "/api/pact/from-mock/sessions/[sessionId]",
+      "rest": "DELETE /v1/tenants/{tenant}/pact-captures/sessions/{session}",
+      "ui": "/ade/dashboard/pacts/from-mock",
+      "cli": null,
+      "reason": "Start clean: deletes the capture session the page is watching. apiome pact record (PFX-9.4, #7322) starts each run on a fresh consumer version instead."
     }
   ]
 }

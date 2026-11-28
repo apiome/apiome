@@ -62,10 +62,12 @@ nothing is set up twice when you come back.
    back later, the section shows the key's prefix instead of offering a second key; paste the key
    into **The key to store** to write it to another repository. Wired your pipelines another way?
    **Click “I connected them myself”**.
-4. **The first consumer pact.** Choose **We already write Pact tests** and **click “Publish a
-   pact”** ([Publish and fetch pacts](./publish-pacts.mdx#publish-from-the-ui)), or **Start from the
-   spec** and **click “Derive a pact”** ([Export a contract](./export-contracts.mdx)). The section is
-   done when the first pact is published.
+4. **The first consumer pact.** **Record it from the mock** is chosen for you: **click “Record from
+   the mock”** to run your consumer against the hosted mock and let Apiome write the pact
+   ([Pact from a mock](./pact-from-mock.mdx)). Or choose **We already write Pact tests** and **click
+   “Publish a pact”** ([Publish and fetch pacts](./publish-pacts.mdx#publish-from-the-ui)), or
+   **Start from the spec** and **click “Derive a pact”** ([Export a contract](./export-contracts.mdx)).
+   The section is done when the first pact is published.
 5. **The provider's side.** Under **The spec as the contract**, **click “Turn on”** beside a
    provider to publish each published version of its project as its provider contract
    ([bi-directional](./bi-directional.mdx)) — no provider test to write. To replay pacts against a
@@ -188,7 +190,8 @@ fills it.
   pair's health, or **Can I deploy?** for its consumer version. **Click “Network”** to draw the
   integrations on the page as a [network](./network.mdx).
 - **Start something.** The ways in, by who you are: **I consume an API**, **I provide an API** and
-  **I run the pipeline**. Each entry opens its screen. Until one integration is verified, a
+  **I run the pipeline**. Each entry opens its screen; the first, **Generate a pact from a mock**,
+  [records a consumer's calls to a hosted mock](./pact-from-mock.mdx) and writes the pact. Until one integration is verified, a
   **Your first contract, in four steps** checklist is shown above them.
 
 The header's **Publish a pact** and **Publish provider contract**, and its **⋯** menu (**Run a
@@ -224,6 +227,7 @@ checklist open. If the integrations cannot be read, one banner says why, with **
 | [**Pact comparisons**](./bi-directional.mdx#in-the-app) | **Pacticipants** (`/ade/dashboard/pacts/comparisons`) | The fidelity report of each bi-directional comparison |
 | [**Provider states**](./provider-states.mdx#see-provider-states-in-the-app) | **Pacticipants** (`/ade/dashboard/pacts/provider-states`) | A provider's registered states, and a check of its pacts against them before a run |
 | [**Set up contracts**](#set-up-in-ten-minutes) | **Overview** (`/ade/dashboard/pacts/setup`, **“⋯”** → **“Set up contracts”**) | Six resumable sections from an empty workspace to a yes or no before every deploy |
+| [**Generate a pact from a mock**](./pact-from-mock.mdx) | **Overview** (`/ade/dashboard/pacts/from-mock`, **Start something** → **“Generate a pact from a mock”**) | Record a consumer's calls to a hosted mock, review the pact Apiome writes from them, and publish it |
 | [**Publish a consumer pact**](./publish-pacts.mdx#publish-from-the-ui) | **Overview** (`/ade/dashboard/pacts/publish`, **“Publish a pact”**) | Upload, paste, write or derive pacts, check them against what is published, and publish them for a consumer version |
 | [**Publish a provider contract**](./bi-directional.mdx#publish-from-the-ui) | **Overview** (`/ade/dashboard/pacts/provider-contracts/new`, **“Publish provider contract”**) | A project version or an uploaded OpenAPI or AsyncAPI document with graded evidence, a preview of every consumer's verdict, and standing sources |
 | [**Migrate from a broker**](./migration.mdx#migrate-from-the-ui) | **Overview** (`/ade/dashboard/pacts/migrate`, **“⋯”** → **“Migrate from a broker”**) | Copy a Pact Broker or PactFlow workspace, check that both brokers agree, and keep copying until everyone has moved |

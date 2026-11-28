@@ -670,7 +670,7 @@ def test_an_unknown_section_or_field_is_refused() -> None:
     with pytest.raises(ValidationError):
         PactSetupSave(mark={"billing": True})  # type: ignore[dict-item]
     with pytest.raises(ValidationError):
-        PactSetupSave(first_pact_path="mock")  # type: ignore[arg-type]
+        PactSetupSave(first_pact_path="browser")  # type: ignore[arg-type]
     with pytest.raises(ValidationError):
         PactSetupSave(done=["gates"])  # type: ignore[call-arg]
 

@@ -151,6 +151,7 @@ Choose one of the tabs under **The pact**:
 | **Paste** | Paste a Pact document into **Pact JSON**, or **click “Paste from clipboard”**. The detected specification is shown beside the button. |
 | **Derive from a project** | Publish a consumer's declared surface as its pact, as `apiome pact publish-consumer-contract` does. Pick the **Project** and the **Consumer**; optionally a **Revision** (the current one otherwise) and the **Provider** pacticipant. Only a consumer declared with the picker can be derived — one imported from a Pact file says so in the list. |
 | **Write interactions** | Write the pact by hand in the interaction editor — for a team with no Pact tests yet. See [Write interactions](#write-interactions). |
+| **Record from a mock** | No pact file and no Pact library? **Click “Generate a pact from a mock”** to open the page that records your consumer's calls to a hosted mock and writes the pact from them. It publishes from there, so nothing typed on this page is carried over. See [Pact from a mock](./pact-from-mock.mdx). |
 
 A file that is not a pact is marked in red with the reason — for example *Not a pact: missing
 consumer*, *Not a .json file*, or a second file for the same consumer and provider. The other rows
@@ -482,7 +483,7 @@ belong to the workspace the host names.
 ## Related
 
 - [Pact Broker concepts](./concepts.mdx) — pacticipants, versions, branches and tags.
-- [Pact from a mock](./pact-from-mock.mdx) — generate a pact from a consumer's calls to the hosted mock.
+- [Pact from a mock](./pact-from-mock.mdx) — record a consumer's calls to the hosted mock, review the pact and publish it.
 - [Choose pacts to verify with selectors](./selectors.mdx) — what a provider's verifier fetches.
 - [Contract webhooks](./webhooks.mdx) — tell CI when a pact is published or needs verifying.
 - [Pact Broker API](../../reference/rest/pact-broker.md) — every endpoint, parameter and error code.

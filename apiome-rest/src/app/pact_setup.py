@@ -80,9 +80,9 @@ SECTION_TITLES: Dict[str, str] = {
     "gates": "Gate deploys and tell people",
 }
 
-#: The ways to the first pact the page offers: publish the files Pact tests write, or derive one
-#: from the provider's spec.
-FIRST_PACT_PATHS = ("tests", "spec")
+#: The ways to the first pact the page offers: record one from the hosted mock (PFX-9.3, the
+#: default), publish the files Pact tests write, or derive one from the provider's spec.
+FIRST_PACT_PATHS = ("mock", "tests", "spec")
 
 #: The two Actions secrets every Pact tool reads.
 SECRET_NAMES = ("PACT_BROKER_BASE_URL", "PACT_BROKER_TOKEN")
@@ -129,7 +129,7 @@ class PactSetupSaved(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     marked: List[SectionId] = Field(default_factory=list, description="Sections marked done by hand.")
-    first_pact_path: Optional[Literal["tests", "spec"]] = Field(
+    first_pact_path: Optional[Literal["mock", "tests", "spec"]] = Field(
         default=None, description="The chosen way to the first pact."
     )
     ci_key: Optional[PactSetupCiKey] = Field(
@@ -243,7 +243,9 @@ class PactSetupSave(BaseModel):
         description="Sections to mark done (`true`) or unmark (`false`); the others keep their mark.",
         examples=[{"pipelines": True}],
     )
-    first_pact_path: Optional[Literal["tests", "spec"]] = Field(default=None, description="The chosen first-pact path.")
+    first_pact_path: Optional[Literal["mock", "tests", "spec"]] = Field(
+        default=None, description="The chosen first-pact path."
+    )
     ci_key: Optional[PactSetupCiKey] = Field(default=None, description="The key just created for CI.")
     forget_ci_key: bool = Field(default=False, description="Forget the recorded CI key (it is not revoked).")
 
@@ -369,7 +371,7 @@ def _done_and_summary(section: str, facts: PactSetupFacts, saved: PactSetupSaved
     if section == "first-pact":
         if facts.pacts:
             return True, f"{_plural(facts.pacts, 'pact')} published"
-        return False, "Publish one or derive one from the spec"
+        return False, "Record one from the mock, publish one or derive one"
     if section == "provider":
         parts = []
         if facts.contract_sources:

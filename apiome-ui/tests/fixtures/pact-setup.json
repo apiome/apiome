@@ -3,7 +3,7 @@
     { "id": "pacticipants", "title": "Who talks to whom", "state": "done", "summary": "2 pacticipants", "marked": false },
     { "id": "environments", "title": "Where things run", "state": "done", "summary": "production and staging", "marked": false },
     { "id": "pipelines", "title": "Connect your pipelines", "state": "next", "summary": "A key and two variables", "marked": false },
-    { "id": "first-pact", "title": "The first consumer pact", "state": "todo", "summary": "Publish one or derive one from the spec", "marked": false },
+    { "id": "first-pact", "title": "The first consumer pact", "state": "todo", "summary": "Record one from the mock, publish one or derive one", "marked": false },
     { "id": "provider", "title": "The provider's side", "state": "todo", "summary": "Spec as the contract, a live verification, or both", "marked": false },
     { "id": "gates", "title": "Gate deploys and tell people", "state": "todo", "summary": "can-i-deploy in CI, commit statuses, notifications", "marked": false }
   ],

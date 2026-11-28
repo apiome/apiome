@@ -152,10 +152,13 @@ class GenerateOptions:
     Attributes:
         matching: One of :data:`MATCHING_MODES`.
         overrides: Per-field overrides, applied in order.
+        leave_out: Descriptions of interactions to keep out of the pact (PFX-9.3); each is
+            reported in ``Generation.left_out_interactions``, never dropped silently.
     """
 
     matching: str = "type"
     overrides: Tuple[FieldOverride, ...] = ()
+    leave_out: Tuple[str, ...] = ()
 
 
 def override_problem(override: FieldOverride) -> Optional[str]:
@@ -860,6 +863,9 @@ class Generation:
         excluded: One row per call left out, with the reason.
         overrides: One row per override: what it applied to, or why it did not apply.
         empty_reason: Why there is no pact, when ``pact`` is ``None``.
+        left_out_interactions: One row per interaction ``GenerateOptions.leave_out`` named: the
+            interaction's report row with ``reason``, or ``description`` and ``reason`` alone when
+            the session has no such interaction.
     """
 
     pact: Optional[Dict[str, Any]]
@@ -867,6 +873,7 @@ class Generation:
     excluded: List[Dict[str, Any]]
     overrides: List[Dict[str, Any]]
     empty_reason: Optional[str] = None
+    left_out_interactions: List[Dict[str, Any]] = field(default_factory=list)
 
 
 def generate_pact(
@@ -909,12 +916,15 @@ def generate_pact(
         if len(item.report["notes"]) > _MAX_NOTES:
             more = len(item.report["notes"]) - _MAX_NOTES
             item.report["notes"] = item.report["notes"][:_MAX_NOTES] + [f"…and {more} more."]
+    interactions, left_out = _leave_out(interactions, options.leave_out)
     if not interactions:
         if not calls:
             reason = "The session holds no calls."
+        elif any(row.get("calls") for row in left_out):
+            reason = "Every interaction was left out, so there is nothing to put in a pact."
         else:
             reason = "Nothing here matches the spec, so there is nothing to put in a pact."
-        return Generation(None, [], excluded, overrides, empty_reason=reason)
+        return Generation(None, [], excluded, overrides, empty_reason=reason, left_out_interactions=left_out)
     document: Dict[str, Any] = {
         "consumer": {"name": consumer},
         "provider": {"name": provider},
@@ -923,4 +933,37 @@ def generate_pact(
     }
     if metadata:
         document["metadata"]["apiome"] = dict(metadata)
-    return Generation(document, [item.report for item in interactions], excluded, overrides)
+    return Generation(
+        document, [item.report for item in interactions], excluded, overrides, left_out_interactions=left_out
+    )
+
+
+def _leave_out(
+    interactions: Sequence[_Interaction], names: Sequence[str]
+) -> Tuple[List[_Interaction], List[Dict[str, Any]]]:
+    """Take the named interactions out of the pact.
+
+    Args:
+        interactions: Every interaction the session gave.
+        names: Interaction descriptions (``GET /invoices/{id} returns 200``) to leave out.
+
+    Returns:
+        The interactions kept, and one report row per name: the interaction's own row with
+        ``reason``, or — for a name no interaction has — its ``description``, ``calls: 0`` and why.
+    """
+    wanted = list(dict.fromkeys(names))
+    if not wanted:
+        return list(interactions), []
+    by_name = {item.report["description"]: item for item in interactions}
+    rows: List[Dict[str, Any]] = []
+    for name in wanted:
+        item = by_name.get(name)
+        if item is None:
+            rows.append(
+                {"description": name, "calls": 0, "reason": "No interaction by this name in the session; ignored."}
+            )
+        else:
+            rows.append({**item.report, "reason": "Left out by request."})
+    left = set(wanted)
+    kept = [item for item in interactions if item.report["description"] not in left]
+    return kept, rows

@@ -18,10 +18,10 @@ workspace by ``pact_check_rate_limit_per_minute``, separately from checks.
 from __future__ import annotations
 
 import time
-from typing import Any, Dict, List, Literal, Optional
+from typing import Annotated, Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints
 
 from .config import settings
 from .database import db
@@ -42,6 +42,9 @@ _limiter = FixedWindowRateLimiter()
 #: ``fields: read`` needs field-usage reports from the client SDK or browser recorder (PFX-9.8).
 CODE_FIELD_USAGE_UNAVAILABLE = "pact-generate-field-usage-unavailable"
 CODE_RATE_LIMITED = "pact-generate-rate-limited"
+
+#: Most interactions one request may leave out (a session groups into far fewer).
+MAX_LEAVE_OUT = 500
 
 
 class PactGenerateOverride(BaseModel):
@@ -86,6 +89,15 @@ class PactGenerateBody(BaseModel):
         description="`all`: every field in every response. `read` needs field-usage reports and is refused for now.",
     )
     overrides: List[PactGenerateOverride] = Field(default_factory=list, max_length=MAX_OVERRIDES)
+    leave_out: List[Annotated[str, StringConstraints(min_length=1, max_length=1200)]] = Field(
+        default_factory=list,
+        max_length=MAX_LEAVE_OUT,
+        description=(
+            "Interactions to keep out of the pact, each by its description (`GET /invoices/{id} returns 404 given "
+            "not-found`, as `report.interactions[].description` names it). Each is listed in "
+            "`report.left_out_interactions`; a name the session has no interaction for is listed there too."
+        ),
+    )
     previous: str = Field(
         default=PREVIOUS_LATEST,
         min_length=1,
@@ -144,7 +156,11 @@ def _enforce_budget(tenant_id: str) -> None:
         "restored from the spec's example with a type match, or left out.\n"
         "- **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it "
         "did not apply, why (`not_applied`).\n"
-        "- **Checked and compared.** `report.spec_check` compares the pact with the mocked spec revision; "
+        "- **Leaving interactions out.** `leave_out` names interactions that stay out of the pact; each is "
+        "listed in `report.left_out_interactions` with its calls.\n"
+        "- **Checked and compared.** `report.spec_usage` says how many of the spec's operations, and of the "
+        "response fields those operations declare, the pact uses. `report.spec_check` compares the pact with "
+        "the mocked spec revision; "
         "`report.previous` lists what changed since the consumer's previous pact, and `looser` is true when "
         "an interaction or field it expected is no longer expected.\n\n"
         "`pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact "
@@ -205,6 +221,7 @@ def generate_pact_from_capture(
         options=GenerateOptions(
             matching=body.matching,
             overrides=tuple(FieldOverride(**override.model_dump()) for override in body.overrides),
+            leave_out=tuple(body.leave_out),
         ),
         previous=body.previous,
     )

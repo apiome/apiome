@@ -1,0 +1,445 @@
+{
+  "projects": [
+    {
+      "id": "11111111-1111-4111-8111-111111111111",
+      "slug": "billing-api",
+      "name": "Billing API"
+    },
+    {
+      "id": "11111111-1111-4111-8111-222222222222",
+      "slug": "payments-api",
+      "name": "Payments API"
+    }
+  ],
+  "versions": [
+    {
+      "id": "33333333-3333-4333-8333-333333333333",
+      "versionId": "2.7.0",
+      "published": true,
+      "mockEnabled": true,
+      "mockBaseUrl": "https://mock.apiome.dev/acme/billing-api/2.7.0"
+    },
+    {
+      "id": "33333333-3333-4333-8333-444444444444",
+      "versionId": "2.8.0-rc1",
+      "published": false,
+      "mockEnabled": false,
+      "mockBaseUrl": null
+    }
+  ],
+  "pacticipants": [
+    {
+      "id": "p1",
+      "slug": "orders-ui",
+      "name": "Orders UI",
+      "labels": []
+    },
+    {
+      "id": "p2",
+      "slug": "billing-service",
+      "name": "Billing Service",
+      "labels": []
+    }
+  ],
+  "sessions": {
+    "sessions": [
+      {
+        "id": "8c7b2f4e-1d2a-4c3b-9e8f-0a1b2c3d4e5f",
+        "project": "billing-api",
+        "version": "2.7.0",
+        "consumer": "Orders UI",
+        "consumer_version": "3.4.0",
+        "first_call_at": "2026-11-28T10:00:00Z",
+        "last_call_at": "2026-11-28T10:02:14Z",
+        "call_count": 23,
+        "refused_count": 0,
+        "refused": {},
+        "expires_at": "2026-12-05T10:02:14Z"
+      }
+    ],
+    "count": 1,
+    "has_more": false,
+    "next_cursor": null,
+    "retention_days": 7
+  },
+  "generated": {
+    "pact": {
+      "consumer": {
+        "name": "Orders UI"
+      },
+      "provider": {
+        "name": "Billing Service"
+      },
+      "interactions": [
+        {
+          "type": "Synchronous/HTTP",
+          "description": "GET /invoices/{id} returns 200",
+          "request": {
+            "method": "GET",
+            "path": "/invoices/42"
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "id": 42,
+                "amount": 1250,
+                "currency": "EUR",
+                "issued_at": "2026-11-07T09:30:00Z"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "GET /invoices/{id} returns 404 given not-found",
+          "request": {
+            "method": "GET",
+            "path": "/invoices/7"
+          },
+          "response": {
+            "status": 404,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "error": "no invoice with that id"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "providerStates": [
+            {
+              "name": "not-found"
+            }
+          ]
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "POST /invoices returns 201",
+          "request": {
+            "method": "POST",
+            "path": "/invoices"
+          },
+          "response": {
+            "status": 201,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "id": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+                "amount": 1250,
+                "currency": "EUR"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        },
+        {
+          "type": "Synchronous/HTTP",
+          "description": "GET /customers/{id} returns 200 given a resource exists at /customers/{id}",
+          "request": {
+            "method": "GET",
+            "path": "/customers/7"
+          },
+          "response": {
+            "status": 200,
+            "headers": {
+              "Content-Type": [
+                "application/json"
+              ]
+            },
+            "body": {
+              "content": {
+                "id": 7,
+                "name": "Ada",
+                "email": "ada@example.com"
+              },
+              "contentType": "application/json",
+              "encoded": false
+            },
+            "matchingRules": {
+              "body": {
+                "$": {
+                  "combine": "AND",
+                  "matchers": [
+                    {
+                      "match": "type"
+                    }
+                  ]
+                }
+              }
+            }
+          },
+          "providerStates": [
+            {
+              "name": "a resource exists at /customers/{id}"
+            }
+          ]
+        }
+      ],
+      "metadata": {
+        "pactSpecification": {
+          "version": "4.0"
+        },
+        "apiome": {
+          "generatedFrom": {
+            "captureSession": "8c7b2f4e-1d2a-4c3b-9e8f-0a1b2c3d4e5f",
+            "project": "billing-api",
+            "version": "2.7.0",
+            "matching": "type"
+          }
+        }
+      }
+    },
+    "report": {
+      "session": {
+        "id": "8c7b2f4e-1d2a-4c3b-9e8f-0a1b2c3d4e5f",
+        "project": "billing-api",
+        "version": "2.7.0",
+        "consumer": "Orders UI",
+        "consumer_version": "3.4.0",
+        "first_call_at": "2026-11-28T10:00:00Z",
+        "last_call_at": "2026-11-28T10:02:14Z",
+        "call_count": 23,
+        "refused_count": 0,
+        "refused": {},
+        "expires_at": "2026-12-05T10:02:14Z"
+      },
+      "consumer": "Orders UI",
+      "consumer_version": "3.4.0",
+      "provider": "Billing Service",
+      "matching": "type",
+      "fields": "all",
+      "summary": {
+        "calls": 23,
+        "included": 20,
+        "excluded": 3,
+        "left_out": 0,
+        "refused_at_capture": 0,
+        "interactions": 4,
+        "overrides_applied": 0,
+        "overrides_not_applied": 0,
+        "left_out_interactions": 0
+      },
+      "empty_reason": null,
+      "spec_reason": null,
+      "interactions": [
+        {
+          "description": "GET /invoices/{id} returns 200",
+          "operation": "GET /invoices/{id}",
+          "status": 200,
+          "state": null,
+          "state_source": null,
+          "calls": 9,
+          "call_ids": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5",
+            "6",
+            "7",
+            "8",
+            "9"
+          ],
+          "distinct_paths": 3,
+          "notes": [],
+          "left_out": [
+            {
+              "path": "$.note",
+              "reason": "Not in every response (in 1 of 9)."
+            }
+          ],
+          "redacted": [],
+          "rules": 2
+        },
+        {
+          "description": "GET /invoices/{id} returns 404 given not-found",
+          "operation": "GET /invoices/{id}",
+          "status": 404,
+          "state": "not-found",
+          "state_source": "scenario",
+          "calls": 2,
+          "call_ids": [
+            "1",
+            "2"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [],
+          "redacted": [],
+          "rules": 2
+        },
+        {
+          "description": "POST /invoices returns 201",
+          "operation": "POST /invoices",
+          "status": 201,
+          "state": null,
+          "state_source": null,
+          "calls": 5,
+          "call_ids": [
+            "1",
+            "2",
+            "3",
+            "4",
+            "5"
+          ],
+          "distinct_paths": 1,
+          "notes": [
+            "Request headers the spec does not declare are left out: user-agent."
+          ],
+          "left_out": [],
+          "redacted": [],
+          "rules": 2
+        },
+        {
+          "description": "GET /customers/{id} returns 200 given a resource exists at /customers/{id}",
+          "operation": "GET /customers/{id}",
+          "status": 200,
+          "state": "a resource exists at /customers/{id}",
+          "state_source": "session",
+          "calls": 4,
+          "call_ids": [
+            "1",
+            "2",
+            "3",
+            "4"
+          ],
+          "distinct_paths": 1,
+          "notes": [],
+          "left_out": [
+            {
+              "path": "$.card.number",
+              "reason": "Removed by redaction (a card number)."
+            }
+          ],
+          "redacted": [
+            {
+              "path": "$.email",
+              "handling": "example",
+              "reason": "an email address"
+            }
+          ],
+          "rules": 2
+        }
+      ],
+      "excluded": [
+        {
+          "call_id": "21",
+          "method": "GET",
+          "path": "/invoices/42",
+          "status": 503,
+          "origin": "chaos",
+          "reason": "Injected by chaos mode, so not something the provider promises; left out."
+        },
+        {
+          "call_id": "22",
+          "method": "GET",
+          "path": "/invoices/42",
+          "status": 503,
+          "origin": "chaos",
+          "reason": "Injected by chaos mode, so not something the provider promises; left out."
+        },
+        {
+          "call_id": "23",
+          "method": "GET",
+          "path": "/health",
+          "status": 200,
+          "origin": "off-spec",
+          "reason": "Nothing in the spec matched this call, so a pact cannot be checked against it; left out."
+        }
+      ],
+      "overrides": [],
+      "left_out_interactions": [],
+      "spec_usage": {
+        "operations_used": 3,
+        "operations_total": 12,
+        "response_fields_used": 9,
+        "response_fields_total": 31
+      },
+      "spec_check": {
+        "verdict": "compatible",
+        "success": true,
+        "failures": [],
+        "reason": null
+      },
+      "previous": {
+        "compared": true,
+        "reason": null,
+        "consumer_version": "3.3.0",
+        "sha": "0000000000000000000000000000000000000000000000000000000000000000",
+        "same": false,
+        "added": [
+          "GET /invoices/{id} returns 404 given not-found"
+        ],
+        "removed": [],
+        "changed": [
+          {
+            "interaction": "GET /customers/{id} returns 200 given a resource exists at /customers/{id}",
+            "fields_added": [],
+            "fields_removed": [
+              "$.phone"
+            ]
+          }
+        ],
+        "unchanged": 2,
+        "looser": true
+      },
+      "sha": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+      "bytes": 2140,
+      "publish_problem": null
+    }
+  }
+}

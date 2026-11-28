@@ -31,11 +31,20 @@ export type SetupSectionState = 'done' | 'next' | 'todo';
 export const SECTION_STATE_LABELS: Record<SetupSectionState, string> = { done: 'Done', next: 'Next', todo: 'To do' };
 
 /** The ways to the first pact. */
-export const FIRST_PACT_PATHS = ['tests', 'spec'] as const;
+export const FIRST_PACT_PATHS = ['mock', 'tests', 'spec'] as const;
+
+/** The path chosen until the workspace picks one: record it from the mock (PFX-9.3, #7321). */
+export const DEFAULT_FIRST_PACT_PATH: FirstPactPath = 'mock';
 export type FirstPactPath = (typeof FIRST_PACT_PATHS)[number];
 
 /** The first-pact cards: what each path is, and where its button goes. */
 export const FIRST_PACT_CARDS: Record<FirstPactPath, { title: string; description: string; action: string; route: string }> = {
+  mock: {
+    title: 'Record it from the mock',
+    description: 'Point the consumer at the hosted mock and click through. No Pact library.',
+    action: 'Record from the mock',
+    route: '/ade/dashboard/pacts/from-mock',
+  },
   tests: {
     title: 'We already write Pact tests',
     description: 'Publish the files your tests produce.',
