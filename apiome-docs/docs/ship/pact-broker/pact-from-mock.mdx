@@ -1,0 +1,160 @@
+---
+title: Pact from a mock
+description: How Apiome derives a consumer's pact from its calls to the mock.
+sidebar_position: 2.2
+tags: [contracts, pact, mocks, rest]
+---
+
+A consumer that runs against the hosted mock already shows what it relies on. Apiome can turn those
+calls into the consumer's **pact**, with no Pact library and no test rewrite. First
+[capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
+**capture session**. Then ask Apiome to generate the pact from it. You get an ordinary Pact v4
+document, ready to [publish](./publish-pacts.mdx), and a report that says how each part was derived.
+
+The mock answers from the spec, so every captured call already agrees with the provider's contract.
+The pact adds the part only the consumer knows: which of it the consumer uses.
+
+## Generate the pact
+
+1. Run your consumer, or its tests, against the hosted mock with
+   `X-Mock-Capture: <consumer>@<version>` on every request.
+2. Find the session: `GET …/pact-captures/sessions?consumer=<consumer>`.
+3. Generate the pact from it:
+
+   ```bash
+   curl -X POST https://api.apiome.dev/v1/tenants/acme/pact-broker/pacts/generate \
+     -H "Authorization: Bearer $APIOME_API_KEY" \
+     -H "Content-Type: application/json" \
+     -d '{"session": "<session id>", "matching": "spec"}'
+   ```
+
+4. Read the `report`, then publish the `pact` with the usual
+   [publish request](./publish-pacts.mdx#publish-one-pact-with-curl).
+
+Nothing is stored by this request. Generating twice from an unchanged session gives the same pact,
+so publishing it again changes nothing.
+
+| Field | What it does |
+| --- | --- |
+| `session` | The capture session id. Required. |
+| `provider` | The provider's name. Defaults to the pacticipant bound to the mocked project. If none is bound, or more than one, the request is refused with `pact-generate-provider-unknown`. |
+| `matching` | `exact`, `type` (default) or `spec`. See [How values are matched](#how-values-are-matched). |
+| `fields` | `all` (default). `read` needs field-usage reports from the client SDK or the browser recorder, which are not available yet, so it is refused with `pact-generate-field-usage-unavailable`. |
+| `overrides` | Up to 200 per-field changes. See [Override a field](#override-a-field). |
+| `previous` | What to compare with: `latest` (default) is the consumer's newest pact for the provider, `none` skips the comparison, or give a consumer version number. |
+
+## How calls become interactions
+
+Apiome groups the calls by **operation** (method and spec path), **status** and **provider state**.
+Each group becomes one interaction. So `GET /invoices/42`, `/43` and `/107`, all answered `200`, are
+one interaction, `GET /invoices/{id} returns 200`.
+
+Some calls are left out. Each one is listed in `report.excluded` with its reason:
+
+| The call was | Why it is left out |
+| --- | --- |
+| Injected by chaos mode | The provider does not promise that answer. |
+| Not in the spec (`off-spec`) | A pact cannot be checked against a path the spec does not have. |
+| Refused by the mock (`rejected`) | The request itself does not satisfy the spec. |
+
+A status the consumer forced with `Prefer: code=` is kept, with a note that the provider must be able
+to return it.
+
+For each interaction, the request is the first call's: its path, its query, the headers the spec
+declares as parameters, and its body. Other headers, such as `User-Agent`, belong to the client, not
+to the contract. The report names them in the interaction's `notes`. With `type` or `spec` matching,
+the request path is matched by the spec's parameter shapes, for example `^/invoices/-?\d+$` for an
+integer `id`.
+
+## Where provider states come from
+
+The provider state is taken from whatever produced the mock's answer:
+
+| The answer came from | Provider state | `params` |
+| --- | --- | --- |
+| A scenario (`X-Mock-Scenario: not-found`) | `not-found`, the scenario's name | The path parameters, such as `{"id": "7"}` |
+| A stateful session (`X-Mock-Session`), on a path with parameters | `a resource exists at /invoices/{id}`, or `no resource exists at /invoices/{id}` for a `404` | The path parameters |
+| A stateful session, on a collection | `resources created earlier exist at /invoices` | — |
+| A stateful `POST` to a collection | None: it creates rather than depends on anything | — |
+| The spec | None | — |
+
+Register these names once as [provider states](./provider-states.mdx), so verification can set them
+up.
+
+## How values are matched
+
+| `matching` | A response value is expected to be |
+| --- | --- |
+| `exact` | Equal to the first call's value. The report notes when other calls returned different values. |
+| `type` | Any value of the same type. A `type` rule on `$` covers the whole body. |
+| `spec` | As for `type`, and also the spec's `uuid`, `date-time` and `date` formats, its `pattern`s, and its integers. |
+
+A rule is only written when every captured value satisfies it. If a value does not fit the spec's
+format, the field keeps a type match, and a note gives the value. In `type` and `spec` mode, a field
+that was `null` in some responses and a value in others is matched as "that type, or null".
+
+**Response fields.** A field is expected when it is in every response of the group. A field that some
+responses lack, or whose type changes between responses, is left out. Each one is listed in the
+interaction's `left_out` with the reason. Array items are merged into one example item.
+
+**Redacted values.** The mock's redaction rules remove sensitive values before a call is stored. A
+response field that was removed is restored from the spec's example, with a type match, so the
+placeholder is never an exact expectation. If the spec gives no example, the field is left out.
+Either way it is listed: under `redacted`, or under `left_out`.
+
+## Override a field
+
+An override changes how one response field is matched:
+
+```json
+{
+  "session": "<session id>",
+  "overrides": [
+    {"interaction": "POST /invoices", "path": "$.id", "match": "uuid"},
+    {"interaction": "GET /invoices/{id}", "status": 200, "path": "$.issued_at", "match": "datetime"},
+    {"interaction": "GET /customers/{id}", "path": "$.phone", "match": "omit"}
+  ]
+}
+```
+
+- **`interaction`** is the operation, `<METHOD> <spec path>`. Add `status` or `state` to narrow it to
+  one interaction.
+- **`path`** is the response body field, as a Pact path: `$.id`, `$.items[*].sku`.
+- **`match`** is `exact`, `type`, `integer`, `number`, `decimal`, `boolean`, `uuid`, `datetime`, `date`,
+  `regex` (with `regex`), or `omit` to leave the field out.
+
+An override is applied only where the field exists and every captured value satisfies it. In
+`report.overrides`, each override lists what it was `applied_to`. Where it was not applied,
+`not_applied` gives the reason.
+
+## Read the report
+
+| Report field | What it holds |
+| --- | --- |
+| `summary` | How many calls the session held, were included and excluded, how many interactions there are, and how many overrides applied |
+| `interactions` | One row per interaction: its calls, `notes`, `left_out` and `redacted` fields |
+| `excluded` | Every call left out, with the reason |
+| `spec_check` | The pact compared with the mocked spec revision: `verdict` and any `failures` |
+| `previous` | The changes since the consumer's previous pact |
+| `sha`, `bytes` | The pact's content address and size; `publish_problem` says when it is too big to publish |
+| `empty_reason` | Why `pact` is `null`, for example when nothing matched the spec |
+
+**Changes since the previous pact.** `previous` lists the interactions that are new (`added`), those
+the consumer no longer needs (`removed`), and, for the others, the response fields now expected
+(`fields_added`) and no longer expected (`fields_removed`). `looser` is `true` when something the
+previous pact expected is no longer expected. A provider verified against the old pact stays
+verified for the unchanged parts, but nothing protects what was dropped. Interactions are paired by
+method, spec path, status and provider state, so a hand-written previous pact compares too.
+
+## Who can do what
+
+Generating a pact needs **Pacts** → **View** and **Versions** → **View**, because the mocked spec
+revision is read. It writes nothing. Publishing the result needs the usual publish permission. A
+workspace may generate as many pacts per minute as it may run pre-publish checks.
+
+## Related
+
+- [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md) — record the calls.
+- [Publish pacts](./publish-pacts.mdx) — publish the generated pact.
+- [Provider states](./provider-states.mdx) — register the states the pact names.
+- [Pact Broker API](../../reference/rest/pact-broker.md) — the `pacts/generate` request and its errors.

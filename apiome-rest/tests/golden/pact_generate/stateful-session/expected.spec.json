@@ -1,0 +1,553 @@
+{
+  "pact": {
+    "consumer": {
+      "name": "Orders UI"
+    },
+    "provider": {
+      "name": "Billing Service"
+    },
+    "interactions": [
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices returns 200 given resources created earlier exist at /invoices",
+        "providerStates": [
+          {
+            "name": "resources created earlier exist at /invoices"
+          }
+        ],
+        "request": {
+          "method": "GET",
+          "path": "/invoices"
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": [
+              {
+                "id": 201,
+                "amount": 1250,
+                "currency": "EUR",
+                "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+                "issued_at": "2026-11-04T09:30:00Z",
+                "due": "2026-12-01",
+                "lines": [
+                  {
+                    "sku": "SKU-201",
+                    "qty": 1
+                  }
+                ]
+              }
+            ],
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              },
+              "$[*].amount": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$[*].due": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                ]
+              },
+              "$[*].id": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$[*].issued_at": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}[Tt ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$"
+                  }
+                ]
+              },
+              "$[*].lines[*].qty": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$[*].lines[*].sku": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^SKU-\\d+$"
+                  }
+                ]
+              },
+              "$[*].uid": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "POST /invoices returns 201",
+        "request": {
+          "method": "POST",
+          "path": "/invoices",
+          "body": {
+            "content": {
+              "amount": 1250,
+              "currency": "EUR"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "id": 201,
+              "amount": 1250,
+              "currency": "EUR",
+              "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+              "issued_at": "2026-11-04T09:30:00Z",
+              "due": "2026-12-01",
+              "lines": [
+                {
+                  "sku": "SKU-201",
+                  "qty": 1
+                }
+              ]
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              },
+              "$.amount": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.due": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                ]
+              },
+              "$.id": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.issued_at": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}[Tt ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$"
+                  }
+                ]
+              },
+              "$.lines[*].qty": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.lines[*].sku": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^SKU-\\d+$"
+                  }
+                ]
+              },
+              "$.uid": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices/{id} returns 200 given a resource exists at /invoices/{id}",
+        "providerStates": [
+          {
+            "name": "a resource exists at /invoices/{id}",
+            "params": {
+              "id": "201"
+            }
+          }
+        ],
+        "request": {
+          "method": "GET",
+          "path": "/invoices/201",
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/invoices/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "id": 201,
+              "amount": 1250,
+              "currency": "EUR",
+              "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+              "issued_at": "2026-11-04T09:30:00Z",
+              "due": "2026-12-01",
+              "lines": [
+                {
+                  "sku": "SKU-201",
+                  "qty": 1
+                }
+              ]
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              },
+              "$.amount": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.due": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}$"
+                  }
+                ]
+              },
+              "$.id": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.issued_at": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^\\d{4}-\\d{2}-\\d{2}[Tt ]\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?(?:[Zz]|[+-]\\d{2}:\\d{2})$"
+                  }
+                ]
+              },
+              "$.lines[*].qty": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "integer"
+                  }
+                ]
+              },
+              "$.lines[*].sku": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^SKU-\\d+$"
+                  }
+                ]
+              },
+              "$.uid": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices/{id} returns 404 given no resource exists at /invoices/{id}",
+        "providerStates": [
+          {
+            "name": "no resource exists at /invoices/{id}",
+            "params": {
+              "id": "201"
+            }
+          }
+        ],
+        "request": {
+          "method": "GET",
+          "path": "/invoices/201",
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/invoices/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "error": "no invoice with that id"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "DELETE /invoices/{id} returns 204 given a resource exists at /invoices/{id}",
+        "providerStates": [
+          {
+            "name": "a resource exists at /invoices/{id}",
+            "params": {
+              "id": "201"
+            }
+          }
+        ],
+        "request": {
+          "method": "DELETE",
+          "path": "/invoices/201",
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/invoices/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    ],
+    "metadata": {
+      "pactSpecification": {
+        "version": "4.0"
+      }
+    }
+  },
+  "interactions": [
+    {
+      "description": "GET /invoices returns 200 given resources created earlier exist at /invoices",
+      "operation": "GET /invoices",
+      "status": 200,
+      "state": "resources created earlier exist at /invoices",
+      "state_source": "session",
+      "calls": 1,
+      "call_ids": [
+        "3"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 8
+    },
+    {
+      "description": "POST /invoices returns 201",
+      "operation": "POST /invoices",
+      "status": 201,
+      "state": null,
+      "state_source": null,
+      "calls": 1,
+      "call_ids": [
+        "1"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 8
+    },
+    {
+      "description": "GET /invoices/{id} returns 200 given a resource exists at /invoices/{id}",
+      "operation": "GET /invoices/{id}",
+      "status": 200,
+      "state": "a resource exists at /invoices/{id}",
+      "state_source": "session",
+      "calls": 1,
+      "call_ids": [
+        "2"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 8
+    },
+    {
+      "description": "GET /invoices/{id} returns 404 given no resource exists at /invoices/{id}",
+      "operation": "GET /invoices/{id}",
+      "status": 404,
+      "state": "no resource exists at /invoices/{id}",
+      "state_source": "session",
+      "calls": 1,
+      "call_ids": [
+        "5"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 1
+    },
+    {
+      "description": "DELETE /invoices/{id} returns 204 given a resource exists at /invoices/{id}",
+      "operation": "DELETE /invoices/{id}",
+      "status": 204,
+      "state": "a resource exists at /invoices/{id}",
+      "state_source": "session",
+      "calls": 1,
+      "call_ids": [
+        "4"
+      ],
+      "distinct_paths": 1,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 0
+    }
+  ],
+  "excluded": [],
+  "overrides": [],
+  "empty_reason": null
+}

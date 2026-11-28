@@ -1,6 +1,6 @@
 ---
 title: "Pact broker"
-description: "REST endpoints tagged pact-broker: 126 operations."
+description: "REST endpoints tagged pact-broker: 127 operations."
 sidebar_position: 70
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.713.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.714.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `pact-broker` · 126 operations
+Tag: `pact-broker` · 127 operations
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker` {#pact-broker-index-v1-tenants-tenant-slug-pact-broker-get}
 
@@ -1055,6 +1055,47 @@ Request body for check a pact against provider versions before publishing.
 | 413 | `pact-too-large`: the request is over the size limit. | — |
 | 422 | `pact-check-invalid` or `pact-invalid`, with `pointer`: a malformed request, an unknown field or selector, or a document that is not a pact. | — |
 | 429 | `pact-check-rate-limited`: over the workspace's check budget; see `Retry-After`. | — |
+
+## `POST /v1/tenants/{tenant_slug}/pact-broker/pacts/generate` {#generate-pact-from-capture-v1-tenants-tenant-slug-pact-broker-pacts-generate-post}
+
+**Generate a pact from a mock capture session**
+
+Turn a capture session — the calls a consumer made to the hosted mock with `X-Mock-Capture` — into a Pact v4 document, and store nothing.
+
+- **Grouping.** Calls are grouped by operation (method and spec path), status and provider state; each group is one interaction. Calls injected by chaos mode, calls nothing in the spec matched and calls the mock refused are left out, each listed in `report.excluded` with its reason.
+- **Provider states** come from the `X-Mock-Scenario` behind a scenario answer (named after the scenario) or the stateful `X-Mock-Session` behind a session answer; path parameter values are its `params`.
+- **Matching.** `exact`, `type` (default) or `spec` (type plus the spec's `uuid`, `date-time`, `date` formats, `pattern`s and integers). A field is expected when every response of the group has it; anything left out is in the interaction's `left_out` with the reason. A field redaction removed is restored from the spec's example with a type match, or left out.
+- **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it did not apply, why (`not_applied`).
+- **Checked and compared.** `report.spec_check` compares the pact with the mocked spec revision; `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.
+
+`pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact with the usual publish route.
+
+Requires `pacts:view` and `versions:view`. Not a Pact Broker endpoint.
+
+Operation id: `generate_pact_from_capture_v1_tenants__tenant_slug__pact_broker_pacts_generate_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for generate a pact from a mock capture session.
+
+- `application/json` — [`PactGenerateBody`](#schema-pactgeneratebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for generate a pact from a mock capture session. | `application/json` object |
+| 404 | `capture-session-not-found`: unknown, expired or another workspace's session. | — |
+| 422 | `pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read`), or an invalid body. | — |
+| 429 | `pact-generate-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-broker/pacts/provider/{provider}/consumer/{consumer}/branch/{branch}/latest` {#read-latest-branch-pact-v1-tenants-tenant-slug-pact-broker-pacts-provider-provider-consumer-consumer-branch-branch-latest-get}
 
@@ -4130,6 +4171,19 @@ A stored override.
 | `target_name` | string or null | no | Its display name. |
 | `target_deleted` | boolean | no | True when the target was deleted: scheduled runs of this override cannot run. |
 | `updated_at` | string or null | no | When it was last saved. |
+
+### `PactGenerateBody` {#schema-pactgeneratebody}
+
+``POST …/pact-broker/pacts/generate``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `session` | string | yes | The capture session id (PFX-9.1). |
+| `provider` | string or null | no | The provider's name. Default: the pacticipant bound to the mocked project. |
+| `matching` | enum `"exact"`, `"type"`, `"spec"` | no | `exact`: the first call's values. `type`: any value of the same type. `spec`: by type, plus the spec's formats and patterns. |
+| `fields` | enum `"all"`, `"read"` | no | `all`: every field in every response. `read` needs field-usage reports and is refused for now. |
+| `overrides` | array of `PactGenerateOverride` | no | Overrides. |
+| `previous` | string | no | Diff against `latest` (the consumer's newest pact for the provider), `none`, or a consumer version number. |
 
 ### `PactHealthOverview` {#schema-pacthealthoverview}
 

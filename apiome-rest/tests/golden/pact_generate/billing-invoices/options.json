@@ -1,0 +1,26 @@
+{
+  "overrides": [
+    {
+      "interaction": "GET /invoices/{id}",
+      "status": 200,
+      "path": "$.uid",
+      "match": "uuid"
+    },
+    {
+      "interaction": "GET /customers/{id}",
+      "path": "$.phone",
+      "match": "omit"
+    },
+    {
+      "interaction": "GET /invoices/{id}",
+      "status": 200,
+      "path": "$.amount",
+      "match": "boolean"
+    },
+    {
+      "interaction": "GET /nothing/{here}",
+      "path": "$.x",
+      "match": "type"
+    }
+  ]
+}

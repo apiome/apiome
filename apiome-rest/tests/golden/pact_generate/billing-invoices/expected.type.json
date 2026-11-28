@@ -1,0 +1,374 @@
+{
+  "pact": {
+    "consumer": {
+      "name": "Orders UI"
+    },
+    "provider": {
+      "name": "Billing Service"
+    },
+    "interactions": [
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /customers/{id} returns 200",
+        "request": {
+          "method": "GET",
+          "path": "/customers/7",
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/customers/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "id": 7,
+              "name": "Ada",
+              "email": "ada@example.com"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              },
+              "$.email": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices/{id} returns 200",
+        "request": {
+          "method": "GET",
+          "path": "/invoices/42",
+          "query": {
+            "expand": [
+              "lines"
+            ]
+          },
+          "headers": {
+            "X-Tenant": [
+              "acme"
+            ]
+          },
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/invoices/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "id": 42,
+              "amount": 1250,
+              "currency": "EUR",
+              "uid": "9e8d7c6b-5a4f-4e3d-8c2b-1a0f9e8d7c6b",
+              "issued_at": "2026-11-07T09:30:00Z",
+              "due": "2026-12-01",
+              "lines": [
+                {
+                  "sku": "SKU-42",
+                  "qty": 1
+                }
+              ],
+              "memo": "paid by card"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              },
+              "$.memo": {
+                "combine": "OR",
+                "matchers": [
+                  {
+                    "match": "type"
+                  },
+                  {
+                    "match": "null"
+                  }
+                ]
+              },
+              "$.uid": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "regex",
+                    "regex": "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      },
+      {
+        "type": "Synchronous/HTTP",
+        "description": "GET /invoices/{id} returns 404 given not-found",
+        "providerStates": [
+          {
+            "name": "not-found",
+            "params": {
+              "id": "7"
+            }
+          }
+        ],
+        "request": {
+          "method": "GET",
+          "path": "/invoices/7",
+          "matchingRules": {
+            "path": {
+              "combine": "AND",
+              "matchers": [
+                {
+                  "match": "regex",
+                  "regex": "^/invoices/-?\\d+$"
+                }
+              ]
+            }
+          }
+        },
+        "response": {
+          "status": 404,
+          "headers": {
+            "Content-Type": [
+              "application/json"
+            ]
+          },
+          "body": {
+            "content": {
+              "error": "no invoice with that id"
+            },
+            "contentType": "application/json",
+            "encoded": false
+          },
+          "matchingRules": {
+            "body": {
+              "$": {
+                "combine": "AND",
+                "matchers": [
+                  {
+                    "match": "type"
+                  }
+                ]
+              }
+            }
+          }
+        }
+      }
+    ],
+    "metadata": {
+      "pactSpecification": {
+        "version": "4.0"
+      }
+    }
+  },
+  "interactions": [
+    {
+      "description": "GET /customers/{id} returns 200",
+      "operation": "GET /customers/{id}",
+      "status": 200,
+      "state": null,
+      "state_source": null,
+      "calls": 2,
+      "call_ids": [
+        "9",
+        "10"
+      ],
+      "distinct_paths": 2,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [
+        {
+          "path": "$.secret_hint",
+          "reason": "Not in every response (in 0 of 2; removed by redaction in 1)."
+        },
+        {
+          "path": "$.phone",
+          "reason": "Left out by an override."
+        }
+      ],
+      "redacted": [
+        {
+          "path": "$.email",
+          "handling": "example",
+          "reason": "an email address"
+        }
+      ],
+      "rules": 2
+    },
+    {
+      "description": "GET /invoices/{id} returns 200",
+      "operation": "GET /invoices/{id}",
+      "status": 200,
+      "state": null,
+      "state_source": null,
+      "calls": 3,
+      "call_ids": [
+        "1",
+        "2",
+        "3"
+      ],
+      "distinct_paths": 3,
+      "notes": [
+        "The query differed between calls; the first call's is kept.",
+        "Request headers the spec does not declare are left out: accept, user-agent."
+      ],
+      "left_out": [
+        {
+          "path": "$.note",
+          "reason": "Not in every response (in 1 of 3)."
+        }
+      ],
+      "redacted": [],
+      "rules": 3
+    },
+    {
+      "description": "GET /invoices/{id} returns 404 given not-found",
+      "operation": "GET /invoices/{id}",
+      "status": 404,
+      "state": "not-found",
+      "state_source": "scenario",
+      "calls": 2,
+      "call_ids": [
+        "4",
+        "5"
+      ],
+      "distinct_paths": 2,
+      "notes": [
+        "Request headers the spec does not declare are left out: user-agent."
+      ],
+      "left_out": [],
+      "redacted": [],
+      "rules": 1
+    }
+  ],
+  "excluded": [
+    {
+      "call_id": "6",
+      "method": "GET",
+      "path": "/invoices/42",
+      "status": 503,
+      "origin": "chaos",
+      "reason": "Injected by chaos mode, so not something the provider promises; left out."
+    },
+    {
+      "call_id": "7",
+      "method": "GET",
+      "path": "/health",
+      "status": 200,
+      "origin": "off-spec",
+      "reason": "Nothing in the spec matched this call, so a pact cannot be checked against it; left out."
+    },
+    {
+      "call_id": "8",
+      "method": "POST",
+      "path": "/invoices",
+      "status": 400,
+      "origin": "rejected",
+      "reason": "The mock refused the request itself, so the request does not satisfy the spec; left out. (request-invalid: amount is required)"
+    }
+  ],
+  "overrides": [
+    {
+      "interaction": "GET /invoices/{id}",
+      "path": "$.uid",
+      "match": "uuid",
+      "status": 200,
+      "state": null,
+      "applied_to": [
+        "GET /invoices/{id} returns 200"
+      ],
+      "not_applied": [],
+      "reason": null
+    },
+    {
+      "interaction": "GET /customers/{id}",
+      "path": "$.phone",
+      "match": "omit",
+      "status": null,
+      "state": null,
+      "applied_to": [
+        "GET /customers/{id} returns 200"
+      ],
+      "not_applied": [],
+      "reason": null
+    },
+    {
+      "interaction": "GET /invoices/{id}",
+      "path": "$.amount",
+      "match": "boolean",
+      "status": 200,
+      "state": null,
+      "applied_to": [],
+      "not_applied": [
+        {
+          "interaction": "GET /invoices/{id} returns 200",
+          "reason": "The captured value 1250 does not satisfy boolean."
+        }
+      ],
+      "reason": "It applied to no interaction; see not_applied."
+    },
+    {
+      "interaction": "GET /nothing/{here}",
+      "path": "$.x",
+      "match": "type",
+      "status": null,
+      "state": null,
+      "applied_to": [],
+      "not_applied": [],
+      "reason": "No interaction of the pact matches this operation, status and state."
+    }
+  ],
+  "empty_reason": null
+}

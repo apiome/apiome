@@ -1,0 +1,201 @@
+[
+  {
+    "id": 1,
+    "method": "POST",
+    "path": "/invoices",
+    "path_template": "/invoices",
+    "operation_key": null,
+    "status": 201,
+    "origin": "session",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": "a1b2c3d4e5f60718",
+    "request": {
+      "method": "POST",
+      "path": "/invoices",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": {
+        "amount": 1250,
+        "currency": "EUR"
+      },
+      "mediaType": "application/json"
+    },
+    "response": {
+      "status": 201,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 201,
+        "amount": 1250,
+        "currency": "EUR",
+        "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "issued_at": "2026-11-04T09:30:00Z",
+        "due": "2026-12-01",
+        "lines": [
+          {
+            "sku": "SKU-201",
+            "qty": 1
+          }
+        ]
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 2,
+    "method": "GET",
+    "path": "/invoices/201",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 200,
+    "origin": "session",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": "a1b2c3d4e5f60718",
+    "request": {
+      "method": "GET",
+      "path": "/invoices/201",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "id": 201,
+        "amount": 1250,
+        "currency": "EUR",
+        "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+        "issued_at": "2026-11-04T09:30:00Z",
+        "due": "2026-12-01",
+        "lines": [
+          {
+            "sku": "SKU-201",
+            "qty": 1
+          }
+        ]
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 3,
+    "method": "GET",
+    "path": "/invoices",
+    "path_template": "/invoices",
+    "operation_key": null,
+    "status": 200,
+    "origin": "session",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": "a1b2c3d4e5f60718",
+    "request": {
+      "method": "GET",
+      "path": "/invoices",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 200,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": [
+        {
+          "id": 201,
+          "amount": 1250,
+          "currency": "EUR",
+          "uid": "3f2b8c1e-5a6d-4e7f-8a9b-0c1d2e3f4a5b",
+          "issued_at": "2026-11-04T09:30:00Z",
+          "due": "2026-12-01",
+          "lines": [
+            {
+              "sku": "SKU-201",
+              "qty": 1
+            }
+          ]
+        }
+      ],
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 4,
+    "method": "DELETE",
+    "path": "/invoices/201",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 204,
+    "origin": "session",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": "a1b2c3d4e5f60718",
+    "request": {
+      "method": "DELETE",
+      "path": "/invoices/201",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 204,
+      "headers": {},
+      "body": null
+    },
+    "redactions": [],
+    "redaction_count": 0
+  },
+  {
+    "id": 5,
+    "method": "GET",
+    "path": "/invoices/201",
+    "path_template": "/invoices/{id}",
+    "operation_key": null,
+    "status": 404,
+    "origin": "session",
+    "origin_detail": null,
+    "scenario": null,
+    "mock_session": "a1b2c3d4e5f60718",
+    "request": {
+      "method": "GET",
+      "path": "/invoices/201",
+      "query": [],
+      "headers": {
+        "user-agent": "orders-ui/3.4.0"
+      },
+      "body": null
+    },
+    "response": {
+      "status": 404,
+      "headers": {
+        "content-type": "application/json"
+      },
+      "body": {
+        "error": "no invoice with that id"
+      },
+      "mediaType": "application/json"
+    },
+    "redactions": [],
+    "redaction_count": 0
+  }
+]

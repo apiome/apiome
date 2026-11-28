@@ -1321,6 +1321,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     ],
   },
   {
+    id: 'pact-from-mock',
+    title: 'Pact from a mock',
+    summary:
+      "Generate a consumer's Pact v4 document from its calls to the hosted mock: grouping, provider states, matching and overrides.",
+    page: 'apiome-docs/docs/ship/pact-broker/pact-from-mock.mdx',
+    section: 'reference',
+    keywords: ['generate', 'capture session', 'X-Mock-Capture', 'matching rules', 'provider states', 'overrides', 'pact v4'],
+  },
+  {
     id: 'selectors',
     title: 'Choose pacts to verify with selectors',
     summary: 'Consumer-version selectors tell a Pact verifier which pacts a provider build checks.',

@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.713.0",
+    "version": "1.714.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -44534,6 +44534,116 @@
             }
           },
           "description": "Request body for check a pact against provider versions before publishing."
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/pact-broker/pacts/generate": {
+      "post": {
+        "tags": [
+          "pact-broker"
+        ],
+        "summary": "Generate a pact from a mock capture session",
+        "description": "Turn a capture session \u2014 the calls a consumer made to the hosted mock with `X-Mock-Capture` \u2014 into a Pact v4 document, and store nothing.\n\n- **Grouping.** Calls are grouped by operation (method and spec path), status and provider state; each group is one interaction. Calls injected by chaos mode, calls nothing in the spec matched and calls the mock refused are left out, each listed in `report.excluded` with its reason.\n- **Provider states** come from the `X-Mock-Scenario` behind a scenario answer (named after the scenario) or the stateful `X-Mock-Session` behind a session answer; path parameter values are its `params`.\n- **Matching.** `exact`, `type` (default) or `spec` (type plus the spec's `uuid`, `date-time`, `date` formats, `pattern`s and integers). A field is expected when every response of the group has it; anything left out is in the interaction's `left_out` with the reason. A field redaction removed is restored from the spec's example with a type match, or left out.\n- **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it did not apply, why (`not_applied`).\n- **Checked and compared.** `report.spec_check` compares the pact with the mocked spec revision; `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.\n\n`pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact with the usual publish route.\n\nRequires `pacts:view` and `versions:view`. Not a Pact Broker endpoint.",
+        "operationId": "generate_pact_from_capture_v1_tenants__tenant_slug__pact_broker_pacts_generate_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Generateapactfromamockcapturesessionauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Generateapactfromamockcapturesessionauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Generateapactfromamockcapturesession Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Generateapactfromamockcapturesession Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PactGenerateBody",
+                "description": "Request body for generateapactfromamockcapturesessionrequest."
+              },
+              "example": {
+                "session": "8c7b2f4e-1d2a-4c3b-9e8f-0a1b2c3d4e5f",
+                "matching": "spec",
+                "overrides": [
+                  {
+                    "interaction": "POST /invoices",
+                    "path": "$.id",
+                    "match": "uuid"
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request body for generate a pact from a mock capture session."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for generate a pact from a mock capture session.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Generate Pact From Capture V1 Tenants  Tenant Slug  Pact Broker Pacts Generate Post",
+                  "description": "Response Generate Pact From Capture V1 Tenants  Tenant Slug  Pact Broker Pacts Generate Post schema."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "`capture-session-not-found`: unknown, expired or another workspace's session."
+          },
+          "422": {
+            "description": "`pact-generate-provider-unknown` (no single pacticipant is bound to the mocked project; name `provider`), `pact-generate-field-usage-unavailable` (`fields: read`), or an invalid body."
+          },
+          "429": {
+            "description": "`pact-generate-rate-limited`: over the workspace's budget; see `Retry-After`."
+          }
         }
       }
     },
@@ -306245,6 +306355,176 @@
         ],
         "title": "PactSetupState",
         "description": "``GET \u2026/pact-setup``: the six sections and everything the page draws them from."
+      },
+      "PactGenerateBody": {
+        "properties": {
+          "session": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Session",
+            "description": "The capture session id (PFX-9.1).",
+            "example": "example"
+          },
+          "provider": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "description": "Request body for pact generate."
+              },
+              {
+                "type": "null",
+                "description": "Request body for pact generate."
+              }
+            ],
+            "title": "Provider",
+            "description": "The provider's name. Default: the pacticipant bound to the mocked project."
+          },
+          "matching": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "type",
+              "spec"
+            ],
+            "title": "Matching",
+            "description": "`exact`: the first call's values. `type`: any value of the same type. `spec`: by type, plus the spec's formats and patterns.",
+            "default": "type",
+            "example": "type"
+          },
+          "fields": {
+            "type": "string",
+            "enum": [
+              "all",
+              "read"
+            ],
+            "title": "Fields",
+            "description": "`all`: every field in every response. `read` needs field-usage reports and is refused for now.",
+            "default": "all",
+            "example": "all"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/PactGenerateOverride"
+            },
+            "type": "array",
+            "maxItems": 200,
+            "title": "Overrides",
+            "description": "Overrides."
+          },
+          "previous": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Previous",
+            "description": "Diff against `latest` (the consumer's newest pact for the provider), `none`, or a consumer version number.",
+            "default": "latest",
+            "example": "example"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "session"
+        ],
+        "title": "PactGenerateBody",
+        "description": "``POST \u2026/pact-broker/pacts/generate``."
+      },
+      "PactGenerateOverride": {
+        "properties": {
+          "interaction": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 3,
+            "title": "Interaction",
+            "description": "The operation: `<METHOD> <spec path>`, e.g. `POST /invoices`.",
+            "example": "example"
+          },
+          "path": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Path",
+            "description": "The response body field: `$.id`, `$.items[*].sku`.",
+            "example": "/resources/{id}"
+          },
+          "match": {
+            "type": "string",
+            "enum": [
+              "exact",
+              "type",
+              "integer",
+              "number",
+              "decimal",
+              "boolean",
+              "uuid",
+              "datetime",
+              "date",
+              "regex",
+              "omit"
+            ],
+            "title": "Match",
+            "description": "`exact`, `type`, `integer`, `number`, `decimal`, `boolean`, `uuid`, `datetime`, `date`, `regex` (with `regex`), or `omit` to leave the field out.",
+            "example": "exact"
+          },
+          "status": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 599.0,
+                "minimum": 100.0,
+                "description": "Pact Generate Override schema."
+              },
+              {
+                "type": "null",
+                "description": "Pact Generate Override schema."
+              }
+            ],
+            "title": "Status",
+            "description": "Only the interaction with this status."
+          },
+          "state": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500,
+                "description": "Pact Generate Override schema."
+              },
+              {
+                "type": "null",
+                "description": "Pact Generate Override schema."
+              }
+            ],
+            "title": "State",
+            "description": "Only the interaction in this state."
+          },
+          "regex": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 2000,
+                "description": "Pact Generate Override schema."
+              },
+              {
+                "type": "null",
+                "description": "Pact Generate Override schema."
+              }
+            ],
+            "title": "Regex",
+            "description": "The expression, for `match: regex`."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "interaction",
+          "path",
+          "match"
+        ],
+        "title": "PactGenerateOverride",
+        "description": "One per-field override of the generated response matching."
       }
     },
     "securitySchemes": {
