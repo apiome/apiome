@@ -155,6 +155,8 @@ describe('Contracts landing', () => {
     // Start something; the checklist is closed once one integration is verified.
     expect(screen.getByTestId('ctx-ways')).toHaveTextContent('I run the pipeline');
     expect(screen.getByTestId('ctx-way-environments')).toHaveAttribute('href', '/ade/dashboard/pacts/environments');
+    // The start card of Generate a pact from a mock (PFX-9.3, #7321) leads the consumer's group.
+    expect(screen.getByTestId('ctx-way-pact-from-mock')).toHaveAttribute('href', '/ade/dashboard/pacts/from-mock');
     expect(screen.queryByTestId('ctx-first-run')).toBeNull();
 
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();

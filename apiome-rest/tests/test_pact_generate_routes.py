@@ -14,6 +14,7 @@ from app.main import app
 from app.pact_broker_auth import validate_broker_authentication
 from app.pact_capture_store import CaptureNotFoundError
 from app.pact_generate import GenerateOptions
+from app.pact_generate_spec import SpecView
 from app.pact_generate_store import CODE_PROVIDER_UNKNOWN, GenerateError, GenerateRequest, run_generation
 from app.pact_publication import CODE_PACT_NOT_FOUND, PactPublicationError, PactRecord
 
@@ -43,6 +44,11 @@ CALLS = [
     call(2, "/invoices/2", 200, {"id": 2, "amount": 20, "currency": "EUR"}, template="/invoices/{id}"),
     call(3, "/health", 200, {}, template=None, origin="off-spec"),
 ]
+
+
+def spec_document() -> Dict[str, Any]:
+    """The mocked spec revision the store fixture renders."""
+    return load_json(GOLDEN_DIR / "billing-invoices" / "spec.json")
 
 
 class _Doc:
@@ -134,14 +140,40 @@ def test_the_store_generates_from_the_session_and_reports_everything(store: Dict
         "calls": 3,
         "included": 2,
         "excluded": 1,
+        "left_out": 0,
         "refused_at_capture": 1,
         "interactions": 1,
         "overrides_applied": 0,
         "overrides_not_applied": 0,
+        "left_out_interactions": 0,
     }
+    assert report["left_out_interactions"] == []
+    usage = report["spec_usage"]
+    assert usage["operations_used"] == 1 and usage["operations_total"] == len(SpecView(spec_document()).operations())
+    assert 0 < usage["response_fields_used"] <= usage["response_fields_total"]
     assert report["spec_check"]["success"] is True
     assert report["previous"]["compared"] is False and "No previous pact" in report["previous"]["reason"]
     assert len(report["sha"]) == 64 and report["bytes"] > 0
+
+
+def test_an_interaction_left_out_is_reported_and_leaves_the_pact(store: Dict[str, MagicMock]) -> None:
+    name = "GET /invoices/{id} returns 200"
+    request = _request(options=GenerateOptions(leave_out=(name, "GET /nowhere returns 200")))
+    outcome = run_generation(_FakeDb(), TENANT, request)
+    report = outcome["report"]
+    # The only interaction is left out: no pact, and the reason says why rather than blaming the spec.
+    assert outcome["pact"] is None and "left out" in report["empty_reason"]
+    assert report["spec_usage"] is None and report["spec_check"] is None
+    assert report["summary"]["left_out"] == 2 and report["summary"]["left_out_interactions"] == 1
+    rows = {row["description"]: row for row in report["left_out_interactions"]}
+    assert rows[name]["calls"] == 2 and rows[name]["reason"] == "Left out by request."
+    assert rows["GET /nowhere returns 200"]["calls"] == 0
+    assert "No interaction by this name" in rows["GET /nowhere returns 200"]["reason"]
+
+
+def test_spec_usage_is_absent_when_the_spec_cannot_be_read(store: Dict[str, MagicMock]) -> None:
+    store["rendered"].return_value = None
+    assert run_generation(_FakeDb(), TENANT, _request())["report"]["spec_usage"] is None
 
 
 def test_every_statement_is_bound_to_the_callers_tenant(store: Dict[str, MagicMock]) -> None:
@@ -268,6 +300,7 @@ def test_the_route_answers_the_pact_and_report_and_needs_both_permissions(allowe
                 "matching": "spec",
                 "previous": "none",
                 "overrides": [{"interaction": "POST /invoices", "path": "$.id", "match": "uuid"}],
+                "leave_out": ["GET /health returns 200"],
             },
         )
     assert response.status_code == 200, response.text
@@ -277,6 +310,7 @@ def test_the_route_answers_the_pact_and_report_and_needs_both_permissions(allowe
     assert run.call_args.args[1] == TENANT
     assert request.options.matching == "spec" and request.previous == "none"
     assert request.options.overrides[0].match == "uuid"
+    assert request.options.leave_out == ("GET /health returns 200",)
 
 
 @pytest.mark.parametrize("denied", ["pacts", "versions"])
@@ -307,6 +341,8 @@ def test_fields_read_is_refused_with_the_reason(allowed: MagicMock) -> None:
     [
         {"session": SESSION, "dryRun": True},
         {"session": SESSION, "matching": "loose"},
+        {"session": SESSION, "leave_out": [""]},
+        {"session": SESSION, "leave_out": "GET /a returns 200"},
         {"session": SESSION, "overrides": [{"interaction": "GET /a", "path": "$.a", "match": "fancy"}]},
         {"session": SESSION, "overrides": [{"interaction": "GET /a", "path": "$.a", "match": "type", "extra": 1}]},
         {},

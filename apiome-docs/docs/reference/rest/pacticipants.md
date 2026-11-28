@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.714.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.715.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -1620,7 +1620,7 @@ Every repository asked for.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `mark` | map of boolean or null | no | Sections to mark done (`true`) or unmark (`false`); the others keep their mark. |
-| `first_pact_path` | enum `"tests"`, `"spec"` or null | no | The chosen first-pact path. |
+| `first_pact_path` | enum `"mock"`, `"tests"`, `"spec"` or null | no | The chosen first-pact path. |
 | `ci_key` | `PactSetupCiKey` or null | no | The key just created for CI. |
 | `forget_ci_key` | boolean | no | Forget the recorded CI key (it is not revoked). |
 

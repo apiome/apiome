@@ -49952,3 +49952,277 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   block-size: 0.375rem;
   accent-color: var(--honey);
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Generate a pact from a mock — PFX-9.3 (#7321), /ade/dashboard/pacts/from-mock.
+ * Authority: docs/mockups/contracts/pact-from-mock.html (ct-flow, ct-rec, ct-kv, code--dark).
+ * The cards, fields, tables and hints are the Publish page's .ppub-* rules.
+ * --------------------------------------------------------------------------------------------- */
+
+.pfm-flow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.pfm-flow__step {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pfm-flow__step--strong {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.pfm-flow__arrow {
+  inline-size: var(--fs-sm);
+  block-size: var(--fs-sm);
+  color: var(--fg-subtle);
+}
+
+.pfm-record {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+}
+
+.pfm-record__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.pfm-record__title {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.pfm-record__counter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+  font-variant-numeric: tabular-nums;
+}
+
+.pfm-rec {
+  inline-size: 0.5rem;
+  block-size: 0.5rem;
+  border-radius: 999px;
+  background: var(--danger);
+  animation: pfm-rec-pulse 1.4s ease-in-out infinite;
+}
+
+@keyframes pfm-rec-pulse {
+  50% {
+    opacity: 0.35;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pfm-rec {
+    animation: none;
+  }
+}
+
+.pfm-code {
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.pfm-code--tall {
+  max-block-size: 18rem;
+  overflow-y: auto;
+  background: var(--bg-inset);
+}
+
+.pfm-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  font-weight: 600;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.pfm-link:disabled {
+  color: var(--fg-subtle);
+  cursor: default;
+}
+
+.pfm-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pfm-check {
+  inline-size: 1rem;
+  block-size: 1rem;
+  accent-color: var(--accent);
+}
+
+.pfm-request {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.pfm-reason {
+  margin-block-start: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.pfm-reason--warn {
+  display: block;
+  color: var(--warn-fg);
+}
+
+.pfm-row--out td {
+  background: var(--bg-inset);
+}
+
+.pfm-kv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-xs);
+}
+
+.pfm-kv > li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+
+.pfm-kv__end {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.pfm-override {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.pfm-pair {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pfm-pair__name {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.pfm-avatar {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  inline-size: 2.5rem;
+  block-size: 2.5rem;
+  border-radius: var(--r-md);
+  background: var(--accent-soft);
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.pfm-against {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.pfm-against > svg {
+  flex-shrink: 0;
+  inline-size: var(--fs-md);
+  block-size: var(--fs-md);
+  margin-block-start: 0.125rem;
+}
+
+.pfm-against--ok > svg {
+  color: var(--ok-fg);
+}
+
+.pfm-against--warn > svg {
+  color: var(--warn-fg);
+}
+
+.pfm-changes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--fs-sm);
+}
+
+.pfm-change {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.pfm-change__glyph {
+  flex-shrink: 0;
+  inline-size: var(--fs-md);
+  block-size: var(--fs-md);
+  margin-block-start: 0.125rem;
+  color: var(--fg-subtle);
+}
+
+.pfm-change--new .pfm-change__glyph,
+.pfm-change--changed .pfm-change__glyph {
+  color: var(--ok-fg);
+}

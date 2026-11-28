@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.714.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.715.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pact-broker` · 127 operations
 
@@ -1066,7 +1066,8 @@ Turn a capture session — the calls a consumer made to the hosted mock with `X-
 - **Provider states** come from the `X-Mock-Scenario` behind a scenario answer (named after the scenario) or the stateful `X-Mock-Session` behind a session answer; path parameter values are its `params`.
 - **Matching.** `exact`, `type` (default) or `spec` (type plus the spec's `uuid`, `date-time`, `date` formats, `pattern`s and integers). A field is expected when every response of the group has it; anything left out is in the interaction's `left_out` with the reason. A field redaction removed is restored from the spec's example with a type match, or left out.
 - **Overrides** set one field's matcher or leave it out; each says what it `applied_to` and, where it did not apply, why (`not_applied`).
-- **Checked and compared.** `report.spec_check` compares the pact with the mocked spec revision; `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.
+- **Leaving interactions out.** `leave_out` names interactions that stay out of the pact; each is listed in `report.left_out_interactions` with its calls.
+- **Checked and compared.** `report.spec_usage` says how many of the spec's operations, and of the response fields those operations declare, the pact uses. `report.spec_check` compares the pact with the mocked spec revision; `report.previous` lists what changed since the consumer's previous pact, and `looser` is true when an interaction or field it expected is no longer expected.
 
 `pact` is `null` with `report.empty_reason` when no call could become an interaction. Publish the pact with the usual publish route.
 
@@ -4183,6 +4184,7 @@ A stored override.
 | `matching` | enum `"exact"`, `"type"`, `"spec"` | no | `exact`: the first call's values. `type`: any value of the same type. `spec`: by type, plus the spec's formats and patterns. |
 | `fields` | enum `"all"`, `"read"` | no | `all`: every field in every response. `read` needs field-usage reports and is refused for now. |
 | `overrides` | array of `PactGenerateOverride` | no | Overrides. |
+| `leave_out` | array of string | no | Interactions to keep out of the pact, each by its description (`GET /invoices/{id} returns 404 given not-found`, as `report.interactions[].description` names it). Each is listed in `report.left_out_interactions`; a name the session has no interaction for is listed there too. |
 | `previous` | string | no | Diff against `latest` (the consumer's newest pact for the provider), `none`, or a consumer version number. |
 
 ### `PactHealthOverview` {#schema-pacthealthoverview}

@@ -9,7 +9,9 @@
  *    specification, interaction count and kinds, or why it will not be published), *Paste*,
  *    *Derive from a project* (`apiome pact publish-consumer-contract`: the consumer's declared
  *    surface becomes the pact), or *Write interactions* (PFX-8.5, #7302: the interaction editor
- *    writes a Pact v4 document, which then publishes as any other).
+ *    writes a Pact v4 document, which then publishes as any other). A fifth tab, *Record from a
+ *    mock* (PFX-9.3, #7321), leads to **Generate a pact from a mock**, which publishes through
+ *    this page's route.
  * 2. **Whose version this is** — consumer version, branch, tags, *Fill from the linked repository*,
  *    and under *More options* the build URL, *Merge* (refused with the CLI's reason) and *Also tag
  *    with the branch name*.
@@ -32,7 +34,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { ClipboardPaste, Download, FileUp, FolderOpen, GitCommitHorizontal, PencilRuler, ShieldCheck, Upload, WandSparkles } from 'lucide-react';
+import { ClipboardPaste, Download, FileUp, FolderOpen, GitCommitHorizontal, PencilRuler, Radio, ShieldCheck, Upload, WandSparkles } from 'lucide-react';
 import {
   Alert,
   Badge,
@@ -52,6 +54,7 @@ import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import { CONTRACTS_CRUMBS, CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { FROM_MOCK_ROUTE } from '@lib/pact-from-mock';
 import {
   MAX_FILES,
   PUBLISH_HANDOFF_KEY,
@@ -106,6 +109,9 @@ import {
 
 /** The permission publishing needs. */
 const WRITE_PERMISSION = 'pacts:create';
+
+/** What the header buttons say while the fifth tab is open: it publishes on its own page. */
+const MOCK_TAB_NOTICE = 'Record from a mock has its own page: open Generate a pact from a mock, or choose another tab to publish from here.';
 
 /** The pasted pact's row id. */
 const PASTE_ID = 'pasted';
@@ -173,6 +179,8 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
   const readOnly = permissions.status !== 'loading' && !canWrite;
 
   const [source, setSource] = React.useState<PublishSource>(prefill.source);
+  /** The fifth tab (PFX-9.3, #7321) is a way to another page, not a source this page publishes from. */
+  const [mockTab, setMockTab] = React.useState(false);
   const [files, setFiles] = React.useState<PactFileRow[]>([]);
   const [pasted, setPasted] = React.useState('');
   const [whose, setWhose] = React.useState<WhoseVersion>(prefill.whose);
@@ -446,6 +454,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
   const checkOnly = async () => {
     setProblem(null);
     setNotice(null);
+    if (mockTab) return setNotice(MOCK_TAB_NOTICE);
     if (source === 'derive') {
       setNotice('A derived pact is generated when it is published, so there is nothing to compare yet. Its findings are listed after publishing.');
       return;
@@ -471,6 +480,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
   const publish = async () => {
     setProblem(null);
     setNotice(null);
+    if (mockTab) return setNotice(MOCK_TAB_NOTICE);
     const issue = validateWhose(whose) ?? (source === 'derive' ? validateDerive(derive) : null);
     if (issue) return setProblem(issue);
     if (source === 'derive') {
@@ -592,7 +602,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                         The pact
                       </h2>
                     </div>
-                    <Tabs value={source} onValueChange={(value) => { setSource(value as PublishSource); setVerdicts({}); }}>
+                    <Tabs value={mockTab ? 'mock' : source} onValueChange={(value) => { setMockTab(value === 'mock'); if (value !== 'mock') setSource(value as PublishSource); setVerdicts({}); }}>
                       <TabsList aria-label="Pact source">
                         <TabsTrigger value="upload">
                           <Upload aria-hidden className="ppub-tab__glyph" />
@@ -610,7 +620,26 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                           <PencilRuler aria-hidden className="ppub-tab__glyph" />
                           Write interactions
                         </TabsTrigger>
+                        <TabsTrigger value="mock" data-testid="ppub-tab-mock">
+                          <Radio aria-hidden className="ppub-tab__glyph" />
+                          Record from a mock
+                        </TabsTrigger>
                       </TabsList>
+                      <TabsContent value="mock" className="ppub-panel" data-testid="ppub-mock-panel">
+                        <p className="ppub-card__lead">
+                          No pact file yet, and no Pact library? Run the consumer against a hosted mock: Apiome records what it asks for, writes
+                          the pact, shows what changed since the last one, and publishes it. It has its own page.
+                        </p>
+                        <div className="ppub-row-actions">
+                          <Button asChild>
+                            <Link href={FROM_MOCK_ROUTE} data-testid="ppub-mock-go">
+                              <Radio aria-hidden />
+                              Generate a pact from a mock
+                            </Link>
+                          </Button>
+                          <span className="ppub-hint">Nothing typed below is carried over: that page asks for the consumer version itself.</span>
+                        </div>
+                      </TabsContent>
                       <TabsContent value="upload" className="ppub-panel">
                         <div
                           className="ppub-drop"

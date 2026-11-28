@@ -23,6 +23,7 @@ import { PROVIDER_CONTRACT_ROUTE } from '@lib/pact-provider-contract';
 import { VERIFY_RUN_ROUTE } from '@lib/pact-verify-run';
 import { EXPORT_ROUTE } from '@lib/pact-export';
 import { MIGRATE_ROUTE } from '@lib/pact-migration';
+import { FROM_MOCK_ROUTE } from '@lib/pact-from-mock';
 
 // --- types ------------------------------------------------------------------------------------------
 
@@ -531,15 +532,21 @@ export interface WayInGroup {
 }
 
 /**
- * The entry points, grouped by who is asking. Recording a pact from a hosted mock and serving pacts
- * as a mock join the consumer and provider groups with PFX-9; every other action the CLI has is
- * here, each with its screen.
+ * The entry points, grouped by who is asking. Recording a pact from a hosted mock (PFX-9.3, #7321)
+ * leads the consumer group; serving pacts as a mock joins the provider group with PFX-9.7; every
+ * other action the CLI has is here, each with its screen.
  */
 export const WAYS_IN: readonly WayInGroup[] = [
   {
     id: 'consumer',
     title: 'I consume an API',
     ways: [
+      {
+        id: 'pact-from-mock',
+        title: 'Generate a pact from a mock',
+        description: 'Run your consumer against the hosted mock; Apiome writes the pact.',
+        route: FROM_MOCK_ROUTE,
+      },
       {
         id: 'publish-pact',
         title: 'Publish a pact',

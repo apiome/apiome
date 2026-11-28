@@ -14,7 +14,9 @@ import fixture from './fixtures/pact-setup.json';
 import { PACT_VERBS, pactCommandSurfaces } from '../lib/pact-commands';
 import {
   ENVIRONMENT_PRESETS,
+  DEFAULT_FIRST_PACT_PATH,
   FIRST_PACT_CARDS,
+  FIRST_PACT_PATHS,
   SETUP_SECTION_IDS,
   candidateCreateBody,
   checkPullRequestsBody,
@@ -147,6 +149,9 @@ describe('snippets', () => {
   });
 
   it('sends each first-pact path to a page that exists', () => {
+    expect(FIRST_PACT_PATHS).toEqual(['mock', 'tests', 'spec']);
+    expect(DEFAULT_FIRST_PACT_PATH).toBe('mock');
+    expect(FIRST_PACT_CARDS.mock.route).toBe('/ade/dashboard/pacts/from-mock');
     expect(FIRST_PACT_CARDS.tests.route).toBe('/ade/dashboard/pacts/publish');
     expect(FIRST_PACT_CARDS.spec.route).toBe('/ade/dashboard/pacts/export?kind=pact');
   });

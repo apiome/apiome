@@ -344,6 +344,13 @@ const ADDITIONAL: A11yRoute[] = [
     subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-setup.html'] },
   },
   {
+    // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
+    // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`.
+    id: 'pact-from-mock',
+    mockup: 'contracts/pact-from-mock.html',
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-from-mock.html', 'pact-from-mock-review.html'] },
+  },
+  {
     // PFX-8.15 (#7312): Contracts settings → Secrets, CI and commit statuses, Agents, dumped by
     // `tests/pact-settings-tabs-ui.test.tsx`.
     id: 'pact-settings-tabs',

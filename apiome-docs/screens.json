@@ -3027,6 +3027,27 @@
       ]
     },
     {
+      "id": "pact-from-mock",
+      "route": "/ade/dashboard/pacts/from-mock",
+      "waitFor": "[data-testid=\"pfm-calls\"]",
+      "data": "fixture:hive-a11y/pact-from-mock.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactFromMock/FromMockClient.tsx",
+        "apiome-ui/src/app/components/ade/pactFromMock/FromMockPanels.tsx",
+        "apiome-ui/lib/pact-from-mock.ts"
+      ]
+    },
+    {
+      "id": "pact-from-mock-review",
+      "route": "/ade/dashboard/pacts/from-mock",
+      "waitFor": "[data-testid=\"pfm-review\"]",
+      "data": "fixture:hive-a11y/pact-from-mock-review.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/pactFromMock/ReviewDialog.tsx",
+        "apiome-ui/lib/pact-from-mock.ts"
+      ]
+    },
+    {
       "id": "pact-export",
       "route": "/ade/dashboard/pacts/export",
       "waitFor": "[data-testid=\"pexp-operations\"]",

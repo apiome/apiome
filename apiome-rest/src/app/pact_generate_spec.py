@@ -63,6 +63,12 @@ _TYPE_EXAMPLES: Dict[str, Any] = {
 }
 
 _MAX_REF_DEPTH = 32
+
+#: How deep :meth:`SpecView.schema_fields` walks a (possibly recursive) schema.
+_MAX_FIELD_DEPTH = 8
+
+#: The methods a path item may declare an operation under.
+_HTTP_METHODS = ("get", "put", "post", "delete", "options", "head", "patch", "trace")
 _PARAM = re.compile(r"\{([^{}/]+)\}")
 
 
@@ -312,6 +318,48 @@ class SpecView:
                     break
         schema = chosen.get("schema") if isinstance(chosen, Mapping) else None
         return self._merged(schema) if schema is not None else None
+
+    def operations(self) -> List[Tuple[str, str]]:
+        """Every operation the document declares.
+
+        Returns:
+            ``(METHOD, template)`` pairs, in document order.
+        """
+        found: List[Tuple[str, str]] = []
+        for template, raw in self._paths.items():
+            item = self.resolve(raw)
+            if not isinstance(template, str) or not isinstance(item, Mapping):
+                continue
+            found.extend(
+                (method.upper(), template) for method in _HTTP_METHODS if isinstance(item.get(method), Mapping)
+            )
+        return found
+
+    def schema_fields(self, schema: Any, prefix: str = "$", depth: int = 0) -> Set[str]:
+        """The field paths a body schema declares, array items as ``[*]``.
+
+        Args:
+            schema: A body schema.
+            prefix: The path so far.
+            depth: Levels walked (a recursive schema stops at :data:`_MAX_FIELD_DEPTH`).
+
+        Returns:
+            Every declared property's path (``$.customer``, ``$.lines[*].sku``); nothing below a
+            ``oneOf`` / ``anyOf``, where the document does not say which shape applies.
+        """
+        merged = self._merged(schema)
+        if merged is None or depth >= _MAX_FIELD_DEPTH or "oneOf" in merged or "anyOf" in merged:
+            return set()
+        found: Set[str] = set()
+        properties = merged.get("properties")
+        if isinstance(properties, Mapping):
+            for name, child in properties.items():
+                path = f"{prefix}.{name}"
+                found.add(path)
+                found |= self.schema_fields(child, path, depth + 1)
+        if "items" in merged:
+            found |= self.schema_fields(merged["items"], f"{prefix}[*]", depth + 1)
+        return found
 
     # -- paths ------------------------------------------------------------------------------------
 

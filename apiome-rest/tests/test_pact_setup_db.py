@@ -253,7 +253,7 @@ def test_what_a_github_action_did_is_kept_per_repository(setup: Dict[str, Any]) 
     "statement",
     [
         "INSERT INTO apiome.pact_setup_progress (tenant_id, marked) VALUES (%s::uuid, ARRAY['billing'])",
-        "INSERT INTO apiome.pact_setup_progress (tenant_id, first_pact_path) VALUES (%s::uuid, 'mock')",
+        "INSERT INTO apiome.pact_setup_progress (tenant_id, first_pact_path) VALUES (%s::uuid, 'guess')",
         "INSERT INTO apiome.pact_setup_progress (tenant_id, ci_key_prefix) VALUES (%s::uuid, 'apk_')",
         "INSERT INTO apiome.pact_setup_progress (tenant_id, github) VALUES (%s::uuid, '[]'::jsonb)",
     ],

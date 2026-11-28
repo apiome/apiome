@@ -171,11 +171,14 @@ export function ResultDialog({
   result,
   onClose,
   onAgain,
+  matrixHref,
 }: {
   result: PublishResult | null;
   onClose: () => void;
   /** **Publish another**: close and start over. */
   onAgain: () => void;
+  /** The matrix rows of what was published (Generate a pact from a mock, PFX-9.3): adds **See it in the matrix**. */
+  matrixHref?: string;
 }) {
   const published = result ? result.outcomes.flatMap((outcome) => outcome.pacts) : [];
   const changed = published.filter((pact) => pact.state !== 'unchanged').length;
@@ -282,10 +285,18 @@ export function ResultDialog({
             <Button variant="outline" asChild>
               <Link href={CONTRACTS_ROUTE}>Back to Contracts</Link>
             </Button>
-            <Button variant="outline" asChild>
-              <Link href={CAN_I_DEPLOY_ROUTE}>Can I deploy?</Link>
-            </Button>
-            <Button onClick={onAgain}>Publish another</Button>
+            {matrixHref && published.length ? (
+              <Button variant="outline" asChild>
+                <Link href={matrixHref} data-testid="ppub-result-matrix">
+                  See it in the matrix
+                </Link>
+              </Button>
+            ) : (
+              <Button variant="outline" asChild>
+                <Link href={CAN_I_DEPLOY_ROUTE}>Can I deploy?</Link>
+              </Button>
+            )}
+            <Button onClick={onAgain}>{matrixHref ? 'Done' : 'Publish another'}</Button>
           </DialogFooter>
         </DialogContent>
       ) : null}

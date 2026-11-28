@@ -484,7 +484,79 @@ def test_metadata_is_written_under_apiome() -> None:
     assert generation.pact["metadata"]["apiome"] == {"generatedFrom": {"captureSession": "s"}}
 
 
+# --- leaving interactions out (PFX-9.3) ------------------------------------------------------------
+
+
+def test_a_named_interaction_is_left_out_and_reported() -> None:
+    calls = [
+        call(1, "/invoices/1", 200, _inv(1), template="/invoices/{id}"),
+        call(2, "/invoices/2", 404, {"error": "x"}, template="/invoices/{id}"),
+        call(3, "/invoices/3", 404, {"error": "y"}, template="/invoices/{id}"),
+    ]
+    options = GenerateOptions(leave_out=("GET /invoices/{id} returns 404", "GET /invoices/{id} returns 404"))
+    generation = generate_pact(calls, spec=VIEW, consumer="Orders UI", provider="Billing", options=options)
+    assert [row["description"] for row in generation.interactions] == ["GET /invoices/{id} returns 200"]
+    assert generation.pact is not None and len(generation.pact["interactions"]) == 1
+    # Named twice, reported once, with the calls behind it.
+    assert [(row["description"], row["calls"], row["reason"]) for row in generation.left_out_interactions] == [
+        ("GET /invoices/{id} returns 404", 2, "Left out by request.")
+    ]
+    assert "_body" not in generation.left_out_interactions[0]
+
+
+def test_a_name_no_interaction_has_is_reported_not_ignored() -> None:
+    calls = [call(1, "/invoices/1", 200, _inv(1), template="/invoices/{id}")]
+    options = GenerateOptions(leave_out=("GET /nowhere returns 200",))
+    generation = generate_pact(calls, spec=VIEW, consumer="Orders UI", provider="Billing", options=options)
+    assert generation.pact is not None and len(generation.pact["interactions"]) == 1
+    assert generation.left_out_interactions == [
+        {
+            "description": "GET /nowhere returns 200",
+            "calls": 0,
+            "reason": "No interaction by this name in the session; ignored.",
+        }
+    ]
+
+
+def test_leaving_every_interaction_out_leaves_no_pact_and_says_so() -> None:
+    calls = [call(1, "/invoices/1", 200, _inv(1), template="/invoices/{id}")]
+    options = GenerateOptions(leave_out=("GET /invoices/{id} returns 200",))
+    generation = generate_pact(calls, spec=VIEW, consumer="Orders UI", provider="Billing", options=options)
+    assert generation.pact is None
+    assert generation.empty_reason == "Every interaction was left out, so there is nothing to put in a pact."
+
+
 # --- the spec reader -------------------------------------------------------------------------------
+
+
+def test_the_spec_reader_lists_operations_and_declared_fields() -> None:
+    assert ("GET", "/invoices/{id}") in VIEW.operations() and ("POST", "/invoices") in VIEW.operations()
+    assert SpecView(None).operations() == []
+    view = SpecView(
+        {
+            "openapi": "3.1.0",
+            "paths": {"/a": {"parameters": [], "get": {}, "x-note": {}}},
+            "components": {
+                "schemas": {
+                    "Node": {
+                        "type": "object",
+                        "properties": {
+                            "id": {"type": "integer"},
+                            "lines": {"type": "array", "items": {"type": "object", "properties": {"sku": {}}}},
+                            "next": {"$ref": "#/components/schemas/Node"},
+                            "either": {"oneOf": [{"type": "object", "properties": {"hidden": {}}}]},
+                        },
+                    }
+                }
+            },
+        }
+    )
+    assert view.operations() == [("GET", "/a")]
+    fields = view.schema_fields({"$ref": "#/components/schemas/Node"})
+    assert {"$.id", "$.lines", "$.lines[*].sku", "$.next", "$.next.id", "$.either"} <= fields
+    assert "$.either.hidden" not in fields  # the document does not say which shape applies
+    assert len(fields) < 200  # a recursive schema stops
+    assert view.schema_fields(None) == set()
 
 
 def test_the_spec_reader_follows_local_refs_and_refuses_others() -> None:

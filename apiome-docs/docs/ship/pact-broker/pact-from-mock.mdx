@@ -1,20 +1,173 @@
 ---
 title: Pact from a mock
-description: How Apiome derives a consumer's pact from its calls to the mock.
+description: Record a consumer's calls to the hosted mock and publish them as its pact.
 sidebar_position: 2.2
 tags: [contracts, pact, mocks, rest]
 ---
 
+import Screenshot from '@site/src/components/Screenshot';
+
 A consumer that runs against the hosted mock already shows what it relies on. Apiome can turn those
-calls into the consumer's **pact**, with no Pact library and no test rewrite. First
-[capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
-**capture session**. Then ask Apiome to generate the pact from it. You get an ordinary Pact v4
-document, ready to [publish](./publish-pacts.mdx), and a report that says how each part was derived.
+calls into the consumer's **pact**, with no Pact library and no test rewrite. You record the calls,
+review the pact Apiome writes from them, and publish it. You get an ordinary Pact v4 document, so
+webhooks, pending pacts and verification work as for any other pact.
 
 The mock answers from the spec, so every captured call already agrees with the provider's contract.
 The pact adds the part only the consumer knows: which of it the consumer uses.
 
-## Generate the pact
+There are two ways to do it:
+
+- [From the page](#record-review-and-publish-from-the-page) — **Contracts** → **Generate a pact
+  from a mock**. Best for the first pact, and for looking at what a consumer really calls.
+- [With the REST request](#generate-the-pact-with-the-rest-request) — from a script or a pipeline.
+
+## Record, review and publish from the page
+
+Open **Contracts**, find **Start something**, and **click “Generate a pact from a mock”** (or go to
+`/ade/dashboard/pacts/from-mock`). The **Publish a pact** page also leads here, from its **Record
+from a mock** tab.
+
+<Screenshot id="pact-from-mock" alt="Generate a pact from a mock while recording: Billing API 2.7.0 as the mock and Orders UI 3.4.0 as the consumer, the set-up snippet with the mock address and the X-Mock-Capture header, a counter reading 23 calls, the Captured calls table with four interactions ticked and the chaos and off-spec calls unticked with their reasons, the strictness presets, and beside them The pact so far with 3 of 12 operations used." />
+
+### Before you start
+
+- The **hosted mock** must be on for the version you record against. If it is off, the page says so
+  and shows the **Hosted mock** switch. Only the version's creator or a workspace admin can turn it
+  on.
+- You need **Pacts** → **View** and **Versions** → **View** to record and review, and **Pacts** →
+  **Create** to publish.
+- Your consumer must be able to send one extra header, `X-Mock-Capture`. If it cannot, use a
+  [capture URL](#when-the-consumer-cannot-add-a-header).
+
+### 1. Choose the mock and the consumer
+
+Under **Where the interactions come from**:
+
+1. Choose the **Mock — project** and the **Mock — version**. The mock's address appears under the
+   version. A version whose mock is off is marked *mock off* in the list.
+2. Type the **Consumer**, for example `Orders UI`. Pick an existing pacticipant from the
+   suggestions, or type a new name: publishing registers it.
+3. Type the **Consumer version** the pact is for, for example `3.4.0`. A git SHA is ideal.
+4. Leave **Provider** empty when one pacticipant is linked to the mocked project. If none is, or
+   more than one, the page asks for the name here.
+
+### 2. Record a session
+
+1. **Click “Start recording”**. The page shows two lines under **Point your consumer here**: the
+   mock's address, and the header to send.
+
+   ```text
+   API_BASE_URL=https://mock.apiome.dev/acme/billing-api/2.7.0
+   X-Mock-Capture: Orders UI@3.4.0
+   ```
+
+2. **Click “Copy”**, point your consumer at the mock, and add the header to every request (or once,
+   in your HTTP client).
+3. Run your app, or its tests. The counter shows how long the page has been recording and how many
+   calls it has. New calls appear within a few seconds.
+4. **Click “Stop recording”** when you are done. **Click “Record more”** to carry on.
+
+Only calls that carry the header are captured. Other users of the same mock are not affected.
+
+Capturing happens in the mock, not in the page. Recording means the page is *watching* the calls
+for this mock version, consumer and consumer version. So you can close the page: choose the same
+four values later, **click “Start recording”**, and the calls are still there until they expire.
+If the version already had captured calls when you started, the page says how many. **Click “Start
+clean”** to delete them and begin again. That needs **Pacts** → **Delete**.
+
+#### When the consumer cannot add a header
+
+Open **No way to add a header?** and **click “Create a capture URL”**. Every call made under that
+URL is served by the same mock and recorded for your consumer and version. The URL is shown once, so
+copy it then. It only tags calls: a private mock still needs its API key. Creating one needs
+**Pacts** → **Create**.
+
+### 3. Check the captured calls
+
+**Captured calls** groups the calls the way the pact will: one row per operation, status and
+provider state. Every row says why it is in or out.
+
+| The row says | What it means |
+| --- | --- |
+| *3 paths merged into one interaction* | `/invoices/42`, `/43` and `/107` became one interaction, `GET /invoices/{id}`. |
+| *Answered from the spec* | The mock's ordinary answer. No provider state. |
+| *State from X-Mock-Scenario* | The answer came from a scenario. Its name is the provider state. |
+| *Stateful: answered from the X-Mock-Session* | The answer came from the mock's stateful session. The state says what must exist. |
+| *2 fields left out* | Fields that were not in every response, or whose type changed. |
+| *Injected by chaos mode…* | Not something the provider promises. Always left out. |
+| *Nothing in the spec matched this call…* | A pact cannot be checked against a path the spec does not have. Always left out. |
+
+Untick a row to leave that interaction out of the pact. It stays in the table, marked *Left out by
+request*, and you can tick it again. The box in the table's heading ticks or unticks every
+interaction. Rows that can never be in a pact cannot be ticked.
+
+### 4. Choose how strict the pact is
+
+Under **How strict the pact should be**, pick a preset or set **Values** yourself:
+
+| Preset | Values | What the provider must return |
+| --- | --- | --- |
+| **Balanced** (default) | **By type** | Any value of the same type as the one captured. |
+| **Strict** | **From the spec** | The same, and also the spec's formats (`uuid`, `date-time`, `date`), patterns and integers. |
+| — | **Exact** | Exactly the values of the first call. Use it for a field or two with an override, not for a whole pact. |
+
+**Loose** and **Only what was read** are switched off for now. They need the consumer to report
+which response fields it actually read, and that report is not available yet. Until then every
+field the mock returned is expected.
+
+**Sensitive values** lists what the mock's redaction rules removed before the calls were stored. A
+value marked **Example** was replaced by the spec's example and is matched by type. One marked
+**Removed** is not in the pact.
+
+To change one field, **click “Override”**, choose the **Operation**, type the **Response field**
+(`$.id`, `$.lines[*].sku`) and choose **Match as**. Then **click “Add override”**. If the captured
+values do not fit, the override says *Not applied* and why.
+
+### 5. Read the pact so far
+
+The panel beside the form fills in as calls arrive:
+
+- **Of the spec, this consumer uses** — how many of the spec's operations the pact covers, and how
+  many of the response fields those operations declare. The provider can change the rest without
+  breaking this consumer.
+- **Against** — whether the pact agrees with the mocked spec. **Click “Compare with the provider’s
+  versions”** to check it against the provider's main branch, what is deployed (production first), and
+  the latest draft, as [Check it before it counts](./publish-pacts.mdx#3-check-it-before-it-counts)
+  does.
+
+### 6. Review and publish
+
+**Click “Review pact”**.
+
+<Screenshot id="pact-from-mock-review" alt="The Review the generated pact dialog for Orders UI 3.4.0 to Billing Service with 4 interactions: the Changes since the last pact tab lists a new GET /invoices/{id} returning 404, a field no longer needed on GET /customers/{id}, and 2 interactions unchanged, with a note that the pact is looser than before in one place; below are the Branch field and the Keep editing, Download and Publish pact buttons." />
+
+1. Read **Changes since the last pact**: interactions that are **New**, those **No longer
+   expected**, and fields **Now expected** or **No longer needed**. If the pact asks for less than
+   the last one, a note says *Looser than before*: the provider is no longer held to what was
+   dropped.
+2. Open **Pact JSON** to read the document itself.
+3. Type the **Branch** the consumer version was built from, if you use branches.
+4. **Click “Publish pact”**. To publish it from a build instead, **click “Download”** and use
+   [`apiome pact publish`](./publish-pacts.mdx#publish-from-ci).
+
+After publishing, **click “See it in the matrix”** to watch for the provider's verdict. The new
+pact is [pending](./pending-and-wip.mdx) until the provider has passed it once.
+
+### What the status line means
+
+| The page says | What to do |
+| --- | --- |
+| *Turn on the hosted mock for Billing API 2.7.0 to record against it.* | Use the **Hosted mock** switch beside it, or ask the version's creator. |
+| *Waiting for the first call. Check the URL and the X-Mock-Capture header.* | Check that the consumer calls the mock's address and sends the header, spelled as shown. |
+| *Nothing here matches the spec, so there is nothing to put in a pact.* | Every call went to a path the spec does not have. Check the base URL and the version. |
+| *This session's calls are gone (kept 7 days).* | Captures expire. Record again. An admin can change how long they are kept. |
+| *…is a draft, so its mock is private…* | Send a workspace API key with every call, as well as the capture header. |
+
+## Generate the pact with the REST request
+
+First [capture the consumer's calls](../../reference/mock-runtime/mock-consumer-capture.md) into a
+**capture session**. Then ask Apiome to generate the pact from it. `apiome pact record`, which wraps
+a test command and does both, is coming.
 
 1. Run your consumer, or its tests, against the hosted mock with
    `X-Mock-Capture: <consumer>@<version>` on every request.
@@ -41,6 +194,7 @@ so publishing it again changes nothing.
 | `matching` | `exact`, `type` (default) or `spec`. See [How values are matched](#how-values-are-matched). |
 | `fields` | `all` (default). `read` needs field-usage reports from the client SDK or the browser recorder, which are not available yet, so it is refused with `pact-generate-field-usage-unavailable`. |
 | `overrides` | Up to 200 per-field changes. See [Override a field](#override-a-field). |
+| `leave_out` | Interactions to keep out of the pact, each by its description, such as `GET /invoices/{id} returns 404 given not-found`. Each is listed in `report.left_out_interactions`. A name the session has no interaction for is listed there too, never ignored silently. |
 | `previous` | What to compare with: `latest` (default) is the consumer's newest pact for the provider, `none` skips the comparison, or give a consumer version number. |
 
 ## How calls become interactions
@@ -134,6 +288,8 @@ An override is applied only where the field exists and every captured value sati
 | `summary` | How many calls the session held, were included and excluded, how many interactions there are, and how many overrides applied |
 | `interactions` | One row per interaction: its calls, `notes`, `left_out` and `redacted` fields |
 | `excluded` | Every call left out, with the reason |
+| `left_out_interactions` | Every interaction `leave_out` named, with its calls |
+| `spec_usage` | How much of the mocked spec the pact uses: `operations_used` of `operations_total`, and `response_fields_used` of `response_fields_total` (the fields the used operations declare). `null` when the spec could not be read |
 | `spec_check` | The pact compared with the mocked spec revision: `verdict` and any `failures` |
 | `previous` | The changes since the consumer's previous pact |
 | `sha`, `bytes` | The pact's content address and size; `publish_problem` says when it is too big to publish |

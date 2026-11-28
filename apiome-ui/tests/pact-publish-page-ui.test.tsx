@@ -384,6 +384,24 @@ describe('Publish a consumer pact', () => {
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
   });
 
+  it('has a fifth tab that leads to Generate a pact from a mock and publishes nothing itself', async () => {
+    open();
+    await upload([['billing.json', BILLING]]);
+    const sources = within(screen.getByRole('tablist', { name: 'Pact source' })).getAllByRole('tab');
+    expect(sources.map((tab) => tab.textContent)).toEqual(['Upload', 'Paste', 'Derive from a project', 'Write interactions', 'Record from a mock']);
+    fireEvent.mouseDown(screen.getByTestId('ppub-tab-mock'));
+    const panel = await screen.findByTestId('ppub-mock-panel');
+    expect(within(panel).getByTestId('ppub-mock-go')).toHaveAttribute('href', '/ade/dashboard/pacts/from-mock');
+    // The header buttons do not publish the files of a tab that is no longer showing.
+    fireEvent.click(screen.getByTestId('ppub-publish'));
+    expect(screen.getByTestId('ppub-status')).toHaveTextContent('Record from a mock has its own page');
+    fireEvent.click(screen.getByTestId('ppub-check'));
+    expect(calls.some((call) => call.method === 'POST')).toBe(false);
+    // Back on Upload, the files are still there.
+    fireEvent.mouseDown(sources[0]);
+    expect(await screen.findByTestId('ppub-files')).toBeInTheDocument();
+  });
+
   it('reports what in the address it cannot use', async () => {
     open({ source: 'record', colour: 'blue' });
     expect(await screen.findByTestId('ppub-status')).toHaveTextContent('?colour= is not something this page reads.');

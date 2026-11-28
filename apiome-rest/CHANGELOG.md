@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.891.0] - 2026-11-30
+
+### Added
+- **Generate a pact from a mock: what the page needs (PFX-9.3, #7321).** OpenAPI 1.715.0.
+  - `POST /v1/tenants/{t}/pact-broker/pacts/generate` takes `leave_out`: interactions to keep out of the pact,
+    each by its description (`GET /invoices/{id} returns 404 given not-found`). Each is listed in the new
+    `report.left_out_interactions` with its calls and the reason; a name the session has no interaction for is
+    listed there too (`calls: 0`), never ignored. `report.summary` gains `left_out` (calls) and
+    `left_out_interactions`. Leaving every interaction out answers `pact: null` with an `empty_reason` that says so.
+  - `report.spec_usage`: `operations_used` of `operations_total` (the mocked spec's operations) and
+    `response_fields_used` of `response_fields_total` (the fields the used operations' response schemas declare).
+    `null` when the spec could not be read or there is no pact.
+
+### Changed
+- **Guided set-up: a third first-pact path (PFX-9.3, #7321).** `first_pact_path` of `GET` / `PUT …/pact-setup`
+  takes `mock` (record it from the hosted mock) beside `tests` and `spec`; apiome-db V462 widens the check
+  constraint. The `first-pact` section's summary reads *Record one from the mock, publish one or derive one*.
+
+
 ## [1.890.0] - 2026-11-30
 
 ### Added
