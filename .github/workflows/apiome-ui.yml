@@ -165,6 +165,16 @@ jobs:
           cd apiome-ui
           yarn install
 
+      - name: Diagnose runner output limit (temporary)
+        timeout-minutes: 5
+        run: |
+          df -h / "$RUNNER_WORKSPACE" "$RUNNER_TEMP" || true
+          free -m || true
+          du -sh "$RUNNER_WORKSPACE/../_diag" "$HOME"/runner-*/_diag 2>/dev/null || true
+          # 8 MB of plain lines, well past the ~4.57 MB where jest output stops.
+          awk 'BEGIN { pad = sprintf("%80s", ""); gsub(/ /, "x", pad); for (i = 1; i <= 80000; i++) printf "diag line %06d %s\n", i, pad }'
+          echo "DIAG DONE"
+
       - name: Run validation tests with coverage
         run: |
           cd apiome-ui
