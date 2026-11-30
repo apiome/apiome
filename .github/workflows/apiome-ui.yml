@@ -211,7 +211,19 @@ jobs:
                 done
               } >> '"$DIAG"' 2>&1
             done' < /dev/null > /dev/null 2>&1 &
-          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
+          set +e
+          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js > "$RUNNER_TEMP/jest.log" 2>&1
+          rc=$?
+          set -e
+          echo "jest exit=$rc bytes=$(wc -c < "$RUNNER_TEMP/jest.log") lines=$(wc -l < "$RUNNER_TEMP/jest.log")"
+          echo "--- lines with :: workflow-command shapes (escaped):"
+          grep -nE '(^|[^A-Za-z0-9$])::[a-zA-Z-]+( [^:]*)?::' "$RUNNER_TEMP/jest.log" | head -30 | sed 's/::/:\u200b:/g' | cut -c1-300
+          echo "--- lines starting with ## (escaped):"
+          grep -nE '^\s*##' "$RUNNER_TEMP/jest.log" | head -20 | sed 's/##/#\u200b#/' | cut -c1-300
+          echo "--- longest lines:"
+          awk '{print length($0), NR}' "$RUNNER_TEMP/jest.log" | sort -rn | head -5
+          tail -8 "$RUNNER_TEMP/jest.log" | grep -E 'Tests:|Test Suites:|Time:' || true
+          exit $rc
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
           # "Start PostgreSQL" step.
