@@ -70,7 +70,7 @@ export function PipelinesSection({ state, onChanged, brokerBaseUrl, secret, onSe
       const created = await createApiKeyForTenant({
         tenantId,
         name: ciKeyName(new Date()),
-        description: 'Created by the Contracts set-up for CI: publish pacts, read verdicts, record deployments.',
+        description: 'Created by the Pacts set-up for CI: publish pacts, read verdicts, record deployments.',
         expiresInDays: null,
         scopes: scopesForApiKeyPreset('pact_publish'),
       });

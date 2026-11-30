@@ -1,5 +1,5 @@
 /**
- * Preview the Contracts clean-up rules — PFX-8.14 (#7311), **Settings → Clean-up → If it ran now**
+ * Preview the Pacts clean-up rules — PFX-8.14 (#7311), **Settings → Clean-up → If it ran now**
  * (`apiome pact retention preview`).
  *
  * `POST` takes `{}` (the saved rules) or `{ rules }` (a draft the tab has not saved), checked by

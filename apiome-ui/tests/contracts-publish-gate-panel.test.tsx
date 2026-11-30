@@ -65,7 +65,7 @@ describe('ContractsPublishGatePanel', () => {
   it('says what it is checking while the read is pending', () => {
     global.fetch = jest.fn(() => new Promise(() => {})) as unknown as typeof fetch;
     render(<ContractsPublishGatePanel projectId={PROJECT_ID} versionId={VERSION_ID} />);
-    expect(screen.getByTestId('contracts-publish-gate-loading')).toHaveTextContent('Checking contracts…');
+    expect(screen.getByTestId('contracts-publish-gate-loading')).toHaveTextContent('Checking pacts…');
   });
 
   it('stays silent for a deployable revision', async () => {
@@ -95,7 +95,7 @@ describe('ContractsPublishGatePanel', () => {
   });
 
   it('warns without claiming a block under the warn policy', async () => {
-    mockFetch({ ...BLOCKED, policy: 'warn', status: 'warning', blocked: false, message: 'Contracts need attention.' });
+    mockFetch({ ...BLOCKED, policy: 'warn', status: 'warning', blocked: false, message: 'Pacts need attention.' });
     render(<ContractsPublishGatePanel projectId={PROJECT_ID} versionId={VERSION_ID} />);
     expect(await screen.findByTestId('contracts-publish-gate-status')).toHaveTextContent('Warning');
     expect(screen.queryByText(/Publishing is blocked by your tenant policy/)).toBeNull();

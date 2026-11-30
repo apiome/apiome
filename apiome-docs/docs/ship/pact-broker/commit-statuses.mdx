@@ -63,7 +63,7 @@ matrix and in `can-i-deploy`.
 
 ## Choose which statuses are written
 
-In **Contracts**, click **Settings**, then the **CI and commit statuses** tab.
+In **Pacts**, click **Settings**, then the **CI and commit statuses** tab.
 
 <Screenshot id="pact-settings-ci" alt="The CI and commit statuses tab: three switches (on the consumer's commit and on the provider's commit on, for bi-directional verdicts too off) with Save switches; pipeline recipes for GitHub Actions, GitLab CI, Jenkins and Azure Pipelines; and the broker address with PACT_BROKER_BASE_URL and PACT_BROKER_TOKEN." />
 
@@ -74,7 +74,7 @@ In **Contracts**, click **Settings**, then the **CI and commit statuses** tab.
 
 A status a switch keeps off is still recorded, with the outcome `suppressed` and the reason
 `pact-status-switched-off`, so the list says why the commit has none. The switches need the
-Contracts admin permission (`pacts:delete`); everyone else sees them read-only. The same request
+Pacts admin permission (`pacts:delete`); everyone else sees them read-only. The same request
 from a script is `PUT /v1/tenants/{tenant}/pact-contract-settings/commit-statuses` with
 `{"consumer_commit": true, "provider_commit": true, "bidirectional": true}`.
 
@@ -149,5 +149,5 @@ Pact key presets cover the broker routes only. Every field is in the
 
 - [Run Pact in CI](./ci-pact.mdx)
 - [Verification results](./verification-results.mdx)
-- [Contract webhooks](./webhooks.mdx) — to start the provider's build when a pact needs verifying
+- [Pact webhooks](./webhooks.mdx) — to start the provider's build when a pact needs verifying
 - [Repositories](../../bring-in/repositories.mdx)

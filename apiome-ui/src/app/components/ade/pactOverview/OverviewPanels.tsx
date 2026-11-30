@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The parts of the **Contracts** landing (PFX-8.1, #7298): the integrations table, the network view,
+ * The parts of the **Pacts** landing (PFX-8.1, #7298): the integrations table, the network view,
  * the "Start something" entry points, the first-run checklist and the command dialog an action with
  * no screen yet opens. Built to `docs/mockups/contracts/overview.html`; every visual is a `ctx-`
  * class in `globals.css`.

@@ -5,7 +5,7 @@
  *
  * A place services run; can-i-deploy answers for it. **Display name** (what people read; typing it
  * suggests a **Name** until the name is typed itself), **Name** (what commands use: one word),
- * **Production**, **Contracts required**, **Contact** and **Contact email**. Each field shows what
+ * **Production**, **Pacts required**, **Contact** and **Contact email**. Each field shows what
  * would be refused before anything is sent; a taken name (409) is shown under **Name**.
  *
  * Editing replaces every field (REST's `PUT`): contacts the dialog does not show — a second contact,
@@ -177,8 +177,8 @@ export function EnvironmentDialog({ open, onClose, onSaved, editing = null, take
                 onCheckedChange={(production) => edit({ production })}
               />
               <SwitchRow
-                title="Contracts required"
-                description="A version with no verified contract gets a “no” from can-i-deploy."
+                title="Pacts required"
+                description="A version with no verified pact gets a “no” from can-i-deploy."
                 checked={form.contractRequired}
                 name="penv-env-contract-required"
                 onCheckedChange={(contractRequired) => edit({ contractRequired })}

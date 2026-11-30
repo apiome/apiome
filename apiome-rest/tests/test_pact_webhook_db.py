@@ -1,4 +1,4 @@
-"""Contract webhooks against a live Postgres — PFX-1.9 (#6922).
+"""Pact webhooks against a live Postgres — PFX-1.9 (#6922).
 
 What only the real schema and the real routes prove (apiome-db V436):
 

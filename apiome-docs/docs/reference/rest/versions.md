@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.719.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 69 operations
 
@@ -2623,7 +2623,7 @@ trail, so the dialog, the API error, and the audit row can never disagree.
 
 ### `ContractsPublishGateOut` {#schema-contractspublishgateout}
 
-Contracts publish gate assessment for a candidate publish (PFX-7.3, #6963).
+Pacts publish gate assessment for a candidate publish (PFX-7.3, #6963).
 
 Shared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,
 so the dialog, the API error and the audit row can never disagree.

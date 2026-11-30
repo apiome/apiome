@@ -463,7 +463,7 @@ def switched_off(switches: CommitStatusSettings, side: str, *, bidirectional: bo
     Returns:
         The reason, as the status row records it.
     """
-    where = "Contracts → Settings → CI and commit statuses"
+    where = "Pacts → Settings → CI and commit statuses"
     if bidirectional and not switches.bidirectional:
         return (
             f"Bi-directional verdicts set no commit status in this workspace ({where}). "

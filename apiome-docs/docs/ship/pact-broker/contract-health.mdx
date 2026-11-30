@@ -1,5 +1,5 @@
 ---
-title: Contract health and verification analytics
+title: Pact health and verification analytics
 description: Roll each pact pair into one health state, with pass-rate and flakiness trends.
 sidebar_position: 4.17
 tags: [contracts, pact, verification, ui, rest]
@@ -7,7 +7,7 @@ tags: [contracts, pact, verification, ui, rest]
 
 import Screenshot from '@site/src/components/Screenshot';
 
-**Contract health** rolls every consumer ↔ provider pair with a pact into one state, built from what
+**Pact health** rolls every consumer ↔ provider pair with a pact into one state, built from what
 the Pact Broker already records about it: verification results, staleness, re-publish requests and
 webhook deliveries. It also shows how each pair's verification has trended: its **pass rate**, its
 **flakiness** (how often the verdict flips) and its **mean duration**, per day or per week.
@@ -20,12 +20,12 @@ Health is worked out each time you open the page. Nothing is stored, and nothing
 - A pair appears once its consumer [publishes a pact](./publish-pacts.mdx). Its trends fill in as
   [verification results](./verification-results.mdx) are published.
 
-## Open Contract health
+## Open Pact health
 
-1. In the rail, under **Ship**, click **Contracts**.
+1. In the rail, under **Ship**, click **Pacts**.
 2. Click the **Health** tab.
 
-<Screenshot id="pact-health" alt="The Contract health page: a strip of counts (3 pairs, 1 healthy, 1 degraded, 1 failing, 87% pass rate, 17% flakiness), then the pairs worst first: Orders UI → Ledger API failing on its latest verdict, pass rate and flakiness, Billing Service → Ledger API degraded because it is overdue with an open re-publish request, and Orders UI → Inventory API healthy."/>
+<Screenshot id="pact-health" alt="The Pact health page: a strip of counts (3 pairs, 1 healthy, 1 degraded, 1 failing, 87% pass rate, 17% flakiness), then the pairs worst first: Orders UI → Ledger API failing on its latest verdict, pass rate and flakiness, Billing Service → Ledger API degraded because it is overdue with an open re-publish request, and Orders UI → Inventory API healthy."/>
 
 The strip at the top counts the pairs in each state, and gives the pass rate, flakiness and mean
 duration of every listed pair together.
@@ -117,7 +117,7 @@ next to its name. Click it to open the pair's health.
 
 | To | You need |
 | --- | --- |
-| Open Contract health and a pair's health | **Pacts** → **View** |
+| Open Pact health and a pair's health | **Pacts** → **View** |
 
 Every read is scoped to your current workspace: another workspace's pairs never appear, and naming
 another workspace's pacticipant answers *not found*.

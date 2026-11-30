@@ -2,7 +2,7 @@
 
 /**
  * **Verification settings** — the **Verification** tab of `/ade/dashboard/pacts/settings?tab=verification`
- * (PFX-6.2, #6954; a tab of Contracts settings since PFX-8.14, #7311).
+ * (PFX-6.2, #6954; a tab of Pacts settings since PFX-8.14, #7311).
  *
  * * **Workspace defaults** — the verification cadence (when Apiome's hosted verifier runs a pair on
  *   its own), the stale threshold (a pact not verified for longer opens a re-publish request to its
@@ -32,8 +32,8 @@ import {
   DialogTitle,
 } from '@/app/components/ui/Dialog';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { formatWhen, type Pacticipant } from '@lib/pact-pacticipants';
 import {
@@ -719,11 +719,11 @@ export default function VerificationSettingsClient() {
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="settings" />}
+        tabs={<PactsTabs active="settings" />}
         title={SETTINGS_TITLE}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Settings' },
         ]}
         description={SETTINGS_DESCRIPTION}

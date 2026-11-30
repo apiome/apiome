@@ -1,5 +1,5 @@
 /**
- * Contract health rollup and verification analytics — PFX-6.3 (#6955): the shared model of the
+ * Pact health rollup and verification analytics — PFX-6.3 (#6955): the shared model of the
  * **Health** pages, their `/api/pact/health*` proxies, and the health badge on the **Verification**
  * page.
  *

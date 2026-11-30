@@ -11,13 +11,13 @@
  * first two sections done.
  *
  * The header has no primary (DESIGN.md §5.3): each section has its own. Its two secondaries are
- * **I already have a broker** (the Migration wizard) and **Finish later** (back to Contracts;
+ * **I already have a broker** (the Migration wizard) and **Finish later** (back to Pacts;
  * progress is saved as each step is done). The aside shows progress, what the set-up gives, and
  * **The same, from anywhere** for `apiome pact setup`.
  *
  * States (mockup Notes → States): nothing detected (section 1 offers Add one by hand and a link to
  * import a project); no linked GitHub account (the secret and pull-request actions become copyable
- * snippets); a migrated workspace; not an admin (readable, every action replaced by "Ask a Contracts
+ * snippets); a migrated workspace; not an admin (readable, every action replaced by "Ask a Pacts
  * admin"); loading; a failed read with **Try again**.
  */
 
@@ -28,9 +28,9 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
 import { MIGRATE_ROUTE } from '@lib/pact-migration';
-import { CONTRACTS_CRUMBS, CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_CRUMBS, PACTS_ROUTE } from '@lib/pact-overview';
 import { minutesLeft, openSection, setupCommandAction, type SetupSectionId, type SetupState } from '@lib/pact-setup';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { describeFailure } from '../pactPacticipants/describeFailure';
 import { fetchBrokerAddress } from '../pactSettings/contractSettingsApi';
 import { SectionError } from '../pactVerification/PactVerificationClient';
@@ -102,9 +102,9 @@ export function SetupClient() {
     <Page>
       <PageHeader
         title="Set up contracts"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Set-up' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Set-up' }]}
         description="From nothing to a yes-or-no before every deploy. Six steps; stop and resume whenever you like."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           <>
             <Button variant="outline" asChild>
@@ -113,7 +113,7 @@ export function SetupClient() {
               </Link>
             </Button>
             <Button variant="ghost" asChild>
-              <Link href={CONTRACTS_ROUTE} data-testid="pset-finish-later">
+              <Link href={PACTS_ROUTE} data-testid="pset-finish-later">
                 Finish later
               </Link>
             </Button>
@@ -132,8 +132,8 @@ export function SetupClient() {
                 {error ? <SectionError title="The set-up could not be read again" error={error} onRetry={() => void load()} /> : null}
                 {!state.can_edit ? (
                   <div className="pcx-callout" role="note" data-testid="pset-read-only">
-                    You can read the set-up. Acting on it needs the Contracts admin permission (pacts:delete): ask a
-                    Contracts admin.
+                    You can read the set-up. Acting on it needs the Pacts admin permission (pacts:delete): ask a
+                    Pacts admin.
                   </div>
                 ) : null}
                 {state.complete ? (
@@ -168,7 +168,7 @@ export function SetupClient() {
                   <p className="ppx__muted" data-testid="pset-minutes">
                     {state.complete ? 'Everything is set up.' : `About ${left} ${left === 1 ? 'minute' : 'minutes'} left`}
                   </p>
-                  <p className="ppx__muted">Progress is saved. Anyone with the Contracts admin role can pick it up.</p>
+                  <p className="ppx__muted">Progress is saved. Anyone with the Pacts admin role can pick it up.</p>
                   {state.facts.migrated ? (
                     <p className="ppx__muted" data-testid="pset-migrated">
                       This workspace was copied from another broker, so its pacticipants and environments are already here.

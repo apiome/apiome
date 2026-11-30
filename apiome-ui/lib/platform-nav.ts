@@ -345,10 +345,10 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
         match: 'subtree',
       },
       {
-        // PFX-EPIC-5: the Contracts area — the Pact Broker's pacticipants (PFX-5.1) and, below
+        // PFX-EPIC-5: the Pacts area — the Pact Broker's pacticipants (PFX-5.1) and, below
         // `/pacts`, its other screens. `/ade/dashboard/pacts` is the area's landing (PFX-8.1, #7298).
-        id: 'contracts',
-        label: 'Contracts',
+        id: 'pacts',
+        label: 'Pacts',
         href: `${DASHBOARD_HREF}/pacts`,
         icon: 'handshake',
         requiresTenant: true,

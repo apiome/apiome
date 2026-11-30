@@ -2,7 +2,7 @@
  * The model behind **The same, from anywhere** — `CommandBlock` (PFX-8.2, #7299).
  *
  * A screen that does something shows the same action as a command on each surface a pipeline uses
- * (for Contracts: `apiome pact`, Pact CLI, the GitHub Action and REST), built from what the form
+ * (for Pacts: `apiome pact`, Pact CLI, the GitHub Action and REST), built from what the form
  * holds right now. This module is the surface-agnostic part: the surface shape, shell quoting, and
  * the two guards that keep a secret out of anything the block prints or copies.
  *

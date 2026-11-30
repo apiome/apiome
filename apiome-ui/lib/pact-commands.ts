@@ -1,5 +1,5 @@
 /**
- * One Contracts action as `apiome pact`, Pact CLI, the GitHub Action and REST — the four pills of
+ * One Pacts action as `apiome pact`, Pact CLI, the GitHub Action and REST — the four pills of
  * **The same, from anywhere** (PFX-8.2, #7299).
  *
  * A screen describes what its form would do as a {@link PactAction} — the `apiome pact` verb, its

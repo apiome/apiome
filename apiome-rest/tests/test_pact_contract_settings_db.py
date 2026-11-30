@@ -1,4 +1,4 @@
-"""Contracts settings against a live Postgres — PFX-8.15 (#7312).
+"""Pacts settings against a live Postgres — PFX-8.15 (#7312).
 
 What only the real schema (apiome-db V457) and the real routes prove:
 

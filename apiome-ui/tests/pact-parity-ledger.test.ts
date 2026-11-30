@@ -1,7 +1,7 @@
 /**
  * The CLI ↔ UI parity gate for Pact (PFX-8.2, #7299).
  *
- * Fails CI when an `apiome pact` command has no ledger row, when a Contracts write route
+ * Fails CI when an `apiome pact` command has no ledger row, when a Pacts write route
  * (`POST` / `PUT` / `PATCH` / `DELETE` under `src/app/api/pact`) has no ledger row, or when either
  * side of a row is missing without a written reason. The ledger is `docs/pact-parity-ledger.json`;
  * the commands come from `apiome-cli/pact-commands.json`, which apiome-cli renders from Typer and
@@ -25,11 +25,11 @@ import { join } from 'node:path';
 const REAL = readParityInputs();
 
 describe('the parity ledger', () => {
-  it('agrees with the CLI, the pages and the Contracts write routes', () => {
+  it('agrees with the CLI, the pages and the Pacts write routes', () => {
     expect(checkParity(REAL)).toEqual([]);
   });
 
-  it('reads all thirty commands and every Contracts write route', () => {
+  it('reads all thirty commands and every Pacts write route', () => {
     expect(REAL.commands).toHaveLength(30);
     expect(REAL.writeHandlers.length).toBeGreaterThanOrEqual(13);
     expect(REAL.writeHandlers).toContainEqual({ method: 'POST', bff: '/api/pact/publish' });
@@ -163,11 +163,11 @@ describe('each failure path', () => {
     expect(checkParity(inputs)).toEqual([expect.stringContaining('needs its REST route')]);
   });
 
-  it('fails a new Contracts write route without a ledger row', () => {
+  it('fails a new Pacts write route without a ledger row', () => {
     const inputs = world();
     inputs.writeHandlers.push({ method: 'POST', bff: '/api/pact/environments' });
     expect(checkParity(inputs)).toEqual([
-      expect.stringContaining('POST /api/pact/environments is a Contracts write route with no ledger row'),
+      expect.stringContaining('POST /api/pact/environments is a Pacts write route with no ledger row'),
     ]);
   });
 

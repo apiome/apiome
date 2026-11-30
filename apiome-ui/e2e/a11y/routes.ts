@@ -364,7 +364,7 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
-    // PFX-8.15 (#7312): Contracts settings → Secrets, CI and commit statuses, Agents, dumped by
+    // PFX-8.15 (#7312): Pacts settings → Secrets, CI and commit statuses, Agents, dumped by
     // `tests/pact-settings-tabs-ui.test.tsx`.
     id: 'pact-settings-tabs',
     mockup: 'contracts/settings.html',
@@ -375,7 +375,7 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
-    // PFX-8.14 (#7311): Contracts settings → Clean-up (keep-rules, If it ran now, Recently deleted),
+    // PFX-8.14 (#7311): Pacts settings → Clean-up (keep-rules, If it ran now, Recently deleted),
     // dumped by `tests/pact-settings-cleanup-ui.test.tsx`.
     id: 'pact-settings-cleanup',
     mockup: 'contracts/settings.html',
@@ -386,7 +386,7 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
-    // PFX-8.1 (#7298): the Contracts landing (strip, facts, integrations, ways in) and an empty
+    // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',
     mockup: 'contracts/overview.html',
@@ -397,7 +397,7 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
-    // PFX-6.3 (#6955): Contract health (every pair worst first) and one pair's health with its
+    // PFX-6.3 (#6955): Pact health (every pair worst first) and one pair's health with its
     // signals and trends, dumped by `tests/pact-health-ui.test.tsx`.
     id: 'pact-health',
     mockup: null,

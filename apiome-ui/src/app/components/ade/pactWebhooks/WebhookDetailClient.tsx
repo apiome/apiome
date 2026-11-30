@@ -15,8 +15,8 @@ import { Pencil, Power, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { formatWhen } from '@lib/pact-pacticipants';
 import {
@@ -120,11 +120,11 @@ export default function WebhookDetailClient({ id }: { id: string }) {
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="webhooks" />}
+        tabs={<PactsTabs active="webhooks" />}
         title={webhook?.description ?? 'Webhook'}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Webhooks', href: WEBHOOKS_ROUTE },
           { label: webhook?.description ?? 'Webhook' },
         ]}

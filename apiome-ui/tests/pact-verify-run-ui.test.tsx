@@ -220,7 +220,7 @@ describe('Run a verification', () => {
     expect(block).toHaveTextContent('--target staging');
     expect(within(block).getByRole('tab', { name: 'Pact verifier' })).toBeInTheDocument();
 
-    expect(within(screen.getByTestId('contracts-tabs')).getByRole('link', { name: /Verification/ })).toHaveAttribute('aria-current', 'page');
+    expect(within(screen.getByTestId('pacts-tabs')).getByRole('link', { name: /Verification/ })).toHaveAttribute('aria-current', 'page');
     const header = container.querySelector('[data-testid="page-header"]')!;
     // Run verification, then Upload results and Save as a schedule (DESIGN.md §5.3: at most two).
     expect(countHeaderActions(header)).toEqual({ primary: 1, secondary: 2, overflow: 0, selects: [] });

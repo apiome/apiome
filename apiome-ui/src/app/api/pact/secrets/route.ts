@@ -1,5 +1,5 @@
 /**
- * Workspace secrets — PFX-8.15 (#7312), **Contracts → Settings → Secrets**.
+ * Workspace secrets — PFX-8.15 (#7312), **Pacts → Settings → Secrets**.
  *
  * `GET` proxies `GET /v1/tenants/{slug}/pact-secrets` (no parameters: any is a 400 naming it): every
  * secret with what uses it, whether it has a value, and never a value. `POST` creates one; the body is

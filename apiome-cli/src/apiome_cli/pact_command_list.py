@@ -1,7 +1,7 @@
 """
 The ``apiome pact`` command list as JSON, for the CLI ↔ UI parity gate (PFX-8.2, #7299).
 
-Every ``apiome pact`` command must have a screen in the Contracts workspace, and every Contracts
+Every ``apiome pact`` command must have a screen in the Pacts workspace, and every Pacts
 write screen must have a command. The UI's jest suite cannot import Typer, so this module renders
 the command tree to ``apiome-cli/pact-commands.json`` (one entry per command: its name, summary,
 positional arguments and option flags) and ``apiome-ui/tests/pact-parity-ledger.test.ts`` reads that

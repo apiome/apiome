@@ -1,6 +1,6 @@
 /**
  * The model behind **The same, from anywhere** (PFX-8.2, #7299): quoting, the secret guards, the
- * four Contracts surfaces, and the webhook editor's action.
+ * four Pacts surfaces, and the webhook editor's action.
  */
 
 import {

@@ -26,8 +26,8 @@ import { CircleMinus, Ellipsis, History, LayoutGrid, Pencil, Plus, RefreshCw, Ro
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import { Segmented, SegmentedItem } from '@/app/components/ui/Segmented';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import {
   CREATE_ENVIRONMENT_SNIPPET,
@@ -64,7 +64,7 @@ import { EndSupportDialog } from './EndSupportDialog';
 /** Where the breadcrumb's first step goes. */
 const HOME_ROUTE = '/ade/dashboard';
 
-/** The class of a menu item (shared with the other Contracts menus). */
+/** The class of a menu item (shared with the other Pacts menus). */
 const MENU_ITEM_CLASS = 'tnt-menu__item';
 
 /** The page's reads: the board, and the topology the record dialogs use. */
@@ -238,11 +238,11 @@ export default function EnvironmentsClient({ initialBoard, initialTopology, init
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="environments" />}
+        tabs={<PactsTabs active="environments" />}
         title="Environments"
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Environments' },
         ]}
         description="What is running where, what is released to users, and what can move next."

@@ -15,7 +15,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { CircleCheck, Globe } from 'lucide-react';
 import { Button, FormField, Input } from '@/app/components/ui';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { formatCount, type SourceForm, type SourceTest } from '@lib/pact-migration';
 
 /** Where **Test connection** stands. */
@@ -210,7 +210,7 @@ export function ConnectStep({ form, onChange, test, onTest, problem, canMigrate,
       <div className="pmg-footer">
         <span className="pmg-footer__note">Your source is only read.</span>
         <Button variant="ghost" asChild>
-          <Link href={CONTRACTS_ROUTE}>Cancel</Link>
+          <Link href={PACTS_ROUTE}>Cancel</Link>
         </Button>
         <Button onClick={onContinue} disabled={!canMigrate || test.kind !== 'ok' || busy} data-testid="pmg-continue">
           {busy ? 'Reading…' : 'Continue'}

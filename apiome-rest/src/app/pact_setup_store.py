@@ -1,4 +1,4 @@
-"""Reading and saving the Contracts guided set-up — PFX-8.20 (#7317).
+"""Reading and saving the Pacts guided set-up — PFX-8.20 (#7317).
 
 :func:`read_state` builds ``GET …/pact-setup`` from a handful of tenant-scoped reads:
 

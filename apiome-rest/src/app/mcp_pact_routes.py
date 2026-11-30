@@ -96,7 +96,7 @@ CODE_KEY_UNKNOWN = "mcp-pact-key-unknown"
 CODE_KEY_NO_OWNER = "mcp-pact-key-has-no-owner"
 CODE_INVALID = "mcp-pact-invalid"
 CODE_ENVIRONMENT_NOT_FOUND = "pact-environment-not-found"
-#: The workspace's Agents switches do not allow this action (Contracts → Settings → Agents, PFX-8.15).
+#: The workspace's Agents switches do not allow this action (Pacts → Settings → Agents, PFX-8.15).
 CODE_AGENT_ACTION_OFF = "mcp-pact-agent-action-off"
 #: An agent never records a deployment to an environment marked production (PFX-8.15).
 CODE_AGENT_PRODUCTION = "mcp-pact-agent-production"
@@ -290,7 +290,7 @@ def require_agent_action(auth_data: Dict[str, Any], action: str, target: str) ->
         auth_data,
         CODE_AGENT_ACTION_OFF,
         f"This workspace does not let agents do this: {AGENT_ACTIONS[action]} is switched off for agents "
-        "(Contracts → Settings → Agents). A Contracts admin can turn it on.",
+        "(Pacts → Settings → Agents). A Pacts admin can turn it on.",
         target,
         action,
     )

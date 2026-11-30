@@ -3,7 +3,7 @@
  *
  * {@link forwardReportUpload} sends a checked report (`pickUpload`) to
  * `POST …/external-verification-results` as the request body itself, with its media type — the
- * one REST call of the Contracts BFF whose body is not JSON. REST reads the report and refuses an
+ * one REST call of the Pacts BFF whose body is not JSON. REST reads the report and refuses an
  * unreadable one with its reason (`422 pact-verification-invalid`, pointer included); the refusal
  * is passed through and nothing is recorded. Tenancy and `pacts:create` are REST's.
  */

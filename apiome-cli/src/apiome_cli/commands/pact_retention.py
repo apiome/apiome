@@ -1,6 +1,6 @@
-"""``apiome pact retention show|set|preview`` — the Contracts clean-up rules, PFX-8.14 (#7311).
+"""``apiome pact retention show|set|preview`` — the Pacts clean-up rules, PFX-8.14 (#7311).
 
-The same rules the Contracts **Settings → Clean-up** tab edits (``/v1/tenants/{t}/pact-retention/policy``):
+The same rules the Pacts **Settings → Clean-up** tab edits (``/v1/tenants/{t}/pact-retention/policy``):
 
 * ``show`` — what is kept, whether the nightly clean-up runs, how long deleted items stay restorable,
   and what the last run did (``pacts:view``);
@@ -27,7 +27,7 @@ __all__ = ["RULE_FIELDS", "app", "merge_rules"]
 
 app = typer.Typer(
     name="retention",
-    help="Contracts clean-up rules: show them, change them, preview what they remove.",
+    help="Pacts clean-up rules: show them, change them, preview what they remove.",
     context_settings={"help_option_names": ["-h", "--help"]},
     no_args_is_help=True,
 )

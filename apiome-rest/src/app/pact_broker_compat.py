@@ -864,7 +864,7 @@ ENDPOINTS: Tuple[BrokerEndpoint, ...] = (
         "/integrations",
         "Every integration",
         "GET DELETE",
-        note="The Contracts workspace UI lists integrations (PFX-5.3, #6947).",
+        note="The Pacts workspace UI lists integrations (PFX-5.3, #6947).",
     ),
     _e(
         _G_OTHER,

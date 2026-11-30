@@ -1,4 +1,4 @@
-"""Contract health rollup and verification analytics — PFX-6.3 (#6955): the pure half.
+"""Pact health rollup and verification analytics — PFX-6.3 (#6955): the pure half.
 
 Every consumer ↔ provider pair with a pact gets one **health state**, fused from the signals the
 broker already records about it:

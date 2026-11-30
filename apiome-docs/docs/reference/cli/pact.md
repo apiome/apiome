@@ -626,7 +626,7 @@ apiome pact restore-version [OPTIONS]
 
 ## apiome pact retention {#pact-retention}
 
-Contracts clean-up rules: show them, change them, preview what they remove.
+Pacts clean-up rules: show them, change them, preview what they remove.
 
 ```text
 apiome pact retention [OPTIONS] COMMAND [ARGS]...

@@ -8508,7 +8508,7 @@ class BreakingPublishGuardrailOut(BaseModel):
 
 
 class ContractsPublishGateOut(BaseModel):
-    """Contracts publish gate assessment for a candidate publish (PFX-7.3, #6963).
+    """Pacts publish gate assessment for a candidate publish (PFX-7.3, #6963).
 
     Shared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,
     so the dialog, the API error and the audit row can never disagree.

@@ -43,7 +43,7 @@ def section_lines(state: Mapping[str, Any], fmt: str) -> list[str]:
         if isinstance(section, Mapping)
     ]
     done = sum(1 for section in sections if section.get("state") == "done")
-    heading = f"Contracts set-up: {done} of {len(sections)} done"
+    heading = f"Pacts set-up: {done} of {len(sections)} done"
     lines = [f"**{heading}**" if fmt == "markdown" else heading]
     for number, section in enumerate(sections, start=1):
         label = STATE_LABELS.get(str(section.get("state")), "To do")

@@ -231,7 +231,7 @@ Checked against Pact Broker **2.124.0**: 109 endpoints — **45** supported, **6
 
 | Endpoint | Apiome serves | Not served | Status | Notes |
 | --- | --- | --- | --- | --- |
-| `/integrations` — Every integration | — | `GET` `DELETE` | — Not planned | The Contracts workspace UI lists integrations (PFX-5.3, #6947). |
+| `/integrations` — Every integration | — | `GET` `DELETE` | — Not planned | The Pacts workspace UI lists integrations (PFX-5.3, #6947). |
 | `/integrations/provider/{provider}/consumer/{consumer}` — Delete an integration | — | `DELETE` | — Not planned | Not planned: delete the consumer's versions (or a pacticipant) instead. Use `/v1/tenants/{tenant}/pact-retention`. |
 | `/dashboard` — Dashboard data | — | `GET` | — Not planned | The Pact Broker's own UI; Apiome has its own. |
 | `/dashboard/provider/{provider}/consumer/{consumer}` — Dashboard data of an integration | — | `GET` | — Not planned | The Pact Broker's own UI; Apiome has its own. |

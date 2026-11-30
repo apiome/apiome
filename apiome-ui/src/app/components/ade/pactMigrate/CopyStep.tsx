@@ -19,7 +19,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { RotateCw, Square } from 'lucide-react';
 import { Badge, Button } from '@/app/components/ui';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   KIND_LABELS,
   copiedCell,
@@ -238,7 +238,7 @@ export function CopyStep({
       <div className="pmg-footer">
         {over ? (
           <Button variant="outline" asChild className="pmg-footer__start">
-            <Link href={CONTRACTS_ROUTE}>Save &amp; close</Link>
+            <Link href={PACTS_ROUTE}>Save &amp; close</Link>
           </Button>
         ) : (
           <Button

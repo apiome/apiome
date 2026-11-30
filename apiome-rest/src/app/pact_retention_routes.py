@@ -12,7 +12,7 @@ One endpoint, dry-run first (:mod:`app.pact_retention` explains the selectors an
 A dry run needs ``pacts:view``; applying needs ``pacts:delete`` (Owner and Admin). A CI or cron job
 runs the two calls in sequence.
 
-**Stored rules (PFX-8.14, #7311).** The Contracts *Settings → Clean-up* tab and
+**Stored rules (PFX-8.14, #7311).** The Pacts *Settings → Clean-up* tab and
 ``apiome pact retention show|set|preview`` use four more routes (:mod:`app.pact_retention_policy`):
 
 * ``GET …/pact-retention/policy`` — the rules, the nightly switch, the restore window, the last and
@@ -176,7 +176,7 @@ def _may_change(auth_data: Dict[str, Any]) -> bool:
     response_model=RetentionPolicy,
     summary="Read the workspace's clean-up rules",
     description=(
-        "The Contracts clean-up rules: what is kept (every deployed or released version, always; the "
+        "The Pacts clean-up rules: what is kept (every deployed or released version, always; the "
         "latest N of each main branch; the latest N of every other branch, optionally for D days; "
         "versions with a listed tag), whether the clean-up runs nightly (after 02:00 UTC), and how "
         "many days a deleted item stays restorable. `configured: false` shows the defaults (clean-up "

@@ -1,6 +1,6 @@
 """Human output of ``apiome pact retention show|set|preview`` — PFX-8.14 (#7311).
 
-The rules are printed as the sentences the Contracts **Settings → Clean-up** tab shows, so the CLI
+The rules are printed as the sentences the Pacts **Settings → Clean-up** tab shows, so the CLI
 and the screen read the same. ``table`` prints plain lines and a table of what would go;
 ``markdown`` prints a list and a GitHub table (for a job summary); ``json`` is handled by the
 command (the server's document as it is).
@@ -80,7 +80,7 @@ def policy_lines(policy: Mapping[str, Any], fmt: str, *, saved: bool = False) ->
     elif last.get("at"):
         lines.append(f"Last run {last.get('at')}: removed {_plural(int(last.get('deleted') or 0), 'version')}.")
     if not policy.get("can_edit"):
-        lines.append("You can read these rules; changing them needs the Contracts admin permission (pacts:delete).")
+        lines.append("You can read these rules; changing them needs the Pacts admin permission (pacts:delete).")
     return lines
 
 

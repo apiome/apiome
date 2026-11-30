@@ -1,4 +1,4 @@
-"""Contract health rollup and verification analytics — PFX-6.3 (#6955): the HTTP face of :mod:`app.pact_health`.
+"""Pact health rollup and verification analytics — PFX-6.3 (#6955): the HTTP face of :mod:`app.pact_health`.
 
 Outside ``…/pact-broker``, because no Pact Broker or PactFlow client knows them (the broker surface stays
 the catalogued, compatible one, :mod:`app.pact_broker_compat`):

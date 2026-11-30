@@ -1,6 +1,6 @@
 """A workspace's stored clean-up rules — PFX-8.14 (#7311).
 
-PFX-1.11 (:mod:`app.pact_retention`) let a caller run a retention plan by hand. The Contracts
+PFX-1.11 (:mod:`app.pact_retention`) let a caller run a retention plan by hand. The Pacts
 **Settings → Clean-up** tab, and ``apiome pact retention show|set|preview``, store the rules instead
 (apiome-db V456, ``pact_retention_policy``), and apiome-rest applies them every night:
 

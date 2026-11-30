@@ -1,4 +1,4 @@
-"""``/v1/tenants/{tenant_slug}/pact-setup`` — the Contracts guided set-up, PFX-8.20 (#7317).
+"""``/v1/tenants/{tenant_slug}/pact-setup`` — the Pacts guided set-up, PFX-8.20 (#7317).
 
 The HTTP face of :mod:`app.pact_setup`, for the **Set up contracts** page and ``apiome pact setup``:
 
@@ -64,11 +64,11 @@ def _refuse(code: str, exc: ValueError) -> HTTPException:
 @router.get(
     _BASE,
     response_model=PactSetupState,
-    summary="Read the Contracts guided set-up",
+    summary="Read the Pacts guided set-up",
     description=(
         "The six sections of the set-up — who talks to whom, where things run, pipelines, the first pact, the "
         "provider's side, gates — each `done`, `next` or `todo`. A section is done when what it sets up exists, "
-        "whoever made it, or (pipelines, provider's side, gates) when a Contracts admin marked it; a workspace "
+        "whoever made it, or (pipelines, provider's side, gates) when a Pacts admin marked it; a workspace "
         "with a completed broker migration has the first two done. Also: the pacticipants proposed from "
         "projects (providers) and from registered repositories no project is read from (consumers), each with "
         "its main branch, owner team and the pacticipant that already exists for it; and the registered GitHub "
@@ -98,7 +98,7 @@ def read_pact_setup(tenant_slug: str, auth_data: Dict[str, Any] = Depends(valida
 @router.put(
     _BASE,
     response_model=PactSetupState,
-    summary="Save progress of the Contracts guided set-up",
+    summary="Save progress of the Pacts guided set-up",
     description=(
         "Change only what is sent: `mark` sets or clears a section's by-hand mark, `first_pact_path` records "
         "the chosen way to the first pact, `ci_key` records the API key just created for CI (its id and "

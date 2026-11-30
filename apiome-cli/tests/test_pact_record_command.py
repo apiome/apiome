@@ -832,7 +832,7 @@ def test_a_held_pact_is_reported_with_where_to_review_it_and_exits_0(
     result = _record("--publish")
     assert result.exit_code == 0, result.output
     assert "Held for review: the pact asks for less than the previous one" in result.output
-    assert "Review held pact held-1 on Contracts → Generate a pact from a mock" in result.output
+    assert "Review held pact held-1 on Pacts → Generate a pact from a mock" in result.output
     assert "Published pact" not in result.output
 
 

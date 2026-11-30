@@ -4,7 +4,7 @@ Every pact is an ordinary Pact v4 document a consumer's Pact tests could have wr
 consumer version gets a fixed document, so re-running the seed republishes identical content (a
 no-op on the broker, which refuses *different* content for an existing version).
 
-The cast — chosen so every Contracts screen has something to show:
+The cast — chosen so every Pacts screen has something to show:
 
 * **Pet Store API** — the provider. Its OpenAPI is the UI's Pet Store example; its hosted mock is
   where consumers record pacts.

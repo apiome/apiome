@@ -734,7 +734,7 @@ deployments until it is purged (`APIOME_PACT_DELETION_GRACE_DAYS`, default 30). 
 deployed or released is refused — record its undeployment first; the CLI never forces it (PFX-8.11).
 How long a deleted item stays restorable is the workspace's restore window (`retention set --restore-days`).
 
-`apiome pact retention show|set|preview` (PFX-8.14) reads and changes the Contracts clean-up rules
+`apiome pact retention show|set|preview` (PFX-8.14) reads and changes the Pacts clean-up rules
 (`/v1/tenants/{t}/pact-retention/policy`): every deployed or released version is always kept; then the
 latest N versions of each main branch (`--main-branch-latest`), the latest N of every other branch
 (`--other-branch-latest`, optionally only for `--other-branch-days`), and anything tagged `--keep-tag`.

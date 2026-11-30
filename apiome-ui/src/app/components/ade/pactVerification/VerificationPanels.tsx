@@ -6,7 +6,7 @@
  *
  * Tables are real `<table>`s with captions and column headers; each interaction is a native
  * `<details>` disclosure (failed ones open), so the pages are read and driven from the keyboard
- * like the other Contracts pages.
+ * like the other Pacts pages.
  */
 
 import * as React from 'react';

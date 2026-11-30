@@ -1,4 +1,4 @@
-"""The Contracts landing's integrations list — PFX-8.1 (#7298): the HTTP face of :mod:`app.pact_integrations`.
+"""The Pacts landing's integrations list — PFX-8.1 (#7298): the HTTP face of :mod:`app.pact_integrations`.
 
 ``GET /v1/tenants/{tenant}/pact-integrations`` (``q``, ``filter``, ``limit``, ``offset``) — every
 consumer ↔ provider pair with a pact, worst verdict first, with its kind (Pact or bi-directional),
@@ -53,7 +53,7 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
     response_model=PactIntegrationsPage,
     summary="List the workspace's contract integrations",
     description=(
-        "Every consumer ↔ provider pair with a pact (PFX-8.1), for the Contracts landing: its kind (`pact`, or "
+        "Every consumer ↔ provider pair with a pact (PFX-8.1), for the Pacts landing: its kind (`pact`, or "
         "`bidirectional` when a provider contract is compared), its verdict — `failing`, `stale`, "
         "`no-provider-contract`, `unverified` or `verified` — whether it is pending (a Pact-kind pact the provider "
         "has never passed), the environments both sides are deployed in now, and when it was last verified. "

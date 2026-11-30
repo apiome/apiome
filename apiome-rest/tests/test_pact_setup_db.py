@@ -1,4 +1,4 @@
-"""The Contracts guided set-up against a live Postgres — PFX-8.20 (#7317).
+"""The Pacts guided set-up against a live Postgres — PFX-8.20 (#7317).
 
 What only the real schema (apiome-db V460) and the real SQL prove:
 

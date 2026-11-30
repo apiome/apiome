@@ -1,6 +1,6 @@
 /**
- * The Contracts landing and the area's tab row — PFX-8.1 (#7298): the shared model of
- * `/ade/dashboard/pacts`, its `/api/pact/integrations` proxy and the tab row every Contracts page
+ * The Pacts landing and the area's tab row — PFX-8.1 (#7298): the shared model of
+ * `/ade/dashboard/pacts`, its `/api/pact/integrations` proxy and the tab row every Pacts page
  * draws in its header.
  *
  * Everything here is pure: types mirroring apiome-rest (`app.pact_integrations`), the tab row's
@@ -111,11 +111,11 @@ export interface PactIntegrationsPage {
 
 // --- the tab row ---------------------------------------------------------------------------------------
 
-/** The Contracts landing. */
-export const CONTRACTS_ROUTE = '/ade/dashboard/pacts';
+/** The Pacts landing. */
+export const PACTS_ROUTE = '/ade/dashboard/pacts';
 
-/** The id of one tab of the Contracts area. */
-export type ContractsTabId =
+/** The id of one tab of the Pacts area. */
+export type PactsTabId =
   | 'overview'
   | 'pacticipants'
   | 'matrix'
@@ -126,9 +126,9 @@ export type ContractsTabId =
   | 'health'
   | 'settings';
 
-/** One tab of the Contracts area. */
-export interface ContractsTab {
-  id: ContractsTabId;
+/** One tab of the Pacts area. */
+export interface PactsTab {
+  id: PactsTabId;
   label: string;
   href: string;
   /** The tab's `title`: what the page is for. */
@@ -140,11 +140,11 @@ export interface ContractsTab {
  * **Verification** leads to **Run a verification** (PFX-8.8, #7305); a provider's own Verification
  * page stays under Pacticipants.
  */
-export const CONTRACTS_TABS: readonly ContractsTab[] = [
+export const PACTS_TABS: readonly PactsTab[] = [
   {
     id: 'overview',
     label: 'Overview',
-    href: CONTRACTS_ROUTE,
+    href: PACTS_ROUTE,
     description: 'What needs attention, and every integration',
   },
   {
@@ -182,10 +182,10 @@ export const CONTRACTS_TABS: readonly ContractsTab[] = [
   },
 ];
 
-/** The breadcrumb every Contracts page starts with: `Home › Contracts`. */
-export const CONTRACTS_CRUMBS = [
+/** The breadcrumb every Pacts page starts with: `Home › Pacts`. */
+export const PACTS_CRUMBS = [
   { label: 'Home', href: '/ade/dashboard' },
-  { label: 'Contracts', href: CONTRACTS_ROUTE },
+  { label: 'Pacts', href: PACTS_ROUTE },
 ] as const;
 
 // --- the landing's query ---------------------------------------------------------------------------------
@@ -290,7 +290,7 @@ export function overviewRoute(state: Partial<Omit<OverviewQuery, 'problems'>> = 
   if (state.page && state.page > 1) query.set('page', String(state.page));
   if (state.view === 'network') query.set('view', 'network');
   const rendered = query.toString();
-  return rendered ? `${CONTRACTS_ROUTE}?${rendered}` : CONTRACTS_ROUTE;
+  return rendered ? `${PACTS_ROUTE}?${rendered}` : PACTS_ROUTE;
 }
 
 // --- the proxy --------------------------------------------------------------------------------------------

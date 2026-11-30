@@ -6,7 +6,7 @@
  * The applications registered in the workspace's Pact Broker, by handle: main branch, labels,
  * repository and when each was last changed. The **Label** filter narrows the list to the
  * pacticipants carrying one label; **Load more** reads the next page. Each name opens the
- * pacticipant's page (versions, branches, tags, environments). The Contracts tab row (PFX-8.1,
+ * pacticipant's page (versions, branches, tags, environments). The Pacts tab row (PFX-8.1,
  * #7298) leads to the Matrix, Can I deploy, Environments, Webhooks, Health and Settings pages.
  *
  * A workspace with no pacticipant shows the CLI command that registers them: publishing a pact
@@ -22,8 +22,8 @@ import { useRouter } from 'next/navigation';
 import { Plus, RefreshCw, Undo2 } from 'lucide-react';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { PUBLISH_SNIPPET, formatWhen, pacticipantRoute, type Pacticipant } from '@lib/pact-pacticipants';
 import { CREATE_PERMISSION, DELETE_PERMISSION } from '@lib/pact-pacticipant-settings';
@@ -198,9 +198,9 @@ export default function PacticipantsListClient() {
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="pacticipants" />}
+        tabs={<PactsTabs active="pacticipants" />}
         title="Pacticipants"
-        breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Contracts', href: CONTRACTS_ROUTE }, { label: 'Pacticipants' }]}
+        breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Pacts', href: PACTS_ROUTE }, { label: 'Pacticipants' }]}
         description="The applications that take part in this workspace's pacts."
         actions={
           <>

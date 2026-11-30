@@ -76,7 +76,7 @@ export function ContractsPublishGatePanel({
     } catch (e: unknown) {
       if (controller.signal.aborted) return;
       setGate(null);
-      setError(e instanceof Error ? e.message : 'Failed to load the contracts gate');
+      setError(e instanceof Error ? e.message : 'Failed to load the pacts gate');
       setLoading(false);
     }
   }, [enabled, projectId, versionId]);
@@ -97,14 +97,14 @@ export function ContractsPublishGatePanel({
         <div className="ver-gate__head">
           <h3 className="ver-gate__title">
             <Handshake aria-hidden />
-            Contracts
+            Pacts
           </h3>
         </div>
         <LoadingState
           className="ver-gate__loading"
           minHeightClassName="min-h-0"
           spinnerSize="sm"
-          message="Checking contracts…"
+          message="Checking pacts…"
         />
       </div>
     );
@@ -113,7 +113,7 @@ export function ContractsPublishGatePanel({
   if (error) {
     return (
       <ErrorBanner
-        title="Couldn't check contracts"
+        title="Couldn't check pacts"
         description={error}
         onRetry={() => void load()}
         data-testid="contracts-publish-gate-error"
@@ -136,7 +136,7 @@ export function ContractsPublishGatePanel({
       <div className="ver-gate__head">
         <h3 className="ver-gate__title">
           <Handshake aria-hidden />
-          Contracts
+          Pacts
         </h3>
         <Badge variant={tone} data-testid="contracts-publish-gate-status">
           {contractsGateStatusLabel(gate.status)}
@@ -150,7 +150,7 @@ export function ContractsPublishGatePanel({
       >
         {gate.message}
         {gate.blocked
-          ? ' Publishing is blocked by your tenant policy — get the contracts verified or use force publish with a reason.'
+          ? ' Publishing is blocked by your tenant policy — get the pacts verified or use force publish with a reason.'
           : ''}
       </Alert>
 

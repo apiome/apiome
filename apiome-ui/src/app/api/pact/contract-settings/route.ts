@@ -1,5 +1,5 @@
 /**
- * The Contracts commit-status and agent switches — PFX-8.15 (#7312), **Settings → CI and commit
+ * The Pacts commit-status and agent switches — PFX-8.15 (#7312), **Settings → CI and commit
  * statuses** and **Agents**.
  *
  * Proxies `GET /v1/tenants/{slug}/pact-contract-settings` (no parameters: any is a 400 naming it).

@@ -3,7 +3,7 @@
  *
  * Ten `apiome pact` commands once shipped with no screen because nothing compared the two. The
  * ledger (`docs/pact-parity-ledger.json`) names, for every `apiome pact` command, the page that does
- * the same, and for every Contracts write route, the command that does the same. Either side may be
+ * the same, and for every Pacts write route, the command that does the same. Either side may be
  * missing only with a written reason.
  *
  * Sources:
@@ -34,7 +34,7 @@ export const COMMANDS_FILE = join('apiome-cli', 'pact-commands.json');
 /** The App Router root. */
 const APP_DIR = join(PACKAGE_ROOT, 'src', 'app');
 
-/** Where the Contracts BFF routes live. */
+/** Where the Pacts BFF routes live. */
 const PACT_API_DIR = join(APP_DIR, 'api', 'pact');
 
 /** The HTTP methods that change something. */
@@ -264,7 +264,7 @@ export function checkParity({ ledger, commands, pages, writeHandlers }: ParityIn
   for (const name of repeated(writeKeys)) problems.push(`${name} has more than one ledger row.`);
   for (const handler of writeHandlers) {
     if (!writeKeys.includes(key(handler))) {
-      problems.push(`${key(handler)} is a Contracts write route with no ledger row: add it to writeRoutes with its page and \`apiome pact\` command, or cli: null and a reason.`);
+      problems.push(`${key(handler)} is a Pacts write route with no ledger row: add it to writeRoutes with its page and \`apiome pact\` command, or cli: null and a reason.`);
     }
   }
   for (const row of ledger.writeRoutes) {

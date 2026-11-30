@@ -1,4 +1,4 @@
-"""The Contracts landing's integrations list — PFX-8.1 (#7298): the database half.
+"""The Pacts landing's integrations list — PFX-8.1 (#7298): the database half.
 
 Reads, for the tenant's consumer ↔ provider pairs, the facts :func:`app.pact_integrations.classify`
 turns into rows. Every statement is bounded:

@@ -61,7 +61,7 @@ def test_a_secret_with_no_value_is_never_resolved() -> None:
     with pytest.raises(PactSecretError) as caught:
         resolve_secrets(database, TENANT, ["migrated_ab12cd34_password"])
     assert caught.value.code == CODE_SECRET_NO_VALUE
-    assert "migrated_ab12cd34_password" in str(caught.value) and "Contracts → Settings → Secrets" in str(caught.value)
+    assert "migrated_ab12cd34_password" in str(caught.value) and "Pacts → Settings → Secrets" in str(caught.value)
 
 
 def test_the_record_says_whether_there_is_a_value_and_never_shows_one() -> None:

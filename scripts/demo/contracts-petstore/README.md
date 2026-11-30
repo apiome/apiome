@@ -1,6 +1,6 @@
-# Pet Store Contracts demo data
+# Pet Store Pacts demo data
 
-Sample data for demonstrating **Contracts** (the Pact Broker, bi-directional contracts and pacts
+Sample data for demonstrating **Pacts** (the Pact Broker, bi-directional contracts and pacts
 from mocks) around the Pet Store example. `seed.py` drives the real REST API and hosted mock, so
 every verdict, comparison, generated pact and held pact on screen was computed by the product.
 `VIDEO_SCRIPTS.md` is the shot-by-shot demo that uses it.

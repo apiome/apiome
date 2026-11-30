@@ -147,7 +147,7 @@ Every option of every command is in the [CLI reference](../../reference/cli/pact
 
 ## The same command, in the app
 
-Every `apiome pact` command has a screen in **Contracts**. Every Contracts
+Every `apiome pact` command has a screen in **Pacts**. Every Pacts
 screen that changes something shows **The same, from anywhere** — its action as an `apiome pact`
 command, a Pact CLI command, a GitHub Action step and a REST request, built from what you filled in,
 with secrets written as variables. The first were the
@@ -156,32 +156,32 @@ with secrets written as variables. The first were the
 
 | Command | Where in the app |
 | --- | --- |
-| `can-i-deploy` | **Contracts** → **Can I deploy** |
-| `create-webhook` | **Contracts** → **Webhooks** → **New webhook** |
-| `describe-version` | **Contracts** → **Pacticipants** → a pacticipant |
-| `list-pacticipants` | **Contracts** → **Pacticipants** |
-| `create-or-update-pacticipant` | **Contracts** → **Pacticipants** → **New pacticipant**, or a pacticipant's **Settings** |
+| `can-i-deploy` | **Pacts** → **Can I deploy** |
+| `create-webhook` | **Pacts** → **Webhooks** → **New webhook** |
+| `describe-version` | **Pacts** → **Pacticipants** → a pacticipant |
+| `list-pacticipants` | **Pacts** → **Pacticipants** |
+| `create-or-update-pacticipant` | **Pacts** → **Pacticipants** → **New pacticipant**, or a pacticipant's **Settings** |
 | `delete-pacticipant` | A pacticipant's **Settings** → **Danger zone** |
 | `create-version-tag` | A pacticipant's **Versions** → **+ tag**, or **Add a tag** for the selection |
 | `delete-version`, `restore-version` | A pacticipant's **Versions** → **Delete version**, or **Deleted** → **Restore** |
-| `retention show`, `retention set`, `retention preview` | **Contracts** → **Settings** → **Clean-up** (**What to keep**, **Save rules**, **If it ran now**) |
-| `publish` | **Contracts** → **Publish a pact** (also a project's **Consumers** → **Import Pact file**) |
-| `publish-consumer-contract` | **Contracts** → **Publish a pact** → **Derive from a project** |
-| `check` | **Contracts** → **Publish a pact** → **Check it before it counts** |
-| `record` | **Contracts** → [**Generate a pact from a mock**](./pact-from-mock.mdx); **Start clean** is what `record` does before each run unless `--append` |
-| `create-environment` | **Contracts** → **Environments** → **New environment** |
-| `record-deployment` | **Contracts** → **Environments** → **Record a deployment**, or an environment's menu → **Record a deployment here** |
-| `record-release` | **Contracts** → **Environments** → **Record a release** |
-| `record-undeployment` | **Contracts** → **Environments** → an environment's **⋯** menu → **Record an undeployment** |
-| `record-support-ended` | **Contracts** → **Environments** → **Released to users** → **End support**, or untick a release in **Record a release** |
-| `verify` | **Contracts** → **Verification** (**Run a verification**) |
-| `publish-provider-contract` | **Contracts** → **Publish a provider contract** |
-| `publish-verification-results` | **Contracts** → **Verification** → **Upload results** |
+| `retention show`, `retention set`, `retention preview` | **Pacts** → **Settings** → **Clean-up** (**What to keep**, **Save rules**, **If it ran now**) |
+| `publish` | **Pacts** → **Publish a pact** (also a project's **Consumers** → **Import Pact file**) |
+| `publish-consumer-contract` | **Pacts** → **Publish a pact** → **Derive from a project** |
+| `check` | **Pacts** → **Publish a pact** → **Check it before it counts** |
+| `record` | **Pacts** → [**Generate a pact from a mock**](./pact-from-mock.mdx); **Start clean** is what `record` does before each run unless `--append` |
+| `create-environment` | **Pacts** → **Environments** → **New environment** |
+| `record-deployment` | **Pacts** → **Environments** → **Record a deployment**, or an environment's menu → **Record a deployment here** |
+| `record-release` | **Pacts** → **Environments** → **Record a release** |
+| `record-undeployment` | **Pacts** → **Environments** → an environment's **⋯** menu → **Record an undeployment** |
+| `record-support-ended` | **Pacts** → **Environments** → **Released to users** → **End support**, or untick a release in **Record a release** |
+| `verify` | **Pacts** → **Verification** (**Run a verification**) |
+| `publish-provider-contract` | **Pacts** → **Publish a provider contract** |
+| `publish-verification-results` | **Pacts** → **Verification** → **Upload results** |
 | `export-consumer-contract` | The [Export page](./export-contracts.mdx) → **A pact from a project** |
 | `scaffold-provider-tests` | The [Export page](./export-contracts.mdx) → **Provider test scaffolding** |
-| `setup` | [**Set up contracts**](./overview.mdx#set-up-in-ten-minutes) (**Contracts** → **“⋯”** → **“Set up contracts”**) |
+| `setup` | [**Set up contracts**](./overview.mdx#set-up-in-ten-minutes) (**Pacts** → **“⋯”** → **“Set up contracts”**) |
 | `export-postman` | The [Export page](./export-contracts.mdx) → **A Postman collection** (`--all-consumers` is **All consumers — one folder each**; `--state-setup` is **Include provider-state setup as pre-request scripts**) |
-| `migrate` | **Contracts** → **Migrate from a broker** (the [Migration wizard](./migration.mdx#migrate-from-the-ui)); `--follow` is **Switch over** → **Keep copying until everyone has moved** |
+| `migrate` | **Pacts** → **Migrate from a broker** (the [Migration wizard](./migration.mdx#migrate-from-the-ui)); `--follow` is **Switch over** → **Keep copying until everyone has moved** |
 
 A few things in the app have no command yet, and say so in their **The same, from anywhere** block:
 editing, deleting and testing a webhook, redelivering a delivery, re-running one verification,
@@ -197,7 +197,7 @@ every flag of `export-consumer-contract`, `export-postman` and `scaffold-provide
 `apiome pact` command has a screen.
 
 The table is kept honest by a check in CI: adding a command without its row in
-`docs/pact-parity-ledger.json`, or a Contracts screen that writes without a command or a written
+`docs/pact-parity-ledger.json`, or a Pacts screen that writes without a command or a written
 reason, fails the build. See
 [The CLI ↔ UI parity ledger](../../admin/contribute-to-the-docs.mdx#the-cli--ui-parity-ledger).
 
@@ -350,7 +350,7 @@ Every argument is listed in the [MCP tool reference](../../reference/mcp/tools.m
 
 ### Choose what agents may do
 
-In **Contracts**, click **Settings**, then the **Agents** tab.
+In **Pacts**, click **Settings**, then the **Agents** tab.
 
 <Screenshot id="pact-settings-agents" alt="The Agents tab: four switches under What an AI agent may do with contracts — Read pacts, verdicts and can-i-deploy on; Draft a pact on, with a note that no agent tool drafts yet; Publish pacts and provider contracts off; Record deployments off, never to an environment marked production — and Save switches." />
 
@@ -365,7 +365,7 @@ Turn the switches you want on and click **Save switches**. An agent whose action
 refused with `mcp-pact-agent-action-off` and the reason, and an agent never records to an environment
 marked production (`mcp-pact-agent-production`), whatever the switch says. Every refusal is written to
 the [access audit](../../govern/access-audit.mdx) as `pacts.agent.refused`. The switches need the
-Contracts admin permission (`pacts:delete`); everyone else sees them read-only. From a script:
+Pacts admin permission (`pacts:delete`); everyone else sees them read-only. From a script:
 `PUT /v1/tenants/{tenant}/pact-contract-settings/agents` with
 `{"read": true, "draft": true, "publish": false, "record": true}`.
 
@@ -388,7 +388,7 @@ apiome pact create-webhook https://ci.example.com/hooks/ledger \
 
 Choose at least one event flag. `--data @body.json` reads the body from a file. The password of
 `--user name:password` is stored sealed and never printed. See
-[Contract webhooks](./webhooks.mdx).
+[Pact webhooks](./webhooks.mdx).
 
 ## Verify a provider
 

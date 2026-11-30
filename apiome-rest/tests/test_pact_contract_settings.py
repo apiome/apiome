@@ -1,4 +1,4 @@
-"""Contracts commit-status and agent switches — PFX-8.15 (#7312).
+"""Pacts commit-status and agent switches — PFX-8.15 (#7312).
 
 Without a database (``test_pact_contract_settings_db`` runs the SQL):
 
@@ -234,7 +234,7 @@ def test_switched_off(switches: CommitStatusSettings, side: str, bidirectional: 
     reason = pact_commit_status_store.switched_off(switches, side, bidirectional=bidirectional)
     assert (reason is None) is allowed
     if reason:
-        assert "Contracts → Settings → CI and commit statuses" in reason and "recorded only" in reason
+        assert "Pacts → Settings → CI and commit statuses" in reason and "recorded only" in reason
 
 
 def test_a_switched_off_status_is_recorded_suppressed_with_the_reason() -> None:

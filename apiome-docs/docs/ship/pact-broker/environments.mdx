@@ -32,20 +32,20 @@ the pacts of the consumer versions that are really in production.
 
 You need **Pacts** → **Create**.
 
-1. In the rail, under **Ship**, click **Contracts**, then the **Environments** tab.
+1. In the rail, under **Ship**, click **Pacts**, then the **Environments** tab.
 2. Click **New environment**.
 3. In **Display name**, type the name people read, such as `Production EU`. **Name** fills in as
    you type (`production-eu`); change it if your deploy jobs use another. It is one word, with no
    spaces.
 4. Turn on **Production** for a production environment. It is marked red everywhere, and
    verification never sends requests that change data there.
-5. Turn on **Contracts required** to make [can-i-deploy](./can-i-deploy.mdx#require-a-contract)
+5. Turn on **Pacts required** to make [can-i-deploy](./can-i-deploy.mdx#require-a-contract)
    refuse a version that has no verified contract here.
 6. Optional: in **Contact** and **Contact email**, say who looks after it (`Platform team`,
    `platform@acme.dev`).
 7. Click **Create environment**.
 
-<Screenshot id="pact-environment-new" alt="The New environment dialog: Display name Production EU, Name production-eu, the Production and Contracts required switches on, Contact Platform team with platform@acme.dev, and The same, from anywhere showing apiome pact create-environment --name production-eu --display-name 'Production EU' --production --contract-required."/>
+<Screenshot id="pact-environment-new" alt="The New environment dialog: Display name Production EU, Name production-eu, the Production and Pacts required switches on, Contact Platform team with platform@acme.dev, and The same, from anywhere showing apiome pact create-environment --name production-eu --display-name 'Production EU' --production --contract-required."/>
 
 A field the workspace would refuse says so under it before anything is sent — a name with a space,
 or one another environment already has. **The same, from anywhere** shows the

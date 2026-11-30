@@ -1,6 +1,6 @@
 """The delivery log of contract webhooks, and redelivering a firing — PFX-5.6 (#6950).
 
-The **Webhooks** page of the Contracts workspace shows what each webhook did. The Pact Broker's
+The **Webhooks** page of the Pacts workspace shows what each webhook did. The Pact Broker's
 own routes (PFX-1.9) list firings by pact or by verification result only; this module reads them by
 webhook and for the whole workspace, and sends one again:
 

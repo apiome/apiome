@@ -198,7 +198,7 @@ def validate_options(options: PactMigrationRunOptions, *, mode: str, keep: Optio
         raise RunOptionError("versions: 'kept' thins the versions copied, so 'version' must be among kinds")
     if keep is None:
         raise RunOptionError(
-            "versions: 'kept' needs clean-up rules: save keep-rules under Contracts → Settings → Clean-up first"
+            "versions: 'kept' needs clean-up rules: save keep-rules under Pacts → Settings → Clean-up first"
         )
 
 

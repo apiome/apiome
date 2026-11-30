@@ -1,0 +1,726 @@
+# Roadmap — Contracts: check your payloads against your spec (Contract Testing)
+
+_Drafted 2026-11-30 against `main` @ `4b663c12e` (plus branch `rename-contracts-to-pacts`). Release: **RC10** (see [`RC10_PLAN.md`](RC10_PLAN.md))._
+_Status: **issues filed 2026-11-30** (numbers in the tables below). Companion roadmaps: [`ROADMAP_PACTFLOW_PARITY.md`](ROADMAP_PACTFLOW_PARITY.md) (the **Pacts** area) and [`ROADMAP_CONTRACT_AGREEMENTS.md`](ROADMAP_CONTRACT_AGREEMENTS.md)._
+
+**Umbrella:** [#7365](https://github.com/apiome/apiome/issues/7365). **Issue ID prefix:** `SCT` (spec contract testing). Epics `SCT-EPIC-n`, issues `SCT-n.m`.
+**GitHub title format:** `apiome: [SCT-<epic>.<issue>] <title>`.
+**Recommended labels:** `contracts`, `roadmap-contract-testing`, `rest`, `ui`, `cli`, `openapi`, `arazzo`, `validation`, `automation`, `mvp`, `v2`, `epic`, `documentation`. **Never** `pact`.
+**Naming rule:** this feature is **Contracts**. The Pact Broker area is **Pacts**. No screen, command, message or docs page of one uses the other's name; SCT-1.1 enforces it in CI.
+
+---
+
+## 0. Source description (request, verbatim)
+
+> It looks like the Contract tab that was implemented only covers _Pacts_, but there should be _Contract_
+> testing, in that a user's contract can be tested against an OpenAPI or Arazzo specification against a project
+> in Apiome. If this is in fact the case, we need to focus on the CONTRACT testing side, allowing for users to
+> check their own payloads against OpenAPI specs both through the UI and programmatically using the CLI, as it
+> looks like the focus was on Pact. Since this looks like what was implemented, and it wasn't fully the
+> contracts, the "Contracts" tab in the application should be "Pacts" instead. Contracts will be a separate
+> feature that allows for SPECIFIC _contract_ testing, not _Pact_ testing against specs. It will be extremely
+> important to distinguish the two.
+
+**Follow-up (2026-11-30):**
+
+> Create the roadmap and let's get the tickets in RC10.
+
+**What this roadmap delivers:** a **Contracts** area and an `apiome contract` command family that take a request, a response, a recording or a sequence of calls a user already has and say — with evidence — whether it fits an operation of a project version (OpenAPI) or a workflow of it (Arazzo). A *contract* here is the user's own set of exchanges they expect to keep working; it can be checked once, saved and re-run against every version, kept in a repository and run in CI. It is not Pact: there are no pacticipants, no broker and no can-i-deploy.
+
+**Sources:** OpenAPI 3.0 / 3.1 and Swagger 2.0 (parameter serialization, media-type and response selection); Arazzo 1.0 (success criteria, runtime expressions, step actions); HAR 1.2; RFC 9110 / 9457; the existing modules listed in §1; prior art for scope only — request / response validators (openapi-core, express-openapi-validator), spec-driven test tools (Schemathesis, Dredd, Specmatic) and traffic-versus-spec tools (Optic capture).
+
+---
+
+## 1. What already exists (do NOT rebuild)
+
+| Capability | Where | Ticket(s) | Reuse in this roadmap |
+| --- | --- | --- | --- |
+| Validate a JSON or XML payload against **one schema** | `app/schema_instance_validation.py`, `schema_validation_routes.py`, `apiome schema test`, the Versions **Test bench** | IXH-5.1–5.5 | The body validator of SCT-2.2 / 2.3; the *never guessed* verdict rule |
+| Examples checked against their schemas | `app/example_conformance.py` | IXH-5.4 | Site walker seeds cases from examples (SCT-3.6) |
+| Pact interaction compared with an OpenAPI operation | `app/bidirectional_verification.py` | PFX-2.2 | Shared request / response rules, by extraction (SCT-2.2, 2.3) |
+| Contract suite compiled from a spec, run against a live target | `contract_suite*.py`, `contract_runner*.py`, `apiome contract suite`, `apiome verify contract` | ECA-1.1, 2.1, 2.2 | Evidence records and exporters (SCT-3.3); the runner for live mode (SCT-8.4) |
+| Evidence export (JUnit, JSON, Markdown) | ECA-1.3 exporters | ECA-1.3 | Every report rendering (SCT-2.5, 3.3, 4.3) |
+| Verification targets (SSRF-guarded) and the mutating-request rule | `verification_target*.py`, `provider_verification*.py` | ECA-1.2, CTG-4.3 | Live mode (SCT-8.4) |
+| HAR parsing, path templating | `app/har_parser.py`, `app/inferred_spec`, `apiome usage upload` | MFI-32.1, RDG-1.4 | Exchange parsers (SCT-1.3), operation resolution (SCT-2.1) |
+| Stored Arazzo workflows; running one against a target | `arazzo_workflow_persistence.py`, `arazzo_workflow_run.py`, `apiome arazzo run` | COA-1.5, 1.7 | Step resolution, success-criteria and runtime-expression evaluators (SCT-4.1, 4.2) |
+| Consumer registry and consumer-aware diff | `consumer_contract*.py`, `consumer_impact*.py` | CTG-4.1, 4.2 | Contract → consumer surface (SCT-7.4) |
+| Publish pre-checks, check suite, deploy gate | `version_publish_prechecks.py`, GNC-3.1, `deploy_gate*.py` | PFX-7.3, GNC-3.1, CTG-4.5 | Contracts card and `contract-tests` signal (SCT-7.1, 7.2) |
+| Mock capture sessions and field usage | apiome-mock capture | PFX-9.1, 9.8 | Cases from the mock (SCT-3.6) |
+| Mock redaction rules, secret scanner | apiome-mock, lint | — | Redaction of stored exchanges (SCT-3.7) |
+| The Pacts area, its tab row, command block and parity ledger | `components/ade/pact*`, `CommandBlock`, `docs/pact-parity-ledger.json` | PFX-EPIC-5, 8 | Patterns for SCT-EPIC-6 and SCT-6.9 — **patterns only; nothing is shared by name** |
+
+**Gaps this roadmap closes:** there is **no operation-level check** (path, method, parameters, headers, status and body together), **no way to check a payload a user already has** (every existing runner sends its own requests), **no saved contract of a user's own exchanges**, **no check of a recorded sequence against an Arazzo workflow**, and **no Contracts screen or `apiome contract check` command**. Existing GitHub issues were searched for the same feature (`contract testing`, `validate payload`, `conformance`): the nearest are XPC-2.3 (#5737, AsyncAPI consumer-side conformance in `apiome verify`), XPC-5.3 (#5754) and ASP-EPIC-4 (#5938); none covers this, and SCT-8.1 cross-links XPC-2.3.
+
+---
+
+## 2. MVP Definition
+
+A user can:
+
+1. Open **Contracts** in the rail — a separate area from **Pacts** — and **check a payload**: paste or upload a
+   request and/or response (JSON, raw HTTP, curl or a HAR), pick a project version, and read whether it fits the
+   operation, with each finding showing what the spec expected beside what was sent (SCT-2.1–2.5, 6.1, 6.2).
+2. Do the same from a terminal with **`apiome contract check`**, with stable JSON, JUnit and Markdown output and
+   exit codes a pipeline can act on (SCT-5.1).
+3. **Save a contract** — a named set of exchanges bound to a project and a version policy — edit its cases, run
+   it against any version, and read the history of its runs (SCT-3.1–3.3, 3.7, 6.3–6.5).
+4. Keep contracts as **files in a repository** and run them in CI with **`apiome contract test`** and the GitHub
+   Action (SCT-3.5, 5.2, 5.5).
+5. **Check a recorded sequence of calls against an Arazzo workflow** of the project — per step: the operation,
+   the success criteria and the values passed between steps — from the page and with `apiome contract trace`
+   (SCT-4.1–4.3, 5.4, 6.6).
+6. Never confuse the two areas: the names are enforced in CI and one page explains which to use (SCT-1.1).
+
+**Out of MVP (V2):** automatic re-runs on publish and draft changes, the Publish-dialog card, check-suite and
+deploy-gate signals, notifications and webhooks, cases generated from examples / HAR / the mock, contract
+management commands, MCP tools, offline checks against a local spec file, entry points across the app, workspace
+settings, the public check on Browse, XML and binary bodies, AsyncAPI / GraphQL / gRPC, and live mode.
+
+```mermaid
+flowchart LR
+  U[Your payload<br/>JSON · HAR · raw HTTP · curl] --> X[Exchange]
+  X --> E[Check engine]
+  V[(Project version<br/>OpenAPI · Arazzo)] --> E
+  E --> R[Findings + verdict]
+  R --> UI[Contracts ▸ Check]
+  R --> CLI[apiome contract check<br/>exit code · JUnit]
+  X --> S[(Saved contract)]
+  S --> RUN[Run against a version] --> E
+  RUN --> H[(Run history)]
+  H --> G[Publish card · gates · owners — V2]
+```
+
+---
+
+## 3. Epics
+
+| Epic | Title | MVP issues | Issues |
+| --- | --- | --- | --- |
+| SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
+| SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
+| SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
+| SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
+| SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
+| SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
+| SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
+| SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | Beyond OpenAPI | — | 4 |
+
+**Size:** 48 issues in 8 epics plus the umbrella (57 tickets); **30 are MVP**.
+
+---
+
+## 4. Epics and detailed issue descriptions
+
+### SCT-EPIC-1 · [#7366](https://github.com/apiome/apiome/issues/7366) — Foundations and naming
+
+**Goal.** Make room for Contracts beside Pacts: finish the naming, design the area, define the exchange document every later issue reads, and add the permission, scopes and limits.
+
+```mermaid
+flowchart LR
+  J[JSON exchange] --> X[apiome.contract.exchange/v1]
+  H[HAR entry] --> X
+  R[Raw HTTP message] --> X
+  C[curl command] --> X
+  X --> E[Check engine · SCT-EPIC-2]
+  X --> S[Saved contract case · SCT-EPIC-3]
+  X --> T[Workflow trace step · SCT-EPIC-4]
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-1.1 · [#7374](https://github.com/apiome/apiome/issues/7374) | Finish the Pacts naming and add a naming gate | Remove the last places where the Pact area is called Contracts, and fail CI when the two names mix. | contracts, pact, ui, rest, cli, refactor, mvp | Y | Y | M | apiome-ui, apiome-rest, apiome-cli, apiome-docs, docs/mockups |
+| SCT-1.2 · [#7375](https://github.com/apiome/apiome/issues/7375) | Mockups for the Contracts area | One HTML mockup per screen with implementation notes, before any screen is built. | contracts, ui, design-system, mvp, documentation | Y | Y | M | docs/mockups/contract-testing |
+| SCT-1.3 · [#7376](https://github.com/apiome/apiome/issues/7376) | Exchange document format and parsers | Define `apiome.contract.exchange/v1` and read JSON, HAR, raw HTTP and curl into it. | contracts, rest, cli, data-model, mvp | Y | Y | M | apiome-rest (`app/contract_exchange*.py`), apiome-cli |
+| SCT-1.4 · [#7377](https://github.com/apiome/apiome/issues/7377) | Permission, API-key scopes, audit and limits | A `contracts` resource in RBAC, `contracts:*` key scopes, audit events and rate limits. | contracts, rest, roles, api-keys, security, mvp | Y | Y | S | apiome-rest (`app/permissions.py`, `app/auth.py`), apiome-db, apiome-ui roles |
+
+#### Detailed issue descriptions
+
+**SCT-1.1 · #7374 Finish the Pacts naming and add a naming gate**
+- **Problem:** The 2026-11-30 rename (branch `rename-contracts-to-pacts`) changed every visible label, but left names that will collide with the new feature: the `ContractsPublishGate*` components and the `/contracts-publish-gate` proxy route, the deploy gate and check suite signal called `contracts` (it is the Pact can-i-deploy verdict), `docs/mockups/contracts/`, `scripts/demo/contracts-petstore/`, the `contracts` GitHub label on PFX issues, and lower-case copy such as **Set up contracts** and **Export a contract** on Pact pages. Nothing stops a later PR from mixing the names again.
+- **Solution/Scope:** Rename the publish-gate identifiers, files and BFF route to `pacts-publish-gate` (REST path keeps a redirect or alias for one release). Rename the gate / check-suite signal `contracts` to `pacts`, accepting `contracts` as a deprecated alias in requests and reporting both keys for one release (documented in the changelog). Move `docs/mockups/contracts/` to `docs/mockups/pacts/` and `scripts/demo/contracts-petstore/` to `scripts/demo/pacts-petstore/`, fixing every reference. Relabel the PFX issues on GitHub from `contracts` to `pact` only, so the `contracts` label means this feature. Review lower-case copy on Pact pages and say *pact* wherever the thing is a pact (keep the Pact Broker terms *provider contract*, *consumer contract*, `contract_published`). Add a **naming gate** test in `apiome-ui/tests` and `apiome-docs`: files under `pact*` folders and `docs/ship/pact-broker/` may not name the area **Contracts**; files under the new `contracts*` folders and `docs/ship/contracts/` may not say *pact* except in the one explainer page and in links to the Pacts area. Write the explainer page **Contracts and Pacts: which one**.
+- **Acceptance Criteria:** No user-visible string in a Pact screen, CLI message, MCP description or docs page calls the area Contracts; the gate signal reads `pacts` and a request using `contracts` still works and is marked deprecated in the response; the naming gate fails on a seeded violation in each direction and passes on the tree; old mockup and demo paths have no remaining references; `yarn docs:check` passes.
+- **Parallelism/Dependencies:** Foundation. Starts from the merged rename branch. Blocks SCT-6.1 (the rail id and route `contracts` must be free) and SCT-7.2 (signal name).
+- **Technical Stack:** Next.js, FastAPI, Typer, Jest, Docusaurus.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-vs-pacts.mdx` (new, Ship ▸ Contracts); `ship/pact-broker/overview.mdx`, `ship/pact-broker/can-i-deploy.mdx` and `ship/contract-testing-and-ci-gates.mdx` updated for the signal name. Screenshots: Any Pact screenshot whose copy changes (ids `pact-setup`, `pact-export`, `pact-overview`); light + dark. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note: the signal rename and its alias.
+
+**SCT-1.2 · #7375 Mockups for the Contracts area**
+- **Problem:** PFX epics 5 and 8 showed what happens when screens are built from partial mockups: ten commands had no screen and a second epic was needed. The Contracts area has no design at all.
+- **Solution/Scope:** Create `docs/mockups/contract-testing/` in the house style of `docs/mockups/pacts/` (shared `contracts.css` / `.js` copied and renamed): `overview.html` (landing, status strip, table, Start something), `check.html` (check a payload: source tabs, operation picker, result with expected beside actual), `contracts.html` (list), `contract.html` (detail with cases and the case editor), `run.html` (one run), `runs.html` (history), `workflow-trace.html` (trace check), `settings.html`, `publish-card.html` (the Contracts card of the Publish dialog). Each mockup ends with implementation notes: REST routes read, the equivalent `apiome contract` command, empty / loading / error / read-only states, and what is out of MVP. Follow DESIGN.md (one primary action, 14-word descriptions, disabled buttons with a reason).
+- **Acceptance Criteria:** Nine mockups render in light and dark; every `apiome contract` command planned in SCT-EPIC-5 is named on a screen and every screen that writes names its command; the mockups are linked from this roadmap and from each UI issue.
+- **Parallelism/Dependencies:** Parallel with SCT-1.3 and SCT-2.x. Blocks SCT-EPIC-6.
+- **Technical Stack:** Static HTML/CSS in `docs/mockups`.
+- **Documentation (Docusaurus):** Pages: n/a (mockups are not site pages). Screenshots: n/a. Reference: n/a. Release notes: n/a.
+
+**SCT-1.3 · #7376 Exchange document format and parsers**
+- **Problem:** A user's payload arrives in many shapes: a JSON body copied from a log, a HAR from browser devtools, a raw HTTP message from a proxy, a curl command from a ticket. The engine needs one shape, and the UI, CLI and saved contracts must all agree on it.
+- **Solution/Scope:** A versioned JSON document, `apiome.contract.exchange/v1`: `request` (`method`, `url` or `path` + `query`, `headers` as ordered name/value pairs so repeats survive, `body` as `json`, `text` or `base64` with `contentType`) and `response` (`status`, `headers`, `body`), either side optional; `protocol` (`http` in MVP); `operation` hint (`operationId` or method + path template); `name`; `expect` (`valid` | `invalid`, default `valid`, so a negative case can assert that a bad payload is rejected by the spec). A JSON Schema for the document is published with the REST API and embedded in the CLI. Pure parsers into it: a single exchange or an array, HAR 1.2 (reusing `app/har_parser.py`, streaming, entry filters by URL / method / status), raw HTTP/1.1 request and response messages, and a curl command (request only). A body-only input is accepted when the caller names the operation and the direction (`--request-body` / `--response-body` + status). Limits: 2 MiB per body, 5,000 exchanges per document; a larger input is refused with the count.
+- **Acceptance Criteria:** Round-trip tests for each parser; duplicate headers, binary bodies, chunked and compressed raw messages, HAR `postData.params` and `content.encoding: base64` are covered by fixtures; an unreadable input is refused with the line or entry index; the schema validates every fixture; the same fixtures pass in REST and CLI (shared golden files).
+- **Parallelism/Dependencies:** Foundation; parallel with SCT-1.2 and SCT-1.4. Blocks SCT-2.5, 3.1, 4.1, 5.1.
+- **Technical Stack:** Python (pure modules, no I/O), JSON Schema 2020-12.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/exchange-format.mdx` (new, with one example per source). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-1.4 · #7377 Permission, API-key scopes, audit and limits**
+- **Problem:** The new routes need their own permission: a CI key that checks payloads must not be able to publish pacts or versions, and reading a saved contract (which may hold real payloads) is more sensitive than reading a spec.
+- **Solution/Scope:** RBAC resource `contracts` (view / create / edit / delete), seeded into the built-in roles through `seed_builtin_roles` (migration: check V### on `origin/main` first). API-key scopes `contracts:check` (stateless checks; needs read access to the project), `contracts:read`, `contracts:write`, and a key preset **CI: contract tests**. Audit events `contracts.contract.create|update|delete`, `contracts.run.create`, `contracts.settings.update` (stateless checks are counted, not audited). Rate limits and body limits for the check routes; the list-bounds allowlist and export-permission style matrices get their rows. The Pact resource `pacts` is untouched.
+- **Acceptance Criteria:** Each route of epics 2–4 is classified in the scope tests; a key with only `contracts:check` can check and cannot read a saved contract; the roles screen shows the new resource; audit rows carry actor, contract and run ids and no payload.
+- **Parallelism/Dependencies:** Parallel. Blocks the REST issues of epics 2–4 from merging without classification.
+- **Technical Stack:** FastAPI, PostgreSQL.
+- **Documentation (Docusaurus):** Pages: `workspace/api-keys.mdx` (scopes and preset), `workspace/roles.mdx`, `govern/access-audit.mdx` (new events). Screenshots: `roles` and `api-keys` ids refreshed if the lists change. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+### SCT-EPIC-2 · [#7367](https://github.com/apiome/apiome/issues/7367) — Check engine for OpenAPI
+
+**Goal.** Answer one question with evidence: does this request and this response fit this operation of this project version?
+
+```mermaid
+flowchart TD
+  X[Exchange] --> O{Resolve operation<br/>server · path template · method}
+  O -->|none / ambiguous| U[unchecked, with the reason]
+  O --> RQ[Request: path · query · headers · cookies · security · body]
+  O --> RS[Response: status · headers · content type · body]
+  RQ --> F[Findings: rule code · pointer in the exchange · pointer in the spec · expected · actual]
+  RS --> F
+  F --> P[Strictness profile + ignore rules]
+  P --> V[Verdict: passed · failed · unchecked]
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-2.1 · [#7378](https://github.com/apiome/apiome/issues/7378) | Operation resolution | Find the operation an exchange belongs to: server base path, path template, method. | contracts, rest, openapi, mvp | N | Y | M | apiome-rest (`app/contract_check_resolve.py`) |
+| SCT-2.2 · [#7379](https://github.com/apiome/apiome/issues/7379) | Request validation | Check path, query, header and cookie parameters, security, content type and body of a request. | contracts, rest, openapi, validation, mvp | Y | Y | L | apiome-rest (`app/contract_check_request.py`) |
+| SCT-2.3 · [#7380](https://github.com/apiome/apiome/issues/7380) | Response validation | Check status, headers, content type and body of a response. | contracts, rest, openapi, validation, mvp | Y | Y | M | apiome-rest (`app/contract_check_response.py`) |
+| SCT-2.4 · [#7381](https://github.com/apiome/apiome/issues/7381) | Findings, rule codes, strictness profiles and ignore rules | One stable findings model, three strictness profiles and per-contract ignore rules. | contracts, rest, validation, mvp | Y | Y | M | apiome-rest (`app/contract_check_findings.py`) |
+| SCT-2.5 · [#7382](https://github.com/apiome/apiome/issues/7382) | REST: check exchanges against a version | `POST …/contracts/check` — stateless, single or batch, with the full report. | contracts, rest, openapi, mvp | N | Y | M | apiome-rest (`app/contract_check_routes.py`, `app/contract_check_service.py`), openapi |
+| SCT-2.6 · [#7383](https://github.com/apiome/apiome/issues/7383) | More body formats: XML, text and binary | Validate XML bodies against the spec's XML mapping, and treat text and binary honestly. | contracts, rest, validation, v2 | Y | N | M | apiome-rest |
+| SCT-2.7 · [#7384](https://github.com/apiome/apiome/issues/7384) | Conformance corpus for the check engine | A fixture corpus of specs × exchanges × expected findings, run in CI. | contracts, rest, testing, openapi, mvp | Y | Y | M | apiome-rest/tests, apiome-ui/examples |
+
+#### Detailed issue descriptions
+
+**SCT-2.1 · #7378 Operation resolution**
+- **Problem:** A recorded call says `GET https://api.acme.com/v2/pets/42`; the spec says `/pets/{petId}` under a server `https://{region}.acme.com/v2`. Without a reliable match nothing else can be checked, and a wrong match produces nonsense findings.
+- **Solution/Scope:** Resolve against the canonical model of a project version (or catalog revision): strip a matching server URL (server variables and defaults honoured; `--base-path` / `base_path` override; host ignored unless asked), match the path against templates with OpenAPI precedence (concrete segments before templated ones), then the method. Reuse the path tokenizer of `app/inferred_spec` so a contract check and a usage event land on the same operation. Outcomes: `matched` (operation id, template, path-parameter values), `no-path`, `no-method` (lists the methods the path has), `ambiguous` (lists candidates), `hint-mismatch` (the caller's hint names another operation). An explicit hint always wins over inference. Swagger 2.0 `basePath` and OpenAPI 3.x path-level `servers` are honoured.
+- **Acceptance Criteria:** Fixtures for precedence, trailing slash, percent-encoding, matrix / label path styles, server variables, path-level servers and ambiguous templates; an unresolved exchange is reported `unchecked` with its reason and never `passed`; resolution of 5,000 exchanges against a 2,000-operation spec stays under 1 s.
+- **Parallelism/Dependencies:** After SCT-1.3. Blocks 2.2 and 2.3.
+- **Technical Stack:** Python, canonical model.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § How the operation is found. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 2.5).
+
+**SCT-2.2 · #7379 Request validation**
+- **Problem:** The existing validator (IXH-5.1) answers for one schema. A request is more: parameters in four places with `style` and `explode`, a content type that selects the schema, required-ness, and `readOnly` properties that must not be sent.
+- **Solution/Scope:** For a resolved operation: required and declared parameters in `path`, `query`, `header` and `cookie`, deserialized by `style` / `explode` / `allowReserved` and `content`-typed parameters, then validated through `app.schema_instance_validation`; undeclared query parameters and headers (finding severity set by the profile, SCT-2.4); request body required-ness; media-type selection including ranges (`application/*`) and `+json` suffixes; body validation with `readOnly` properties treated as not allowed in a request; `application/x-www-form-urlencoded` and `multipart/form-data` field validation with `encoding`; security: whether a credential the operation requires is *present* in the declared place (value never read, never stored). Reuse the request half of the pact-versus-OpenAPI comparison (`app/bidirectional_verification.py`) where the rule is the same, by extracting shared functions rather than copying. OpenAPI 3.0 and 3.1 dialects (`nullable`, `exclusiveMinimum` forms, `const`, `prefixItems`), Swagger 2.0 `in: body` / `formData`.
+- **Acceptance Criteria:** A fixture per rule in both a passing and a failing form; every finding carries a pointer into the exchange and into the spec; a body the engine cannot parse for its content type is `unchecked` for the body, not failed; no credential value appears in any finding or log.
+- **Parallelism/Dependencies:** After 2.1; parallel with 2.3. Needs 2.4's finding model (develop together).
+- **Technical Stack:** Python; `jsonschema` through IXH-5.1.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-findings.mdx` (request rules). Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 2.5).
+
+**SCT-2.3 · #7380 Response validation**
+- **Problem:** A consumer's stored response is the other half of its contract: if the spec no longer declares that status, that header or that body shape, the consumer breaks.
+- **Solution/Scope:** Status lookup with OpenAPI precedence (exact code, range `2XX`, `default`); an undeclared status is a finding. Declared response headers: required-ness and schema. Content-type selection as in 2.2; a response with a body where none is declared, and the reverse. Body validation with `writeOnly` properties treated as not allowed in a response. Two reading modes, chosen per check: **provider** (the response must satisfy the schema — the default) and **consumer** (the stored response lists what the consumer relies on: every field present must exist in the schema with a compatible type, but missing optional fields are fine) so a partial recorded response is a usable contract. `Content-Length: 0`, `204`, `304` and `HEAD` are handled without false findings.
+- **Acceptance Criteria:** Fixtures per rule and per mode; `default` is used only when no code or range matches; discriminated `oneOf` bodies report the branch that came closest instead of every branch's errors; the same body checked twice gives byte-identical findings.
+- **Parallelism/Dependencies:** After 2.1; parallel with 2.2.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-findings.mdx` (response rules), `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § Provider and consumer reading. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 2.5).
+
+**SCT-2.4 · #7381 Findings, rule codes, strictness profiles and ignore rules**
+- **Problem:** Teams disagree on what counts: is an undeclared query parameter a failure? An extra response field? A report nobody can tune gets switched off, and a report whose codes change between releases breaks every pipeline that parses it.
+- **Solution/Scope:** Finding: `code` (stable, namespaced: `request.query.undeclared`, `response.body.schema`, `response.status.undeclared`, …), `severity` (`error` | `warning` | `info`), `part` and JSON Pointer into the exchange, JSON Pointer into the spec, `expected`, `actual` (truncated and never a credential), `message`. Deterministic order. Verdict per exchange: `passed` (no error), `failed`, `unchecked` (nothing could be checked) — *never guessed*, as IXH-5.1 does. Profiles `strict`, `balanced` (default) and `lenient` map each code to a severity; a machine-readable table of codes × profiles is published and drives the docs page. Ignore rules: by code, by exchange pointer glob, by operation, each with a required reason and an optional expiry date; ignored findings stay in the report as `ignored`. A registry test fails when a code is added without a profile row or a docs entry.
+- **Acceptance Criteria:** The codes table is generated into the docs and tested against the engine; changing a profile changes severities and nothing else; an expired ignore rule stops ignoring and is reported; findings for a negative case (`expect: invalid`) pass only when at least one error is found, and say which.
+- **Parallelism/Dependencies:** With 2.2 and 2.3.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-findings.mdx` (new: every code, its meaning, its severity per profile, how to ignore one). Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 2.5).
+
+**SCT-2.5 · #7382 REST: check exchanges against a version**
+- **Problem:** The engine has no door. The UI, the CLI, CI and agents all need the same answer from the same place.
+- **Solution/Scope:** `POST /v1/tenants/{t}/contracts/check` with a spec reference in the existing grammar (`project/{slug}/{version}` or `catalog/{item}/{revision}`, `latest`, `latest-published` and draft allowed), up to 5,000 exchanges (SCT-1.3 document, or `source: har|http|curl` with the raw text), `profile`, `mode`, `ignore`, `base_path`. Response: per-exchange verdict, resolved operation and findings, plus a summary (counts by verdict, by operation, by code) and `coverage` (which operations of the version the exchanges touched). Nothing is persisted. `Accept: application/junit+xml`, `text/markdown` and `application/sarif+json` render the same report through the ECA-1.3 evidence exporters. Problem-details errors for an unknown reference, an unreadable input and limits. Gated on `contracts:check`.
+- **Acceptance Criteria:** Golden tests for JSON, JUnit, Markdown and SARIF; a 5,000-exchange batch answers within the request timeout or is refused with the limit, never half-answered; the route is in the scope and list-bounds matrices; OpenAPI document updated by merge (not regeneration) and version bumped.
+- **Parallelism/Dependencies:** After 2.1–2.4 and 1.4.
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § From the API. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
+
+**SCT-2.6 · #7383 More body formats: XML, text and binary**
+- **Problem:** MVP validates JSON and form bodies. SOAP-style and XML APIs, CSV and binary uploads would all read `unchecked`, which is correct but not useful.
+- **Solution/Scope:** XML bodies validated through the IXH-5.1 XML path (OpenAPI `xml` object: name, namespace, attribute, wrapped) or an XSD the revision holds; `text/*` against `type: string` constraints (`pattern`, lengths); binary bodies against `format: binary` / `contentMediaType` and size limits; `application/x-ndjson` and `text/event-stream` line by line. Each unsupported media type keeps a named `unchecked` reason.
+- **Acceptance Criteria:** Fixtures per format; an XML toolchain that is missing yields `unchecked` with the reason (as `apiome schema test` does), never a pass.
+- **Parallelism/Dependencies:** After 2.5.
+- **Technical Stack:** Python, the existing XML toolchain.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § Body formats. Screenshots: n/a. Reference: n/a. Release notes: Release note.
+
+**SCT-2.7 · #7384 Conformance corpus for the check engine**
+- **Problem:** A validator is only trusted when its edge cases are pinned. Without a corpus, each fix to parameter styles or `oneOf` reporting risks changing verdicts users depend on.
+- **Solution/Scope:** `apiome-rest/tests/fixtures/contract_check/`: for OpenAPI 3.0, 3.1 and Swagger 2.0, small specs each exercising one feature (styles, `allOf` / `oneOf` / `anyOf`, discriminators, `nullable`, formats, `additionalProperties`, recursive `$ref`, content negotiation, security), with passing and failing exchanges and golden findings (`--update-golden`). A cross-check lane runs the same exchanges through an independent validator where one is installed and reports disagreements as a triaged allowlist, not a failure. Performance fixture: 5,000 exchanges × 2,000 operations.
+- **Acceptance Criteria:** Every rule code of SCT-2.4 is produced by at least one fixture (a test enforces it); goldens are stable across two runs; the corpus runs in under 60 s in CI.
+- **Parallelism/Dependencies:** Parallel with 2.2–2.4; lands with or just after 2.5.
+- **Technical Stack:** pytest.
+- **Documentation (Docusaurus):** Pages: `admin/contribute-to-the-docs.mdx` is not affected; developer notes in the corpus README. Screenshots: n/a. Reference: n/a. Release notes: n/a.
+
+### SCT-EPIC-3 · [#7368](https://github.com/apiome/apiome/issues/7368) — Saved contracts, runs and evidence
+
+**Goal.** A user's contract is a named set of exchanges they expect to keep working. Store it, run it against any version of the project, and keep what each run found.
+
+```mermaid
+erDiagram
+  CONTRACT ||--o{ CONTRACT_CASE : has
+  CONTRACT ||--o{ CONTRACT_RUN : "is run as"
+  CONTRACT }o--|| PROJECT : "is bound to"
+  CONTRACT_RUN ||--o{ CONTRACT_RUN_CASE : records
+  CONTRACT_RUN }o--|| VERSION : "was checked against"
+  CONTRACT_CASE { text name json exchange json expect text operation_hint }
+  CONTRACT { text slug text version_policy uuid owner_team_id uuid consumer_id }
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-3.1 · [#7385](https://github.com/apiome/apiome/issues/7385) | Contract, case and binding model | Tables for a saved contract, its cases, the project it is bound to and its version policy. | contracts, database, data-model, rest, mvp | N | Y | M | apiome-db (new V###), apiome-rest (`app/contract_store.py`) |
+| SCT-3.2 · [#7386](https://github.com/apiome/apiome/issues/7386) | REST: create, read, update and delete contracts | CRUD for contracts and cases, with revisions. | contracts, rest, mvp | N | Y | M | apiome-rest (`app/contract_routes.py`), openapi |
+| SCT-3.3 · [#7387](https://github.com/apiome/apiome/issues/7387) | Runs, evidence and history | Run a contract against a version, store the verdict and findings, export them. | contracts, rest, database, mvp | N | Y | L | apiome-rest (`app/contract_run*.py`), apiome-db |
+| SCT-3.4 · [#7388](https://github.com/apiome/apiome/issues/7388) | Version policy: re-run when the spec changes | Run bound contracts automatically on publish and on draft changes, and on a schedule. | contracts, rest, automation, v2 | Y | N | M | apiome-rest (scheduler, publish hooks) |
+| SCT-3.5 · [#7389](https://github.com/apiome/apiome/issues/7389) | Contract files: keep contracts in a repository | A YAML / JSON file format for a contract, with import, export and a schema. | contracts, cli, rest, git-behavior, mvp | Y | Y | M | apiome-rest, apiome-cli |
+| SCT-3.6 · [#7390](https://github.com/apiome/apiome/issues/7390) | Create a contract from what you already have | Seed cases from the spec's examples, a HAR, a mock capture session or a Try-it call. | contracts, rest, ui, mock-server, v2 | Y | N | L | apiome-rest, apiome-mock capture (PFX-9.1), apiome-ui |
+| SCT-3.7 · [#7391](https://github.com/apiome/apiome/issues/7391) | Redaction of stored exchanges | Strip credentials and personal data from an exchange before it is stored. | contracts, rest, security, mvp | Y | Y | S | apiome-rest (`app/contract_redaction.py`) |
+
+#### Detailed issue descriptions
+
+**SCT-3.1 · #7385 Contract, case and binding model**
+- **Problem:** A check that stores nothing cannot be repeated when the spec changes. Users need to keep the exchanges they rely on, name them, and say which project and which versions they must hold against.
+- **Solution/Scope:** Migration (check V### on `origin/main` first): `contract` (tenant, slug, name, description, project binding, `version_policy`: `pinned:<version>` | `latest-published` | `every-version`, `profile`, `mode`, ignore rules, owner team, optional `consumer_id` from the CTG-4.1 registry, labels, soft delete as PFX-1.11 does it), `contract_case` (ordered; name, exchange document, `expect`, operation hint, tags, enabled), `contract_revision` (write-once snapshot of the cases, content hash, author, message) so a run always names the exact cases it used. Composite tenant keys throughout (the `test_pact_tenant_isolation_migration` rule applies to every new table). Stored bodies pass through SCT-3.7 before they are written. Limits: 500 cases per contract, 2 MiB per body.
+- **Acceptance Criteria:** Scratch-DB migration test; cross-tenant access impossible by key; editing cases creates a new revision and keeps the old one readable; deleting a project nulls nothing silently — the contract is kept and reads *project deleted*; soft-deleted contracts restore with their revisions.
+- **Parallelism/Dependencies:** After SCT-1.3 and 1.4. Blocks 3.2–3.6.
+- **Technical Stack:** PostgreSQL, Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § What a contract holds. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 3.2).
+
+**SCT-3.2 · #7386 REST: create, read, update and delete contracts**
+- **Problem:** The model has no API.
+- **Solution/Scope:** `/v1/tenants/{t}/contracts` — list (search, project, owner, verdict, label; bounded pages), create, read, update, delete, restore; `/contracts/{slug}/cases` — list, add (one or many, from any SCT-1.3 source), update, reorder, enable / disable, delete; `/contracts/{slug}/revisions` — list and read. Optimistic concurrency with `If-Match` on the revision hash. Validation on write: each case is resolved against the bound version and the result is returned as advice (a case that resolves to no operation is saved and flagged, not refused).
+- **Acceptance Criteria:** Route tests including concurrency (412), limits, permissions and soft delete; list routes are in the list-bounds allowlist; OpenAPI merged and bumped.
+- **Parallelism/Dependencies:** After 3.1.
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § From the API. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-3.3 · #7387 Runs, evidence and history**
+- **Problem:** A team needs to know not only that a contract fails now, but when it started failing, against which version, and to hand the evidence to someone else.
+- **Solution/Scope:** `POST /contracts/{slug}/runs` (version override, profile override, `cases` filter) runs every enabled case through SCT-EPIC-2 and stores `contract_run` (contract revision, version checked, spec content stamp, trigger: `manual` | `cli` | `publish` | `schedule` | `draft-change`, actor, verdict, counts, duration) and `contract_run_case` (verdict, resolved operation, findings). `GET …/runs`, `…/runs/{id}`, `…/runs/{id}/cases/{n}`; exports as JUnit, JSON, Markdown and SARIF through the ECA-1.3 exporters; `GET /contracts/{slug}/status` — the latest verdict per version policy target, for badges and gates. Runs are immutable. Retention: last N runs and D days per contract (workspace setting, defaults 200 / 180), pruned by the existing sweep in bounded windows. A run over a large contract is executed as a job with progress when it exceeds the request budget.
+- **Acceptance Criteria:** The same contract revision against the same spec stamp gives the same verdict and findings; a run names the exact revision and stamp; exports match goldens; retention never deletes the latest run per version or a run a gate referenced; history query is index-backed at 100,000 runs.
+- **Parallelism/Dependencies:** After 3.2 and 2.5.
+- **Technical Stack:** FastAPI, PostgreSQL, the evidence exporters of ECA-1.3.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-runs.mdx` (new). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
+
+**SCT-3.4 · #7388 Version policy: re-run when the spec changes**
+- **Problem:** A contract that is only run by hand finds the break after the consumer does.
+- **Solution/Scope:** For `latest-published` and `every-version` contracts: on `version.published`, queue a run against the new version; on a draft revision's content-stamp change, queue a debounced run (at most one per contract per draft per 5 minutes) so the Publish dialog (SCT-7.1) has a fresh answer; optional schedule per contract reusing `verification_schedule` (V253). Queue is idempotent on (contract revision, spec stamp): the same pair is never run twice. A new verdict that differs from the previous one for the same policy target raises `contract.verdict.changed` (consumed by SCT-7.3).
+- **Acceptance Criteria:** Publishing a version that breaks a bound contract produces a failed run within a minute without anyone asking; identical pairs are deduplicated; a tenant with 1,000 bound contracts does not delay the publish itself (runs are after-commit jobs).
+- **Parallelism/Dependencies:** After 3.3. Feeds SCT-7.1–7.3.
+- **Technical Stack:** FastAPI background jobs, PostgreSQL.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § When a contract runs. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-3.5 · #7389 Contract files: keep contracts in a repository**
+- **Problem:** Consumer teams want their contract next to their code, reviewed in pull requests, and checked in CI without clicking anything.
+- **Solution/Scope:** `apiome.contract/v1`: `name`, `project`, `versionPolicy`, `profile`, `mode`, `ignore`, `owner`, and `cases` — each inline (SCT-1.3 exchange) or a `$file` reference to a `.json`, `.har` or `.http` file beside it, with `expect`, `operation` and `tags`. A directory of such files is a suite. JSON Schema published for editors (YAML language-server comment documented). `GET /contracts/{slug}/file` exports a contract in the format (bodies inline or as a zip with `$file` references); `PUT /contracts/{slug}/file` imports one, creating a revision whose message names the commit when given. Round-trip is lossless. Canonical formatting so diffs are small.
+- **Acceptance Criteria:** Import → export → import is byte-stable; a file with an unknown key is refused with the pointer; `$file` paths cannot leave the suite directory; the schema validates the examples in the docs.
+- **Parallelism/Dependencies:** After 3.2. Blocks SCT-5.2 and 5.3.
+- **Technical Stack:** Python, JSON Schema.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-files.mdx` (new). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-3.6 · #7390 Create a contract from what you already have**
+- **Problem:** Writing exchanges by hand is the barrier to a first contract. The data usually exists already: examples in the spec, a browser recording, calls the consumer made to the hosted mock.
+- **Solution/Scope:** `POST /contracts/{slug}/cases/from` with a source: `examples` (one case per operation × example via `app/example_conformance` site walker — seeds a contract that passes by construction and then guards against regressions), `har` (filters; duplicate calls collapsed per operation + status), `capture` (a PFX-9.1 mock capture session of a consumer: its real calls and the mock's answers), `tryit` (the request and response of a Try-it or mock try-out call). Each candidate case is returned with its resolution and verdict for review before saving; redaction (SCT-3.7) applies first. Field-usage reports from PFX-9.8, when present, switch the cases to consumer reading and trim the stored response to the fields read.
+- **Acceptance Criteria:** Each source has a fixture and a review response; nothing is saved without an explicit commit call; a 50 MB HAR is streamed and capped with a clear count of what was skipped.
+- **Parallelism/Dependencies:** After 3.2; capture source needs PFX-9.1 (done).
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § Start from examples, a recording or the mock. Screenshots: `contract-from-source` (the review dialog). Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
+
+**SCT-3.7 · #7391 Redaction of stored exchanges**
+- **Problem:** Recorded traffic carries tokens, cookies and personal data. A saved contract must not become a place where secrets are kept and shown to every member with view permission.
+- **Solution/Scope:** Before any case is persisted: credential headers and cookies (`Authorization`, `Cookie`, `Set-Cookie`, `X-API-Key`, the operation's declared security parameters) are replaced with a typed placeholder that still satisfies presence checks; the workspace's mock redaction rules (reused, not re-implemented) and the secret scanner are applied to bodies and query values; a field replaced by redaction is restored from the schema's example or a synthesized value of the right type so the case still validates, and the case records which pointers were redacted. Stateless checks (SCT-2.5) redact nothing because they store nothing, but never echo credential values in findings.
+- **Acceptance Criteria:** A fixture with a bearer token, a session cookie, an API key in the query and a card number stores none of them; the redacted case passes where the original passed; the redaction list is visible on the case.
+- **Parallelism/Dependencies:** With 3.1.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § What is stored, and what never is. Screenshots: n/a. Reference: n/a. Release notes: Release note (with 3.2).
+
+### SCT-EPIC-4 · [#7369](https://github.com/apiome/apiome/issues/7369) — Arazzo workflow traces
+
+**Goal.** Check a recorded sequence of calls against a stored Arazzo workflow: each call fits its step's operation, each step's success criteria hold, and the values passed between steps are the ones the workflow says.
+
+```
+ trace (ordered exchanges)             stored workflow (COA-1.5)
+ ┌───────────────────────┐            ┌──────────────────────────┐
+ │ 1 POST /carts         │──step──────▶ createCart  (operationId) │
+ │ 2 POST /carts/{id}/…  │──step──────▶ addItem     inputs: $steps.createCart.outputs.cartId
+ │ 3 POST /checkout      │──step──────▶ checkout    successCriteria: $statusCode == 201
+ └───────────────────────┘            └──────────────────────────┘
+   per step:  operation check (SCT-EPIC-2) + success criteria + data flow + order
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-4.1 · [#7392](https://github.com/apiome/apiome/issues/7392) | Trace document and step mapping | Define `apiome.contract.trace/v1` and map its exchanges to a workflow's steps. | contracts, arazzo, rest, data-model, mvp | Y | Y | M | apiome-rest (`app/contract_trace.py`) |
+| SCT-4.2 · [#7393](https://github.com/apiome/apiome/issues/7393) | Trace check engine | Per step: operation check, success criteria, data flow between steps, order. | contracts, arazzo, rest, validation, mvp | N | Y | L | apiome-rest (`app/contract_trace_check.py`) |
+| SCT-4.3 · [#7394](https://github.com/apiome/apiome/issues/7394) | REST: check a trace, and workflow cases in contracts | `POST …/contracts/check-trace`, and a contract case that is a trace. | contracts, arazzo, rest, mvp | N | Y | M | apiome-rest, openapi |
+| SCT-4.4 · [#7395](https://github.com/apiome/apiome/issues/7395) | Traces from workflow runs and from the mock | Turn an `apiome arazzo run` evidence record or a mock capture into a trace case. | contracts, arazzo, rest, mock-server, v2 | Y | N | M | apiome-rest, apiome-mock |
+
+#### Detailed issue descriptions
+
+**SCT-4.1 · #7392 Trace document and step mapping**
+- **Problem:** A workflow is a chain. Checking it needs the calls in order and a way to say which call was which step — a HAR alone does not say.
+- **Solution/Scope:** `apiome.contract.trace/v1`: `workflow` (id of a stored COA-1.5 workflow, with the revision reference), `inputs`, and ordered `steps`, each an SCT-1.3 exchange with an optional `stepId`. Mapping when `stepId` is absent: walk the workflow from its first step, match each exchange to the next expected step by resolved operation (SCT-2.1), following `onSuccess` / `onFailure` `goto` and `retry` actions; report `unmapped` exchanges and `missing` steps. HAR input is accepted as a trace (entries in order, with filters). Steps that call another workflow (`workflowId`) are `unsupported` in MVP, as in COA-1.7.
+- **Acceptance Criteria:** Fixtures: linear workflow, a retry, a `goto` branch, an out-of-order trace, an extra call, a missing step; mapping is deterministic; ambiguous mappings are reported, never guessed.
+- **Parallelism/Dependencies:** After SCT-1.3 and 2.1; parallel with epic 3.
+- **Technical Stack:** Python; `app/arazzo_workflow_persistence`, `app/arazzo_workflow_view`.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx` § The trace file. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 4.3).
+
+**SCT-4.2 · #7393 Trace check engine**
+- **Problem:** `apiome arazzo run` executes a workflow against a live target. Nothing checks a sequence a user *already has* — from a test run, a production trace or a partner — against the workflow the project documents.
+- **Solution/Scope:** For each mapped step: (1) the SCT-EPIC-2 check of its exchange against the step's operation; (2) the step's `successCriteria` evaluated against the *recorded* response with the evaluator of `app/arazzo_workflow_run` (simple, regex, JSONPath, XPath) — a step without criteria gets the implicit 2XX check; (3) data flow: every request value the step declares as a runtime expression (`$inputs.*`, `$steps.<id>.outputs.*`, `$response.*`) is evaluated from the trace so far and compared with what was actually sent, finding code `workflow.dataflow.mismatch`; declared `outputs` are evaluated and must resolve; (4) order and completeness from SCT-4.1. Findings reuse the SCT-2.4 model with a `step` pointer. Verdict per step and for the trace. The criteria / expression evaluators are shared with the runner by extraction, not copied.
+- **Acceptance Criteria:** Fixtures for each of the four checks, passing and failing; a criterion that cannot be evaluated is `unchecked` with the reason; a trace whose step 2 sends a different id than step 1 returned fails with both values shown.
+- **Parallelism/Dependencies:** After 4.1 and 2.2–2.4.
+- **Technical Stack:** Python; Arazzo 1.0 runtime expressions.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx` § What is checked. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 4.3).
+
+**SCT-4.3 · #7394 REST: check a trace, and workflow cases in contracts**
+- **Problem:** The trace engine needs its door, and a saved contract should be able to hold a workflow as one of its cases.
+- **Solution/Scope:** `POST /v1/tenants/{t}/contracts/check-trace` (workflow reference by project version or catalog revision + workflow id; a trace or a HAR; profile, mode, ignore) — stateless, same report renderings as SCT-2.5 with a step table. `contract_case.kind`: `exchange` | `trace`; trace cases are stored, revisioned, redacted and run exactly like exchange cases, and run records carry per-step results. The workflow reads of COA-1.5 are reused for resolution.
+- **Acceptance Criteria:** Goldens for JSON, JUnit and Markdown; a contract mixing exchange and trace cases runs and reports both; scope and list-bounds matrices updated; OpenAPI merged and bumped.
+- **Parallelism/Dependencies:** After 4.2 and 3.3.
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx` (new). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
+
+**SCT-4.4 · #7395 Traces from workflow runs and from the mock**
+- **Problem:** The fastest way to get a correct trace is to run the workflow once and keep what happened.
+- **Solution/Scope:** `POST /contracts/{slug}/cases/from` gains sources `workflow-run` (the ECA-1.3 evidence of a COA-1.7 run: each executed step's request and response become the trace, step ids known) and `capture` for a session whose calls map onto a workflow. `apiome arazzo run … --save-trace FILE` writes the trace file locally.
+- **Acceptance Criteria:** A run saved as a trace and checked against the same workflow passes; against a workflow whose criteria changed it fails on the changed step.
+- **Parallelism/Dependencies:** After 4.3 and 3.6.
+- **Technical Stack:** FastAPI, Typer.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx` § Record a trace. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+### SCT-EPIC-5 · [#7370](https://github.com/apiome/apiome/issues/7370) — CLI, CI and MCP
+
+**Goal.** Everything the engine does, from a terminal and a pipeline, with exit codes and reports a build can act on.
+
+```
+ apiome contract check   exchange.json | *.har | -      one-off, stores nothing
+ apiome contract test    ./contracts | --contract slug  a suite, JUnit / JSON / Markdown
+ apiome contract trace   trace.json --workflow id       an Arazzo trace
+ apiome contract list | show | push | pull | runs | delete
+ apiome contract suite   (ECA-1.1, unchanged)
+
+ exit 0 passed · 9 contract failed · 8 unchecked (with --fail-on-unchecked) · 1 could not run · 2 usage / auth
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-5.1 · [#7396](https://github.com/apiome/apiome/issues/7396) | `apiome contract check` | Check a file, a HAR or stdin against a project version from a terminal. | contracts, cli, devex, mvp | Y | Y | M | apiome-cli (`commands/contract.py`, `contract_check.py`) |
+| SCT-5.2 · [#7397](https://github.com/apiome/apiome/issues/7397) | `apiome contract test` for suites and saved contracts | Run a directory of contract files or saved contracts, with JUnit and exit codes for CI. | contracts, cli, automation, mvp | N | Y | M | apiome-cli |
+| SCT-5.3 · [#7398](https://github.com/apiome/apiome/issues/7398) | `apiome contract list | show | push | pull | runs | delete` | Manage saved contracts from the terminal. | contracts, cli, v2 | Y | N | M | apiome-cli |
+| SCT-5.4 · [#7399](https://github.com/apiome/apiome/issues/7399) | `apiome contract trace` | Check a trace or a HAR against an Arazzo workflow from the terminal. | contracts, cli, arazzo, mvp | Y | Y | S | apiome-cli |
+| SCT-5.5 · [#7400](https://github.com/apiome/apiome/issues/7400) | GitHub Action and CI recipes | `contract-action` plus GitLab, Bitbucket, Jenkins and Azure recipes. | contracts, automation, cli, integrations, mvp | Y | Y | M | contract-action/ (new), apiome-docs, .github/workflows |
+| SCT-5.6 · [#7401](https://github.com/apiome/apiome/issues/7401) | MCP tools for contract checks | Let an agent check a payload, list contracts and read a run. | contracts, mcp, mcp-server, v2 | Y | N | S | apiome-mcp, apiome-rest (`mcp_*_routes`) |
+| SCT-5.7 · [#7402](https://github.com/apiome/apiome/issues/7402) | Offline checks against a local spec file | `apiome contract check --spec openapi.yaml` without a published version. | contracts, cli, rest, v2 | Y | N | M | apiome-rest, apiome-cli |
+
+#### Detailed issue descriptions
+
+**SCT-5.1 · #7396 `apiome contract check`**
+- **Problem:** The fastest path to an answer for a developer holding a payload is one command. Today `apiome contract` only compiles a suite and `apiome schema test` only knows single schemas.
+- **Solution/Scope:** `apiome contract check [FILE…|-] --project P --version V` (or `--catalog`), with `--from json|har|http|curl` (detected by default), `--operation`, `--request-body` / `--response-body --status`, `--profile`, `--mode provider|consumer`, `--ignore CODE[:reason]`, `--base-path`, `--har-filter`. Output: a table per exchange with findings as *expected … but got … at …*, `--json` (stable), `--format junit|md|sarif --out FILE`. Exit codes: `0` passed, new `EXIT_CONTRACT_FAILED = 9` for a failed contract, `8` when something was `unchecked` and `--fail-on-unchecked` is set, `1` could not run, `2` usage / auth — added to `exit_codes.py` and the exit-code reference. The CLI implements no validation: it parses nothing beyond choosing the source and calls SCT-2.5. `apiome contract suite` is unchanged.
+- **Acceptance Criteria:** Command tests with recorded REST answers for each source and format; exit codes covered; `--json` shape pinned by a golden; credentials in a HAR are never printed.
+- **Parallelism/Dependencies:** After SCT-2.5.
+- **Technical Stack:** Typer, Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx` (new), `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § From the CLI. Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note + What's new line.
+
+**SCT-5.2 · #7397 `apiome contract test` for suites and saved contracts**
+- **Problem:** CI needs one command that runs everything the repository promises and fails the build with a report the pipeline can show.
+- **Solution/Scope:** `apiome contract test [PATH…]` discovers `apiome.contract/v1` files (SCT-3.5), resolves `$file` references locally and checks each contract through SCT-2.5 / 4.3 without saving anything; `--contract SLUG…` / `--all --project P` instead start a stored run (SCT-3.3) and wait for it. `--version` overrides the policy (for example the draft of the pull request's branch); `--tag`, `--case`; `--junit FILE`, `--json`, `--format md` (ready for a pull-request comment); `--record` stores the local run as a run of the matching saved contract (trigger `cli`, with commit and build URL). Exit codes as SCT-5.1. Progress on a TTY, quiet in CI.
+- **Acceptance Criteria:** A suite of 3 contracts × 20 cases runs with one summary and a JUnit file whose test names are stable across runs; a failing case names file, case and finding; `--record` creates a run visible in the API.
+- **Parallelism/Dependencies:** After 5.1, 3.5 and 3.3.
+- **Technical Stack:** Typer.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx`, `apiome-docs/docs/ship/contracts/contracts-ci.mdx` (new). Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note + What's new line.
+
+**SCT-5.3 · #7398 `apiome contract list | show | push | pull | runs | delete`**
+- **Problem:** Everything the Contracts area does must be scriptable, and contract files in a repository need a way to and from the workspace.
+- **Solution/Scope:** `list` (filters as the REST list), `show SLUG` (cases, policy, latest verdicts), `push PATH…` (create or update from files; `--message`, `--dry-run` shows the case diff), `pull SLUG… --out DIR` (files, bodies inline or as `$file`), `runs SLUG` / `runs show ID` (with `--format junit|md`), `delete` / `restore`. Every command is added to the UI ↔ CLI parity ledger (SCT-6.9).
+- **Acceptance Criteria:** Each command has tests with recorded answers; `pull` then `push --dry-run` reports no change; destructive commands ask unless `--yes`.
+- **Parallelism/Dependencies:** After 3.5 and 3.3.
+- **Technical Stack:** Typer.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx`. Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-5.4 · #7399 `apiome contract trace`**
+- **Problem:** The Arazzo half needs the same one-command path as the OpenAPI half.
+- **Solution/Scope:** `apiome contract trace FILE --project P --version V --workflow ID` (or `--catalog`), `--from trace|har`, the profile / mode / ignore / format options of SCT-5.1, and a step table: step, operation, criteria passed, data-flow verdict. Exit codes as SCT-5.1. Help text cross-links `apiome arazzo run` (which *executes* a workflow) so the two are not confused.
+- **Acceptance Criteria:** Command tests for a passing and a failing trace; JUnit has one test per step.
+- **Parallelism/Dependencies:** After SCT-4.3 and 5.1.
+- **Technical Stack:** Typer.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx`, `apiome-docs/docs/ship/contracts/workflow-traces.mdx` § From the CLI. Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-5.5 · #7400 GitHub Action and CI recipes**
+- **Problem:** A check only protects a team when it runs on every pull request.
+- **Solution/Scope:** A `contract-action/` directory built like `diff-action/` and `pact-action/`: inputs `path` or `contracts`, `project`, `version`, `profile`, `fail-on-unchecked`, `record`; installs the CLI, runs `apiome contract test`, uploads the JUnit file, writes a job summary and keeps one sticky pull-request comment (reusing `diff-action/sticky_comment.sh`). Recipes for GitLab CI, Bitbucket Pipelines, Jenkins and Azure Pipelines using the container image. The docs action page is generated from the README (`sync:action-pages`). Example repository layout: `contracts/*.contract.yaml` beside the consumer's code.
+- **Acceptance Criteria:** The action's own tests (as `pact-action/tests`) pass; a sample workflow in this repository runs it against a fixture stack in CI; a failing contract fails the job and the comment lists the failing cases.
+- **Parallelism/Dependencies:** After 5.2.
+- **Technical Stack:** Bash, GitHub Actions, Docker.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-ci.mdx`, `reference/ci/contract-action.md` (generated). Screenshots: n/a. Reference: Action page regenerated (`yarn workspace apiome-docs sync:action-pages`). Release notes: Release note + What's new line.
+
+**SCT-5.6 · #7401 MCP tools for contract checks**
+- **Problem:** Agents write client code against Apiome specs; they should be able to prove a request they built fits the operation before suggesting it.
+- **Solution/Scope:** Tools `contract_check` (exchange + spec reference → verdict and findings), `contract_trace_check`, `contract_list`, `contract_get`, `contract_run_get`; `contract_run_start` only when the workspace allows agents to start runs (a switch on Contracts ▸ Settings, off by default, modelled on the Pacts agent switches). Read tools need `contracts:read`, checks `contracts:check`. Tool descriptions never say *pact*.
+- **Acceptance Criteria:** Tool tests and regenerated MCP reference; governance matrix rows; the switch is honoured and audited.
+- **Parallelism/Dependencies:** After 2.5 and 3.3.
+- **Technical Stack:** Python (apiome-mcp).
+- **Documentation (Docusaurus):** Pages: `reference/mcp/tools.md` (generated); `bring-in/agent-access.mdx` mentions the switch. Screenshots: n/a. Reference: MCP reference regenerated. Release notes: Release note.
+
+**SCT-5.7 · #7402 Offline checks against a local spec file**
+- **Problem:** During development the spec that matters is the one in the working tree, not yet imported.
+- **Solution/Scope:** `--spec FILE` uploads the document with the request to a variant of SCT-2.5 that normalizes it in memory (the existing import normalizer, nothing persisted) and checks against it; the same for `contract test` and `contract trace` (with `--arazzo FILE`). Size and rate limits; multi-file specs through the archive-intake path.
+- **Acceptance Criteria:** A local file and the same file imported as a version give identical findings; nothing is written to the workspace.
+- **Parallelism/Dependencies:** After 5.1.
+- **Technical Stack:** FastAPI, Typer.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx` § Check against a local file. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+### SCT-EPIC-6 · [#7371](https://github.com/apiome/apiome/issues/7371) — Contracts workspace UI
+
+**Goal.** A Contracts area in the rail, beside Pacts, where a user checks a payload, keeps contracts, reads runs and checks workflow traces. Every screen shows its command.
+
+```
+ Ship ▸ Contracts                                   Ship ▸ Pacts  (unchanged)
+ ┌───────────────────────────────────────────────────────────────────────────┐
+ │ Contracts                                   [Check a payload] [New contract]│
+ │ Overview · Check · Contracts · Runs · Workflows · Settings                 │
+ ├───────────────────────────────────────────────────────────────────────────┤
+ │ NEEDS YOU  2 failing on 3.1.0-draft   1 never run                          │
+ │ Contract        Project      Policy            Last run     Verdict        │
+ │ Mobile checkout payments-api latest published  2 min ago    ● Failed 2/14  │
+ └───────────────────────────────────────────────────────────────────────────┘
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-6.1 · [#7403](https://github.com/apiome/apiome/issues/7403) | Rail item, landing page and tab row | **Contracts** in the Ship group, a landing with what needs attention, and the area's tabs. | contracts, ui, mvp | N | Y | M | apiome-ui (`lib/platform-nav.ts`, `/ade/dashboard/contracts`, `components/ade/contracts*`) |
+| SCT-6.2 · [#7404](https://github.com/apiome/apiome/issues/7404) | Check a payload page | Paste, upload or build an exchange, pick the operation, read the findings beside the spec. | contracts, ui, mvp | Y | Y | L | apiome-ui (`/ade/dashboard/contracts/check`) |
+| SCT-6.3 · [#7405](https://github.com/apiome/apiome/issues/7405) | Contracts list and new contract | List, search and create contracts; import contract files. | contracts, ui, mvp | Y | Y | M | apiome-ui (`/ade/dashboard/contracts/contracts`, `/new`) |
+| SCT-6.4 · [#7406](https://github.com/apiome/apiome/issues/7406) | Contract detail and case editor | One contract: its cases, their verdicts, the editor for a case, revisions and settings. | contracts, ui, mvp | Y | Y | L | apiome-ui (`/ade/dashboard/contracts/contracts/[slug]`) |
+| SCT-6.5 · [#7407](https://github.com/apiome/apiome/issues/7407) | Run result and run history | Read one run case by case, and every run of the workspace. | contracts, ui, mvp | Y | Y | M | apiome-ui (`/ade/dashboard/contracts/runs`, `/runs/[id]`) |
+| SCT-6.6 · [#7408](https://github.com/apiome/apiome/issues/7408) | Workflow trace check page | Upload a trace or HAR, pick a workflow, read the step-by-step verdict. | contracts, ui, arazzo, mvp | Y | Y | M | apiome-ui (`/ade/dashboard/contracts/workflows`) |
+| SCT-6.7 · [#7409](https://github.com/apiome/apiome/issues/7409) | Entry points from the rest of the app | Open a check from an operation, the Test bench, Try-it, the mock and a catalog item. | contracts, ui, v2 | Y | N | M | apiome-ui (versions spec viewer, Test bench, Try-it, mock try-out, catalog detail, project page) |
+| SCT-6.8 · [#7410](https://github.com/apiome/apiome/issues/7410) | Contracts settings | Workspace defaults: profile, reading mode, retention, ignore rules, agents. | contracts, ui, rest, v2 | Y | N | S | apiome-ui (`/ade/dashboard/contracts/settings`), apiome-rest |
+| SCT-6.9 · [#7411](https://github.com/apiome/apiome/issues/7411) | UI ↔ CLI parity ledger for Contracts | Every `apiome contract` command has a screen and every screen that writes has a command, enforced in CI. | contracts, ui, cli, testing, mvp | Y | Y | S | docs/contract-parity-ledger.json, apiome-ui/tests, apiome-cli |
+
+#### Detailed issue descriptions
+
+**SCT-6.1 · #7403 Rail item, landing page and tab row**
+- **Problem:** The feature needs a home that is visibly not Pacts.
+- **Solution/Scope:** Rail item **Contracts** (id `contracts`, route `/ade/dashboard/contracts`, its own icon — not the Pacts handshake) directly above **Pacts** in Ship. Landing per `docs/mockups/contract-testing/overview.html`: status strip (failing, never run, cases that resolve to no operation), facts line, table of contracts (project, policy, last run, verdict, owner) with search and filter chips kept in the address, **Start something** (check a payload, new contract, import contract files, the CLI command), first-run state that explains Contracts in two sentences and links **Contracts and Pacts: which one**. Tab row `ContractTestingTabs`: Overview · Check · Contracts · Runs · Workflows · Settings. BFF proxy routes validate parameters before REST, as the Pacts ones do. Not feature-flagged (see Open questions).
+- **Acceptance Criteria:** Unit and component tests; a11y fixture dump; the Pacts area is unchanged and both rail items highlight only on their own routes; the naming gate (SCT-1.1) passes; first-row and page-header gates pass.
+- **Parallelism/Dependencies:** After SCT-1.1, 1.2 and 3.2 (the table reads saved contracts; until 3.3 the verdict column is empty).
+- **Technical Stack:** Next.js, React, Tailwind, Jest.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-overview.mdx` (new, hub of the section) and a `_category_.json` for Ship ▸ Contracts. Screenshots: `contracts-overview`, `contracts-overview-empty`. Reference: n/a. Release notes: Release note + What's new line.
+
+**SCT-6.2 · #7404 Check a payload page**
+- **Problem:** This is the feature's headline: a user with a payload gets an answer in the browser in under a minute, without saving anything.
+- **Solution/Scope:** Per `check.html`: (1) **Against** — project, version (drafts included) and, optionally, the operation (searchable; *Detect from the request* is the default); (2) **Your payload** — tabs *Request and response* (structured form: method, URL, headers, body editors with JSON linting), *Paste* (raw HTTP, curl or JSON, detected), *Upload* (HAR or exchange files; a HAR lists its entries with filters and checks up to 5,000); (3) options — profile, provider / consumer reading; (4) **Result** — verdict, the resolved operation, findings grouped by part, each showing expected beside actual with the spec fragment and a link to the operation in the spec viewer; body findings are marked inline in the body editor. **Save as a contract case** opens the contract picker (SCT-6.3). The command block shows the same check as `apiome contract check`, a curl of the REST call and the GitHub Action step. State is kept in the address where it is not a payload; payloads never leave the page except to the check call.
+- **Acceptance Criteria:** Component tests for each source and for the passed / failed / unchecked / could-not-resolve states; a 5,000-entry HAR stays responsive (virtualised list); fixture dump and screenshots; disabled actions carry their reason.
+- **Parallelism/Dependencies:** After SCT-2.5 and 6.1.
+- **Technical Stack:** Next.js, React, the existing code editor component.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` (new). Screenshots: `contracts-check`, `contracts-check-result`, `contracts-check-har`. Reference: n/a. Release notes: Release note + What's new line.
+
+**SCT-6.3 · #7405 Contracts list and new contract**
+- **Problem:** Saved contracts need a place to be found and made.
+- **Solution/Scope:** List per `contracts.html` (the landing's table with every filter, bulk run, labels, deleted view with restore). **New contract**: name, project, version policy (as sentences: *the version I pick*, *the latest published version*, *every version, drafts included*), profile and reading mode, owner team, optional consumer; then the first cases — from the Check page, pasted, uploaded, or (after SCT-3.6) from examples, a HAR or the mock. **Import contract files** takes `.contract.yaml` files or a zip and shows what will be created or changed before saving. Command block: `apiome contract push`.
+- **Acceptance Criteria:** Component tests incl. read-only role; create and import flows covered against recorded BFF answers; fixture dumps and screenshots.
+- **Parallelism/Dependencies:** After SCT-3.2, 3.5 and 6.1.
+- **Technical Stack:** Next.js, React.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` (new). Screenshots: `contracts-list`, `contracts-new`. Reference: n/a. Release notes: Release note.
+
+**SCT-6.4 · #7406 Contract detail and case editor**
+- **Problem:** A contract is edited more often than it is created: a case is added, an expected status changes, a finding is ignored with a reason.
+- **Solution/Scope:** Per `contract.html`: header with the policy, the latest verdict per target version and **Run now**; tabs **Cases** (ordered list with operation, expectation, last verdict; add, duplicate, reorder, enable / disable, delete; the editor is the Check page's form with *expect valid / invalid*, tags and the redaction list), **Runs** (SCT-6.5), **Revisions** (who changed what, with a case diff), **Settings** (name, policy, profile, ignore rules with reason and expiry, owner, consumer, delete). A case that resolves to no operation in the bound version is flagged with the reason and a *Pick the operation* fix. Saving shows the conflict when someone else saved first (412). Command block: `apiome contract show | push | test --contract`.
+- **Acceptance Criteria:** Component tests for editing, reordering, conflict, ignore-rule expiry and read-only; fixture dumps and screenshots.
+- **Parallelism/Dependencies:** After SCT-6.3.
+- **Technical Stack:** Next.js, React.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx`. Screenshots: `contract-detail`, `contract-case-editor`, `contract-revisions`. Reference: n/a. Release notes: Release note.
+
+**SCT-6.5 · #7407 Run result and run history**
+- **Problem:** A failed run must explain itself to someone who did not write the contract.
+- **Solution/Scope:** Run page per `run.html`: verdict, version and spec stamp checked, contract revision, trigger, duration; cases worst first; a case opens the Check page's result view (expected beside actual, spec fragment); **Compare with the previous run** lists cases whose verdict changed; **Download** JUnit / JSON / Markdown; **Run again** against the same or another version. History per `runs.html`: every run with filters (contract, project, version, verdict, trigger, date), kept in the address. Live progress while a run is a job.
+- **Acceptance Criteria:** Component tests for passed, failed, partly unchecked and running states; compare view covered; fixture dumps and screenshots.
+- **Parallelism/Dependencies:** After SCT-3.3 and 6.4.
+- **Technical Stack:** Next.js, React.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-runs.mdx`. Screenshots: `contract-run`, `contract-runs`. Reference: n/a. Release notes: Release note.
+
+**SCT-6.6 · #7408 Workflow trace check page**
+- **Problem:** The Arazzo half needs its screen; a step table is a different shape from a single exchange.
+- **Solution/Scope:** Per `workflow-trace.html`: pick project, version and workflow (from the stored workflows, COA-1.5), upload or paste a trace or a HAR; the page shows the mapping (which call is which step; fix a mapping by hand) and then the result: a step rail with verdicts, and per step the operation findings, each success criterion with expected and actual, and the data-flow table (expression, value expected from earlier steps, value sent). **Save as a contract case**. Command block: `apiome contract trace`. A workflow with unsupported steps says which and why.
+- **Acceptance Criteria:** Component tests for mapped, unmapped, failed-criterion and data-flow-mismatch traces; fixture dump and screenshots.
+- **Parallelism/Dependencies:** After SCT-4.3 and 6.2.
+- **Technical Stack:** Next.js, React.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx`. Screenshots: `contracts-workflow-trace`, `contracts-workflow-trace-result`. Reference: n/a. Release notes: Release note + What's new line.
+
+**SCT-6.7 · #7409 Entry points from the rest of the app**
+- **Problem:** Users meet their payload problem while looking at an operation or a mock response, not while browsing the rail.
+- **Solution/Scope:** **Check a payload** on an operation in the Versions spec viewer (opens the Check page with project, version and operation set); **Check against the spec** on a Try-it and a mock try-out response (the exchange pre-filled); a link from the Test bench (*a whole request or response? Use Contracts*); **Contracts** count and latest verdict on a project's page and a version's row; the same on a catalog item's detail for catalog revisions. Each is a link with query parameters — no duplicated logic.
+- **Acceptance Criteria:** Each entry point has a test asserting the link and its parameters; the Check page reads them; help catalog entries updated.
+- **Parallelism/Dependencies:** After SCT-6.2.
+- **Technical Stack:** Next.js.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § Where to start from; `build/versions.mdx`, `ship/mock-try-out.mdx`. Screenshots: `versions-spec-viewer` refreshed if it changes. Reference: n/a. Release notes: Release note.
+
+**SCT-6.8 · #7410 Contracts settings**
+- **Problem:** Defaults repeated on every contract drift apart.
+- **Solution/Scope:** REST `GET|PUT /v1/tenants/{t}/contracts/settings` and the page per `settings.html`: default profile and reading mode for new contracts and for the Check page, run retention (count and days), workspace-wide ignore rules (reason and expiry required), the agents switch of SCT-5.6, and the publish-gate policy of SCT-7.1 (off / warn / block). Read-only without `contracts:delete` (the Contracts admin permission), with the reason shown.
+- **Acceptance Criteria:** Route and component tests; audit event on change; read-only state.
+- **Parallelism/Dependencies:** After SCT-6.1 and 3.3.
+- **Technical Stack:** FastAPI, Next.js.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-settings.mdx` (new). Screenshots: `contracts-settings`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-6.9 · #7411 UI ↔ CLI parity ledger for Contracts**
+- **Problem:** The rule PFX-8.2 introduced for Pacts stopped screens and commands drifting apart. Contracts starts with it instead of discovering the gap later.
+- **Solution/Scope:** `docs/contract-parity-ledger.json` listing each `apiome contract` command with its screen and each Contracts BFF write route with its command (or a written reason), read by a Jest test and by a CLI test that walks the command tree (the pattern of `tests/pact-parity-ledger.test.ts` and `apiome_cli/pact_command_list.py`, generalised rather than copied). `apiome contract suite` (ECA-1.1) is listed with its screen or its reason.
+- **Acceptance Criteria:** The test fails when a command is added without a ledger row or a write route without a command; passes on the tree.
+- **Parallelism/Dependencies:** After SCT-5.1 and 6.1; kept current by every later UI and CLI issue.
+- **Technical Stack:** Jest, pytest.
+- **Documentation (Docusaurus):** Pages: `admin/contribute-to-the-docs.mdx` § parity rules gains the Contracts ledger. Screenshots: n/a. Reference: n/a. Release notes: n/a.
+
+### SCT-EPIC-7 · [#7372](https://github.com/apiome/apiome/issues/7372) — Gates, notifications and the registry
+
+**Goal.** Make a saved contract count: it warns before a version that breaks it is published, it is a signal of the check suite and the deploy gate, and its owner hears when it fails.
+
+```mermaid
+flowchart LR
+  P[Draft or candidate version] --> R[Re-run bound contracts · SCT-3.4]
+  R --> G1[Publish dialog: Contracts card · SCT-7.1]
+  R --> G2[Check suite + deploy gate signal · SCT-7.2]
+  R --> N[Owner notifications + webhooks · SCT-7.3]
+  C[(Consumer registry CTG-4.1)] <--> K[Contract owner · SCT-7.4]
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-7.1 · [#7412](https://github.com/apiome/apiome/issues/7412) | Publish dialog: contracts this version would break | A **Contracts** card in Publish, with an off / warn / block policy. | contracts, ui, rest, governance, v2 | Y | N | M | apiome-rest (`app/version_publish_prechecks.py`), apiome-ui (PublishVersionDialog) |
+| SCT-7.2 · [#7413](https://github.com/apiome/apiome/issues/7413) | Check suite and deploy gate signal | A `contract-tests` signal in the API change check suite and the deploy gate. | contracts, rest, automation, governance, v2 | Y | N | M | apiome-rest (`app/deploy_gate*.py`, check suite GNC-3.1), apiome-cli (`checks`) |
+| SCT-7.3 · [#7414](https://github.com/apiome/apiome/issues/7414) | Notifications, owners and webhooks | Tell a contract's owner when its verdict changes, and fire a webhook. | contracts, rest, ui, webhook, collaboration, v2 | Y | N | M | apiome-rest (notifications, push webhooks CTG-3.3), apiome-ui |
+| SCT-7.4 · [#7415](https://github.com/apiome/apiome/issues/7415) | Contracts in the consumer registry | A contract owned by a consumer feeds consumer-aware breaking analysis. | contracts, rest, registry, v2 | Y | N | M | apiome-rest (`app/consumer_contract*.py`, `app/consumer_impact*.py`) |
+| SCT-7.5 · [#7416](https://github.com/apiome/apiome/issues/7416) | Check a payload on published API pages | A public, rate-limited check on Browse and the portal for published versions. | contracts, browser, portal, ui, rest, v2 | Y | N | M | apiome-browse, apiome-rest (public routes) |
+| SCT-7.6 · [#7417](https://github.com/apiome/apiome/issues/7417) | Demo data, section hub and release post | Seed script, the Contracts docs hub brought together, and the release-notes post. | contracts, documentation, devex, mvp | Y | Y | S | scripts/demo, apiome-docs |
+
+#### Detailed issue descriptions
+
+**SCT-7.1 · #7412 Publish dialog: contracts this version would break**
+- **Problem:** The best moment to learn that a version breaks a consumer's saved contract is before it is published.
+- **Solution/Scope:** A publish pre-check reading the latest run of every contract bound to the project with a policy that includes the candidate (SCT-3.4 keeps them fresh; a missing run is started and shown as *checking*). Policy off / warn (default) / block, per workspace (SCT-6.8); a blocked publish can be forced with a reason, which is audited — the same model as the Pacts card (PFX-7.3), sharing its component frame. The card lists failing contracts with their owner and the first finding, and links to the run. It sits beside the **Pacts** card and never merges with it.
+- **Acceptance Criteria:** Tests for each policy and for pending, failing and passing states; force-publish is audited with the reason; no contracts bound → no card.
+- **Parallelism/Dependencies:** After SCT-3.4 and 6.5.
+- **Technical Stack:** FastAPI, Next.js.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx` (new); `ship/publish-a-version.md`. Screenshots: `publish-contracts-card`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
+
+**SCT-7.2 · #7413 Check suite and deploy gate signal**
+- **Problem:** Pipelines already ask Apiome for one verdict (`apiome checks run`, `/gate`). Saved contracts must be part of it.
+- **Solution/Scope:** New signal `contract-tests` (distinct from `pacts`, renamed in SCT-1.1, and from the ECA `contract` runner signal — the three are documented side by side): pass when every bound contract's latest run for the version passed, fail on any failure, pending while runs are queued, skipped when none is bound. Reported on the pull request through the existing check-suite reporter. `apiome checks run` prints it; exit codes unchanged.
+- **Acceptance Criteria:** Signal tests for each state; the gate response lists the failing contracts; documented in the gate reference.
+- **Parallelism/Dependencies:** After SCT-3.4 and 1.1.
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx`; `ship/contract-testing-and-ci-gates.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-7.3 · #7414 Notifications, owners and webhooks**
+- **Problem:** A failed run nobody hears about protects nobody.
+- **Solution/Scope:** On `contract.verdict.changed` (SCT-3.4): an in-app notification and email to the owner team (falling back to the consumer's owner, then the project's, then **Unowned findings**, as pacticipant ownership does), with the version, the failing cases and the link. Push-webhook events `contract.run.completed` and `contract.verdict.changed` on the existing subscription system (signing, retries, dead-letter). A contract badge (SVG, like Pact badges) for READMEs: latest verdict against the latest published version.
+- **Acceptance Criteria:** Routing tests for each fallback; webhook payload goldens; no notification when the verdict did not change; badge cached and never leaking a private contract's name without a token.
+- **Parallelism/Dependencies:** After SCT-3.4.
+- **Technical Stack:** FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx` § Who is told; `reference/rest/webhooks.md` (generated). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-7.4 · #7415 Contracts in the consumer registry**
+- **Problem:** Apiome already knows consumers and what they use (CTG-4.1) and names them in `apiome diff --consumers` (CTG-4.2). A saved contract is precise evidence of what a consumer uses, and it should count.
+- **Solution/Scope:** When a contract names a `consumer_id`, each run's coverage (operations, parameters and — in consumer reading — response fields its cases touch) is declared as that consumer's surface, as a published pact is by PFX-7.1, with source `contract`. Consumer-aware diff and the breaking-publish guardrail then name the consumer and the contract for a change that touches what it uses. The consumer's page lists its contracts.
+- **Acceptance Criteria:** A breaking change to a field a contract's case reads names the consumer and the contract in `apiome diff --consumers`; removing the contract removes the declared surface; pact-sourced and contract-sourced surfaces coexist.
+- **Parallelism/Dependencies:** After SCT-3.3; reuses PFX-7.1's path.
+- **Technical Stack:** FastAPI, PostgreSQL.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx` § Consumers; `ship/contract-testing-and-ci-gates.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-7.5 · #7416 Check a payload on published API pages**
+- **Problem:** API consumers outside the workspace have the same question and no account.
+- **Solution/Scope:** On a published version's page in Browse and the portal: **Check a payload** on each operation, calling a public variant of SCT-2.5 restricted to published, publicly visible versions, with strict rate limits, smaller size limits, no batch and nothing stored. Disabled per project by its owner. Shows the same findings view.
+- **Acceptance Criteria:** Private or unpublished versions are never reachable; abuse limits tested; the switch is honoured.
+- **Parallelism/Dependencies:** After SCT-6.2.
+- **Technical Stack:** Next.js (apiome-browse), FastAPI.
+- **Documentation (Docusaurus):** Pages: `ship/browse-published-specs.md`, `ship/portal-readers.mdx`. Screenshots: `browse-check-a-payload`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-7.6 · #7417 Demo data, section hub and release post**
+- **Problem:** A feature this easy to confuse with its neighbour needs a clear front door and something to show.
+- **Solution/Scope:** `scripts/demo/contracts-payments/`: a seed that creates a project with two versions, three contracts (one passing, one failing on the newer version, one with a workflow trace) and their runs, so every Contracts screen has content; used for the docs screenshots' live path. Bring `contracts-overview.mdx` to its final shape: what Contracts is, when to use it and when to use Pacts (linking SCT-1.1's explainer), the three ways in (page, CLI, CI), a map of the section. A release-notes post for the MVP. The demo video script goes in a GitHub issue (label `documentation`), not a repository file.
+- **Acceptance Criteria:** The seed runs against a fresh stack and is idempotent; the hub links every page of the section (no orphans); `yarn docs:check` passes.
+- **Parallelism/Dependencies:** Last MVP issue; after epics 2–6 MVP.
+- **Technical Stack:** Python, Docusaurus.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-overview.mdx` (final), every page of the section reviewed. Screenshots: All `contracts-*` and `contract-*` ids recaptured from the seed. Reference: n/a. Release notes: Release-notes post **Contracts: check your payloads against your spec** + What's new line.
+
+### SCT-EPIC-8 · [#7373](https://github.com/apiome/apiome/issues/7373) — Beyond OpenAPI
+
+**Goal.** The same check for event messages, GraphQL and gRPC, and a live mode that sends the request for you.
+
+```
+ exchange.protocol   checked against                      reuses
+ http    (MVP)       OpenAPI operation                    SCT-EPIC-2
+ message             AsyncAPI channel + message payload   asyncapi_payload_compatibility, XPC
+ graphql             GraphQL schema: operation + data     contract_suite_graphql
+ grpc                protobuf method: request + reply     contract_suite_rpc
+```
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-8.1 · [#7418](https://github.com/apiome/apiome/issues/7418) | AsyncAPI message payloads | Check an event message against an AsyncAPI channel and message. | contracts, rest, cli, ui, asyncapi, multi-protocol, v2 | Y | N | L | apiome-rest, apiome-cli, apiome-ui |
+| SCT-8.2 · [#7419](https://github.com/apiome/apiome/issues/7419) | GraphQL operations and responses | Check a GraphQL request and its `data` against the schema. | contracts, rest, cli, multi-protocol, v2 | Y | N | M | apiome-rest (`contract_suite_graphql`), apiome-cli |
+| SCT-8.3 · [#7420](https://github.com/apiome/apiome/issues/7420) | gRPC and Protobuf messages | Check a gRPC request and reply against the service's descriptors. | contracts, rest, cli, multi-protocol, v2 | Y | N | M | apiome-rest (`contract_suite_rpc`), apiome-cli |
+| SCT-8.4 · [#7421](https://github.com/apiome/apiome/issues/7421) | Live mode: send the request and check the answer | Send a contract's requests to a verification target or the hosted mock and check what comes back. | contracts, rest, cli, ui, mock-server, v2 | Y | N | L | apiome-rest (`contract_runner*`, `verification_target*`), apiome-cli, apiome-ui |
+
+#### Detailed issue descriptions
+
+**SCT-8.1 · #7418 AsyncAPI message payloads**
+- **Problem:** Event consumers have the same question as HTTP consumers: does this message I rely on still fit the spec?
+- **Solution/Scope:** Exchange `protocol: message` (channel / topic, key, headers, payload, content type). Resolution to a channel and message (by channel address templates, `messageId`, correlation or `oneOf` discrimination); validation of headers and payload, including Avro and Protobuf payload schemas through the existing format validators and `app/asyncapi_payload_compatibility`. Check page, CLI (`--from message`) and contract cases accept it.
+- **Acceptance Criteria:** Fixtures for JSON-Schema, Avro and Protobuf payloads on Kafka, AMQP and WebSocket bindings; unresolved messages are `unchecked`.
+- **Parallelism/Dependencies:** After the MVP of epics 2, 3, 5 and 6.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx` (new). Screenshots: `contracts-check-message`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-8.2 · #7419 GraphQL operations and responses**
+- **Problem:** A GraphQL call is one HTTP operation in OpenAPI terms and says nothing useful there; its contract is the schema.
+- **Solution/Scope:** Exchange `protocol: graphql`: the document, variables and operation name are validated against the stored GraphQL schema (unknown fields, argument and variable types, deprecated fields as warnings), and the response `data` against the selection set's types (`errors` shape included). Reuses the GraphQL adapter of the contract suite.
+- **Acceptance Criteria:** Fixtures for queries, mutations, fragments, variables and partial `data` with `errors`.
+- **Parallelism/Dependencies:** After the MVP.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-8.3 · #7420 gRPC and Protobuf messages**
+- **Problem:** Protobuf is forgiving on the wire; a consumer relying on a field that was renumbered or retyped finds out in production.
+- **Solution/Scope:** Exchange `protocol: grpc`: service / method, request and reply as JSON (proto3 JSON mapping) or base64 binary, status and metadata; validated against the version's descriptors (unknown fields, wrong types, reserved numbers, required-by-convention fields under a profile). Streaming methods are `unsupported` with the reason.
+- **Acceptance Criteria:** Fixtures for unary methods in both encodings; descriptors that cannot be built give `unchecked`.
+- **Parallelism/Dependencies:** After the MVP.
+- **Technical Stack:** Python, protobuf.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-8.4 · #7421 Live mode: send the request and check the answer**
+- **Problem:** A stored response shows what the consumer expected yesterday. Sending the stored request shows what the provider answers today — against the same spec, in the same report.
+- **Solution/Scope:** A run option `live: <target>`: each case's request is sent through the ECA-1.2 target's guarded client (SSRF guard, auth by reference, the CTG-4.3 rule that mutating requests need an opt-in and are never sent to production) or to the hosted mock; the live response is checked against the spec *and* compared with the stored response in consumer reading (fields the case relies on must still be there). `apiome contract test --live TARGET`; **Run live** on the contract page. This is where Contracts meets `apiome verify contract`: the suite is the user's cases instead of one generated from the spec, and the runner is shared.
+- **Acceptance Criteria:** Mutating cases are refused without the opt-in; a target that never answers ends the run *could not connect*, not failed; evidence records carry both responses.
+- **Parallelism/Dependencies:** After the MVP; reuses ECA-2.1.
+- **Technical Stack:** FastAPI, Typer, Next.js.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-runs.mdx` § Run live. Screenshots: `contract-run-live`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note + What's new line.
+
+---
+
+## 5. Work to be done, in order
+
+1. **Foundations:** SCT-1.1 ∥ SCT-1.2 ∥ SCT-1.3 ∥ SCT-1.4.
+2. **The engine:** SCT-2.1 → (SCT-2.2 ∥ SCT-2.3 ∥ SCT-2.4 ∥ SCT-2.7) → SCT-2.5.
+3. **First way in (CLI):** SCT-5.1 — the feature is usable from a terminal here.
+4. **Saved contracts:** SCT-3.1 (with SCT-3.7) → SCT-3.2 → SCT-3.3 ∥ SCT-3.5.
+5. **Workflows:** SCT-4.1 → SCT-4.2 → SCT-4.3 → SCT-5.4 (parallel with step 4).
+6. **The area:** SCT-6.1 → SCT-6.2 ∥ SCT-6.3 → SCT-6.4 → SCT-6.5; SCT-6.6 after SCT-4.3; SCT-6.9 as soon as SCT-5.1 and SCT-6.1 exist.
+7. **CI:** SCT-5.2 → SCT-5.5.
+8. **MVP close:** SCT-7.6 (demo data, hub, release post).
+9. **Depth (V2):** SCT-3.4 → SCT-7.1 ∥ SCT-7.2 ∥ SCT-7.3; SCT-3.6, SCT-4.4, SCT-5.3, SCT-5.6, SCT-5.7, SCT-6.7, SCT-6.8, SCT-7.4, SCT-7.5, SCT-2.6.
+10. **Beyond OpenAPI (V2):** SCT-8.1 ∥ SCT-8.2 ∥ SCT-8.3; SCT-8.4.
+
+Each issue follows the AGENTS.md contract: OpenAPI version bump in `apiome-rest` when REST changes, package version bumps, roadmap tick, docs in the same PR with regenerated screenshots / reference and a release-note entry, `yarn docs:check` green.
+
+## 6. Open questions for validation
+
+1. **The word "Contracts" and contract agreements.** `ROADMAP_CONTRACT_AGREEMENTS.md` (`CAG`: SLAs, data sharing) also says *contract*. Recommended: the rail item is **Contracts** for this feature, and CAG screens are called **Agreements**. Confirm before CAG UI work starts.
+2. **Feature flag.** PFX ships unflagged by decision. Recommended: the same here, so the area can be watched on the beta build as it lands (SCT-6.1 assumes it).
+3. **Default reading of a response** — *provider* (the response must satisfy the schema) or *consumer* (the response lists what the consumer relies on). Recommended: provider on the Check page, consumer for saved contracts created from recordings.
+4. **Exit code for a failed contract.** Proposed `9` (`EXIT_CONTRACT_FAILED`), a new code rather than a reuse of `6` or `7`, which already carry several meanings.
+5. **Signal rename (`contracts` → `pacts`) in the deploy gate and check suite** (SCT-1.1): keep the alias for one release (recommended) or longer?
+6. **Stored payloads.** Saved cases are redacted (SCT-3.7) and kept until deleted. Is a retention limit for case bodies wanted as well as for runs?
+7. **`apiome verify contract` and `apiome contract suite`** keep their names (they are spec-derived contract tests, on the Contracts side of the line). Should they get a screen in the Contracts area in MVP (SCT-6.9 lists them with a reason until then)?

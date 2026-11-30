@@ -420,7 +420,7 @@ def _write_values(
             CODE_WEBHOOK_INVALID,
             f"/enabled: the secret{'s' if len(waiting) > 1 else ''} {', '.join(waiting)} "
             f"{'have' if len(waiting) > 1 else 'has'} no value yet; set "
-            f"{'them' if len(waiting) > 1 else 'it'} under Contracts → Settings → Secrets, or save the webhook "
+            f"{'them' if len(waiting) > 1 else 'it'} under Pacts → Settings → Secrets, or save the webhook "
             "turned off",
             pointer="/enabled",
         )

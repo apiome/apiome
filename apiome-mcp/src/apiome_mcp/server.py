@@ -485,7 +485,7 @@ _PACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHi
         "provider / consumer filters (handle, id or name). limit 1-100 (default 50); pass nextCursor as cursor for "
         "the next page. Requires an MCP API key without a project limit, whose owner has pacts:view."
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
-        "(Contracts → Settings → Agents)."
+        "(Pacts → Settings → Agents)."
     ),
     annotations=_PACT_READ,
 )
@@ -513,7 +513,7 @@ async def pact_list(
         "rows with rowsTotal / rowsTruncated; the verdict always reads every row. Unknown selector keys are "
         "refused. Requires pacts:view."
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
-        "(Contracts → Settings → Agents)."
+        "(Pacts → Settings → Agents)."
     ),
     annotations=_PACT_READ,
 )
@@ -553,7 +553,7 @@ async def pact_matrix(
         "while a result is missing - retry after retryAfterSeconds), summary.reason and notices; at most max_rows "
         "rows. Requires pacts:view."
         " Refused (mcp-pact-agent-action-off) when the workspace has switched agent reads off "
-        "(Contracts → Settings → Agents)."
+        "(Pacts → Settings → Agents)."
     ),
     annotations=_PACT_READ,
 )
@@ -585,7 +585,7 @@ async def pact_can_i_deploy(
         "(region, customer) when the environment has several. The pacticipant's previous deployment there is "
         "marked undeployed. Answers {created, deployment}; created=false when it already was the current "
         "deployment. The version must already be recorded (published a pact or verified one). Requires an MCP API "
-        "key whose owner has pacts:create. The workspace must allow agents to record deployments (Contracts → "
+        "key whose owner has pacts:create. The workspace must allow agents to record deployments (Pacts → "
         "Settings → Agents; off by default), and an agent never records to an environment marked production "
         "(mcp-pact-agent-production); every refusal is audited."
     ),

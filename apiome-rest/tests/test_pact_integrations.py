@@ -1,4 +1,4 @@
-"""The pure half of the Contracts landing's integrations list — PFX-8.1 (#7298).
+"""The pure half of the Pacts landing's integrations list — PFX-8.1 (#7298).
 
 :mod:`app.pact_integrations` with no database: the query checks (every refusal carries its code),
 the kind / verdict / pending rules, the environments both sides share, the counts and the

@@ -587,7 +587,7 @@ def scaffold_provider_test(
                 ScaffoldNotice(
                     NOTICE_STATE_UNREGISTERED,
                     "not registered in Apiome: hosted verification cannot set this state up until it is "
-                    "(Contracts → a provider's Provider states)",
+                    "(Pacts → a provider's Provider states)",
                     state.name,
                 )
             )

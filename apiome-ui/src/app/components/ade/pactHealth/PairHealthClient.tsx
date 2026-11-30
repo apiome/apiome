@@ -15,8 +15,8 @@ import { useRouter } from 'next/navigation';
 import { RefreshCw } from 'lucide-react';
 import { Button, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { pactRoute } from '@lib/pact-detail';
 import { verificationRoute } from '@lib/pact-verification';
@@ -95,12 +95,12 @@ export default function PairHealthClient({
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="health" />}
+        tabs={<PactsTabs active="health" />}
         title={title}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
-          { label: 'Contract health', href: healthRoute({ window }) },
+          { label: 'Pacts', href: PACTS_ROUTE },
+          { label: 'Pact health', href: healthRoute({ window }) },
           { label: title },
         ]}
         description="This pair's contract health: each signal fused into it, and how its verification has trended."

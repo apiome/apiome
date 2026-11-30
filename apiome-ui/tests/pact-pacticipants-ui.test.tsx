@@ -115,9 +115,9 @@ describe('PacticipantsListClient', () => {
     expect(screen.getByTestId('ppx-row-mobile-app')).toHaveTextContent('develop');
     expect(screen.getByTestId('ppx-count')).toHaveTextContent('3 pacticipants');
     expect(await screen.findByTestId('ppx-new-open')).toHaveTextContent('New pacticipant');
-    // PFX-8.1 (#7298): the Contracts tab row opens the area's other pages (it replaced the header's
+    // PFX-8.1 (#7298): the Pacts tab row opens the area's other pages (it replaced the header's
     // Matrix, Can I deploy?, Webhooks and Environments buttons).
-    const tabs = within(screen.getByTestId('contracts-tabs'));
+    const tabs = within(screen.getByTestId('pacts-tabs'));
     expect(tabs.getByRole('link', { name: /Pacticipants/ })).toHaveAttribute('aria-current', 'page');
     expect(tabs.getByRole('link', { name: /Matrix/ })).toHaveAttribute('href', '/ade/dashboard/pacts/matrix');
     expect(tabs.getByRole('link', { name: /Can I deploy/ })).toHaveAttribute('href', '/ade/dashboard/pacts/can-i-deploy');

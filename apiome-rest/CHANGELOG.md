@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.896.0] - 2026-11-30
+
+### Changed
+- **The Contracts area is now called Pacts.** OpenAPI 1.720.0; no migration, and no route, field, scope or code
+  changes. Summaries, descriptions and messages that named the app's **Contracts** area now say **Pacts** (for
+  example `Pacts → Settings → Secrets`, "a Pacts admin", "Pacts need attention before publishing"). The area holds
+  Pact Broker work only; **Contracts** is kept for checking payloads against a project's spec.
+
 ## [1.895.0] - 2026-11-30
 
 ### Added
