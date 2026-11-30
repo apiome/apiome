@@ -1,5 +1,5 @@
 /**
- * The Contracts guided set-up — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`.
+ * The Pacts guided set-up — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`.
  *
  * - `GET` forwards `GET /v1/tenants/{slug}/pact-setup`: the six sections with their state, the proposed
  *   pacticipants and the GitHub repositories (no parameters: any is a 400 naming it).

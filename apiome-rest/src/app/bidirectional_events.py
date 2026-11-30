@@ -3,7 +3,7 @@
 Until PFX-8.15 a bi-directional comparison (:mod:`app.bidirectional_store`) stored its
 ``verification_result`` row and nothing else: no ``provider_verification_*`` webhook fired and no
 commit status was written (#6941 deferred it). The workspace's **For bi-directional verdicts too**
-switch (``pact_contract_settings.status_bidirectional``, Contracts → Settings → CI and commit
+switch (``pact_contract_settings.status_bidirectional``, Pacts → Settings → CI and commit
 statuses) now decides:
 
 * **On** — each stored verdict runs the same two hooks a published verification runs:

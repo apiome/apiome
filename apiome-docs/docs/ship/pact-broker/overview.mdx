@@ -17,7 +17,7 @@ Consumers publish their pacts, providers verify them and report back, deploy job
 where, and `can-i-deploy` stops a release that would break something.
 
 All of it is served through the API and the Pact tools, and all of it can be done in the
-[**Contracts** workspace](#the-contracts-workspace) of the app: every `apiome pact` command has a
+[**Pacts** workspace](#the-pacts-workspace) of the app: every `apiome pact` command has a
 screen there, and every screen that changes something shows the command that does the same
 ([one model, every surface](#one-model-every-surface)).
 
@@ -40,7 +40,7 @@ screen there, and every screen that changes something shows the command that doe
 ## Set up in ten minutes
 
 **Set up contracts** takes a workspace from nothing to a yes or no before every deploy, on one page
-you can leave and come back to. **Click Contracts** in the rail, then **click “⋯”** → **“Set up
+you can leave and come back to. **Click Pacts** in the rail, then **click “⋯”** → **“Set up
 contracts”** — or **“Open the guided set-up”** on the landing's first-run checklist, or on
 **Settings** → **CI and commit statuses**. The page is `/ade/dashboard/pacts/setup`.
 
@@ -88,8 +88,8 @@ nothing is set up twice when you come back.
    the workflow”** to read the file first. Commit statuses are on by default and notifications are
    [webhooks](./webhooks-console.mdx); the section links to both. **Click “Finish set-up”**.
 
-**“Finish later”** returns to Contracts; everything done so far is kept, and anyone with the
-Contracts admin permission can pick the page up. **“I already have a broker”** opens the
+**“Finish later”** returns to Pacts; everything done so far is kept, and anyone with the
+Pacts admin permission can pick the page up. **“I already have a broker”** opens the
 [Migration wizard](./migration.mdx) instead.
 
 ### What the page shows in special cases
@@ -101,7 +101,7 @@ Contracts admin permission can pick the page up. **“I already have a broker”
 | A repository cannot be written to (no admin access, a branch rule, an archived repository) | That repository is listed as not written, or **No pull request**, with GitHub's reason and the workflow to add by hand; the others still go through |
 | A pull request from the set-up is already open | It is listed as **Pull request already open** with its link; its branch is brought up to date |
 | The workspace was [migrated from a broker](./migration.mdx) | Sections 1 and 2 arrive **Done**, and the side panel says the workspace was copied |
-| You are not a Contracts admin | The page is readable; each section reads **Ask a Contracts admin to do this step** in place of its buttons |
+| You are not a Pacts admin | The page is readable; each section reads **Ask a Pacts admin to do this step** in place of its buttons |
 | Projects and repositories number more than 200 | The first 200 are proposed and the page says how many are not listed |
 
 ### The same, from a script
@@ -139,7 +139,7 @@ The page reads `GET /v1/tenants/{t}/pact-setup` and saves its own marks with `PU
 secrets and pull requests are `POST …/pact-setup/github/secrets` and
 `POST …/pact-setup/github/pull-requests`
 ([REST reference](../../reference/rest/pacticipants.md)). Reading needs **Pacts: view**; every action
-on the page needs the Contracts admin permission (**Pacts: delete** — Admin and Owner). Saving,
+on the page needs the Pacts admin permission (**Pacts: delete** — Admin and Owner). Saving,
 writing secrets and opening pull requests are recorded in the [access audit](../../govern/access-audit.mdx)
 as `pacts.setup.update`, `pacts.setup.github.secrets` and `pacts.setup.github.pull_requests`; the
 key's value is never stored or recorded.
@@ -148,7 +148,7 @@ key's value is never stored or recorded.
 
 | Where | Best for | Details |
 | --- | --- | --- |
-| The **Contracts** workspace in the app | Everything a command does — publishing pacts and provider contracts, running verifications, managing pacticipants, versions and environments, settings, migrating and exporting — plus reading verdicts and history | [The Contracts workspace](#the-contracts-workspace) |
+| The **Pacts** workspace in the app | Everything a command does — publishing pacts and provider contracts, running verifications, managing pacticipants, versions and environments, settings, migrating and exporting — plus reading verdicts and history | [The Pacts workspace](#the-pacts-workspace) |
 | The **Pact CLI** (`pact-broker`, `pact broker`) | Publishing, recording deployments and can-i-deploy from CI | [Publish and fetch pacts](./publish-pacts.mdx) |
 | The **Apiome CLI** (`apiome pact …`) | The same commands with the same flags and exit codes, plus provider contracts and hosted verification | [The apiome pact commands](./cli.mdx), [Run Pact in CI](./ci-pact.mdx) |
 | A **CI pipeline** (GitHub Actions, GitLab CI, Bitbucket, Jenkins, Azure Pipelines) | Publish, can-i-deploy and record-deployment as ready-made steps, with the verdict on the pull request | [Run Pact in CI](./ci-pact.mdx), [Commit statuses](./commit-statuses.mdx) |
@@ -157,16 +157,16 @@ key's value is never stored or recorded.
 | The **Pact Broker API** (`…/pact-broker/…`) | Anything a Pact tool does, from a script | [Pact Broker API](../../reference/rest/pact-broker.md) |
 | The **Pacticipants API** (`…/pacticipants/…`) | Registering applications, labels, deletes and retention | [Pacticipants API](../../reference/rest/pacticipants.md) |
 
-## The Contracts workspace
+## The Pacts workspace
 
-**Click Contracts** in the rail (under **Ship**). It opens on the **Contracts** landing: what needs
+**Click Pacts** in the rail (under **Ship**). It opens on the **Pacts** landing: what needs
 your attention, every integration, and where to start. A row of tabs under the title —
 **Overview**, **Pacticipants**, **Matrix**, **Can I deploy**, **Verification**, **Environments**,
-**Webhooks**, **Health** and **Settings** — is on every Contracts page, with the page you are on highlighted.
+**Webhooks**, **Health** and **Settings** — is on every Pacts page, with the page you are on highlighted.
 Every screen is open to anyone who can view pacts, and each empty screen shows the CLI command that
 fills it.
 
-<Screenshot id="pact-overview" alt="The Contracts landing: the tab row with Overview selected, a status strip reading 1 failing, 1 stale, 1 without a provider contract and 1 pending with the failing detail open, a facts line (6 integrations, 3 verified, 9 pacticipants, 3 environments), the integrations table worst first, and Start something grouped by consumer, provider and pipeline."/>
+<Screenshot id="pact-overview" alt="The Pacts landing: the tab row with Overview selected, a status strip reading 1 failing, 1 stale, 1 without a provider contract and 1 pending with the failing detail open, a facts line (6 integrations, 3 verified, 9 pacticipants, 3 environments), the integrations table worst first, and Start something grouped by consumer, provider and pipeline."/>
 
 ### What the landing shows
 
@@ -215,7 +215,7 @@ checklist open. If the integrations cannot be read, one banner says why, with **
 
 | Screen | Tab | What it shows |
 | --- | --- | --- |
-| **Contracts** (this landing) | **Overview** | What needs attention, every integration, and where to start |
+| **Pacts** (this landing) | **Overview** | What needs attention, every integration, and where to start |
 | [**Pacticipants**](./pacticipants.mdx) | **Pacticipants** | Every application in your pacts; create one with **New pacticipant**. Each one's page has **Overview** (branches, environments and pacts), [**Versions**](./pacticipants.mdx#manage-versions) (tag, delete and restore versions) and [**Settings**](./pacticipants.mdx#manage-a-pacticipant) (name, main branch, labels, badges, delete) |
 | [**Pact detail**](./pact-detail.mdx) | **Pacticipants** | One pact's interactions, its verification status and what changed since the previous pact |
 | [**Network**](./network.mdx) | **Pacticipants** | The pacticipants connected through pacts, each integration coloured by its verdict |
@@ -224,8 +224,8 @@ checklist open. If the integrations cannot be read, one banner says why, with **
 | [**Can I deploy?**](./can-i-deploy.mdx#check-in-the-console) | **Can I deploy** | Whether one version is safe to deploy to an environment, and the CLI command that asks the same |
 | [**Run a verification**](./hosted-verification.mdx#run-a-verification-from-the-app) | **Verification** (`/ade/dashboard/pacts/verification/new`) | Choose a provider version and its pacts, preview the run, watch it live, or upload a verifier's results |
 | [**Environments**](./environments-dashboard.mdx) | **Environments** | Which version runs where and its history; **New environment**, [**Record a deployment**](./environments-dashboard.mdx#record-a-deployment), **Record a release**, undeployments and end of support; the deploy simulator |
-| [**Webhooks**](./webhooks-console.mdx) | **Webhooks** | Contract webhooks and every delivery; create, test and redeliver |
-| [**Contract health**](./contract-health.mdx) | **Health** | Each pair rolled up into one state, with pass-rate and flakiness trends; re-publish requests |
+| [**Webhooks**](./webhooks-console.mdx) | **Webhooks** | Pact webhooks and every delivery; create, test and redeliver |
+| [**Pact health**](./contract-health.mdx) | **Health** | Each pair rolled up into one state, with pass-rate and flakiness trends; re-publish requests |
 | [**Clean-up**](./retention.mdx#set-the-clean-up-rules) | **Settings** → **Clean-up** | What is kept, what the nightly clean-up would remove now, and Recently deleted with Restore |
 | [**Secrets**](./secrets.mdx#manage-secrets-in-the-console) | **Settings** → **Secrets** | The workspace secrets, where each is used, and those waiting for a value |
 | [**CI and commit statuses**](./commit-statuses.mdx#choose-which-statuses-are-written) | **Settings** → **CI and commit statuses** | Which commit statuses are written, and a pipeline recipe for each CI system |
@@ -245,13 +245,13 @@ checklist open. If the integrations cannot be read, one banner says why, with **
 The app, `apiome pact`, the Pact CLI and libraries, the GitHub Action and the `pact` MCP tools all
 read and write the same Pact Broker API, so whatever one of them records the others see at once.
 
-- **Every command has a screen.** Each of the 28 `apiome pact` commands is done from a Contracts
+- **Every command has a screen.** Each of the 28 `apiome pact` commands is done from a Pacts
   screen; [The same command, in the app](./cli.mdx#the-same-command-in-the-app) lists where.
 - **Every screen shows its command.** A screen that changes something has a **The same, from
   anywhere** block: what you filled in as an `apiome pact` command, a Pact CLI command, a GitHub
   Action step and a REST request, with secrets written as variables. An action no command does yet
   (editing a webhook, a workspace secret, stopping a live run) says why and shows the REST request.
-- **CI keeps it that way.** A new command without a screen, or a new Contracts write without a
+- **CI keeps it that way.** A new command without a screen, or a new Pacts write without a
   command or a written reason, fails the build
   ([The CLI ↔ UI parity ledger](../../admin/contribute-to-the-docs.mdx#the-cli--ui-parity-ledger)).
 
@@ -282,7 +282,7 @@ Publish page** link carries the pact over to the full page.
 | Report whether a provider version honours each pact | [Publish verification results](./verification-results.mdx) |
 | Read a result's expected and actual values, re-run a pact, verify stale pacts | [Verification results and re-runs](./verification-console.mdx) |
 | Verify pacts on a cadence; ask consumers to re-publish stale pacts | [Stale pacts and verification scheduling](./stale-pacts.mdx) |
-| See each pair's health in one state; follow pass-rate, flakiness and duration trends | [Contract health and verification analytics](./contract-health.mdx) |
+| See each pair's health in one state; follow pass-rate, flakiness and duration trends | [Pact health and verification analytics](./contract-health.mdx) |
 | Turn a pact into replayable cases with a fixed digest | [Compile a pact into a contract suite](./verification.mdx) |
 | Verify a provider without a Pact library, from Apiome | [Verify a provider from Apiome](./hosted-verification.mdx) |
 | Tell Apiome how to set up the provider states pacts name | [Provider states](./provider-states.mdx) |
@@ -293,7 +293,7 @@ Publish page** link carries the pact over to the full page.
 | Register a provider's OpenAPI document for bi-directional contract testing | [Publish a provider contract](./bi-directional.mdx) |
 | See how a pact is compared with a provider's OpenAPI document | [Comparison rules](./comparison-rules.mdx) |
 | Check message pacts against a provider's AsyncAPI document | [Message pacts](./message-pacts.mdx) |
-| Start CI when a pact needs verifying or a verification finishes | [Contract webhooks](./webhooks.mdx) |
+| Start CI when a pact needs verifying or a verification finishes | [Pact webhooks](./webhooks.mdx) |
 | Run the consumer, provider and deploy steps in your CI | [Run Pact in CI](./ci-pact.mdx) |
 | Create, test and manage webhooks in the app; read and redeliver deliveries | [Webhooks and delivery log](./webhooks-console.mdx) |
 | Keep a CI token once and use it from webhooks and verification targets | [Secrets for webhooks and targets](./secrets.mdx) |

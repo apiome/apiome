@@ -91,8 +91,8 @@ export async function fetchContractsPublishGate(
   if (!response.ok || !data || data.success === false) {
     const message =
       (data && (data.error || data.detail)) ||
-      `Failed to load the contracts gate (HTTP ${response.status})`;
-    throw new Error(typeof message === 'string' ? message : 'Failed to load the contracts gate');
+      `Failed to load the pacts gate (HTTP ${response.status})`;
+    throw new Error(typeof message === 'string' ? message : 'Failed to load the pacts gate');
   }
   return data as ContractsPublishGate;
 }

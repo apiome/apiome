@@ -502,7 +502,7 @@ def test_a_read_switched_off_is_refused_with_the_reason_and_audited(
     detail = response.json()["detail"]
     assert detail["code"] == "mcp-pact-agent-action-off"
     assert "reading pacts, verdicts and can-i-deploy is switched off" in detail["message"]
-    assert "Contracts → Settings → Agents" in detail["message"]
+    assert "Pacts → Settings → Agents" in detail["message"]
     audit = mocks["audit"].call_args
     assert audit.args[2] == "pacts.agent.refused"
     assert audit.args[4]["action"] == "read" and audit.args[4]["code"] == "mcp-pact-agent-action-off"

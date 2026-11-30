@@ -1,6 +1,6 @@
 {
   "$comment": [
-    "The CLI <-> UI parity ledger for Pact (PFX-8.2, #7299). Every `apiome pact` command has a screen, and every Contracts write route has a command.",
+    "The CLI <-> UI parity ledger for Pact (PFX-8.2, #7299). Every `apiome pact` command has a screen, and every Pacts write route has a command.",
     "commands: one row per command in apiome-cli/pact-commands.json (regenerate it with `cd apiome-cli && uv run python scripts/export_pact_commands.py`). `ui` is the page (an App Router route under apiome-ui/src/app) where the same action is done; when there is none yet, `ui` is null and `reason` says why and which ticket adds it.",
     "writeRoutes: one row per POST / PUT / PATCH / DELETE handler under apiome-ui/src/app/api/pact. `ui` is the page that sends it; `cli` is the `apiome pact` command that does the same, or null with a `reason`.",
     "apiome-ui/tests/pact-parity-ledger.test.ts enforces both directions. See apiome-docs/docs/admin/contribute-to-the-docs.mdx (The CLI <-> UI parity ledger).",
@@ -32,7 +32,7 @@
         "--name": "New environment → Name",
         "--display-name": "New environment → Display name",
         "--production": "New environment → Production",
-        "--contract-required": "New environment → Contracts required",
+        "--contract-required": "New environment → Pacts required",
         "--contact-name": "New environment → Contact",
         "--contact-email-address": "New environment → Contact email",
         "--output": "The status line on the page after it (the CLI’s text or JSON output)",

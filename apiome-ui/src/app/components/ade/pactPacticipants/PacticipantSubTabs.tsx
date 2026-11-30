@@ -6,7 +6,7 @@
  *
  * Authority: `docs/mockups/contracts/pacticipant.html` (the tab row under the header). Each tab is
  * a route, so the strip is `<nav>` + `<Link>` wearing the shared tab classes with
- * `aria-current="page"` on the page's own tab, like `ContractsTabs`. **Overview** keeps its
+ * `aria-current="page"` on the page's own tab, like `PactsTabs`. **Overview** keeps its
  * read-only versions panel; **Versions** manages them (tag, delete, restore).
  */
 

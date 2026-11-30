@@ -2,7 +2,7 @@
  * **Export a contract** — the Export page, PFX-8.18 (#7315).
  *
  * The page: three option cards, one kind visible at a time; no primary in the header, Export studio
- * beside it; the Contracts tabs; a prefill problem on the one status line.
+ * beside it; the Pacts tabs; a prefill problem on the one status line.
  *
  * A pact from a project: the checklist says where each example came from or why an operation was
  * left out; unticking an operation leaves it out of the preview and the download and the command

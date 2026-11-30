@@ -104,7 +104,7 @@ export function EnvironmentBoard({ board, actions = {} }: { board: Board; action
                       {environment.displayName}
                     </Link>
                     {environment.production ? <Badge variant="danger">Production</Badge> : null}
-                    {environment.contractRequired ? <Badge variant="accent">Contracts required</Badge> : null}
+                    {environment.contractRequired ? <Badge variant="accent">Pacts required</Badge> : null}
                     {actions.menu ? actions.menu(environment) : null}
                   </span>
                 </th>

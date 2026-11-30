@@ -15,7 +15,7 @@
  *   **Restore** until it is purged.
  * * **The same, from anywhere** — the form as `apiome pact retention set` and the REST `PUT`.
  *
- * Without the Contracts admin permission (`pacts:delete`, REST's `can_edit`) every control is
+ * Without the Pacts admin permission (`pacts:delete`, REST's `can_edit`) every control is
  * read-only and the tab says so once, in a callout.
  */
 
@@ -744,7 +744,7 @@ export default function CleanupTab() {
     <div className="pcx" data-testid="pact-settings-cleanup">
       {saved && !saved.can_edit ? (
         <div className="pcx-callout" role="note" data-testid="pcx-read-only">
-          You can read these rules. Changing them and restoring deleted items needs the Contracts admin permission
+          You can read these rules. Changing them and restoring deleted items needs the Pacts admin permission
           (pacts:delete).
         </div>
       ) : null}

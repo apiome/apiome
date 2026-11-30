@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /**
- * The shared model of the **Contracts** landing and tab row — PFX-8.1 (#7298).
+ * The shared model of the **Pacts** landing and tab row — PFX-8.1 (#7298).
  *
  * * the tab row: shipped destinations only, one per id;
  * * the landing's address: defaults left out; anything unusable falls back **and is reported**;
@@ -37,8 +37,8 @@ jest.mock('@lib/rest-auth', () => ({
 
 import { GET as integrationsGet } from '../src/app/api/pact/integrations/route';
 import {
-  CONTRACTS_ROUTE,
-  CONTRACTS_TABS,
+  PACTS_ROUTE,
+  PACTS_TABS,
   INTEGRATIONS_PAGE_SIZE,
   MAX_PAGE,
   WAYS_IN,
@@ -60,8 +60,8 @@ import fixture from './fixtures/pact-overview.json';
 const page = fixture.page as unknown as PactIntegrationsPage;
 
 describe('the tab row', () => {
-  it('lists the shipped Contracts pages, Overview first, each id once', () => {
-    expect(CONTRACTS_TABS.map((tab) => tab.label)).toEqual([
+  it('lists the shipped Pacts pages, Overview first, each id once', () => {
+    expect(PACTS_TABS.map((tab) => tab.label)).toEqual([
       'Overview',
       'Pacticipants',
       'Matrix',
@@ -72,14 +72,14 @@ describe('the tab row', () => {
       'Health',
       'Settings',
     ]);
-    expect(new Set(CONTRACTS_TABS.map((tab) => tab.id)).size).toBe(CONTRACTS_TABS.length);
-    expect(CONTRACTS_TABS[0].href).toBe(CONTRACTS_ROUTE);
-    for (const tab of CONTRACTS_TABS) expect(tab.href.startsWith(CONTRACTS_ROUTE)).toBe(true);
+    expect(new Set(PACTS_TABS.map((tab) => tab.id)).size).toBe(PACTS_TABS.length);
+    expect(PACTS_TABS[0].href).toBe(PACTS_ROUTE);
+    for (const tab of PACTS_TABS) expect(tab.href.startsWith(PACTS_ROUTE)).toBe(true);
   });
 
   it('only links to routes that have a page', () => {
     const app = join(__dirname, '..', 'src', 'app');
-    for (const tab of CONTRACTS_TABS) {
+    for (const tab of PACTS_TABS) {
       expect(() => readFileSync(join(app, tab.href, 'page.tsx'))).not.toThrow();
     }
   });
@@ -115,10 +115,10 @@ describe("the landing's address", () => {
   });
 
   it('writes a state back without its defaults', () => {
-    expect(overviewRoute()).toBe(CONTRACTS_ROUTE);
-    expect(overviewRoute({ q: '', filter: 'all', page: 1, view: 'table' })).toBe(CONTRACTS_ROUTE);
+    expect(overviewRoute()).toBe(PACTS_ROUTE);
+    expect(overviewRoute({ q: '', filter: 'all', page: 1, view: 'table' })).toBe(PACTS_ROUTE);
     expect(overviewRoute({ q: 'pay', filter: 'stale', page: 3, view: 'network' })).toBe(
-      `${CONTRACTS_ROUTE}?q=pay&filter=stale&page=3&view=network`,
+      `${PACTS_ROUTE}?q=pay&filter=stale&page=3&view=network`,
     );
   });
 
@@ -215,7 +215,7 @@ describe('the status strip', () => {
       ['pending', 'accent', '1 pending'],
     ]);
     expect(statuses[0].title).toBe('Orders UI → Billing Service failed its newest verification.');
-    expect(statuses[0].action?.href).toBe(`${CONTRACTS_ROUTE}?filter=failing`);
+    expect(statuses[0].action?.href).toBe(`${PACTS_ROUTE}?filter=failing`);
     expect(statuses[2].title).toContain('Checkout → Payments API has a pact');
   });
 

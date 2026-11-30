@@ -430,7 +430,7 @@ def _import_webhook(db: Any, tenant_id: str, record: WebhookImport, actor: Consu
 
     A value the source redacted is a reference to a placeholder secret (PFX-8.15): the placeholders
     are created without a value and the webhook turned off, waiting for them (said in the note);
-    setting their values under Contracts → Settings → Secrets turns it on.
+    setting their values under Pacts → Settings → Secrets turns it on.
     """
     if _webhook_exists(db, tenant_id, record.uuid):
         return "unchanged", None
@@ -446,7 +446,7 @@ def _import_webhook(db: Any, tenant_id: str, record: WebhookImport, actor: Consu
     note = (
         "turned off until its secrets have values: set "
         + ", ".join(name for name, _ in record.placeholders)
-        + " under Contracts → Settings → Secrets"
+        + " under Pacts → Settings → Secrets"
         if waiting
         else None
     )

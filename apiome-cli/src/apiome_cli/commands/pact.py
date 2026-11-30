@@ -669,7 +669,7 @@ app.command("record")(pact_record.record)
 # PFX-9.7 (#7325): serve a provider's pacts as a hosted mock.
 app.command("stub")(pact_stub.stub)
 
-# `apiome pact retention show|set|preview` — the Contracts clean-up rules (PFX-8.14, #7311).
+# `apiome pact retention show|set|preview` — the Pacts clean-up rules (PFX-8.14, #7311).
 app.add_typer(pact_retention.app, name="retention")
 
 # PFX-8.20 (#7317): the guided set-up as one re-runnable command.

@@ -39,7 +39,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_CRUMBS, CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_CRUMBS, PACTS_ROUTE } from '@lib/pact-overview';
 import {
   EMPTY_FORM,
   UNVERIFIED_RULE,
@@ -58,7 +58,7 @@ import {
   type PublishAnswer,
 } from '@lib/pact-provider-contract';
 import { REPOSITORY_NO_PREVIEW, followedNotice, type ContractSources, type RepositoryChoice, type SourcesPatch } from '@lib/pact-contract-sources';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { fetchProjects, type ProjectChoice } from '../pactPublish/publishApi';
 import { ContractResultDialog, EvidenceOptions, FailedRunCard, PublishNowAside, type AsideState } from './ProviderContractPanels';
 import { FollowProjectToggle, RepositoryFields, StandingSourcesNote } from './StandingSources';
@@ -424,14 +424,14 @@ export function ProviderContractClient() {
     <Page>
       <PageHeader
         title="Publish a provider contract"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Publish a provider contract' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Publish a provider contract' }]}
         description="Say what a provider promises, show that it is true, and see which consumers it would break — before it is recorded."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           canWrite ? (
             <>
               <Button variant="outline" asChild>
-                <Link href={CONTRACTS_ROUTE}>Cancel</Link>
+                <Link href={PACTS_ROUTE}>Cancel</Link>
               </Button>
               <Button
                 variant="outline"

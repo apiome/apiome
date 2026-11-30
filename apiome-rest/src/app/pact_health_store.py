@@ -1,4 +1,4 @@
-"""Contract health rollup and verification analytics — PFX-6.3 (#6955): the database half.
+"""Pact health rollup and verification analytics — PFX-6.3 (#6955): the database half.
 
 Reads, per consumer ↔ provider pair of the tenant, what :func:`app.pact_health.fuse` combines:
 

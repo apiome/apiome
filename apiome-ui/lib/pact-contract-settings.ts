@@ -1,5 +1,5 @@
 /**
- * Contracts **Settings → Secrets**, **CI and commit statuses** and **Agents** — PFX-8.15 (#7312).
+ * Pacts **Settings → Secrets**, **CI and commit statuses** and **Agents** — PFX-8.15 (#7312).
  *
  * The model behind the three tabs and their proxies (`/api/pact/secrets*`,
  * `/api/pact/contract-settings*`, `/api/pact/broker-address`). REST owns every rule

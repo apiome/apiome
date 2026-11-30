@@ -29,7 +29,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { Button, CommandBlock, Stepper } from '@/app/components/ui';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   DEFAULT_OPTIONS,
   EMPTY_SOURCE,
@@ -50,7 +50,7 @@ import {
   type SourceForm,
   type WizardStep,
 } from '@lib/pact-migration';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { describeFailure } from '../pactPacticipants/describeFailure';
 import { ChooseStep } from './ChooseStep';
 import { ConnectStep, type TestState } from './ConnectStep';
@@ -240,9 +240,9 @@ export default function MigrateWizardClient({ pollMs }: { pollMs?: number }) {
     <Page>
       <PageHeader
         title={MIGRATE_TITLE}
-        breadcrumb={[{ label: 'Home', href: '/ade/dashboard' }, { label: 'Contracts', href: CONTRACTS_ROUTE }, { label: 'Migrate' }]}
+        breadcrumb={[{ label: 'Home', href: '/ade/dashboard' }, { label: 'Pacts', href: PACTS_ROUTE }, { label: 'Migrate' }]}
         description={MIGRATE_DESCRIPTION}
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           <Button variant="outline" onClick={() => setDrawerOpen(true)} data-testid="pmg-past">
             <History aria-hidden />

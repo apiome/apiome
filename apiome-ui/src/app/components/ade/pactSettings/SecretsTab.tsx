@@ -10,7 +10,7 @@
  * **Replace value** rotates a value; **Delete** is blocked while anything uses the secret, with the
  * list of what does.
  *
- * Without the Contracts admin permission the tab is read-only and says so once.
+ * Without the Pacts admin permission the tab is read-only and says so once.
  */
 
 import * as React from 'react';

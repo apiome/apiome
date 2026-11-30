@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.719.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pact-broker` · 140 operations
 
@@ -2718,7 +2718,7 @@ Operation id: `read_pair_health_v1_tenants__tenant_slug__pact_health_providers__
 
 **List the workspace's contract integrations**
 
-Every consumer ↔ provider pair with a pact (PFX-8.1), for the Contracts landing: its kind (`pact`, or `bidirectional` when a provider contract is compared), its verdict — `failing`, `stale`, `no-provider-contract`, `unverified` or `verified` — whether it is pending (a Pact-kind pact the provider has never passed), the environments both sides are deployed in now, and when it was last verified. Worst verdict first, then by consumer and provider name. `q` matches handles and names; `filter` is one of `all`, `failing`, `stale`, `bidirectional`, `mine` (`mine`: a team you are on owns either side). `counts` and `attention` (up to three pairs per status-strip category) cover every pair, whatever the search and filter. At most 1000 pairs are classified (`truncated`, `omitted_integrations`). Requires `pacts:view`.
+Every consumer ↔ provider pair with a pact (PFX-8.1), for the Pacts landing: its kind (`pact`, or `bidirectional` when a provider contract is compared), its verdict — `failing`, `stale`, `no-provider-contract`, `unverified` or `verified` — whether it is pending (a Pact-kind pact the provider has never passed), the environments both sides are deployed in now, and when it was last verified. Worst verdict first, then by consumer and provider name. `q` matches handles and names; `filter` is one of `all`, `failing`, `stale`, `bidirectional`, `mine` (`mine`: a team you are on owns either side). `counts` and `attention` (up to three pairs per status-strip category) cover every pair, whatever the search and filter. At most 1000 pairs are classified (`truncated`, `omitted_integrations`). Requires `pacts:view`.
 
 Operation id: `read_integrations_v1_tenants__tenant_slug__pact_integrations_get`
 

@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /**
- * The shared model of the **Contract health** pages — PFX-6.3 (#6955).
+ * The shared model of the **Pact health** pages — PFX-6.3 (#6955).
  *
  * * the proxies' query checks: unknown, repeated, empty, malformed parameters are refused naming
  *   them; the pair read takes only `window`;

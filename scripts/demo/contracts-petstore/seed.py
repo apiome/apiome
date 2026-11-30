@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Seed a workspace with Pet Store contract data for a Contracts / Pacts demo.
+"""Seed a workspace with Pet Store contract data for a Pacts demo.
 
 Drives the real REST API and hosted mock (no SQL), so every screen shows states the product itself
 computed: verdicts, comparisons, generated pacts, held pacts, can-i-deploy answers. See
@@ -199,7 +199,7 @@ def _import(api: Api, document: Path, kind: str, project: Dict[str, str]) -> Dic
             "POST",
             f"/v1/versions/{api.tenant}/{found['id']}/{version['id']}/publish",
             json={"visibility": "public", "short_message": f"{project['name']} {project['version']}",
-                  "changelog": "Published for the Contracts demo."},
+                  "changelog": "Published for the Pacts demo."},
             ok=(200, 409),
         )
         if published.status_code == 409:
@@ -522,7 +522,7 @@ def _hosted_verification(api: Api, ctx: Dict[str, Any]) -> None:
             "base_url": base,
             "protocol": "http",
             "network_class": "private",
-            "approval_reason": "Contracts demo: the hosted mock stands in for the staging provider",
+            "approval_reason": "Pacts demo: the hosted mock stands in for the staging provider",
             "auth": {"kind": "none"},
             # The target is the mock, so writes are harmless: let POST interactions be replayed too.
             "policy": {"allow_mutating_methods": True},

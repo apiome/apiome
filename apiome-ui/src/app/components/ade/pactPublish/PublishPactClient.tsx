@@ -53,7 +53,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_CRUMBS, CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_CRUMBS, PACTS_ROUTE } from '@lib/pact-overview';
 import { FROM_MOCK_ROUTE } from '@lib/pact-from-mock';
 import {
   MAX_FILES,
@@ -88,7 +88,7 @@ import {
   type DifferenceView,
 } from '@lib/pact-publish-check';
 import { EMPTY_EDITOR, buildPact, draftProblems, readPactIntoEditor, type EditorDraft } from '@lib/pact-interaction-editor';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { InteractionEditor, type SpecState } from './InteractionEditor';
 import { CheckResultCard, CompareWith, DifferenceDrawer, type CheckState } from './CheckPanels';
 import { FileTable, ReadOnlyNote, ResultDialog, type PublishFailure, type PublishResult } from './PublishPanels';
@@ -557,14 +557,14 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
     <Page>
       <PageHeader
         title="Publish a consumer pact"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Publish a pact' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Publish a pact' }]}
         description="Bring pacts in, check them against what is published, then publish. Nothing is saved until you do."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           canWrite ? (
             <>
               <Button variant="outline" asChild>
-                <Link href={CONTRACTS_ROUTE}>Cancel</Link>
+                <Link href={PACTS_ROUTE}>Cancel</Link>
               </Button>
               <Button variant="outline" onClick={() => void checkOnly()} disabled={busy !== null} title="Runs the checks and publishes nothing" data-testid="ppub-check">
                 Check only

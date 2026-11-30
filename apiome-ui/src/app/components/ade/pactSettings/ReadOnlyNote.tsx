@@ -1,5 +1,5 @@
 /**
- * The one callout a Contracts settings tab shows when the caller lacks the Contracts admin permission
+ * The one callout a Pacts settings tab shows when the caller lacks the Pacts admin permission
  * (`pacts:delete`) — every control on the tab is then read-only (mockup Notes → States).
  *
  * @param props - What the tab would let an admin change, for the sentence.
@@ -14,7 +14,7 @@ export function ReadOnlyNote({
 }) {
   return (
     <div className="pcx-callout" role="note" data-testid={testId}>
-      You can read {what}. Changing them needs the Contracts admin permission (pacts:delete).
+      You can read {what}. Changing them needs the Pacts admin permission (pacts:delete).
     </div>
   );
 }

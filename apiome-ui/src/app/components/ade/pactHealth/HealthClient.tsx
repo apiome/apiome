@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Contract health** — `/ade/dashboard/pacts/health` (PFX-6.3, #6955).
+ * **Pact health** — `/ade/dashboard/pacts/health` (PFX-6.3, #6955).
  *
  * Every consumer ↔ provider pair with a pact, rolled up into one state (healthy, degraded, failing,
  * unknown) from the broker's signals — the newest pact's latest verdict, the window's pass rate and
@@ -15,8 +15,8 @@ import { useRouter } from 'next/navigation';
 import { RefreshCw } from 'lucide-react';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { formatWhen } from '@lib/pact-pacticipants';
 import {
@@ -94,7 +94,7 @@ export function HealthFilters({
 }
 
 /**
- * The Contract health page.
+ * The Pact health page.
  *
  * @param props - The `?window=` and `?state=` it was opened with.
  * @returns The page.
@@ -130,12 +130,12 @@ export default function HealthClient({
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="health" />}
-        title="Contract health"
+        tabs={<PactsTabs active="health" />}
+        title="Pact health"
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
-          { label: 'Contract health' },
+          { label: 'Pacts', href: PACTS_ROUTE },
+          { label: 'Pact health' },
         ]}
         description="Each consumer and provider pair, rolled up into one state from its verification results, staleness, re-publish requests and webhook deliveries."
         actions={

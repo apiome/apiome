@@ -1,5 +1,5 @@
 /**
- * The Contracts guided set-up's model — PFX-8.20 (#7317), `lib/pact-setup.ts`.
+ * The Pacts guided set-up's model — PFX-8.20 (#7317), `lib/pact-setup.ts`.
  *
  * * REST's answer is read defensively: six known sections or nothing; anything missing reads as empty;
  * * the open section is the next one; the minutes left count only what is not done;
@@ -145,7 +145,7 @@ describe('snippets', () => {
   });
 
   it('names the CI key by when it was made', () => {
-    expect(ciKeyName(new Date('2026-11-30T10:15:42Z'))).toBe('Contracts CI (set-up 2026-11-30 10:15)');
+    expect(ciKeyName(new Date('2026-11-30T10:15:42Z'))).toBe('Pacts CI (set-up 2026-11-30 10:15)');
   });
 
   it('sends each first-pact path to a page that exists', () => {

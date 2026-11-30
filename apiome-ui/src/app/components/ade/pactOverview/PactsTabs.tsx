@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * The **Contracts** tab row (PFX-8.1, #7298) — drawn in the header of every Contracts page.
+ * The **Pacts** tab row (PFX-8.1, #7298) — drawn in the header of every Pacts page.
  *
  * Authority: `docs/mockups/contracts/overview.html` (`nav.tabs` under the title). The area used to
  * be a set of pages reached from a row of buttons on the Pacticipants header; the tabs replace those
@@ -28,11 +28,11 @@ import {
   Webhook,
 } from 'lucide-react';
 import { TAB_LIST_CLASS, tabTriggerClass } from '@/app/components/ui/tabStyles';
-import { CONTRACTS_TABS, type ContractsTabId } from '@lib/pact-overview';
+import { PACTS_TABS, type PactsTabId } from '@lib/pact-overview';
 
 /** The glyph each tab draws, matching the mockup's lucide names. */
 const TAB_ICON: Readonly<
-  Record<ContractsTabId, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>>
+  Record<PactsTabId, React.ComponentType<{ className?: string; 'aria-hidden'?: boolean }>>
 > = {
   overview: LayoutDashboard,
   pacticipants: Users,
@@ -45,22 +45,22 @@ const TAB_ICON: Readonly<
   settings: Settings2,
 };
 
-/** Props for {@link ContractsTabs}. */
-export interface ContractsTabsProps {
+/** Props for {@link PactsTabs}. */
+export interface PactsTabsProps {
   /** The tab the page belongs to. */
-  active: ContractsTabId;
+  active: PactsTabId;
 }
 
 /**
  * The tab row.
  *
  * @param props - The page's tab.
- * @returns A navigation landmark holding one link per Contracts page.
+ * @returns A navigation landmark holding one link per Pacts page.
  */
-export function ContractsTabs({ active }: ContractsTabsProps) {
+export function PactsTabs({ active }: PactsTabsProps) {
   return (
-    <nav aria-label="Contracts" className={TAB_LIST_CLASS} data-testid="contracts-tabs">
-      {CONTRACTS_TABS.map((tab) => {
+    <nav aria-label="Pacts" className={TAB_LIST_CLASS} data-testid="pacts-tabs">
+      {PACTS_TABS.map((tab) => {
         const Icon = TAB_ICON[tab.id];
         const isActive = tab.id === active;
         return (
@@ -69,7 +69,7 @@ export function ContractsTabs({ active }: ContractsTabsProps) {
             href={tab.href}
             title={tab.description}
             aria-current={isActive ? 'page' : undefined}
-            data-testid={`contracts-tab-${tab.id}`}
+            data-testid={`pacts-tab-${tab.id}`}
             className={tabTriggerClass({ active: isActive })}
           >
             <Icon className="ctx-tab__glyph" aria-hidden />
@@ -81,4 +81,4 @@ export function ContractsTabs({ active }: ContractsTabsProps) {
   );
 }
 
-export default ContractsTabs;
+export default PactsTabs;

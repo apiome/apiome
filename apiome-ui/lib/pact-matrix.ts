@@ -1,7 +1,7 @@
 /**
  * The matrix and can-i-deploy console — PFX-5.4 (#6948).
  *
- * The pure rules behind two pages of the **Contracts** area:
+ * The pure rules behind two pages of the **Pacts** area:
  *
  * * **Matrix** (`/ade/dashboard/pacts/matrix`) — a query builder for the Pact Broker's
  *   `GET /matrix` (selectors, `latestby`, a row limit), the grid of consumer versions × provider

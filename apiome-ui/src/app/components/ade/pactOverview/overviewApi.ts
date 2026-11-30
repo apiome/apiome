@@ -1,5 +1,5 @@
 /**
- * Browser calls for the **Contracts** landing (PFX-8.1, #7298), through `/api/pact/integrations`.
+ * Browser calls for the **Pacts** landing (PFX-8.1, #7298), through `/api/pact/integrations`.
  *
  * Each throws REST's message on a failure, so the page can show it (a 403 reads "Permission
  * denied").

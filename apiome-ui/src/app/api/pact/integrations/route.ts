@@ -1,5 +1,5 @@
 /**
- * The Contracts landing's integrations list — PFX-8.1 (#7298).
+ * The Pacts landing's integrations list — PFX-8.1 (#7298).
  *
  * Proxies `GET /v1/tenants/{slug}/pact-integrations` with `q`, `filter` (`all`, `failing`, `stale`,
  * `bidirectional`, `mine`), `limit` (1–100) and `offset` (0–1000). Anything else, a repeated or empty

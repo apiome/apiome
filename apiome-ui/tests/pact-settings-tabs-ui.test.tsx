@@ -1,5 +1,5 @@
 /**
- * **Contracts settings → Secrets, CI and commit statuses, Agents** — PFX-8.15 (#7312).
+ * **Pacts settings → Secrets, CI and commit statuses, Agents** — PFX-8.15 (#7312).
  *
  * Secrets:
  * * every secret with what uses it, never a value; a migrated secret reads **No value**, its webhook
@@ -14,7 +14,7 @@
  * Agents: the four switches, the two no tool uses yet say so; **Save switches** puts all four;
  * axe passes.
  *
- * Every tab is read-only without the Contracts admin permission and says so once; the tab strip
+ * Every tab is read-only without the Pacts admin permission and says so once; the tab strip
  * links all five tabs.
  *
  * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `pact-settings-secrets`, `pact-settings-ci`
@@ -38,7 +38,7 @@ jest.mock('next/link', () => ({
 }));
 
 import fixture from './fixtures/pact-contract-settings.json';
-import ContractsSettingsClient from '../src/app/components/ade/pactSettings/ContractsSettingsClient';
+import PactsSettingsClient from '../src/app/components/ade/pactSettings/PactsSettingsClient';
 import { PACT_CI_RECIPES } from '../lib/pact-ci-recipes.generated';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
@@ -93,7 +93,7 @@ beforeEach(() => {
 
 describe('Secrets', () => {
   it('lists every secret with what uses it, flags the one waiting for a value, and passes axe', async () => {
-    const { container } = render(<ContractsSettingsClient tab="secrets" />);
+    const { container } = render(<PactsSettingsClient tab="secrets" />);
     const table = await screen.findByTestId('psx-table');
     expect(within(table).getAllByRole('row')).toHaveLength(5);
     expect(screen.getByTestId(`psx-secret-${STAGING.name}`)).toHaveTextContent('verification target staging');
@@ -115,7 +115,7 @@ describe('Secrets', () => {
   });
 
   it('creates a secret, refusing a bad name or an empty value before sending', async () => {
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     fireEvent.click(await screen.findByTestId('psx-new'));
     const dialog = screen.getByTestId('psx-secret-dialog');
     fireEvent.change(within(dialog).getByLabelText('Name'), { target: { value: '1bad-name' } });
@@ -137,7 +137,7 @@ describe('Secrets', () => {
   });
 
   it('sets the value of a migrated secret', async () => {
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     fireEvent.click(await screen.findByTestId(`psx-value-${MIGRATED.name}`));
     const dialog = screen.getByTestId('psx-secret-dialog');
     expect(dialog).toHaveTextContent(`Set the value of ${MIGRATED.name}`);
@@ -154,7 +154,7 @@ describe('Secrets', () => {
   });
 
   it('does not delete a secret in use, and lists what uses it', async () => {
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     fireEvent.click(await screen.findByTestId(`psx-delete-${GITHUB.name}`));
     const dialog = screen.getByTestId('psx-delete-dialog');
     expect(dialog).toHaveTextContent(`${GITHUB.name} is in use`);
@@ -164,7 +164,7 @@ describe('Secrets', () => {
   });
 
   it('deletes a secret nothing uses', async () => {
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     fireEvent.click(await screen.findByTestId(`psx-delete-${UNUSED.name}`));
     fireEvent.click(screen.getByTestId('psx-delete-confirm'));
     await waitFor(() => expect(writes()).toEqual([{ url: `${SECRETS}/${UNUSED.id}`, method: 'DELETE', body: undefined }]));
@@ -172,16 +172,16 @@ describe('Secrets', () => {
 
   it('shows REST’s refusal of a delete', async () => {
     answers[`${SECRETS}/`] = () => ({ status: 409, body: { success: false, error: 'the secret is still used by webhooks' } });
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     fireEvent.click(await screen.findByTestId(`psx-delete-${UNUSED.name}`));
     fireEvent.click(screen.getByTestId('psx-delete-confirm'));
     expect(await screen.findByTestId('psx-delete-error')).toHaveTextContent('still used by webhooks');
   });
 
-  it('is read-only without the Contracts admin permission', async () => {
+  it('is read-only without the Pacts admin permission', async () => {
     answers[SETTINGS] = () => ({ status: 200, body: { ...fixture.settings, can_edit: false } });
-    render(<ContractsSettingsClient tab="secrets" />);
-    expect(await screen.findByTestId('pcx-read-only')).toHaveTextContent('needs the Contracts admin permission');
+    render(<PactsSettingsClient tab="secrets" />);
+    expect(await screen.findByTestId('pcx-read-only')).toHaveTextContent('needs the Pacts admin permission');
     await screen.findByTestId('psx-table');
     expect(screen.queryByTestId('psx-new')).not.toBeInTheDocument();
     expect(screen.queryByTestId(`psx-value-${MIGRATED.name}`)).not.toBeInTheDocument();
@@ -190,7 +190,7 @@ describe('Secrets', () => {
 
   it('offers Try again when the secrets cannot be read', async () => {
     answers[SECRETS] = () => ({ status: 403, body: { success: false, error: 'Permission denied' } });
-    render(<ContractsSettingsClient tab="secrets" />);
+    render(<PactsSettingsClient tab="secrets" />);
     expect(await screen.findByText('The secrets could not be read')).toBeInTheDocument();
   });
 });
@@ -201,7 +201,7 @@ describe('Secrets', () => {
 
 describe('CI and commit statuses', () => {
   it('shows the switches, the recipes and the broker address, and passes axe', async () => {
-    const { container } = render(<ContractsSettingsClient tab="ci" />);
+    const { container } = render(<PactsSettingsClient tab="ci" />);
     await screen.findByTestId('pci-switches');
     expect(screen.getByTestId('pci-consumer_commit-switch')).toBeChecked();
     expect(screen.getByTestId('pci-provider_commit-switch')).toBeChecked();
@@ -219,7 +219,7 @@ describe('CI and commit statuses', () => {
   });
 
   it('saves all three switches', async () => {
-    render(<ContractsSettingsClient tab="ci" />);
+    render(<PactsSettingsClient tab="ci" />);
     expect(await screen.findByTestId('pci-save')).toBeDisabled();
     fireEvent.click(screen.getByTestId('pci-bidirectional-switch'));
     fireEvent.click(screen.getByTestId('pci-save'));
@@ -235,7 +235,7 @@ describe('CI and commit statuses', () => {
 
   it('shows REST’s refusal of a save', async () => {
     answers[`${SETTINGS}/commit-statuses`] = () => ({ status: 403, body: { success: false, error: 'Permission denied' } });
-    render(<ContractsSettingsClient tab="ci" />);
+    render(<PactsSettingsClient tab="ci" />);
     fireEvent.click(await screen.findByTestId('pci-provider_commit-switch'));
     fireEvent.click(screen.getByTestId('pci-save'));
     expect(await screen.findByTestId('pci-message')).toHaveTextContent('Permission denied');
@@ -244,7 +244,7 @@ describe('CI and commit statuses', () => {
   it.each(PACT_CI_RECIPES.map((recipe) => [recipe.id, recipe.label, recipe.file]))(
     'shows the %s recipe',
     async (id, label, file) => {
-      render(<ContractsSettingsClient tab="ci" />);
+      render(<PactsSettingsClient tab="ci" />);
       fireEvent.click(await screen.findByTestId(`pci-recipe-${id}`));
       expect(screen.getByTestId(`pci-recipe-${id}`)).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByTestId('pci-recipe')).toHaveAccessibleName(`${label} recipe`);
@@ -252,9 +252,9 @@ describe('CI and commit statuses', () => {
     },
   );
 
-  it('is read-only without the Contracts admin permission', async () => {
+  it('is read-only without the Pacts admin permission', async () => {
     answers[SETTINGS] = () => ({ status: 200, body: { ...fixture.settings, can_edit: false } });
-    render(<ContractsSettingsClient tab="ci" />);
+    render(<PactsSettingsClient tab="ci" />);
     expect(await screen.findByTestId('pcx-read-only')).toBeInTheDocument();
     expect(screen.getByTestId('pci-bidirectional-switch')).toBeDisabled();
     expect(screen.queryByTestId('pci-save')).not.toBeInTheDocument();
@@ -267,7 +267,7 @@ describe('CI and commit statuses', () => {
 
 describe('Agents', () => {
   it('shows the four switches, says which no tool uses yet, and passes axe', async () => {
-    const { container } = render(<ContractsSettingsClient tab="agents" />);
+    const { container } = render(<PactsSettingsClient tab="agents" />);
     await screen.findByTestId('pag-switches');
     expect(screen.getByTestId('pag-read-switch')).toBeChecked();
     expect(screen.getByTestId('pag-draft-switch')).toBeChecked();
@@ -282,7 +282,7 @@ describe('Agents', () => {
   });
 
   it('saves all four switches', async () => {
-    render(<ContractsSettingsClient tab="agents" />);
+    render(<PactsSettingsClient tab="agents" />);
     fireEvent.click(await screen.findByTestId('pag-record-switch'));
     fireEvent.click(screen.getByTestId('pag-save'));
     await waitFor(() => expect(screen.getByTestId('pag-message')).toHaveTextContent('Saved.'));
@@ -291,9 +291,9 @@ describe('Agents', () => {
     ]);
   });
 
-  it('is read-only without the Contracts admin permission', async () => {
+  it('is read-only without the Pacts admin permission', async () => {
     answers[SETTINGS] = () => ({ status: 200, body: { ...fixture.settings, can_edit: false } });
-    render(<ContractsSettingsClient tab="agents" />);
+    render(<PactsSettingsClient tab="agents" />);
     expect(await screen.findByTestId('pcx-read-only')).toHaveTextContent('what agents may do');
     expect(screen.getByTestId('pag-read-switch')).toBeDisabled();
     expect(screen.queryByTestId('pag-save')).not.toBeInTheDocument();
@@ -302,7 +302,7 @@ describe('Agents', () => {
 
 describe('The tab strip', () => {
   it('links all five tabs in the mockup’s order', async () => {
-    render(<ContractsSettingsClient tab="agents" />);
+    render(<PactsSettingsClient tab="agents" />);
     const tabs = within(await screen.findByTestId('pcx-tabs')).getAllByRole('link');
     expect(tabs.map((tab) => tab.textContent)).toEqual([
       'Clean-up',

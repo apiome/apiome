@@ -1,7 +1,7 @@
 """Pacticipant owners and the Pact findings routed to them — PFX-6.4 (#6956).
 
 A pacticipant can have an owner team (CDG-2.2 kind ``pacticipant``, apiome-db V451), assigned on its
-page in the Contracts workspace or through ``PUT /v1/tenants/{t}/owners/pacticipant/{id}``. This
+page in the Pacts workspace or through ``PUT /v1/tenants/{t}/owners/pacticipant/{id}``. This
 module decides **which owner a Pact finding about a pacticipant goes to** and routes it with owner
 routing (CDG-2.3), so the team's members get an inbox notification and its chat channel a post:
 
@@ -181,7 +181,7 @@ def route_pacticipant_finding(
 
 
 def _result_link(result: VerificationResultRecord) -> str:
-    """The result's page in the Contracts workspace (PFX-5.5)."""
+    """The result's page in the Pacts workspace (PFX-5.5)."""
     provider = quote(result.provider_slug, safe="")
     return f"/ade/dashboard/pacts/pacticipants/{provider}/verification/results/{quote(result.id, safe='')}"
 
@@ -275,7 +275,7 @@ def notify_failed_verification(
 
 
 def _pact_link(consumer: str, provider: str, consumer_version: str) -> str:
-    """The pact's page in the Contracts workspace (PFX-5.2), opened on the consumer version.
+    """The pact's page in the Pacts workspace (PFX-5.2), opened on the consumer version.
 
     Args:
         consumer: The consumer's handle.

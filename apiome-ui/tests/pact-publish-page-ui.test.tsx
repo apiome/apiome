@@ -168,7 +168,7 @@ describe('Publish a consumer pact', () => {
     const header = container.querySelector('[data-testid="page-header"]')!;
     expect(countHeaderActions(header)).toEqual({ primary: 1, secondary: 2, overflow: 0, selects: [] });
     expect(pageGateViolations(container)).toEqual([]);
-    expect(screen.getByTestId('contracts-tabs')).toBeInTheDocument();
+    expect(screen.getByTestId('pacts-tabs')).toBeInTheDocument();
 
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('pact-publish', liveMarkup(container.firstElementChild!));

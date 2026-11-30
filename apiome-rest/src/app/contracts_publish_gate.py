@@ -1,4 +1,4 @@
-"""Contracts publish gate — block a version publish on failing contracts (PFX-7.3, #6963).
+"""Pacts publish gate — block a version publish on failing contracts (PFX-7.3, #6963).
 
 A project bound to a Pact pacticipant carries consumer/provider contracts. This module answers
 one question about a draft that is about to publish:
@@ -132,7 +132,7 @@ class ContractsPublishAssessment:
         if self.status == STATUS_BLOCKED:
             return f"Publishing is blocked by failing contracts: {self.signal.detail}"
         if self.status == STATUS_WARNING:
-            return f"Contracts need attention before publishing: {self.signal.detail}"
+            return f"Pacts need attention before publishing: {self.signal.detail}"
         return self.signal.detail
 
     def as_payload(self) -> Dict[str, Any]:
@@ -182,7 +182,7 @@ def _policy_and_environment(
         return normalize_breaking_publish_policy(contracts.publish_policy), contracts.environment
     except Exception:  # noqa: BLE001 - policy resolution must never break a publish
         logger.warning(
-            "Contracts publish policy resolution failed for tenant %s (project %s); "
+            "Pacts publish policy resolution failed for tenant %s (project %s); "
             "falling back to %r",
             tenant_id,
             project_id,
@@ -248,7 +248,7 @@ def assess_contracts_publish_gate(
         signal = (reader or _default_reader)(tenant_id, project_id, label, environment, permitted)
     except Exception as exc:  # noqa: BLE001 - a broken gate must not break publishing
         logger.warning(
-            "Contracts publish gate could not be evaluated for revision %s; continuing without it",
+            "Pacts publish gate could not be evaluated for revision %s; continuing without it",
             str(version.get("id") or "?"),
             exc_info=True,
         )

@@ -1,6 +1,6 @@
 """``/v1/tenants/{tenant}/pact-environments`` — environments and deployments, PFX-5.7 (#6951).
 
-What the **Environments** pages of the Contracts workspace read beside the Pact Broker's
+What the **Environments** pages of the Pacts workspace read beside the Pact Broker's
 environment routes (PFX-1.5):
 
 * ``GET …/pact-environments`` — every environment with what is deployed to it now and the

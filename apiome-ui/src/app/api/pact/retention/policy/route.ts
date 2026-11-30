@@ -1,5 +1,5 @@
 /**
- * The Contracts clean-up rules — PFX-8.14 (#7311), **Settings → Clean-up** (`apiome pact retention
+ * The Pacts clean-up rules — PFX-8.14 (#7311), **Settings → Clean-up** (`apiome pact retention
  * show|set`).
  *
  * `GET` proxies `GET /v1/tenants/{slug}/pact-retention/policy` (no parameters: any is a 400 naming

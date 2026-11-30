@@ -30,7 +30,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   PACTICIPANTS_ROUTE,
   formatWhen,
@@ -48,7 +48,7 @@ import {
   settingsProblems,
   type SettingsForm,
 } from '@lib/pact-pacticipant-settings';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { fetchProjects, type ProjectChoice } from '../pactPublish/publishApi';
 import { DeletePacticipantDialog, type DeleteStage } from './DeletePacticipantDialog';
 import { PacticipantFields, PacticipantValues } from './PacticipantFields';
@@ -201,11 +201,11 @@ export default function PacticipantSettingsClient({
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="pacticipants" />}
+        tabs={<PactsTabs active="pacticipants" />}
         title={name}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Pacticipants', href: PACTICIPANTS_ROUTE },
           { label: name, href: pacticipantRoute(slug) },
           { label: 'Settings' },

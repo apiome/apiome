@@ -46615,7 +46615,7 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Contract health rollup and analytics — PFX-6.3 (#6955). Built on the Pacticipants (.ppx),
+ * Pact health rollup and analytics — PFX-6.3 (#6955). Built on the Pacticipants (.ppx),
  * Matrix (.pmx) and Verification (.pvx) classes; these add the filters, a pair's signals and the
  * trend charts (SVG drawn with these classes only).
  * --------------------------------------------------------------------------------------------- */
@@ -46817,7 +46817,7 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ===========================================================================
- * Contracts — Webhooks and execution log (PFX-5.6, #6950). Built on the
+ * Pacts — Webhooks and execution log (PFX-5.6, #6950). Built on the
  * Pacticipants (.ppx) and Matrix (.pmx) classes; these add the editor's layout
  * and the log blocks.
  * ======================================================================== */
@@ -46899,7 +46899,7 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ==========================================================================
- * The Contracts landing and the area's tab row — PFX-8.1 (#7298).
+ * The Pacts landing and the area's tab row — PFX-8.1 (#7298).
  * Authority: docs/mockups/contracts/overview.html. Built on the Pacticipants
  * (.ppx) table; tokens only.
  * ========================================================================== */
@@ -48761,7 +48761,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 }
 
 /* ===========================================================================
-   Contracts settings → Clean-up — PFX-8.14 (#7311),
+   Pacts settings → Clean-up — PFX-8.14 (#7311),
    docs/mockups/contracts/settings.html. `.pcx-tabs` the page's tab strip
    (Clean-up / Verification); `.pcx-split` the rules + Recently deleted column
    and its aside (If it ran now, The same from anywhere); `.pcx-rule` one keep
@@ -48974,7 +48974,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 }
 
 /* ===========================================================================
-   Contracts settings → Secrets, CI and commit statuses, Agents — PFX-8.15
+   Pacts settings → Secrets, CI and commit statuses, Agents — PFX-8.15
    (#7312), docs/mockups/contracts/settings.html. `.pcx-switches` a group of
    switch rows with one Save; `.pcx-chips` / `.pcx-chip` the CI-system picker;
    `.pcx-code` a recipe or the two broker variables; `.pcx-callout--warn` the

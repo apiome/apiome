@@ -1,6 +1,6 @@
 """``/v1/tenants/{tenant}/pact-webhook-deliveries`` — the webhook delivery log, PFX-5.6 (#6950).
 
-What the **Webhooks** page of the Contracts workspace reads and does beside the Pact Broker's
+What the **Webhooks** page of the Pacts workspace reads and does beside the Pact Broker's
 webhook routes (PFX-1.9):
 
 * ``GET …/pact-webhook-deliveries`` — the firings of the workspace, or of one webhook

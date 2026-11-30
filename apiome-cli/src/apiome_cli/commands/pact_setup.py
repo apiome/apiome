@@ -1,4 +1,4 @@
-"""``apiome pact setup`` — the Contracts guided set-up for scripted workspaces, PFX-8.20 (#7317).
+"""``apiome pact setup`` — the Pacts guided set-up for scripted workspaces, PFX-8.20 (#7317).
 
 The same six sections the **Set up contracts** page walks through
 (``/v1/tenants/{t}/pact-setup``), as one command that can be run again and again:
@@ -359,7 +359,7 @@ def setup(
     if ci is not None and ci not in CI_SYSTEMS:
         raise typer.BadParameter(
             f"'{ci}' is not wired by this command (only: {', '.join(CI_SYSTEMS)}). GitLab CI, Jenkins and Azure "
-            "Pipelines have recipes on Contracts → Settings → CI and commit statuses.",
+            "Pipelines have recipes on Pacts → Settings → CI and commit statuses.",
             param_hint="--ci",
         )
     if require_contract and "production" not in [name.lower() for name in names]:

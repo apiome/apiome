@@ -1,13 +1,13 @@
-# Contracts demo: video scripts (Pet Store)
+# Pacts demo: video scripts (Pet Store)
 
-A series of short videos that walk through everything **Contracts** does. They use the data
+A series of short videos that walk through everything **Pacts** does. They use the data
 `seed.py` creates (see `README.md` for the cast). Each video stands alone; together they run about
 an hour. Record them in order the first time, because videos 8–10 add data that later videos show.
 
 **For every video**
 - Sign in as **ada@example.com** (`apiome-dev`), workspace **Acme Corp**. Browser at 1440 × 900,
   light theme, comfortable density.
-- Start each video from **Contracts** in the rail (the **Ship** group).
+- Start each video from **Pacts** in the rail (the **Ship** group).
 - "**Click**" lines are actions on screen; "**Say**" lines are narration; "**Point out**" lines
   are things to hover or circle in the edit.
 - UI labels are quoted exactly as the product shows them. Where a count depends on how often the
@@ -15,13 +15,13 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 
 | # | Video | Length | Screens |
 | --- | --- | --- | --- |
-| 1 | Contracts at a glance | 4 min | Overview |
+| 1 | Pacts at a glance | 4 min | Overview |
 | 2 | Who talks to whom | 5 min | Pacticipants, pacticipant, versions, settings, network |
 | 3 | Reading a pact | 4 min | Pact detail |
 | 4 | Verifying a provider | 7 min | Verification, result, Run a verification, Provider states |
 | 5 | Can I deploy? | 4 min | Matrix, Can I deploy |
 | 6 | Environments and releases | 5 min | Environments board, environment, deploy simulator |
-| 7 | Contracts without a verifier | 5 min | Publish a provider contract, comparisons, message pacts |
+| 7 | Pacts without a verifier | 5 min | Publish a provider contract, comparisons, message pacts |
 | 8 | Publishing a consumer pact | 4 min | Publish a consumer pact |
 | 9 | A pact from the mock, recorded live | 7 min | Generate a pact from a mock (Record a session) |
 | 10 | More ways to get a pact from the mock | 6 min | Past traffic, scenarios, Keep it current from CI, held pact |
@@ -32,11 +32,11 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 
 ---
 
-## 1. Contracts at a glance (4 min)
+## 1. Pacts at a glance (4 min)
 
-**Goal:** what Contracts is, and what needs attention today.
+**Goal:** what Pacts is, and what needs attention today.
 
-1. **Click** **Contracts** in the rail. **Say:** "Contracts is where services write down what they
+1. **Click** **Pacts** in the rail. **Say:** "Pacts is where services write down what they
    need from each other, and where Apiome tells you whether a version can deploy."
 2. **Point out** the header: **Publish a pact** (primary), **Publish provider contract**, and the ⋯
    menu (Run a verification, Derive a pact from a project, Can I deploy?, Set up contracts, Migrate
@@ -175,7 +175,7 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 
 ---
 
-## 7. Contracts without a verifier (5 min)
+## 7. Pacts without a verifier (5 min)
 
 **Goal:** bi-directional contracts and message pacts — no provider test suite needed.
 
@@ -305,7 +305,7 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 
 **Goal:** how healthy each pair is, and the workspace's contract settings.
 
-1. **Click** the **Health** tab (**Contract health**). KPI strip, then **Pairs**: Pet Store Mobile →
+1. **Click** the **Health** tab (**Pact health**). KPI strip, then **Pairs**: Pet Store Mobile →
    Pet Store API **Failing**, the others **Healthy**. Switch **Window** 7d / 30d.
 2. **Click** *Pet Store Web → Pet Store API*: **Signals** (OK / Warning / Failing / No evidence) and
    **Trends**. (Trends fill in as the seed is re-run over days.)

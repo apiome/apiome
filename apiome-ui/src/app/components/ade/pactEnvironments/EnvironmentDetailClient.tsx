@@ -16,8 +16,8 @@ import Link from 'next/link';
 import { FlaskConical, RefreshCw } from 'lucide-react';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import {
   ENVIRONMENTS_ROUTE,
@@ -110,11 +110,11 @@ export default function EnvironmentDetailClient({ name }: { name: string }) {
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="environments" />}
+        tabs={<PactsTabs active="environments" />}
         title={title}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Environments', href: ENVIRONMENTS_ROUTE },
           { label: title },
         ]}
@@ -183,7 +183,7 @@ export default function EnvironmentDetailClient({ name }: { name: string }) {
                     <dd>{environment.production ? 'Yes' : 'No'}</dd>
                   </div>
                   <div className="ppx__fact">
-                    <dt>Contract required</dt>
+                    <dt>Pact required</dt>
                     <dd>{environment.contractRequired ? 'Yes — a version without a pact cannot be deployed here' : 'No'}</dd>
                   </div>
                 </dl>

@@ -1,6 +1,6 @@
-"""The Contracts landing's integrations list — PFX-8.1 (#7298): the pure half.
+"""The Pacts landing's integrations list — PFX-8.1 (#7298): the pure half.
 
-An **integration** is one consumer ↔ provider pair with a pact. The Contracts landing
+An **integration** is one consumer ↔ provider pair with a pact. The Pacts landing
 (``/ade/dashboard/pacts``) lists them in one table and folds what needs attention into one status
 strip. This module decides, for each pair, from facts :mod:`app.pact_integrations_store` read:
 

@@ -171,7 +171,7 @@ describe('the page', () => {
       selects: [],
     });
     expect(pageGateViolations(container)).toEqual([]);
-    expect(screen.getByTestId('contracts-tabs')).toBeInTheDocument();
+    expect(screen.getByTestId('pacts-tabs')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Other ways to publish' })).toHaveAttribute(
       'href',
       '/ade/dashboard/pacts/publish',

@@ -170,7 +170,7 @@ describe('New environment', () => {
     fireEvent.change(within(dialog).getByTestId('penv-env-display'), { target: { value: 'Production EU' } });
     expect(within(dialog).getByTestId('penv-env-name')).toHaveValue('production-eu');
     fireEvent.click(within(dialog).getByRole('switch', { name: 'Production' }));
-    fireEvent.click(within(dialog).getByRole('switch', { name: 'Contracts required' }));
+    fireEvent.click(within(dialog).getByRole('switch', { name: 'Pacts required' }));
     fireEvent.change(within(dialog).getByTestId('penv-env-contact'), { target: { value: 'Platform team' } });
     fireEvent.change(within(dialog).getByTestId('penv-env-email'), { target: { value: 'platform@acme.dev' } });
     const command = within(dialog).getByTestId('penv-env-command');

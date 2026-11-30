@@ -47,7 +47,7 @@ Work through this checklist before the first run.
 
 ## Migrate from the UI
 
-Open **Contracts**, then **Migrate from a broker** under **Start something** (or in the header's
+Open **Pacts**, then **Migrate from a broker** under **Start something** (or in the header's
 **⋯** menu). The wizard has four steps, and the migration itself runs on Apiome's servers: you can
 close the page while it copies.
 
@@ -260,7 +260,7 @@ The report lists each of these with what to do.
 | What | Why | What to do |
 | --- | --- | --- |
 | PactFlow secret values | PactFlow never exports them; the dry run lists each secret's name | Create each one as a [workspace secret](./secrets.mdx) with the same name before the import |
-| A webhook header or password the source shows as `**********` | The source redacts credentials | The webhook is imported **turned off**, and each credential becomes a secret [waiting for a value](./secrets.mdx#secrets-waiting-for-a-value). Set it on **Contracts** → **Settings** → **Secrets**; the webhook turns on by itself |
+| A webhook header or password the source shows as `**********` | The source redacts credentials | The webhook is imported **turned off**, and each credential becomes a secret [waiting for a value](./secrets.mdx#secrets-waiting-for-a-value). Set it on **Pacts** → **Settings** → **Secrets**; the webhook turns on by itself |
 | A webhook that refers to a secret Apiome does not have | Apiome resolves `${user.<name>}` from its own secrets | Create the secret, then run again |
 | Webhook events Apiome does not fire | PactFlow-only events | They are left out; a webhook with no event left is not imported |
 | A pacticipant's display name | An Apiome pacticipant has one name: the one pacts use | Nothing; the name is kept |
@@ -285,7 +285,7 @@ Run again with a larger `--matrix-limit`.
 
 ## After the import
 
-- [ ] **Set the secrets** the report lists on **Contracts** → **Settings** → **Secrets** (each reads
+- [ ] **Set the secrets** the report lists on **Pacts** → **Settings** → **Secrets** (each reads
       **No value**); the webhooks waiting for them turn on by themselves.
 - [ ] **Check the answers agree.** The wizard's [Switch over](#switch-over) step asks both brokers
       the same can-i-deploy questions. From the command line, run `apiome pact can-i-deploy` for one

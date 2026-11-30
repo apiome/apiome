@@ -7,7 +7,7 @@
  *
  * Tables are real `<table>`s with captions and column headers; every control is a native input,
  * select, checkbox or button, so the pages are read and driven from the keyboard like the other
- * Contracts pages.
+ * Pacts pages.
  */
 
 import * as React from 'react';
@@ -94,7 +94,7 @@ export function WebhooksTable({
   return (
     <div className="ppx__table-wrap">
       <table className="ppx__table" data-testid="pwx-webhooks-table">
-        <caption className="sr-only">Contract webhooks</caption>
+        <caption className="sr-only">Pact webhooks</caption>
         <thead>
           <tr>
             <th scope="col">Webhook</th>

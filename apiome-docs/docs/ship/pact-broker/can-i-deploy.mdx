@@ -32,7 +32,7 @@ from the API. To look at many versions at once, use the [**Matrix**](./matrix.md
 
 The **Can I deploy?** page asks the same question from the app and explains the answer.
 
-1. In the rail, under **Ship**, click **Contracts**.
+1. In the rail, under **Ship**, click **Pacts**.
 2. Click the **Can I deploy** tab.
 3. In **Pacticipant**, type or choose the application being deployed.
 4. In **Version**, type or choose its version. Once the pacticipant is known, the list suggests its
@@ -404,7 +404,7 @@ deploy-gate policy (`PUT …/gate/policy`) to one of three levels:
 - **What never blocks.** A project with no bound pacticipant, no published version or no pacts; a
   caller without `pacts:view`, who is told the gate was not checked rather than shown the verdict; and
   a read that fails.
-- **In the publish dialog.** Open **Publish** on a version. The **Contracts** card lists the failing
+- **In the publish dialog.** Open **Publish** on a version. The **Pacts** card lists the failing
   rows and, under `block`, says that publishing is blocked. The card stays hidden when there is nothing
   to report.
 - **Get past a block.** Turn on **Force publish** and enter a reason. The reason and the verdict are

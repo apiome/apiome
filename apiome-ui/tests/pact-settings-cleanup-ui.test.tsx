@@ -1,5 +1,5 @@
 /**
- * **Contracts settings → Clean-up** — PFX-8.14 (#7311).
+ * **Pacts settings → Clean-up** — PFX-8.14 (#7311).
  *
  * * the rules read as sentences with how much each keeps; deployed / released has no remove
  *   button; the preview headline, its list, and Recently deleted with Restore; axe passes;
@@ -7,7 +7,7 @@
  *   goes back; an invalid count or a repeated tag is refused before anything is sent;
  * * REST refusing a rule set that would remove a deployed version shows the sentence;
  * * clean-up off: the preview reads "Nothing is removed while clean-up is off.";
- * * without the Contracts admin permission every control is read-only, said once, no Restore;
+ * * without the Pacts admin permission every control is read-only, said once, no Restore;
  * * **Restore** restores a version (by its pacticipant and number) or a pacticipant (by id);
  * * the tabs link Clean-up and Verification; a refused read offers **Try again**.
  *
@@ -31,7 +31,7 @@ jest.mock('next/link', () => ({
 }));
 
 import fixture from './fixtures/pact-retention.json';
-import ContractsSettingsClient from '../src/app/components/ade/pactSettings/ContractsSettingsClient';
+import PactsSettingsClient from '../src/app/components/ade/pactSettings/PactsSettingsClient';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 const AXE_OPTIONS = { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } };
@@ -87,7 +87,7 @@ beforeEach(() => {
 });
 
 async function renderPage() {
-  const view = render(<ContractsSettingsClient />);
+  const view = render(<PactsSettingsClient />);
   await screen.findByTestId('pcx-rules');
   await waitFor(() => expect(screen.getByTestId('pcx-preview-count')).toHaveTextContent('412'));
   await screen.findByTestId('pcx-deleted-table');
@@ -97,7 +97,7 @@ async function renderPage() {
 describe('Clean-up', () => {
   it('shows the rules as sentences, the preview and Recently deleted, and passes axe', async () => {
     const { container } = await renderPage();
-    expect(screen.getByRole('heading', { name: 'Contracts settings' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Pacts settings' })).toBeInTheDocument();
     const deployed = screen.getByTestId('pcx-rule-deployed');
     expect(deployed).toHaveTextContent('Every version deployed or released anywhere');
     expect(deployed).toHaveTextContent('always · 9 versions');
@@ -198,18 +198,18 @@ describe('Clean-up', () => {
   it('says nothing is removed while clean-up is off', async () => {
     answers[POLICY] = () => ({ status: 200, body: { ...fixture.policy, nightly_enabled: false, next_run_at: null } });
     answers[PREVIEW] = () => ({ status: 200, body: { ...fixture.preview, nightly_enabled: false } });
-    render(<ContractsSettingsClient />);
+    render(<PactsSettingsClient />);
     expect(await screen.findByTestId('pcx-preview-off')).toHaveTextContent('Nothing is removed while clean-up is off.');
     expect(screen.getByTestId('pcx-preview')).toHaveTextContent('Turned on, 412 of 1,904 versions would go');
     expect(screen.getByTestId('pcx-rules')).toHaveTextContent('Off: nothing is ever removed.');
     expect(screen.getByTestId('pcx-nightly')).not.toBeChecked();
   });
 
-  it('is read-only without the Contracts admin permission, and says so once', async () => {
+  it('is read-only without the Pacts admin permission, and says so once', async () => {
     answers[POLICY] = () => ({ status: 200, body: { ...fixture.policy, can_edit: false } });
     answers[DELETED] = () => ({ status: 200, body: { ...fixture.deleted, can_restore: false } });
-    render(<ContractsSettingsClient />);
-    expect(await screen.findByTestId('pcx-read-only')).toHaveTextContent('needs the Contracts admin permission');
+    render(<PactsSettingsClient />);
+    expect(await screen.findByTestId('pcx-read-only')).toHaveTextContent('needs the Pacts admin permission');
     expect(screen.getAllByRole('note')).toHaveLength(1);
     expect(screen.getByLabelText('Versions kept on each main branch')).toBeDisabled();
     expect(screen.getByTestId('pcx-nightly')).toBeDisabled();
@@ -255,7 +255,7 @@ describe('Clean-up', () => {
 
   it('offers Try again when the rules cannot be read', async () => {
     answers[POLICY] = () => ({ status: 403, body: { success: false, error: 'Permission denied' } });
-    render(<ContractsSettingsClient />);
+    render(<PactsSettingsClient />);
     expect(await screen.findByText('The clean-up rules could not be read')).toBeInTheDocument();
     answers[POLICY] = () => ({ status: 200, body: fixture.policy });
     fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
@@ -264,7 +264,7 @@ describe('Clean-up', () => {
 
   it('says when nothing is waiting to be purged', async () => {
     answers[DELETED] = () => ({ status: 200, body: { ...fixture.deleted, items: [], count: 0 } });
-    render(<ContractsSettingsClient />);
+    render(<PactsSettingsClient />);
     expect(await screen.findByTestId('pcx-deleted-empty')).toHaveTextContent('nothing was deleted in the last 30 days');
   });
 });

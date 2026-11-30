@@ -36,7 +36,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_CRUMBS } from '@lib/pact-overview';
+import { PACTS_CRUMBS } from '@lib/pact-overview';
 import type { Cadence } from '@lib/pact-remediation';
 import { verificationRoute } from '@lib/pact-verification';
 import {
@@ -61,7 +61,7 @@ import {
 } from '@lib/pact-verify-run';
 import { toast } from '@/app/components/ui/toast';
 import { finishedToast, runIsOver, type LiveRun } from '@lib/pact-verify-live';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { AddTargetDialog, PreviewAside, ScheduleDialog, SelectorRules, type PreviewState } from './VerifyRunPanels';
 import { RunDrawer } from './RunDrawer';
 import { UploadResultsDialog } from './UploadResultsDialog';
@@ -241,9 +241,9 @@ export function VerifyRunClient({ initialProvider }: VerifyRunClientProps) {
     <Page>
       <PageHeader
         title="Run a verification"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Verification' }, { label: 'Run' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Verification' }, { label: 'Run' }]}
         description="Replay consumers’ pacts against a running provider and record what it really answers."
-        tabs={<ContractsTabs active="verification" />}
+        tabs={<PactsTabs active="verification" />}
         actions={
           canRun ? (
             <>

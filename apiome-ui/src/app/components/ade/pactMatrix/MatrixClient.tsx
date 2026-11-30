@@ -18,8 +18,8 @@ import * as React from 'react';
 import { Plus, RefreshCw, Trash2 } from 'lucide-react';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { PUBLISH_SNIPPET, type Pacticipant } from '@lib/pact-pacticipants';
 import {
@@ -248,11 +248,11 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="matrix" />}
+        tabs={<PactsTabs active="matrix" />}
         title="Matrix"
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Matrix' },
         ]}
         description="Which consumer versions were verified against which provider versions, and whether they work together."

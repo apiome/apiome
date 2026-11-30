@@ -1,4 +1,4 @@
-"""The Contracts guided set-up — PFX-8.20 (#7317).
+"""The Pacts guided set-up — PFX-8.20 (#7317).
 
 Without a database (``test_pact_setup_db`` runs the SQL):
 

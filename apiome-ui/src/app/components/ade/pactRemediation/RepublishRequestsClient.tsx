@@ -17,8 +17,8 @@ import { RefreshCw } from 'lucide-react';
 import { Badge } from '@/app/components/ui/Badge';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { formatWhen, shortVersion } from '@lib/pact-pacticipants';
 import { pactRoute, shortSha } from '@lib/pact-detail';
@@ -169,11 +169,11 @@ export default function RepublishRequestsClient({ state }: { state: string }) {
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="health" />}
+        tabs={<PactsTabs active="health" />}
         title="Re-publish requests"
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Re-publish requests' },
         ]}
         description="When a pact goes unverified past its stale threshold, its consumer is asked to re-publish it. Each request is tracked until it is answered or expires."

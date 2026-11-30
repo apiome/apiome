@@ -3,7 +3,7 @@ info:
   title: Pet Store Events
   version: 1.0.0
   description: >-
-    Events the Pet Store publishes when pets are added and adopted. Used by the Contracts demo:
+    Events the Pet Store publishes when pets are added and adopted. Used by the Pacts demo:
     the Notification Service's message pact is checked against this document, and its hosted mock
     delivers these messages over WebSocket and SSE.
 channels:

@@ -510,7 +510,7 @@ def report_lines(
 
 
 #: Where a held pact is reviewed, for the report.
-HELD_REVIEW_PAGE = "Contracts → Generate a pact from a mock → Keep it current from CI"
+HELD_REVIEW_PAGE = "Pacts → Generate a pact from a mock → Keep it current from CI"
 
 
 def recording_lines(recording: Optional[Mapping[str, Any]]) -> list[str]:

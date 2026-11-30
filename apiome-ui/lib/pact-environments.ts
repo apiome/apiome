@@ -1,5 +1,5 @@
 /**
- * The **Environments** pages of the Contracts workspace (PFX-5.7, #6951): the shapes REST answers,
+ * The **Environments** pages of the Pacts workspace (PFX-5.7, #6951): the shapes REST answers,
  * the routes, the checks the `/api/pact/*` proxies run before forwarding, and the pure helpers the
  * pages draw with.
  *

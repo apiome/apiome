@@ -537,7 +537,7 @@ def add_webhook(plan: Plan, href: str, document: Mapping[str, Any]) -> None:
 
     * A redacted secret (``**********`` header, password) is sent as it is: Apiome keeps it as a
       secret with no value yet and imports the webhook turned off, waiting for it (PFX-8.15); setting
-      the value under Contracts → Settings → Secrets turns the webhook on.
+      the value under Pacts → Settings → Secrets turns the webhook on.
     * An event Apiome does not fire is left out; with none left the webhook is not imported.
     * A ``${user.<name>}`` reference stays: Apiome resolves the same syntax, from its own secrets.
 
@@ -590,7 +590,7 @@ def add_webhook(plan: Plan, href: str, document: Mapping[str, Any]) -> None:
             "webhook",
             subject,
             f"the source does not export {', '.join(redacted)}: imported turned off, waiting for a value — "
-            "set it under Contracts → Settings → Secrets and the webhook turns on",
+            "set it under Pacts → Settings → Secrets and the webhook turns on",
         )
     for name in secret_references(body):
         plan.note(

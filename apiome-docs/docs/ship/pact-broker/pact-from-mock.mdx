@@ -20,7 +20,7 @@ pact that expects only those.
 
 There are three ways to do it:
 
-- [From the page](#record-review-and-publish-from-the-page) — **Contracts** → **Generate a pact
+- [From the page](#record-review-and-publish-from-the-page) — **Pacts** → **Generate a pact
   from a mock**. Best for the first pact, and for looking at what a consumer really calls.
 - [From a pipeline](#record-from-a-pipeline) — `apiome pact record` or the GitHub Action's
   `record` command wraps the consumer's tests and publishes the pact when they pass.
@@ -38,7 +38,7 @@ teams a hosted stub that answers only with what the published pacts promise.
 
 ## Record, review and publish from the page
 
-Open **Contracts**, find **Start something**, and **click “Generate a pact from a mock”** (or go to
+Open **Pacts**, find **Start something**, and **click “Generate a pact from a mock”** (or go to
 `/ade/dashboard/pacts/from-mock`). The **Publish a pact** page also leads here, from its **Record
 from a mock** tab.
 
@@ -414,7 +414,7 @@ decide what happens to each build's pact.
 
 <Screenshot id="pact-from-mock-ci" alt="Generate a pact from a mock with Keep it current from CI chosen for Billing API 2.7.0 and Orders UI: the pipeline step apiome pact record --mock billing-api/2.7.0 --consumer Orders UI --publish -- npm test, the Publish when select on The tests pass and the If the pact got looser select on Publish and tell me, the line Last run: main · 3.4.0+a1c9e02 · 6 interactions · unchanged, and under Held for review one pact from Orders UI 3.4.1+b2d0f13 that no longer expects one field, with its Review button." />
 
-1. Go to **Contracts** → **Generate a pact from a mock**, choose the mock (project and version) and
+1. Go to **Pacts** → **Generate a pact from a mock**, choose the mock (project and version) and
    the consumer, and under **Where the interactions come from** choose **Keep it current from CI**.
 2. Copy the pipeline step into the consumer's CI:
 
@@ -452,7 +452,7 @@ notification links to the published pact.
 ### Review a held pact
 
 A held pact is never lost: it stays under **Held for review** until someone decides, and the
-**Contracts** landing's status strip says how many wait.
+**Pacts** landing's status strip says how many wait.
 
 1. Select **Review** next to the pact.
 2. Read **Changes since the last pact**: what it no longer expects comes first. **Pact JSON** shows
@@ -498,9 +498,9 @@ A request no pact covers is answered by the spec mock, so the stub is never a de
 
 <Screenshot id="pact-stub-dialog" alt="The Serve pacts as a mock dialog: Provider set to Billing Service, Pacts to serve on All consumers · latest on main with Orders UI · 3.4.0 and Whatever is deployed to production among the options, When no interaction matches on Answer from the spec with the hint that falling back to the spec mock means the stub is never a dead end, the stub URL ending in ~pacts/billing-service/main, The same, from anywhere with the apiome pact stub command, and the Cancel and Create stub buttons." />
 
-1. Open **Contracts** → **Generate a pact from a mock**, and choose the mock in section 1. Its spec
+1. Open **Pacts** → **Generate a pact from a mock**, and choose the mock in section 1. Its spec
    answers what no pact covers. You can also choose **Serve as a mock** in the ⋯ menu of a row on
-   the **Contracts** landing.
+   the **Pacts** landing.
 2. Select **Serve pacts as a mock** in the page header.
 3. Choose the **Provider** whose pacts the stub serves.
 4. Choose the **Pacts to serve**:

@@ -617,13 +617,13 @@ app.include_router(pact_verifier_router)  # PFX-3.2 (#6932): hosted provider ver
 app.include_router(pact_verification_ops_router)  # PFX-5.5 (#6949): verification results and operations
 app.include_router(pact_remediation_router)  # PFX-6.2 (#6954): verification settings, re-publish requests
 app.include_router(pact_health_router)  # PFX-6.3 (#6955): contract health rollup and verification analytics
-app.include_router(pact_integrations_router)  # PFX-8.1 (#7298): the Contracts landing's integrations list
+app.include_router(pact_integrations_router)  # PFX-8.1 (#7298): the Pacts landing's integrations list
 app.include_router(pact_secret_router)  # PFX-6.5 (#6957): workspace secrets for webhooks and targets
 app.include_router(pact_migration_router)  # PFX-6.7 (#6959): import from a Pact Broker / PactFlow
 app.include_router(pact_migration_run_router)  # PFX-8.16 (#7313): the Migration wizard's server-side runs
 app.include_router(pact_provider_state_router)  # PFX-3.3 (#6933): provider-state registry
 app.include_router(pact_provider_scaffold_router)  # PFX-8.19 (#7316): provider test scaffolding
-app.include_router(pact_setup_router)  # PFX-8.20 (#7317): the Contracts guided set-up
+app.include_router(pact_setup_router)  # PFX-8.20 (#7317): the Pacts guided set-up
 app.include_router(pact_capture_router)  # PFX-9.1 (#7319): consumer-tagged mock capture
 app.include_router(pact_broker_environment_router)
 app.include_router(pact_broker_matrix_router)
@@ -1415,7 +1415,7 @@ async def startup_event():
                             process_operational_retention_sweep(thread_db)
                         except Exception:
                             log.exception("operational retention sweep")
-                        # Each workspace with Contracts clean-up on runs its rules once a day
+                        # Each workspace with Pacts clean-up on runs its rules once a day
                         # after 02:00 UTC (PFX-8.14, #7311), before the purge below.
                         try:
                             from .pact_retention_policy_store import run_nightly_clean_up

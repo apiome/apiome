@@ -111,7 +111,7 @@ CODE_REPOSITORY_NOT_REGISTERED = "pact-status-repository-not-registered"
 CODE_PROVIDER_UNSUPPORTED = "pact-status-provider-unsupported"
 #: Status publishing is switched off for the deployment (``APIOME_PROVIDER_CHECKS_ENABLED``).
 CODE_DISABLED = "check-publishing-disabled"
-#: The workspace switched this kind of status off (Contracts → Settings → CI and commit statuses, PFX-8.15).
+#: The workspace switched this kind of status off (Pacts → Settings → CI and commit statuses, PFX-8.15).
 CODE_SWITCHED_OFF = "pact-status-switched-off"
 #: The status id names no status of this workspace.
 CODE_STATUS_NOT_FOUND = "pact-status-not-found"

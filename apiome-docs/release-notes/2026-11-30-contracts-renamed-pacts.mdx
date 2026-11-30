@@ -1,0 +1,28 @@
+---
+slug: contracts-renamed-pacts
+title: "Contracts is now called Pacts"
+description: "The Pact Broker area of the app has a name that says what it holds."
+authors: [apiome]
+---
+
+**Contracts** in the rail is now **Pacts**. Nothing moved: the pages, their addresses
+(`/ade/dashboard/pacts/…`), the `apiome pact` commands, the REST routes and the permissions are the
+same. See [The Pacts workspace](/ship/pact-broker/overview#the-pacts-workspace).
+
+{/* truncate */}
+
+- **Why.** Everything in the area is Pact work: pacts, pacticipants, the matrix, can-i-deploy,
+  verification, environments and webhooks. The name **Contracts** is kept for a different job:
+  checking your own requests and responses against a project's OpenAPI or Arazzo spec.
+- **In the app.** The rail item, the landing's title, breadcrumbs (**Home › Pacts**), **Pacts
+  settings**, **Pact health**, the **Pacts** card of the **Publish** dialog and the **Pacts
+  required** switch of an environment.
+- **In messages.** The CLI, the MCP tools and the REST API point to **Pacts → Settings → …** where
+  they said **Contracts → Settings → …**, and the permission is called the **Pacts admin**
+  permission (still `pacts:delete`).
+- **In the guide.** [Pact health](/ship/pact-broker/contract-health) and
+  [Pact webhooks](/ship/pact-broker/webhooks) are the new titles of two pages; their addresses are
+  unchanged.
+
+Words such as **provider contract** and the `contract_published` webhook event keep their names:
+they are Pact Broker terms.

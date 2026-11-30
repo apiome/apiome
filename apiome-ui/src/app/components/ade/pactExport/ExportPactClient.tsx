@@ -23,7 +23,7 @@ import { Alert, Button } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
-import { CONTRACTS_CRUMBS } from '@lib/pact-overview';
+import { PACTS_CRUMBS } from '@lib/pact-overview';
 import {
   EMPTY_DERIVE_EXPORT,
   EMPTY_PACT_FILE,
@@ -38,7 +38,7 @@ import {
   type PostmanDraft,
   type ScaffoldDraft,
 } from '@lib/pact-export';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { fetchProviders } from '../pactVerifyRun/verifyRunApi';
 import { DerivePanel } from './DerivePanel';
 import { PactFilePanel } from './PactFilePanel';
@@ -92,9 +92,9 @@ export function ExportPactClient({ prefill }: ExportPactClientProps) {
     <Page>
       <PageHeader
         title="Export a contract"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Export' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Export' }]}
         description="Take a contract out as a pact, a Postman collection or a file."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           <Button variant="outline" asChild>
             <Link href={EXPORT_STUDIO_ROUTE}>

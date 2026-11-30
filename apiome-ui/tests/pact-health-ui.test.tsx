@@ -1,5 +1,5 @@
 /**
- * The **Contract health** pages and the health badges of the **Verification** page — PFX-6.3 (#6955).
+ * The **Pact health** pages and the health badges of the **Verification** page — PFX-6.3 (#6955).
  *
  * Health page:
  * * the KPI strip and every pair, worst first, with its state, concerns and analytics; each pair
@@ -79,7 +79,7 @@ beforeEach(() => {
   installFetch();
 });
 
-describe('Contract health', () => {
+describe('Pact health', () => {
   it('lists every pair worst first with its state, concerns and analytics, and passes axe', async () => {
     const { container } = render(<HealthClient window="30d" state={null} />);
     const table = await screen.findByTestId('phx-pairs-table');

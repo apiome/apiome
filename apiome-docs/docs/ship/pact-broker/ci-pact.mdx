@@ -14,7 +14,7 @@ answer in one pull-request comment; for GitLab CI and Bitbucket Pipelines there 
 [theirs](#jenkins-and-azure-pipelines). Every step is also one shell command, so the same lines
 work in any other runner.
 
-**Copy a pipeline from the app.** In **Contracts**, click **Settings**, then **CI and commit
+**Copy a pipeline from the app.** In **Pacts**, click **Settings**, then **CI and commit
 statuses**. **Pipeline recipes** shows the GitHub Actions, GitLab CI, Jenkins and Azure Pipelines
 pipelines of this page — exactly the files below — and **Broker address** shows your workspace's
 `PACT_BROKER_BASE_URL`, with **Create a key with Pact scopes** for the token. See
@@ -197,7 +197,7 @@ apiome pact create-webhook https://ci.example.com/hooks/ledger-verify \
 ```
 
 To start a GitHub Actions workflow directly, create the webhook with a GitHub target as
-[Contract webhooks](./webhooks.mdx#start-a-github-actions-workflow) shows; `create-webhook` sends plain HTTP requests only.
+[Pact webhooks](./webhooks.mdx#start-a-github-actions-workflow) shows; `create-webhook` sends plain HTTP requests only.
 
 ## 3. Deploy, gated on contracts
 

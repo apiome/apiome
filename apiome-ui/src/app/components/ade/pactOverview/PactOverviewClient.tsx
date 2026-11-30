@@ -1,11 +1,11 @@
 'use client';
 
 /**
- * **Contracts** — `/ade/dashboard/pacts`, the landing of the Contracts area (PFX-8.1, #7298).
+ * **Pacts** — `/ade/dashboard/pacts`, the landing of the Pacts area (PFX-8.1, #7298).
  *
  * Built to `docs/mockups/contracts/overview.html`:
  *
- * * the area's **tab row** ({@link ContractsTabs}), shared by every Contracts page;
+ * * the area's **tab row** ({@link PactsTabs}), shared by every Pacts page;
  * * one **status strip** (DESIGN.md §5.4) for failing, stale, provider-less and pending
  *   integrations, one detail row open at a time — or, when nothing needs attention, the first-visit
  *   explainer in its place, so the page never stacks two banners;
@@ -50,7 +50,7 @@ import { EXPORT_ROUTE } from '@lib/pact-export';
 import type { HealthOverview } from '@lib/pact-health';
 import { heldStatus, type HeldList } from '@lib/pact-recording';
 import {
-  CONTRACTS_CRUMBS,
+  PACTS_CRUMBS,
   FILTER_LABEL,
   INTEGRATION_FILTERS,
   INTEGRATIONS_PAGE_SIZE,
@@ -68,7 +68,7 @@ import { fetchHeldPacts } from '../pactFromMock/recordingApi';
 import { HealthKpis } from '../pactHealth/HealthPanels';
 import { NetworkGraphSvg } from '../pactNetwork/NetworkGraphSvg';
 import { networkLayout } from '../pactNetwork/networkLayoutModel';
-import { ContractsTabs } from './ContractsTabs';
+import { PactsTabs } from './PactsTabs';
 import {
   CommandDialog,
   FirstRunChecklist,
@@ -85,7 +85,7 @@ const WRITE_PERMISSION = 'pacts:create';
 type IntegrationsRead = { data: PactIntegrationsPage | null; error: string | null };
 
 /**
- * The Contracts landing.
+ * The Pacts landing.
  *
  * @param props - The address it was opened with.
  * @returns The page.
@@ -186,10 +186,10 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
   return (
     <Page>
       <PageHeader
-        title="Contracts"
-        breadcrumb={[CONTRACTS_CRUMBS[0], { label: 'Contracts' }]}
+        title="Pacts"
+        breadcrumb={[PACTS_CRUMBS[0], { label: 'Pacts' }]}
         description="What services need from each other, and whether a version can deploy."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           canWrite ? (
             <Button variant="outline" asChild data-testid="ctx-publish-provider-contract">
@@ -235,10 +235,10 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
               data-testid="ctx-error"
             />
           ) : stripItems.length > 0 ? (
-            <StatusStrip aria-label="Contract status" caption="Needs you" storageKey="contracts:overview" items={stripItems} />
+            <StatusStrip aria-label="Pact status" caption="Needs you" storageKey="pacts:overview" items={stripItems} />
           ) : data && !empty ? (
-            <DismissibleCallout id="contracts-explainer" reopenFrom="The Contracts guide in Help">
-              <strong>A contract is what one service needs from another.</strong> Consumers publish pacts,
+            <DismissibleCallout id="pacts-explainer" reopenFrom="The Pacts guide in Help">
+              <strong>A pact records what one service needs from another.</strong> Consumers publish pacts,
               providers publish their spec or verify against the pacts, and Apiome tells you whether a version
               is safe to deploy.
             </DismissibleCallout>
@@ -246,8 +246,8 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
 
           {data && !empty ? (
             <FactsLine
-              page="contracts"
-              aria-label="Contracts summary"
+              page="pacts"
+              aria-label="Pacts summary"
               facts={[
                 { id: 'integrations', value: data.counts.integrations, label: data.counts.integrations === 1 ? 'integration' : 'integrations' },
                 { id: 'verified', value: data.counts.verified, label: 'verified' },

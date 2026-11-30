@@ -1,4 +1,4 @@
-"""The Contracts landing's integrations list against a live Postgres — PFX-8.1 (#7298).
+"""The Pacts landing's integrations list against a live Postgres — PFX-8.1 (#7298).
 
 What only the real schema proves:
 

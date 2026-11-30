@@ -161,7 +161,7 @@ def test_a_redacted_secret_is_sent_for_apiome_to_keep_waiting() -> None:
     assert record["uuid"] == "u1"
     detail = plan.findings[0].detail
     assert "header Authorization" in detail and "basic-auth password" in detail
-    assert "Contracts → Settings → Secrets" in detail
+    assert "Pacts → Settings → Secrets" in detail
 
 
 def test_secret_references_are_found_once_each() -> None:

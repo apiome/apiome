@@ -62,7 +62,7 @@ import {
   type RecordingPhase,
 } from '@lib/pact-from-mock';
 import { DEFAULT_MATRIX_LIMIT, MATRIX_ROUTE, matrixQueryParams } from '@lib/pact-matrix';
-import { CONTRACTS_CRUMBS } from '@lib/pact-overview';
+import { PACTS_CRUMBS } from '@lib/pact-overview';
 import { defaultSelectors, differenceView, type DifferenceView } from '@lib/pact-publish-check';
 import {
   EMPTY_WHOSE,
@@ -71,7 +71,7 @@ import {
   readPactFile,
   validateWhose,
 } from '@lib/pact-publish-page';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { CheckResultCard, DifferenceDrawer, type CheckState } from '../pactPublish/CheckPanels';
 import { ResultDialog, type PublishResult } from '../pactPublish/PublishPanels';
 import {
@@ -696,9 +696,9 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
     <Page>
       <PageHeader
         title="Generate a pact from a mock"
-        breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Pact from a mock' }]}
+        breadcrumb={[...PACTS_CRUMBS, { label: 'Pact from a mock' }]}
         description="Run your consumer against the hosted mock. Apiome watches what it asks for and writes the pact — no Pact library, no test rewrite."
-        tabs={<ContractsTabs active="overview" />}
+        tabs={<PactsTabs active="overview" />}
         actions={
           <>
             <Button variant="outline" onClick={() => setStubOpen(true)} data-testid="pfm-stub-open">

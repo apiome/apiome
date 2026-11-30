@@ -18,6 +18,7 @@ _Status: **filed** (2026-11-19): milestone and project exist and the tickets are
 | §4 | Everything in `apiome/private-suite` about contracts / Pact, and where it goes | PACTFLOW roadmap §3 |
 | §5 | Foundations that already shipped and are reused (not re-planned) | CTG, ECA, XPC |
 | §6 | Set-up steps on approval | — |
+| §9 | **Contracts** — check your own payloads against a project's OpenAPI operations and Arazzo workflows, from the UI and the CLI (added 2026-11-30; separate from the Pact area, which is now named **Pacts**) | [`ROADMAP_CONTRACT_TESTING.md`](ROADMAP_CONTRACT_TESTING.md) (`SCT`, 48 issues, 8 epics) |
 
 Estimated size: **~128 tickets** (19 epics + umbrella + ~108 issues). RC10 MVP is a deliberately smaller set
 (§2.2, §3.2); the rest is V2 and may slip to RC10 only by an explicit decision.
@@ -145,3 +146,25 @@ that extends it.
 ## 8. Issue numbers
 
 Umbrellas: PFX [#6906](https://github.com/apiome/apiome/issues/6906), CAG [#6966](https://github.com/apiome/apiome/issues/6966). Epics and issues are listed in the two roadmaps. The Apiome: RC10 project orders every ticket by *Rank*.
+
+## 9. Contracts: spec payload contract testing (`SCT`) — added 2026-11-30
+
+Goal: a user checks a request, a response, a recording or a sequence of calls they already have against an
+operation (OpenAPI) or a workflow (Arazzo) of a project version, saves it as a contract, and runs it in CI.
+This is **not** Pact: the Pact Broker area built in §2 was renamed **Pacts** on 2026-11-30, and **Contracts**
+is this feature. Roadmap: [`ROADMAP_CONTRACT_TESTING.md`](ROADMAP_CONTRACT_TESTING.md). Umbrella
+[#7365](https://github.com/apiome/apiome/issues/7365).
+
+| Epic | Scope | Issues | MVP issues |
+| --- | --- | --- | --- |
+| SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Naming gate, mockups, exchange format, permission and scopes | 4 | 1.1–1.4 |
+| SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI: resolution, request, response, findings, REST, corpus | 7 | 2.1–2.5, 2.7 |
+| SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence, contract files, redaction | 7 | 3.1–3.3, 3.5, 3.7 |
+| SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4 | 4.1–4.3 |
+| SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | `apiome contract check | test | trace`, GitHub Action, MCP | 7 | 5.1, 5.2, 5.4, 5.5 |
+| SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI and the UI ↔ CLI parity ledger | 9 | 6.1–6.6, 6.9 |
+| SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Publish card, gate signals, notifications, consumer registry, demo data and hub | 6 | 7.6 |
+| SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | AsyncAPI, GraphQL, gRPC and live mode | 4 | — |
+
+57 tickets (#7365–#7421): 30 MVP issues, 18 V2. In the RC10 milestone and project, ranked 206–253 in the
+order of execution of the roadmap's §5 (MVP first); epics and the umbrella carry Planning = Umbrella.

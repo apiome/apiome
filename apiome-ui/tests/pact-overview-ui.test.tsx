@@ -1,5 +1,5 @@
 /**
- * The **Contracts** landing and the area's tab row — PFX-8.1 (#7298).
+ * The **Pacts** landing and the area's tab row — PFX-8.1 (#7298).
  *
  * Landing (`docs/mockups/contracts/overview.html`, Notes → States):
  * * populated: the tab row with Overview active, one status strip (the failing chip open), the
@@ -11,7 +11,7 @@
  * * search, chips, page and view go into the address; anything unusable in it is reported;
  * * an action with no screen yet opens its command; the network view draws the page's integrations.
  *
- * Tab row: every Contracts page's header draws it with its own tab active (a source check over every
+ * Tab row: every Pacts page's header draws it with its own tab active (a source check over every
  * page client, and a render of the shared component).
  *
  * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `pact-overview` and `pact-overview-empty`.
@@ -39,8 +39,8 @@ jest.mock('next/link', () => ({
 import fixture from './fixtures/pact-overview.json';
 import health from './fixtures/pact-health.json';
 import PactOverviewClient from '../src/app/components/ade/pactOverview/PactOverviewClient';
-import { ContractsTabs } from '../src/app/components/ade/pactOverview/ContractsTabs';
-import { CONTRACTS_TABS, readOverviewQuery, type PactIntegrationsPage } from '../lib/pact-overview';
+import { PactsTabs } from '../src/app/components/ade/pactOverview/PactsTabs';
+import { PACTS_TABS, readOverviewQuery, type PactIntegrationsPage } from '../lib/pact-overview';
 import { countHeaderActions, pageGateViolations } from './helpers/page-gates';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
@@ -101,7 +101,7 @@ beforeEach(() => {
 const open = (query: Record<string, string> = {}) =>
   render(<PactOverviewClient query={readOverviewQuery(query)} />);
 
-describe('Contracts landing', () => {
+describe('Pacts landing', () => {
   it('shows the strip, facts, every integration worst first and the ways in, and passes axe', async () => {
     const { container } = open();
     await screen.findByTestId('ctx-count');
@@ -109,12 +109,12 @@ describe('Contracts landing', () => {
     await screen.findByTestId('ctx-publish');
 
     // The tab row, Overview active.
-    const tabs = screen.getByTestId('contracts-tabs');
+    const tabs = screen.getByTestId('pacts-tabs');
     expect(within(tabs).getByRole('link', { name: /Overview/ })).toHaveAttribute('aria-current', 'page');
-    expect(within(tabs).getAllByRole('link')).toHaveLength(CONTRACTS_TABS.length);
+    expect(within(tabs).getAllByRole('link')).toHaveLength(PACTS_TABS.length);
 
     // One strip, the failing chip open.
-    const strip = screen.getByRole('group', { name: 'Contract status' });
+    const strip = screen.getByRole('group', { name: 'Pact status' });
     expect(within(strip).getAllByRole('button').map((chip) => chip.textContent)).toEqual([
       expect.stringContaining('1 failing'),
       expect.stringContaining('1 stale'),
@@ -124,8 +124,8 @@ describe('Contracts landing', () => {
     expect(screen.getByText('Orders UI → Billing Service failed its newest verification.')).toBeVisible();
 
     // The facts line.
-    expect(screen.getByLabelText('Contracts summary')).toHaveTextContent('6 integrations');
-    expect(screen.getByLabelText('Contracts summary')).toHaveTextContent('9 pacticipants');
+    expect(screen.getByLabelText('Pacts summary')).toHaveTextContent('6 integrations');
+    expect(screen.getByLabelText('Pacts summary')).toHaveTextContent('9 pacticipants');
 
     // The table.
     const rows = within(table).getAllByRole('row').slice(1);
@@ -173,7 +173,7 @@ describe('Contracts landing', () => {
     expect(screen.queryByTestId('ctx-ways')).toBeNull();
     const header = container.querySelector('[data-testid="page-header"]')!;
     expect(countHeaderActions(header)).toEqual({ primary: 0, secondary: 0, overflow: 0, selects: [] });
-    expect(screen.getByRole('group', { name: 'Contract status' })).toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Pact status' })).toBeInTheDocument();
   });
 
   it('shows an empty workspace with no strip, no facts and the first-run checklist', async () => {
@@ -181,8 +181,8 @@ describe('Contracts landing', () => {
     const { container } = open();
     expect(await screen.findByTestId('ctx-empty')).toHaveTextContent('No contracts yet');
     await screen.findByTestId('ctx-ways');
-    expect(screen.queryByRole('group', { name: 'Contract status' })).toBeNull();
-    expect(screen.queryByLabelText('Contracts summary')).toBeNull();
+    expect(screen.queryByRole('group', { name: 'Pact status' })).toBeNull();
+    expect(screen.queryByLabelText('Pacts summary')).toBeNull();
     const checklist = screen.getByTestId('ctx-first-run');
     expect(checklist).toHaveTextContent('0 of 4 done');
     expect(checklist).toHaveTextContent('Get one integration verified');
@@ -294,18 +294,18 @@ describe('Contracts landing', () => {
   });
 });
 
-describe('the Contracts tab row', () => {
+describe('the Pacts tab row', () => {
   it('marks only the page’s own tab', () => {
-    render(<ContractsTabs active="health" />);
+    render(<PactsTabs active="health" />);
     const links = screen.getAllByRole('link');
     expect(links.filter((link) => link.getAttribute('aria-current') === 'page').map((l) => l.textContent)).toEqual([
       'Health',
     ]);
   });
 
-  it('is drawn in the header of every Contracts page, with a real tab active', () => {
+  it('is drawn in the header of every Pacts page, with a real tab active', () => {
     const root = join(__dirname, '..', 'src', 'app', 'components', 'ade');
-    const ids = new Set(CONTRACTS_TABS.map((tab) => tab.id));
+    const ids = new Set(PACTS_TABS.map((tab) => tab.id));
     const clients = readdirSync(root)
       .filter((dir) => dir.startsWith('pact') && statSync(join(root, dir)).isDirectory())
       .flatMap((dir) => readdirSync(join(root, dir)).map((file) => join(root, dir, file)))
@@ -314,7 +314,7 @@ describe('the Contracts tab row', () => {
     for (const file of clients) {
       const source = readFileSync(file, 'utf8');
       const headers = source.split('<PageHeader').length - 1;
-      const tabs = [...source.matchAll(/tabs=\{<ContractsTabs active="([a-z-]+)" \/>\}/g)].map((m) => m[1]);
+      const tabs = [...source.matchAll(/tabs=\{<PactsTabs active="([a-z-]+)" \/>\}/g)].map((m) => m[1]);
       expect({ file, tabs: tabs.length }).toEqual({ file, tabs: headers });
       for (const id of tabs) expect(ids).toContain(id);
     }

@@ -1,6 +1,6 @@
-"""``/v1/tenants/{tenant_slug}/pact-contract-settings`` — Contracts commit-status and agent switches, PFX-8.15 (#7312).
+"""``/v1/tenants/{tenant_slug}/pact-contract-settings`` — Pacts commit-status and agent switches, PFX-8.15 (#7312).
 
-The HTTP face of :mod:`app.pact_contract_settings`, for the Contracts **Settings** page's **CI and
+The HTTP face of :mod:`app.pact_contract_settings`, for the Pacts **Settings** page's **CI and
 commit statuses** and **Agents** tabs:
 
 * ``GET …/pact-contract-settings`` — both groups of switches and whether the caller may change them
@@ -50,7 +50,7 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
 @router.get(
     _BASE,
     response_model=ContractSettings,
-    summary="Read the Contracts commit-status and agent switches",
+    summary="Read the Pacts commit-status and agent switches",
     description=(
         "The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's "
         "commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** "

@@ -153,7 +153,7 @@ def test_with_no_flag_it_only_shows_the_sections(httpx_mock: Any) -> None:
     httpx_mock.add_response(url=_SETUP, json=_state())
     result = runner.invoke(app, ["pact", "setup"])
     assert result.exit_code == EXIT_SUCCESS, result.output
-    assert "Contracts set-up: 1 of 6 done" in result.output
+    assert "Pacts set-up: 1 of 6 done" in result.output
     assert "1. [Done] Who talks to whom — 1 pacticipant" in result.output
     assert (
         "2. [Next] Where things run" in result.output
@@ -499,7 +499,7 @@ def test_the_helpers_keep_order_and_drop_nothing() -> None:
     rows, skipped = pull_request_repositories(state)
     assert rows == [{"repository_id": _REPO, "pacticipant": "Billing Service"}]
     assert [item["name"] for item in skipped] == ["acme/scripts"]
-    assert section_lines(state, "markdown")[0] == "**Contracts set-up: 1 of 6 done**"
+    assert section_lines(state, "markdown")[0] == "**Pacts set-up: 1 of 6 done**"
     assert action_lines(
         [{"kind": "environment", "name": "qa", "outcome": "created"}], "markdown"
     ) == ["- environment qa: created"]

@@ -1,6 +1,6 @@
-"""A workspace's Contracts commit-status and agent switches — PFX-8.15 (#7312).
+"""A workspace's Pacts commit-status and agent switches — PFX-8.15 (#7312).
 
-The Contracts **Settings** page's **CI and commit statuses** and **Agents** tabs store their switches
+The Pacts **Settings** page's **CI and commit statuses** and **Agents** tabs store their switches
 in ``pact_contract_settings`` (apiome-db V457; no row = the defaults here):
 
 * **Commit statuses** — whether a pact verdict is written on the consumer's commit
@@ -13,7 +13,7 @@ in ``pact_contract_settings`` (apiome-db V457; no row = the defaults here):
   with the reason and audits the refusal. Whatever the switch says, an agent never records a
   deployment to an environment marked production and never publishes on a main branch.
 
-Reading needs ``pacts:view``; changing a switch needs ``pacts:delete`` (the Contracts admin
+Reading needs ``pacts:view``; changing a switch needs ``pacts:delete`` (the Pacts admin
 permission: Owner and Admin). Every change appends one ``access_audit`` row in its transaction.
 """
 

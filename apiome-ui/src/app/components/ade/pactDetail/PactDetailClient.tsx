@@ -29,8 +29,8 @@ import Link from 'next/link';
 import { PackageOpen, RefreshCw } from 'lucide-react';
 import { Button, EmptyState, LoadingState } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PactsTabs } from '../pactOverview/PactsTabs';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import {
   PACTICIPANTS_ROUTE,
@@ -250,11 +250,11 @@ export default function PactDetailClient({
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="pacticipants" />}
+        tabs={<PactsTabs active="pacticipants" />}
         title={`${consumerName} → ${providerName}`}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Pacticipants', href: PACTICIPANTS_ROUTE },
           { label: consumerName, href: pacticipantRoute(consumer) },
           { label: `Pact with ${providerName}` },

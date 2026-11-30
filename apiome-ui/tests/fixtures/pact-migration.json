@@ -142,57 +142,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",
@@ -504,57 +504,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",
@@ -739,57 +739,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",
@@ -974,57 +974,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",
@@ -1196,57 +1196,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",
@@ -1431,57 +1431,57 @@
       {
         "kind": "webhook",
         "subject": "ci-trigger-1",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-2",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-3",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-4",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-5",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-6",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-7",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-8",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-9",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-10",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "webhook",
         "subject": "ci-trigger-11",
-        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Contracts → Settings → Secrets and the webhook turns on"
+        "detail": "the source does not export header Authorization: imported turned off, waiting for a value — set it under Pacts → Settings → Secrets and the webhook turns on"
       },
       {
         "kind": "pacticipant",

@@ -16,7 +16,7 @@ way to keep pacticipants organised:
   what it will remove before it removes anything. A **retention run** does the same once, on demand.
 - **Purge** removes deleted data for good once the restore window has passed.
 
-The clean-up rules, their preview and **Recently deleted** are on **Contracts** → **Settings** →
+The clean-up rules, their preview and **Recently deleted** are on **Pacts** → **Settings** →
 **Clean-up** (see [Set the clean-up rules](#set-the-clean-up-rules)), and in
 `apiome pact retention show|set|preview`. Labels and single deletes are on the
 [Pacticipants](./pacticipants.mdx) pages. Everything is also in the
@@ -26,7 +26,7 @@ bearer token.
 
 ## Set the clean-up rules
 
-**Contracts** → **Settings** opens on the **Clean-up** tab. It says what is kept, shows what the
+**Pacts** → **Settings** opens on the **Clean-up** tab. It says what is kept, shows what the
 rules would remove if they ran now, and lists what was deleted recently.
 
 <Screenshot id="pact-settings-cleanup" alt="The Clean-up tab: keep rules as sentences with a count each, the nightly switch and restore window, If it ran now with 412 of 1,904 versions, and Recently deleted with Restore." />
@@ -63,7 +63,7 @@ first: who deleted each (**Clean-up** for the nightly run), what comes back with
 purged. Click **Restore** to bring one back. A restored version comes back with its pacts, results
 and deployments; a restored pacticipant with the versions deleted with it.
 
-Saving the rules and **Restore** need the Contracts admin permission (`pacts:delete`: **Admin** or
+Saving the rules and **Restore** need the Pacts admin permission (`pacts:delete`: **Admin** or
 **Owner**). Everyone else sees the tab read-only, with a note saying so.
 
 ### From the CLI
@@ -223,7 +223,7 @@ change it on the [Clean-up tab](#set-the-clean-up-rules).
      -H "X-API-Key: sk_live_…"
    ```
 
-In the console, anything deleted is listed under **Contracts** → **Settings** → **Clean-up** →
+In the console, anything deleted is listed under **Pacts** → **Settings** → **Clean-up** →
 **Recently deleted**, with **Restore**. A deleted version can also be restored from the pacticipant's
 **Versions** tab: click
 **Deleted**, then **Restore** on its row. See

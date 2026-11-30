@@ -407,7 +407,7 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
   },
   {
     id: 'D23b',
-    surface: 'Publish dialog → Contracts',
+    surface: 'Publish dialog → Pacts',
     source: 'src/app/components/ade/dashboard/ContractsPublishGatePanel.tsx',
     needle: 'fetchContractsPublishGate(',
     pending: { file: 'contracts-publish-gate-panel.test.tsx', title: 'says what it is checking while the read is pending' },

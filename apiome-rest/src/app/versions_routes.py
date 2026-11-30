@@ -2763,7 +2763,7 @@ def _audit_contracts_gate(
         )
     except Exception:  # noqa: BLE001 - auditing must never fail a completed publish
         logger.warning(
-            "Contracts-gate audit failed for revision %s; the publish itself stands",
+            "Pacts-gate audit failed for revision %s; the publish itself stands",
             version_record_id,
             exc_info=True,
         )

@@ -1,5 +1,5 @@
 /**
- * The Contracts guided set-up — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`
+ * The Pacts guided set-up — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`
  * (docs/mockups/contracts/setup.html).
  *
  * The page's types, constants and pure rules, shared by the page, its `/api/pact/setup*` proxies and
@@ -62,8 +62,8 @@ export const FIRST_PACT_CARDS: Record<FirstPactPath, { title: string; descriptio
 /** The two variables every Pact tool reads. */
 export const SECRET_NAMES = ['PACT_BROKER_BASE_URL', 'PACT_BROKER_TOKEN'] as const;
 
-/** What the page asks someone without the Contracts admin permission to do. */
-export const ASK_AN_ADMIN = 'Ask a Contracts admin to do this step (it needs the pacts:delete permission).';
+/** What the page asks someone without the Pacts admin permission to do. */
+export const ASK_AN_ADMIN = 'Ask a Pacts admin to do this step (it needs the pacts:delete permission).';
 
 /** Roughly how long each section takes, for "About N minutes left". */
 export const SECTION_MINUTES: Record<SetupSectionId, number> = {
@@ -381,7 +381,7 @@ export function secretsSnippet(brokerBaseUrl: string | null, repository: string 
 
 /** A name for the CI key that says where it came from and does not collide with an earlier one. */
 export function ciKeyName(now: Date): string {
-  return `Contracts CI (set-up ${now.toISOString().slice(0, 16).replace('T', ' ')})`;
+  return `Pacts CI (set-up ${now.toISOString().slice(0, 16).replace('T', ' ')})`;
 }
 
 /** A checked request body, or why it is refused. */

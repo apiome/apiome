@@ -299,7 +299,7 @@ The same verdict is a signal of the project's [deploy gate](../reference/rest/de
 version is not deployable (see
 [In the deploy gate](./pact-broker/can-i-deploy.mdx#in-the-deploy-gate)). It can also stop a
 version from being published at all: set **`contracts.publishPolicy`** in the gate policy to
-`warn` (the default) or `block`, and the **Publish** dialog shows a **Contracts** card listing the
+`warn` (the default) or `block`, and the **Publish** dialog shows a **Pacts** card listing the
 failing integrations (see
 [Block a publish on failing contracts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-contracts)).
 
@@ -311,7 +311,7 @@ published, turn on **pending pacts** (`enablePending: true`) in the provider's v
 To start the provider's verification build when a pact needs verifying, and to report the result
 back to the consumer's commit, create **contract webhooks**: `pact-broker create-webhook` works
 unchanged, and a GitHub Actions workflow can be started directly. See
-[Contract webhooks](./pact-broker/webhooks.mdx).
+[Pact webhooks](./pact-broker/webhooks.mdx).
 
 ## One consumer model
 

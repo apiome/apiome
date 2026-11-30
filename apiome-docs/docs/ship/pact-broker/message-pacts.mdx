@@ -163,7 +163,7 @@ A WebSocket client that cannot send headers uses a private capture URL instead,
 record a consumer reads straight from Kafka is not recorded, because the mock cannot tell which
 consumer read it.
 
-Then generate the pact as for HTTP calls, on **Contracts** → **Generate a pact from a mock** or with
+Then generate the pact as for HTTP calls, on **Pacts** → **Generate a pact from a mock** or with
 `apiome pact record` (see [Pact from a mock](./pact-from-mock.mdx#graphql-grpc-and-event-channels)).
 Each channel becomes one `Asynchronous/Messages` interaction named `message <channel>`, with the
 channel in `metadata.channel` and the payload matched by type. A message delivered under a scenario

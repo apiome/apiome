@@ -1,4 +1,4 @@
-"""The Contracts set-up's two GitHub actions — PFX-8.20 (#7317).
+"""The Pacts set-up's two GitHub actions — PFX-8.20 (#7317).
 
 **Connect your pipelines** can write ``PACT_BROKER_BASE_URL`` and ``PACT_BROKER_TOKEN`` into a
 registered repository as Actions secrets, and **Gate deploys** can open a pull request adding the
@@ -300,7 +300,7 @@ def _pull_request_body(pacticipant: str, environment: str, body: PactSetupPullRe
             "It reads `PACT_BROKER_BASE_URL` and `PACT_BROKER_TOKEN` from this repository's Actions secrets.",
             "Put your deploy step before the record-deployment step, or move that step into your deploy workflow.",
             "",
-            "Opened from Apiome's Contracts set-up.",
+            "Opened from Apiome's Pacts set-up.",
         ]
     )
 

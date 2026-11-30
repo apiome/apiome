@@ -1,6 +1,6 @@
 """Environments and deployments: the topology, the history and the deploy simulator — PFX-5.7 (#6951).
 
-What the **Environments** pages of the Contracts workspace read, beside the Pact Broker's
+What the **Environments** pages of the Pacts workspace read, beside the Pact Broker's
 environment routes (PFX-1.5):
 
 * :func:`read_topology` — every environment of the workspace with what is deployed to it now and

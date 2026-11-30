@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from '@/app/components/ui/Dialog';
 import { CAN_I_DEPLOY_ROUTE } from '@lib/pact-matrix';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { WEBHOOKS_ROUTE } from '@lib/pact-webhooks';
 import {
   checkSentence,
@@ -283,7 +283,7 @@ export function ResultDialog({
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" asChild>
-              <Link href={CONTRACTS_ROUTE}>Back to Contracts</Link>
+              <Link href={PACTS_ROUTE}>Back to Pacts</Link>
             </Button>
             {matrixHref && published.length ? (
               <Button variant="outline" asChild>

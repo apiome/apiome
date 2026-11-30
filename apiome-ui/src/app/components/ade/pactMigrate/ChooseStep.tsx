@@ -21,7 +21,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { Button, StatusStrip, type StatusStripItem } from '@/app/components/ui';
 import { SECRETS_TAB_ROUTE } from '@lib/pact-contract-settings';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import { SETTINGS_ROUTE } from '@lib/pact-retention';
 import {
   BATCH_BYTES_RANGE,
@@ -350,7 +350,7 @@ export function ChooseStep({
       </div>
       <div className="pmg-footer">
         <Button variant="outline" asChild className="pmg-footer__start">
-          <Link href={CONTRACTS_ROUTE} data-testid="pmg-save-close">
+          <Link href={PACTS_ROUTE} data-testid="pmg-save-close">
             Save &amp; close
           </Link>
         </Button>

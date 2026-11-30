@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.719.0",
+    "version": "1.720.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -1044,7 +1044,7 @@
           "pacticipants"
         ],
         "summary": "Read the workspace's clean-up rules",
-        "description": "The Contracts clean-up rules: what is kept (every deployed or released version, always; the latest N of each main branch; the latest N of every other branch, optionally for D days; versions with a listed tag), whether the clean-up runs nightly (after 02:00 UTC), and how many days a deleted item stays restorable. `configured: false` shows the defaults (clean-up off). `last_run` / `next_run_at` say what the nightly run did and when it runs next; `can_edit` whether the caller may change the rules.\n\nRequires `pacts:view`.",
+        "description": "The Pacts clean-up rules: what is kept (every deployed or released version, always; the latest N of each main branch; the latest N of every other branch, optionally for D days; versions with a listed tag), whether the clean-up runs nightly (after 02:00 UTC), and how many days a deleted item stays restorable. `configured: false` shows the defaults (clean-up off). `last_run` / `next_run_at` say what the nightly run did and when it runs next; `can_edit` whether the caller may change the rules.\n\nRequires `pacts:view`.",
         "operationId": "read_pact_retention_policy_v1_tenants__tenant_slug__pact_retention_policy_get",
         "parameters": [
           {
@@ -1416,7 +1416,7 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Read the Contracts commit-status and agent switches",
+        "summary": "Read the Pacts commit-status and agent switches",
         "description": "The **CI and commit statuses** switches \u2014 a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks \u2014 and the **Agents** switches: what an MCP-connected agent may do with contracts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).\n\nRequires `pacts:view`.",
         "operationId": "read_contract_settings_v1_tenants__tenant_slug__pact_contract_settings_get",
         "parameters": [
@@ -47631,8 +47631,8 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Read the Contracts guided set-up",
-        "description": "The six sections of the set-up \u2014 who talks to whom, where things run, pipelines, the first pact, the provider's side, gates \u2014 each `done`, `next` or `todo`. A section is done when what it sets up exists, whoever made it, or (pipelines, provider's side, gates) when a Contracts admin marked it; a workspace with a completed broker migration has the first two done. Also: the pacticipants proposed from projects (providers) and from registered repositories no project is read from (consumers), each with its main branch, owner team and the pacticipant that already exists for it; and the registered GitHub repositories with whether a linked account can write to them. Counts that could grow without bound stop at 100.\n\nRequires `pacts:view`. `can_edit` is `pacts:delete`.",
+        "summary": "Read the Pacts guided set-up",
+        "description": "The six sections of the set-up \u2014 who talks to whom, where things run, pipelines, the first pact, the provider's side, gates \u2014 each `done`, `next` or `todo`. A section is done when what it sets up exists, whoever made it, or (pipelines, provider's side, gates) when a Pacts admin marked it; a workspace with a completed broker migration has the first two done. Also: the pacticipants proposed from projects (providers) and from registered repositories no project is read from (consumers), each with its main branch, owner team and the pacticipant that already exists for it; and the registered GitHub repositories with whether a linked account can write to them. Counts that could grow without bound stop at 100.\n\nRequires `pacts:view`. `can_edit` is `pacts:delete`.",
         "operationId": "read_pact_setup_v1_tenants__tenant_slug__pact_setup_get",
         "parameters": [
           {
@@ -47716,7 +47716,7 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Save progress of the Contracts guided set-up",
+        "summary": "Save progress of the Pacts guided set-up",
         "description": "Change only what is sent: `mark` sets or clears a section's by-hand mark, `first_pact_path` records the chosen way to the first pact, `ci_key` records the API key just created for CI (its id and prefix, never its secret) so a resume does not create a second one, and `forget_ci_key` clears it without revoking the key. Audited as `pacts.setup.update`.\n\nRequires `pacts:delete`.",
         "operationId": "save_pact_setup_v1_tenants__tenant_slug__pact_setup_put",
         "parameters": [
@@ -50611,7 +50611,7 @@
           "pact-broker"
         ],
         "summary": "List the workspace's contract integrations",
-        "description": "Every consumer \u2194 provider pair with a pact (PFX-8.1), for the Contracts landing: its kind (`pact`, or `bidirectional` when a provider contract is compared), its verdict \u2014 `failing`, `stale`, `no-provider-contract`, `unverified` or `verified` \u2014 whether it is pending (a Pact-kind pact the provider has never passed), the environments both sides are deployed in now, and when it was last verified. Worst verdict first, then by consumer and provider name. `q` matches handles and names; `filter` is one of `all`, `failing`, `stale`, `bidirectional`, `mine` (`mine`: a team you are on owns either side). `counts` and `attention` (up to three pairs per status-strip category) cover every pair, whatever the search and filter. At most 1000 pairs are classified (`truncated`, `omitted_integrations`). Requires `pacts:view`.",
+        "description": "Every consumer \u2194 provider pair with a pact (PFX-8.1), for the Pacts landing: its kind (`pact`, or `bidirectional` when a provider contract is compared), its verdict \u2014 `failing`, `stale`, `no-provider-contract`, `unverified` or `verified` \u2014 whether it is pending (a Pact-kind pact the provider has never passed), the environments both sides are deployed in now, and when it was last verified. Worst verdict first, then by consumer and provider name. `q` matches handles and names; `filter` is one of `all`, `failing`, `stale`, `bidirectional`, `mine` (`mine`: a team you are on owns either side). `counts` and `attention` (up to three pairs per status-strip category) cover every pair, whatever the search and filter. At most 1000 pairs are classified (`truncated`, `omitted_integrations`). Requires `pacts:view`.",
         "operationId": "read_integrations_v1_tenants__tenant_slug__pact_integrations_get",
         "parameters": [
           {
@@ -191499,7 +191499,7 @@
           "message"
         ],
         "title": "ContractsPublishGateOut",
-        "description": "Contracts publish gate assessment for a candidate publish (PFX-7.3, #6963).\n\nShared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,\nso the dialog, the API error and the audit row can never disagree."
+        "description": "Pacts publish gate assessment for a candidate publish (PFX-7.3, #6963).\n\nShared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,\nso the dialog, the API error and the audit row can never disagree."
       },
       "ConversionDefaultsRequest": {
         "properties": {

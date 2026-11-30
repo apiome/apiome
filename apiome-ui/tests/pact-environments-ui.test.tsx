@@ -210,7 +210,7 @@ describe('Environment page', () => {
     const { container } = render(<EnvironmentDetailClient name="production" />);
     const facts = await screen.findByTestId('penv-facts');
     expect(facts).toHaveTextContent('Nameproduction');
-    expect(facts).toHaveTextContent('Contract requiredYes');
+    expect(facts).toHaveTextContent('Pact requiredYes');
     const deployed = screen.getByTestId('penv-deployed');
     expect(within(deployed).getAllByRole('row')).toHaveLength(5);
     expect(deployed).toHaveTextContent('us-east');

@@ -23,7 +23,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import { AlertTriangle, Check, Download, Info, KeyRound } from 'lucide-react';
 import { Badge, Button, Switch } from '@/app/components/ui';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   agreementDifferences,
   agreementSummary,
@@ -309,7 +309,7 @@ export function SwitchOverStep({ run, log, broker, canMigrate, form, onForm, onB
           Back
         </Button>
         <Button asChild>
-          <Link href={CONTRACTS_ROUTE} data-testid="pmg-finish">
+          <Link href={PACTS_ROUTE} data-testid="pmg-finish">
             Finish
           </Link>
         </Button>

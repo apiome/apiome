@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.719.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -305,7 +305,7 @@ Operation id: `retry_pact_commit_status_v1_tenants__tenant_slug__pact_commit_sta
 
 ## `GET /v1/tenants/{tenant_slug}/pact-contract-settings` {#read-contract-settings-v1-tenants-tenant-slug-pact-contract-settings-get}
 
-**Read the Contracts commit-status and agent switches**
+**Read the Pacts commit-status and agent switches**
 
 The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** switches: what an MCP-connected agent may do with contracts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
 
@@ -464,7 +464,7 @@ Operation id: `list_pact_retention_deleted_v1_tenants__tenant_slug__pact_retenti
 
 **Read the workspace's clean-up rules**
 
-The Contracts clean-up rules: what is kept (every deployed or released version, always; the latest N of each main branch; the latest N of every other branch, optionally for D days; versions with a listed tag), whether the clean-up runs nightly (after 02:00 UTC), and how many days a deleted item stays restorable. `configured: false` shows the defaults (clean-up off). `last_run` / `next_run_at` say what the nightly run did and when it runs next; `can_edit` whether the caller may change the rules.
+The Pacts clean-up rules: what is kept (every deployed or released version, always; the latest N of each main branch; the latest N of every other branch, optionally for D days; versions with a listed tag), whether the clean-up runs nightly (after 02:00 UTC), and how many days a deleted item stays restorable. `configured: false` shows the defaults (clean-up off). `last_run` / `next_run_at` say what the nightly run did and when it runs next; `can_edit` whether the caller may change the rules.
 
 Requires `pacts:view`.
 
@@ -551,9 +551,9 @@ Request body for preview what the clean-up rules remove.
 
 ## `GET /v1/tenants/{tenant_slug}/pact-setup` {#read-pact-setup-v1-tenants-tenant-slug-pact-setup-get}
 
-**Read the Contracts guided set-up**
+**Read the Pacts guided set-up**
 
-The six sections of the set-up — who talks to whom, where things run, pipelines, the first pact, the provider's side, gates — each `done`, `next` or `todo`. A section is done when what it sets up exists, whoever made it, or (pipelines, provider's side, gates) when a Contracts admin marked it; a workspace with a completed broker migration has the first two done. Also: the pacticipants proposed from projects (providers) and from registered repositories no project is read from (consumers), each with its main branch, owner team and the pacticipant that already exists for it; and the registered GitHub repositories with whether a linked account can write to them. Counts that could grow without bound stop at 100.
+The six sections of the set-up — who talks to whom, where things run, pipelines, the first pact, the provider's side, gates — each `done`, `next` or `todo`. A section is done when what it sets up exists, whoever made it, or (pipelines, provider's side, gates) when a Pacts admin marked it; a workspace with a completed broker migration has the first two done. Also: the pacticipants proposed from projects (providers) and from registered repositories no project is read from (consumers), each with its main branch, owner team and the pacticipant that already exists for it; and the registered GitHub repositories with whether a linked account can write to them. Counts that could grow without bound stop at 100.
 
 Requires `pacts:view`. `can_edit` is `pacts:delete`.
 
@@ -576,7 +576,7 @@ Operation id: `read_pact_setup_v1_tenants__tenant_slug__pact_setup_get`
 
 ## `PUT /v1/tenants/{tenant_slug}/pact-setup` {#save-pact-setup-v1-tenants-tenant-slug-pact-setup-put}
 
-**Save progress of the Contracts guided set-up**
+**Save progress of the Pacts guided set-up**
 
 Change only what is sent: `mark` sets or clears a section's by-hand mark, `first_pact_path` records the chosen way to the first pact, `ci_key` records the API key just created for CI (its id and prefix, never its secret) so a resume does not create a second one, and `forget_ci_key` clears it without revoking the key. Audited as `pacts.setup.update`.
 

@@ -750,7 +750,7 @@ def placeholder_secrets(webhook: WebhookInput, key: str) -> Tuple[WebhookInput, 
 
     Before PFX-8.15 such a webhook was refused. Now each redacted value — the basic-auth password, the
     signing secret, a secret header — becomes ``${user.<placeholder>}``; the import creates the
-    placeholder without a value and the webhook turned off, and setting the value under Contracts →
+    placeholder without a value and the webhook turned off, and setting the value under Pacts →
     Settings → Secrets turns it on.
 
     Args:

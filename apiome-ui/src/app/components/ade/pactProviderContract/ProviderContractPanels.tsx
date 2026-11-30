@@ -20,7 +20,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/components/ui/Dialog';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   EVIDENCE_CHOICES,
   NOTIFICATIONS_LINE,
@@ -329,7 +329,7 @@ export function ContractResultDialog({
           </DialogBody>
           <DialogFooter>
             <Button variant="outline" asChild>
-              <Link href={CONTRACTS_ROUTE}>Back to Contracts</Link>
+              <Link href={PACTS_ROUTE}>Back to Pacts</Link>
             </Button>
             <Button variant="outline" onClick={onAgain}>
               Publish another

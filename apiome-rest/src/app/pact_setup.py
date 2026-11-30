@@ -1,4 +1,4 @@
-"""Contracts guided set-up: sections, detection and the pipeline file — PFX-8.20 (#7317).
+"""Pacts guided set-up: sections, detection and the pipeline file — PFX-8.20 (#7317).
 
 The **Set up contracts** page (``/ade/dashboard/pacts/setup``) and ``apiome pact setup`` take a
 workspace from nothing to a yes-or-no before every deploy in six sections, in the order they depend
@@ -637,7 +637,7 @@ def workflow_text(
     name = _yaml_string(pacticipant)
     target = _yaml_string(environment)
     lines = [
-        "# Added by Apiome's Contracts set-up.",
+        "# Added by Apiome's Pacts set-up.",
         "# Reads PACT_BROKER_BASE_URL and PACT_BROKER_TOKEN from this repository's Actions secrets.",
         "name: apiome-contracts",
         "on:",

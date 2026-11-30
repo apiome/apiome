@@ -1616,11 +1616,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'contract-health',
-    title: 'Contract health and verification analytics',
+    title: 'Pact health and verification analytics',
     summary: 'See each pact pair rolled up into one health state, with pass-rate, flakiness and duration trends.',
     page: 'apiome-docs/docs/ship/pact-broker/contract-health.mdx',
     section: 'reference',
-    keywords: ['pact', 'rollup', 'pass rate', 'flaky', 'flakiness', 'duration', 'trend', 'degraded', 'failing', 'signals'],
+    keywords: ['contracts', 'rollup', 'pass rate', 'flaky', 'flakiness', 'duration', 'trend', 'degraded', 'failing', 'signals'],
   },
   {
     id: 'webhooks-console',
@@ -1707,7 +1707,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'webhooks',
-    title: 'Contract webhooks',
+    title: 'Pact webhooks',
     summary: 'Tell your CI when a pact needs verifying and when a verification finishes.',
     page: 'apiome-docs/docs/ship/pact-broker/webhooks.mdx',
     section: 'reference',

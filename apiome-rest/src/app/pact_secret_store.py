@@ -344,7 +344,7 @@ def resolve_secrets(db: Any, tenant_id: str, names: Sequence[str]) -> Dict[str, 
         if row.get("awaiting_value") or row.get("secret_ciphertext") is None:
             raise PactSecretError(
                 CODE_SECRET_NO_VALUE,
-                f"the secret '{name}' has no value yet: set it under Contracts → Settings → Secrets",
+                f"the secret '{name}' has no value yet: set it under Pacts → Settings → Secrets",
             )
         opened = _CIPHER.unseal(bytes(row["secret_ciphertext"]), row.get("key_version"))
         value = opened.get("value") if isinstance(opened, Mapping) else None

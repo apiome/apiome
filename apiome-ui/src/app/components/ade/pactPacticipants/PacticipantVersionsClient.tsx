@@ -28,7 +28,7 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { pactCommandSurfaces, unsupportedLines } from '@lib/pact-commands';
-import { CONTRACTS_ROUTE } from '@lib/pact-overview';
+import { PACTS_ROUTE } from '@lib/pact-overview';
 import {
   PACTICIPANTS_ROUTE,
   pacticipantRoute,
@@ -61,7 +61,7 @@ import {
   type RunningIn,
   type VersionView,
 } from '@lib/pact-pacticipant-versions';
-import { ContractsTabs } from '../pactOverview/ContractsTabs';
+import { PactsTabs } from '../pactOverview/PactsTabs';
 import { fetchMatrix } from '../pactMatrix/pactMatrixApi';
 import { DeleteVersionsDialog } from './DeleteVersionsDialog';
 import { PacticipantSubTabs } from './PacticipantSubTabs';
@@ -408,11 +408,11 @@ export default function PacticipantVersionsClient({ slug }: PacticipantVersionsC
   return (
     <Page>
       <PageHeader
-        tabs={<ContractsTabs active="pacticipants" />}
+        tabs={<PactsTabs active="pacticipants" />}
         title={name}
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
-          { label: 'Contracts', href: CONTRACTS_ROUTE },
+          { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Pacticipants', href: PACTICIPANTS_ROUTE },
           { label: name, href: pacticipantRoute(slug) },
           { label: 'Versions' },

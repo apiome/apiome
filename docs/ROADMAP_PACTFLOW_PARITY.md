@@ -8,6 +8,8 @@ _Status: **issues filed 2026-11-19** (numbers in the tables below). Companion ro
 **Recommended labels:** `contracts`, `pact`, `rest`, `ui`, `cli`, `devex`, `automation`, `mvp`, `v2`, `epic`, `documentation`.
 **Visibility (decided 2026-11-24):** PFX work is **not feature-flagged**. Everything ships visible on the beta build as it merges — no `UNRELEASED_FEATURE_IDS` entry, no `UnreleasedFeatureGate`, no preview env var, no server-side enable switch, and docs pages go under `apiome-docs/docs/` (not `apiome-docs/unreleased/`).
 
+**Naming (decided 2026-11-30):** the app area this roadmap built is called **Pacts** — rail item, landing title, breadcrumbs, settings, health, CLI / MCP / REST messages and the docs. It was called **Contracts** until then, and the epic and issue titles below keep that word as filed. **Contracts** is reserved for a separate feature: checking a user's own requests and responses against a project's OpenAPI or Arazzo spec, from the UI and the CLI. Pact terms (*provider contract*, `contract_published`) keep their names.
+
 ---
 
 ## 0. Source description (request, verbatim)

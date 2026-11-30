@@ -1,5 +1,5 @@
 /**
- * Contracts **Settings → Clean-up** — PFX-8.14 (#7311): the model behind the tab, its proxies and
+ * Pacts **Settings → Clean-up** — PFX-8.14 (#7311): the model behind the tab, its proxies and
  * its **The same, from anywhere** block.
  *
  * The rules are apiome-rest's (`/v1/tenants/{t}/pact-retention/policy`, `app.pact_retention_policy`):
@@ -17,7 +17,7 @@ import { tenantPath, type PactAction, type PactOption } from './pact-commands';
 /** The page. */
 export const SETTINGS_ROUTE = '/ade/dashboard/pacts/settings';
 /** What the settings page header says, on every tab. */
-export const SETTINGS_TITLE = 'Contracts settings';
+export const SETTINGS_TITLE = 'Pacts settings';
 export const SETTINGS_DESCRIPTION =
   'How long contract history is kept and when it is cleaned up, and when Apiome verifies pacts on its own.';
 /** The page's Verification tab (PFX-6.2's verification settings). */

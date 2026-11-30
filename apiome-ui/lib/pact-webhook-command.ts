@@ -100,7 +100,7 @@ function webhookUnsupported(form: WebhookForm): PactUnsupported[] {
 }
 
 /**
- * The editor's form as a Contracts action.
+ * The editor's form as a Pacts action.
  *
  * @param form - The editor's current values.
  * @param context - The workspace slug, and the webhook's id when editing a saved one.

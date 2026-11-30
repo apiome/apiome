@@ -14,7 +14,7 @@
  * * **The provider's side**: the spec-as-contract switch is put through the existing sources route;
  * * **Gate deploys**: pull requests for linked repositories; a skipped one shows its workflow;
  *   **Show the workflow** previews; **Finish set-up** marks the section;
- * * not an admin: readable, every action replaced by "Ask a Contracts admin";
+ * * not an admin: readable, every action replaced by "Ask a Pacts admin";
  * * a migrated workspace says so; a failed read offers Try again.
  *
  * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixture `pact-setup`.
@@ -162,7 +162,7 @@ describe('the page', () => {
     expect(screen.getByTestId('pset-command-block')).toHaveTextContent('--environments production,staging');
     expect(screen.getByTestId('pset-migrate')).toHaveAttribute('href', '/ade/dashboard/pacts/migrate');
     expect(screen.getByTestId('pset-finish-later')).toHaveAttribute('href', '/ade/dashboard/pacts');
-    expect(screen.getByTestId('contracts-tabs')).toBeInTheDocument();
+    expect(screen.getByTestId('pacts-tabs')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByTestId('pset-variables')).toHaveTextContent('https://api.apiome.dev/v1/tenants/acme/pact-broker'));
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('pact-setup', liveMarkup(container.firstElementChild!));
@@ -304,7 +304,7 @@ describe('Connect your pipelines', () => {
     fireEvent.click(within(form).getByTestId('pset-create-key'));
     expect(await screen.findByTestId('pset-key-secret')).toHaveTextContent(SECRET);
     expect(createKey).toHaveBeenCalledWith(expect.objectContaining({ tenantId: 'tenant-1', scopes: ['pact:read', 'pact:publish'], expiresInDays: null }));
-    expect(createKey.mock.calls[0][0].name).toMatch(/^Contracts CI \(set-up /);
+    expect(createKey.mock.calls[0][0].name).toMatch(/^Pacts CI \(set-up /);
     expect(writes()).toEqual([{ url: SETUP, method: 'PUT', body: { ci_key: { id: KEY_ID, prefix: 'apk_live_01...' } } }]);
     // The key is the one written; no second key is offered while it is on the page.
     expect(within(form).queryByTestId('pset-create-key')).not.toBeInTheDocument();
@@ -515,11 +515,11 @@ describe('Gate deploys and tell people', () => {
   });
 });
 
-describe('not a Contracts admin', () => {
-  it('is readable, with every action replaced by Ask a Contracts admin', async () => {
+describe('not a Pacts admin', () => {
+  it('is readable, with every action replaced by Ask a Pacts admin', async () => {
     state = { ...fixture, can_edit: false };
     const { container } = render(<SetupClient />);
-    expect(await screen.findByTestId('pset-read-only')).toHaveTextContent('ask a Contracts admin');
+    expect(await screen.findByTestId('pset-read-only')).toHaveTextContent('ask a Pacts admin');
     for (const section of ['pacticipants', 'environments', 'provider', 'gates']) await open(section);
     expect(screen.getAllByTestId('pset-ask-admin').length).toBeGreaterThanOrEqual(5);
     for (const action of [
