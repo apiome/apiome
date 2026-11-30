@@ -1,0 +1,201 @@
+---
+title: Contract testing with Pact
+description: What contract testing is, why it matters, and how Apiome does it.
+sidebar_position: 0.1
+tags: [contracts, pact, ci, overview]
+---
+
+:::tip[New in RC10]
+Contract testing is the headline feature of Apiome RC10. Apiome is now a complete Pact Broker and
+adds what other brokers do not: pacts written from a consumer's calls to the hosted mock,
+providers verified from Apiome with no Pact library, and contracts that feed the same
+breaking-change, publish and deploy gates as your specifications.
+:::
+
+**Contract testing** checks that two applications that talk to each other still agree, without
+starting both of them at once. Each side is tested on its own against a shared, versioned
+**contract** — a written record of the requests a consumer makes and the responses it relies on.
+When the contract holds on both sides, the integration works; when it does not, the build that
+broke it fails, before anything is deployed.
+
+**Pact** is the most widely used open-source tool for contract testing, with libraries for
+JavaScript, Java, Go, Python, .NET, Rust and more. A **Pact Broker** is the shared place the
+contracts (called **pacts**) and the results of checking them are kept. Apiome is a Pact Broker:
+your existing Pact tests, the `pact-broker` CLI and every Pact library work against it unchanged.
+
+## Why contract testing
+
+End-to-end tests prove that services work together, but only after every service is deployed into
+one environment, and they are slow, flaky and hard to trace back to the change that broke them.
+Unit tests are fast but cannot see the other side. Contract testing sits between the two:
+
+| | End-to-end tests | Contract tests |
+| --- | --- | --- |
+| **What runs** | Every service, in a shared environment | One service at a time, against a contract |
+| **When a break is found** | After deployment to the test environment | In the pull request that caused it |
+| **Who sees the failure** | Whoever owns the test environment | The team that made the change, with the consumer it breaks named |
+| **Speed** | Minutes to hours | Seconds, like a unit test |
+| **Answers “can I deploy this?”** | Only for the exact set of versions tested together | For any version, against whatever runs in the target environment |
+
+Contract testing does not replace functional tests of a provider's behaviour. It answers one
+question precisely: *does this version of the provider still give every consumer what it relies
+on, and does this version of the consumer still ask only for what the provider gives?*
+
+## The vocabulary
+
+| Term | Meaning |
+| --- | --- |
+| **Consumer** | The application that calls an API or reads a message — a web app, a mobile app, another service. |
+| **Provider** | The application that serves the API or sends the message. |
+| **Pacticipant** | Either of them, as the broker knows it: a named application with versions, branches and environments. |
+| **Pact** | The contract one consumer has with one provider: a JSON file listing **interactions** (a request and the response the consumer expects), each with an optional **provider state** such as *“order 42 exists”*. |
+| **Verification** | Replaying a pact against a running provider version and recording whether each interaction passed. |
+| **Provider contract** | For bi-directional testing: the provider's OpenAPI or AsyncAPI document, published with evidence that the provider honours it. |
+| **Matrix** | Every consumer version × provider version pair and whether they were verified together. |
+| **Can-i-deploy** | The question the matrix answers before each deployment: is this version compatible with everything already running in the target environment? |
+
+[Pact Broker concepts](./concepts.mdx) covers versions, branches, tags and pact versions in depth.
+
+## Three ways to get a contract
+
+Apiome supports every way a team can arrive at a contract. They can be mixed: one provider can be
+verified by Pact, have its OpenAPI document compared, and serve consumers whose pacts were
+recorded from the mock, all in one matrix.
+
+### 1. Consumer-driven contract testing
+
+The classic Pact flow. The consumer's tests run against a Pact mock and write a pact; the
+consumer's build [publishes it](./publish-pacts.mdx). The provider's build fetches the pacts it
+must honour with [selectors](./selectors.mdx), replays them, and
+[publishes the results](./verification-results.mdx). New expectations arrive
+[pending](./pending-and-wip.mdx), so a consumer can ask for something new without breaking the
+provider's build.
+
+**Choose it when** both teams can run Pact tests and you want the strongest guarantee: the
+provider's real code is exercised against every interaction.
+
+A provider without a Pact library in its language can still be verified:
+[Apiome verifies it](./hosted-verification.mdx), replaying each pact against a registered
+verification target and setting up its [provider states](./provider-states.mdx). Apiome can also
+[write the provider's verification test](./export-contracts.mdx#provider-test-scaffolding) for pact-js, pact-jvm, pact-go or
+pact-python.
+
+### 2. Bi-directional contract testing
+
+The provider does not run Pact at all. It publishes its OpenAPI document as a
+[provider contract](./bi-directional.mdx), with evidence from its own tests (Schemathesis, Dredd,
+Newman and the like) that it honours that document. Apiome
+[compares every consumer pact with the document](./comparison-rules.mdx) as soon as either side
+publishes, and stores the verdict as a verification result. Message pacts are compared with an
+AsyncAPI document the [same way](./message-pacts.mdx).
+
+**Choose it when** the provider is owned by another team, is a third-party or legacy service, or
+already has a trustworthy OpenAPI document — and you want consumer protection without asking the
+provider to adopt Pact. An Apiome project version can be published as the provider contract
+directly, and kept current on every publish.
+
+### 3. Pacts from the mock
+
+Only Apiome does this. A consumer that already runs against Apiome's hosted mock shows what it
+relies on. Tag its calls with `X-Mock-Capture`, and Apiome
+[writes the consumer's pact](./pact-from-mock.mdx) from them: grouped by operation, with provider
+states taken from the mock scenario behind each answer, and values matched by type or by the spec.
+It can also build a pact from past mock traffic, or from operations × scenarios with no traffic at
+all, and [keep it current from CI](./pact-from-mock.mdx#keep-it-current-from-ci) with
+`apiome pact record`. In the other direction, Apiome can
+[serve the published pacts as a stub](./pact-from-mock.mdx#serve-pacts-as-a-mock) that answers
+only what the provider has promised.
+
+**Choose it when** a consumer team has no Pact tests and no time to write them, or when the
+consumer is a front end or a partner whose calls you can observe but whose tests you do not own.
+
+## From contract to deployment
+
+Whichever way the contract arrives, it ends at the same gate:
+
+```mermaid
+flowchart LR
+  C[Consumer build] -->|publish pact| B[(Apiome<br/>Pact Broker)]
+  M[Hosted mock calls] -->|record pact| B
+  B -->|webhook: pact needs verifying| P[Provider build]
+  P -->|verification result| B
+  O[Provider OpenAPI<br/>+ evidence] -->|provider contract| B
+  B --> X{can-i-deploy}
+  D[Deploy jobs] -->|record-deployment| B
+  X -->|yes| Go[Deploy]
+  X -->|no, with reasons| Stop[Stop the release]
+```
+
+1. **Consumers publish** pacts with their version and branch.
+2. **A [webhook](./webhooks.mdx) starts the provider's build** for each provider version that has
+   not yet verified the pact.
+3. **The provider verifies** (or Apiome compares its provider contract) and the result is recorded.
+4. **Deploy jobs [record](./environments.mdx)** which version runs in each environment.
+5. **[Can-i-deploy](./can-i-deploy.mdx)** reads the matrix against the target environment and
+   answers **yes**, **no** or **unknown**, with a reason for each integration. The pipeline stops
+   when the answer is not yes.
+
+[Run Pact in CI](./ci-pact.mdx) is a complete pipeline for GitHub Actions, GitLab CI, Bitbucket
+Pipelines, Jenkins and Azure Pipelines.
+
+## What makes Apiome different
+
+A standalone Pact Broker keeps pacts beside your APIs. Apiome keeps them **inside** your API
+registry, next to the specifications they test.
+
+- **One consumer model.** A published pact becomes the consumer's
+  [contract revision](./publish-pacts.mdx#one-consumer-model) in the provider's project, so
+  breaking-change analysis, `apiome diff --consumers` and the CI diff gate name the real consumers a
+  change would break.
+- **Contracts gate publishes and deploys.** A version publish can
+  [warn or be blocked](./can-i-deploy.mdx#block-a-publish-on-failing-contracts) on failing
+  contracts, and the project [deploy gate](./can-i-deploy.mdx#in-the-deploy-gate) has a
+  `contracts` signal with the same verdict as can-i-deploy.
+- **No Pact library required on either side.** Pacts can come from the mock, providers can be
+  verified from Apiome or by their OpenAPI document, and provider tests can be scaffolded.
+- **Every surface, one model.** The **Contracts** workspace in the app, the `apiome pact` CLI, the
+  Pact CLI and libraries, the GitHub Action, the REST API and the `pact` MCP tools all read and
+  write the same broker. Every screen that changes something shows the command that does the
+  same ([one model, every surface](./overview.mdx#one-model-every-surface)).
+- **See the whole picture.** The [integration network](./network.mdx), the
+  [environments board and deploy simulator](./environments-dashboard.mdx),
+  [contract health](./contract-health.mdx) with pass-rate and flakiness trends, and
+  [commit statuses](./commit-statuses.mdx) on GitHub and GitLab.
+- **Bring your history.** The [migration wizard](./migration.mdx) copies a Pact Broker or
+  PactFlow workspace, proves both brokers give the same can-i-deploy answers, and keeps copying
+  until every team has moved. [Pact Broker compatibility](./compatibility.mdx) lists every
+  endpoint, tested in CI against real Pact clients.
+- **Run it where you need it.** Use the hosted service, or
+  [self-host the broker](./self-host.mdx) with Docker Compose.
+
+## Start here
+
+| You are… | Start with |
+| --- | --- |
+| New to contracts in Apiome | [Set up in ten minutes](./overview.mdx#set-up-in-ten-minutes) — **Contracts** → **⋯** → **Set up contracts** walks a workspace from its projects to a yes or no before every deploy |
+| A consumer team with Pact tests | [Publish and fetch pacts](./publish-pacts.mdx) |
+| A consumer team without Pact tests | [Pact from a mock](./pact-from-mock.mdx) |
+| A provider team running Pact | [Choose pacts to verify with selectors](./selectors.mdx), then [Publish verification results](./verification-results.mdx) |
+| A provider team not running Pact | [Publish a provider contract](./bi-directional.mdx) or [Verify a provider from Apiome](./hosted-verification.mdx) |
+| Releasing or operating the pipeline | [Can I deploy?](./can-i-deploy.mdx) and [Run Pact in CI](./ci-pact.mdx) |
+| Moving from Pact Broker or PactFlow | [Migrate from Pact Broker or PactFlow](./migration.mdx) |
+
+## Contract testing and breaking-change gates
+
+Apiome has two complementary kinds of contract check, and they work together:
+
+- **Specification diffs** compare two versions of an API's specification and grade each change as
+  breaking, non-breaking or docs-only. They protect *every possible* client of an API.
+  See [Contract testing and CI gates](../contract-testing-and-ci-gates.mdx).
+- **Pact contracts** record what *each real consumer* uses. A change the diff calls breaking may
+  break no one, and a change it calls non-breaking can still break a consumer that relied on
+  undocumented behaviour. Pacts tell you which.
+
+With both, a pull request learns whether it breaks the API's promise and whom it would break.
+
+## Related
+
+- [Pact Broker overview](./overview.mdx) — every screen, command and page in the Contracts
+  workspace.
+- [The apiome pact commands](./cli.mdx) — the CLI reference.
+- [Pact Broker REST reference](../../reference/rest/pact-broker.md) — every endpoint.

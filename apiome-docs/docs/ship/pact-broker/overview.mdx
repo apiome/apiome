@@ -7,6 +7,9 @@ tags: [contracts, pact, ci, overview]
 
 import Screenshot from '@site/src/components/Screenshot';
 
+New to contract testing? [Contract testing with Pact](./contract-testing.mdx) explains what it is,
+the three ways to get a contract, and what Apiome adds.
+
 Apiome is a Pact Broker. The `pact-broker` CLI, the `pact` CLI, pact-js and pact-jvm work against
 it unchanged: give them your workspace's **broker base URL**
 (`https://api.apiome.dev/v1/tenants/<workspace>/pact-broker`) and an API key as the **token**.
@@ -386,6 +389,8 @@ get **Pacts** on [Roles](../../workspace/roles.mdx).
 
 ## Related
 
+- [Contract testing with Pact](./contract-testing.mdx) — what contract testing is and which
+  way to start.
 - [The apiome pact commands](./cli.mdx) and [Run Pact in CI](./ci-pact.mdx) — the CLI and a
   pipeline built from it.
 - [Contract testing and CI gates](../contract-testing-and-ci-gates.mdx) — breaking-change gates
