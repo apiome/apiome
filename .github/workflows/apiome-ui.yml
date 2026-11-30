@@ -177,6 +177,12 @@ jobs:
           echo "CGROUP_DIR=$cg" >> "$GITHUB_ENV"
           nproc
 
+      - name: Diagnose a long quiet step (temporary)
+        timeout-minutes: 9
+        run: |
+          for i in $(seq 1 72); do echo "tick $i $(date -u +%T)"; sleep 5; done
+          echo "TICKS DONE"
+
       - name: Run validation tests with coverage
         run: |
           cd apiome-ui
