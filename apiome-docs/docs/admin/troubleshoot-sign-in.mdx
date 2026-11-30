@@ -1,0 +1,102 @@
+---
+title: Troubleshoot sign-in
+description: Why a provider saved on System settings shows no button at sign-in.
+sidebar_position: 7.6
+tags: [admin, sign-in, sso, oauth, troubleshooting]
+---
+
+Saving a sign-in provider on **System settings** and offering it on the sign-in page are two
+different reads. The admin screen saves as you, so the save succeeds and the card says **Enabled
+(database)**. The sign-in page has no signed-in user, so the app reads the saved providers from the
+REST API with a shared secret, `INTERNAL_SERVICE_TOKEN`. When that read fails, sign-in quietly falls
+back to the `*_CLIENT_ID` / `*_CLIENT_SECRET` variables in `.env`, so everything saved on the admin
+screen is ignored. Nothing on the sign-in page or the admin screen says so; only the app's server
+log does.
+
+## A saved provider has no button
+
+Work through these in order; the first is by far the most common.
+
+### 1. The service token is missing or differs
+
+`INTERNAL_SERVICE_TOKEN` must be set to the **same value** on the REST API and on the app (and on
+Studio, which serves its own sign-in routes). Both compose files default it to blank, and
+`docker-compose.env.example` ships it commented out.
+
+**Read the app's server log.** Lines from the resolver start with `[provider-config-resolver]`:
+
+| Log line | Meaning | Fix |
+| --- | --- | --- |
+| `INTERNAL_SERVICE_TOKEN is not set; …` | The app has no token, so it never asks the REST API. Logged **once**, at the first sign-in after the app starts — look back to its start | Set the token in the app's environment |
+| `resolved endpoint returned 503; using env config` | The REST API has no token, so it refuses every request | Set the token in the REST API's environment |
+| `resolved endpoint returned 403; using env config` | Both have a token, but they differ | Set the same value on both — copy it, do not retype it |
+| `resolved endpoint fetch to <url> failed (…)` | The REST API was not reached at `<url>` | Set `REST_API_BASE_URL` in the app to the REST API's address on its network, such as `http://rest:8000/v1` — `localhost` inside a container is the container itself |
+| `resolved endpoint returned an unexpected payload shape` | Something other than the REST API answered at that address | Check `REST_API_BASE_URL` points at the REST API, not a proxy or the app |
+
+**Or ask the REST API directly**, from a machine that can reach it, with the token the app uses:
+
+```bash
+curl -s -H "X-Internal-Service-Token: $INTERNAL_SERVICE_TOKEN" \
+  http://rest:8000/v1/internal/auth-providers/resolved
+```
+
+A working setup answers `200` with your provider under `providers`, `"enabled": true`, its
+`client_id` and a non-null `client_secret`. `503` means the REST API has no token; `403` means the
+one you sent is not the REST API's.
+
+**To fix it:**
+
+1. Generate one value: `openssl rand -base64 48`.
+2. Set `INTERNAL_SERVICE_TOKEN=<value>` in the environment of the REST API, the app and Studio.
+   In a compose deployment that is the one `.env` beside the compose file.
+3. **Recreate** the containers with `docker compose up -d`, which re-creates every service whose
+   environment changed. `docker compose restart` keeps the old environment and does not help.
+4. **Wait up to 30 seconds** — the app caches the provider list
+   (`AUTH_PROVIDER_CONFIG_CACHE_TTL_MS`, 5–60 seconds) — then reload the sign-in page.
+
+### 2. The client secret was never stored
+
+Saving a client secret needs `AUTH_CONFIG_ENC_KEY` on the REST API, which seals it before it is
+stored. Without the key, the save is refused with `503`. On the provider's card, check that it reads
+**Secret: set**; if it reads **Secret: not set**, set the key, recreate the REST API and save the
+secret again. A secret written straight into the database, rather than through the screen or
+the REST API, is not sealed and cannot be read back, so the provider counts as unconfigured.
+
+### 3. A required field is missing
+
+A provider gets a button only when every field it needs has a value, from the database or from
+`.env`: the client ID, the client secret and, for Okta, Cognito, Keycloak, Auth0 and generic OIDC,
+the issuer. **Click “Validate”** on the card to list what is missing. The app's log names it too:
+
+```text
+[provider-registry] <what is missing> (provider disabled)
+```
+
+### 4. It is pinned off
+
+A card whose chip reads **Disabled (database)** hides the provider whatever `.env` says. Choose
+**Enabled** — or **Use .env** to let the environment decide — and save.
+
+## Single sign-on shows no “Sign in with SSO”
+
+A workspace's own SAML or OIDC identity provider ([Single sign-on](./single-sign-on.mdx)) never gets
+a button of its own. It adds one **Sign in with SSO** button, and sends people whose email domain it
+owns to their identity provider. That button appears only when at least one provider:
+
+- is **enabled**,
+- belongs to a **workspace**, and
+- has at least one email domain that is **verified** — an added but unverified domain does not
+  count.
+
+It is read through the same `INTERNAL_SERVICE_TOKEN`, so everything under
+[The service token is missing or differs](#1-the-service-token-is-missing-or-differs) applies here
+too. A missing token here logs nothing at all; a failed read logs a line that starts with
+`[sso-provider-resolver]` and ends `no SSO providers`. Problems after
+someone is sent to their identity provider are covered in
+[When sign-in fails](./single-sign-on.mdx#when-sign-in-fails).
+
+## Where next
+
+- [Sign-in providers](./auth-providers.mdx) — add, edit, validate and remove providers.
+- [Sign-in and identity overview](./sign-in-overview.mdx) — which feature you need.
+- [Operating Apiome](./operating-apiome.mdx) — the full environment reference.

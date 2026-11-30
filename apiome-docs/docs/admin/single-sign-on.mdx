@@ -146,6 +146,8 @@ one again, give it a workspace through the REST API
 - The card needs `AUTH_CONFIG_ENC_KEY` set (the same key that seals sign-in provider secrets) and
   `INTERNAL_SERVICE_TOKEN` shared between apiome-ui and apiome-rest; without the token, no single
   sign-on is offered.
+  If **Sign in with SSO** does not appear, see
+  [Troubleshoot sign-in](./troubleshoot-sign-in.mdx#single-sign-on-shows-no-sign-in-with-sso).
 - Apiome fetches discovery documents and metadata only from public `https://` addresses. To test
   against an IdP on your own network, set `APIOME_SSRF_ALLOW_PRIVATE=true` on apiome-rest — never in
   production.

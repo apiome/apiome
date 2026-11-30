@@ -610,16 +610,10 @@ Apple's **Team ID** and **Key ID** are `APPLE_TEAM_ID` and `APPLE_KEY_ID`; in `.
 
 ## If a saved provider does not appear at sign-in
 
-Sign-in reads what you save here from the REST API each time, and falls back to `.env` when it
-cannot. The server log of the app (or Studio) says which case you are in:
-
-| Log line | Meaning | Fix |
-| --- | --- | --- |
-| `INTERNAL_SERVICE_TOKEN is not set` | That container has no service token, so it never asks | Set the same `INTERNAL_SERVICE_TOKEN` there as on the REST API |
-| `resolved endpoint fetch to <url> failed` | The REST API was not reached at `<url>` | Set `REST_API_BASE_URL` in that container to the REST API's address on its network, such as `http://rest:8000/v1` — `localhost` inside a container is the container itself |
-| `resolved endpoint returned <status>` | The REST API answered with an error | `503`: the REST API has no token. `403`: the two tokens differ |
-
-Studio serves its own sign-in routes, so it needs both variables as well.
+Sign-in reads what you save here from the REST API with a shared `INTERNAL_SERVICE_TOKEN`, and falls
+back to `.env` without a word when it cannot — so the card says **Enabled (database)** while the
+sign-in page shows no button. [Troubleshoot sign-in](./troubleshoot-sign-in.mdx) lists the log line
+for each cause, how to check the REST API directly, and the fix.
 
 ## With the API
 
