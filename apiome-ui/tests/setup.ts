@@ -101,9 +101,3 @@ process.env.TEST_POSTGRES_DB = process.env.TEST_POSTGRES_DB || 'apiome_test';
 console.log('Test environment initialized');
 console.log(`Test database: ${process.env.TEST_POSTGRES_DB}`);
 
-
-// Temporary CI diagnosis: record which test file each worker process is running.
-if (process.env.JEST_PID_MAP) {
-  // eslint-disable-next-line @typescript-eslint/no-require-imports
-  require('node:fs').appendFileSync(process.env.JEST_PID_MAP, `${process.pid} ${expect.getState().testPath}\n`);
-}

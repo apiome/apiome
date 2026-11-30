@@ -71,16 +71,18 @@ describe('pickCompareBody', () => {
     expect(pickCompareBody({ pact: PACT, against: ['main'] })).toEqual({ ok: true, body: { pact: PACT, against: ['main'] } });
   });
 
+  // Named rows: `%j` would print the 8 MiB pact into the test title, and a single 8 MB line in
+  // the jest output hangs the GitHub Actions runner.
   it.each([
-    [null, 'JSON object'],
-    [{ pact: PACT, against: ['main'], merge: true }, 'Unsupported field merge'],
-    [{ against: ['main'] }, 'pact must be'],
-    [{ pact: PACT, against: [] }, `1 to ${MAX_SELECTORS}`],
-    [{ pact: PACT, against: Array(MAX_SELECTORS + 1).fill('main') }, `1 to ${MAX_SELECTORS}`],
-    [{ pact: PACT, against: [3] }, 'text of at most'],
-    [{ pact: PACT, against: ['x'.repeat(301)] }, 'text of at most'],
-    [{ pact: { blob: 'x'.repeat(MAX_PACT_CHARS) }, against: ['main'] }, 'too large'],
-  ])('refuses %j', (raw, words) => {
+    ['null', null, 'JSON object'],
+    ['an unknown field', { pact: PACT, against: ['main'], merge: true }, 'Unsupported field merge'],
+    ['a missing pact', { against: ['main'] }, 'pact must be'],
+    ['no selectors', { pact: PACT, against: [] }, `1 to ${MAX_SELECTORS}`],
+    ['too many selectors', { pact: PACT, against: Array(MAX_SELECTORS + 1).fill('main') }, `1 to ${MAX_SELECTORS}`],
+    ['a selector that is not text', { pact: PACT, against: [3] }, 'text of at most'],
+    ['a selector over 300 characters', { pact: PACT, against: ['x'.repeat(301)] }, 'text of at most'],
+    ['a pact over the size limit', { pact: { blob: 'x'.repeat(MAX_PACT_CHARS) }, against: ['main'] }, 'too large'],
+  ])('refuses %s', (_name, raw, words) => {
     const picked = pickCompareBody(raw);
     expect(picked.ok).toBe(false);
     if (!picked.ok) expect(picked.error).toContain(words);

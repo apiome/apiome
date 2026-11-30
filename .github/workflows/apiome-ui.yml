@@ -63,7 +63,8 @@ jobs:
   test:
     name: Run Apiome UI Test and Build
     runs-on: self-hosted
-    # A healthy run takes about 5 minutes. A hung jest worker otherwise holds the runner for hours.
+    # A healthy run takes about 5 minutes. A step the runner stops following (an 8 MB line of
+    # jest output did this, #7301) otherwise holds the self-hosted runner for hours.
     timeout-minutes: 30
 
     # PostgreSQL is started manually (see "Start PostgreSQL" below) instead of via
@@ -165,23 +166,6 @@ jobs:
           cd apiome-ui
           yarn install
 
-      - name: Show the previous run's diagnosis (temporary)
-        run: |
-          f=/tmp/apiome-ui-diag-46372240284.log
-          [ -f "$f" ] && grep -v "Runner.Listener\|run-helper\|run.sh\|zsh$" "$f" | cut -c1-260
-
-      - name: Diagnose runner memory limits (temporary)
-        run: |
-          cat /proc/self/cgroup
-          cg="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | head -1)"
-          echo "cgroup dir: $cg"
-          for f in memory.max memory.high memory.swap.max memory.current memory.events cpu.max pids.max; do
-            [ -f "$cg/$f" ] && echo "$f: $(tr '\n' ' ' < "$cg/$f")"
-          done
-          systemctl show "$(cut -d: -f3 /proc/self/cgroup | head -1 | awk -F/ '{print $NF}')" -p MemoryMax -p MemoryHigh -p CPUQuota -p TasksMax 2>/dev/null || true
-          echo "CGROUP_DIR=$cg" >> "$GITHUB_ENV"
-          nproc
-
       - name: Run validation tests with coverage
         run: |
           cd apiome-ui
@@ -196,34 +180,7 @@ jobs:
           # each a jsdom + coverage process) lets two jobs on a node starve each other: tests time
           # out at random and the OOM killer takes workers. Half the cores per job, and recycling a
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
-          # Temporary: log the job cgroup's memory use every 15 s while the tests run.
-          export JEST_PID_MAP="$RUNNER_TEMP/jest-pids.txt"; : > "$JEST_PID_MAP"
-          DIAG="/tmp/apiome-ui-diag-${GITHUB_RUN_ID}.log"
-          SID=$(ps -o sid= -p $$ | tr -d ' ')
-          # Own session and a file on the runner, so it keeps going if the runner stops reading this step.
-          setsid bash -c '
-            for i in $(seq 1 60); do sleep 10
-              {
-                echo "=== $(date -u +%T)"
-                ps -s '"$SID"' -o pid=,ppid=,stat=,wchan:32=,etime=,args= | cut -c1-200
-                for p in $(pgrep -s '"$SID"' -f "Runner.Worker|jest"); do
-                  echo "fd $p: $(ls -l /proc/$p/fd 2>/dev/null | awk "{print \$NF}" | grep -E "tty|pts|pipe" | sort | uniq -c | xargs)"
-                done
-              } >> '"$DIAG"' 2>&1
-            done' < /dev/null > /dev/null 2>&1 &
-          set +e
-          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js > "$RUNNER_TEMP/jest.log" 2>&1
-          rc=$?
-          set -e
-          echo "jest exit=$rc bytes=$(wc -c < "$RUNNER_TEMP/jest.log") lines=$(wc -l < "$RUNNER_TEMP/jest.log")"
-          echo "--- lines with :: workflow-command shapes (escaped):"
-          grep -nE '(^|[^A-Za-z0-9$])::[a-zA-Z-]+( [^:]*)?::' "$RUNNER_TEMP/jest.log" | head -30 | sed 's/::/:\u200b:/g' | cut -c1-300
-          echo "--- lines starting with ## (escaped):"
-          grep -nE '^\s*##' "$RUNNER_TEMP/jest.log" | head -20 | sed 's/##/#\u200b#/' | cut -c1-300
-          echo "--- longest lines:"
-          awk '{print length($0), NR}' "$RUNNER_TEMP/jest.log" | sort -rn | head -5
-          tail -8 "$RUNNER_TEMP/jest.log" | grep -E 'Tests:|Test Suites:|Time:' || true
-          exit $rc
+          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
           # "Start PostgreSQL" step.
