@@ -63,6 +63,9 @@ jobs:
   test:
     name: Run Apiome UI Test and Build
     runs-on: self-hosted
+    # A healthy run takes about 5 minutes. A step the runner stops following (an 8 MB line of
+    # jest output did this, #7301) otherwise holds the self-hosted runner for hours.
+    timeout-minutes: 30
 
     # PostgreSQL is started manually (see "Start PostgreSQL" below) instead of via
     # a `services:` block. A service maps to a fixed host port, and on this shared
