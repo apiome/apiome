@@ -193,12 +193,14 @@ jobs:
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
           # Temporary: log the job cgroup's memory use every 15 s while the tests run.
           export JEST_PID_MAP="$RUNNER_TEMP/jest-pids.txt"; : > "$JEST_PID_MAP"
-          ( while sleep 5; do
-              echo "[mem] $(date -u +%T) cgroup=$(( $(cat "$CGROUP_DIR/memory.current") / 1048576 ))MB $(free -m | awk '/Mem:/{print "avail="$7"MB"} /Swap:/{print "swapused="$3"MB"}' | tr '\n' ' ')" >&2
-              ps -C node -o pid=,rss=,pcpu=,comm= --sort=-rss | head -4 | while read -r pid rss cpu comm; do
-                echo "[mem]   pid=$pid rss=$((rss / 1024))MB cpu=$cpu% $comm $(grep "^$pid " "$JEST_PID_MAP" | tail -1 | cut -d' ' -f2- | sed 's|.*/apiome-ui/||')" >&2
-              done
-            done ) &
+          echo "[diag] step shell pid=$$ $(ps -o pgid=,sid=,tpgid=,tty= -p $$ | xargs | sed 's/^/pgid,sid,tpgid,tty=/')" >&2
+          SID=$(ps -o sid= -p $$ | tr -d ' ')
+          # Own session, so it keeps logging if the step's process group is stopped.
+          setsid bash -c '
+            while sleep 10; do
+              echo "[diag] $(date -u +%T) states: $(ps -s '"$SID"' -o stat= | cut -c1 | sort | uniq -c | xargs)" >&2
+              ps -s '"$SID"' -o pid=,pgid=,tpgid=,stat=,tty=,etime=,args= | awk "\$4 ~ /^T/" | cut -c1-220 | head -12 | sed "s/^/[diag]   stopped: /" >&2
+            done' < /dev/null &
           yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
