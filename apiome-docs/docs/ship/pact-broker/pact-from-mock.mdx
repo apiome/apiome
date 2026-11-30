@@ -298,7 +298,7 @@ scenarios](../published.mdx#scenarios)) is a column. Each operation of the spec 
 <Screenshot id="pact-from-mock-scenarios" alt="Generate a pact from a mock with Build from scenarios chosen: the Operations × scenarios table for Billing API 2.7.0 with columns happy-path, server-error, not-found, slow, validation-error and rate-limited, the happy-path answers ticked, dashes for the pairs the mock cannot serve, and below it the Interactions table with each interaction in its scenario's provider state." />
 
 1. **Click “Build from scenarios”**. Every operation's *happy-path* answer is ticked to start with.
-2. Tick each other pair you want, for example **GET /invoices/{id}** in **not-found**. Each tick
+2. Tick each other pair you want, for example **GET /invoices/\{id\}** in **not-found**. Each tick
    becomes one interaction, and its **provider state** is the scenario's name. That is the same
    name the provider registers, and the one a consumer sends as `X-Mock-Scenario`.
 3. A dash (**—**) marks a pair the mock cannot serve as one fixed answer. **Click the dash** to
