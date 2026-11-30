@@ -165,6 +165,12 @@ jobs:
           cd apiome-ui
           yarn install
 
+      - name: Show the previous run's diagnosis (temporary)
+        run: |
+          for f in $(ls -t /tmp/apiome-ui-diag-*.log 2>/dev/null | head -1); do
+            echo "== $f"; grep -n "===" "$f" | tail -3; awk '/^===/{n++} {b[n]=b[n] $0 "\n"} END{for(i=n-2;i<=n;i++) printf "%s", b[i]}' "$f"
+          done
+
       - name: Diagnose runner memory limits (temporary)
         run: |
           cat /proc/self/cgroup
@@ -193,14 +199,19 @@ jobs:
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
           # Temporary: log the job cgroup's memory use every 15 s while the tests run.
           export JEST_PID_MAP="$RUNNER_TEMP/jest-pids.txt"; : > "$JEST_PID_MAP"
-          echo "[diag] step shell pid=$$ $(ps -o pgid=,sid=,tpgid=,tty= -p $$ | xargs | sed 's/^/pgid,sid,tpgid,tty=/')" >&2
+          DIAG="/tmp/apiome-ui-diag-${GITHUB_RUN_ID}.log"
           SID=$(ps -o sid= -p $$ | tr -d ' ')
-          # Own session, so it keeps logging if the step's process group is stopped.
+          # Own session and a file on the runner, so it keeps going if the runner stops reading this step.
           setsid bash -c '
-            while sleep 10; do
-              echo "[diag] $(date -u +%T) states: $(ps -s '"$SID"' -o stat= | cut -c1 | sort | uniq -c | xargs)" >&2
-              ps -s '"$SID"' -o pid=,pgid=,tpgid=,stat=,tty=,etime=,args= | awk "\$4 ~ /^T/" | cut -c1-220 | head -12 | sed "s/^/[diag]   stopped: /" >&2
-            done' < /dev/null &
+            for i in $(seq 1 60); do sleep 10
+              {
+                echo "=== $(date -u +%T)"
+                ps -s '"$SID"' -o pid=,ppid=,stat=,wchan:32=,etime=,args= | cut -c1-200
+                for p in $(pgrep -s '"$SID"' -f "Runner.Worker|jest"); do
+                  echo "fd $p: $(ls -l /proc/$p/fd 2>/dev/null | awk "{print \$NF}" | grep -E "tty|pts|pipe" | sort | uniq -c | xargs)"
+                done
+              } >> '"$DIAG"' 2>&1
+            done' < /dev/null > /dev/null 2>&1 &
           yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
