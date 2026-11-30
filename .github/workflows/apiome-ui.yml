@@ -167,9 +167,8 @@ jobs:
 
       - name: Show the previous run's diagnosis (temporary)
         run: |
-          for f in $(ls -t /tmp/apiome-ui-diag-*.log 2>/dev/null | head -1); do
-            echo "== $f"; grep -n "===" "$f" | tail -3; awk '/^===/{n++} {b[n]=b[n] $0 "\n"} END{for(i=n-2;i<=n;i++) printf "%s", b[i]}' "$f"
-          done
+          f=/tmp/apiome-ui-diag-46372240284.log
+          [ -f "$f" ] && grep -v "Runner.Listener\|run-helper\|run.sh\|zsh$" "$f" | cut -c1-260
 
       - name: Diagnose runner memory limits (temporary)
         run: |
