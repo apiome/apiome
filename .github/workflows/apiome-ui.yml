@@ -165,15 +165,17 @@ jobs:
           cd apiome-ui
           yarn install
 
-      - name: Diagnose runner output limit (temporary)
-        timeout-minutes: 5
+      - name: Diagnose runner memory limits (temporary)
         run: |
-          df -h / "$RUNNER_WORKSPACE" "$RUNNER_TEMP" || true
-          free -m || true
-          du -sh "$RUNNER_WORKSPACE/../_diag" "$HOME"/runner-*/_diag 2>/dev/null || true
-          # 8 MB of plain lines, well past the ~4.57 MB where jest output stops.
-          awk 'BEGIN { pad = sprintf("%80s", ""); gsub(/ /, "x", pad); for (i = 1; i <= 80000; i++) printf "diag line %06d %s\n", i, pad }'
-          echo "DIAG DONE"
+          cat /proc/self/cgroup
+          cg="/sys/fs/cgroup$(cut -d: -f3 /proc/self/cgroup | head -1)"
+          echo "cgroup dir: $cg"
+          for f in memory.max memory.high memory.swap.max memory.current memory.events cpu.max pids.max; do
+            [ -f "$cg/$f" ] && echo "$f: $(tr '\n' ' ' < "$cg/$f")"
+          done
+          systemctl show "$(cut -d: -f3 /proc/self/cgroup | head -1 | awk -F/ '{print $NF}')" -p MemoryMax -p MemoryHigh -p CPUQuota -p TasksMax 2>/dev/null || true
+          echo "CGROUP_DIR=$cg" >> "$GITHUB_ENV"
+          nproc
 
       - name: Run validation tests with coverage
         run: |
@@ -189,6 +191,8 @@ jobs:
           # each a jsdom + coverage process) lets two jobs on a node starve each other: tests time
           # out at random and the OOM killer takes workers. Half the cores per job, and recycling a
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
+          # Temporary: log the job cgroup's memory use every 15 s while the tests run.
+          ( while sleep 15; do echo "[mem] $(date -u +%T) current=$(( $(cat "$CGROUP_DIR/memory.current") / 1048576 ))MB events=$(tr '\n' ' ' < "$CGROUP_DIR/memory.events") pressure=$(head -1 "$CGROUP_DIR/memory.pressure" 2>/dev/null) $(free -m | awk '/Mem:/{print "avail="$7"MB"} /Swap:/{print "swapused="$3"MB"}' | tr '\n' ' ') node-states=$(ps -C node -o stat= | cut -c1 | sort | uniq -c | tr -s ' \n' ' ')" >&2; done ) &
           yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
