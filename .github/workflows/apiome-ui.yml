@@ -63,6 +63,8 @@ jobs:
   test:
     name: Run Apiome UI Test and Build
     runs-on: self-hosted
+    # A healthy run takes about 5 minutes. A hung jest worker otherwise holds the runner for hours.
+    timeout-minutes: 30
 
     # PostgreSQL is started manually (see "Start PostgreSQL" below) instead of via
     # a `services:` block. A service maps to a fixed host port, and on this shared
@@ -177,7 +179,7 @@ jobs:
           # each a jsdom + coverage process) lets two jobs on a node starve each other: tests time
           # out at random and the OOM killer takes workers. Half the cores per job, and recycling a
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
-          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB
+          yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
           # "Start PostgreSQL" step.
