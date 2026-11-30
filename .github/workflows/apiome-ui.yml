@@ -177,12 +177,6 @@ jobs:
           echo "CGROUP_DIR=$cg" >> "$GITHUB_ENV"
           nproc
 
-      - name: Diagnose a long quiet step (temporary)
-        timeout-minutes: 9
-        run: |
-          for i in $(seq 1 72); do echo "tick $i $(date -u +%T)"; sleep 5; done
-          echo "TICKS DONE"
-
       - name: Run validation tests with coverage
         run: |
           cd apiome-ui
@@ -198,7 +192,13 @@ jobs:
           # out at random and the OOM killer takes workers. Half the cores per job, and recycling a
           # worker once it holds 2 GB after a test file, keeps a node within its CPU and memory.
           # Temporary: log the job cgroup's memory use every 15 s while the tests run.
-          ( while sleep 15; do echo "[mem] $(date -u +%T) current=$(( $(cat "$CGROUP_DIR/memory.current") / 1048576 ))MB events=$(tr '\n' ' ' < "$CGROUP_DIR/memory.events") pressure=$(head -1 "$CGROUP_DIR/memory.pressure" 2>/dev/null) $(free -m | awk '/Mem:/{print "avail="$7"MB"} /Swap:/{print "swapused="$3"MB"}' | tr '\n' ' ') node-states=$(ps -C node -o stat= | cut -c1 | sort | uniq -c | tr -s ' \n' ' ')" >&2; done ) &
+          export JEST_PID_MAP="$RUNNER_TEMP/jest-pids.txt"; : > "$JEST_PID_MAP"
+          ( while sleep 5; do
+              echo "[mem] $(date -u +%T) cgroup=$(( $(cat "$CGROUP_DIR/memory.current") / 1048576 ))MB $(free -m | awk '/Mem:/{print "avail="$7"MB"} /Swap:/{print "swapused="$3"MB"}' | tr '\n' ' ')" >&2
+              ps -C node -o pid=,rss=,pcpu=,comm= --sort=-rss | head -4 | while read -r pid rss cpu comm; do
+                echo "[mem]   pid=$pid rss=$((rss / 1024))MB cpu=$cpu% $comm $(grep "^$pid " "$JEST_PID_MAP" | tail -1 | cut -d' ' -f2- | sed 's|.*/apiome-ui/||')" >&2
+              done
+            done ) &
           yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB --reporters=default --reporters=./tests/progress-reporter.js
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
