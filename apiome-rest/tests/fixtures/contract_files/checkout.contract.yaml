@@ -1,0 +1,69 @@
+# yaml-language-server: $schema=https://api.apiome.dev/v1/contracts/file-schema
+format: apiome.contract/v1
+name: Checkout flow
+description: What the checkout web app relies on.
+project: petstore
+versionPolicy: latest-published
+profile: balanced
+mode: provider
+owner: payments
+labels:
+- web
+- checkout
+ignore:
+- code: response.header.*
+  reason: The gateway adds these headers
+  expires: '2026-12-31'
+cases:
+- name: Get one pet
+  operation:
+    operationId: getPet
+  request:
+    method: GET
+    path: /pets/1
+    headers:
+    - name: Accept
+      value: application/json
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: 1
+        name: Rex
+        tag: '2026-12-31'
+- name: List pets by tag
+  request:
+    method: GET
+    path: /pets
+    query:
+    - name: tag
+      value: 'on'
+    - name: limit
+      value: '10'
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json: []
+- name: Create a pet without a name
+  expect: invalid
+  tags:
+  - negative
+  - create
+  request:
+    method: POST
+    path: /pets
+    body:
+      contentType: text/plain
+      text: |
+        line one
+        line two
+- name: Legacy lookup
+  operation:
+    method: GET
+    path: /pets/{petId}
+  enabled: false
+  request:
+    method: GET
+    path: /pets/legacy

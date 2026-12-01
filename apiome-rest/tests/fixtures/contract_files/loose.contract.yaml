@@ -1,0 +1,45 @@
+# A contract written by hand: defaults spelled out, flow style, keys in any order.
+format: apiome.contract/v1
+cases:
+  - name: Get one pet
+    protocol: http
+    expect: valid
+    enabled: true
+    tags: []
+    operation: {operationId: getPet}
+    request: {method: get, path: /pets/1, headers: [{name: Accept, value: application/json}]}
+    response:
+      status: 200
+      headers: []
+      body: {contentType: application/json, json: {id: 1, name: Rex, tag: "2026-12-31"}}
+  - name: List pets by tag
+    request:
+      method: GET
+      path: /pets
+      query: [{name: tag, value: "on"}, {name: limit, value: "10"}]
+    response: {status: 200, body: {contentType: application/json, json: []}}
+  - name: Create a pet without a name
+    expect: invalid
+    tags: [negative, create]
+    request:
+      method: POST
+      path: /pets
+      body:
+        contentType: text/plain
+        text: "line one\nline two\n"
+  - name: Legacy lookup
+    enabled: false
+    operation: {method: get, path: "/pets/{petId}"}
+    request: {method: GET, path: /pets/legacy}
+mode: provider
+profile: balanced
+versionPolicy: latest-published
+project: petstore
+name: Checkout flow
+description: What the checkout web app relies on.
+owner: payments
+labels: [web, checkout]
+ignore:
+  - reason: The gateway adds these headers
+    code: response.header.*
+    expires: 2026-12-31

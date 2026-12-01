@@ -1327,6 +1327,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['verdict', 'history', 'evidence', 'spec stamp', 'sha256', 'revision', 'trigger', 'status', 'badge', 'gate', 'job', 'progress', 'cases_done', 'JUnit', 'SARIF', 'Markdown', 'export', 'retention', '200', '180 days', 'pruned', 'latest verdict'],
   },
   {
+    id: 'contract-files',
+    title: 'Contract files',
+    summary: 'Keep a saved contract in a repository as a YAML or JSON file.',
+    page: 'apiome-docs/docs/ship/contracts/contract-files.mdx',
+    section: 'reference',
+    keywords: ['apiome.contract/v1', 'yaml', 'json', '$file', 'suite', 'repository', 'git', 'commit', 'import', 'export', 'zip', 'JSON Schema', 'yaml-language-server', 'canonical', 'pull request', 'CI'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',
