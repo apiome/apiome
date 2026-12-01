@@ -31,8 +31,9 @@ _SCRIPTS = Path(__file__).resolve().parents[2] / "apiome-db" / "scripts"
 
 #: The first PFX migration (the pacticipant registry, #6914).
 _FIRST_PFX = 432
-#: A PFX migration's name names its subject.
-_PFX_NAME = re.compile(r"pact|pacticipant|provider_contract|bidirectional")
+#: A PFX migration's name names its subject. The Contracts migrations (SCT, ``V468__contract_store``
+#: onward) keep the same rule for every new table (SCT-3.1, #7385).
+_PFX_NAME = re.compile(r"pact|pacticipant|provider_contract|bidirectional|__contracts?_")
 
 #: Referenced tables that are not tenant-owned rows.
 _NOT_TENANT_OWNED = {"users", "tenants"}
@@ -138,6 +139,17 @@ def test_the_replay_reads_the_pfx_tables() -> None:
     assert "tenant_id" in COLUMNS["pacticipant"] and "tenant_id" not in COLUMNS["pacticipant_version"]
     assert KEYS["pacticipant_branch_version_branch_fk"].columns == ("branch_id", "pacticipant_id")
     assert len(KEYS) > 40
+
+
+def test_the_replay_reads_the_contracts_tables() -> None:
+    """SCT-3.1 (#7385): the saved-contract tables carry their tenant and use composite keys only."""
+    for table in ("contract", "contract_case", "contract_revision"):
+        assert "tenant_id" in COLUMNS[table], f"{table} must carry tenant_id"
+    assert KEYS["contract_project_fk"].columns == ("project_id", "tenant_id")
+    assert KEYS["contract_owner_team_fk"].columns == ("owner_team_id", "tenant_id")
+    assert KEYS["contract_consumer_fk"].columns == ("consumer_id", "tenant_id")
+    assert KEYS["contract_case_contract_fk"].columns == ("contract_id", "tenant_id")
+    assert KEYS["contract_revision_contract_fk"].columns == ("contract_id", "tenant_id")
 
 
 def test_a_table_with_a_tenant_references_tenant_owned_rows_only_through_composite_keys() -> None:
