@@ -44,6 +44,10 @@ _EXCEPTIONS: Dict[Tuple[str, str], str] = {
         "versions carries no tenant_id (its tenant is its project's); source_project_id is a composite "
         "(…, tenant_id) reference"
     ),
+    ("contract_run", "version_id"): (
+        "versions carries no tenant_id (its tenant is its project's); the run's contract is a composite "
+        "(…, tenant_id) reference and the version label and spec stamp are copied into the run (SCT-3.3)"
+    ),
 }
 
 
@@ -76,7 +80,7 @@ def _statements(sql: str) -> str:
 
 _CREATE = re.compile(r"CREATE TABLE IF NOT EXISTS (\w+) \((.*?)\);", re.S)
 _INLINE = re.compile(
-    r"(?:^|, |ADD COLUMN IF NOT EXISTS )(\w+) UUID(?: NOT NULL)?(?: DEFAULT \S+)? REFERENCES (\w+) ?\("
+    r"(?:^ ?|, |ADD COLUMN IF NOT EXISTS )(\w+) UUID(?: NOT NULL)?(?: DEFAULT \S+)? REFERENCES (\w+) ?\("
 )
 _TABLE_FK = re.compile(r"(?:CONSTRAINT (\w+) )?FOREIGN KEY \(([^)]*)\) REFERENCES (\w+) ?\(")
 _ALTER = re.compile(r"ALTER TABLE (?:ONLY )?(\w+) (.*?);", re.S)
@@ -102,7 +106,7 @@ def _schema() -> Tuple[Dict[str, ForeignKey], Dict[str, Set[str]]]:
         sql = _statements(path.read_text(encoding="utf-8"))
         for table, body in _CREATE.findall(sql):
             columns[table] = set(
-                re.findall(r"(?:^|, )(\w+) (?:UUID|TEXT|VARCHAR|INTEGER|BOOLEAN|CHAR|TIMESTAMP|JSONB|BIGINT)", body)
+                re.findall(r"(?:^ ?|, )(\w+) (?:UUID|TEXT|VARCHAR|INTEGER|BOOLEAN|CHAR|TIMESTAMP|JSONB|BIGINT)", body)
             )
             for key in _keys_in(table, body):
                 keys[key.name] = key
@@ -150,6 +154,15 @@ def test_the_replay_reads_the_contracts_tables() -> None:
     assert KEYS["contract_consumer_fk"].columns == ("consumer_id", "tenant_id")
     assert KEYS["contract_case_contract_fk"].columns == ("contract_id", "tenant_id")
     assert KEYS["contract_revision_contract_fk"].columns == ("contract_id", "tenant_id")
+
+
+def test_the_replay_reads_the_contract_run_tables() -> None:
+    """SCT-3.3 (#7387): runs and run cases carry their tenant; only the version is single-column."""
+    for table in ("contract_run", "contract_run_case", "contract_settings"):
+        assert "tenant_id" in COLUMNS[table], f"{table} must carry tenant_id"
+    assert KEYS["contract_run_contract_fk"].columns == ("contract_id", "tenant_id")
+    assert KEYS["contract_run_revision_fk"].columns == ("revision_id", "tenant_id")
+    assert KEYS["contract_run_case_run_fk"].columns == ("run_id", "tenant_id")
 
 
 def test_a_table_with_a_tenant_references_tenant_owned_rows_only_through_composite_keys() -> None:

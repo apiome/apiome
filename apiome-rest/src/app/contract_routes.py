@@ -84,7 +84,7 @@ router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
 #: ``contracts-case-not-found``: no such case in the contract.
 CODE_CASE_NOT_FOUND = "contracts-case-not-found"
 
-#: A contract's latest verdict until runs exist (SCT-3.3 records them).
+#: The latest verdict of a contract that has never finished a run.
 VERDICT_NEVER_RUN = "never-run"
 
 #: The verdicts the list filters on.
@@ -126,6 +126,14 @@ class ContractRevisionHead(BaseModel):
     created_at: Optional[datetime] = None
 
 
+class ContractLatestRun(BaseModel):
+    """The newest finished run of a contract."""
+
+    number: int
+    verdict: Optional[str] = None
+    finished_at: Optional[datetime] = None
+
+
 class ContractOut(BaseModel):
     """A saved contract (its cases are listed separately)."""
 
@@ -143,7 +151,10 @@ class ContractOut(BaseModel):
     owner_team: Optional[ContractRef] = None
     consumer: Optional[ContractRef] = None
     revision: ContractRevisionHead
-    latest_verdict: Verdict = Field(default=VERDICT_NEVER_RUN, description="`never-run` until the contract is run.")
+    latest_verdict: Verdict = Field(
+        default=VERDICT_NEVER_RUN, description="The newest finished run's verdict; `never-run` when it has none."
+    )
+    latest_run: Optional[ContractLatestRun] = Field(default=None, description="The newest finished run, or `null`.")
     created_at: Optional[datetime] = None
     created_by_label: Optional[str] = None
     updated_at: Optional[datetime] = None
@@ -410,8 +421,10 @@ def _precondition_failed(current_hash: Optional[str]) -> HTTPException:
 
 
 def _out(contract: Dict[str, Any]) -> Dict[str, Any]:
-    """A stored contract with its latest verdict (``never-run`` until SCT-3.3 records runs)."""
-    return {**contract, "latest_verdict": VERDICT_NEVER_RUN}
+    """A stored contract with its latest verdict: the newest finished run's, else ``never-run``."""
+    latest = contract.get("latest_run")
+    verdict = latest.get("verdict") if latest else None
+    return {**contract, "latest_verdict": verdict or VERDICT_NEVER_RUN}
 
 
 def _set_etag(response: Response, contract: Dict[str, Any]) -> None:
@@ -594,7 +607,7 @@ def _decode_cursor(cursor: Optional[str]) -> Optional[Tuple[str, str]]:
     description=(
         "One page of the workspace's saved contracts, ordered by handle.\n\n"
         "Filters: `q` (a substring of the handle, name or description), `project` and `owner` (an id or a slug), "
-        "`label` (exact), `verdict` (the latest run's: every contract is `never-run` until it is run) and "
+        "`label` (exact), `verdict` (the newest finished run's; `never-run` for a contract with none) and "
         "`state=deleted` (the deleted contracts, to restore one). Pages hold at most 100; follow `next_cursor`.\n\n"
         "Requires `contracts:view`; API keys need `contracts:read`."
     ),
@@ -639,8 +652,6 @@ def list_saved_contracts(
     enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
     tenant_id = _tenant_id(auth_data)
     after = _decode_cursor(cursor)
-    if verdict is not None and verdict != VERDICT_NEVER_RUN:
-        return {"items": [], "next_cursor": None}
     try:
         project_id = resolve_project_id(db.execute_query, tenant_id, project) if project else None
         team_id = resolve_team_id(db.execute_query, tenant_id, owner) if owner else None
@@ -653,6 +664,7 @@ def list_saved_contracts(
         project_id=project_id,
         owner_team_id=team_id,
         label=(label or "").strip() or None,
+        verdict=verdict,
         deleted=state == "deleted",
         limit=limit + 1,
         after=after,

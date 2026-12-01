@@ -1,0 +1,151 @@
+---
+title: "Contract runs"
+description: Run a saved contract, read its history and status, and export the evidence.
+sidebar_position: 6
+tags: [contracts, testing, runs, evidence, history, junit, sarif, retention, reference]
+---
+
+A [saved contract](saved-contracts.mdx) keeps the cases you rely on. A **run** checks them against a
+version of the bound project and keeps the result. Runs build a history, so you can see when a
+contract started failing, against which version, and hand the evidence to someone else.
+
+Runs are started and read from the API. The **Contracts** screens for runs are not yet available.
+
+## What a run checks
+
+A run checks **every enabled case** of the contract's current revision with the same engine as a
+[check](check-a-payload.mdx), against one version:
+
+- by default, the version the contract's [version policy](saved-contracts.mdx#version-policy) names
+  today: the pinned version, the project's latest published version, or for `every-version` the
+  newest version, drafts included;
+- or the `version` you give the run: a version label (a draft too), a revision id, `latest` or
+  `latest-published`.
+
+The run uses the contract's profile, reading mode and ignore rules. You can give it another
+`profile`, or check only some cases with `cases` (case ids or names). Disabled cases are counted, not
+checked.
+
+The verdict is **failed** when any case failed, **passed** when at least one case passed and none
+failed, and **unchecked** when no case could be placed on an operation.
+
+## What a run records
+
+| Field | What it is |
+| --- | --- |
+| **Number** | `#1`, `#2`, … per contract. |
+| **Revision** | The contract revision whose cases were checked. |
+| **Version** | The version checked, by id and label. |
+| **Spec stamp** | `spec_sha256`: the SHA-256 of the document the cases were checked against. |
+| **Trigger** | What started it: `manual`, `cli`, `publish`, `schedule` or `draft-change`. |
+| **Who** | The person or API key that started it, and an optional message. |
+| **Policy** | The profile, reading mode and ignore rules it used. |
+| **Verdict and counts** | Cases passed, failed, unchecked and disabled. |
+| **Duration** | When it started and finished, and how long it took. |
+| **Cases** | Each checked case: its verdict, the operation it landed on and every finding. |
+
+A run never changes once it has finished. The same revision checked against the same spec stamp,
+with the same policy, gives the same verdicts and findings.
+
+## Start a run
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/runs" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "version": "3.1.0", "trigger": "cli", "message": "PR #482" }'
+```
+
+Every field is optional; an empty body runs the contract as its policy says.
+
+| Field | What it does |
+| --- | --- |
+| `version` | Check against this version instead of the policy's. |
+| `profile` | `strict`, `balanced` or `lenient` for this run. |
+| `cases` | Check only these cases (ids or names). |
+| `trigger` | `manual` (the default) or `cli` for a pipeline. |
+| `message` | A note kept with the run, at most 1,000 characters. |
+
+A contract of up to 100 enabled cases answers **201** with the finished run. A larger one starts as
+a **job**: it answers **202** with `state: running`, and `cases_done` counts the cases checked so far.
+Read the run again until `state` is `complete` (or `error`, with the reason). The `Location` header
+names the run either way.
+
+Starting a run needs the **Contracts: create** permission; API keys need `contracts:write`.
+
+## Read runs
+
+| Route | What it answers |
+| --- | --- |
+| `GET /contracts/{contract}/runs` | The runs, newest first. |
+| `GET /contracts/{contract}/runs/{number}` | One run and its report. |
+| `GET /contracts/{contract}/runs/{number}/cases/{n}` | One checked case (0 is the first). |
+| `GET /contracts/{contract}/status` | The latest verdict per version, for badges and gates. |
+
+Filter the list with `verdict` (`passed`, `failed`, `unchecked`, or `running` and `error` for the
+state), `trigger` and `version` (a label or id). Pages hold at most 100 runs (`limit`); pass
+`next_before` as `before` for the next page.
+
+The saved contract itself shows its newest finished run as `latest_run` and `latest_verdict`, and
+`GET /contracts?verdict=failed` lists the contracts whose latest run failed (`never-run` lists
+those with none).
+
+Reading needs **Contracts: view**; API keys need `contracts:read`.
+
+### Status
+
+`GET /contracts/{contract}/status` answers the newest finished run for each version the policy
+covers:
+
+| Policy | Targets |
+| --- | --- |
+| `pinned:<version>` | That version. |
+| `latest-published` | The project's newest published version. |
+| `every-version` | Every version the contract was run against. |
+
+`verdict` is the worst target's: `failed`, then `unchecked`, then `never-run` (a target with no run
+yet), else `passed`.
+
+## Export the evidence
+
+`GET /contracts/{contract}/runs/{number}` answers JSON by default: the run and its report, rebuilt
+from what was stored, never re-checked. Ask for another format with `Accept`, as for a
+[check](check-a-payload.mdx):
+
+| `Accept` | You get |
+| --- | --- |
+| `application/junit+xml` | JUnit XML: one test case per case, grouped by operation. |
+| `text/markdown` | A summary for a pull-request comment. |
+| `application/sarif+json` | SARIF 2.1.0, one result per finding that counts. |
+
+```bash
+curl "$APIOME_URL/v1/tenants/acme/contracts/checkout/runs/148" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Accept: application/junit+xml" -o checkout-run-148.xml
+```
+
+A run still checking answers **409** (`contracts-run-not-finished`) to an export.
+
+## How long runs are kept
+
+Each contract keeps its newest **200** runs and every run younger than **180 days**; older runs are
+removed a few at a time in the background. Two kinds of run are never removed:
+
+- the newest finished run of the contract against each version;
+- a run a gate relied on.
+
+A removed run answers **404** with `contracts-run-pruned`: *This run was removed by the retention
+rule (keep 200 runs, 180 days).*
+
+## Errors
+
+| Status | Code | When |
+| --- | --- | --- |
+| 404 | `contracts-contract-not-found` | No such contract in this workspace. |
+| 404 | `contracts-check-reference-not-found` | The version does not exist, or the project has no published version yet. |
+| 404 | `contracts-run-not-found` / `contracts-run-pruned` | No such run, or retention removed it. |
+| 409 | `contracts-run-project-deleted` | The contract's project was deleted; bind the contract to another project. |
+| 409 | `contracts-run-not-finished` | An export of a run that is still checking. |
+| 422 | `contracts-run-invalid` | A `cases` entry that names no case, or ignore rules the engine refuses. |
+| 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations. |
+| 503 | `contracts-run-busy` | Too many large runs are checking on this server; retry after `Retry-After` seconds. |

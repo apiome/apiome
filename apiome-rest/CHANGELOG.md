@@ -6,6 +6,32 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.910.0] - 2026-11-30
+
+### Added
+- **Contracts: runs, evidence and history (SCT-3.3, #7387).** OpenAPI 1.731.0; apiome-db V469.
+  - `POST /v1/tenants/{t}/contracts/{slug}/runs` checks every enabled case of the contract's current revision
+    against the version its policy names (or `version`), with an optional `profile` override and `cases` filter
+    (ids or names); disabled cases are counted, not checked. The run stores the revision, the version (id and
+    label), the spec content stamp (`spec_sha256`), the trigger (`manual` | `cli`; `publish`, `schedule` and
+    `draft-change` are reserved for SCT-3.4), the actor, the policy used, the verdict, counts and duration, and each
+    checked case's verdict, operation and findings. Up to `contracts_run_inline_max_cases` (100) enabled cases
+    answer `201` finished; larger runs answer `202` as a job with `cases_done` progress. Audited as
+    `contracts.run.create`.
+  - `GET …/runs` (newest first, `limit` ≤ 100, `before`, `verdict`, `trigger`, `version`), `GET …/runs/{n}` (the run
+    and its report rebuilt from stored rows; `Accept` JUnit / Markdown / SARIF exports through the SCT-2.5
+    renderers), `GET …/runs/{n}/cases/{i}` and `GET …/contracts/{slug}/status` (newest finished run per policy
+    target, for badges and gates).
+  - Runs are immutable once finished (database trigger); a gate may stamp `gate_referenced_at`.
+  - Retention: each contract keeps its newest N runs and runs younger than D days (`contract_settings`, defaults
+    200 / 180), pruned in bounded windows on the async-job retention tick; the newest finished run per version and
+    gate-referenced runs are never removed. A pruned run answers `404 contracts-run-pruned`. Runs left `running`
+    by a stopped process are closed as `error` after `contracts_run_stale_minutes` (30).
+
+### Changed
+- **Saved contracts read their latest run (SCT-3.3, #7387).** Contracts carry `latest_run` and a real
+  `latest_verdict`; the list's `verdict` filter matches the newest finished run (`never-run` for none).
+
 ## [1.909.0] - 2026-11-30
 
 ### Added

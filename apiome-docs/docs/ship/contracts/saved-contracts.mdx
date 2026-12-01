@@ -9,8 +9,9 @@ A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contrac
 exchanges you rely on, gives them a name, and says which project — and which versions of it — they
 must keep holding against, so the same check can run again whenever the spec changes.
 
-You save and edit contracts [from the API](#from-the-api). Saving one from the **Contracts**
-screen, and running a saved contract, are not yet available.
+You save and edit contracts [from the API](#from-the-api), and run them as
+[Contract runs](contract-runs.mdx) describes. Saving one from the **Contracts** screen is not yet
+available.
 
 ## What a contract holds
 
@@ -221,8 +222,8 @@ saves a new [revision](#revisions) and answers its new `ETag`; `message` is the 
 ### List and find contracts
 
 `GET /contracts` answers `items` and `next_cursor`. Filter with `q` (part of the handle, name or
-description), `project` and `owner` (a slug or id), `label`, and `verdict` (the latest run's;
-every contract is `never-run` until runs are available). `limit` is at most 100; pass `next_cursor`
+description), `project` and `owner` (a slug or id), `label`, and `verdict` (the newest finished
+[run](contract-runs.mdx)'s; `never-run` for a contract with none). `limit` is at most 100; pass `next_cursor`
 as `cursor` for the next page. `state=deleted` lists the deleted contracts instead.
 
 `GET /contracts/{contract}/revisions` pages the same way with `limit` (at most 200) and

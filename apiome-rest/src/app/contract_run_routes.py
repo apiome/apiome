@@ -1,0 +1,608 @@
+"""``/v1/tenants/{tenant}/contracts/{slug}/runs`` and ``…/status`` — contract runs, SCT-3.3 (#7387).
+
+Start a run of a saved contract, read its history, read one run (or export it), read one case of a
+run, and read the contract's latest verdict per version-policy target.
+
+* **Permissions** (``docs/contracts-permission-matrix.json``): starting a run needs
+  ``contracts:create`` (API keys ``contracts:write``) and is audited as ``contracts.run.create``;
+  reads need ``contracts:view`` (``contracts:read``).
+* **A run** checks every enabled case of the contract's current revision against the version its
+  policy names (or the ``version`` override) with the check engine, and is stored with the revision,
+  the version and the spec's content stamp (:mod:`app.contract_run_service`). Runs never change once
+  finished.
+* **Large runs are jobs.** A run of more enabled cases than ``contracts_run_inline_max_cases``
+  answers ``202`` in state ``running``; ``cases_done`` shows its progress. Others answer ``201``
+  finished.
+* **Exports**: ``GET …/runs/{n}`` with ``Accept: application/junit+xml``, ``text/markdown`` or
+  ``application/sarif+json`` renders the run's report as the SCT-2.5 check does.
+* **Retention** (:func:`app.contract_run_store.prune_contract_runs`): a run removed by the workspace's
+  rule answers ``404`` saying so.
+"""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Dict, List, Literal, Optional
+
+from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
+from fastapi.responses import JSONResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from .auth import validate_authentication
+from .config import settings
+from .consumer_contract_store import actor_from_auth
+from .contract_check_report import negotiate_format, render_report
+from .contract_check_service import CheckError
+from .contract_model import pinned_version
+from .contract_run_service import (
+    RunPlan,
+    RunRefusedError,
+    build_policy,
+    execute_run,
+    resolve_target,
+    run_jobs,
+    run_report,
+    select_cases,
+)
+from .contract_run_store import (
+    RunNotFoundError,
+    latest_runs_by_version,
+    list_run_cases,
+    list_runs,
+    read_run,
+    read_run_case,
+    run_settings,
+    start_run,
+)
+from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
+from .contracts_audit import record_contract_audit
+from .database import db
+from .gate_report_emit import GATE_FORMAT_JSON
+from .permissions import Action, Resource, enforce_permission
+
+__all__ = ["router"]
+
+router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
+
+#: The largest page of runs, and the default.
+MAX_RUNS_PAGE = 100
+DEFAULT_RUNS_PAGE = 50
+
+#: ``contracts-run-busy``: this server is already running as many large runs as it may.
+CODE_RUN_BUSY = "contracts-run-busy"
+#: ``contracts-run-not-finished``: an export of a run still checking.
+CODE_RUN_NOT_FINISHED = "contracts-run-not-finished"
+
+_SLUG_PATH = Path(..., description="The contract's handle.", examples=["checkout-flow"])
+_RUN_PATH = Path(..., ge=1, description="The run number (#1 is the contract's first run).")
+
+Trigger = Literal["manual", "cli", "publish", "schedule", "draft-change"]
+RunVerdictFilter = Literal["passed", "failed", "unchecked", "running", "error"]
+
+
+# ------------------------------------------------------------------------------------- models
+
+
+class ContractRunBody(BaseModel):
+    """The body of ``POST …/runs`` (every field optional)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    version: Optional[str] = Field(
+        default=None,
+        min_length=1,
+        max_length=255,
+        description=(
+            "Check against this version instead of the one the policy names: a version label (drafts "
+            "included), a revision id, `latest` or `latest-published`."
+        ),
+        examples=["3.1.0"],
+    )
+    profile: Optional[Literal["strict", "balanced", "lenient"]] = Field(
+        default=None, description="Override the contract's profile for this run."
+    )
+    cases: Optional[List[str]] = Field(
+        default=None,
+        max_length=500,
+        description="Check only these cases (ids or names); every enabled case when left out.",
+    )
+    trigger: Literal["manual", "cli"] = Field(
+        default="manual", description="What started the run: `manual` (a person) or `cli` (a pipeline)."
+    )
+    message: Optional[str] = Field(default=None, max_length=1000, description="A note kept with the run.")
+
+
+class ContractRunOut(BaseModel):
+    """One run of a contract."""
+
+    number: int = Field(description="The run number, per contract.")
+    state: Literal["running", "complete", "error"]
+    verdict: Optional[Literal["passed", "failed", "unchecked"]] = Field(
+        default=None, description="`null` until complete."
+    )
+    revision_number: int = Field(description="The contract revision whose cases were checked.")
+    version_id: Optional[str] = Field(default=None, description="The version checked (`null` once it is deleted).")
+    version_label: Optional[str] = None
+    spec_ref: str = Field(description="`project/{slug}/{version}` as the run resolved it.")
+    spec_sha256: str = Field(description="The spec content stamp: SHA-256 of the document checked against.")
+    trigger: Trigger
+    actor_label: Optional[str] = None
+    message: Optional[str] = None
+    profile: str
+    mode: str
+    counts: Dict[str, int] = Field(default_factory=dict, description="Cases by verdict, and `disabled`.")
+    case_count: int = Field(description="Cases the run checks.")
+    cases_done: int = Field(description="Cases checked so far (progress while `running`).")
+    error: Optional[str] = None
+    started_at: Optional[datetime] = None
+    finished_at: Optional[datetime] = None
+    duration_ms: Optional[int] = None
+    gate_referenced_at: Optional[datetime] = None
+
+
+class ContractRunPage(BaseModel):
+    """One page of runs, newest first."""
+
+    items: List[ContractRunOut]
+    next_before: Optional[int] = Field(
+        default=None, description="Pass as `before` for the next page; `null` at the end."
+    )
+
+
+class ContractRunCaseOut(BaseModel):
+    """One checked case of a run."""
+
+    position: int
+    case_id: Optional[str] = None
+    name: str
+    verdict: Literal["passed", "failed", "unchecked"]
+    operation: Optional[Dict[str, Any]] = None
+    entry: Dict[str, Any] = Field(description="The check report entry: resolution, findings, reason.")
+
+
+class ContractRunDetail(BaseModel):
+    """A run and, once finished, its report."""
+
+    run: ContractRunOut
+    report: Optional[Dict[str, Any]] = Field(
+        default=None, description="The check report rebuilt from the stored run (`null` while running)."
+    )
+
+
+class ContractStatusTarget(BaseModel):
+    """One version the policy covers, and its newest finished run."""
+
+    version_id: Optional[str] = None
+    version_label: Optional[str] = None
+    verdict: Literal["passed", "failed", "unchecked", "never-run"]
+    run: Optional[ContractRunOut] = None
+
+
+class ContractStatusOut(BaseModel):
+    """The contract's latest verdict per version-policy target, for badges and gates."""
+
+    contract: str
+    version_policy: str
+    verdict: Literal["passed", "failed", "unchecked", "never-run"] = Field(
+        description=(
+            "The worst target: `failed`, then `unchecked`, then `never-run` (a target with no run), else `passed`."
+        )
+    )
+    targets: List[ContractStatusTarget]
+
+
+# ------------------------------------------------------------------------------------ helpers
+
+
+def _tenant_id(auth_data: Dict[str, Any]) -> str:
+    """The authenticated tenant, or ``403``."""
+    tenant_id = auth_data.get("tenant_id")
+    if not tenant_id:
+        raise HTTPException(status_code=403, detail="No tenant context for this credential.")
+    return str(tenant_id)
+
+
+def _contract(tenant_id: str, slug: str) -> Dict[str, Any]:
+    """A live contract by handle (``404`` otherwise)."""
+    try:
+        return read_contract(db.execute_query, tenant_id, slug=slug)
+    except ContractNotFoundError as exc:
+        raise HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+def _run_not_found(tenant_id: str, contract: Dict[str, Any], number: int) -> HTTPException:
+    """``404`` for a missing run — saying so when retention removed it."""
+    rows = db.execute_query(
+        "SELECT MAX(number) AS last FROM apiome.contract_run WHERE tenant_id = %s::uuid AND contract_id = %s::uuid",
+        (tenant_id, contract["id"]),
+    )
+    last = dict(rows[0]).get("last") if rows else None
+    if last is not None and number <= int(last):
+        count, days = run_settings(db.execute_query, tenant_id)
+        message = f"This run was removed by the retention rule (keep {count} runs, {days} days)."
+        return HTTPException(status_code=404, detail={"code": "contracts-run-pruned", "message": message})
+    return HTTPException(
+        status_code=404, detail={"code": RunNotFoundError.code, "message": f"No run {number} of this contract."}
+    )
+
+
+def _run(tenant_id: str, contract: Dict[str, Any], number: int) -> Dict[str, Any]:
+    """One run of the contract (``404`` otherwise)."""
+    try:
+        return read_run(db.execute_query, tenant_id, contract["id"], number)
+    except RunNotFoundError as exc:
+        raise _run_not_found(tenant_id, contract, number) from exc
+
+
+def _combine(verdicts: List[str]) -> str:
+    """The status verdict of several targets: the worst of failed, unchecked, never-run, passed.
+
+    A target with no run is not verified, so it keeps the status from reading ``passed``.
+    """
+    for verdict in ("failed", "unchecked", "never-run"):
+        if verdict in verdicts:
+            return verdict
+    return "passed" if verdicts else "never-run"
+
+
+# --------------------------------------------------------------------------------------- routes
+
+
+@router.post(
+    "/{tenant_slug}/contracts/{contract_slug}/runs",
+    status_code=201,
+    summary="Run a contract",
+    description=(
+        "Check every enabled case of the contract's current revision against the version its policy names — or "
+        "`version` — and store the run: the revision, the version and the spec's content stamp, the verdict, the "
+        "counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only "
+        "the cases named (ids or names); disabled cases are counted, not checked.\n\n"
+        "A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. "
+        "A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never "
+        "change once finished. Requires `contracts:create`; API keys need `contracts:write`."
+    ),
+    response_model=ContractRunOut,
+    responses={
+        202: {"description": "The run started as a job (state `running`).", "model": ContractRunOut},
+        404: {"description": "No such contract, or the version does not exist."},
+        409: {"description": "`contracts-run-project-deleted`: the contract's project is deleted."},
+        422: {"description": "`contracts-run-invalid`, or the version declares no operations."},
+        503: {"description": "`contracts-run-busy`: too many large runs on this server; retry shortly."},
+    },
+)
+def start_contract_run(
+    tenant_slug: str,
+    response: Response,
+    contract_slug: str = _SLUG_PATH,
+    body: ContractRunBody = Body(default_factory=ContractRunBody),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Start a run of a contract.
+
+    Args:
+        tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
+        response: The response (status ``202`` for a job, ``Location`` of the run).
+        contract_slug: The handle.
+        body: The run's overrides.
+        auth_data: The authenticated principal.
+
+    Returns:
+        The run.
+
+    Raises:
+        HTTPException: 404, 409, 422 or 503.
+    """
+    user_id = enforce_permission(db, auth_data, Resource.CONTRACTS, Action.CREATE)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    try:
+        revision = read_revision(db.execute_query, tenant_id, contract["id"], int(contract["revision"]["number"]))
+        cases, disabled = select_cases(
+            revision["cases"], list_cases(db.execute_query, tenant_id, contract["id"]), body.cases
+        )
+        policy, policy_out = build_policy(contract, profile=body.profile)
+        spec, target = resolve_target(contract, tenant_id, db, version=body.version)
+    except RunRefusedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+    except CheckError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+    plan = RunPlan(
+        spec=spec, target=target, policy=policy, policy_out=policy_out, cases=tuple(cases), disabled=disabled
+    )
+    as_job = len(cases) > settings.contracts_run_inline_max_cases
+    if as_job and not run_jobs.try_reserve():
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": CODE_RUN_BUSY,
+                "message": "Too many large runs are checking on this server; retry shortly.",
+            },
+            headers={"Retry-After": "30"},
+        )
+    try:
+        run = start_run(
+            db,
+            tenant_id,
+            contract["id"],
+            revision={"id": revision["id"], "number": revision["number"]},
+            target=target,
+            policy=policy_out,
+            case_count=len(cases),
+            disabled=disabled,
+            trigger=body.trigger,
+            actor=actor_from_auth(auth_data, user_id),
+            message=body.message,
+        )
+    except Exception:
+        if as_job:
+            run_jobs.release()
+        raise
+    record_contract_audit(
+        db,
+        auth_data,
+        "contracts.run.create",
+        contract_id=contract["id"],
+        run_id=run["id"],
+        detail={
+            "slug": contract["slug"],
+            "revision_id": str(revision["number"]),
+            "version": target.get("version_label") or target["spec_ref"],
+            "trigger": body.trigger,
+            "case_count": len(cases),
+            "route": "contracts",
+        },
+    )
+    response.headers["Location"] = f"/v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run['number']}"
+    if as_job:
+        run_jobs.start(lambda: execute_run(db, tenant_id, run["id"], plan))
+        response.status_code = 202
+        return run
+    execute_run(db, tenant_id, run["id"], plan)
+    return read_run(db.execute_query, tenant_id, contract["id"], run["number"])
+
+
+@router.get(
+    "/{tenant_slug}/contracts/{contract_slug}/runs",
+    summary="List a contract's runs",
+    description=(
+        "The contract's runs, newest first. Filter by `verdict` (`passed`, `failed`, `unchecked`, or `running` / "
+        "`error` for the state), `trigger` and `version` (a label or version id). Pages hold at most 100; follow "
+        "`next_before`. Requires `contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractRunPage,
+)
+def list_contract_runs(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    limit: int = Query(default=DEFAULT_RUNS_PAGE, ge=1, le=MAX_RUNS_PAGE, description="Page size (at most 100)."),
+    before: Optional[int] = Query(default=None, ge=1, description="`next_before` of the previous page."),
+    verdict: Optional[RunVerdictFilter] = Query(default=None, description="Only runs with this verdict or state."),
+    trigger: Optional[Trigger] = Query(default=None, description="Only runs started this way."),
+    version: Optional[str] = Query(default=None, max_length=255, description="Only runs against this version."),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """List a contract's runs.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        limit: Page size.
+        before: Only runs numbered below this.
+        verdict: Verdict or state filter.
+        trigger: Trigger filter.
+        version: Version filter.
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``{items, next_before}``.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    rows = list_runs(
+        db.execute_query,
+        tenant_id,
+        contract["id"],
+        limit=limit + 1,
+        before=before,
+        verdict=verdict,
+        trigger=trigger,
+        version=version,
+    )
+    page = rows[:limit]
+    return {"items": page, "next_before": page[-1]["number"] if len(rows) > limit and page else None}
+
+
+@router.get(
+    "/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}",
+    summary="Read a run (or export it)",
+    description=(
+        "One run and its report, rebuilt from what was stored (never re-checked). `Accept: application/junit+xml`, "
+        "`text/markdown` or `application/sarif+json` downloads the report in that format once the run has finished "
+        "(`409 contracts-run-not-finished` before). A run removed by the workspace's retention rule answers `404` "
+        "saying so. Requires `contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractRunDetail,
+    responses={
+        200: {
+            "description": "The run, or its report in the format `Accept` asks for.",
+            "content": {
+                "application/junit+xml": {"schema": {"type": "string"}},
+                "text/markdown": {"schema": {"type": "string"}},
+                "application/sarif+json": {"schema": {"type": "object"}},
+            },
+        },
+        404: {"description": "`contracts-run-not-found`, or `contracts-run-pruned` (removed by retention)."},
+        409: {"description": "`contracts-run-not-finished`: an export of a run still checking."},
+    },
+)
+def read_contract_run(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    run_number: int = _RUN_PATH,
+    accept: Optional[str] = Header(default=None),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Any:
+    """Read one run, as JSON or an export.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        run_number: The run.
+        accept: The ``Accept`` header, choosing the format.
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``{run, report}``, or the rendered report.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    run = _run(tenant_id, contract, run_number)
+    fmt = negotiate_format(accept)
+    finished = run["state"] == "complete"
+    if fmt != GATE_FORMAT_JSON:
+        if not finished:
+            raise HTTPException(
+                status_code=409,
+                detail={"code": CODE_RUN_NOT_FINISHED, "message": "The report is available when the run ends."},
+            )
+        report = run_report(contract, run, list_run_cases(db.execute_query, tenant_id, run["id"]))
+        text, media_type = render_report(report, fmt)
+        filename = f"{contract['slug']}-run-{run['number']}.{_EXTENSIONS[fmt]}"
+        return Response(
+            content=text, media_type=media_type, headers={"Content-Disposition": f'attachment; filename="{filename}"'}
+        )
+    report = run_report(contract, run, list_run_cases(db.execute_query, tenant_id, run["id"])) if finished else None
+    return JSONResponse(
+        content=_jsonable({"run": ContractRunOut.model_validate(run).model_dump(mode="json"), "report": report})
+    )
+
+
+_EXTENSIONS = {"junit": "xml", "markdown": "md", "sarif": "sarif.json", "json": "json"}
+
+
+def _jsonable(value: Any) -> Any:
+    """``value`` with datetimes as ISO text (the report's entries are already JSON)."""
+    if isinstance(value, dict):
+        return {key: _jsonable(item) for key, item in value.items()}
+    if isinstance(value, list):
+        return [_jsonable(item) for item in value]
+    if isinstance(value, datetime):
+        return value.isoformat()
+    return value
+
+
+@router.get(
+    "/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}/cases/{n}",
+    summary="Read one case of a run",
+    description=(
+        "One checked case of a run, by its position among the run's checked cases (0 is the first): its verdict, "
+        "the operation it resolved to and its findings. Requires `contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractRunCaseOut,
+)
+def read_contract_run_case(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    run_number: int = _RUN_PATH,
+    n: int = Path(..., ge=0, le=499, description="The case's position in the run (0-based)."),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Read one case of a run.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        run_number: The run.
+        n: The case's position.
+        auth_data: The authenticated principal.
+
+    Returns:
+        The case.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    run = _run(tenant_id, contract, run_number)
+    try:
+        return read_run_case(db.execute_query, tenant_id, run["id"], n)
+    except RunNotFoundError as exc:
+        raise HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)}) from exc
+
+
+@router.get(
+    "/{tenant_slug}/contracts/{contract_slug}/status",
+    summary="Read a contract's latest verdicts",
+    description=(
+        "The contract's newest finished run per version its policy covers, for badges and gates: `pinned:<v>` "
+        "covers that version, `latest-published` the project's newest published version, `every-version` every "
+        "version the contract was run against. `verdict` is the worst target's: `failed`, then `unchecked`, then "
+        "`never-run` (a target with no run), else `passed`. Requires `contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractStatusOut,
+)
+def read_contract_status(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Read a contract's latest verdict per policy target.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``{contract, version_policy, verdict, targets}``.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    policy = contract["version_policy"]
+    latest = latest_runs_by_version(db.execute_query, tenant_id, contract["id"])
+    targets: List[Dict[str, Any]] = []
+    if policy == "every-version":
+        for run in latest:
+            targets.append(
+                {
+                    "version_id": run.get("version_id"),
+                    "version_label": run.get("version_label"),
+                    "verdict": run["verdict"],
+                    "run": run,
+                }
+            )
+    else:
+        wanted = pinned_version(policy)
+        version_id: Optional[str] = None
+        if wanted is None and not contract["project"]["deleted"]:
+            version_id = db.get_latest_published_revision_id_for_project(contract["project"]["id"], tenant_id)
+        match = next(
+            (
+                run
+                for run in latest
+                if (wanted is not None and wanted in (run.get("version_label"), run.get("version_id")))
+                or (version_id is not None and str(version_id) == run.get("version_id"))
+            ),
+            None,
+        )
+        if wanted is not None or version_id is not None:
+            targets.append(
+                {
+                    "version_id": (match or {}).get("version_id") or (str(version_id) if version_id else None),
+                    "version_label": (match or {}).get("version_label") or wanted,
+                    "verdict": match["verdict"] if match else "never-run",
+                    "run": match,
+                }
+            )
+    return {
+        "contract": contract["slug"],
+        "version_policy": policy,
+        "verdict": _combine([target["verdict"] for target in targets]),
+        "targets": targets,
+    }

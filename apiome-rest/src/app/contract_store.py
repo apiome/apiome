@@ -96,7 +96,9 @@ _CONTRACT_SELECT = """
            c.created_at, c.created_by_label, c.updated_at, c.updated_by_label,
            c.deleted_at, c.deleted_by_label, c.delete_reason,
            r.number AS revision_number, r.content_hash AS revision_hash, r.case_count AS revision_case_count,
-           r.created_at AS revision_created_at
+           r.created_at AS revision_created_at,
+           lr.number AS latest_run_number, lr.verdict AS latest_run_verdict,
+           lr.finished_at AS latest_run_finished_at
     FROM apiome.contract c
     INNER JOIN apiome.projects p ON p.id = c.project_id AND p.tenant_id = c.tenant_id
     LEFT JOIN apiome.teams tm ON tm.id = c.owner_team_id AND tm.tenant_id = c.tenant_id
@@ -106,6 +108,11 @@ _CONTRACT_SELECT = """
         WHERE contract_id = c.id AND tenant_id = c.tenant_id
         ORDER BY number DESC LIMIT 1
     ) r ON true
+    LEFT JOIN LATERAL (
+        SELECT number, verdict, finished_at FROM apiome.contract_run
+        WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete'
+        ORDER BY number DESC LIMIT 1
+    ) lr ON true
     WHERE c.tenant_id = %s::uuid
 """
 
@@ -165,7 +172,9 @@ def _contract(row: Mapping[str, Any]) -> Dict[str, Any]:
     Returns:
         The contract: settings, ``project`` (with ``deleted``), ``binding`` (:data:`BINDING_OK` or
         :data:`BINDING_PROJECT_DELETED`), ``owner_team`` / ``consumer`` (or ``None``), the latest
-        ``revision`` (``number``, ``content_hash``, ``case_count``, ``created_at``) and the stamps.
+        ``revision`` (``number``, ``content_hash``, ``case_count``, ``created_at``), the newest finished
+        run (``latest_run``: ``number``, ``verdict``, ``finished_at``, or ``None``; SCT-3.3) and the
+        stamps.
     """
     project_deleted = row.get("project_deleted_at") is not None
     return {
@@ -193,6 +202,15 @@ def _contract(row: Mapping[str, Any]) -> Dict[str, Any]:
             "case_count": row.get("revision_case_count"),
             "created_at": row.get("revision_created_at"),
         },
+        "latest_run": (
+            {
+                "number": row["latest_run_number"],
+                "verdict": row.get("latest_run_verdict"),
+                "finished_at": row.get("latest_run_finished_at"),
+            }
+            if row.get("latest_run_number") is not None
+            else None
+        ),
         "created_at": row.get("created_at"),
         "created_by_label": row.get("created_by_label"),
         "updated_at": row.get("updated_at"),
@@ -323,6 +341,7 @@ def list_contracts(
     project_id: Optional[str] = None,
     owner_team_id: Optional[str] = None,
     label: Optional[str] = None,
+    verdict: Optional[str] = None,
     deleted: bool = False,
     limit: int = 50,
     after: Optional[Tuple[str, str]] = None,
@@ -336,6 +355,8 @@ def list_contracts(
         project_id: Only contracts bound to this project.
         owner_team_id: Only contracts owned by this team.
         label: Only contracts carrying this label (exact match).
+        verdict: Only contracts whose newest finished run has this verdict; ``never-run`` for those
+            with none.
         deleted: List soft-deleted contracts instead of live ones (to find one to restore).
         limit: At most this many (1–500); ask for one more than a page to know if another follows.
         after: The ``(slug, id)`` of the last contract of the previous page.
@@ -357,6 +378,11 @@ def list_contracts(
     if label:
         clauses.append(" AND %s = ANY(c.labels)")
         params.append(label)
+    if verdict == "never-run":
+        clauses.append(" AND lr.number IS NULL")
+    elif verdict:
+        clauses.append(" AND lr.verdict = %s")
+        params.append(verdict)
     if after is not None:
         clauses.append(" AND (c.slug, c.id) > (%s, %s::uuid)")
         params.extend(after)
@@ -394,14 +420,14 @@ def read_revision(execute_query: Any, tenant_id: str, contract_id: str, number: 
         number: The revision number (1-based).
 
     Returns:
-        ``{number, content_hash, case_count, author_label, message, created_at, cases}``.
+        ``{id, number, content_hash, case_count, author_label, message, created_at, cases}``.
 
     Raises:
         ContractNotFoundError: No such revision of this workspace's contract.
     """
     rows = execute_query(
         """
-        SELECT number, content_hash, case_count, author_label, message, created_at, cases
+        SELECT id::text AS id, number, content_hash, case_count, author_label, message, created_at, cases
         FROM apiome.contract_revision
         WHERE tenant_id = %s::uuid AND contract_id = %s::uuid AND number = %s
         """,

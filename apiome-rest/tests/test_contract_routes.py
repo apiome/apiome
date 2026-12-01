@@ -159,13 +159,6 @@ def test_a_revision_number_is_a_positive_integer(granted: Set[Tuple[str, str]]) 
     assert client.get(f"{BASE}/checkout/revisions/latest").status_code == 422
 
 
-def test_a_verdict_no_contract_has_yet_lists_nothing(granted: Set[Tuple[str, str]]) -> None:
-    """Runs arrive with SCT-3.3: every contract is never-run, so other verdicts match none."""
-    granted.add(("contracts", "view"))
-    response = client.get(BASE, params={"verdict": "failed"})
-    assert response.status_code == 200 and response.json() == {"items": [], "next_cursor": None}
-
-
 def test_the_cursor_round_trips() -> None:
     contract = {"slug": "checkout", "id": "00000000-0000-4000-8000-000000000009"}
     assert contract_routes._decode_cursor(contract_routes._encode_cursor(contract)) == (

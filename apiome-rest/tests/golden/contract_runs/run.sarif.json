@@ -1,0 +1,159 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "mode": "provider",
+        "profile": "balanced",
+        "revisionId": null,
+        "spec": "project/petstore/1.0.0",
+        "verdict": "failed"
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/petstore/1.0.0#/paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/id/type"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "#2 Get a pet with a string id (GET /pets/{petId}): the response body at /id does not satisfy its schema (type): 'two' is not of type 'integer'"
+          },
+          "partialFingerprints": {
+            "apiomeContractCheck/v1": "Get a pet with a string id|response.body.schema|/response/body/json/id"
+          },
+          "properties": {
+            "exchangeIndex": 1,
+            "exchangePointer": "/response/body/json/id",
+            "operation": "GET /pets/{petId}",
+            "specPointer": "/paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/id/type"
+          },
+          "ruleId": "apiome-contract-check/response.body.schema"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/petstore/1.0.0#/paths/~1pets/post/requestBody/content/application~1json/schema/properties/name/minLength"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "#4 An empty name is refused (POST /pets): the request body at /name does not satisfy its schema (minLength): '' should be non-empty"
+          },
+          "partialFingerprints": {
+            "apiomeContractCheck/v1": "An empty name is refused|request.body.schema|/request/body/json/name"
+          },
+          "properties": {
+            "exchangeIndex": 3,
+            "exchangePointer": "/request/body/json/name",
+            "operation": "POST /pets",
+            "specPointer": "/paths/~1pets/post/requestBody/content/application~1json/schema/properties/name/minLength"
+          },
+          "ruleId": "apiome-contract-check/request.body.schema"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/petstore/1.0.0"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "#5 A good pet is refused (POST /pets): This negative case expects the spec to reject the exchange, but no error was found."
+          },
+          "partialFingerprints": {
+            "apiomeContractCheck/v1": "A good pet is refused|expect.invalid.accepted"
+          },
+          "properties": {
+            "exchangeIndex": 4,
+            "operation": "POST /pets"
+          },
+          "ruleId": "apiome-contract-check/expect.invalid.accepted"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/petstore/1.0.0#/paths/~1pets~1{petId}/get/parameters"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "#6 Traced | debug call (GET /pets/{petId}): the request sends query parameter 'debug', which the operation does not declare"
+          },
+          "partialFingerprints": {
+            "apiomeContractCheck/v1": "Traced | debug call|request.query.undeclared|/request/url"
+          },
+          "properties": {
+            "exchangeIndex": 5,
+            "exchangePointer": "/request/url",
+            "operation": "GET /pets/{petId}",
+            "specPointer": "/paths/~1pets~1{petId}/get/parameters"
+          },
+          "ruleId": "apiome-contract-check/request.query.undeclared"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "apiome-contract-check",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "The response body does not satisfy its schema."
+              },
+              "id": "apiome-contract-check/response.body.schema",
+              "shortDescription": {
+                "text": "apiome-contract-check/response.body.schema"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The request body does not satisfy its schema."
+              },
+              "id": "apiome-contract-check/request.body.schema",
+              "shortDescription": {
+                "text": "apiome-contract-check/request.body.schema"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A negative case (expect: invalid) that the spec accepts."
+              },
+              "id": "apiome-contract-check/expect.invalid.accepted",
+              "shortDescription": {
+                "text": "apiome-contract-check/expect.invalid.accepted"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "The request sends a query parameter the operation does not declare."
+              },
+              "id": "apiome-contract-check/request.query.undeclared",
+              "shortDescription": {
+                "text": "apiome-contract-check/request.query.undeclared"
+              }
+            }
+          ],
+          "version": "1"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

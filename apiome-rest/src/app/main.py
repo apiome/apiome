@@ -196,6 +196,7 @@ from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
 from .contract_check_routes import router as contract_check_router
 from .contract_routes import router as contract_router
+from .contract_run_routes import router as contract_run_router
 from .contract_exchange_routes import router as contract_exchange_router
 from .push_webhook_crypto import validate_webhook_signing_key
 from .push_webhook_delivery import process_due_push_webhook_deliveries
@@ -492,6 +493,8 @@ app.include_router(contract_exchange_router)
 app.include_router(contract_check_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
+# contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).
+app.include_router(contract_run_router)
 # mcp_badge_router: anonymous public SVG status badges at /mcp/badge/* (unauthenticated, like browse).
 app.include_router(mcp_badge_router)
 # mcp_feed_router: anonymous public RSS/Atom/JSON change feeds at /mcp/feed/* (unauthenticated, like browse).
@@ -1426,6 +1429,15 @@ async def startup_event():
                             process_operational_retention_sweep(thread_db)
                         except Exception:
                             log.exception("operational retention sweep")
+                        # Contract runs (SCT-3.3, #7387): close runs whose process stopped, then
+                        # prune past each workspace's retention in bounded windows.
+                        try:
+                            from .contract_run_store import fail_stale_runs, prune_contract_runs
+
+                            fail_stale_runs(thread_db, stale_minutes=settings.contracts_run_stale_minutes)
+                            prune_contract_runs(thread_db)
+                        except Exception:
+                            log.exception("contract run retention")
                         # Each workspace with Pacts clean-up on runs its rules once a day
                         # after 02:00 UTC (PFX-8.14, #7311), before the purge below.
                         try:

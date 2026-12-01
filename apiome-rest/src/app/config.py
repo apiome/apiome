@@ -993,6 +993,21 @@ class Settings(BaseSettings):
             "APIOME_CONTRACTS_CHECK_TIME_BUDGET_SECONDS", "contracts_check_time_budget_seconds"
         ),
     )
+    # SCT-3.3 (#7387): a run of a saved contract with more enabled cases than this is started as a
+    # job (202, state `running`, progress in `cases_done`) instead of being checked in the request.
+    contracts_run_inline_max_cases: int = Field(
+        default=100,
+        ge=0,
+        le=500,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_RUN_INLINE_MAX_CASES", "contracts_run_inline_max_cases"),
+    )
+    # A run still `running` this long after it started is taken to be stopped (its process ended)
+    # and is marked `error` by the retention sweep.
+    contracts_run_stale_minutes: int = Field(
+        default=30,
+        ge=1,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_RUN_STALE_MINUTES", "contracts_run_stale_minutes"),
+    )
     # The largest Pact document accepted, in bytes. A bulk publish request may be this large per
     # contract (base64 included).
     pact_max_bytes: int = Field(
