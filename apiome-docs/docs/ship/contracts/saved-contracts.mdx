@@ -9,8 +9,8 @@ A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contrac
 exchanges you rely on, gives them a name, and says which project — and which versions of it — they
 must keep holding against, so the same check can run again whenever the spec changes.
 
-Saving a contract from the API or the **Contracts** screen is not yet available. This page
-describes what a saved contract holds, so you can plan the contracts you will keep.
+You save and edit contracts [from the API](#from-the-api). Saving one from the **Contracts**
+screen, and running a saved contract, are not yet available.
 
 ## What a contract holds
 
@@ -126,3 +126,123 @@ policy, profile and so on) does not add one either.
   of them back. Its handle is free for a new contract in the meantime; if one has taken it, delete
   that contract before restoring the old one.
 - Removing the owner team or the consumer clears only that field.
+
+## From the API
+
+Every route is under `/v1/tenants/{tenant}/contracts`, where `{contract}` is the contract's handle.
+
+| Route | What it does | Permission | API key scope |
+| --- | --- | --- | --- |
+| `GET /contracts` | List contracts, a page at a time | Contracts: view | `contracts:read` |
+| `POST /contracts` | Create a contract, with its first cases | Contracts: create | `contracts:write` |
+| `GET /contracts/{contract}` | Read a contract | Contracts: view | `contracts:read` |
+| `PATCH /contracts/{contract}` | Change its settings | Contracts: edit | `contracts:write` |
+| `DELETE /contracts/{contract}` | Delete it (it can be restored) | Contracts: delete | full access only |
+| `POST /contracts/{contract}/restore` | Restore a deleted contract | Contracts: delete | full access only |
+| `GET /contracts/{contract}/cases` | List its cases, in order | Contracts: view | `contracts:read` |
+| `POST /contracts/{contract}/cases` | Add one or many cases | Contracts: edit | `contracts:write` |
+| `PATCH /contracts/{contract}/cases/{case}` | Edit, enable or disable a case | Contracts: edit | `contracts:write` |
+| `POST /contracts/{contract}/cases/reorder` | Put the cases in a new order | Contracts: edit | `contracts:write` |
+| `DELETE /contracts/{contract}/cases/{case}` | Remove a case | Contracts: edit | `contracts:write` |
+| `GET /contracts/{contract}/revisions` | List its revisions, newest first | Contracts: view | `contracts:read` |
+| `GET /contracts/{contract}/revisions/{number}` | Read one revision with its cases | Contracts: view | `contracts:read` |
+
+Every change is written to the workspace's audit trail, without the cases' content.
+
+### Create a contract
+
+Send the handle, a name and the project (its slug or id). Everything else is optional and takes the
+defaults in [The contract](#the-contract). Give the first cases as `cases` — exchanges, each with
+optional `tags` and `enabled` — or as raw `input` text: exchange JSON, a HAR capture, HTTP messages or
+a curl command (`source` says which; it is detected when you leave it out).
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "slug": "checkout",
+    "name": "Checkout",
+    "project": "petstore",
+    "version_policy": "latest-published",
+    "labels": ["web"],
+    "cases": [
+      {
+        "name": "Get one pet",
+        "request": { "method": "GET", "path": "/pets/1" },
+        "response": { "status": 200, "body": { "contentType": "application/json", "json": { "id": 1, "name": "Rex" } } }
+      }
+    ]
+  }'
+```
+
+The answer holds the `contract`, its `cases` as they were stored (redacted) and the `advice`.
+`owner_team` takes a team's slug or id, `consumer` a consumer's id.
+
+### Advice: what each case resolves to
+
+Every write that saves cases resolves each case against the version the contract's policy names
+today — the pinned version, the latest published version, or for `every-version` the newest
+version — and returns the result as `advice`:
+
+- `status` is `resolved`, or `unavailable` with a `reason` (the project was deleted, or has no
+  published version yet);
+- each case has `resolved`, an `outcome` (`matched`, `no-path`, `no-method`, `ambiguous`,
+  `hint-mismatch`), a `reason` and the `operation` it resolved to;
+- `unresolved` counts the cases that resolve to no operation.
+
+Advice never refuses a save. A case that resolves to no operation is saved, and flagged so you can
+fix its path or add an operation hint. Changing the project or the version policy with `PATCH`
+returns fresh advice too.
+
+### Edit cases safely: `ETag` and `If-Match`
+
+Reading a contract or its cases answers an `ETag` header: the content hash of the latest revision.
+Send it back as `If-Match` on a case write — add, edit, reorder or delete — and the write is refused
+with **412** (`contracts-contract-precondition-failed`, with the `current_hash`) if someone else
+changed the cases since you read them. Read them again and retry.
+
+```bash
+curl -X PATCH "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/$CASE_ID" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H 'If-Match: "3f9a…"' \
+  -H "Content-Type: application/json" \
+  -d '{ "enabled": false, "message": "Flaky until the stock service is fixed" }'
+```
+
+Without `If-Match`, a write that loses a race with another is refused with **409**. Each case write
+saves a new [revision](#revisions) and answers its new `ETag`; `message` is the revision's message.
+
+- **Add** takes `cases` or `input` like create, and `position` (0 is first; the end when left out).
+- **Edit** changes only the fields you send: `name`, `expect`, `operation` (`null` removes the
+  hint), `request`, `response`, `tags` and `enabled`. An edited exchange is redacted again.
+- **Reorder** takes `order`: every case id of the contract, once each.
+
+### List and find contracts
+
+`GET /contracts` answers `items` and `next_cursor`. Filter with `q` (part of the handle, name or
+description), `project` and `owner` (a slug or id), `label`, and `verdict` (the latest run's;
+every contract is `never-run` until runs are available). `limit` is at most 100; pass `next_cursor`
+as `cursor` for the next page. `state=deleted` lists the deleted contracts instead.
+
+`GET /contracts/{contract}/revisions` pages the same way with `limit` (at most 200) and
+`before` (the `next_before` of the previous page).
+
+### Delete and restore
+
+`DELETE /contracts/{contract}` takes an optional `reason` and answers the deleted contract,
+including its `id`. Restore it with `POST /contracts/{id}/restore`, or with the handle it had (the
+most recently deleted contract with that handle). Its cases and every revision come back. If a
+live contract has taken the handle since, the restore is refused with **409**.
+
+### Errors
+
+| Status | Code | When |
+| --- | --- | --- |
+| 404 | `contracts-contract-not-found` | No such contract (or revision) in this workspace, or it is deleted. |
+| 404 | `contracts-case-not-found` | No such case in the contract. |
+| 409 | `contracts-contract-conflict` | The handle is taken, or the cases changed during the write. |
+| 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
+| 413 | `contracts-contract-too-large` | Over 500 cases, or a body over 2 MiB. |
+| 422 | `contracts-contract-invalid` | A field, a binding or a case that cannot be stored; `location` says where. |
+| 422 | `contracts-redaction-incomplete` | Something credential-shaped was still there after redaction. |

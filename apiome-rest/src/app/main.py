@@ -195,6 +195,7 @@ from .provider_contract_routes import router as provider_contract_router
 from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
 from .contract_check_routes import router as contract_check_router
+from .contract_routes import router as contract_router
 from .contract_exchange_routes import router as contract_exchange_router
 from .push_webhook_crypto import validate_webhook_signing_key
 from .push_webhook_delivery import process_due_push_webhook_deliveries
@@ -489,6 +490,8 @@ app.include_router(contract_exchange_router)
 # contract_check_router: POST /v1/tenants/{tenant}/contracts/check — stateless contract check (SCT-2.5).
 # Mounted before contract_suite_router so the literal `check` is never read as a version reference.
 app.include_router(contract_check_router)
+# contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
+app.include_router(contract_router)
 # mcp_badge_router: anonymous public SVG status badges at /mcp/badge/* (unauthenticated, like browse).
 app.include_router(mcp_badge_router)
 # mcp_feed_router: anonymous public RSS/Atom/JSON change feeds at /mcp/feed/* (unauthenticated, like browse).

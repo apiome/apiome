@@ -267,7 +267,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-3.2 · [#7386](https://github.com/apiome/apiome/issues/7386) | REST: create, read, update and delete contracts | CRUD for contracts and cases, with revisions. | contracts, rest, mvp | N | Y | M | apiome-rest (`app/contract_routes.py`), openapi |
 | SCT-3.3 · [#7387](https://github.com/apiome/apiome/issues/7387) | Runs, evidence and history | Run a contract against a version, store the verdict and findings, export them. | contracts, rest, database, mvp | N | Y | L | apiome-rest (`app/contract_run*.py`), apiome-db |
 | SCT-3.4 · [#7388](https://github.com/apiome/apiome/issues/7388) | Version policy: re-run when the spec changes | Run bound contracts automatically on publish and on draft changes, and on a schedule. | contracts, rest, automation, v2 | Y | N | M | apiome-rest (scheduler, publish hooks) |
 | SCT-3.5 · [#7389](https://github.com/apiome/apiome/issues/7389) | Contract files: keep contracts in a repository | A YAML / JSON file format for a contract, with import, export and a schema. | contracts, cli, rest, git-behavior, mvp | Y | Y | M | apiome-rest, apiome-cli |
@@ -284,7 +283,8 @@ erDiagram
 - **Technical Stack:** PostgreSQL, Python.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § What a contract holds. Screenshots: n/a. Reference: n/a. Release notes: n/a (lands with 3.2).
 
-**SCT-3.2 · #7386 REST: create, read, update and delete contracts**
+**✅ SCT-3.2 · #7386 REST: create, read, update and delete contracts — Complete**
+- **Shipped:** `app/contract_routes.py` (13 routes under `/v1/tenants/{t}/contracts`, OpenAPI 1.730.0) and `app/contract_service.py`. List: `q`, `project` / `owner` (id or slug), `label`, `verdict` (every contract `never-run` until 3.3 — wire `latest_verdict` and the filter there), `state=deleted`, keyset `cursor`, `limit` ≤ 100. Create takes `cases` or raw `input` (+`source`); case add / `PATCH` / reorder / delete rebuild the whole list for `save_cases`. Reads answer `ETag` = latest revision hash; stale `If-Match` → 412 `contracts-contract-precondition-failed` (with `current_hash`), a race without it → 409. Bound version = `project/{slug}/{pinned | latest-published | latest (every-version)}` via `load_spec`; it feeds `build_redactor` (with the version's `mock_settings` and the tenant scrub policy's entropy flag) and the `advice` (each case resolved; unresolved saved and flagged). A case saved again unchanged keeps its stored redactions; an edited one keeps pointers whose value is unchanged. Restore by id or by the handle it had. Allowlisted: contract read and revision read `single-resource`, cases `bounded-by-parent`.
 - **Problem:** The model has no API.
 - **Solution/Scope:** `/v1/tenants/{t}/contracts` — list (search, project, owner, verdict, label; bounded pages), create, read, update, delete, restore; `/contracts/{slug}/cases` — list, add (one or many, from any SCT-1.3 source), update, reorder, enable / disable, delete; `/contracts/{slug}/revisions` — list and read. Optimistic concurrency with `If-Match` on the revision hash. Validation on write: each case is resolved against the bound version and the result is returned as advice (a case that resolves to no operation is saved and flagged, not refused).
 - **Acceptance Criteria:** Route tests including concurrency (412), limits, permissions and soft delete; list routes are in the list-bounds allowlist; OpenAPI merged and bumped.
