@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.904.0] - 2026-11-30
+
+### Added
+- **Contracts: check exchanges against a version (SCT-2.5, #7382).** OpenAPI 1.728.0; no migration.
+  - `POST /v1/tenants/{tenant}/contracts/check` (permission `versions:view`, API key scope `contracts:check`): up to
+    5,000 exchanges — `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) or `input`
+    (raw exchange JSON, HAR, HTTP messages or curl, with an optional `source`) — against `spec`:
+    `project/{slug}/{version}` or `catalog/{item}/{version}`, where `{version}` is a label (drafts included), a
+    revision id, `latest` or the new `latest-published`. Options `profile`, `mode`, `ignore`, `base_path`. The
+    revision's members OpenAPI rendering is what is checked against. Nothing is stored; the check is counted
+    (`app.contracts_limits`), budgeted per workspace and read within the body limit.
+  - The report (`apiome.contract.check-report/v1`): per exchange its verdict, resolution, findings, unchecked
+    parts, `responseKey` and `rejectedBy`; `summary` (`byVerdict`, `byOperation`, `byCode`, `unresolved`),
+    `coverage` (every operation with its exchange count) and `expiredIgnores`. `Accept: application/junit+xml`,
+    `text/markdown` or `application/sarif+json` renders it (`app.contract_check_report`, through the ECA-1.3
+    `to_sarif` and XML sanitizer).
+  - A batch is checked within `APIOME_CONTRACTS_CHECK_TIME_BUDGET_SECONDS` (default 25) or refused whole —
+    `413 contracts-check-over-time-budget`; 5,000 exchanges take about a second. Every refusal carries
+    `detail.code` (`contracts-check-reference-invalid`, `-reference-not-found`, `-request-invalid`,
+    `-input-unreadable`, `-limit-exceeded`, `-policy-invalid`, `-spec-unreadable`).
+  - New public helpers: `OperationIndex.operations()`, `schema_reference.load_reference_artifact`,
+    `verification_evidence_export.xml_text`, `db.get_latest_published_revision_id_for_project`.
+
 ## [1.899.0] - 2026-11-30
 
 ### Added

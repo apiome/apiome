@@ -16429,6 +16429,25 @@ class Database:
         rows = self.execute_query(q, (project_id, tenant_id))
         return str(rows[0]["id"]) if rows else None
 
+    def get_latest_published_revision_id_for_project(
+        self, project_id: str, tenant_id: str
+    ) -> Optional[str]:
+        """Most recently published revision row id for the project, or None when none is published.
+
+        Used by the ``latest-published`` version token of a Contracts check (SCT-2.5, #7382).
+        """
+        q = """
+            SELECT v.id::text AS id
+            FROM apiome.versions v
+            JOIN apiome.projects p ON v.project_id = p.id
+            WHERE v.project_id = %s AND p.tenant_id = %s
+              AND v.deleted_at IS NULL AND v.published IS TRUE
+            ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC, v.id DESC
+            LIMIT 1
+        """
+        rows = self.execute_query(q, (project_id, tenant_id))
+        return str(rows[0]["id"]) if rows else None
+
     # -----------------------------------------------------------------------
     # Convert-to-project provenance (apiome.conversion_provenance, V139, MFI-22.5)
     # -----------------------------------------------------------------------

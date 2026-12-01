@@ -60,6 +60,7 @@ __all__ = [
     "export_json",
     "export_run",
     "run_export_document",
+    "xml_text",
 ]
 
 EXPORT_FORMAT_JSON = "json"
@@ -155,6 +156,10 @@ def _xml_text(value: Optional[str]) -> str:
     if value is None:
         return ""
     return _XML_ILLEGAL_RE.sub("", str(value))
+
+
+#: Public name of :func:`_xml_text`, for other JUnit renderings (the Contracts check report, SCT-2.5).
+xml_text = _xml_text
 
 
 def _seconds(duration_ms: int) -> str:

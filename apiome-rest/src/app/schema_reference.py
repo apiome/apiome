@@ -77,6 +77,7 @@ __all__ = [
     "ResolvedSchema",
     "SchemaReference",
     "SchemaReferenceError",
+    "load_reference_artifact",
     "parse_schema_reference",
     "resolve_revision_model",
     "resolve_schema_reference",
@@ -426,6 +427,31 @@ def resolve_revision_model(
         coordinates=coordinates,
         source_format=source_format,
         xml_schema_text=xml_schema_text,
+    )
+
+
+def load_reference_artifact(reference: SchemaReference, *, tenant_id: str) -> Dict[str, Any]:
+    """Load the project or catalog item a ``project/…`` / ``catalog/…`` reference names.
+
+    The Projects / Catalog split is kept: a ``project/…`` reference never loads a catalog item.
+
+    Args:
+        reference: The parsed reference (``project`` or ``catalog`` kind).
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The artifact row (``id``, ``slug``, ``publishable``, …).
+
+    Raises:
+        SchemaReferenceError: ``400`` for a ``registry`` reference, ``404`` when nothing visible
+            matches.
+    """
+    if reference.kind == KIND_REGISTRY:
+        raise SchemaReferenceError(
+            "A registry reference names one stored schema, not a revision.", status_code=400
+        )
+    return _load_artifact(
+        reference.artifact, tenant_id=tenant_id, publishable=reference.kind == KIND_PROJECT
     )
 
 

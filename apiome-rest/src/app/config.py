@@ -984,6 +984,15 @@ class Settings(BaseSettings):
         default=20 * 1024 * 1024,
         validation_alias=AliasChoices("APIOME_CONTRACTS_CHECK_MAX_BYTES", "contracts_check_max_bytes"),
     )
+    # The wall-clock budget of one Contracts check request, in seconds (SCT-2.5). A batch that is not
+    # checked within it is refused whole (413 ``contracts-check-over-time-budget``), never answered
+    # in part; split it and send the parts.
+    contracts_check_time_budget_seconds: float = Field(
+        default=25.0,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_CHECK_TIME_BUDGET_SECONDS", "contracts_check_time_budget_seconds"
+        ),
+    )
     # The largest Pact document accepted, in bytes. A bulk publish request may be this large per
     # contract (base64 included).
     pact_max_bytes: int = Field(

@@ -1297,10 +1297,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'check-a-payload',
     title: 'Check a payload',
-    summary: "How a contract check finds each exchange's operation and reads its response.",
+    summary: 'Check exchanges against a version from the API, and how each is read.',
     page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
     section: 'reference',
-    keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response'],
+    keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget'],
   },
   {
     id: 'contract-findings',
