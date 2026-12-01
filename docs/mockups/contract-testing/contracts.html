@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contracts list · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/contracts" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>All contracts</span></div>
+          <h1 class="page-title">All contracts</h1>
+          <p class="page-desc">The exchanges each team expects your spec to keep accepting.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" data-action="open" data-target="import-dialog"><i data-lucide="file-up"></i>Import contract files</button>
+          <button class="btn btn--primary" data-action="open" data-target="new-dialog"><i data-lucide="plus"></i>New contract</button>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab is-active" href="contracts.html" aria-current="page"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <section class="table-wrap" aria-label="Contracts">
+      <div class="table-toolbar">
+        <div class="input-wrap"><i data-lucide="search"></i><input class="input" placeholder="Search contracts and cases…" aria-label="Search contracts" /></div>
+        <select class="select select--sm" style="width:160px" aria-label="Project"><option>All projects</option><option>Payments API</option><option>Ledger API</option></select>
+        <select class="select select--sm" style="width:150px" aria-label="Owner"><option>Any owner</option><option>Mobile team</option><option>Partner squad</option></select>
+        <span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failing</span><span class="chip" data-action="chip">Never run</span><span class="chip" data-action="chip">label: partner</span><span class="chip" data-action="chip"><i data-lucide="trash-2"></i>Deleted</span>
+      </div>
+      <!-- Bulk bar: shown while rows are selected -->
+      <div class="table-toolbar" style="background:var(--accent-soft)">
+        <span class="t-sm t-600">2 selected</span>
+        <button class="btn btn--sm"><i data-lucide="play"></i>Run against…</button>
+        <button class="btn btn--sm"><i data-lucide="tag"></i>Label</button>
+        <button class="btn btn--sm"><i data-lucide="download"></i>Download files</button>
+        <button class="btn btn--sm btn--danger-soft" data-action="open" data-target="delete-dialog"><i data-lucide="trash-2"></i>Delete</button>
+      </div>
+      <div class="scroll-x"><table class="table">
+        <thead><tr><th><input type="checkbox" aria-label="Select all" /></th><th>Contract</th><th>Project</th><th>Checked against</th><th>Cases</th><th>Last run</th><th>Verdict</th><th>Owner</th><th>Labels</th></tr></thead>
+        <tbody>
+          <tr><td><input type="checkbox" checked aria-label="Select Mobile checkout" /></td><td class="cell-primary"><a href="contract.html">Mobile checkout</a><div class="cell-sub mono">mobile-checkout</div></td><td>Payments API</td><td>Every version, drafts included</td><td class="t-num">14</td><td class="t-muted t-num" style="white-space:nowrap">2 min ago</td><td><span class="badge badge--dot" data-status="failed">Failed 2 / 14</span></td><td>Mobile team</td><td><span class="tag">mobile</span></td></tr>
+          <tr><td><input type="checkbox" checked aria-label="Select Partner refunds" /></td><td class="cell-primary"><a href="contract.html">Partner refunds</a><div class="cell-sub mono">partner-refunds</div></td><td>Payments API</td><td>Latest published version</td><td class="t-num">22</td><td class="t-muted t-num" style="white-space:nowrap">1 h ago</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td>Partner squad</td><td><span class="tag">partner</span></td></tr>
+          <tr><td><input type="checkbox" aria-label="Select Checkout flow" /></td><td class="cell-primary"><a href="contract.html">Checkout flow</a><div class="cell-sub mono">checkout-flow · workflow</div></td><td>Payments API</td><td>Latest published version</td><td class="t-num">1</td><td class="t-muted t-num" style="white-space:nowrap">yesterday</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td>Web team</td><td><span class="tag">web</span></td></tr>
+          <tr><td><input type="checkbox" aria-label="Select Ledger sync" /></td><td class="cell-primary"><a href="contract.html">Ledger sync</a><div class="cell-sub mono">ledger-sync</div></td><td>Ledger API</td><td>Pinned to 3.0.2</td><td class="t-num">12</td><td class="t-muted t-num" style="white-space:nowrap">3 days ago</td><td><span class="badge badge--dot" data-status="warn">Passed, 3 unchecked</span></td><td>Finance platform</td><td><span class="t-faint">—</span></td></tr>
+          <tr><td><input type="checkbox" aria-label="Select Billing webhooks" /></td><td class="cell-primary"><a href="contract.html">Billing webhooks</a><div class="cell-sub mono">billing-webhooks</div></td><td>Payments API</td><td>Latest published version</td><td class="t-num">6</td><td class="t-faint">never</td><td><span class="badge badge--dot" data-status="unknown">Not run</span></td><td>Billing team</td><td><span class="t-faint">—</span></td></tr>
+        </tbody>
+      </table></div>
+      <div class="table-foot"><span class="t-xs t-subtle">5 of 5 contracts</span><div class="pager"><button class="btn btn--sm" disabled>Previous</button><button class="btn btn--sm" disabled>Next</button></div></div>
+    </section>
+
+    <!-- Deleted view (the Deleted chip): restore instead of open -->
+    <section class="table-wrap" aria-label="Deleted contracts">
+      <div class="table-toolbar"><span class="t-sm t-600"><i data-lucide="trash-2"></i> Deleted view</span><span class="t-xs t-subtle">Deleted contracts keep their cases, revisions and runs until restored.</span></div>
+      <table class="table table--dense"><thead><tr><th>Contract</th><th>Project</th><th>Deleted</th><th><span class="sr-only">Actions</span></th></tr></thead><tbody>
+        <tr><td class="cell-primary">Legacy invoices<div class="cell-sub mono">legacy-invoices</div></td><td>Payments API</td><td class="t-muted">12 Nov by Grace Hopper</td><td><button class="btn btn--sm"><i data-lucide="undo-2"></i>Restore</button></td></tr>
+      </tbody></table>
+    </section>
+
+    <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+      <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">REST</button></div>
+      <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract list --project payments-api --verdict failed</span>
+<span>apiome contract test --contract mobile-checkout --contract partner-refunds --version 3.1.0</span>
+<span>apiome contract pull mobile-checkout partner-refunds --out contracts/</span>
+<span>apiome contract delete legacy-invoices        # apiome contract restore legacy-invoices</span></pre></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="REST"><span>GET    /v1/tenants/acme/contracts?project=payments-api&amp;verdict=failed</span>
+<span>POST   /v1/tenants/acme/contracts/{slug}/runs</span>
+<span>DELETE /v1/tenants/acme/contracts/{slug}</span></pre></div></div>
+    </section>
+  </div>
+</main>
+
+<div class="overlay" id="new-dialog" data-overlay>
+  <div class="dialog dialog--lg" role="dialog" aria-labelledby="new-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="plus"></i></span><div><div class="dialog__title" id="new-t">New contract</div><div class="dialog__desc">Name the exchanges you rely on and the versions they must hold.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="grid grid-2">
+        <div class="field"><label>Name</label><input class="input" value="Mobile checkout" /><div class="hint mono">Slug: mobile-checkout</div></div>
+        <div class="field"><label>Project</label><select class="select"><option>Payments API</option><option>Ledger API</option></select></div>
+      </div>
+      <div class="field"><label>Check it against</label>
+        <div class="col gap-2" role="radiogroup" aria-label="Version policy">
+          <label class="ctr-opt"><input type="radio" name="pol" /><span class="grow"><span class="ctr-opt__title">The version I pick</span><div class="ctr-opt__desc">Pinned. <select class="select select--sm" style="display:inline-block;width:140px" aria-label="Version"><option>3.0.2</option></select></div></span></label>
+          <label class="ctr-opt is-active"><input type="radio" name="pol" checked /><span class="grow"><span class="ctr-opt__title">The latest published version</span><div class="ctr-opt__desc">Moves forward when a new version is published.</div></span></label>
+          <label class="ctr-opt"><input type="radio" name="pol" /><span class="grow"><span class="ctr-opt__title">Every version, drafts included</span><div class="ctr-opt__desc">Runs find a break before the version is published.</div></span></label>
+        </div>
+      </div>
+      <div class="grid grid-3">
+        <div class="field"><label>Strictness</label><select class="select"><option>Balanced (workspace default)</option><option>Strict</option><option>Lenient</option></select></div>
+        <div class="field"><label>Read responses as</label><select class="select"><option>Provider</option><option>Consumer</option></select></div>
+        <div class="field"><label>Owner team</label><select class="select"><option>Mobile team</option><option>No owner</option></select></div>
+      </div>
+      <div class="field"><label>First cases</label>
+        <div class="grid grid-3" role="radiogroup" aria-label="First cases">
+          <label class="ctr-opt is-active"><input type="radio" name="first" checked /><span class="grow"><span class="ctr-opt__title">Start empty</span><div class="ctr-opt__desc">Add cases from the Check page.</div></span></label>
+          <label class="ctr-opt"><input type="radio" name="first" /><span class="grow"><span class="ctr-opt__title">Paste</span><div class="ctr-opt__desc">Raw HTTP, curl or an exchange.</div></span></label>
+          <label class="ctr-opt"><input type="radio" name="first" /><span class="grow"><span class="ctr-opt__title">Upload</span><div class="ctr-opt__desc">A HAR or exchange files.</div></span></label>
+        </div>
+      </div>
+      <pre class="code code--dark"><span>apiome contract push mobile-checkout.contract.yaml</span></pre>
+    </div>
+    <div class="dialog__footer"><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Create contract</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="import-dialog" data-overlay>
+  <div class="dialog dialog--lg" role="dialog" aria-labelledby="imp-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="file-up"></i></span><div><div class="dialog__title" id="imp-t">Import contract files</div><div class="dialog__desc">See what each file creates or changes before anything is saved.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="ctr-drop ctr-drop--sm"><i data-lucide="file-up"></i><span class="t-sm">Drop <span class="mono">.contract.yaml</span> files or a zip</span><button class="btn btn--sm">Browse</button></div>
+      <table class="table table--dense"><thead><tr><th>File</th><th>Contract</th><th>What happens</th></tr></thead><tbody>
+        <tr><td class="mono t-xs">mobile-checkout.contract.yaml</td><td>Mobile checkout</td><td><span class="badge badge--info">Changes</span> <span class="t-xs t-muted">2 cases added, 1 edited — new revision</span></td></tr>
+        <tr><td class="mono t-xs">partner-refunds.contract.yaml</td><td>Partner refunds</td><td><span class="badge badge--outline">No change</span></td></tr>
+        <tr><td class="mono t-xs">fraud-checks.contract.yaml</td><td>Fraud checks</td><td><span class="badge badge--ok">Creates</span> <span class="t-xs t-muted">9 cases</span></td></tr>
+        <tr><td class="mono t-xs">broken.contract.yaml</td><td class="t-faint">—</td><td><span class="badge badge--danger">Refused</span> <span class="t-xs t-muted mono">/cases/3/expect: unknown value “ok”</span></td></tr>
+      </tbody></table>
+      <div class="field"><label>Revision message</label><input class="input" value="Sync from mobile-app@4c1e2d0" /></div>
+      <pre class="code code--dark"><span>apiome contract push contracts/ --message "Sync from mobile-app@4c1e2d0" --dry-run</span></pre>
+    </div>
+    <div class="dialog__footer"><span class="ctr-why" style="margin-right:auto">1 file is refused and will be skipped.</span><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Import 2 contracts</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="delete-dialog" data-overlay>
+  <div class="dialog" role="dialog" aria-labelledby="del-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--danger"><i data-lucide="trash-2"></i></span><div><div class="dialog__title" id="del-t">Delete 2 contracts?</div><div class="dialog__desc">They move to the Deleted view with their cases and runs.</div></div></div>
+    <div class="dialog__body"><p class="t-sm">Mobile checkout and Partner refunds stop running. You can restore them later.</p><pre class="code code--dark mt-2"><span>apiome contract delete mobile-checkout partner-refunds</span></pre></div>
+    <div class="dialog__footer"><button class="btn" data-action="close">Cancel</button><button class="btn btn--danger" data-action="close">Delete</button></div>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/contracts · /contracts/new</p>
+  <p>Issue: SCT-6.3 (#7405). The landing's table with every filter, bulk actions, labels and a Deleted view. <b>New contract</b> and <b>Import contract files</b> are dialogs here (deep-linkable at <code>/new</code> and <code>?import=1</code>).</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET /v1/tenants/{t}/contracts</code> — search, project, owner, verdict, label, <code>deleted=true</code>; bounded pages (list-bounds allowlist).</li>
+    <li>Writes: <code>POST /contracts</code> (new), <code>PUT /contracts/{slug}/file</code> with <code>dry_run</code> then commit (import, SCT-3.5), <code>POST /contracts/{slug}/runs</code> (bulk run, SCT-3.3), <code>DELETE /contracts/{slug}</code> and <code>POST /contracts/{slug}/restore</code> (SCT-3.2), <code>GET /contracts/{slug}/file</code> (download).</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>List: <code>apiome contract list</code>. New and Import: <code>apiome contract push PATH… [--message] [--dry-run]</code>. Run against…: <code>apiome contract test --contract SLUG… --version V</code>. Download files: <code>apiome contract pull SLUG… --out DIR</code>. Delete / Restore: <code>apiome contract delete</code> / <code>restore</code> (ask unless <code>--yes</code>).</li>
+    <li><code>test</code> is MVP (SCT-5.2); <code>list</code>, <code>push</code>, <code>pull</code>, <code>delete</code>, <code>restore</code> are SCT-5.3 (V2) — until then the parity ledger lists those writes with “command in SCT-5.3”.</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Empty: “No contracts yet. Save a case from the Check page, or import contract files.” — <i>New contract</i> stays the primary. Empty filter: “No contract matches these filters.” with Clear filters.</li>
+    <li>Loading: skeleton rows. Error: inline banner with Retry; the bulk bar is hidden.</li>
+    <li>Read-only (no <code>contracts:create</code> / <code>contracts:delete</code>): no checkboxes, no bulk bar, no header actions; Restore is hidden.</li>
+    <li>Import: a refused file names the JSON Pointer and is skipped; the primary counts only the files that will be written. An import that changes nothing says so and disables Import (“Nothing to change.”).</li>
+    <li>A project that was deleted reads “Project deleted” in the Project column; the contract is kept.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>First cases from the spec’s examples, a HAR review or the hosted mock (SCT-3.6); consumer field (SCT-7.4) appears once the registry link lands.</li>
+  </ul>
+</template>
+</body>
+</html>

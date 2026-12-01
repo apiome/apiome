@@ -403,6 +403,17 @@ export const UNCOVERED_MOCKUPS: readonly UncoveredMockup[] = [
   { mockup: 'build/import-wizard.html', reason: 'overlay-not-page' },
   { mockup: 'build/projects.html', reason: 'awaiting-redesign' },
   { mockup: 'build/version-dialogs.html', reason: 'overlay-not-page' },
+  // The Contracts area (SCT-1.2): drawn before any screen is built (SCT-EPIC-6); each entry moves
+  // into PARITY_ROUTES when its screen lands. The publish card is a dialog card, not a page.
+  { mockup: 'contract-testing/check.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/contract.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/contracts.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/overview.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/publish-card.html', reason: 'overlay-not-page' },
+  { mockup: 'contract-testing/run.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/runs.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/settings.html', reason: 'awaiting-redesign' },
+  { mockup: 'contract-testing/workflow-trace.html', reason: 'awaiting-redesign' },
   { mockup: 'foundations/design-system.html', reason: 'other-shell' },
   { mockup: 'foundations/help.html', reason: 'no-page-fixture' },
   { mockup: 'foundations/settings-pane.html', reason: 'overlay-not-page' },

@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contracts · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/overview" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><span>Ship</span><i data-lucide="chevron-right"></i><span>Contracts</span></div>
+          <h1 class="page-title">Contracts</h1>
+          <p class="page-desc">Check the requests and responses you rely on against your project’s spec.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn" href="contracts.html#new"><i data-lucide="plus"></i>New contract</a>
+          <button class="btn btn--icon" data-action="open" data-target="more-menu" aria-label="More actions" aria-haspopup="menu"><i data-lucide="ellipsis"></i></button>
+          <a class="btn btn--primary" href="check.html"><i data-lucide="scan-search"></i>Check a payload</a>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab is-active" href="overview.html" aria-current="page"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="callout callout--dismiss" role="note" id="ctr-explainer">
+      <i data-lucide="info"></i>
+      <div><span class="t-600">A contract is a set of requests and responses you expect to keep working.</span> Apiome checks each one against an operation of your spec and shows what differs.</div>
+      <div class="callout__actions"><a class="btn btn--sm btn--ghost" href="../foundations/help.html" title="apiome-docs: ship/contracts/contracts-vs-pacts">Contracts or Pacts?</a><button class="btn btn--sm" data-action="toggle" data-target="ctr-explainer">Got it</button></div>
+    </div>
+
+    <!-- Several statuses, one row (DESIGN.md §5.4) -->
+    <section class="status-strip" aria-label="Contract status">
+      <div class="status-strip__row" role="group" aria-label="Contract status">
+        <span class="t-caps" style="margin-right:4px">Needs you</span>
+        <button class="status-chip status-chip--danger is-open" data-detail="fail" aria-expanded="true"><i data-lucide="circle-x"></i>2 failing <span class="t-faint">on 3.1.0 draft</span></button>
+        <button class="status-chip status-chip--warn" data-detail="never" aria-expanded="false"><i data-lucide="circle-dashed"></i>1 never run</button>
+        <button class="status-chip status-chip--warn" data-detail="unresolved" aria-expanded="false"><i data-lucide="file-question"></i>3 cases match no operation</button>
+      </div>
+      <div aria-live="polite">
+        <div class="status-strip__detail" data-tone="danger" data-detail-for="fail">
+          <i data-lucide="circle-x"></i>
+          <div><span class="banner-title">Mobile checkout fails 2 of 14 cases on Payments API 3.1.0 (draft).</span> <span class="mono">POST /payments</span> — the 201 body no longer declares <span class="mono">receiptUrl</span>. 3.0.2, the latest published version, still passes.</div>
+          <div class="banner-actions"><a class="btn btn--sm" href="run.html">Open the run</a><a class="btn btn--sm" href="contract.html">Open the contract</a></div>
+        </div>
+        <div class="status-strip__detail" data-tone="warn" data-detail-for="never" hidden><i data-lucide="circle-dashed"></i><div><span class="banner-title">Billing webhooks has never been run.</span> It was created yesterday with 6 cases.</div><div class="banner-actions"><a class="btn btn--sm" href="contract.html">Run now</a></div></div>
+        <div class="status-strip__detail" data-tone="warn" data-detail-for="unresolved" hidden><i data-lucide="file-question"></i><div><span class="banner-title">3 cases of Ledger sync match no operation of Payments API 3.0.2.</span> They are saved, but read “unchecked” until you pick the operation.</div><div class="banner-actions"><a class="btn btn--sm" href="contract.html#unresolved">Pick the operations</a></div></div>
+      </div>
+    </section>
+
+    <div class="facts"><span><b>5</b> contracts</span><span class="sep"></span><span><b>61</b> cases</span><span class="sep"></span><span><b>3</b> passing</span><span class="sep"></span><span><b>2</b> projects</span><span class="sep"></span><span><b>148</b> runs this month</span></div>
+
+    <!-- Contracts: the one table -->
+    <section class="table-wrap" aria-label="Contracts">
+      <div class="table-toolbar">
+        <div class="input-wrap"><i data-lucide="search"></i><input class="input" placeholder="Search contracts…" aria-label="Search contracts" /></div>
+        <span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failing</span><span class="chip" data-action="chip">Never run</span><span class="chip" data-action="chip">Workflows</span><span class="chip" data-action="chip">Mine</span>
+      </div>
+      <div class="scroll-x"><table class="table">
+        <thead><tr><th>Contract</th><th>Project</th><th>Checked against</th><th>Last run</th><th>Verdict</th><th>Owner</th><th><span class="sr-only">Actions</span></th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary"><a href="contract.html">Mobile checkout</a><div class="cell-sub">14 cases · balanced · provider reading</div></td><td>Payments API</td><td>Every version, drafts included</td><td class="t-muted t-num" style="white-space:nowrap">2 min ago</td><td><span class="badge badge--dot" data-status="failed">Failed 2 / 14</span></td><td>Mobile team</td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Row actions" data-action="open" data-target="row-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+          <tr><td class="cell-primary"><a href="contract.html">Partner refunds</a><div class="cell-sub">22 cases · strict · consumer reading</div></td><td>Payments API</td><td>Latest published version</td><td class="t-muted t-num" style="white-space:nowrap">1 h ago</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td>Partner squad</td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Row actions" data-action="open" data-target="row-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+          <tr><td class="cell-primary"><a href="contract.html">Checkout flow</a><div class="cell-sub">1 workflow case · 4 steps</div></td><td>Payments API</td><td>Latest published version</td><td class="t-muted t-num" style="white-space:nowrap">yesterday</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td>Web team</td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Row actions" data-action="open" data-target="row-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+          <tr><td class="cell-primary"><a href="contract.html">Ledger sync</a><div class="cell-sub">12 cases · 3 match no operation</div></td><td>Ledger API</td><td>Pinned to 3.0.2</td><td class="t-muted t-num" style="white-space:nowrap">3 days ago</td><td><span class="badge badge--dot" data-status="warn">Passed, 3 unchecked</span></td><td>Finance platform</td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Row actions" data-action="open" data-target="row-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+          <tr><td class="cell-primary"><a href="contract.html">Billing webhooks</a><div class="cell-sub">6 cases</div></td><td>Payments API</td><td>Latest published version</td><td class="t-faint">never</td><td><span class="badge badge--dot" data-status="unknown">Not run</span></td><td>Billing team</td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Row actions" data-action="open" data-target="row-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+        </tbody>
+      </table></div>
+      <div class="table-foot"><span class="t-xs t-subtle">5 of 5 contracts</span><a class="btn btn--link btn--sm" href="contracts.html">Open the full list</a></div>
+    </section>
+
+    <!-- Ways in -->
+    <section aria-labelledby="ways-h" class="col gap-3">
+      <h2 class="t-h3" id="ways-h">Start something</h2>
+      <div class="grid grid-3">
+        <div class="card" style="padding:8px">
+          <div class="t-caps" style="padding:8px 12px 4px">I have a payload</div>
+          <a class="ctr-way" href="check.html"><span class="icon-tile icon-tile--sm"><i data-lucide="scan-search"></i></span><span class="min-w-0"><span class="ctr-way__title">Check a payload</span><span class="ctr-way__desc">Paste a request, a response, curl or a HAR. Nothing is saved.</span></span><i data-lucide="chevron-right"></i></a>
+          <a class="ctr-way" href="workflow-trace.html"><span class="icon-tile icon-tile--sm"><i data-lucide="workflow"></i></span><span class="min-w-0"><span class="ctr-way__title">Check a workflow trace</span><span class="ctr-way__desc">A recorded sequence of calls against an Arazzo workflow.</span></span><i data-lucide="chevron-right"></i></a>
+        </div>
+        <div class="card" style="padding:8px">
+          <div class="t-caps" style="padding:8px 12px 4px">I want to keep it working</div>
+          <a class="ctr-way" href="contracts.html#new"><span class="icon-tile icon-tile--sm"><i data-lucide="plus"></i></span><span class="min-w-0"><span class="ctr-way__title">New contract</span><span class="ctr-way__desc">Name your cases and the versions they must hold against.</span></span><i data-lucide="chevron-right"></i></a>
+          <a class="ctr-way" href="contracts.html#import"><span class="icon-tile icon-tile--sm"><i data-lucide="file-up"></i></span><span class="min-w-0"><span class="ctr-way__title">Import contract files</span><span class="ctr-way__desc"><span class="mono">.contract.yaml</span> files from your repository.</span></span><i data-lucide="chevron-right"></i></a>
+        </div>
+        <div class="card" style="padding:8px">
+          <div class="t-caps" style="padding:8px 12px 4px">I run the pipeline</div>
+          <a class="ctr-way" href="#ci"><span class="icon-tile icon-tile--sm"><i data-lucide="terminal"></i></span><span class="min-w-0"><span class="ctr-way__title">Test contracts in CI</span><span class="ctr-way__desc"><span class="mono">apiome contract test</span> and the GitHub Action.</span></span><i data-lucide="chevron-right"></i></a>
+          <a class="ctr-way" href="runs.html"><span class="icon-tile icon-tile--sm"><i data-lucide="history"></i></span><span class="min-w-0"><span class="ctr-way__title">Run history</span><span class="ctr-way__desc">Every run, from the page, the CLI and CI.</span></span><i data-lucide="chevron-right"></i></a>
+        </div>
+      </div>
+    </section>
+
+    <!-- Parity strip: every command of the area, named once -->
+    <section class="card card--pad ctr-cli" aria-labelledby="ci-h" id="ci">
+      <div class="row-between wrap gap-2 mb-2"><div><h2 class="t-h4" id="ci-h">The same, from anywhere</h2><p class="t-sm t-muted">Every screen here has a command, and every command has a screen.</p></div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">GitHub Action</button><button class="tab" role="tab" data-action="tab" data-target="cli-2">REST</button></div>
+      <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract check  exchange.json --project payments-api --version 3.1.0   # Check</span>
+<span>apiome contract test   ./contracts --project payments-api                      # CI, a suite of files</span>
+<span>apiome contract trace  checkout.har --project payments-api --workflow checkout  # Workflows</span>
+<span>apiome contract list   --project payments-api                                  # this table</span></pre></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="GitHub Action"><span>- uses: apiome/contract-action@v1</span>
+<span>  with:</span>
+<span>    path: contracts/</span>
+<span>    project: payments-api</span>
+<span>    version: latest-published</span></pre></div><div data-tab-panel="cli-2" hidden><pre class="code code--dark" aria-label="REST"><span>GET /v1/tenants/acme/contracts?project=payments-api</span></pre></div></div>
+    </section>
+  </div>
+</main>
+
+<div class="overlay" id="more-menu" data-overlay style="background:transparent;align-items:flex-start;justify-content:flex-end;padding:64px 150px 0 0">
+  <div class="menu" role="menu" style="min-width:230px">
+    <a class="menu__item" role="menuitem" href="contracts.html#import"><i data-lucide="file-up"></i>Import contract files</a>
+    <a class="menu__item" role="menuitem" href="workflow-trace.html"><i data-lucide="workflow"></i>Check a workflow trace</a>
+    <div class="menu__sep"></div>
+    <a class="menu__item" role="menuitem" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+  </div>
+</div>
+<div class="overlay" id="row-menu" data-overlay style="background:transparent;align-items:flex-start;justify-content:flex-end;padding:420px 60px 0 0">
+  <div class="menu" role="menu" style="min-width:220px">
+    <a class="menu__item" role="menuitem" href="run.html"><i data-lucide="play"></i>Run now</a>
+    <a class="menu__item" role="menuitem" href="runs.html"><i data-lucide="history"></i>Runs</a>
+    <a class="menu__item" role="menuitem" href="contract.html#cases"><i data-lucide="pencil"></i>Edit cases</a>
+    <button class="menu__item" role="menuitem"><i data-lucide="download"></i>Download as a file</button>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts</p>
+  <p>Issue: SCT-6.1 (#7403). Rail item <b>Contracts</b> (id <code>contracts</code>, icon <code>clipboard-check</code>) directly above the neighbouring Ship item, which keeps its own icon and route. Tab row <code>ContractTestingTabs</code>: Overview · Check · Contracts · Runs · Workflows · Settings.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET /v1/tenants/{t}/contracts</code> — the table (search, project, owner, verdict, label; bounded pages). Filter chips live in the address.</li>
+    <li><code>GET /v1/tenants/{t}/contracts/{slug}/status</code> — latest verdict per policy target, for the strip (SCT-3.3). Until SCT-3.3 lands the verdict column is empty.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Reads only: <code>apiome contract list --project P</code> (SCT-5.3, V2). The parity block names <code>check</code>, <code>test</code> and <code>trace</code> (SCT-5.1, 5.2, 5.4) as the ways in; their screens are Check, Contracts and Workflows.</li>
+    <li><code>apiome contract suite</code> (ECA-1.1) and <code>apiome verify contract</code> are spec-derived contract tests, unchanged; they have no screen in MVP and are listed in the parity ledger with that reason (SCT-6.9, open question 7).</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Empty workspace: no strip, no facts line; the table is an <code>.empty</code> — “No contracts yet. Check a payload, or start a contract.” — with <i>Check a payload</i> as the one primary. The explainer callout stays open and links <i>Contracts and Pacts: which one</i>.</li>
+    <li>Loading: skeleton rows in the table, never a spinner. Error: one inline banner — “Could not load contracts — try again.” with Retry; the header actions stay.</li>
+    <li>Read-only (no <code>contracts:create</code>): <i>New contract</i>, <i>Import contract files</i> and <i>Run now</i> are hidden; <i>Check a payload</i> stays (it stores nothing; needs <code>contracts:check</code>).</li>
+    <li>Nothing needs you: the strip is absent; the facts line is the first row.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Contract counts on project and version pages (SCT-6.7), notifications and owners (SCT-7.3), badges (SCT-7.3).</li>
+  </ul>
+</template>
+</body>
+</html>

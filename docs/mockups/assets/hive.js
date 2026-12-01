@@ -96,6 +96,8 @@
           { label: 'Ship', items: [
             { id: 'published', label: 'Published', icon: 'globe', href: p('ship/published.html') },
             { id: 'sunset', label: 'Sunset timeline', icon: 'sunset', href: p('ship/sunset-timeline.html') },
+            // Contracts (SCT) sits directly above Pacts with its own icon: the two areas never share a name.
+            { id: 'contracts', label: 'Contracts', icon: 'clipboard-check', href: p('contract-testing/overview.html') },
             { id: 'pacts', label: 'Pacts', icon: 'handshake', href: p('pacts/overview.html') },
             { id: 'export', label: 'Export studio', icon: 'package-open', href: p('ship/export-studio.html') },
           ]},

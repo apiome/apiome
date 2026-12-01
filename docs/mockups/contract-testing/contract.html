@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Mobile checkout · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/contract" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><a href="contracts.html">All contracts</a><i data-lucide="chevron-right"></i><span>Mobile checkout</span></div>
+          <h1 class="page-title">Mobile checkout</h1>
+          <p class="page-desc">The payment calls the mobile app makes at checkout.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" data-action="open" data-target="case-drawer"><i data-lucide="plus"></i>Add a case</button>
+          <button class="btn btn--icon" data-action="open" data-target="more-menu" aria-label="More actions" aria-haspopup="menu"><i data-lucide="ellipsis"></i></button>
+          <a class="btn btn--primary" href="run.html"><i data-lucide="play"></i>Run now</a>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab is-active" href="contracts.html" aria-current="page"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="facts"><span>Payments API</span><span class="sep"></span><span>Every version, drafts included</span><span class="sep"></span><span>Balanced · provider reading</span><span class="sep"></span><span>Owner <b>Mobile team</b></span><span class="sep"></span><span>Revision <b class="mono">r7</b> by Ada Lovelace, today</span></div>
+
+    <!-- Latest verdict per target version -->
+    <section class="grid grid-3" aria-label="Latest verdict per version">
+      <a class="ctr-tile" href="run.html" style="text-decoration:none;color:inherit"><div class="row-between"><span class="t-caps">3.1.0 · draft</span><span class="badge badge--dot" data-status="failed">Failed</span></div><div class="t-sm mt-1">10 of 14 passed · 2 min ago</div></a>
+      <a class="ctr-tile" href="run.html" style="text-decoration:none;color:inherit"><div class="row-between"><span class="t-caps">3.0.2 · latest published</span><span class="badge badge--dot" data-status="passed">Passed</span></div><div class="t-sm mt-1">14 of 14 · 2 min ago</div></a>
+      <a class="ctr-tile" href="run.html" style="text-decoration:none;color:inherit"><div class="row-between"><span class="t-caps">3.0.1</span><span class="badge badge--dot" data-status="passed">Passed</span></div><div class="t-sm mt-1">14 of 14 · 6 days ago</div></a>
+    </section>
+
+    <!-- Saving after someone else: 412 -->
+    <div class="banner banner--warn" role="alert"><i data-lucide="git-merge"></i><div><span class="banner-title">Grace Hopper saved this contract while you were editing.</span> <span class="banner-body">Your change to “Refund a payment” was not saved. Review theirs, then apply yours again.</span></div><div class="banner-actions"><button class="btn btn--sm">Show both</button><button class="btn btn--sm">Reload</button></div></div>
+
+    <div class="tabs" role="tablist" data-tabs="ct">
+      <button class="tab is-active" role="tab" data-action="tab" data-target="ct-0" id="cases"><i data-lucide="list"></i>Cases <span class="count">14</span></button>
+      <button class="tab" role="tab" data-action="tab" data-target="ct-1"><i data-lucide="history"></i>Runs</button>
+      <button class="tab" role="tab" data-action="tab" data-target="ct-2"><i data-lucide="git-commit-horizontal"></i>Revisions</button>
+      <button class="tab" role="tab" data-action="tab" data-target="ct-3"><i data-lucide="settings-2"></i>Settings</button>
+    </div>
+    <div id="ct">
+      <div data-tab-panel="ct-0" class="col gap-3">
+        <section class="table-wrap" aria-label="Cases">
+          <div class="table-toolbar"><div class="input-wrap"><i data-lucide="search"></i><input class="input" placeholder="Search cases…" aria-label="Search cases" /></div><span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failing</span><span class="chip" data-action="chip">Unchecked</span><span class="chip" data-action="chip">Disabled</span></div>
+          <table class="table">
+            <thead><tr><th><span class="sr-only">Order</span></th><th>Case</th><th>Operation</th><th>Expect</th><th>Last verdict · 3.1.0</th><th>On</th><th><span class="sr-only">Actions</span></th></tr></thead>
+            <tbody>
+              <tr><td><i data-lucide="grip-vertical" class="t-faint" aria-label="Drag to reorder"></i></td><td class="cell-primary"><a href="#" data-action="open" data-target="case-drawer">Create a card payment</a><div class="cell-sub">tags: card, happy-path</div></td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments</span></td><td>Valid</td><td><span class="badge badge--dot" data-status="failed">Failed · 2 errors</span></td><td><button class="switch switch--sm is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Enabled"></button></td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Case actions" data-action="open" data-target="case-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+              <tr><td><i data-lucide="grip-vertical" class="t-faint" aria-label="Drag to reorder"></i></td><td class="cell-primary"><a href="#">Read a payment</a><div class="cell-sub">tags: card</div></td><td><span class="method method--get">GET</span> <span class="ctr-path">/payments/{paymentId}</span></td><td>Valid</td><td><span class="badge badge--dot" data-status="failed">Failed · 1 error</span></td><td><button class="switch switch--sm is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Enabled"></button></td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Case actions" data-action="open" data-target="case-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+              <tr><td><i data-lucide="grip-vertical" class="t-faint" aria-label="Drag to reorder"></i></td><td class="cell-primary"><a href="#">Reject a negative amount</a><div class="cell-sub">tags: negative</div></td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments</span></td><td><span class="badge badge--outline">Invalid</span></td><td><span class="badge badge--dot" data-status="passed">Passed · rejected as expected</span></td><td><button class="switch switch--sm is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Enabled"></button></td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Case actions" data-action="open" data-target="case-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+              <tr id="unresolved"><td><i data-lucide="grip-vertical" class="t-faint" aria-label="Drag to reorder"></i></td><td class="cell-primary"><a href="#">Wallet top-up</a><div class="cell-sub">tags: wallet</div></td><td><span class="method method--post">POST</span> <span class="ctr-path">/wallet/top-ups</span><div class="cell-sub t-warn">No operation in 3.1.0 · <a href="#" data-action="open" data-target="case-drawer">Pick the operation</a></div></td><td>Valid</td><td><span class="badge badge--dot" data-status="warn">Unchecked</span></td><td><button class="switch switch--sm is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Enabled"></button></td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Case actions" data-action="open" data-target="case-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+              <tr><td><i data-lucide="grip-vertical" class="t-faint" aria-label="Drag to reorder"></i></td><td class="cell-primary t-muted"><a href="#">Refund a payment</a><div class="cell-sub">disabled by Ada · “refunds v2 pending”</div></td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments/{paymentId}/refunds</span></td><td>Valid</td><td><span class="badge badge--dot" data-status="disabled">Disabled</span></td><td><button class="switch switch--sm" role="switch" aria-checked="false" data-action="switch" aria-label="Enabled"></button></td><td><div class="cell-actions"><button class="btn btn--ghost btn--sm btn--icon" aria-label="Case actions" data-action="open" data-target="case-menu"><i data-lucide="ellipsis"></i></button></div></td></tr>
+            </tbody>
+          </table>
+          <div class="table-foot"><span class="t-xs t-subtle">5 of 14 cases</span><div class="pager"><button class="btn btn--sm" disabled>Previous</button><button class="btn btn--sm">Next</button></div></div>
+        </section>
+      </div>
+
+      <div data-tab-panel="ct-1" hidden>
+        <section class="table-wrap" aria-label="Runs of this contract">
+          <table class="table"><thead><tr><th>Run</th><th>Version</th><th>Trigger</th><th>Verdict</th><th>When</th></tr></thead><tbody>
+            <tr><td class="cell-primary"><a href="run.html">#148</a></td><td class="mono">3.1.0 · draft</td><td>Manual · Ada Lovelace</td><td><span class="badge badge--dot" data-status="failed">Failed 2 / 14</span></td><td class="t-muted">2 min ago</td></tr>
+            <tr><td class="cell-primary"><a href="run.html">#147</a></td><td class="mono">3.0.2</td><td>CLI · build 2211</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td class="t-muted">2 min ago</td></tr>
+          </tbody></table>
+          <div class="table-foot"><a class="btn btn--link btn--sm" href="runs.html?contract=mobile-checkout">Every run of this contract</a></div>
+        </section>
+      </div>
+
+      <div data-tab-panel="ct-2" hidden class="ctr-split">
+        <section class="table-wrap" aria-label="Revisions">
+          <table class="table"><thead><tr><th>Revision</th><th>Change</th><th>By</th><th>When</th></tr></thead><tbody>
+            <tr><td class="mono cell-primary">r7</td><td>Disabled “Refund a payment”</td><td>Ada Lovelace</td><td class="t-muted">today</td></tr>
+            <tr><td class="mono cell-primary">r6</td><td>Sync from mobile-app@4c1e2d0 · 2 added, 1 edited</td><td>CLI · Grace Hopper</td><td class="t-muted">yesterday</td></tr>
+            <tr><td class="mono cell-primary">r5</td><td>Ignored <span class="mono">response.header.undeclared</span> until 31 Dec</td><td>Ada Lovelace</td><td class="t-muted">5 days ago</td></tr>
+          </tbody></table>
+        </section>
+        <section class="card card--pad col gap-2" aria-label="Diff r6 → r7"><div class="t-caps">r6 → r7</div><pre class="code code--dark"><span>  cases:</span>
+<span>    - name: Refund a payment</span>
+<span class="diff-del">-     enabled: true</span>
+<span class="diff-add">+     enabled: false</span></pre></section>
+      </div>
+
+      <div data-tab-panel="ct-3" hidden class="col gap-4">
+        <section class="card card--pad col gap-3" aria-labelledby="set-h">
+          <h2 class="t-h4" id="set-h">This contract</h2>
+          <div class="grid grid-2">
+            <div class="field"><label>Name</label><input class="input" value="Mobile checkout" /></div>
+            <div class="field"><label>Check it against</label><select class="select"><option>Every version, drafts included</option><option>The latest published version</option><option>The version I pick…</option></select></div>
+            <div class="field"><label>Strictness</label><select class="select"><option>Balanced</option><option>Strict</option><option>Lenient</option></select></div>
+            <div class="field"><label>Read responses as</label><select class="select"><option>Provider</option><option>Consumer</option></select></div>
+            <div class="field"><label>Owner team</label><select class="select"><option>Mobile team</option></select></div>
+            <div class="field"><label>Labels</label><input class="input" value="mobile" /></div>
+          </div>
+        </section>
+        <section class="card card--pad col gap-3" aria-labelledby="ign-h">
+          <div class="row-between"><h2 class="t-h4" id="ign-h">Ignore rules</h2><button class="btn btn--sm"><i data-lucide="plus"></i>Add a rule</button></div>
+          <div class="ctr-rule"><span><span class="mono">response.header.undeclared</span> on <span class="mono">GET /payments/{paymentId}</span> — “CDN adds X-Cache” · until 31 Dec 2026</span><button class="btn btn--ghost btn--sm btn--icon" aria-label="Remove rule"><i data-lucide="x"></i></button></div>
+          <div class="ctr-rule" style="background:var(--warn-soft)"><span><span class="mono">request.query.undeclared</span> everywhere — “analytics param” · <b>expired 20 Nov</b>, findings count again</span><button class="btn btn--ghost btn--sm btn--icon" aria-label="Remove rule"><i data-lucide="x"></i></button></div>
+          <div class="t-xs t-subtle">Every rule needs a reason. Ignored findings stay in reports, marked “ignored”.</div>
+        </section>
+        <section class="card card--pad row-between wrap gap-2" aria-label="Delete">
+          <div><div class="t-600 t-sm">Delete this contract</div><div class="t-xs t-subtle">It stops running. Cases, revisions and runs are kept until you restore it.</div></div>
+          <button class="btn btn--danger-soft btn--sm"><i data-lucide="trash-2"></i>Delete contract</button>
+        </section>
+        <div class="row gap-2" style="justify-content:flex-end"><span class="ctr-why">No changes to save.</span><button class="btn btn--primary" disabled>Save changes</button></div>
+      </div>
+    </div>
+
+    <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+      <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">Contract file</button><button class="tab" role="tab" data-action="tab" data-target="cli-2">REST</button></div>
+      <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract show mobile-checkout</span>
+<span>apiome contract test --contract mobile-checkout --version 3.1.0     # Run now</span>
+<span>apiome contract pull mobile-checkout --out contracts/               # edit in your repository…</span>
+<span>apiome contract push contracts/mobile-checkout.contract.yaml        # …and save a new revision</span></pre></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="Contract file"><span>apiVersion: apiome.contract/v1</span>
+<span>name: Mobile checkout</span>
+<span>project: payments-api</span>
+<span>versionPolicy: every-version</span>
+<span>cases:</span>
+<span>  - name: Create a card payment</span>
+<span>    $file: cases/create-card-payment.http</span>
+<span>    tags: [card, happy-path]</span></pre></div><div data-tab-panel="cli-2" hidden><pre class="code code--dark" aria-label="REST"><span>GET  /v1/tenants/acme/contracts/mobile-checkout</span>
+<span>PUT  /v1/tenants/acme/contracts/mobile-checkout/cases/{n}   If-Match: "r7"</span>
+<span>POST /v1/tenants/acme/contracts/mobile-checkout/runs</span></pre></div></div>
+    </section>
+  </div>
+</main>
+
+<!-- Case editor: the Check page's form, plus what a stored case carries -->
+<div class="overlay overlay--drawer" id="case-drawer" data-overlay>
+  <div class="drawer drawer--lg" role="dialog" aria-label="Edit case">
+    <div class="drawer__header"><div><div class="drawer__title">Create a card payment</div><div class="t-xs t-muted">Case 1 of 14 · last verdict on 3.1.0: failed</div></div><button class="btn btn--ghost btn--icon" style="margin-left:auto" data-action="close" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="drawer__body col gap-3">
+      <div class="grid grid-2">
+        <div class="field"><label>Name</label><input class="input" value="Create a card payment" /></div>
+        <div class="field"><label>Operation</label><select class="select"><option>Detect from the request</option><option>POST /payments · createPayment</option></select></div>
+        <div class="field"><label>Expect</label><div class="segmented segmented--sm" role="group" aria-label="Expect"><button class="is-active">Valid</button><button>Invalid</button></div></div>
+        <div class="field"><label>Tags</label><input class="input" value="card, happy-path" /></div>
+      </div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="ed"><button class="tab is-active" role="tab" data-action="tab" data-target="ed-0">Request</button><button class="tab" role="tab" data-action="tab" data-target="ed-1">Response</button></div>
+      <div id="ed"><div data-tab-panel="ed-0"><pre class="code"><span>POST /v3/payments HTTP/1.1</span>
+<span>Content-Type: application/json</span>
+<span>Authorization: «redacted:bearer»</span>
+<span></span>
+<span>{ "amount": 1250, "currency": "EUR", "customerId": "cus_42" }</span></pre></div><div data-tab-panel="ed-1" hidden><pre class="code"><span>HTTP/1.1 201 Created</span>
+<span>Content-Type: application/json</span>
+<span></span>
+<span>{ "id": "pay_9f31", "status": "pending", "amount": 1250, "receiptUrl": "…" }</span></pre></div></div>
+      <div class="card card--flat card--pad col gap-1"><div class="t-caps">Redacted before it was stored</div><div class="ctr-kv"><span>/request/headers/Authorization</span><span class="t-xs t-muted">bearer token → placeholder (still counts as present)</span><span>/request/body/card/number</span><span class="t-xs t-muted">card number → 4242 4242 4242 4242</span></div></div>
+      <a class="btn btn--sm" href="check.html" style="align-self:flex-start"><i data-lucide="scan-search"></i>Open in Check</a>
+    </div>
+    <div class="drawer__footer"><button class="btn btn--sm btn--ghost" style="margin-right:auto">Duplicate</button><button class="btn btn--sm" data-action="close">Cancel</button><button class="btn btn--sm btn--primary" data-action="close">Save case</button></div>
+  </div>
+</div>
+
+<div class="overlay" id="more-menu" data-overlay style="background:transparent;align-items:flex-start;justify-content:flex-end;padding:64px 150px 0 0">
+  <div class="menu" role="menu" style="min-width:230px">
+    <button class="menu__item" role="menuitem"><i data-lucide="play"></i>Run against another version…</button>
+    <button class="menu__item" role="menuitem"><i data-lucide="download"></i>Download as a file</button>
+    <div class="menu__sep"></div>
+    <button class="menu__item" role="menuitem"><i data-lucide="trash-2"></i>Delete contract</button>
+  </div>
+</div>
+<div class="overlay" id="case-menu" data-overlay style="background:transparent;align-items:flex-start;justify-content:flex-end;padding:420px 60px 0 0">
+  <div class="menu" role="menu" style="min-width:200px">
+    <button class="menu__item" role="menuitem"><i data-lucide="copy"></i>Duplicate</button>
+    <button class="menu__item" role="menuitem"><i data-lucide="arrow-up"></i>Move up</button>
+    <button class="menu__item" role="menuitem"><i data-lucide="arrow-down"></i>Move down</button>
+    <div class="menu__sep"></div>
+    <button class="menu__item" role="menuitem"><i data-lucide="trash-2"></i>Delete case</button>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/contracts/[slug]</p>
+  <p>Issue: SCT-6.4 (#7406). A contract is edited more often than it is created. Header: the policy and the latest verdict per target version; tabs Cases · Runs · Revisions · Settings (<code>?tab=</code>). The case editor is the Check page's form in a drawer, plus expect, tags and the redaction list.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET /contracts/{slug}</code>, <code>/contracts/{slug}/status</code> (verdict tiles), <code>/contracts/{slug}/cases</code>, <code>/contracts/{slug}/revisions</code> and <code>/revisions/{rev}</code> (diff), <code>/contracts/{slug}/runs</code> (Runs tab, newest 10).</li>
+    <li>Writes, each with <code>If-Match</code> on the revision hash: <code>POST|PUT|DELETE /contracts/{slug}/cases[/{n}]</code>, reorder, enable / disable, <code>PUT /contracts/{slug}</code> (settings and ignore rules), <code>POST /contracts/{slug}/runs</code> (Run now), <code>DELETE /contracts/{slug}</code>.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Read: <code>apiome contract show SLUG</code>. Run now: <code>apiome contract test --contract SLUG [--version V]</code> (SCT-5.2, MVP). Edit cases or settings: <code>apiome contract pull</code> → edit the file → <code>apiome contract push</code>. Delete: <code>apiome contract delete SLUG</code>. <code>show</code>, <code>pull</code>, <code>push</code>, <code>delete</code> are SCT-5.3 (V2).</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>No cases: the Cases tab is an <code>.empty</code> — “No cases yet. Add one, or save one from the Check page.” <i>Run now</i> is disabled with “Add a case first.”</li>
+    <li>A case that resolves to no operation in the bound version: amber “Unchecked” with the reason and a <i>Pick the operation</i> fix (opens the editor with the operation picker focused).</li>
+    <li>Conflict (412): the warn banner above the tabs; nothing is overwritten. An expired ignore rule turns amber and says its findings count again.</li>
+    <li>Loading: skeleton tiles and rows. Error: inline banner with Retry. Running: <i>Run now</i> becomes “Running… 6 / 14” and links to the run.</li>
+    <li>Read-only (view only): no switches, no drag handles, no header actions, Settings fields are read-only with “You can view this contract. Ask a workspace admin to edit it.”</li>
+    <li>Project deleted: a danger banner “Payments API was deleted. This contract is kept but cannot run.”; Run now disabled with that reason.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Run live against a target (SCT-8.4); consumer link (SCT-7.4); add cases from examples, a HAR review or the mock (SCT-3.6); re-run on publish and draft changes (SCT-3.4) — the policy sentence says when runs happen once that lands.</li>
+  </ul>
+</template>
+</body>
+</html>
