@@ -46,7 +46,7 @@ yet available. The format, its readers and its schema are; this page is the refe
 | `exchanges` | Yes | 1 to 5,000 exchanges. |
 | `name` | No | A label for the exchange. |
 | `protocol` | No | `http` (the default, and the only protocol for now). |
-| `operation` | No | Which operation the exchange belongs to: `{ "operationId": "getPet" }`, or a method and a path template, `{ "method": "GET", "path": "/pets/{petId}" }`. Without it, the check finds the operation from the request. |
+| `operation` | No | Which operation the exchange belongs to: `{ "operationId": "getPet" }`, or a method and a path template, `{ "method": "GET", "path": "/pets/{petId}" }`. Without it, the check finds the operation from the request (see [How the operation is found](check-a-payload.mdx#how-the-operation-is-found)). |
 | `expect` | No | `valid` (the default) or `invalid`. Use `invalid` for a negative case: a payload you expect the spec to reject. |
 | `request` | One of the two | `method`; either `url` (absolute, query included) or `path` with an optional `query` list; `headers`; `body`. |
 | `response` | One of the two | `status` (100–599), `headers`, `body`. |

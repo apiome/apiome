@@ -1,0 +1,38 @@
+{
+  "description": "Matrix and label style path parameters fill the whole segment and are returned as sent.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {"title": "Styles", "version": "1"},
+    "paths": {
+      "/colors/{color}": {
+        "get": {
+          "operationId": "matrixColor",
+          "parameters": [{"name": "color", "in": "path", "required": true, "style": "matrix", "explode": true, "schema": {"type": "array", "items": {"type": "string"}}}]
+        }
+      },
+      "/shapes/{shape}": {
+        "get": {
+          "operationId": "labelShape",
+          "parameters": [{"name": "shape", "in": "path", "required": true, "style": "label", "schema": {"type": "string"}}]
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "matrix, exploded",
+      "exchange": {"request": {"method": "GET", "path": "/colors/;color=blue;color=black"}},
+      "expect": {"outcome": "matched", "pathParameters": {"color": ";color=blue;color=black"}}
+    },
+    {
+      "name": "matrix with an encoded comma keeps the encoding",
+      "exchange": {"request": {"method": "GET", "path": "/colors/;color=blue%2Cblack"}},
+      "expect": {"outcome": "matched", "pathParameters": {"color": ";color=blue%2Cblack"}}
+    },
+    {
+      "name": "label",
+      "exchange": {"request": {"method": "GET", "path": "/shapes/.square"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "labelShape", "method": "GET", "path": "/shapes/{shape}", "pointer": "/paths/~1shapes~1{shape}/get"}, "pathParameters": {"shape": ".square"}}
+    }
+  ]
+}

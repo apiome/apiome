@@ -1,0 +1,39 @@
+{
+  "description": "Literal segments compare percent-decoded; values are returned as sent.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {"title": "Encoding", "version": "1"},
+    "paths": {
+      "/cafés": {"get": {"operationId": "listCafes"}},
+      "/files/{name}": {"get": {"operationId": "getFile"}},
+      "/tags/c%2B%2B": {"get": {"operationId": "cppTag"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "an encoded literal matches its decoded template",
+      "exchange": {"request": {"method": "GET", "path": "/caf%C3%A9s"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listCafes", "method": "GET", "path": "/cafés", "pointer": "/paths/~1cafés/get"}}
+    },
+    {
+      "name": "an encoded slash stays inside one segment",
+      "exchange": {"request": {"method": "GET", "path": "/files/a%2Fb.txt"}},
+      "expect": {"outcome": "matched", "pathParameters": {"name": "a%2Fb.txt"}}
+    },
+    {
+      "name": "a value with an encoded space is returned as sent",
+      "exchange": {"request": {"method": "GET", "url": "https://files.example.com/files/my%20report.pdf"}},
+      "expect": {"outcome": "matched", "pathParameters": {"name": "my%20report.pdf"}}
+    },
+    {
+      "name": "an encoded template literal matches a decoded request",
+      "exchange": {"request": {"method": "GET", "path": "/tags/c++"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "cppTag", "method": "GET", "path": "/tags/c%2B%2B", "pointer": "/paths/~1tags~1c%2B%2B/get"}}
+    },
+    {
+      "name": "an unencoded literal in the request also matches",
+      "exchange": {"request": {"method": "GET", "path": "/tags/c%2b%2b"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "cppTag", "method": "GET", "path": "/tags/c%2B%2B", "pointer": "/paths/~1tags~1c%2B%2B/get"}}
+    }
+  ]
+}

@@ -1,0 +1,32 @@
+{
+  "description": "Swagger 2.0 basePath is removed; host only with match_host.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {"title": "Old pets", "version": "1"},
+    "host": "petstore.example.com",
+    "basePath": "/api/v1",
+    "schemes": ["https"],
+    "paths": {
+      "/pets/{petId}": {"get": {"operationId": "getPet"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "basePath removed",
+      "exchange": {"request": {"method": "GET", "url": "https://petstore.example.com/api/v1/pets/3"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "3"}, "server": "//petstore.example.com/api/v1", "path": "/pets/3"}
+    },
+    {
+      "name": "match_host with the declared host",
+      "options": {"match_host": true},
+      "exchange": {"request": {"method": "GET", "url": "https://PetStore.example.com/api/v1/pets/3"}},
+      "expect": {"outcome": "matched"}
+    },
+    {
+      "name": "match_host with another host",
+      "options": {"match_host": true},
+      "exchange": {"request": {"method": "GET", "url": "https://other.example.com/api/v1/pets/3"}},
+      "expect": {"outcome": "no-path"}
+    }
+  ]
+}

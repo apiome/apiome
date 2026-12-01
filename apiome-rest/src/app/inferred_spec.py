@@ -46,6 +46,7 @@ __all__ = [
     "PARAM_SEGMENT",
     "auth_scheme_from_headers",
     "template_path",
+    "tokenize_path",
 ]
 
 #: The shared FMT-8.6 class every construct this engine emits is stamped with.
@@ -242,11 +243,29 @@ def _param_name_for_segment(segment: str, index: int, prev_literal: Optional[str
     return f"param{index}"
 
 
-def _tokenize_path(path: str) -> Tuple[str, ...]:
+def tokenize_path(path: str) -> Tuple[str, ...]:
+    """Split a path into its segments, the one way every path in Apiome is split.
+
+    Usage events (this module and :func:`template_path`) and contract checks
+    (:mod:`app.contract_check_resolve`, SCT-2.1) share this tokenizer, so a recorded call and a
+    usage event land on the same operation.
+
+    Args:
+        path: A path without query or fragment (``/pets/42/``).
+
+    Returns:
+        The segments, leading and trailing slashes ignored (``("pets", "42")``); ``()`` for ``/``.
+        Segments are returned as written — nothing is percent-decoded — and an empty segment in
+        the middle (``/a//b``) is kept as ``""``.
+    """
     stripped = path.strip("/")
     if not stripped:
         return ()
     return tuple(stripped.split("/"))
+
+
+#: The historical private name; kept so existing callers keep working.
+_tokenize_path = tokenize_path
 
 
 #: The placeholder :func:`template_path` writes for a generalized segment.

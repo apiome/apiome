@@ -1295,6 +1295,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['apiome.contract.exchange/v1', 'har', 'curl', 'raw http', 'request', 'response', 'payload', 'json schema', 'body', 'headers', 'limits', 'negative case'],
   },
   {
+    id: 'check-a-payload',
+    title: 'Check a payload',
+    summary: 'How a contract check finds the operation each request and response belongs to.',
+    page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
+    section: 'reference',
+    keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',

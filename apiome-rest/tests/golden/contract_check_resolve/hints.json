@@ -1,0 +1,71 @@
+{
+  "description": "An explicit hint always wins over inference; a conflict is reported as hint-mismatch.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {"title": "Hints", "version": "1"},
+    "paths": {
+      "/pets": {"get": {"operationId": "listPets"}, "post": {"operationId": "createPet"}},
+      "/pets/mine": {"get": {"operationId": "myPets"}},
+      "/pets/{petId}": {"get": {"operationId": "getPet"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "the hint agrees with the request",
+      "exchange": {"operation": {"operationId": "getPet"}, "request": {"method": "GET", "path": "/pets/4"}},
+      "expect": {"outcome": "matched", "source": "hint", "pathParameters": {"petId": "4"}}
+    },
+    {
+      "name": "the hint names a less concrete operation than the request resolves to",
+      "exchange": {"operation": {"operationId": "getPet"}, "request": {"method": "GET", "path": "/pets/mine"}},
+      "expect": {
+        "outcome": "hint-mismatch",
+        "source": "hint",
+        "operation": {"operationId": "getPet", "method": "GET", "path": "/pets/{petId}", "pointer": "/paths/~1pets~1{petId}/get"},
+        "pathParameters": {"petId": "mine"},
+        "candidates": [{"operationId": "myPets", "method": "GET", "path": "/pets/mine", "pointer": "/paths/~1pets~1mine/get"}],
+        "reason": "the hint names GET /pets/{petId}, but the request resolves to GET /pets/mine; the hint wins"
+      }
+    },
+    {
+      "name": "the hint names another method",
+      "exchange": {"operation": {"operationId": "createPet"}, "request": {"method": "GET", "path": "/pets"}},
+      "expect": {"outcome": "hint-mismatch", "operation": {"operationId": "createPet", "method": "POST", "path": "/pets", "pointer": "/paths/~1pets/post"}}
+    },
+    {
+      "name": "the request resolves to nothing",
+      "exchange": {"operation": {"operationId": "listPets"}, "request": {"method": "GET", "path": "/owners"}},
+      "expect": {"outcome": "hint-mismatch", "operation": {"operationId": "listPets", "method": "GET", "path": "/pets", "pointer": "/paths/~1pets/get"}}
+    },
+    {
+      "name": "a request without a path uses the hint",
+      "exchange": {"operation": {"operationId": "createPet"}, "request": {"headers": [], "body": {"json": {"name": "Rex"}}}},
+      "expect": {"outcome": "matched", "source": "hint", "operation": {"operationId": "createPet", "method": "POST", "path": "/pets", "pointer": "/paths/~1pets/post"}}
+    },
+    {
+      "name": "a response-only exchange uses the hint",
+      "exchange": {"operation": {"method": "GET", "path": "/pets"}, "response": {"status": 200}},
+      "expect": {"outcome": "matched", "source": "hint"}
+    },
+    {
+      "name": "an unknown operationId",
+      "exchange": {"operation": {"operationId": "nope"}, "request": {"method": "GET", "path": "/pets"}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked", "reason": "no operation has operationId nope"}
+    },
+    {
+      "name": "a hinted path without the hinted method",
+      "exchange": {"operation": {"method": "DELETE", "path": "/pets"}, "response": {"status": 204}},
+      "expect": {"outcome": "no-method", "methods": ["GET", "POST"]}
+    },
+    {
+      "name": "a hinted path that is not declared",
+      "exchange": {"operation": {"method": "GET", "path": "/cats"}, "response": {"status": 200}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked"}
+    },
+    {
+      "name": "no request path and no hint",
+      "exchange": {"response": {"status": 200}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked"}
+    }
+  ]
+}

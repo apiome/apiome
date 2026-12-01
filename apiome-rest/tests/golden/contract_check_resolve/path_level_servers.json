@@ -1,0 +1,38 @@
+{
+  "description": "Operation servers override path-item servers, which override the document's.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {"title": "Mixed", "version": "1"},
+    "servers": [{"url": "https://api.example.com/v2"}],
+    "paths": {
+      "/pets": {
+        "servers": [{"url": "https://pets.example.com/pets-api"}],
+        "get": {"operationId": "listPets"},
+        "post": {"operationId": "createPet", "servers": [{"url": "/uploads"}]}
+      },
+      "/owners": {"get": {"operationId": "listOwners"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "a path-level server's base",
+      "exchange": {"request": {"method": "GET", "url": "https://pets.example.com/pets-api/pets"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listPets", "method": "GET", "path": "/pets", "pointer": "/paths/~1pets/get"}, "server": "https://pets.example.com/pets-api"}
+    },
+    {
+      "name": "an operation-level server's base",
+      "exchange": {"request": {"method": "POST", "url": "https://any.example.com/uploads/pets"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "createPet", "method": "POST", "path": "/pets", "pointer": "/paths/~1pets/post"}, "server": "/uploads"}
+    },
+    {
+      "name": "the document's server for a path without its own",
+      "exchange": {"request": {"method": "GET", "url": "https://api.example.com/v2/owners"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listOwners", "method": "GET", "path": "/owners", "pointer": "/paths/~1owners/get"}, "server": "https://api.example.com/v2"}
+    },
+    {
+      "name": "the document's base does not serve a path with its own servers",
+      "exchange": {"request": {"method": "GET", "url": "https://api.example.com/v2/pets"}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked"}
+    }
+  ]
+}

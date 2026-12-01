@@ -1,0 +1,111 @@
+---
+title: "Check a payload"
+description: How a contract check finds the operation each request and response belongs to.
+sidebar_position: 3
+tags: [contracts, testing, openapi, servers, path templates]
+---
+
+A contract check answers one question: does this request, and this response, fit this operation
+of this project version? Before anything is checked, each [exchange](exchange-format.mdx) has to
+land on exactly one operation of the spec. This page explains how that happens and what you see
+when it does not.
+
+The **Contracts** screen, the `POST …/contracts/check` route and the `apiome contract check`
+command that run checks are not yet available. Finding the operation is the first step they all
+share; this page is the reference for it.
+
+## How the operation is found
+
+Apiome reads the version's spec — OpenAPI 3.x or Swagger 2.0 — and works through three steps.
+
+### 1. The server's base path is removed
+
+A recorded call usually carries the server's base path. For a call to
+`GET https://api.acme.com/v2/pets/42` against this spec:
+
+```yaml
+servers:
+  - url: https://{region}.acme.com/{version}
+    variables:
+      region: { default: eu, enum: [eu, us] }
+      version: { default: v2, enum: [v1, v2] }
+paths:
+  /pets/{petId}:
+    get:
+      operationId: getPet
+```
+
+Apiome removes `/v2` and matches `/pets/42`, which is **`GET /pets/{petId}`** with `petId` = `42`.
+
+- **Which servers count.** An operation's own `servers` win over its path's `servers`, which win
+  over the spec's. A spec with no `servers` is served from `/`. In Swagger 2.0 the `basePath` is
+  the base.
+- **Server variables.** A variable with an `enum` matches any of those values (and its default).
+  A variable without one matches only its default in the base path, and anything in the host.
+- **Longest base first.** When several servers fit, the longest base path is tried first.
+- **A path without its base still works.** If the request path is already `/pets/42`, it is
+  matched as it is.
+- **Your own base path.** Give a base path (the `base_path` field, or `--base-path` on the
+  command line) when the call went through a gateway that the spec does not describe. Apiome then
+  removes exactly that base path and ignores the servers.
+- **The host is ignored** unless you ask for it to be matched. Calls recorded against staging,
+  localhost or a proxy still resolve.
+
+### 2. The path is matched against the path templates
+
+The remaining path is compared with each template in the spec, segment by segment. When more than
+one template fits, the more concrete one wins, as the OpenAPI specification asks:
+
+| At a segment | Wins over |
+| --- | --- |
+| A fixed segment (`mine`) | A segment with a variable in it (`{name}.json`) and a whole variable (`{petId}`) |
+| A segment with a variable in it (`photo.{format}`) | A whole variable (`{file}`) |
+
+So `/pets/mine` goes to `/pets/mine` rather than `/pets/{petId}`, and `/pets/7/photo.png` goes to
+`/pets/{petId}/photo.{format}` rather than `/pets/{petId}/{file}`.
+
+- **Trailing slash.** `/pets/` and `/pets` are the same path, unless the spec declares both; then
+  each goes to its own template.
+- **Percent-encoding.** Fixed segments are compared decoded, so `/caf%C3%A9s` matches `/cafés`. An
+  encoded slash (`%2F`) stays inside its segment.
+- **Path parameter values** are reported exactly as they were sent — still encoded, and with the
+  `;name=` of a `matrix` parameter or the `.` of a `label` parameter kept. The request check reads
+  them according to each parameter's `style`.
+
+The same splitting rules are used for usage events, so a contract check and a usage event for the
+same call land on the same operation.
+
+### 3. The method is checked
+
+The winning path must declare the request's method. If it does not, the exchange is reported with
+the methods the path does declare — Apiome does not fall back to a less concrete path that happens
+to have the method.
+
+### An operation hint always wins
+
+An exchange can name its operation with an `operation` hint — an `operationId`, or a method and a
+path template (see [the exchange format](exchange-format.mdx#the-document)). A hint is used instead
+of the steps above:
+
+- If the request fits the hinted operation, the result is **matched**.
+- If the request points at another operation, the result is **hint-mismatch**: the hinted
+  operation is still the one checked, and the operation the request itself points at is listed
+  beside it so you can fix whichever is wrong.
+- A response on its own, or a body on its own, needs a hint — there is no request path to match.
+
+A hint is also how you settle an **ambiguous** match.
+
+## What you see
+
+Each exchange gets one of these results:
+
+| Result | What it means | What to do |
+| --- | --- | --- |
+| **matched** | The exchange belongs to one operation. You see its `operationId`, method, path template and path parameter values. | Nothing — the exchange is checked. |
+| **no-path** | No path template fits the request path, or the hint names an operation the spec does not have. | Check the base path and the version you are checking against, or fix the hint. |
+| **no-method** | A path fits but does not declare the request's method. The methods it does declare are listed. | Check the method, or the version. |
+| **ambiguous** | Several templates fit equally well, for example `/{entity}/me` and `/books/{id}` for `/books/me`. The candidates are listed. | Add an `operation` hint to the exchange. |
+| **hint-mismatch** | The hint names one operation and the request points at another. The hint wins. | Fix the hint or the request. |
+
+An exchange that is **no-path**, **no-method** or **ambiguous** is reported as **unchecked**, with
+its reason. It is never counted as passed.
