@@ -1,0 +1,139 @@
+---
+title: "Workflow traces"
+description: The calls of an Arazzo workflow run, and how each maps to a step.
+sidebar_position: 8
+tags: [contracts, testing, arazzo, workflow, trace, steps, mapping, reference]
+---
+
+A workflow is a chain: create a cart, add an item, check out. To check a recorded run of one you need
+the calls **in order**, and a way to say which call was which step — a HAR on its own does not say. A
+**trace** is that: the workflow it ran, the inputs it ran with, and the calls, in order.
+
+A trace is read into steps and mapped to the workflow as this page describes. Checking each step —
+its operation, its success criteria and the values passed between steps — and the routes that take a
+trace are not yet available.
+
+## The trace file
+
+A trace (`apiome.contract.trace/v1`) is JSON:
+
+```json
+{
+  "format": "apiome.contract.trace/v1",
+  "workflow": { "id": "checkout-flow", "revision": "3" },
+  "inputs": { "sku": "A-1" },
+  "steps": [
+    {
+      "stepId": "createCart",
+      "request": { "method": "POST", "path": "/carts" },
+      "response": { "status": 201 }
+    },
+    {
+      "request": { "method": "POST", "path": "/carts/7/items" },
+      "response": { "status": 201 }
+    }
+  ]
+}
+```
+
+| Key | What it is |
+| --- | --- |
+| `format` | `apiome.contract.trace/v1`. Optional when you write it; always present once it is read. |
+| `workflow` | The workflow the trace ran: its id (`"checkout-flow"`), or `{ "id", "revision" }` to name the revision of the stored workflow too. Required. |
+| `inputs` | The workflow's inputs for this run, an object. Optional. |
+| `steps` | The calls, in the order they were made — at least one, at most **5,000**. Required. |
+
+Each entry of `steps` is an [exchange](exchange-format.mdx) — a request, a response, or both — with one
+extra, optional key: **`stepId`**, the id of the workflow step the call is. Leave it out and the call is
+matched to a step from what it called, as [below](#how-calls-are-mapped-to-steps).
+
+A trace with a key it does not know, a `format` that is not this one or a step that is not an exchange is
+refused, and the answer names the place (`steps[2].stepId`).
+
+### A HAR as a trace
+
+A HAR capture is accepted as a trace: its entries, in capture order, become the steps. A HAR cannot say
+which workflow it ran, so you name it, and the inputs if the workflow needs them. The HAR filters
+(URL, method and status) choose which entries to keep, as they do for a [check](check-a-payload.mdx);
+use them to drop the images, scripts and tracking calls a browser records beside the API calls.
+
+## How calls are mapped to steps
+
+Mapping decides which workflow step each call is. It reads the workflow stored with the project and the
+project version's specification, and it is **deterministic**: the same trace gives the same mapping
+every time.
+
+- **A call with a `stepId` is that step.** An id the workflow does not have is reported as
+  `unknown-step`. The mapping also says whether the call's own operation is the one the step names.
+- **Any other call is matched by the operation it calls.** It is resolved against the specification, as
+  a [check](check-a-payload.mdx) does, and compared with the steps the walk expects next.
+
+The walk starts at the workflow's first step. After a step, these may come next:
+
+| Next | When |
+| --- | --- |
+| The following step in order | Unless an `onSuccess` action without criteria sends the workflow somewhere else. |
+| The step a `goto` names | Any `goto` of the step's `onSuccess` or `onFailure` actions, or of the workflow's `successActions` and `failureActions` when the step has none. |
+| The same step again | A `retry` action, up to its `retryLimit` (1 when it gives none, as `apiome arazzo run` does). |
+
+The walk does not evaluate criteria — it lists what the workflow *allows* next, and the step checks
+decide whether the call took the right branch.
+
+A call that matches exactly one of those steps is mapped to it, and the walk moves on from there. A
+repeated step reports which **attempt** it is.
+
+### Calls that are not mapped
+
+A call that cannot be mapped is listed, with a reason and a sentence, and the walk stays where it was
+so one extra call does not shift the rest.
+
+| Reason | What it means |
+| --- | --- |
+| `out-of-order` | The call is a step of the workflow, but not one that may come next. The entry names that step. |
+| `no-step` | No step of the workflow calls that operation — an extra call. |
+| `after-end` | The workflow had ended; nothing may come next. |
+| `unresolved-operation` | The call lands on no operation of the specification (no path, no method, or an ambiguous one). |
+| `unknown-step` | Its `stepId` is not a step of the workflow. |
+| `ambiguous` | The call fits two or more steps that may come next. Apiome **does not guess**; it lists the steps, and you name the one with `stepId`. |
+| `no-steps` | The stored workflow has no steps. |
+
+### Steps no call reached
+
+A step no call reached is **missing** (`not-called`) — unless a `goto` branch jumped over it. A trace
+that took the `cancel` branch of a workflow does not miss the `checkout` step it skipped, and one that
+took the other branch does miss `cancel`.
+
+### Steps that cannot be matched
+
+A step that runs another workflow (`workflowId`) is **unsupported**, as it is in `apiome arazzo run`,
+and so is a step that names no operation. The walk passes through them to the steps after, so the rest
+of the workflow is still mapped; they are listed with the reason (`calls-workflow` or `no-operation`)
+and are never reported missing.
+
+## What mapping gives you
+
+```json
+{
+  "workflow": "checkout-flow",
+  "complete": false,
+  "steps": [
+    {
+      "exchange": 0,
+      "stepId": "createCart",
+      "attempt": 1,
+      "explicit": false,
+      "operationMatch": true,
+      "operation": { "operationId": "createCart", "method": "POST", "path": "/carts", "pointer": "/paths/~1carts/post" }
+    }
+  ],
+  "unmapped": [
+    { "exchange": 2, "reason": "no-step", "message": "No step of the workflow calls GET /carts/{id}" }
+  ],
+  "missing": [{ "stepId": "checkout", "index": 2, "reason": "not-called" }],
+  "unsupported": []
+}
+```
+
+`complete` is true when every call was mapped and no step is missing. `explicit` is true when the call
+named its step; `operationMatch` is whether its operation is the step's, and is `null` when either
+cannot be told.
