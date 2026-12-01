@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.727.0",
+    "version": "1.728.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -31102,6 +31102,308 @@
               }
             }
           }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/contracts/check": {
+      "post": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Check exchanges against a version",
+        "description": "Check recorded HTTP exchanges \u2014 requests, responses or both \u2014 against one version of a spec, and store nothing.\n\n- **`spec`** \u2014 `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).\n- **Exchanges** \u2014 exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n- **Options** \u2014 `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).\n\nThe report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.\n\nA batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) \u2014 never answered in part. Requires `versions:view`; API keys need `contracts:check`.",
+        "operationId": "check_contract_exchanges_v1_tenants__tenant_slug__contracts_check_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "accept",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Checkexchangesagainstaversionaccept schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Checkexchangesagainstaversionaccept schema."
+                }
+              ],
+              "title": "Accept",
+              "description": "Accept schema."
+            },
+            "description": "Requested response content type (``Accept`` header)."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Checkexchangesagainstaversionauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Checkexchangesagainstaversionauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Checkexchangesagainstaversion Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Checkexchangesagainstaversion Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The check report, in the format `Accept` asks for.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "description": "Response payload for checkexchangesagainstaversionresponse200."
+                }
+              },
+              "application/junit+xml": {
+                "schema": {
+                  "type": "string",
+                  "description": "Response payload for checkexchangesagainstaversionresponse200."
+                }
+              },
+              "text/markdown": {
+                "schema": {
+                  "type": "string",
+                  "description": "Response payload for checkexchangesagainstaversionresponse200."
+                }
+              },
+              "application/sarif+json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Response payload for checkexchangesagainstaversionresponse200."
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "`contracts-check-reference-invalid`: a malformed, registry or type-qualified reference."
+          },
+          "404": {
+            "description": "`contracts-check-reference-not-found`: the project, item or version is not visible."
+          },
+          "413": {
+            "description": "`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB) or `contracts-check-over-time-budget` (split the batch)."
+          },
+          "422": {
+            "description": "`contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations)."
+          },
+          "429": {
+            "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": false,
+                "description": "The body of ``POST \u2026/contracts/check``.",
+                "properties": {
+                  "spec": {
+                    "description": "The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only).",
+                    "examples": [
+                      "project/petstore/1.0.0"
+                    ],
+                    "maxLength": 500,
+                    "minLength": 3,
+                    "title": "Spec",
+                    "type": "string"
+                  },
+                  "exchanges": {
+                    "anyOf": [
+                      {
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges (at most 5,000). Exactly one of `exchanges` and `input`.",
+                    "title": "Exchanges"
+                  },
+                  "input": {
+                    "anyOf": [
+                      {
+                        "type": "string",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages or a curl command.",
+                    "title": "Input"
+                  },
+                  "source": {
+                    "anyOf": [
+                      {
+                        "enum": [
+                          "json",
+                          "har",
+                          "http",
+                          "curl"
+                        ],
+                        "type": "string",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "How to read `input`; detected when left out. Only with `input`.",
+                    "title": "Source"
+                  },
+                  "profile": {
+                    "default": "balanced",
+                    "description": "The strictness profile: what severity each rule code has.",
+                    "enum": [
+                      "strict",
+                      "balanced",
+                      "lenient"
+                    ],
+                    "title": "Profile",
+                    "type": "string",
+                    "example": "balanced"
+                  },
+                  "mode": {
+                    "default": "provider",
+                    "description": "How responses are read: `provider` (must satisfy the schema) or `consumer` (fields relied on).",
+                    "enum": [
+                      "provider",
+                      "consumer"
+                    ],
+                    "title": "Mode",
+                    "type": "string",
+                    "example": "provider"
+                  },
+                  "ignore": {
+                    "anyOf": [
+                      {
+                        "items": {
+                          "additionalProperties": true,
+                          "type": "object"
+                        },
+                        "maxItems": 500,
+                        "type": "array",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "Ignore rules: `code`, `pointer`, `operation`, a required `reason` and an optional `expires`.",
+                    "title": "Ignore"
+                  },
+                  "base_path": {
+                    "anyOf": [
+                      {
+                        "maxLength": 500,
+                        "type": "string",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "A base path to remove from every request path instead of the spec's servers (`/v2`).",
+                    "title": "Base Path"
+                  }
+                },
+                "required": [
+                  "spec"
+                ],
+                "title": "CheckRequestBody",
+                "type": "object"
+              },
+              "example": {
+                "spec": "project/petstore/1.0.0",
+                "exchanges": {
+                  "format": "apiome.contract.exchange/v1",
+                  "exchanges": [
+                    {
+                      "name": "Get one pet",
+                      "request": {
+                        "method": "GET",
+                        "url": "https://api.example.com/pets/1"
+                      },
+                      "response": {
+                        "status": 200,
+                        "headers": [
+                          {
+                            "name": "Content-Type",
+                            "value": "application/json"
+                          }
+                        ],
+                        "body": {
+                          "contentType": "application/json",
+                          "json": {
+                            "id": 1,
+                            "name": "Rex"
+                          }
+                        }
+                      }
+                    }
+                  ]
+                },
+                "profile": "balanced",
+                "mode": "provider",
+                "ignore": [
+                  {
+                    "code": "request.header.undeclared",
+                    "reason": "The gateway adds X-Trace-Id."
+                  }
+                ]
+              }
+            }
+          },
+          "description": "Request body for check exchanges against a version."
         }
       }
     },

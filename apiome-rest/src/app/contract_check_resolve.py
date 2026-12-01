@@ -704,6 +704,15 @@ class OperationIndex:
         """
         return sum(len(template.operations) for template in self._templates.values())
 
+    def operations(self) -> List[OperationRef]:
+        """Every operation the index holds, for coverage reports.
+
+        Returns:
+            The operations, sorted by path template then method.
+        """
+        refs = [ref for template in self._templates.values() for ref in template.operations.values()]
+        return sorted(refs, key=lambda ref: (ref.path, ref.method))
+
     def _walk(
         self, node: _Node, segments: Sequence[str], decoded: Sequence[str], at: int, out: List[_Template]
     ) -> None:
