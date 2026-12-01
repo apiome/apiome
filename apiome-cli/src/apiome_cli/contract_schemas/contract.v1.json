@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.apiome.dev/v1/contracts/file-schema",
+  "title": "apiome.contract/v1",
+  "description": "A saved contract as a file: the project and versions it must hold against, how it is checked, and its cases (inline exchanges or `$file` references to .json, .har or .http files beside it).",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "format",
+    "name",
+    "project"
+  ],
+  "properties": {
+    "format": {
+      "const": "apiome.contract/v1",
+      "description": "The file format and its version."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 255,
+      "description": "Display name."
+    },
+    "description": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 5000,
+      "description": "Free text."
+    },
+    "project": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The bound project: its slug or id."
+    },
+    "versionPolicy": {
+      "type": "string",
+      "pattern": "^(latest-published|every-version|pinned:\\S(.*\\S)?)$",
+      "default": "latest-published",
+      "description": "Which versions the cases must hold against: `latest-published`, `every-version` (drafts included) or `pinned:<version label or revision id>`."
+    },
+    "profile": {
+      "enum": [
+        "strict",
+        "balanced",
+        "lenient"
+      ],
+      "default": "balanced",
+      "description": "Check strictness profile."
+    },
+    "mode": {
+      "enum": [
+        "provider",
+        "consumer"
+      ],
+      "default": "provider",
+      "description": "How responses are read: `consumer` checks only the fields the consumer reads."
+    },
+    "owner": {
+      "type": "string",
+      "minLength": 1,
+      "description": "The owner team: its slug or id."
+    },
+    "consumer": {
+      "type": "string",
+      "minLength": 1,
+      "description": "A consumer of the registry: its id."
+    },
+    "labels": {
+      "type": "array",
+      "maxItems": 50,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 100
+      },
+      "description": "Free-form labels (at most 50)."
+    },
+    "ignore": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/ignoreRule"
+      },
+      "description": "Ignore rules, as a check takes them."
+    },
+    "cases": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "$ref": "#/$defs/case"
+      },
+      "description": "The cases, in order (at most 500 once `$file` references are read)."
+    }
+  },
+  "$defs": {
+    "case": {
+      "description": "An inline exchange, or a `$file` reference to the exchanges in a file beside the contract file.",
+      "oneOf": [
+        {
+          "$ref": "#/$defs/inlineCase"
+        },
+        {
+          "$ref": "#/$defs/fileCase"
+        }
+      ]
+    },
+    "inlineCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "An `apiome.contract.exchange/v1` exchange with the case keys `tags` and `enabled`.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The case's name."
+        },
+        "expect": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "default": "valid",
+          "description": "`invalid` asserts that the spec rejects this payload (a negative case)."
+        },
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Free-form tags (at most 50)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "`false` keeps the case but a run skips it."
+        },
+        "protocol": {
+          "enum": [
+            "http"
+          ],
+          "default": "http",
+          "description": "The protocol (HTTP only in this version)."
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "response": {
+          "$ref": "#/$defs/response"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "required": [
+            "response"
+          ]
+        }
+      ],
+      "if": {
+        "required": [
+          "request"
+        ],
+        "properties": {
+          "request": {
+            "not": {
+              "required": [
+                "method"
+              ]
+            }
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "operation"
+        ]
+      }
+    },
+    "fileCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "$file"
+      ],
+      "description": "Every exchange in a file beside the contract file. `expect`, `operation`, `tags` and `enabled` apply to each; `name` only when the file holds one exchange.",
+      "properties": {
+        "$file": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!.*\\\\)(?!.*://).*\\.([jJ][sS][oO][nN]|[hH][aA][rR]|[hH][tT][tT][pP])$",
+          "description": "A path relative to the contract file (exchange JSON, a HAR capture or HTTP messages). It cannot leave the suite directory."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The case's name."
+        },
+        "expect": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "default": "valid",
+          "description": "`invalid` asserts that the spec rejects this payload (a negative case)."
+        },
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Free-form tags (at most 50)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "`false` keeps the case but a run skips it."
+        }
+      }
+    },
+    "ignoreRule": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "reason"
+      ],
+      "properties": {
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "description": "A finding code, or a glob of codes."
+        },
+        "pointer": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "A JSON Pointer glob into the exchange."
+        },
+        "operation": {
+          "type": "string",
+          "minLength": 1,
+          "description": "An operationId, or `METHOD /path`."
+        },
+        "reason": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Why these findings are accepted."
+        },
+        "expires": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$",
+          "description": "The last day the rule applies (YYYY-MM-DD)."
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "code"
+          ]
+        },
+        {
+          "required": [
+            "pointer"
+          ]
+        },
+        {
+          "required": [
+            "operation"
+          ]
+        }
+      ]
+    },
+    "operation": {
+      "description": "Which operation the exchange belongs to: an operationId, or a method and a path template.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "operationId"
+          ],
+          "properties": {
+            "operationId": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "method",
+            "path"
+          ],
+          "properties": {
+            "method": {
+              "$ref": "#/$defs/method"
+            },
+            "path": {
+              "type": "string",
+              "pattern": "^/",
+              "description": "A path template such as /pets/{petId}."
+            }
+          }
+        }
+      ]
+    },
+    "method": {
+      "type": "string",
+      "pattern": "^[!#$%&'*+.^_`|~0-9A-Z-]+$",
+      "description": "An HTTP method, upper-case."
+    },
+    "pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "name",
+          "value"
+        ],
+        "properties": {
+          "name": {
+            "type": "string",
+            "minLength": 1
+          },
+          "value": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "headers": {
+      "description": "Headers in the order they were sent, with their original case; a repeated header appears once per value.",
+      "allOf": [
+        {
+          "$ref": "#/$defs/pairs"
+        }
+      ],
+      "items": {
+        "properties": {
+          "name": {
+            "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$"
+          }
+        }
+      }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A decoded body: `json` when its media type is JSON and it parses, `text` for UTF-8 text, `base64` otherwise. At most 2 MiB decoded.",
+      "properties": {
+        "contentType": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The message's Content-Type, as sent. Absent when the source did not say."
+        },
+        "json": {
+          "description": "A JSON value."
+        },
+        "text": {
+          "type": "string"
+        },
+        "base64": {
+          "type": "string",
+          "contentEncoding": "base64",
+          "pattern": "^[A-Za-z0-9+/]*={0,2}$"
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "json"
+          ]
+        },
+        {
+          "required": [
+            "text"
+          ]
+        },
+        {
+          "required": [
+            "base64"
+          ]
+        }
+      ]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": {
+          "$ref": "#/$defs/method"
+        },
+        "url": {
+          "type": "string",
+          "pattern": "^https?://",
+          "description": "The absolute URL, query included."
+        },
+        "path": {
+          "type": "string",
+          "pattern": "^/",
+          "description": "The path, without its query."
+        },
+        "query": {
+          "$ref": "#/$defs/pairs",
+          "description": "Query parameters in order (with `path` only)."
+        },
+        "headers": {
+          "$ref": "#/$defs/headers"
+        },
+        "body": {
+          "$ref": "#/$defs/body"
+        }
+      },
+      "not": {
+        "anyOf": [
+          {
+            "required": [
+              "url",
+              "path"
+            ]
+          },
+          {
+            "required": [
+              "url",
+              "query"
+            ]
+          }
+        ]
+      },
+      "dependentRequired": {
+        "query": [
+          "path"
+        ],
+        "url": [
+          "method"
+        ],
+        "path": [
+          "method"
+        ]
+      }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "status"
+      ],
+      "properties": {
+        "status": {
+          "type": "integer",
+          "minimum": 100,
+          "maximum": 599
+        },
+        "headers": {
+          "$ref": "#/$defs/headers"
+        },
+        "body": {
+          "$ref": "#/$defs/body"
+        }
+      }
+    }
+  }
+}

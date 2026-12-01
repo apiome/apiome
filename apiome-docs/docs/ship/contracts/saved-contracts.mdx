@@ -9,8 +9,8 @@ A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contrac
 exchanges you rely on, gives them a name, and says which project — and which versions of it — they
 must keep holding against, so the same check can run again whenever the spec changes.
 
-You save and edit contracts [from the API](#from-the-api), and run them as
-[Contract runs](contract-runs.mdx) describes. Saving one from the **Contracts** screen is not yet
+You save and edit contracts [from the API](#from-the-api), keep them in a repository as
+[contract files](contract-files.mdx), and run them as [Contract runs](contract-runs.mdx) describes. Saving one from the **Contracts** screen is not yet
 available.
 
 ## What a contract holds
@@ -201,6 +201,8 @@ Every route is under `/v1/tenants/{tenant}/contracts`, where `{contract}` is the
 | `GET /contracts/{contract}/schedule` | Read its run schedule | Contracts: view | `contracts:read` |
 | `PUT /contracts/{contract}/schedule` | Set its run schedule | Contracts: edit | `contracts:write` |
 | `DELETE /contracts/{contract}/schedule` | Remove its run schedule | Contracts: edit | `contracts:write` |
+| `GET /contracts/{contract}/file` | Export it as a [contract file](contract-files.mdx) | Contracts: view | `contracts:read` |
+| `PUT /contracts/{contract}/file` | Import a [contract file](contract-files.mdx) into it | Contracts: edit | `contracts:write` |
 
 Every change is written to the workspace's audit trail, without the cases' content.
 

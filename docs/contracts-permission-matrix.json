@@ -362,6 +362,12 @@
       "why": "The public JSON Schema of the exchange document: no credential, no tenant data."
     },
     {
+      "method": "GET",
+      "path": "/v1/contracts/file-schema",
+      "owner": "SCT-3.5 (#7389)",
+      "why": "The public JSON Schema of the contract file (apiome.contract/v1): no credential, no tenant data."
+    },
+    {
       "method": "POST",
       "path": "/v1/tenants/{tenant}/contracts/{version_ref}/suite",
       "owner": "ECA-1.1",

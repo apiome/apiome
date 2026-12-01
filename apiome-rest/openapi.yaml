@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.732.0
+  version: 1.733.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -1852,6 +1852,22 @@ paths:
         a decoded `json`, `text` or `base64` body — that a contract check reads. No
         credential is needed. The CLI embeds the same schema.'
       operationId: get_exchange_schema_v1_contracts_exchange_schema_get
+      responses:
+        '200':
+          description: The schema document.
+          content:
+            application/schema+json: {}
+  /v1/contracts/file-schema:
+    get:
+      tags:
+      - contracts
+      summary: Get the contract file JSON Schema
+      description: 'The JSON Schema (2020-12) of `apiome.contract/v1`, the contract
+        file: name, project, version policy, profile, mode, owner, labels, ignore rules
+        and cases (inline exchanges or `$file` references). Point an editor at it —
+        in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential
+        is needed. The CLI embeds the same schema.'
+      operationId: get_contract_file_schema_v1_contracts_file_schema_get
       responses:
         '200':
           description: The schema document.
@@ -23374,6 +23390,233 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for delete contract scheduleresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/file:
+    get:
+      tags:
+      - contracts
+      summary: Export a contract file
+      description: 'The contract as an `apiome.contract/v1` file, ready to commit next
+        to the consumer''s code: `format=yaml` (default) or `json` with every case inline,
+        or `zip` — the contract file plus one exchange file per case, named by `$file`.
+        The output is canonical (keys in a fixed order, defaults left out), so the same
+        contract always exports the same bytes and a diff shows only what changed. Stored
+        bodies are the redacted ones. `ETag` is the latest revision''s content hash.
+
+
+        Requires `contracts:view`; API keys need `contracts:read`.'
+      operationId: export_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: format
+        in: query
+        required: false
+        schema:
+          enum:
+          - yaml
+          - json
+          - zip
+          type: string
+          description: '`yaml` (default), `json`, or `zip` (one file per case).'
+          default: yaml
+          title: Format
+        description: '`yaml` (default), `json`, or `zip` (one file per case).'
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Exportacontractfileauthorization schema.
+          - type: 'null'
+            description: Exportacontractfileauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Exportacontractfile Xapikey schema.
+          - type: 'null'
+            description: Exportacontractfile Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: The contract file (or zip).
+          content:
+            application/yaml: {}
+            application/json: {}
+            application/zip: {}
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for exportacontractfileresponse422.
+    put:
+      tags:
+      - contracts
+      summary: Import a contract file
+      description: 'Make the contract what an `apiome.contract/v1` file says. Send the
+        file as YAML or JSON, or a zip of the contract file and the `.json`, `.har`
+        and `.http` files its `$file` cases name (paths relative to the contract file,
+        never outside the zip). The file states the whole contract: its settings replace
+        the stored ones (a key it leaves out is cleared or set to its default) and its
+        cases become a new revision — none when they equal the latest revision''s, so
+        importing an export changes nothing. A case keeps its id when its name matches
+        a stored case. Every exchange is redacted before it is stored and resolved against
+        the bound version (`advice`).
+
+
+        `commit` names the commit the file comes from in the revision''s message. Send
+        the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed
+        since. A file that cannot be read (an unknown key, a `$file` that leaves the
+        suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases
+        is `413`.
+
+
+        Requires `contracts:edit`; API keys need `contracts:write`.'
+      operationId: import_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: commit
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Importacontractfilecommit schema.
+          - type: 'null'
+            description: Importacontractfilecommit schema.
+          description: The commit the file comes from (its SHA); named in the message.
+          title: Commit
+        description: The commit the file comes from (its SHA); named in the message.
+      - name: message
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 900
+            description: Importacontractfilemessage schema.
+          - type: 'null'
+            description: Importacontractfilemessage schema.
+          description: The revision's message.
+          title: Message
+        description: The revision's message.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Importacontractfile If Match schema.
+          - type: 'null'
+            description: Importacontractfile If Match schema.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
+          title: If-Match
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Importacontractfileauthorization schema.
+          - type: 'null'
+            description: Importacontractfileauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Importacontractfile Xapikey schema.
+          - type: 'null'
+            description: Importacontractfile Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for import a contract file.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for importacontractfileresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for importacontractfileresponse422.
+      requestBody:
+        required: true
+        description: A contract file (YAML or JSON), or a zip of one and the files it
+          names.
+        content:
+          application/yaml:
+            schema:
+              type: string
+              description: Request body for importacontractfilerequest.
+          application/json:
+            schema:
+              type: object
+              description: 'An `apiome.contract/v1` document (schema: `GET /v1/contracts/file-schema`).'
+          application/zip:
+            schema:
+              type: string
+              format: binary
+              description: Request body for importacontractfilerequest.
   /v1/tenants/{tenant_slug}/contracts/{version_ref}/suite:
     post:
       tags:

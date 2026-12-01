@@ -6,6 +6,34 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.912.0] - 2026-12-01
+
+### Added
+- **Contracts: contract files — keep a contract in a repository (SCT-3.5, #7389).** OpenAPI 1.733.0.
+  - `apiome.contract/v1`: a saved contract as a YAML or JSON file — `name`, `description`, `project`, `versionPolicy`,
+    `profile`, `mode`, `owner`, `consumer`, `labels`, `ignore` and `cases`. A case is an inline SCT-1.3 exchange with
+    `tags` / `enabled`, or a `$file` reference to a `.json`, `.har` or `.http` file beside the contract file whose
+    exchanges all become cases (`expect`, `operation`, `tags`, `enabled` apply to each, `name` when it holds one). A
+    `$file` path cannot leave the suite directory. An unknown key anywhere is refused with its JSON pointer.
+  - `GET /v1/tenants/{t}/contracts/{slug}/file` exports a contract: `format=yaml` (default) or `json` with every case
+    inline, or `zip` with one exchange file per case under `cases/`. Canonical form (fixed key order, defaults left out,
+    block-style YAML behind a `yaml-language-server` schema comment, fixed zip timestamps): the same contract always
+    exports the same bytes.
+  - `PUT /v1/tenants/{t}/contracts/{slug}/file` imports a file (YAML, JSON or a zip of a contract file and its `$file`
+    files) into a live contract: settings replaced (a key left out is cleared or defaulted) and the cases saved as one
+    revision, in one transaction; no revision when the cases are unchanged, so import → export → import is
+    byte-stable. Cases keep their ids by name; every exchange is redacted and advised. `commit` names the commit in
+    the revision's message; `If-Match` → `412`. `422 contracts-file-invalid` with `pointer` (and `file`);
+    `413 contracts-file-too-large` over 32 MiB (zips: 1,000 files, 64 MiB unpacked). Reads need `contracts:view`
+    (`contracts:read`), imports `contracts:edit` (`contracts:write`), audited as `contracts.contract.update` with
+    `change: file-import` when something changed.
+  - `GET /v1/contracts/file-schema`: the format's JSON Schema (2020-12), public and cacheable; apiome-cli embeds the
+    same file (`apiome_cli/contract_schemas/contract.v1.json`) and the same reader (`apiome_cli/contract_file.py`, kept
+    identical to `app/contract_file.py` by the parity test), plus `apiome_cli/contract_file_local.py` to find a suite's
+    files and read them from disk (symbolic links out of the suite refused).
+  - YAML is read with YAML 1.2 core scalars (`2026-12-31`, `on`, `yes` stay strings); duplicate keys and aliases
+    (`*name`, so an upload cannot expand into far more than it sent) are refused.
+
 ## [1.911.0] - 2026-12-01
 
 ### Added

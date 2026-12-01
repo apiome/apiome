@@ -48,6 +48,7 @@ __all__ = [
     "create_contract",
     "delete_contract",
     "find_deleted_contract",
+    "import_contract",
     "list_cases",
     "list_contracts",
     "list_revisions",
@@ -675,6 +676,93 @@ def _lock_live(cursor: Any, tenant_id: str, slug: str) -> Dict[str, Any]:
     return dict(row)
 
 
+def _row_fields(row: Mapping[str, Any]) -> ContractFields:
+    """A locked ``apiome.contract`` row's settings."""
+    return ContractFields(
+        name=row["name"],
+        project_id=str(row["project_id"]),
+        version_policy=row["version_policy"],
+        profile=row["profile"],
+        mode=row["mode"],
+        ignore=tuple(_json(row["ignore_rules"]) or ()),
+        description=row["description"],
+        owner_team_id=str(row["owner_team_id"]) if row["owner_team_id"] else None,
+        consumer_id=str(row["consumer_id"]) if row["consumer_id"] else None,
+        labels=tuple(row["labels"] or ()),
+    )
+
+
+def _apply_settings(
+    cursor: Any,
+    tenant_id: str,
+    row: Mapping[str, Any],
+    changes: Mapping[str, Any],
+    actor: ConsumerActor,
+    *,
+    only_if_changed: bool = False,
+) -> bool:
+    """Write a locked contract's changed settings (inside the caller's transaction).
+
+    Args:
+        cursor: The transaction's cursor.
+        tenant_id: The caller's tenant.
+        row: The contract row, locked by :func:`_lock_live`.
+        changes: Store fields to change (see :func:`update_contract`).
+        actor: Who changes them.
+        only_if_changed: Write nothing when the settings equal the stored ones (a file import);
+            otherwise the row is always written (``PATCH`` keeps bumping ``updated_at``).
+
+    Returns:
+        Whether anything was written.
+
+    Raises:
+        ContractInvalidError: A value or a new binding that cannot be stored.
+    """
+    current = _row_fields(row)
+    clean = validate_fields(replace(current, **dict(changes)))
+    if only_if_changed:
+        try:
+            same = clean == validate_fields(current)
+        except ContractInvalidError:
+            same = False
+        if same:
+            return False
+    # Only a binding that changes must be live: one kept from before may point at a deleted row.
+    _check_bindings(
+        cursor,
+        tenant_id,
+        project_id=clean.project_id if clean.project_id != current.project_id else None,
+        owner_team_id=clean.owner_team_id if clean.owner_team_id != current.owner_team_id else None,
+        consumer_id=clean.consumer_id if clean.consumer_id != current.consumer_id else None,
+    )
+    cursor.execute(
+        """
+        UPDATE apiome.contract SET
+          name = %s, description = %s, project_id = %s::uuid, version_policy = %s, profile = %s, mode = %s,
+          ignore_rules = %s::jsonb, owner_team_id = %s::uuid, consumer_id = %s::uuid, labels = %s::text[],
+          updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
+        WHERE id = %s::uuid AND tenant_id = %s::uuid
+        """,
+        (
+            clean.name,
+            clean.description,
+            clean.project_id,
+            clean.version_policy,
+            clean.profile,
+            clean.mode,
+            json.dumps(list(clean.ignore)),
+            clean.owner_team_id,
+            clean.consumer_id,
+            list(clean.labels),
+            _user_id(actor),
+            actor.label or "unknown",
+            str(row["id"]),
+            tenant_id,
+        ),
+    )
+    return True
+
+
 def update_contract(
     db: Any,
     tenant_id: str,
@@ -701,61 +789,83 @@ def update_contract(
         ContractNotFoundError: No such live contract.
         ContractInvalidError: An unknown field, a value or a new binding that cannot be stored.
     """
+    _check_updatable(changes)
+
+    def work(cursor: Any) -> Dict[str, Any]:
+        row = _lock_live(cursor, tenant_id, slug)
+        _apply_settings(cursor, tenant_id, row, changes, actor)
+        return read_contract(_cursor_query(cursor), tenant_id, contract_id=str(row["id"]))
+
+    return db._guarded_tx(work)
+
+
+def _check_updatable(changes: Mapping[str, Any]) -> None:
+    """Refuse a settings change naming a field that cannot be changed."""
     unknown = sorted(set(changes) - _UPDATABLE)
     if unknown:
         raise ContractInvalidError(f"`{unknown[0]}` cannot be changed", location=unknown[0])
 
-    def work(cursor: Any) -> Dict[str, Any]:
-        row = _lock_live(cursor, tenant_id, slug)
-        current = ContractFields(
-            name=row["name"],
-            project_id=str(row["project_id"]),
-            version_policy=row["version_policy"],
-            profile=row["profile"],
-            mode=row["mode"],
-            ignore=tuple(_json(row["ignore_rules"]) or ()),
-            description=row["description"],
-            owner_team_id=str(row["owner_team_id"]) if row["owner_team_id"] else None,
-            consumer_id=str(row["consumer_id"]) if row["consumer_id"] else None,
-            labels=tuple(row["labels"] or ()),
-        )
-        clean = validate_fields(replace(current, **dict(changes)))
-        # Only a binding that changes must be live: one kept from before may point at a deleted row.
-        _check_bindings(
-            cursor,
-            tenant_id,
-            project_id=clean.project_id if clean.project_id != current.project_id else None,
-            owner_team_id=clean.owner_team_id if clean.owner_team_id != current.owner_team_id else None,
-            consumer_id=clean.consumer_id if clean.consumer_id != current.consumer_id else None,
-        )
-        cursor.execute(
-            """
-            UPDATE apiome.contract SET
-              name = %s, description = %s, project_id = %s::uuid, version_policy = %s, profile = %s, mode = %s,
-              ignore_rules = %s::jsonb, owner_team_id = %s::uuid, consumer_id = %s::uuid, labels = %s::text[],
-              updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
-            WHERE id = %s::uuid AND tenant_id = %s::uuid
-            """,
-            (
-                clean.name,
-                clean.description,
-                clean.project_id,
-                clean.version_policy,
-                clean.profile,
-                clean.mode,
-                json.dumps(list(clean.ignore)),
-                clean.owner_team_id,
-                clean.consumer_id,
-                list(clean.labels),
-                _user_id(actor),
-                actor.label or "unknown",
-                str(row["id"]),
-                tenant_id,
-            ),
-        )
-        return read_contract(_cursor_query(cursor), tenant_id, contract_id=str(row["id"]))
 
-    return db._guarded_tx(work)
+def _replace_cases(
+    cursor: Any,
+    tenant_id: str,
+    contract_id: str,
+    stored: Sequence[StoredCase],
+    *,
+    actor: ConsumerActor,
+    note: Optional[str],
+    expected_hash: Optional[str],
+) -> bool:
+    """Replace a locked contract's cases and append a revision (inside the caller's transaction).
+
+    Args:
+        cursor: The transaction's cursor.
+        tenant_id: The caller's tenant.
+        contract_id: The contract, locked by :func:`_lock_live`.
+        stored: The prepared (validated, redacted) cases, in order.
+        actor: Who saves them.
+        note: The revision's message (already checked by :func:`_message`).
+        expected_hash: The content hash the caller edited, or ``None``.
+
+    Returns:
+        Whether a revision was added (``False`` when the cases equal the latest revision's).
+
+    Raises:
+        ContractConflictError: ``expected_hash`` is not the latest revision's.
+        ContractInvalidError: An id that is not one of the contract's cases.
+    """
+    content_hash = cases_hash(stored)
+    cursor.execute(
+        "SELECT number, content_hash FROM apiome.contract_revision "
+        "WHERE tenant_id = %s::uuid AND contract_id = %s::uuid ORDER BY number DESC LIMIT 1",
+        (tenant_id, contract_id),
+    )
+    head = dict(cursor.fetchone() or {"number": 0, "content_hash": None})
+    head_hash = (head["content_hash"] or "").strip() or None
+    if expected_hash is not None and expected_hash != head_hash:
+        raise ContractConflictError("The contract's cases changed since they were read.", current_hash=head_hash)
+    if content_hash == head_hash:
+        return False
+    cursor.execute(
+        "SELECT id::text AS id FROM apiome.contract_case WHERE tenant_id = %s::uuid AND contract_id = %s::uuid",
+        (tenant_id, contract_id),
+    )
+    known = {dict(row)["id"] for row in cursor.fetchall()}
+    for index, case in enumerate(stored):
+        if case.id and case.id not in known:
+            raise ContractInvalidError("not a case of this contract", location=f"cases[{index}].id")
+    cursor.execute(
+        "DELETE FROM apiome.contract_case WHERE tenant_id = %s::uuid AND contract_id = %s::uuid",
+        (tenant_id, contract_id),
+    )
+    _insert_cases(cursor, tenant_id, contract_id, stored)
+    _insert_revision(cursor, tenant_id, contract_id, int(head["number"]) + 1, stored, content_hash, actor, note)
+    cursor.execute(
+        "UPDATE apiome.contract SET updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP "
+        "WHERE id = %s::uuid AND tenant_id = %s::uuid",
+        (_user_id(actor), actor.label or "unknown", contract_id, tenant_id),
+    )
+    return True
 
 
 def save_cases(
@@ -798,42 +908,67 @@ def save_cases(
         ContractConflictError: ``expected_hash`` is not the latest revision's.
     """
     stored = prepare_cases(list(cases), redact=redact)
-    content_hash = cases_hash(stored)
     note = _message(message)
 
     def work(cursor: Any) -> Tuple[Dict[str, Any], bool]:
         contract_id = str(_lock_live(cursor, tenant_id, slug)["id"])
-        cursor.execute(
-            "SELECT number, content_hash FROM apiome.contract_revision "
-            "WHERE tenant_id = %s::uuid AND contract_id = %s::uuid ORDER BY number DESC LIMIT 1",
-            (tenant_id, contract_id),
+        created = _replace_cases(
+            cursor, tenant_id, contract_id, stored, actor=actor, note=note, expected_hash=expected_hash
         )
-        head = dict(cursor.fetchone() or {"number": 0, "content_hash": None})
-        head_hash = (head["content_hash"] or "").strip() or None
-        if expected_hash is not None and expected_hash != head_hash:
-            raise ContractConflictError("The contract's cases changed since they were read.", current_hash=head_hash)
-        if content_hash == head_hash:
-            return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id), False
-        cursor.execute(
-            "SELECT id::text AS id FROM apiome.contract_case WHERE tenant_id = %s::uuid AND contract_id = %s::uuid",
-            (tenant_id, contract_id),
+        return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id), created
+
+    return db._guarded_tx(work)
+
+
+def import_contract(
+    db: Any,
+    tenant_id: str,
+    slug: str,
+    changes: Mapping[str, Any],
+    cases: Sequence[Any],
+    *,
+    actor: ConsumerActor,
+    redact: Redactor,
+    message: Optional[str] = None,
+    expected_hash: Optional[str] = None,
+) -> Tuple[Dict[str, Any], bool, bool]:
+    """Make a contract what a contract file says: its settings and its cases, in one transaction.
+
+    SCT-3.5 (#7389). Settings equal to the stored ones write nothing; cases equal to the latest
+    revision's add no revision. Either both parts are saved or neither is.
+
+    Args:
+        db: The database.
+        tenant_id: The caller's tenant.
+        slug: The live contract's handle.
+        changes: Every setting the file states (see :func:`update_contract`).
+        cases: The whole case list, in order (see :func:`save_cases`).
+        actor: Who imports it.
+        redact: The SCT-3.7 redactor.
+        message: The revision's message.
+        expected_hash: When given, the content hash of the revision the caller edited.
+
+    Returns:
+        ``(contract, settings_changed, revision_created)``.
+
+    Raises:
+        ContractNotFoundError: No such live contract.
+        ContractInvalidError: A setting or a case that cannot be stored.
+        ContractTooLargeError: Over 500 cases or a body over 2 MiB.
+        ContractConflictError: ``expected_hash`` is not the latest revision's.
+    """
+    _check_updatable(changes)
+    stored = prepare_cases(list(cases), redact=redact)
+    note = _message(message)
+
+    def work(cursor: Any) -> Tuple[Dict[str, Any], bool, bool]:
+        row = _lock_live(cursor, tenant_id, slug)
+        contract_id = str(row["id"])
+        created = _replace_cases(
+            cursor, tenant_id, contract_id, stored, actor=actor, note=note, expected_hash=expected_hash
         )
-        known = {dict(row)["id"] for row in cursor.fetchall()}
-        for index, case in enumerate(stored):
-            if case.id and case.id not in known:
-                raise ContractInvalidError("not a case of this contract", location=f"cases[{index}].id")
-        cursor.execute(
-            "DELETE FROM apiome.contract_case WHERE tenant_id = %s::uuid AND contract_id = %s::uuid",
-            (tenant_id, contract_id),
-        )
-        _insert_cases(cursor, tenant_id, contract_id, stored)
-        _insert_revision(cursor, tenant_id, contract_id, int(head["number"]) + 1, stored, content_hash, actor, note)
-        cursor.execute(
-            "UPDATE apiome.contract SET updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP "
-            "WHERE id = %s::uuid AND tenant_id = %s::uuid",
-            (_user_id(actor), actor.label or "unknown", contract_id, tenant_id),
-        )
-        return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id), True
+        changed = _apply_settings(cursor, tenant_id, row, changes, actor, only_if_changed=True)
+        return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id), changed, created
 
     return db._guarded_tx(work)
 

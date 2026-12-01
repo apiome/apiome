@@ -1,0 +1,236 @@
+---
+title: "Contract files"
+description: Keep a saved contract in a repository as a YAML or JSON file.
+sidebar_position: 7
+tags: [contracts, testing, yaml, json, schema, git, ci, import, export, reference]
+---
+
+A [saved contract](saved-contracts.mdx) can live in your repository, next to the code that relies on
+it. A **contract file** (`apiome.contract/v1`) holds everything a saved contract does — its project,
+version policy, profile, reading mode, ignore rules, owner and cases — as YAML or JSON, so it is
+reviewed in a pull request like any other change and checked in CI without anyone clicking.
+
+You export a contract to a file, and import a file into a contract, [from the API](#from-the-api).
+The `apiome contract test` and `apiome contract push` / `pull` commands that read and write these
+files from a terminal are not yet available.
+
+## A contract file
+
+```yaml
+# yaml-language-server: $schema=https://api.apiome.dev/v1/contracts/file-schema
+format: apiome.contract/v1
+name: Checkout flow
+description: What the checkout web app relies on.
+project: petstore
+versionPolicy: latest-published
+profile: balanced
+mode: provider
+owner: payments
+labels:
+- web
+ignore:
+- code: response.header.*
+  reason: The gateway adds these headers
+  expires: '2026-12-31'
+cases:
+- name: Get one pet
+  operation:
+    operationId: getPet
+  request:
+    method: GET
+    path: /pets/1
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: 1
+        name: Rex
+- name: Create a pet without a name
+  expect: invalid
+  tags:
+  - negative
+  request:
+    method: POST
+    path: /pets
+    body:
+      contentType: application/json
+      json: {}
+```
+
+| Key | What it is |
+| --- | --- |
+| `format` | Always `apiome.contract/v1`. Required. |
+| `name` | The contract's display name. Required. |
+| `description` | Free text. |
+| `project` | The bound project: its slug or id. Required. |
+| `versionPolicy` | `latest-published` (the default), `every-version` or `pinned:<version>` — see [Version policy](saved-contracts.mdx#version-policy). |
+| `profile` | `strict`, `balanced` (the default) or `lenient`. |
+| `mode` | `provider` (the default) or `consumer`. |
+| `owner` | The owner team: its slug or id. |
+| `consumer` | A consumer of the workspace's consumer registry: its id. |
+| `labels` | Free-form labels. |
+| `ignore` | Ignore rules, each with `reason` and at least one of `code`, `pointer` or `operation`, and an optional `expires` (`YYYY-MM-DD`). |
+| `cases` | The cases, in order — [inline](#inline-cases) or [in files of their own](#cases-in-files-of-their-own). |
+
+The contract's **handle** is not in the file: it is the `{contract}` in the URL you import to, and
+the file's name when you export it (`checkout.contract.yaml`).
+
+A key the format does not have is refused, wherever it is, with its JSON pointer — a typo such as
+`reqest` or `tgas` never slips through as an ignored key.
+
+### Inline cases
+
+An inline case is an exchange of [the exchange format](exchange-format.mdx) — `name`, `protocol`,
+`operation`, `expect`, `request` and `response` — with two more keys:
+
+| Key | What it is |
+| --- | --- |
+| `tags` | Free-form tags. |
+| `enabled` | `false` keeps the case but a run skips it. `true` is the default. |
+
+### Cases in files of their own
+
+A case can instead name a file beside the contract file with `$file`: exchange JSON (`.json`), a HAR
+capture (`.har`) or HTTP messages (`.http`). Every exchange in the file becomes a case.
+
+```yaml
+format: apiome.contract/v1
+name: Checkout flow
+project: petstore
+cases:
+- $file: cases/create-pet.http
+  name: Create a pet
+  expect: valid
+  tags:
+  - create
+- $file: recordings/browse.har
+  operation:
+    operationId: getPet
+```
+
+- `expect`, `operation`, `tags` and `enabled` apply to every exchange the file holds.
+- `name` applies only when the file holds one exchange; otherwise each case keeps the exchange's own
+  name.
+- The path is relative to the contract file, written with `/`, and **cannot leave the suite
+  directory**: an absolute path, a URL, a `..` that climbs above the suite, and (on disk) a symbolic
+  link that points outside it are all refused.
+
+A **suite** is a directory of contract files (`*.contract.yaml`, `*.contract.yml` or
+`*.contract.json`) and the files they name — for example a `contracts/` folder in the consumer's
+repository.
+
+### Canonical form
+
+An export is always written the same way, so a diff shows only what changed:
+
+- keys in the order of the table above, and the exchange keys in their fixed order;
+- defaults left out (`expect: valid`, `enabled: true`, `protocol: http`, empty `headers`, `tags`,
+  `labels` and `ignore`);
+- YAML in block style, never wrapped, multi-line text as a `|` block, values that YAML would read as
+  something else (`'on'`, `'2026-12-31'`, `'10'`) quoted.
+
+You can write the file however you like — flow style, keys in any order, defaults spelled out. The
+first import settles it on the canonical form; from then on **import → export → import** gives the
+same bytes and adds no revision.
+
+YAML is read the way YAML 1.2 reads it: `2026-12-31`, `on` and `yes` stay text, and only `true` and
+`false` are booleans. A key given twice, and an alias (`*name`), are refused with their line.
+
+### Editor support
+
+The format's JSON Schema is published at `GET /v1/contracts/file-schema` (no credential needed). With
+the YAML language server (VS Code's YAML extension, JetBrains, Neovim), the first line of every
+exported file turns on completion and validation:
+
+```yaml
+# yaml-language-server: $schema=https://api.apiome.dev/v1/contracts/file-schema
+```
+
+For a JSON file, add `"$schema"` support in your editor's settings, mapping `*.contract.json` to the
+same URL. The schema is stricter than the importer in one place: it wants methods in upper case,
+where the importer upper-cases them for you.
+
+## From the API
+
+| Route | What it does | Permission | API key scope |
+| --- | --- | --- | --- |
+| `GET /contracts/{contract}/file` | Export the contract as a file | Contracts: view | `contracts:read` |
+| `PUT /contracts/{contract}/file` | Import a file into the contract | Contracts: edit | `contracts:write` |
+| `GET /v1/contracts/file-schema` | The format's JSON Schema | none | none |
+
+The contract routes are under `/v1/tenants/{tenant}`.
+
+### Export
+
+```bash
+curl "$APIOME_URL/v1/tenants/acme/contracts/checkout/file" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -o checkout.contract.yaml
+```
+
+`format` chooses what you get:
+
+| `format` | You get |
+| --- | --- |
+| `yaml` (default) | `checkout.contract.yaml`, every case inline. |
+| `json` | `checkout.contract.json`, every case inline. |
+| `zip` | `checkout.contract.zip`: `checkout.contract.yaml` with `$file` cases, and one exchange file per case under `cases/` (`cases/001-get-one-pet.json`, …). |
+
+Bodies and headers are the stored ones, so credentials are already
+[redacted](saved-contracts.mdx#what-is-stored-and-what-never-is). The answer's `ETag` is the latest
+revision's hash.
+
+### Import
+
+Send the file as the body: YAML, JSON, or a zip of a contract file and the files its `$file` cases
+name (the zip's root is the suite directory). A single YAML or JSON file cannot carry `$file` cases —
+send those as a zip.
+
+```bash
+curl -X PUT "$APIOME_URL/v1/tenants/acme/contracts/checkout/file?commit=$GITHUB_SHA" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/yaml" \
+  --data-binary @contracts/checkout.contract.yaml
+```
+
+The contract must exist — create it first with `POST /contracts`. Then the file states the whole
+contract:
+
+- **Settings** replace the stored ones. A key the file leaves out is cleared (`description`,
+  `owner`, `consumer`, `labels`, `ignore`) or set to its default (`versionPolicy`, `profile`,
+  `mode`).
+- **Cases** become a new revision. A case keeps its id when its name matches a stored case. When the
+  cases equal the latest revision's, no revision is added.
+- Both are saved together, or neither is.
+- `commit` (the commit's SHA) is named in the revision's message — `Imported from a contract file
+  (commit 3f2a9c1)` — and `message` replaces the first part.
+- Send the `ETag` of an export as `If-Match` to be refused with **412** when someone changed the
+  cases since.
+
+Every exchange is redacted before it is stored and resolved against the version the policy names;
+the answer holds the `contract`, its `cases`, the `advice` and `revision_created`, as every case write
+does. An import that changes nothing is not written to the audit trail; one that does is recorded
+as `contracts.contract.update` with `change: file-import`.
+
+### Errors
+
+| Status | Code | When |
+| --- | --- | --- |
+| 404 | `contracts-contract-not-found` | No such contract in this workspace, or it is deleted. |
+| 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
+| 413 | `contracts-file-too-large` | The upload is over 32 MiB. |
+| 413 | `contracts-contract-too-large` | Over 500 cases once `$file` references are read, or a body over 2 MiB. |
+| 422 | `contracts-file-invalid` | The file cannot be read: not YAML or JSON, an unknown key, a wrong value, a `$file` that is missing or leaves the suite, a zip with no contract file or more than one. `pointer` says where, `file` which file. |
+| 422 | `contracts-contract-invalid` | A value the contract refuses (an unknown project or team, an ignore rule whose code matches nothing); `pointer` says where in the file. A `commit` that is not a SHA is refused with `location: commit`. |
+
+```json
+{
+  "detail": {
+    "code": "contracts-file-invalid",
+    "message": "cases[1].request: unknown field `hedaers`",
+    "pointer": "/cases/1/request/hedaers"
+  }
+}
+```
+
+A zip holds at most 1,000 files and unpacks to at most 64 MiB.

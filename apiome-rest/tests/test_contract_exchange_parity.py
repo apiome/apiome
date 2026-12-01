@@ -1,4 +1,4 @@
-"""The server's exchange parsers are the CLI's — SCT-1.3 (#7376).
+"""The server's exchange parsers and contract file reader are the CLI's — SCT-1.3 (#7376), SCT-3.5 (#7389).
 
 The check engine and ``apiome contract`` must read a payload the same way, so
 ``app/contract_exchange*.py`` are copies of ``apiome_cli/contract_exchange*.py`` (the two packages
@@ -23,6 +23,7 @@ MODULES = (
     "contract_exchange_http.py",
     "contract_exchange_curl.py",
     "contract_exchange_sources.py",
+    "contract_file.py",
 )
 
 
@@ -44,9 +45,9 @@ def _require_cli() -> None:
 def test_the_server_copy_matches_the_cli_module(module: str) -> None:
     """Both files hold the same code; only the module docstring may differ."""
     _require_cli()
-    assert _code(_REST / module) == _code(
-        _CLI / module
-    ), f"app/{module} and apiome_cli/{module} differ: change both together"
+    assert _code(_REST / module) == _code(_CLI / module), (
+        f"app/{module} and apiome_cli/{module} differ: change both together"
+    )
 
 
 def test_the_served_schema_is_the_embedded_schema() -> None:
@@ -54,4 +55,12 @@ def test_the_served_schema_is_the_embedded_schema() -> None:
     _require_cli()
     served = json.loads((_REST / "data" / "contract_exchange_v1_schema.json").read_text(encoding="utf-8"))
     embedded = json.loads((_CLI / "contract_schemas" / "contract-exchange.v1.json").read_text(encoding="utf-8"))
+    assert served == embedded
+
+
+def test_the_served_contract_file_schema_is_the_embedded_schema() -> None:
+    """``data/contract_file_v1_schema.json`` and the CLI's copy are the same document (SCT-3.5)."""
+    _require_cli()
+    served = json.loads((_REST / "data" / "contract_file_v1_schema.json").read_text(encoding="utf-8"))
+    embedded = json.loads((_CLI / "contract_schemas" / "contract.v1.json").read_text(encoding="utf-8"))
     assert served == embedded

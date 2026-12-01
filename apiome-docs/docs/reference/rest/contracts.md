@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 23 operations."
+description: "REST endpoints tagged contracts: 26 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.732.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.733.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 23 operations
+Tag: `contracts` · 26 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -20,6 +20,20 @@ Tag: `contracts` · 23 operations
 The JSON Schema (2020-12) of `apiome.contract.exchange/v1`: a document of HTTP exchanges — a request, a response or both, with ordered headers and a decoded `json`, `text` or `base64` body — that a contract check reads. No credential is needed. The CLI embeds the same schema.
 
 Operation id: `get_exchange_schema_v1_contracts_exchange_schema_get`
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The schema document. | `application/schema+json` any |
+
+## `GET /v1/contracts/file-schema` {#get-contract-file-schema-v1-contracts-file-schema-get}
+
+**Get the contract file JSON Schema**
+
+The JSON Schema (2020-12) of `apiome.contract/v1`, the contract file: name, project, version policy, profile, mode, owner, labels, ignore rules and cases (inline exchanges or `$file` references). Point an editor at it — in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential is needed. The CLI embeds the same schema.
+
+Operation id: `get_contract_file_schema_v1_contracts_file_schema_get`
 
 **Responses**
 
@@ -370,6 +384,72 @@ Operation id: `delete_contract_case_v1_tenants__tenant_slug__contracts__contract
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for delete a case. | `application/json` [`ContractWriteOut`](#schema-contractwriteout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/file` {#export-contract-file-v1-tenants-tenant-slug-contracts-contract-slug-file-get}
+
+**Export a contract file**
+
+The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` (default) or `json` with every case inline, or `zip` — the contract file plus one exchange file per case, named by `$file`. The output is canonical (keys in a fixed order, defaults left out), so the same contract always exports the same bytes and a diff shows only what changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash.
+
+Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `export_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `format` | query | enum `"yaml"`, `"json"`, `"zip"` | no | `yaml` (default), `json`, or `zip` (one file per case). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The contract file (or zip). | `application/yaml` any; `application/json` any; `application/zip` any |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/contracts/{contract_slug}/file` {#import-contract-file-v1-tenants-tenant-slug-contracts-contract-slug-file-put}
+
+**Import a contract file**
+
+Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision — none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange is redacted before it is stored and resolved against the bound version (`advice`).
+
+`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.
+
+Requires `contracts:edit`; API keys need `contracts:write`.
+
+Operation id: `import_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `commit` | query | string or null | no | The commit the file comes from (its SHA); named in the message. |
+| `message` | query | string or null | no | The revision's message. |
+| `If-Match` | header | string or null | no | The `ETag` of a read (the latest revision's content hash). A different latest revision is `412`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+A contract file (YAML or JSON), or a zip of one and the files it names.
+
+- `application/yaml` — string
+- `application/json` — object
+- `application/zip` — string (binary)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for import a contract file. | `application/json` [`ContractWriteOut`](#schema-contractwriteout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/restore` {#restore-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-restore-post}
