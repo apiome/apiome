@@ -129,7 +129,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 
 
 #: Every rule code a check can report. The request rules are SCT-2.2's; SCT-2.3 adds the
-#: response rules. A test fails when a code is used without being registered here, or when a
+#: response rules and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
     Rule("request.path.schema", "path", SEVERITY_ERROR, "A path parameter does not satisfy its schema."),
@@ -239,6 +240,44 @@ RULES: Dict[str, Rule] = _rules(
         SEVERITY_ERROR,
         "The response body carries a property the schema marks writeOnly.",
     ),
+    Rule(
+        "workflow.step.operation",
+        "step",
+        SEVERITY_ERROR,
+        "A call named as a workflow step is not the operation that step calls.",
+    ),
+    Rule("workflow.step.unknown", "step", SEVERITY_ERROR, "A call names a step the workflow does not have."),
+    Rule("workflow.step.missing", "step", SEVERITY_ERROR, "No call of the trace reached a step of the workflow."),
+    Rule(
+        "workflow.criteria.failed",
+        "criteria",
+        SEVERITY_ERROR,
+        "A success criterion of the step does not hold for the recorded response.",
+    ),
+    Rule(
+        "workflow.dataflow.mismatch",
+        "dataflow",
+        SEVERITY_ERROR,
+        "A request value the step takes from the inputs or an earlier step is not the value that was sent.",
+    ),
+    Rule(
+        "workflow.outputs.unresolved",
+        "outputs",
+        SEVERITY_ERROR,
+        "An output the step declares cannot be read from the recorded exchange.",
+    ),
+    Rule(
+        "workflow.order.out-of-order",
+        "order",
+        SEVERITY_ERROR,
+        "A call is a step of the workflow, but not one that may come next.",
+    ),
+    Rule(
+        "workflow.order.extra-call",
+        "order",
+        SEVERITY_WARNING,
+        "A call is no step of the workflow, or came after the workflow ended.",
+    ),
 )
 
 
@@ -277,6 +316,14 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "response.content-type.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "response.body.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "response.body.write-only": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.criteria.failed": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.dataflow.mismatch": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.outputs.unresolved": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "workflow.order.out-of-order": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "workflow.order.extra-call": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
 }
 
 
@@ -361,6 +408,8 @@ class Finding:
         keyword: The JSON Schema keyword that failed, for schema findings.
         ignored: Set when an ignore rule matched the finding; it then stays in the report but no
             longer counts toward the verdict.
+        step: The workflow step the finding is about (its ``stepId``), for a ``workflow.*``
+            finding of a trace check (SCT-4.2); ``None`` otherwise.
     """
 
     code: str
@@ -373,6 +422,7 @@ class Finding:
     actual: Any = None
     keyword: Optional[str] = None
     ignored: Optional[Ignored] = None
+    step: Optional[str] = None
 
     @classmethod
     def of(
@@ -385,6 +435,7 @@ class Finding:
         expected: Any = None,
         actual: Any = None,
         keyword: Optional[str] = None,
+        step: Optional[str] = None,
     ) -> "Finding":
         """A finding for a registered code, with the code's part and default severity.
 
@@ -396,6 +447,7 @@ class Finding:
             expected: What the spec asked for.
             actual: What was sent (pass ``None`` for a credential).
             keyword: The failing JSON Schema keyword, for schema findings.
+            step: The workflow step the finding is about, for a ``workflow.*`` finding.
 
         Returns:
             The finding, with ``expected`` / ``actual`` rendered short.
@@ -414,6 +466,7 @@ class Finding:
             expected=None if expected is None else render_value(expected),
             actual=None if actual is None else render_value(actual),
             keyword=keyword,
+            step=step,
         )
 
     def to_dict(self) -> Dict[str, Any]:
@@ -421,7 +474,8 @@ class Finding:
 
         Returns:
             ``code``, ``severity``, ``part``, ``exchangePointer``, ``specPointer`` and
-            ``message`` always; ``expected``, ``actual``, ``keyword`` and ``ignored`` when set.
+            ``message`` always; ``step``, ``expected``, ``actual``, ``keyword`` and ``ignored``
+            when set.
         """
         data: Dict[str, Any] = {
             "code": self.code,
@@ -431,6 +485,8 @@ class Finding:
             "specPointer": self.spec_pointer,
             "message": self.message,
         }
+        if self.step is not None:
+            data["step"] = self.step
         if self.expected is not None:
             data["expected"] = self.expected
         if self.actual is not None:

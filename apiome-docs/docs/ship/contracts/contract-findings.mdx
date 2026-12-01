@@ -20,7 +20,7 @@ screen and the `apiome contract check` command are not yet available.
 | --- | --- |
 | `code` | The rule that was broken, for example `request.query.undeclared`. Codes never change meaning, so a pipeline can rely on them. |
 | `severity` | `error`, `warning` or `info`. Only an `error` fails the exchange. |
-| `part` | The part of the exchange: `path`, `query`, `header`, `cookie`, `security` or `body` — and `status` for a response. |
+| `part` | The part of the exchange: `path`, `query`, `header`, `cookie`, `security` or `body` — and `status` for a response. A [workflow rule](#workflow-rules) names `step`, `criteria`, `dataflow`, `outputs` or `order`. |
 | `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id`, `/request/headers/2` or `/response/status`. |
 | `specPointer` | Where in the spec the broken rule is written — for example `/components/schemas/Pet/properties/name/minLength`. For a Swagger 2.0 spec it points into the Swagger document you wrote. |
 | `expected` | What the spec asks for, shortened to 200 characters. |
@@ -104,6 +104,23 @@ marked *provider only* are never reported in the consumer reading.
 | `response.body.schema` | The response body does not satisfy its schema. |
 | `response.body.write-only` | The response body carries a property the schema marks `writeOnly`. |
 
+## Workflow rules
+
+A check of a [workflow trace](workflow-traces.mdx#what-is-checked) reports the request and response
+rules above for each step, and these rules about the workflow itself. Each carries `step`, the id of
+the workflow step it is about, and its `specPointer` points into the Arazzo document.
+
+| Code | What it means |
+| --- | --- |
+| `workflow.step.operation` | A call named as a workflow step (`stepId`) is not the operation that step calls. |
+| `workflow.step.unknown` | A call names a step the workflow does not have. |
+| `workflow.step.missing` | No call of the trace reached a step of the workflow. |
+| `workflow.criteria.failed` | A success criterion of the step does not hold for the recorded response. |
+| `workflow.dataflow.mismatch` | A request value the step takes from the inputs or an earlier step is not the value that was sent. |
+| `workflow.outputs.unresolved` | An output the step declares cannot be read from the recorded exchange. |
+| `workflow.order.out-of-order` | A call is a step of the workflow, but not one that may come next. |
+| `workflow.order.extra-call` | A call is no step of the workflow, or came after the workflow ended. |
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
@@ -155,6 +172,14 @@ its `part`, its summary and its severity per profile. A code never changes meani
 | `response.header.required` | error | error | warning |
 | `response.header.schema` | error | error | warning |
 | `response.status.undeclared` | error | error | error |
+| `workflow.criteria.failed` | error | error | error |
+| `workflow.dataflow.mismatch` | error | error | error |
+| `workflow.order.extra-call` | error | warning | info |
+| `workflow.order.out-of-order` | error | error | error |
+| `workflow.outputs.unresolved` | error | error | warning |
+| `workflow.step.missing` | error | error | error |
+| `workflow.step.operation` | error | error | error |
+| `workflow.step.unknown` | error | error | error |
 
 {/* contract-check-rules:end */}
 

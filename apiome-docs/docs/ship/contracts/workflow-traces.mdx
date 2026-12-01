@@ -1,17 +1,17 @@
 ---
 title: "Workflow traces"
-description: The calls of an Arazzo workflow run, and how each maps to a step.
+description: Check the recorded calls of an Arazzo workflow run, step by step.
 sidebar_position: 8
-tags: [contracts, testing, arazzo, workflow, trace, steps, mapping, reference]
+tags: [contracts, testing, arazzo, workflow, trace, steps, mapping, success criteria, data flow, reference]
 ---
 
 A workflow is a chain: create a cart, add an item, check out. To check a recorded run of one you need
 the calls **in order**, and a way to say which call was which step — a HAR on its own does not say. A
 **trace** is that: the workflow it ran, the inputs it ran with, and the calls, in order.
 
-A trace is read into steps and mapped to the workflow as this page describes. Checking each step —
-its operation, its success criteria and the values passed between steps — and the routes that take a
-trace are not yet available.
+A trace is mapped to the workflow's steps, and then [each step is checked](#what-is-checked): its
+operation, its success criteria, the values passed between steps, and the order of the calls. The
+routes and the screen that take a trace are not yet available.
 
 ## The trace file
 
@@ -76,8 +76,8 @@ The walk starts at the workflow's first step. After a step, these may come next:
 | The step a `goto` names | Any `goto` of the step's `onSuccess` or `onFailure` actions, or of the workflow's `successActions` and `failureActions` when the step has none. |
 | The same step again | A `retry` action, up to its `retryLimit` (1 when it gives none, as `apiome arazzo run` does). |
 
-The walk does not evaluate criteria — it lists what the workflow *allows* next, and the step checks
-decide whether the call took the right branch.
+The walk does not evaluate criteria — it lists what the workflow *allows* next. Whether a step's
+criteria held is judged [when the step is checked](#success-criteria).
 
 A call that matches exactly one of those steps is mapped to it, and the walk moves on from there. A
 repeated step reports which **attempt** it is.
@@ -137,3 +137,94 @@ and are never reported missing.
 `complete` is true when every call was mapped and no step is missing. `explicit` is true when the call
 named its step; `operationMatch` is whether its operation is the step's, and is `null` when either
 cannot be told.
+
+## What is checked
+
+A trace check sends nothing: it reads the calls you recorded. Each call mapped to a step gets four
+checks, and each finding names its step. The findings are the ones of
+[Contract findings](contract-findings.mdx), with the [workflow rules](contract-findings.mdx#workflow-rules)
+added; the same [strictness profiles](contract-findings.mdx#strictness-profiles) and
+[ignore rules](contract-findings.mdx#ignore-rules) apply.
+
+### The operation
+
+The call's request and response are checked against the step's operation, exactly as a
+[check](check-a-payload.mdx) does — parameters, security, content type, body, status and headers.
+
+A call you named with `stepId` that is another operation than the step calls is
+`workflow.step.operation`, and is not checked against that operation.
+
+### Success criteria
+
+Each of the step's `successCriteria` is evaluated against the **recorded** response, with the same
+evaluator `apiome arazzo run` uses: simple conditions, `regex` and `jsonpath`. A step that declares
+none gets the implicit check that the status is 2XX.
+
+| Outcome | When |
+| --- | --- |
+| `passed` | The condition holds. |
+| `failed` | The condition does not hold: `workflow.criteria.failed`, with the condition as `expected` and the condition with its values filled in as `actual`. |
+| `unchecked` | The condition cannot be evaluated — an `xpath` criterion, a header the response does not have, a call recorded without a response. It is listed with the reason, and is never counted as passed or failed. |
+
+### Data flow
+
+A workflow passes values along: the cart id one step returns is the id the next step sends. Every
+request value a step declares with a runtime expression — `$inputs.sku`,
+`$steps.createCart.outputs.cartId`, `$response.body#/id`, or text with a `{$…}` placeholder — is
+worked out from the trace so far and compared with what was **actually sent**:
+
+- path, query, header and cookie **parameters**, the workflow's own parameters included;
+- the values of the request body's `payload`, and each of its `replacements`.
+
+A difference is `workflow.dataflow.mismatch`, with both values:
+
+```json
+{
+  "code": "workflow.dataflow.mismatch",
+  "severity": "error",
+  "part": "dataflow",
+  "step": "addItem",
+  "exchangePointer": "/request/path",
+  "specPointer": "/workflows/0/steps/1/parameters/0/value",
+  "message": "Step `addItem`: path parameter `id` was sent as `8`, but the workflow passes `7`",
+  "expected": "7",
+  "actual": "8"
+}
+```
+
+- A value the workflow passes that was **not sent** at all is a mismatch too.
+- A value written as a literal in the workflow is not compared; the operation check covers it.
+- A **credential** is compared but never shown: for `Authorization` and the other credential
+  headers, credential query parameters, every cookie, and body fields named like a secret, the
+  finding says the values differ and leaves both out.
+- A value that cannot be worked out — the input was not given, or the earlier step did not return
+  it — is **unchecked**, with the reason.
+- Inputs the trace leaves out take the defaults of the workflow's `inputs` schema.
+
+Each of the step's declared **`outputs`** is read from the recorded exchange and must resolve; one
+that does not is `workflow.outputs.unresolved`. The outputs that do resolve are what later steps'
+values are compared with. The report lists their names, never their values.
+
+### Order and completeness
+
+What [mapping](#how-calls-are-mapped-to-steps) found becomes findings about the trace as a whole.
+Their `exchangePointer` points into the trace (`/steps/3`).
+
+| Mapping said | Finding |
+| --- | --- |
+| `out-of-order` | `workflow.order.out-of-order` |
+| `no-step`, `after-end` | `workflow.order.extra-call` — a warning in the `balanced` profile, so a health check between two steps does not fail the trace. |
+| `unknown-step` | `workflow.step.unknown` |
+| A step no call reached | `workflow.step.missing` |
+| `ambiguous`, `unresolved-operation`, an unsupported step | **Unchecked**, with the reason. Never a guess. |
+
+### Verdicts
+
+- A **step** is `failed` when any of its findings is an `error` no ignore rule accepts, `passed`
+  when something was checked, and `unchecked` otherwise. The report gives the verdict of each of its
+  checks too (`operation`, `criteria`, `dataflow`, `outputs`).
+- A step that was **retried** is judged by its last attempt, as `apiome arazzo run` judges it. The
+  earlier attempts are reported and marked `superseded`; they do not count.
+- A failure the workflow moved past with a `goto` still fails the trace.
+- The **trace** is `failed` when a step that counts, or the order, failed; `passed` when a step
+  passed; `unchecked` when nothing could be checked.

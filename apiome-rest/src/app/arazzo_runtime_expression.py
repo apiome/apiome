@@ -44,6 +44,7 @@ __all__ = [
     "ExpressionError",
     "evaluate_criterion",
     "evaluate_expression",
+    "has_expression",
     "is_status_condition",
     "render_value",
     "resolve_json_pointer",
@@ -324,6 +325,25 @@ def evaluate_expression(expression: str, context: ExpressionContext) -> Any:
             "$sourceDescriptions expressions"
         )
     raise ExpressionError(f"{text}: not a runtime expression this run understands")
+
+
+def has_expression(value: Any) -> bool:
+    """Whether a parameter value or payload holds a runtime expression anywhere.
+
+    Args:
+        value: The value as written in the document.
+
+    Returns:
+        ``True`` for a string that is one expression or carries a ``{$…}`` placeholder, and for
+        a list or object with such a string inside; ``False`` for a literal.
+    """
+    if isinstance(value, str):
+        return bool(_WHOLE_EXPRESSION.match(value) or _EMBEDDED_EXPRESSION.search(value))
+    if isinstance(value, list):
+        return any(has_expression(item) for item in value)
+    if isinstance(value, Mapping):
+        return any(has_expression(item) for item in value.values())
+    return False
 
 
 def resolve_value(value: Any, context: ExpressionContext) -> Any:

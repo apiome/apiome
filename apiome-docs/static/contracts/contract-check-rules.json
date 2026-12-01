@@ -281,6 +281,86 @@
         "balanced": "error",
         "lenient": "error"
       }
+    },
+    {
+      "code": "workflow.criteria.failed",
+      "part": "criteria",
+      "summary": "A success criterion of the step does not hold for the recorded response.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "workflow.dataflow.mismatch",
+      "part": "dataflow",
+      "summary": "A request value the step takes from the inputs or an earlier step is not the value that was sent.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "workflow.order.extra-call",
+      "part": "order",
+      "summary": "A call is no step of the workflow, or came after the workflow ended.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "workflow.order.out-of-order",
+      "part": "order",
+      "summary": "A call is a step of the workflow, but not one that may come next.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "workflow.outputs.unresolved",
+      "part": "outputs",
+      "summary": "An output the step declares cannot be read from the recorded exchange.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "workflow.step.missing",
+      "part": "step",
+      "summary": "No call of the trace reached a step of the workflow.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "workflow.step.operation",
+      "part": "step",
+      "summary": "A call named as a workflow step is not the operation that step calls.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "workflow.step.unknown",
+      "part": "step",
+      "summary": "A call names a step the workflow does not have.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
     }
   ]
 }

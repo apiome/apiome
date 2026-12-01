@@ -50,12 +50,17 @@ from .arazzo_runtime_expression import (
     ExpressionContext,
     ExpressionError,
     evaluate_criterion,
-    evaluate_expression,
     is_status_condition,
-    render_value,
-    resolve_json_pointer,
     resolve_value,
 )
+from .arazzo_step_values import IMPLICIT_CRITERION as _IMPLICIT_CRITERION
+from .arazzo_step_values import PARAMETER_LOCATIONS as _LOCATIONS
+from .arazzo_step_values import component_value as _component
+from .arazzo_step_values import inputs_schema as _inputs_schema
+from .arazzo_step_values import merge_parameters as _merge_parameters
+from .arazzo_step_values import resolve_parameter as _resolve_parameter
+from .arazzo_step_values import set_pointer as _set_pointer
+from .arazzo_step_values import wire_value as _wire
 from .arazzo_workflow_persistence import STATUS_RESOLVED, WorkflowRow, WorkflowStepRow
 from .contract_runner import (
     _FIELD_LIMIT,
@@ -163,12 +168,8 @@ CODE_ACTION_UNSUPPORTED = "arazzo-action-unsupported"
 #: :data:`MAX_STEP_EXECUTIONS` was reached.
 CODE_STEP_LIMIT = "arazzo-step-limit"
 
-#: The step's parameter locations this runner sends.
-_LOCATIONS = ("path", "query", "header", "cookie")
 #: Action type standing in for a ``$components`` action reference that names nothing.
 _UNRESOLVED_REFERENCE = "unresolved-reference"
-#: Status check applied to a step that declares no success criteria.
-_IMPLICIT_CRITERION = {"condition": "$statusCode >= 200 && $statusCode < 300"}
 
 
 # =============================================================================================
@@ -403,57 +404,6 @@ def _mapping(value: Any) -> Dict[str, Any]:
     return dict(value) if isinstance(value, Mapping) else {}
 
 
-def _component(components: Mapping[str, Any], reference: str) -> Any:
-    """Resolve ``$components.KIND.NAME`` (or ``#/components/KIND/NAME``) to its value.
-
-    Raises:
-        ExpressionError: When the reference names nothing.
-    """
-    if reference.startswith("#/components/"):
-        return resolve_json_pointer({"components": dict(components)}, reference)
-    return evaluate_expression(reference, ExpressionContext(components=dict(components)))
-
-
-def _resolve_parameter(raw: Any, components: Mapping[str, Any]) -> Dict[str, Any]:
-    """Turn a Parameter Object or a Reusable Object into ``{name, in, value}``.
-
-    Raises:
-        ValueError: When the parameter cannot be sent (no name, no location, a bad reference).
-    """
-    if not isinstance(raw, Mapping):
-        raise ValueError("a parameter must be an object")
-    parameter = dict(raw)
-    if isinstance(parameter.get("reference"), str):
-        try:
-            target = _component(components, parameter["reference"])
-        except ExpressionError as exc:
-            raise ValueError(str(exc)) from exc
-        if not isinstance(target, Mapping):
-            raise ValueError(f"{parameter['reference']} is not a parameter object")
-        resolved = dict(target)
-        if "value" in parameter:
-            resolved["value"] = parameter["value"]
-        parameter = resolved
-    name = parameter.get("name")
-    location = parameter.get("in")
-    if not isinstance(name, str) or not name:
-        raise ValueError("a parameter has no name")
-    if location not in _LOCATIONS:
-        raise ValueError(f"parameter {name!r} has no supported 'in' (path, query, header, cookie)")
-    if "value" not in parameter:
-        raise ValueError(f"parameter {name!r} has no value")
-    return {"name": name, "in": location, "value": parameter["value"]}
-
-
-def _merge_parameters(
-    workflow_level: Sequence[Dict[str, Any]], step_level: Sequence[Dict[str, Any]]
-) -> List[Dict[str, Any]]:
-    """Apply workflow-level parameters to a step; a step parameter with the same name+in wins."""
-    seen = {(p["name"], p["in"]) for p in step_level}
-    merged = [p for p in workflow_level if (p["name"], p["in"]) not in seen]
-    return merged + list(step_level)
-
-
 def _merge_actions(step_actions: Sequence[Any], workflow_actions: Sequence[Any]) -> List[Any]:
     """Step actions first, then workflow actions the step does not override by ``name``."""
     names = {a.get("name") for a in step_actions if isinstance(a, Mapping) and a.get("name")}
@@ -461,19 +411,6 @@ def _merge_actions(step_actions: Sequence[Any], workflow_actions: Sequence[Any])
         a for a in workflow_actions if not (isinstance(a, Mapping) and a.get("name") in names)
     ]
     return list(step_actions) + inherited
-
-
-def _inputs_schema(workflow: WorkflowRow, components: Mapping[str, Any]) -> Dict[str, Any]:
-    """The workflow ``inputs`` schema, following a ``$ref`` into ``components.inputs``."""
-    schema = _mapping(workflow.inputs)
-    reference = schema.get("$ref")
-    if isinstance(reference, str) and reference.startswith("#/components/"):
-        try:
-            target = _component(components, reference)
-        except ExpressionError:
-            return schema
-        return _mapping(target)
-    return schema
 
 
 def compile_workflow_run(
@@ -793,45 +730,6 @@ class _BuiltRequest:
     has_body: bool
     body: Any
     media_type: Optional[str]
-
-
-def _wire(value: Any) -> str:
-    """Serialise a resolved parameter value for the wire (strings bare, booleans lower-case)."""
-    if isinstance(value, bool):
-        return "true" if value else "false"
-    if value is None:
-        return ""
-    return value if isinstance(value, str) else render_value(value, 10_000)
-
-
-def _set_pointer(document: Any, pointer: str, value: Any) -> Any:
-    """Return ``document`` with the value at an RFC 6901 pointer replaced (``-`` appends).
-
-    Raises:
-        ExpressionError: When the pointer's parent does not exist in the payload.
-    """
-    text = pointer[1:] if pointer.startswith("#") else pointer
-    if text in ("", "/"):
-        return value
-    segments = [s.replace("~1", "/").replace("~0", "~") for s in text.split("/")[1:]]
-    parent = document
-    for segment in segments[:-1]:
-        if isinstance(parent, dict) and segment in parent:
-            parent = parent[segment]
-        elif isinstance(parent, list) and segment.isdigit() and int(segment) < len(parent):
-            parent = parent[int(segment)]
-        else:
-            raise ExpressionError(f"replacement target {pointer!r} does not exist in the payload")
-    last = segments[-1]
-    if isinstance(parent, dict):
-        parent[last] = value
-    elif isinstance(parent, list) and last.isdigit() and int(last) < len(parent):
-        parent[int(last)] = value
-    elif isinstance(parent, list) and last == "-":
-        parent.append(value)
-    else:
-        raise ExpressionError(f"replacement target {pointer!r} does not exist in the payload")
-    return document
 
 
 def _build_step_request(step: CompiledStep, context: ExpressionContext) -> _BuiltRequest:
