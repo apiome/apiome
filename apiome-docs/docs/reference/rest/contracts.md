@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 15 operations."
+description: "REST endpoints tagged contracts: 20 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.730.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.731.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 15 operations
+Tag: `contracts` · 20 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -33,7 +33,7 @@ Operation id: `get_exchange_schema_v1_contracts_exchange_schema_get`
 
 One page of the workspace's saved contracts, ordered by handle.
 
-Filters: `q` (a substring of the handle, name or description), `project` and `owner` (an id or a slug), `label` (exact), `verdict` (the latest run's: every contract is `never-run` until it is run) and `state=deleted` (the deleted contracts, to restore one). Pages hold at most 100; follow `next_cursor`.
+Filters: `q` (a substring of the handle, name or description), `project` and `owner` (an id or a slug), `label` (exact), `verdict` (the newest finished run's; `never-run` for a contract with none) and `state=deleted` (the deleted contracts, to restore one). Pages hold at most 100; follow `next_cursor`.
 
 Requires `contracts:view`; API keys need `contracts:read`.
 
@@ -447,6 +447,149 @@ Operation id: `read_contract_revision_v1_tenants__tenant_slug__contracts__contra
 | 200 | Successful response for read a revision. | `application/json` [`ContractRevisionOut`](#schema-contractrevisionout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs` {#list-contract-runs-v1-tenants-tenant-slug-contracts-contract-slug-runs-get}
+
+**List a contract's runs**
+
+The contract's runs, newest first. Filter by `verdict` (`passed`, `failed`, `unchecked`, or `running` / `error` for the state), `trigger` and `version` (a label or version id). Pages hold at most 100; follow `next_before`. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `list_contract_runs_v1_tenants__tenant_slug__contracts__contract_slug__runs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `limit` | query | integer | no | Page size (at most 100). |
+| `before` | query | integer or null | no | `next_before` of the previous page. |
+| `verdict` | query | enum `"passed"`, `"failed"`, `"unchecked"`, `"running"`, `"error"` or null | no | Only runs with this verdict or state. |
+| `trigger` | query | enum `"manual"`, `"cli"`, `"publish"`, `"schedule"`, `"draft-change"` or null | no | Only runs started this way. |
+| `version` | query | string or null | no | Only runs against this version. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list a contract's runs. | `application/json` [`ContractRunPage`](#schema-contractrunpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs` {#start-contract-run-v1-tenants-tenant-slug-contracts-contract-slug-runs-post}
+
+**Run a contract**
+
+Check every enabled case of the contract's current revision against the version its policy names — or `version` — and store the run: the revision, the version and the spec's content stamp, the verdict, the counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only the cases named (ids or names); disabled cases are counted, not checked.
+
+A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.
+
+Operation id: `start_contract_run_v1_tenants__tenant_slug__contracts__contract_slug__runs_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (optional)
+
+Request body for run a contract.
+
+- `application/json` — [`ContractRunBody`](#schema-contractrunbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for run a contract. | `application/json` [`ContractRunOut`](#schema-contractrunout) |
+| 202 | The run started as a job (state `running`). | `application/json` [`ContractRunOut`](#schema-contractrunout) |
+| 404 | No such contract, or the version does not exist. | — |
+| 409 | `contracts-run-project-deleted`: the contract's project is deleted. | — |
+| 422 | `contracts-run-invalid`, or the version declares no operations. | — |
+| 503 | `contracts-run-busy`: too many large runs on this server; retry shortly. | — |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}` {#read-contract-run-v1-tenants-tenant-slug-contracts-contract-slug-runs-run-number-get}
+
+**Read a run (or export it)**
+
+One run and its report, rebuilt from what was stored (never re-checked). `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` downloads the report in that format once the run has finished (`409 contracts-run-not-finished` before). A run removed by the workspace's retention rule answers `404` saying so. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_run_v1_tenants__tenant_slug__contracts__contract_slug__runs__run_number__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `run_number` | path | integer | yes | The run number (#1 is the contract's first run). |
+| `accept` | header | string or null | no | Requested response content type (``Accept`` header). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The run, or its report in the format `Accept` asks for. | `application/json` [`ContractRunDetail`](#schema-contractrundetail); `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
+| 404 | `contracts-run-not-found`, or `contracts-run-pruned` (removed by retention). | — |
+| 409 | `contracts-run-not-finished`: an export of a run still checking. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}/cases/{n}` {#read-contract-run-case-v1-tenants-tenant-slug-contracts-contract-slug-runs-run-number-cases-n-get}
+
+**Read one case of a run**
+
+One checked case of a run, by its position among the run's checked cases (0 is the first): its verdict, the operation it resolved to and its findings. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_run_case_v1_tenants__tenant_slug__contracts__contract_slug__runs__run_number__cases__n__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `run_number` | path | integer | yes | The run number (#1 is the contract's first run). |
+| `n` | path | integer | yes | The case's position in the run (0-based). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read one case of a run. | `application/json` [`ContractRunCaseOut`](#schema-contractruncaseout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/status` {#read-contract-status-v1-tenants-tenant-slug-contracts-contract-slug-status-get}
+
+**Read a contract's latest verdicts**
+
+The contract's newest finished run per version its policy covers, for badges and gates: `pinned:<v>` covers that version, `latest-published` the project's newest published version, `every-version` every version the contract was run against. `verdict` is the worst target's: `failed`, then `unchecked`, then `never-run` (a target with no run), else `passed`. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_status_v1_tenants__tenant_slug__contracts__contract_slug__status_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a contract's latest verdicts. | `application/json` [`ContractStatusOut`](#schema-contractstatusout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## Schemas used {#schemas-used}
 
 ### `ContractCaseList` {#schema-contractcaselist}
@@ -537,7 +680,8 @@ A saved contract (its cases are listed separately).
 | `owner_team` | `ContractRef` or null | no | Owner Team. |
 | `consumer` | `ContractRef` or null | no | Consumer. |
 | `revision` | `ContractRevisionHead` | yes | Revision. |
-| `latest_verdict` | enum `"passed"`, `"failed"`, `"unchecked"`, `"never-run"` | no | `never-run` until the contract is run. |
+| `latest_verdict` | enum `"passed"`, `"failed"`, `"unchecked"`, `"never-run"` | no | The newest finished run's verdict; `never-run` when it has none. |
+| `latest_run` | `ContractLatestRun` or null | no | The newest finished run, or `null`. |
 | `created_at` | string (date-time) or null | no | Creation timestamp (ISO 8601). |
 | `created_by_label` | string or null | no | Created By Label. |
 | `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
@@ -577,6 +721,88 @@ One page of revisions, newest first.
 | --- | --- | --- | --- |
 | `items` | array of `ContractRevisionSummary` | yes | Items. |
 | `next_before` | integer or null | no | Pass as `before` for the next page; `null` at the end. |
+
+### `ContractRunBody` {#schema-contractrunbody}
+
+The body of ``POST …/runs`` (every field optional).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `version` | string or null | no | Check against this version instead of the one the policy names: a version label (drafts included), a revision id, `latest` or `latest-published`. |
+| `profile` | enum `"strict"`, `"balanced"`, `"lenient"` or null | no | Override the contract's profile for this run. |
+| `cases` | array of string or null | no | Check only these cases (ids or names); every enabled case when left out. |
+| `trigger` | enum `"manual"`, `"cli"` | no | What started the run: `manual` (a person) or `cli` (a pipeline). |
+| `message` | string or null | no | A note kept with the run. |
+
+### `ContractRunCaseOut` {#schema-contractruncaseout}
+
+One checked case of a run.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `position` | integer | yes | Position. |
+| `case_id` | string or null | no | Case ID. |
+| `name` | string | yes | Human-readable name. |
+| `verdict` | enum `"passed"`, `"failed"`, `"unchecked"` | yes | Verdict. |
+| `operation` | object or null | no | HTTP method name (GET, POST, PUT, PATCH, DELETE, …). |
+| `entry` | object | yes | The check report entry: resolution, findings, reason. |
+
+### `ContractRunDetail` {#schema-contractrundetail}
+
+A run and, once finished, its report.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `run` | [`ContractRunOut`](#schema-contractrunout) | yes | Run. |
+| `report` | object or null | no | The check report rebuilt from the stored run (`null` while running). |
+
+### `ContractRunOut` {#schema-contractrunout}
+
+One run of a contract.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `number` | integer | yes | The run number, per contract. |
+| `state` | enum `"running"`, `"complete"`, `"error"` | yes | State. |
+| `verdict` | enum `"passed"`, `"failed"`, `"unchecked"` or null | no | `null` until complete. |
+| `revision_number` | integer | yes | The contract revision whose cases were checked. |
+| `version_id` | string or null | no | The version checked (`null` once it is deleted). |
+| `version_label` | string or null | no | Version Label. |
+| `spec_ref` | string | yes | `project/{slug}/{version}` as the run resolved it. |
+| `spec_sha256` | string | yes | The spec content stamp: SHA-256 of the document checked against. |
+| `trigger` | enum `"manual"`, `"cli"`, `"publish"`, `"schedule"`, `"draft-change"` | yes | Trigger. |
+| `actor_label` | string or null | no | Actor Label. |
+| `message` | string or null | no | Message. |
+| `profile` | string | yes | Profile. |
+| `mode` | string | yes | Mode. |
+| `counts` | map of integer | no | Cases by verdict, and `disabled`. |
+| `case_count` | integer | yes | Cases the run checks. |
+| `cases_done` | integer | yes | Cases checked so far (progress while `running`). |
+| `error` | string or null | no | Error. |
+| `started_at` | string (date-time) or null | no | Started At timestamp (ISO 8601). |
+| `finished_at` | string (date-time) or null | no | Finished At timestamp (ISO 8601). |
+| `duration_ms` | integer or null | no | Duration Ms. |
+| `gate_referenced_at` | string (date-time) or null | no | Gate Referenced At timestamp (ISO 8601). |
+
+### `ContractRunPage` {#schema-contractrunpage}
+
+One page of runs, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of [`ContractRunOut`](#schema-contractrunout) | yes | Items. |
+| `next_before` | integer or null | no | Pass as `before` for the next page; `null` at the end. |
+
+### `ContractStatusOut` {#schema-contractstatusout}
+
+The contract's latest verdict per version-policy target, for badges and gates.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `contract` | string | yes | Contract. |
+| `version_policy` | string | yes | Version Policy. |
+| `verdict` | enum `"passed"`, `"failed"`, `"unchecked"`, `"never-run"` | yes | The worst target: `failed`, then `unchecked`, then `never-run` (a target with no run), else `passed`. |
+| `targets` | array of `ContractStatusTarget` | yes | Targets. |
 
 ### `ContractUpdateBody` {#schema-contractupdatebody}
 

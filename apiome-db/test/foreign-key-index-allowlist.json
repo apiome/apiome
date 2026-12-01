@@ -47,6 +47,8 @@
     "contract.contract_deleted_by_fkey": "users-reference",
     "contract.contract_updated_by_fkey": "users-reference",
     "contract_revision.contract_revision_author_id_fkey": "users-reference",
+    "contract_run.contract_run_actor_id_fkey": "users-reference",
+    "contract_settings.contract_settings_updated_by_fkey": "users-reference",
     "conversion_evidence_snapshot.conversion_evidence_snapshot_created_by_fkey": "users-reference",
     "conversion_provenance.conversion_provenance_created_by_fkey": "users-reference",
     "data_record.data_record_created_by_fkey": "users-reference",

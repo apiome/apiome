@@ -1319,6 +1319,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB'],
   },
   {
+    id: 'contract-runs',
+    title: 'Contract runs',
+    summary: 'Run a saved contract against a version, read its history and status, and export the evidence.',
+    page: 'apiome-docs/docs/ship/contracts/contract-runs.mdx',
+    section: 'reference',
+    keywords: ['verdict', 'history', 'evidence', 'spec stamp', 'sha256', 'revision', 'trigger', 'status', 'badge', 'gate', 'job', 'progress', 'cases_done', 'JUnit', 'SARIF', 'Markdown', 'export', 'retention', '200', '180 days', 'pruned', 'latest verdict'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',

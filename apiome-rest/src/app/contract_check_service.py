@@ -85,6 +85,7 @@ __all__ = [
     "operation_label",
     "parse_check_request",
     "read_exchanges",
+    "report_coverage",
 ]
 
 #: The version token naming a project's newest published revision.
@@ -517,6 +518,22 @@ def _coverage(index: OperationIndex, entries: Sequence[Mapping[str, Any]]) -> Di
         "ratio": round(touched / total, 4) if total else 0.0,
         "operations": operations,
     }
+
+
+def report_coverage(document: Mapping[str, Any], entries: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+    """Which operations of a document a set of report entries reached (see :func:`_coverage`).
+
+    Used by a contract run (SCT-3.3), which checks its cases in chunks and builds the coverage of
+    the whole run at the end.
+
+    Args:
+        document: The version's OpenAPI document.
+        entries: The report entries of every exchange checked.
+
+    Returns:
+        ``total``, ``touched``, ``ratio`` and ``operations``.
+    """
+    return _coverage(OperationIndex.from_document(document), entries)
 
 
 def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: Any, response_key: Any) -> Dict[str, Any]:

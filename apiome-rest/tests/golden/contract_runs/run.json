@@ -1,0 +1,360 @@
+{
+  "format": "apiome.contract.check-report/v1",
+  "spec": {
+    "ref": "project/petstore/1.0.0",
+    "kind": "project",
+    "revisionId": null,
+    "versionLabel": "1.0.0",
+    "sha256": "5f1d0c4c2b8a9e7f6d3c2b1a0f9e8d7c6b5a4f3e2d1c0b9a8f7e6d5c4b3a2f1e"
+  },
+  "profile": "balanced",
+  "mode": "provider",
+  "basePath": null,
+  "verdict": "failed",
+  "summary": {
+    "exchanges": 6,
+    "byVerdict": {
+      "passed": 3,
+      "failed": 2,
+      "unchecked": 1
+    },
+    "unresolved": 1,
+    "byOperation": [
+      {
+        "method": "POST",
+        "path": "/pets",
+        "operationId": "addPet",
+        "passed": 1,
+        "failed": 1,
+        "unchecked": 0
+      },
+      {
+        "method": "GET",
+        "path": "/pets/{petId}",
+        "operationId": "getPet",
+        "passed": 2,
+        "failed": 1,
+        "unchecked": 0
+      }
+    ],
+    "byCode": [
+      {
+        "code": "request.body.schema",
+        "count": 1,
+        "errors": 1,
+        "ignored": 0
+      },
+      {
+        "code": "request.header.undeclared",
+        "count": 1,
+        "errors": 0,
+        "ignored": 1
+      },
+      {
+        "code": "request.query.undeclared",
+        "count": 1,
+        "errors": 0,
+        "ignored": 0
+      },
+      {
+        "code": "response.body.schema",
+        "count": 1,
+        "errors": 1,
+        "ignored": 0
+      }
+    ]
+  },
+  "coverage": {
+    "total": 3,
+    "touched": 2,
+    "ratio": 0.6667,
+    "operations": [
+      {
+        "method": "POST",
+        "path": "/pets",
+        "operationId": "addPet",
+        "exchanges": 2
+      },
+      {
+        "method": "DELETE",
+        "path": "/pets/{petId}",
+        "operationId": "deletePet",
+        "exchanges": 0
+      },
+      {
+        "method": "GET",
+        "path": "/pets/{petId}",
+        "operationId": "getPet",
+        "exchanges": 3
+      }
+    ]
+  },
+  "expiredIgnores": [
+    {
+      "rule": 1,
+      "reason": "Ids become strings in v2.",
+      "code": "response.body.schema",
+      "operation": "getPet",
+      "expires": "2020-01-01"
+    }
+  ],
+  "exchanges": [
+    {
+      "index": 0,
+      "name": "Get Rex",
+      "request": {
+        "method": "GET",
+        "target": "https://api.example.com/v1/pets/1"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/1 is GET /pets/{petId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{petId}",
+          "pointer": "/paths/~1pets~1{petId}/get"
+        },
+        "pathParameters": {
+          "petId": "1"
+        },
+        "server": "https://api.example.com/v1",
+        "path": "/pets/1"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200",
+      "caseIndex": 0
+    },
+    {
+      "index": 1,
+      "name": "Get a pet with a string id",
+      "request": {
+        "method": "GET",
+        "target": "https://api.example.com/v1/pets/2"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/2 is GET /pets/{petId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{petId}",
+          "pointer": "/paths/~1pets~1{petId}/get"
+        },
+        "pathParameters": {
+          "petId": "2"
+        },
+        "server": "https://api.example.com/v1",
+        "path": "/pets/2"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/id",
+          "specPointer": "/paths/~1pets~1{petId}/get/responses/200/content/application~1json/schema/properties/id/type",
+          "message": "the response body at /id does not satisfy its schema (type): 'two' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "two",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [
+        {
+          "rule": 1,
+          "reason": "Ids become strings in v2.",
+          "code": "response.body.schema",
+          "operation": "getPet",
+          "expires": "2020-01-01"
+        }
+      ],
+      "responseKey": "200",
+      "caseIndex": 1
+    },
+    {
+      "index": 2,
+      "name": "Case 3",
+      "request": {
+        "method": "GET",
+        "target": "https://api.example.com/v1/owners/1"
+      },
+      "resolution": {
+        "outcome": "no-path",
+        "reason": "no path template fits /v1/owners/1 (tried /owners/1, /v1/owners/1)",
+        "source": "request",
+        "verdict": "unchecked",
+        "path": "/v1/owners/1"
+      },
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "reason": "no path template fits /v1/owners/1 (tried /owners/1, /v1/owners/1)",
+      "caseIndex": 2
+    },
+    {
+      "index": 3,
+      "name": "An empty name is refused",
+      "request": {
+        "method": "POST",
+        "target": "https://api.example.com/v1/pets"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /pets is POST /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "addPet",
+          "method": "POST",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/post"
+        },
+        "pathParameters": {},
+        "server": "https://api.example.com/v1",
+        "path": "/pets"
+      },
+      "verdict": "passed",
+      "expect": "invalid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/name",
+          "specPointer": "/paths/~1pets/post/requestBody/content/application~1json/schema/properties/name/minLength",
+          "message": "the request body at /name does not satisfy its schema (minLength): '' should be non-empty",
+          "expected": 1,
+          "actual": "",
+          "keyword": "minLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "rejectedBy": [
+        {
+          "code": "request.body.schema",
+          "exchangePointer": "/request/body/json/name"
+        }
+      ],
+      "reason": "The spec rejects this negative case, as expected: request.body.schema.",
+      "caseIndex": 3
+    },
+    {
+      "index": 4,
+      "name": "A good pet is refused",
+      "request": {
+        "method": "POST",
+        "target": "https://api.example.com/v1/pets"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /pets is POST /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "addPet",
+          "method": "POST",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/post"
+        },
+        "pathParameters": {},
+        "server": "https://api.example.com/v1",
+        "path": "/pets"
+      },
+      "verdict": "failed",
+      "expect": "invalid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "rejectedBy": [],
+      "reason": "This negative case expects the spec to reject the exchange, but no error was found.",
+      "responseKey": "201",
+      "caseIndex": 4
+    },
+    {
+      "index": 5,
+      "name": "Traced | debug call",
+      "request": {
+        "method": "GET",
+        "target": "https://api.example.com/v1/pets/3?debug=1"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/3 is GET /pets/{petId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{petId}",
+          "pointer": "/paths/~1pets~1{petId}/get"
+        },
+        "pathParameters": {
+          "petId": "3"
+        },
+        "server": "https://api.example.com/v1",
+        "path": "/pets/3"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "request.header.undeclared",
+          "severity": "warning",
+          "part": "header",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1pets~1{petId}/get/parameters",
+          "message": "the request sends header 'X-Trace-Id', which the operation does not declare",
+          "actual": "X-Trace-Id",
+          "ignored": {
+            "reason": "The gateway adds X-Trace-Id to every request.",
+            "rule": 0
+          }
+        },
+        {
+          "code": "request.query.undeclared",
+          "severity": "warning",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1pets~1{petId}/get/parameters",
+          "message": "the request sends query parameter 'debug', which the operation does not declare",
+          "actual": "debug"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200",
+      "caseIndex": 5
+    }
+  ],
+  "contract": {
+    "slug": "golden",
+    "name": "Golden"
+  },
+  "run": {
+    "number": 7,
+    "revision": 3,
+    "trigger": "manual",
+    "counts": {
+      "passed": 3,
+      "failed": 2,
+      "unchecked": 1,
+      "disabled": 0
+    }
+  }
+}
