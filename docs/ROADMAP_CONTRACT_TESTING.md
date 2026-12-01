@@ -96,7 +96,7 @@ flowchart LR
 
 | Epic | Title | MVP issues | Issues |
 | --- | --- | --- | --- |
-| SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
+| ✅ SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
 | SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
 | SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
 | SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
@@ -111,7 +111,7 @@ flowchart LR
 
 ## 4. Epics and detailed issue descriptions
 
-### SCT-EPIC-1 · [#7366](https://github.com/apiome/apiome/issues/7366) — Foundations and naming
+### ✅ SCT-EPIC-1 · [#7366](https://github.com/apiome/apiome/issues/7366) — Foundations and naming
 
 **Goal.** Make room for Contracts beside Pacts: finish the naming, design the area, define the exchange document every later issue reads, and add the permission, scopes and limits.
 
