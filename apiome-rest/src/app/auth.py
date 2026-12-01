@@ -4,8 +4,9 @@ Authentication module for JWT and API Key validation.
 Supports both JWT tokens (from NextAuth) and API keys for authentication.
 API keys may carry machine scopes (CTG-2.3 / #4473): ``*`` (full access),
 ``diff:read``, ``lint:read``, ``usage:ingest`` (RDG-1.2 / #5760), ``registry:read`` /
-``registry:write`` (CDG-4.3 / #5975) and ``pact:read`` / ``pact:publish`` / ``pact:verify``
-(PFX-4.2 / #6939). Restricted keys are allowlisted by method+path.
+``registry:write`` (CDG-4.3 / #5975), ``pact:read`` / ``pact:publish`` / ``pact:verify``
+(PFX-4.2 / #6939) and ``contracts:check`` / ``contracts:read`` / ``contracts:write`` (SCT-1.4 /
+#7377). Restricted keys are allowlisted by method+path.
 
 A route may appear in the allowlist more than once, each entry naming a different acceptable
 scope: the deploy gate (CTG-4.5 / #4502) is a read over lint grades *and* breaking classification,
@@ -76,6 +77,26 @@ API_KEY_SCOPE_PACT_READ = "pact:read"
 API_KEY_SCOPE_PACT_PUBLISH = "pact:publish"
 API_KEY_SCOPE_PACT_VERIFY = "pact:verify"
 
+#: SCT-1.4 (#7377, V467): Contracts — spec payload contract testing at ``/v1/tenants/{tenant}/contracts``.
+#: Every route of the area is tabled in ``docs/contracts-permission-matrix.json`` with the scope that
+#: admits it; ``tests/test_contracts_permission_matrix.py`` proves the allowlist below matches it.
+#:
+#: * ``contracts:check`` admits the stateless checks (``POST …/contracts/check`` and
+#:   ``…/check-trace``) and nothing else — not even reading a saved contract, whose cases may hold
+#:   real payloads. The route still needs read access to the project it checks against.
+#: * ``contracts:read`` admits the reads of saved contracts: list, contract, cases, revisions, runs,
+#:   status, the contract file and the area's settings.
+#: * ``contracts:write`` admits creating and editing contracts and their cases, importing a contract
+#:   file and starting a run.
+#:
+#: Deleting or restoring a contract and saving the Contracts settings are left to full-access keys.
+#: No contracts scope admits any other route (nor the older ECA check-suite routes under
+#: ``…/contracts/{version_ref}/suite|run|verify-provider``); the route's RBAC check
+#: (``contracts:*``, or the project's ``versions:view`` for a check) still applies to the key's user.
+API_KEY_SCOPE_CONTRACTS_CHECK = "contracts:check"
+API_KEY_SCOPE_CONTRACTS_READ = "contracts:read"
+API_KEY_SCOPE_CONTRACTS_WRITE = "contracts:write"
+
 #: Every route of the Confluent-compatible registry mount (CDG-4.3).
 _REGISTRY_SCHEMA_PATH = r"^/registry/schema/[^/]+"
 #: The Pact Broker mount and the hosted verifier mount (PFX-4.2).
@@ -87,6 +108,9 @@ _PACT_VERSION_PATH = _PACT_BROKER_PATH + r"/pacts/provider/[^/]+/consumer/[^/]+/
 #: verifier when it publishes results (``providerVersionTags`` / ``providerVersionBranch``).
 _PACT_VERSION_TAG_PATH = _PACT_BROKER_PATH + r"/pacticipants/[^/]+/versions/[^/]+/tags/[^/]+/?$"
 _PACT_VERSION_BRANCH_PATH = _PACT_BROKER_PATH + r"/pacticipants/[^/]+/branches/.+/versions/[^/]+/?$"
+#: The Contracts collection (SCT-1.4) and one saved contract under it, addressed by its slug.
+_CONTRACTS_PATH = r"^/v1/tenants/[^/]+/contracts"
+_CONTRACT_PATH = _CONTRACTS_PATH + r"/[^/]+"
 
 #: (HTTP method, path regex) → an acceptable scope for restricted machine keys. A route may have
 #: several entries; holding **any** of the matched scopes admits the call.
@@ -266,6 +290,23 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
         re.compile(_PACT_VERIFIER_PATH + r"/providers/[^/]+/provider-states/[^/]+/?$"),
         API_KEY_SCOPE_PACT_VERIFY,
     ),
+    # SCT-1.4 (#7377): Contracts. contracts:check — the stateless checks only.
+    ("POST", re.compile(_CONTRACTS_PATH + r"/check/?$"), API_KEY_SCOPE_CONTRACTS_CHECK),
+    ("POST", re.compile(_CONTRACTS_PATH + r"/check-trace/?$"), API_KEY_SCOPE_CONTRACTS_CHECK),
+    # contracts:read — saved contracts and what hangs off them, and the area's settings.
+    ("GET", re.compile(_CONTRACTS_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACT_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|file)/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACT_PATH + r"/(revisions|runs)/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACT_PATH + r"/runs/[^/]+/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    # contracts:write — create and edit contracts and cases, import a contract file, start a run.
+    ("POST", re.compile(_CONTRACTS_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("PATCH", re.compile(_CONTRACT_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("POST", re.compile(_CONTRACT_PATH + r"/cases(/reorder|/from)?/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("PATCH", re.compile(_CONTRACT_PATH + r"/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("DELETE", re.compile(_CONTRACT_PATH + r"/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("POST", re.compile(_CONTRACT_PATH + r"/runs/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("PUT", re.compile(_CONTRACT_PATH + r"/file/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
 )
 
 

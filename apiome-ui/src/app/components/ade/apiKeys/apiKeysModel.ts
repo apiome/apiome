@@ -19,13 +19,17 @@
  * ### The one rule this module does not own
  *
  * The scope *vocabulary* — what `*`, `diff:read`, `lint:read`, `usage:ingest`, `registry:read`,
- * `registry:write`, `pact:read`, `pact:publish` and `pact:verify` mean, and that `*` must
+ * `registry:write`, `pact:read`, `pact:publish`, `pact:verify`, `contracts:check`,
+ * `contracts:read` and `contracts:write` mean, and that `*` must
  * stand alone — is `@/app/utils/apiKeyScopes`, which the REST layer and `lib/db/helper`
  * share. This module presents those scopes; it does not decide them, so the strings a preset
  * produces here are the same strings the database has always stored.
  */
 
 import {
+  API_KEY_SCOPE_CONTRACTS_CHECK,
+  API_KEY_SCOPE_CONTRACTS_READ,
+  API_KEY_SCOPE_CONTRACTS_WRITE,
   API_KEY_SCOPE_DIFF_READ,
   API_KEY_SCOPE_FULL,
   API_KEY_SCOPE_LINT_READ,
@@ -295,9 +299,9 @@ export interface ApiKeyScopeReference {
 }
 
 /**
- * The nine scopes, in the order the reference card lists them (the mockup's three, then
+ * The twelve scopes, in the order the reference card lists them (the mockup's three, then
  * `usage:ingest`, RDG-1.2 / #5760, then the schema registry pair, CDG-4.3 / #5975, then the Pact
- * Broker trio, PFX-4.2 / #6939).
+ * Broker trio, PFX-4.2 / #6939, then the Contracts trio, SCT-1.4 / #7377).
  *
  * Stated once so the card, the create dialog's badges and the table's legend cannot drift
  * into three different descriptions of `lint:read`.
@@ -348,6 +352,21 @@ export const API_KEY_SCOPE_REFERENCE: readonly ApiKeyScopeReference[] = [
     allows: 'Publishes verification results and runs hosted verification only.',
     full: false,
   },
+  {
+    scope: API_KEY_SCOPE_CONTRACTS_CHECK,
+    allows: 'POST …/contracts/check and …/check-trace only — cannot read a saved contract.',
+    full: false,
+  },
+  {
+    scope: API_KEY_SCOPE_CONTRACTS_READ,
+    allows: 'Reads saved contracts, their runs and status at …/contracts only.',
+    full: false,
+  },
+  {
+    scope: API_KEY_SCOPE_CONTRACTS_WRITE,
+    allows: 'Edits contracts and cases and starts runs at …/contracts; never deletes.',
+    full: false,
+  },
 ];
 
 /**
@@ -367,6 +386,9 @@ export function apiKeyScopeUsage(keys: readonly ApiKeyRecord[]): Record<string, 
     [API_KEY_SCOPE_PACT_READ]: 0,
     [API_KEY_SCOPE_PACT_PUBLISH]: 0,
     [API_KEY_SCOPE_PACT_VERIFY]: 0,
+    [API_KEY_SCOPE_CONTRACTS_CHECK]: 0,
+    [API_KEY_SCOPE_CONTRACTS_READ]: 0,
+    [API_KEY_SCOPE_CONTRACTS_WRITE]: 0,
   };
   for (const key of keys) {
     const scopes = apiKeyScopeList(key);
@@ -381,7 +403,7 @@ export function apiKeyScopeUsage(keys: readonly ApiKeyRecord[]): Record<string, 
   return counts;
 }
 
-/** One of the create dialog's ten scope cards. */
+/** One of the create dialog's eleven scope cards. */
 export interface ApiKeyScopePresetOption {
   /** The preset id, which is also the radio's value. */
   value: ApiKeyScopePreset;
@@ -394,8 +416,9 @@ export interface ApiKeyScopePresetOption {
 }
 
 /**
- * The ten presets: the mockup's four, in its order, then the usage-source preset (RDG-1.2), then
- * the two schema registry presets (CDG-4.3), then the three Pact Broker presets (PFX-4.2).
+ * The eleven presets: the mockup's four, in its order, then the usage-source preset (RDG-1.2),
+ * then the two schema registry presets (CDG-4.3), then the three Pact Broker presets (PFX-4.2),
+ * then the Contracts CI preset (SCT-1.4).
  *
  * `scopes` is read from {@link API_KEY_SCOPE_PRESETS} rather than restated, which is what
  * makes the second acceptance criterion — *"scope presets produce the same scope strings as
@@ -461,6 +484,12 @@ export const API_KEY_SCOPE_PRESET_OPTIONS: readonly ApiKeyScopePresetOption[] = 
     label: 'Pact: CI verifier',
     scopes: API_KEY_SCOPE_PRESETS.pact_verify,
     hint: 'Reads pacts and publishes verification results; cannot publish pacts.',
+  },
+  {
+    value: 'contracts_ci',
+    label: 'CI: contract tests',
+    scopes: API_KEY_SCOPE_PRESETS.contracts_ci,
+    hint: 'Checks payloads, reads and runs saved contracts; cannot delete one.',
   },
 ];
 

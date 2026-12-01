@@ -1,0 +1,353 @@
+{
+  "$comment": "Every route of the Contracts area (SCT epics 2-4, and the settings of SCT-6.8): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only), the access_audit action it writes (null = it changes nothing, or is counted instead), 'limits: check' for the check budget and body limit of app.contracts_limits, and for a list GET its list-bounds class ('paged' = a bounded limit parameter, else the reason it carries in apiome-rest/tests/openapi_list_bounds_allowlist.json). Rows are planned before their routes ship (SCT-1.4, #7377); once a route is mounted, apiome-rest/tests/test_contracts_permission_matrix.py also checks that it is listed here, that its audit call is wired and that its list bounds are recorded. 'others' are mounted routes under a contracts path that belong to other features. Slugs in 'reservedSlugs' are route names, so no contract may take one. The grants are apiome.seed_builtin_roles (V467). The Pact resource and its matrix (pacts-permission-matrix.json) are separate.",
+  "roles": {
+    "viewer": {
+      "label": "Viewer",
+      "tenantAdmin": false,
+      "grants": [
+        "contracts:view"
+      ]
+    },
+    "editor": {
+      "label": "Editor",
+      "tenantAdmin": false,
+      "grants": [
+        "contracts:view",
+        "contracts:create",
+        "contracts:edit"
+      ]
+    },
+    "admin": {
+      "label": "Admin",
+      "tenantAdmin": false,
+      "grants": [
+        "contracts:view",
+        "contracts:create",
+        "contracts:edit",
+        "contracts:delete"
+      ]
+    },
+    "owner": {
+      "label": "Owner",
+      "tenantAdmin": true,
+      "grants": [
+        "contracts:view",
+        "contracts:create",
+        "contracts:edit",
+        "contracts:delete"
+      ]
+    }
+  },
+  "scopes": {
+    "contracts:check": "The stateless checks only. Cannot read a saved contract.",
+    "contracts:read": "Reads of saved contracts, cases, revisions, runs, status, contract files and settings.",
+    "contracts:write": "Create and edit contracts and cases, import a contract file, start a run."
+  },
+  "presets": {
+    "contracts_ci": {
+      "label": "CI: contract tests",
+      "scopes": [
+        "contracts:check",
+        "contracts:read",
+        "contracts:write"
+      ]
+    }
+  },
+  "reservedSlugs": [
+    "check",
+    "check-trace",
+    "settings"
+  ],
+  "routes": [
+    {
+      "id": "check",
+      "label": "Check exchanges against a version",
+      "issue": 7382,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/check",
+      "permission": "versions:view",
+      "scope": "contracts:check",
+      "audit": null,
+      "limits": "check",
+      "why": "Stateless: nothing is stored, so the check is counted, not audited. Needs read access to the project checked against, not to saved contracts."
+    },
+    {
+      "id": "check_trace",
+      "label": "Check a workflow trace",
+      "issue": 7394,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/check-trace",
+      "permission": "versions:view",
+      "scope": "contracts:check",
+      "audit": null,
+      "limits": "check",
+      "why": "Stateless, like check."
+    },
+    {
+      "id": "contract.list",
+      "label": "List contracts",
+      "issue": 7386,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "contract.create",
+      "label": "Create a contract",
+      "issue": 7386,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts",
+      "permission": "contracts:create",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.create"
+    },
+    {
+      "id": "contract.read",
+      "label": "Read a contract",
+      "issue": 7386,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "contract.update",
+      "label": "Edit a contract",
+      "issue": 7386,
+      "method": "PATCH",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "contract.delete",
+      "label": "Delete a contract",
+      "issue": 7386,
+      "method": "DELETE",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}",
+      "permission": "contracts:delete",
+      "scope": null,
+      "audit": "contracts.contract.delete",
+      "why": "Removes the contract and its run history: the Contracts admin permission, full-access keys only."
+    },
+    {
+      "id": "contract.restore",
+      "label": "Restore a deleted contract",
+      "issue": 7386,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/restore",
+      "permission": "contracts:delete",
+      "scope": null,
+      "audit": "contracts.contract.update",
+      "why": "Undoes a delete, so it needs what a delete needs. Audited as an update with change=restore."
+    },
+    {
+      "id": "case.list",
+      "label": "List a contract's cases",
+      "issue": 7386,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "bounded-by-parent"
+    },
+    {
+      "id": "case.add",
+      "label": "Add cases",
+      "issue": 7386,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "case.update",
+      "label": "Edit, enable or disable a case",
+      "issue": 7386,
+      "method": "PATCH",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases/{case}",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "case.reorder",
+      "label": "Reorder cases",
+      "issue": 7386,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases/reorder",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "case.delete",
+      "label": "Delete a case",
+      "issue": 7386,
+      "method": "DELETE",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases/{case}",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update",
+      "why": "Removing a case is an edit of the contract; the earlier revision keeps it."
+    },
+    {
+      "id": "case.from",
+      "label": "Build candidate cases from a source",
+      "issue": 7390,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/cases/from",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": null,
+      "limits": "check",
+      "why": "Returns candidates for review and stores nothing, so it is counted, not audited; saving them is case.add."
+    },
+    {
+      "id": "revision.list",
+      "label": "List a contract's revisions",
+      "issue": 7386,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/revisions",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "revision.read",
+      "label": "Read a revision",
+      "issue": 7386,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/revisions/{revision}",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "run.create",
+      "label": "Run a contract",
+      "issue": 7387,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/runs",
+      "permission": "contracts:create",
+      "scope": "contracts:write",
+      "audit": "contracts.run.create"
+    },
+    {
+      "id": "run.list",
+      "label": "List a contract's runs",
+      "issue": 7387,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/runs",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "run.read",
+      "label": "Read a run (or export it)",
+      "issue": 7387,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/runs/{run}",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "run.case",
+      "label": "Read one case of a run",
+      "issue": 7387,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/runs/{run}/cases/{n}",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "contract.status",
+      "label": "Read a contract's latest verdicts",
+      "issue": 7387,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/status",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "file.export",
+      "label": "Export a contract file",
+      "issue": 7389,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/file",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "file.import",
+      "label": "Import a contract file",
+      "issue": 7389,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/file",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "settings.read",
+      "label": "Read the Contracts settings",
+      "issue": 7410,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/settings",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "settings.update",
+      "label": "Save the Contracts settings",
+      "issue": 7410,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/contracts/settings",
+      "permission": "contracts:delete",
+      "scope": null,
+      "audit": "contracts.settings.update",
+      "why": "A workspace setting: the Contracts admin permission, full-access keys only."
+    }
+  ],
+  "others": [
+    {
+      "method": "GET",
+      "path": "/v1/contracts/exchange-schema",
+      "owner": "SCT-1.3 (#7376)",
+      "why": "The public JSON Schema of the exchange document: no credential, no tenant data."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{version_ref}/suite",
+      "owner": "ECA-1.1",
+      "why": "The older contract-suite compiler (verification). Guarded by the project's permissions; no contracts scope admits it."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{version_ref}/run",
+      "owner": "ECA-2.1",
+      "why": "The older contract runner (verification). No contracts scope admits it."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/contracts/{version_ref}/verify-provider",
+      "owner": "ECA-2.2",
+      "why": "Provider verification. No contracts scope admits it."
+    }
+  ]
+}

@@ -63,6 +63,8 @@ export const RESOURCES: readonly PermissionResource[] = [
   { key: 'teams', label: 'Teams' },
   // PFX-1.1 (#6914): the Pact Broker registry — pacticipants, their versions, branches and tags.
   { key: 'pacts', label: 'Pacts' },
+  // SCT-1.4 (#7377): Contracts — saved contracts, their cases, runs and the area's settings.
+  { key: 'contracts', label: 'Contracts' },
   // COA-5.15 (#7092): where the workspace's documents are kept. Its only action is `manage`.
   { key: 'document_store', label: 'Document storage' },
 ];

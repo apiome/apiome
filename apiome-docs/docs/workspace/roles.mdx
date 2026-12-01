@@ -39,8 +39,8 @@ it; the editor says so above the description.
 
 Rows are resources — **Projects**, **Versions**, **Classes**, **Properties**, **Paths**,
 **Primitives / Types**, **Imports**, **Members**, **API keys**, **Billing**, **Lint findings**,
-**Verification targets**, **Verification evidence**, **Consumer contracts**, **Teams**, **Pacts**
-and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
+**Verification targets**, **Verification evidence**, **Consumer contracts**, **Teams**, **Pacts**,
+**Contracts** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
 Columns are the actions: **View**, **Create**, **Edit**, **Delete**, **Publish** and **Manage**.
 **Manage** applies to **Document storage** only, which has no other action; a cell that is not a
 permission shows a dash. Each cell is a
@@ -54,7 +54,7 @@ starting an import — and only shows you workspaces you belong to.
   row is fully granted, a dash when it is partly granted, and is empty when nothing is.
 - **“Grant view on all”** ticks **View** on every resource; **“Clear all”** empties the matrix.
 
-The line above the matrix counts what is on — *24 of 81 cells on*.
+The line above the matrix counts what is on — *25 of 86 cells on*.
 
 **Teams** (`teams`) controls [teams](./teams.mdx) and their members. The built-in **Owner** and
 **Admin** roles hold all of it; **Editor** and **Viewer** can only view teams. Custom roles do not
@@ -74,6 +74,18 @@ both create and edit. The built-in **Owner** and
 deleting a pacticipant removes its whole version history; **Viewer** can only view. Custom roles do
 not get it automatically. Every change it allows is recorded in the
 [Access audit](../govern/access-audit.mdx#pact-broker-events).
+
+**Contracts** (`contracts`) controls [Contracts](../ship/contracts/contracts-vs-pacts.mdx): saved
+contracts, their cases and revisions, their runs and the area's settings. It is separate from
+**Pacts** — a role can hold one without the other. Checking a payload against a version saves
+nothing, so it needs only **View** on **Versions** for the project checked against, not
+**Contracts**. Reading a saved contract needs **View**, because its cases can hold real requests
+and responses. Saving a contract needs **Create**, and so does starting a run; changing a contract
+or its cases needs **Edit**. **Delete** is the Contracts admin permission: deleting or restoring a
+contract and saving the Contracts settings. The built-in **Owner** and **Admin** roles hold all of
+it; **Editor** can view, create and edit but not delete; **Viewer** can only view. Custom roles do
+not get it automatically. Every change it allows is recorded in the
+[Access audit](../govern/access-audit.mdx#contracts-events).
 
 **Document storage** (`document_store`) has one permission, **Manage**: choosing where the
 workspace's documents are kept — see

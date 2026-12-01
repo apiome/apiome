@@ -40,6 +40,24 @@ describe('apiKeyScopes', () => {
     expect(API_KEY_SCOPE_PRESETS.pact_read).toEqual(['pact:read']);
     expect(API_KEY_SCOPE_PRESETS.pact_publish).toEqual(['pact:read', 'pact:publish']);
     expect(API_KEY_SCOPE_PRESETS.pact_verify).toEqual(['pact:read', 'pact:verify']);
+    expect(API_KEY_SCOPE_PRESETS.contracts_ci).toEqual([
+      'contracts:check',
+      'contracts:read',
+      'contracts:write',
+    ]);
+  });
+
+  test('the Contracts scopes stand on their own (SCT-1.4)', () => {
+    expect(normalizeApiKeyScopes('contracts:check')).toEqual(['contracts:check']);
+    expect(normalizeApiKeyScopes('contracts:read,contracts:write')).toEqual([
+      'contracts:read',
+      'contracts:write',
+    ]);
+    expect(() => normalizeApiKeyScopes('*,contracts:check')).toThrow(/must stand alone/);
+    expect(() => normalizeApiKeyScopes('contracts:delete')).toThrow(
+      /Invalid API key scope "contracts:delete"/,
+    );
+    expect(() => normalizeApiKeyScopes('contracts:delete')).toThrow(/contracts:check/);
   });
 
   test('the Pact Broker scopes stand on their own (PFX-4.2)', () => {
@@ -83,5 +101,10 @@ describe('apiKeyScopes', () => {
     expect(presetFromScopes(['pact:read'])).toBe('pact_read');
     expect(presetFromScopes(['pact:publish', 'pact:read'])).toBe('pact_publish');
     expect(presetFromScopes(['pact:verify', 'pact:read'])).toBe('pact_verify');
+    expect(presetFromScopes(['contracts:write', 'contracts:check', 'contracts:read'])).toBe(
+      'contracts_ci',
+    );
+    // A single Contracts scope has no preset of its own.
+    expect(presetFromScopes(['contracts:check'])).toBe('full');
   });
 });

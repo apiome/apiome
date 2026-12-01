@@ -50,7 +50,7 @@ MCP key.
 
 ## Scopes
 
-A key carries one of ten presets, chosen when it is created:
+A key carries one of eleven presets, chosen when it is created:
 
 | Preset | Scopes | Allows |
 | --- | --- | --- |
@@ -64,6 +64,7 @@ A key carries one of ten presets, chosen when it is created:
 | **Pact: read-only** | `pact:read` | Reads of the [Pact Broker](../ship/pact-broker/overview.mdx) only — for `can-i-deploy` checks |
 | **Pact: consumer + deploy** | `pact:read` `pact:publish` | Also publishes pacts and records deployments and releases — for consumer and deploy jobs |
 | **Pact: CI verifier** | `pact:read` `pact:verify` | Reads pacts and publishes verification results; cannot publish a pact — for provider verification jobs |
+| **CI: contract tests** | `contracts:check` `contracts:read` `contracts:write` | Checks payloads, and reads, edits and runs saved [contracts](../ship/contracts/contracts-vs-pacts.mdx); cannot delete one — for contract-test jobs |
 
 Give pipelines the narrowest preset that works: a contract gate needs only `diff:read`. A key's
 scopes cannot be changed after it is created — create a new key instead. See [CI diff
@@ -107,6 +108,26 @@ lists what each scope allows.
 <Screenshot id="api-keys-pact-scope" alt="The Create API key dialog with the Pact: CI verifier preset chosen: the pact:read and pact:verify scopes, a Ledger API verifier name and 365 days to expiry" />
 
 Pact tooling sends the key as a bearer token or as the **password** of basic auth.
+
+### A key for contract tests
+
+A pipeline that checks payloads against a version, or runs saved
+[contracts](../ship/contracts/contracts-vs-pacts.mdx), uses a key with the **CI: contract tests**
+preset. It reaches `/v1/tenants/{tenant}/contracts` and nothing else — it cannot publish a pact or a
+version. Its three scopes allow different things:
+
+| Scope | Allows |
+| --- | --- |
+| `contracts:check` | `POST …/contracts/check` and `…/check-trace` only: check exchanges or a workflow trace against a version. Nothing is saved, and the key cannot read a saved contract |
+| `contracts:read` | Reads of saved contracts: their cases, revisions, runs, status, contract files and the Contracts settings |
+| `contracts:write` | Creating and editing contracts and their cases, importing a contract file and starting a run |
+
+Deleting or restoring a contract and saving the Contracts settings need a **Full access** key. The
+key's member still needs the permission each call asks for: **Contracts** in their
+[role](./roles.mdx#the-permission-matrix) for saved contracts, and **View** on **Versions** for the
+project a check is run against.
+
+<Screenshot id="api-keys-contracts-scope" alt="The Create API key dialog with the CI: contract tests preset chosen: the contracts:check, contracts:read and contracts:write scopes, an Orders contract tests name and 365 days to expiry" />
 
 ## Create a key
 

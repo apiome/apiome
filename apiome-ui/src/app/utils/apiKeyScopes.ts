@@ -1,6 +1,7 @@
 /**
  * Workspace API key scopes (CTG-2.3 / #4473; `usage:ingest` RDG-1.2 / #5760; `registry:read` /
- * `registry:write` CDG-4.3 / #5975; `pact:read` / `pact:publish` / `pact:verify` PFX-4.2 / #6939).
+ * `registry:write` CDG-4.3 / #5975; `pact:read` / `pact:publish` / `pact:verify` PFX-4.2 / #6939;
+ * `contracts:check` / `contracts:read` / `contracts:write` SCT-1.4 / #7377).
  *
  * `*` = full access (default). CI tokens use `diff:read` and/or `lint:read`. A usage source (an
  * OpenTelemetry Collector, a log shipper) uses `usage:ingest`, which admits only the usage ingest
@@ -8,7 +9,10 @@
  * admit only the Confluent-compatible schema registry at `/registry/schema/{tenant}`. Pact tooling
  * uses `pact:read` (can-i-deploy, fetching pacts), `pact:publish` (publishing pacts, recording
  * deployments) and `pact:verify` (publishing verification results), which admit only the Pact
- * Broker at `/v1/tenants/{tenant}/pact-broker` and the hosted verifier.
+ * Broker at `/v1/tenants/{tenant}/pact-broker` and the hosted verifier. Contracts tooling uses
+ * `contracts:check` (stateless payload checks — it cannot read a saved contract), `contracts:read`
+ * (saved contracts, runs, status) and `contracts:write` (edit contracts, start runs), which admit
+ * only `/v1/tenants/{tenant}/contracts`.
  */
 
 export const API_KEY_SCOPE_FULL = '*';
@@ -20,6 +24,9 @@ export const API_KEY_SCOPE_REGISTRY_WRITE = 'registry:write';
 export const API_KEY_SCOPE_PACT_READ = 'pact:read';
 export const API_KEY_SCOPE_PACT_PUBLISH = 'pact:publish';
 export const API_KEY_SCOPE_PACT_VERIFY = 'pact:verify';
+export const API_KEY_SCOPE_CONTRACTS_CHECK = 'contracts:check';
+export const API_KEY_SCOPE_CONTRACTS_READ = 'contracts:read';
+export const API_KEY_SCOPE_CONTRACTS_WRITE = 'contracts:write';
 
 export const API_KEY_SCOPE_VOCAB = new Set([
   API_KEY_SCOPE_FULL,
@@ -31,6 +38,9 @@ export const API_KEY_SCOPE_VOCAB = new Set([
   API_KEY_SCOPE_PACT_READ,
   API_KEY_SCOPE_PACT_PUBLISH,
   API_KEY_SCOPE_PACT_VERIFY,
+  API_KEY_SCOPE_CONTRACTS_CHECK,
+  API_KEY_SCOPE_CONTRACTS_READ,
+  API_KEY_SCOPE_CONTRACTS_WRITE,
 ]);
 
 /** Preset ids for the Control Panel create-key scope picker. */
@@ -44,7 +54,8 @@ export type ApiKeyScopePreset =
   | 'registry_client'
   | 'pact_read'
   | 'pact_publish'
-  | 'pact_verify';
+  | 'pact_verify'
+  | 'contracts_ci';
 
 export const API_KEY_SCOPE_PRESETS: Record<ApiKeyScopePreset, string[]> = {
   full: [API_KEY_SCOPE_FULL],
@@ -57,6 +68,11 @@ export const API_KEY_SCOPE_PRESETS: Record<ApiKeyScopePreset, string[]> = {
   pact_read: [API_KEY_SCOPE_PACT_READ],
   pact_publish: [API_KEY_SCOPE_PACT_READ, API_KEY_SCOPE_PACT_PUBLISH],
   pact_verify: [API_KEY_SCOPE_PACT_READ, API_KEY_SCOPE_PACT_VERIFY],
+  contracts_ci: [
+    API_KEY_SCOPE_CONTRACTS_CHECK,
+    API_KEY_SCOPE_CONTRACTS_READ,
+    API_KEY_SCOPE_CONTRACTS_WRITE,
+  ],
 };
 
 /**
@@ -115,5 +131,6 @@ export function presetFromScopes(scopes: string[] | null | undefined): ApiKeySco
   if (normalized === 'pact:read') return 'pact_read';
   if (normalized === 'pact:publish,pact:read') return 'pact_publish';
   if (normalized === 'pact:read,pact:verify') return 'pact_verify';
+  if (normalized === 'contracts:check,contracts:read,contracts:write') return 'contracts_ci';
   return 'full';
 }
