@@ -3,7 +3,7 @@
 /**
  * **Run a verification** — `/ade/dashboard/pacts/verification/new` (PFX-8.8, #7305).
  *
- * The screen for `apiome pact verify`, built to `docs/mockups/contracts/verify.html`:
+ * The screen for `apiome pact verify`, built to `docs/mockups/pacts/verify.html`:
  *
  * 1. **The provider under test** — provider, the version being verified (results are recorded
  *    against it), branch; *Apiome runs it* (a target and how it signs in, or **Add a target…**) or

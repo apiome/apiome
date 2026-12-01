@@ -2,7 +2,7 @@
 
 /**
  * The sources of **Generate a pact from a mock** beside recording (PFX-9.5, #7323), built to
- * `docs/mockups/contracts/pact-from-mock.html`:
+ * `docs/mockups/pacts/pact-from-mock.html`:
  *
  * * {@link SourceChoice} — the radio group: **Record a session**, **Use past traffic**,
  *   **Build from scenarios**, **Keep it current from CI** (PFX-9.6, its panel in `CiPanel.tsx`);

@@ -169,7 +169,7 @@ def pact(consumer: str, provider: str, interactions: List[Dict[str, Any]]) -> Di
         "consumer": {"name": consumer},
         "provider": {"name": provider},
         "interactions": interactions,
-        "metadata": {"pactSpecification": {"version": "4.0"}, "apiome": {"demo": "contracts-petstore"}},
+        "metadata": {"pactSpecification": {"version": "4.0"}, "apiome": {"demo": "pacts-petstore"}},
     }
 
 

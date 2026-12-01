@@ -1,5 +1,5 @@
 /**
- * One consumer ↔ provider pair's contract health and trend — PFX-6.3 (#6955).
+ * One consumer ↔ provider pair's pact health and trend — PFX-6.3 (#6955).
  *
  * Proxies `GET /v1/tenants/{slug}/pact-health/providers/{provider}/consumers/{consumer}` with
  * `window` (`7d`, `30d`, `90d`) only: anything else, a repeated or empty parameter or an unknown

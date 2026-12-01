@@ -1,6 +1,6 @@
 /**
  * The **Publish a consumer pact** page — PFX-8.3 (#7300), built to
- * `docs/mockups/contracts/publish-pact.html` (Notes → States):
+ * `docs/mockups/pacts/publish-pact.html` (Notes → States):
  *
  * * several files at once: each row shows its pair, spec and count; an invalid file marks its row
  *   (“Not a pact: missing consumer”) and the others still publish; the header keeps the action cap;

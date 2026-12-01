@@ -41,12 +41,12 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 from pydantic.alias_generators import to_camel
 
 from .consumer_impact import ConsumerImpactReport
 from .maturity_gate import MaturityJudgement, is_level_key
-from .pact_matrix import Verdict as ContractVerdict
+from .pact_matrix import Verdict as PactVerdict
 
 __all__ = [
     "BREAKING_SEVERITIES",
@@ -62,9 +62,11 @@ __all__ = [
     "POLICY_SOURCE_TENANT",
     "SIGNAL_BREAKING",
     "SIGNAL_CONSUMERS",
-    "SIGNAL_CONTRACTS",
+    "DEPRECATED_SIGNAL_ALIASES",
+    "SIGNAL_CONTRACTS_DEPRECATED",
     "SIGNAL_LINT",
     "SIGNAL_MATURITY",
+    "SIGNAL_PACTS",
     "SIGNAL_VERIFICATION",
     "STATUS_FAIL",
     "STATUS_NOT_CONFIGURED",
@@ -73,7 +75,7 @@ __all__ = [
     "STATUS_WARN",
     "BreakingThresholds",
     "ConsumerThresholds",
-    "ContractThresholds",
+    "PactThresholds",
     "DeployGatePolicyOut",
     "DeployGateReport",
     "DeployGateThresholds",
@@ -86,7 +88,9 @@ __all__ = [
     "canonical_thresholds_body",
     "evaluate_breaking",
     "evaluate_consumers",
-    "evaluate_contracts",
+    "deprecated_signal_aliases",
+    "evaluate_pacts",
+    "threshold_deprecations",
     "evaluate_lint",
     "evaluate_maturity",
     "evaluate_verification",
@@ -113,10 +117,15 @@ SIGNAL_BREAKING = "breaking"
 SIGNAL_CONSUMERS = "consumers"
 SIGNAL_VERIFICATION = "verification"
 SIGNAL_MATURITY = "maturity"
-SIGNAL_CONTRACTS = "contracts"
+#: The Pact ``can-i-deploy`` verdict (PFX-7.2). Called ``contracts`` until SCT-1.1 (#7374).
+SIGNAL_PACTS = "pacts"
+#: The old name of :data:`SIGNAL_PACTS`. Still reported (as a deprecated copy) and still accepted
+#: as a threshold key for one release, then removed. "Contracts" now names the spec payload
+#: contract-testing feature, so the Pact signal may not keep the name.
+SIGNAL_CONTRACTS_DEPRECATED = "contracts"
 
 #: The signals, in the order they are reported. Fixed so a diff of two gate responses lines up;
-#: ``maturity`` (GVM-1.3) and ``contracts`` (PFX-7.2) are appended so existing positions do not
+#: ``maturity`` (GVM-1.3) and ``pacts`` (PFX-7.2) are appended so existing positions do not
 #: move.
 GATE_SIGNALS: Tuple[str, ...] = (
     SIGNAL_LINT,
@@ -124,8 +133,12 @@ GATE_SIGNALS: Tuple[str, ...] = (
     SIGNAL_CONSUMERS,
     SIGNAL_VERIFICATION,
     SIGNAL_MATURITY,
-    SIGNAL_CONTRACTS,
+    SIGNAL_PACTS,
 )
+
+#: Deprecated signal name → the signal that replaced it. Each one is reported as a copy of its
+#: replacement (marked ``deprecated``, never part of the verdict) for one release.
+DEPRECATED_SIGNAL_ALIASES: Dict[str, str] = {SIGNAL_CONTRACTS_DEPRECATED: SIGNAL_PACTS}
 
 STATUS_PASS = "pass"
 STATUS_WARN = "warn"
@@ -196,16 +209,22 @@ REASON_VERIFICATION_FRESH = "verification-fresh"
 #: method, a GraphQL subscription): the evidence is partial, so the signal warns (XPC-3.2).
 REASON_VERIFICATION_PARTIAL = "verification-partial"
 
-#: Appended to every "could not read this signal" detail by the service.
-REASON_CONTRACTS_NOT_BOUND = "contracts-no-pacticipant"
-REASON_CONTRACTS_VERSION_NOT_RECORDED = "contracts-version-not-recorded"
-REASON_CONTRACTS_NO_INTEGRATIONS = "contracts-no-integrations"
-REASON_CONTRACTS_FORBIDDEN = "contracts-forbidden"
-REASON_CONTRACTS_DEPLOYABLE = "contracts-deployable"
-REASON_CONTRACTS_UNVERIFIED_PROVIDER = "contracts-provider-contract-unverified"
-REASON_CONTRACTS_NOT_DEPLOYABLE = "contracts-not-deployable"
-REASON_CONTRACTS_PENDING_RESULTS = "contracts-verification-pending"
+REASON_PACTS_NOT_BOUND = "pacts-no-pacticipant"
+REASON_PACTS_VERSION_NOT_RECORDED = "pacts-version-not-recorded"
+REASON_PACTS_NO_INTEGRATIONS = "pacts-no-integrations"
+REASON_PACTS_FORBIDDEN = "pacts-forbidden"
+REASON_PACTS_DEPLOYABLE = "pacts-deployable"
+REASON_PACTS_UNVERIFIED_PROVIDER = "pacts-provider-contract-unverified"
+REASON_PACTS_NOT_DEPLOYABLE = "pacts-not-deployable"
+REASON_PACTS_PENDING_RESULTS = "pacts-verification-pending"
 
+#: The ``pacts-*`` reasons under the names they had before SCT-1.1 (#7374). The deprecated
+#: ``contracts`` signal entry carries these, so a pipeline that branches on the old signal *and*
+#: its old reasons keeps working for the one release the alias lives.
+_LEGACY_PACTS_PREFIX = "pacts-"
+_LEGACY_CONTRACTS_PREFIX = "contracts-"
+
+#: Appended to every "could not read this signal" detail by the service.
 REASON_SIGNAL_UNAVAILABLE = "signal-unavailable"
 
 #: Verification outcomes that mean the deployment did not agree with its contract.
@@ -344,8 +363,8 @@ class MaturityThresholds(_CamelModel):
     )
 
 
-class ContractThresholds(_CamelModel):
-    """Where the Pact ``can-i-deploy`` question (PFX-7.2) is asked.
+class PactThresholds(_CamelModel):
+    """Where the Pact ``can-i-deploy`` question (PFX-7.2) is asked — the ``pacts`` group.
 
     The verdict itself has no rungs: it is the shared :func:`app.pact_matrix.deployment_verdict`.
     Only the destination is configurable.
@@ -366,7 +385,7 @@ class ContractThresholds(_CamelModel):
     publish_policy: str = Field(
         default="warn",
         description=(
-            "PFX-7.3: what a failing contract does to a version publish — `off` (never "
+            "PFX-7.3: what a failing pact does to a version publish — `off` (never "
             "surfaces), `warn` (the publish dialog warns; publish proceeds) or `block` "
             "(refused unless force-published with a reason). Does not change the gate verdict."
         ),
@@ -389,7 +408,43 @@ class DeployGateThresholds(_CamelModel):
     consumers: ConsumerThresholds = Field(default_factory=ConsumerThresholds)
     verification: VerificationThresholds = Field(default_factory=VerificationThresholds)
     maturity: MaturityThresholds = Field(default_factory=MaturityThresholds)
-    contracts: ContractThresholds = Field(default_factory=ContractThresholds)
+    pacts: PactThresholds = Field(
+        default_factory=PactThresholds,
+        description=(
+            "The Pact can-i-deploy signal. `contracts` is accepted as a deprecated spelling of "
+            "this key for one release (SCT-1.1)."
+        ),
+    )
+
+    @model_validator(mode="before")
+    @classmethod
+    def _accept_deprecated_contracts_key(cls, data: Any) -> Any:
+        """Read the deprecated ``contracts`` group as ``pacts`` (SCT-1.1, one release).
+
+        Stored policies written before the rename carry ``contracts``; so do pipelines that have
+        not moved yet. Sending both is refused when they disagree, because either choice would
+        silently drop half of what the caller asked for.
+
+        Args:
+            data: The raw body, before field validation.
+
+        Returns:
+            The body with ``contracts`` moved to ``pacts``.
+
+        Raises:
+            ValueError: When ``contracts`` and ``pacts`` are both present and differ.
+        """
+        if not isinstance(data, Mapping) or SIGNAL_CONTRACTS_DEPRECATED not in data:
+            return data
+        body = dict(data)
+        legacy = body.pop(SIGNAL_CONTRACTS_DEPRECATED)
+        if SIGNAL_PACTS in body and body[SIGNAL_PACTS] != legacy:
+            raise ValueError(
+                "Send the Pact thresholds once, as `pacts`: `contracts` is its deprecated name "
+                "and the two groups disagree."
+            )
+        body.setdefault(SIGNAL_PACTS, legacy)
+        return body
 
 
 #: What a tenant that has configured nothing is judged against.
@@ -433,7 +488,11 @@ def thresholds_content_fingerprint(thresholds: DeployGateThresholds) -> str:
         body.pop("maturity", None)
     # PFX-7.3: the publish policy decides what a verdict does to a publish, not the verdict, so
     # it stays out of the digest the check-suite evaluations are keyed on.
-    body.get("contracts", {}).pop("publishPolicy", None)
+    pacts = body.pop(SIGNAL_PACTS, {})
+    pacts.pop("publishPolicy", None)
+    # SCT-1.1: the group is digested under its pre-rename key, so renaming `contracts` to `pacts`
+    # does not change a single stored fingerprint (nor stale the evaluations keyed on them).
+    body[SIGNAL_CONTRACTS_DEPRECATED] = pacts
     blob = json.dumps(
         body,
         sort_keys=True,
@@ -441,6 +500,26 @@ def thresholds_content_fingerprint(thresholds: DeployGateThresholds) -> str:
         ensure_ascii=False,
     )
     return f"sha256:{hashlib.sha256(blob.encode('utf-8')).hexdigest()}"
+
+
+def threshold_deprecations(body: Optional[Mapping[str, Any]]) -> List[str]:
+    """Name every deprecated spelling a submitted threshold body used (SCT-1.1).
+
+    The body is still accepted; the policy response echoes these lines in ``deprecations`` so
+    the caller learns about the rename from the answer rather than from a later release.
+
+    Args:
+        body: The submitted ``ctg.gate-policy.v1`` body (anything; non-objects yield nothing).
+
+    Returns:
+        One human sentence per deprecated key; empty when the body is current.
+    """
+    if not isinstance(body, Mapping) or SIGNAL_CONTRACTS_DEPRECATED not in body:
+        return []
+    return [
+        "The `contracts` threshold group is deprecated and was read as `pacts`; send `pacts` "
+        "instead. `contracts` stops being accepted after the next release."
+    ]
 
 
 def _validate_thresholds(thresholds: DeployGateThresholds) -> List[str]:
@@ -567,7 +646,10 @@ class GateSignal(_CamelModel):
     """
 
     signal: str = Field(
-        description="`lint` | `breaking` | `consumers` | `verification` | `maturity` | `contracts`."
+        description=(
+            "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts`; also "
+            "`contracts`, the deprecated copy of `pacts` (see `deprecated`)."
+        )
     )
     status: str = Field(description="`pass` | `warn` | `fail` | `not_configured` | `unknown`.")
     satisfied: Optional[bool] = Field(
@@ -578,6 +660,16 @@ class GateSignal(_CamelModel):
     link: Optional[str] = Field(default=None, description="Where to read the evidence.")
     data: Dict[str, Any] = Field(
         default_factory=dict, description="The facts behind the judgment."
+    )
+    deprecated: bool = Field(
+        default=False,
+        description=(
+            "True on a deprecated alias entry: a copy of `replacedBy`, reported for one release "
+            "under its old name and old reason codes. It never counts toward the verdict."
+        ),
+    )
+    replaced_by: Optional[str] = Field(
+        default=None, description="On a deprecated entry, the signal to read instead."
     )
 
 
@@ -607,6 +699,13 @@ class DeployGatePolicyOut(_CamelModel):
         default=False,
         description="True when a saved policy could not be read and the default stood in.",
     )
+    deprecations: List[str] = Field(
+        default_factory=list,
+        description=(
+            "Deprecated spellings the request used and that were accepted anyway (for example "
+            "the `contracts` threshold group, now `pacts`). Empty on a current request."
+        ),
+    )
 
 
 class DeployGateReport(_CamelModel):
@@ -623,7 +722,8 @@ class DeployGateReport(_CamelModel):
             ``status`` is ``pass`` by the partial-inputs rule — branch on this, not on the status,
             if an unconfigured project must not read as a green light.
         counts: Signals per status.
-        signals: All of them, always, in :data:`GATE_SIGNALS` order.
+        signals: All of them, always, in :data:`GATE_SIGNALS` order, followed by the deprecated
+            alias copies (``deprecated: true``) that are still reported for one release.
         policy: The thresholds this verdict was judged under.
     """
 
@@ -1268,16 +1368,16 @@ def evaluate_maturity(
     )
 
 
-def evaluate_contracts(
+def evaluate_pacts(
     *,
-    verdict: ContractVerdict,
+    verdict: PactVerdict,
     pacticipant: str,
     version: str,
     environment: Optional[str],
     link: Optional[str] = None,
     extra: Optional[Mapping[str, Any]] = None,
 ) -> GateSignal:
-    """Turn the shared can-i-deploy verdict into the gate's ``contracts`` signal (PFX-7.2).
+    """Turn the shared can-i-deploy verdict into the gate's ``pacts`` signal (PFX-7.2).
 
     The verdict comes from :func:`app.pact_matrix.deployment_verdict` — the function behind
     ``GET /can-i-deploy`` — so the gate and the broker route cannot disagree:
@@ -1314,38 +1414,38 @@ def evaluate_contracts(
     detail = verdict.reason or "No verification rows."
     if verdict.deployable is None:
         return unavailable_signal(
-            SIGNAL_CONTRACTS,
+            SIGNAL_PACTS,
             status=STATUS_UNKNOWN,
-            reason=REASON_CONTRACTS_PENDING_RESULTS,
+            reason=REASON_PACTS_PENDING_RESULTS,
             detail=detail,
             link=link,
             data=data,
         )
     if verdict.deployable is False:
         return GateSignal(
-            signal=SIGNAL_CONTRACTS,
+            signal=SIGNAL_PACTS,
             status=STATUS_FAIL,
             satisfied=False,
-            reason=REASON_CONTRACTS_NOT_DEPLOYABLE,
+            reason=REASON_PACTS_NOT_DEPLOYABLE,
             detail=detail,
             link=link,
             data=data,
         )
     if warnings:
         return GateSignal(
-            signal=SIGNAL_CONTRACTS,
+            signal=SIGNAL_PACTS,
             status=STATUS_WARN,
             satisfied=False,
-            reason=REASON_CONTRACTS_UNVERIFIED_PROVIDER,
+            reason=REASON_PACTS_UNVERIFIED_PROVIDER,
             detail=detail,
             link=link,
             data=data,
         )
     return GateSignal(
-        signal=SIGNAL_CONTRACTS,
+        signal=SIGNAL_PACTS,
         status=STATUS_PASS,
         satisfied=True,
-        reason=REASON_CONTRACTS_DEPLOYABLE,
+        reason=REASON_PACTS_DEPLOYABLE,
         detail=detail,
         link=link,
         data=data,
@@ -1482,13 +1582,14 @@ def build_gate_report(
         The complete :class:`DeployGateReport`.
     """
     ordered = sorted(
-        signals,
+        (s for s in signals if not s.deprecated),
         key=lambda s: GATE_SIGNALS.index(s.signal) if s.signal in GATE_SIGNALS else len(
             GATE_SIGNALS
         ),
     )
     status = overall_status(ordered)
     counts = status_counts(ordered)
+    reported = list(ordered) + deprecated_signal_aliases(ordered)
     return DeployGateReport(
         status=status,
         summary=gate_summary(status, ordered, version_label=version_label),
@@ -1501,6 +1602,43 @@ def build_gate_report(
         evaluated_at=evaluated_at or datetime.now(timezone.utc),
         evaluated_signals=counts[STATUS_PASS] + counts[STATUS_WARN] + counts[STATUS_FAIL],
         counts=counts,
-        signals=list(ordered),
+        signals=reported,
         policy=policy,
     )
+
+
+def deprecated_signal_aliases(signals: Sequence[GateSignal]) -> List[GateSignal]:
+    """Copy each renamed signal under its deprecated name (SCT-1.1, one release).
+
+    The copy keeps the status, detail, link and data, takes the old ``contracts-*`` reason code,
+    and is marked ``deprecated`` with ``replacedBy`` naming the new signal. It is appended after
+    the real signals and is never counted, so the verdict, ``counts`` and ``evaluatedSignals``
+    are exactly what they would be without it.
+
+    Args:
+        signals: The judged (current-name) signals.
+
+    Returns:
+        One deprecated copy per signal that has an old name; empty when none does.
+    """
+    replaced = {new: old for old, new in DEPRECATED_SIGNAL_ALIASES.items()}
+    aliases: List[GateSignal] = []
+    for signal in signals:
+        old_name = replaced.get(signal.signal)
+        if old_name is None:
+            continue
+        reason = signal.reason
+        if reason.startswith(_LEGACY_PACTS_PREFIX):
+            reason = _LEGACY_CONTRACTS_PREFIX + reason[len(_LEGACY_PACTS_PREFIX):]
+        aliases.append(
+            signal.model_copy(
+                update={
+                    "signal": old_name,
+                    "reason": reason,
+                    "deprecated": True,
+                    "replaced_by": signal.signal,
+                    "data": dict(signal.data),
+                }
+            )
+        )
+    return aliases

@@ -3,7 +3,7 @@
 /**
  * The §The same, from anywhere specimens of the gallery (PFX-8.2, #7299).
  *
- * The production counterpart of the `.ct-cli` card in `docs/mockups/contracts/*.html`:
+ * The production counterpart of the `.ct-cli` card in `docs/mockups/pacts/*.html`:
  *
  *   1. A publish form whose block follows the fields as they are typed — the four pills, the
  *      GitHub Action's own inputs, and the broker token only ever as a variable.

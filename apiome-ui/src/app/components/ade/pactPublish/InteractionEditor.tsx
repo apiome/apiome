@@ -2,7 +2,7 @@
 
 /**
  * **Write interactions** — the interaction editor on the Publish page (PFX-8.5, #7302), built to
- * `docs/mockups/contracts/publish-pact.html` (`src-build`):
+ * `docs/mockups/pacts/publish-pact.html` (`src-build`):
  *
  * * The pair: consumer and provider. Leaving the provider field reads the provider's spec, state
  *   catalogue and mock scenarios (`/api/pact/publish/provider-spec`).

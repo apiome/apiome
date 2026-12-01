@@ -2,7 +2,7 @@
 
 /**
  * Step 1 of the **Migration wizard** — **Connect** (PFX-8.16, #7313), built to
- * `docs/mockups/contracts/migrate.html`.
+ * `docs/mockups/pacts/migrate.html`.
  *
  * The broker's URL, how to sign in (an API token, or a username and password), and **Test
  * connection**, which says what was found (*PactFlow · 42 pacticipants found*) or why not (*Could not

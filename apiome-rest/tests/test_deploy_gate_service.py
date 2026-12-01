@@ -575,7 +575,7 @@ def test_without_a_ladder_the_maturity_signal_is_not_configured_and_excluded():
     assert maturity.status == STATUS_NOT_CONFIGURED
     assert maturity.reason == "maturity-no-ladder"
     assert maturity.link.endswith(f"/{_REVISION}/lint/level")
-    assert [s.signal for s in report.signals][-2:] == [SIGNAL_MATURITY, SIGNAL_CONTRACTS]
+    assert [s.signal for s in report.signals][-3:] == [SIGNAL_MATURITY, SIGNAL_PACTS, "contracts"]
 
 
 def test_a_revision_below_min_maturity_level_fails_the_gate():
@@ -615,11 +615,11 @@ def test_an_unreadable_maturity_level_costs_only_that_signal():
 # ---------------------------------------------------------------------------------------------
 
 from app.deploy_gate import (  # noqa: E402
-    REASON_CONTRACTS_FORBIDDEN,
-    REASON_CONTRACTS_NO_INTEGRATIONS,
-    REASON_CONTRACTS_NOT_BOUND,
-    REASON_CONTRACTS_VERSION_NOT_RECORDED,
-    SIGNAL_CONTRACTS,
+    REASON_PACTS_FORBIDDEN,
+    REASON_PACTS_NO_INTEGRATIONS,
+    REASON_PACTS_NOT_BOUND,
+    REASON_PACTS_VERSION_NOT_RECORDED,
+    SIGNAL_PACTS,
     DeployGatePolicyOut,
     thresholds_from_body,
 )
@@ -659,31 +659,31 @@ def _row(success):
 
 
 def _contracts(**kwargs):
-    return _signal(_gate(changelog=_changelog_row(), **kwargs), SIGNAL_CONTRACTS)
+    return _signal(_gate(changelog=_changelog_row(), **kwargs), SIGNAL_PACTS)
 
 
 def test_a_project_with_no_pacticipant_has_no_contract_signal():
     signal = _contracts()
     assert signal.status == STATUS_NOT_CONFIGURED
-    assert signal.reason == REASON_CONTRACTS_NOT_BOUND
+    assert signal.reason == REASON_PACTS_NOT_BOUND
 
 
 def test_a_version_never_published_to_the_pacticipant_is_not_configured():
     signal = _contracts(pacticipants=_BOUND, recorded=False)
     assert signal.status == STATUS_NOT_CONFIGURED
-    assert signal.reason == REASON_CONTRACTS_VERSION_NOT_RECORDED
+    assert signal.reason == REASON_PACTS_VERSION_NOT_RECORDED
 
 
 def test_a_pacticipant_with_no_pacts_is_not_configured():
     signal = _contracts(pacticipants=_BOUND, matrix=MatrixResult())
     assert signal.status == STATUS_NOT_CONFIGURED
-    assert signal.reason == REASON_CONTRACTS_NO_INTEGRATIONS
+    assert signal.reason == REASON_PACTS_NO_INTEGRATIONS
 
 
 def test_a_caller_without_pacts_view_gets_unknown_and_nothing_is_read():
     signal = _contracts(pacticipants=_BOUND, pacts_permitted=False)
     assert signal.status == STATUS_UNKNOWN
-    assert signal.reason == REASON_CONTRACTS_FORBIDDEN
+    assert signal.reason == REASON_PACTS_FORBIDDEN
 
 
 def test_a_verified_pact_passes_with_the_shared_verdict_in_the_data():
@@ -700,7 +700,7 @@ def test_a_verified_pact_passes_with_the_shared_verdict_in_the_data():
 def test_a_failed_verification_fails_the_gate():
     result = MatrixResult(considered_rows=[_row(False)], integrations=[_integration()])
     report = _gate(changelog=_changelog_row(), pacticipants=_BOUND, matrix=result)
-    signal = _signal(report, SIGNAL_CONTRACTS)
+    signal = _signal(report, SIGNAL_PACTS)
     assert signal.status == STATUS_FAIL
     assert signal.satisfied is False
     assert report.status == STATUS_FAIL
@@ -710,7 +710,7 @@ def test_a_failed_verification_fails_the_gate():
 def test_a_missing_verification_result_is_unknown_and_excluded_but_counted():
     result = MatrixResult(considered_rows=[_row(None)], integrations=[_integration()])
     report = _gate(changelog=_changelog_row(), pacticipants=_BOUND, matrix=result)
-    signal = _signal(report, SIGNAL_CONTRACTS)
+    signal = _signal(report, SIGNAL_PACTS)
     assert signal.status == STATUS_UNKNOWN
     assert signal.data["deployable"] is None
     assert report.counts[STATUS_UNKNOWN] >= 1
@@ -729,7 +729,7 @@ def test_the_verdict_is_the_one_the_can_i_deploy_route_gives():
 
 def test_the_configured_environment_is_what_is_asked():
     policy = DeployGatePolicyOut(
-        source="tenant", thresholds=thresholds_from_body({"contracts": {"environment": "production"}})
+        source="tenant", thresholds=thresholds_from_body({"pacts": {"environment": "production"}})
     )
     result = MatrixResult(considered_rows=[_row(True)], integrations=[_integration()])
     with patch("app.deploy_gate_service.load_policy", return_value=policy):
@@ -737,7 +737,7 @@ def test_the_configured_environment_is_what_is_asked():
     args, _ = _gate.matrix_args
     assert args[3].environment_name == "production"
     assert args[2][0].version_number == "1.2.0"
-    assert _signal(report, SIGNAL_CONTRACTS).data["environment"] == "production"
+    assert _signal(report, SIGNAL_PACTS).data["environment"] == "production"
 
 
 def test_without_an_environment_the_latest_counterparts_are_asked():
@@ -756,18 +756,18 @@ def test_a_second_bound_pacticipant_is_reported_not_dropped():
 
 def test_an_unreadable_matrix_costs_only_the_contract_signal():
     report = _gate(changelog=_changelog_row(), pacticipants=_BOUND, matrix=RuntimeError("db down"))
-    assert _signal(report, SIGNAL_CONTRACTS).status == STATUS_UNKNOWN
-    assert _signal(report, SIGNAL_CONTRACTS).reason == REASON_SIGNAL_UNAVAILABLE
+    assert _signal(report, SIGNAL_PACTS).status == STATUS_UNKNOWN
+    assert _signal(report, SIGNAL_PACTS).reason == REASON_SIGNAL_UNAVAILABLE
     assert _signal(report, SIGNAL_LINT).status == STATUS_PASS
 
 
 def test_an_unverified_provider_contract_warns():
-    from app.deploy_gate import evaluate_contracts
+    from app.deploy_gate import evaluate_pacts
 
     verdict = Verdict(
         deployable=True,
         reasons=(Reason("warning", "provider-contract-unverified", "unverified"), Reason("success", "verified", "ok")),
         counts={"success": 1, "failed": 0, "unknown": 0},
     )
-    signal = evaluate_contracts(verdict=verdict, pacticipant="p", version="1", environment=None)
+    signal = evaluate_pacts(verdict=verdict, pacticipant="p", version="1", environment=None)
     assert signal.status == STATUS_WARN

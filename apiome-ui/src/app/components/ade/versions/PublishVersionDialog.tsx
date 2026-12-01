@@ -60,7 +60,7 @@ import {
 } from '@/app/components/ui/Select';
 import { Textarea } from '@/app/components/ui/Textarea';
 import { PublishGuideViolationsPanel } from '@/app/components/ade/dashboard/PublishGuideViolationsPanel';
-import { ContractsPublishGatePanel } from '@/app/components/ade/dashboard/ContractsPublishGatePanel';
+import { PactsPublishGatePanel } from '@/app/components/ade/dashboard/PactsPublishGatePanel';
 import { BreakingPublishGuardrailPanel } from '@/app/components/ade/dashboard/BreakingPublishGuardrailPanel';
 import VerificationPolicyDecisionPanel from '@/app/components/ade/dashboard/VerificationPolicyDecisionPanel';
 import { ReviewStatusPanel } from '@/app/components/ade/reviews/ReviewStatusPanel';
@@ -379,8 +379,8 @@ export default function PublishVersionDialog({
                     enabled={open}
                     onDecisionChange={onDecisionChange}
                   />
-                  {/* PFX-7.3: failing contracts — silent unless there is something to say. */}
-                  <ContractsPublishGatePanel
+                  {/* PFX-7.3: failing pacts — silent unless there is something to say. */}
+                  <PactsPublishGatePanel
                     projectId={version.project_id}
                     versionId={version.id}
                     enabled={open}

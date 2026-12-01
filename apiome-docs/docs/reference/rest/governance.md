@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.721.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `governance` · 25 operations
 
@@ -108,6 +108,8 @@ Thresholds are **two-rung**: each signal carries a warn threshold and a fail thr
 
 The default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.
 
+The Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.
+
 Requires `versions:view`.
 
 Operation id: `get_tenant_gate_policy_v1_tenants__tenant_slug__governance_deploy_gate_policy_get`
@@ -136,6 +138,8 @@ Save the tenant-wide policy, replacing whatever it held. Project overrides are l
 Thresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.
 
 The default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.
+
+The Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.
 
 Requires `verification_targets:edit`. Audited as `governance.deploy_gate_policy.update`.
 
@@ -789,6 +793,7 @@ Attributes:
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `updatedBy` | string or null | no | Updated By. |
 | `degraded` | boolean | no | True when a saved policy could not be read and the default stood in. |
+| `deprecations` | array of string | no | Deprecated spellings the request used and that were accepted anyway (for example the `contracts` threshold group, now `pacts`). Empty on a current request. |
 
 ### `DeployGatePolicyPutRequest` {#schema-deploygatepolicyputrequest}
 

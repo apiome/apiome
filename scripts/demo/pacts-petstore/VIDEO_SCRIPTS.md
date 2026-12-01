@@ -28,7 +28,7 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 | 11 | Serving pacts as a mock | 3 min | Serve pacts as a mock |
 | 12 | Webhooks and secrets | 4 min | Webhooks, webhook, delivery, Settings → Secrets |
 | 13 | Health, clean-up and settings | 5 min | Health, pair health, re-publish requests, Settings tabs |
-| 14 | Getting started and getting out | 4 min | Set up contracts, Export a contract, Migrate from a broker |
+| 14 | Getting started and getting out | 4 min | Set up pacts, Export a pact, Migrate from a broker |
 
 ---
 
@@ -39,7 +39,7 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 1. **Click** **Pacts** in the rail. **Say:** "Pacts is where services write down what they
    need from each other, and where Apiome tells you whether a version can deploy."
 2. **Point out** the header: **Publish a pact** (primary), **Publish provider contract**, and the ⋯
-   menu (Run a verification, Derive a pact from a project, Can I deploy?, Set up contracts, Migrate
+   menu (Run a verification, Derive a pact from a project, Can I deploy?, Set up pacts, Migrate
    from a broker).
 3. **Point out** the **Needs you** strip: **1 failing** (Pet Store Mobile → Pet Store API),
    the **pending** pact (the web app's wishlist branch), and the held pact chip with **Review held
@@ -318,7 +318,7 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
    - **CI and commit statuses** (`?tab=ci`): pipeline recipes for GitHub Actions, GitLab CI, Jenkins,
      Azure Pipelines; the commit status switches; the broker address.
    - **Verification schedule** (`?tab=verification`): cadence, stale threshold, overrides.
-   - **Agents** (`?tab=agents`): what an AI agent may do with contracts.
+   - **Agents** (`?tab=agents`): what an AI agent may do with pacts.
 
 ---
 
@@ -326,12 +326,12 @@ an hour. Record them in order the first time, because videos 8–10 add data tha
 
 **Goal:** the guided set-up, exporting, and moving in from another broker.
 
-1. ⋯ → **Set up contracts**. Six sections with Done / Next / To do; **Who talks to whom**, **Where
+1. ⋯ → **Set up pacts**. Six sections with Done / Next / To do; **Who talks to whom**, **Where
    things run**, **The first consumer pact** and **The provider's side** are **Done** from the seeded
    data. **Point out** **The same, from anywhere** in the side panel.
    > Known gap: marking **Connect your pipelines** / **Gate deploys and tell people** done does not
    > persist yet (see `README.md`). Show them, don't mark them.
-2. **Overview** → **Start something** → … → **Export a contract** (or a pacticipant's **Export**).
+2. **Overview** → **Start something** → … → **Export a pact** (or a pacticipant's **Export**).
    Kind **A Postman collection**: pick Pet Store Web → Pet Store API, **Export collection**. Kind
    **Provider test scaffolding**: **Write tests** for the provider's language.
 3. ⋯ → **Migrate from a broker**. **Connect**: Broker URL and **Sign in with Token**. **Say:** "Point

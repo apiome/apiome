@@ -27,7 +27,7 @@ exported to any of them.
 - **Replay a consumer's pact.** To turn a pact (what a consumer sends and expects) into a Postman
   collection with test scripts — with provider-state setup scripts, or every consumer of a provider
   at once — use **A Postman collection** on the [Export page](./pact-broker/export-contracts.mdx#a-postman-collection)
-  (**Export a contract** in Export studio), or `apiome pact export-postman` — see
+  (**Export a pact** in Export studio), or `apiome pact export-postman` — see
   [Export a pact as a Postman collection](./pact-broker/cli.mdx#export-a-pact-as-a-postman-collection).
 
 A collection saves calls, not a contract, so every client export is **lossy**: types become example

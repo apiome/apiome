@@ -46900,7 +46900,7 @@ tr[data-selected="true"] > td:first-child {
 
 /* ==========================================================================
  * The Pacts landing and the area's tab row — PFX-8.1 (#7298).
- * Authority: docs/mockups/contracts/overview.html. Built on the Pacticipants
+ * Authority: docs/mockups/pacts/overview.html. Built on the Pacticipants
  * (.ppx) table; tokens only.
  * ========================================================================== */
 
@@ -47281,7 +47281,7 @@ tr[data-selected="true"] > td:first-child {
 
 /* ==========================================================================
  * The same, from anywhere — CommandBlock (PFX-8.2, #7299).
- * Authority: docs/mockups/contracts/*.html (.ct-cli). A card of pills, the
+ * Authority: docs/mockups/pacts/*.html (.ct-cli). A card of pills, the
  * command in an inset well, notes, and what the command cannot carry.
  * Tokens only.
  * ========================================================================== */
@@ -47381,7 +47381,7 @@ tr[data-selected="true"] > td:first-child {
 
 /* ---------------------------------------------------------------------------------------------
  * Publish a consumer pact — PFX-8.3 (#7300), /ade/dashboard/pacts/publish.
- * Authority: docs/mockups/contracts/publish-pact.html (ct-split, ct-drop, card, switch-row).
+ * Authority: docs/mockups/pacts/publish-pact.html (ct-split, ct-drop, card, switch-row).
  * --------------------------------------------------------------------------------------------- */
 
 .ppub {
@@ -48394,7 +48394,7 @@ tr[data-selected="true"] > td:first-child {
   }
 }
 
-/* Run a verification — PFX-8.8 (#7305), docs/mockups/contracts/verify.html. Builds on .ppub / .ppc. */
+/* Run a verification — PFX-8.8 (#7305), docs/mockups/pacts/verify.html. Builds on .ppub / .ppc. */
 .pvr-modes {
   margin: 0;
   padding: 0;
@@ -48493,7 +48493,7 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* PFX-8.9 (#7306): the live run drawer and the results upload dialog of Run a verification
-   (docs/mockups/contracts/verify.html). */
+   (docs/mockups/pacts/verify.html). */
 
 .pvl {
   display: flex;
@@ -48762,7 +48762,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 /* ===========================================================================
    Pacts settings → Clean-up — PFX-8.14 (#7311),
-   docs/mockups/contracts/settings.html. `.pcx-tabs` the page's tab strip
+   docs/mockups/pacts/settings.html. `.pcx-tabs` the page's tab strip
    (Clean-up / Verification); `.pcx-split` the rules + Recently deleted column
    and its aside (If it ran now, The same from anywhere); `.pcx-rule` one keep
    rule as a sentence with inline inputs; `.pcx-preview*` the headline count;
@@ -48975,7 +48975,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 /* ===========================================================================
    Pacts settings → Secrets, CI and commit statuses, Agents — PFX-8.15
-   (#7312), docs/mockups/contracts/settings.html. `.pcx-switches` a group of
+   (#7312), docs/mockups/pacts/settings.html. `.pcx-switches` a group of
    switch rows with one Save; `.pcx-chips` / `.pcx-chip` the CI-system picker;
    `.pcx-code` a recipe or the two broker variables; `.pcx-callout--warn` the
    one "waiting for a value" note; `.psx-*` the Secrets table's actions and
@@ -49063,7 +49063,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 /* =============================================================================================
    MIGRATION WIZARD — /ade/dashboard/pacts/migrate (PFX-8.16, #7313)
-   Authority: `docs/mockups/contracts/migrate.html` (`.ct-wiz`, `.ct-tile`, the wizard's dialog
+   Authority: `docs/mockups/pacts/migrate.html` (`.ct-wiz`, `.ct-tile`, the wizard's dialog
    header, body and footer) and `DESIGN.md` §8 (wizard). Progress, tables and the log reuse the
    live-run drawer's `.pvl-*`; chips, callouts and code reuse `.pcx-*`. Tokens only.
    ============================================================================================= */
@@ -49428,8 +49428,8 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 }
 
 /* ---------------------------------------------------------------------------------------------
- * Export a contract — PFX-8.18 (#7315), /ade/dashboard/pacts/export.
- * Authority: docs/mockups/contracts/export.html (ct-opt kinds, ct-split, ct-bar). Reuses the
+ * Export a pact — PFX-8.18 (#7315), /ade/dashboard/pacts/export.
+ * Authority: docs/mockups/pacts/export.html (ct-opt kinds, ct-split, ct-bar). Reuses the
  * Publish page's .ppub-* card, field, table and switch rows and the .ppc-option cards.
  * --------------------------------------------------------------------------------------------- */
 
@@ -49596,8 +49596,8 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 }
 
 /* ==========================================================================
- * Set up contracts — PFX-8.20 (#7317), /ade/dashboard/pacts/setup.
- * Authority: docs/mockups/contracts/setup.html. Six collapsible sections with
+ * Set up pacts — PFX-8.20 (#7317), /ade/dashboard/pacts/setup.
+ * Authority: docs/mockups/pacts/setup.html. Six collapsible sections with
  * a numbered step, a state badge (Done / Next / To do) and a body; an aside
  * with the progress. Tokens only.
  * ========================================================================== */
@@ -49955,7 +49955,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 
 /* ---------------------------------------------------------------------------------------------
  * Generate a pact from a mock — PFX-9.3 (#7321), /ade/dashboard/pacts/from-mock.
- * Authority: docs/mockups/contracts/pact-from-mock.html (ct-flow, ct-rec, ct-kv, code--dark).
+ * Authority: docs/mockups/pacts/pact-from-mock.html (ct-flow, ct-rec, ct-kv, code--dark).
  * The cards, fields, tables and hints are the Publish page's .ppub-* rules.
  * --------------------------------------------------------------------------------------------- */
 

@@ -616,7 +616,7 @@ app.include_router(pact_suite_router)  # PFX-3.1 (#6931): pact version → contr
 app.include_router(pact_verifier_router)  # PFX-3.2 (#6932): hosted provider verifier
 app.include_router(pact_verification_ops_router)  # PFX-5.5 (#6949): verification results and operations
 app.include_router(pact_remediation_router)  # PFX-6.2 (#6954): verification settings, re-publish requests
-app.include_router(pact_health_router)  # PFX-6.3 (#6955): contract health rollup and verification analytics
+app.include_router(pact_health_router)  # PFX-6.3 (#6955): pact health rollup and verification analytics
 app.include_router(pact_integrations_router)  # PFX-8.1 (#7298): the Pacts landing's integrations list
 app.include_router(pact_secret_router)  # PFX-6.5 (#6957): workspace secrets for webhooks and targets
 app.include_router(pact_migration_router)  # PFX-6.7 (#6959): import from a Pact Broker / PactFlow

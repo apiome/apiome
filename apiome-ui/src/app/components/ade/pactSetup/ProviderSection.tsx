@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **The provider's side** — section 5 of **Set up contracts** (PFX-8.20, #7317).
+ * **The provider's side** — section 5 of **Set up pacts** (PFX-8.20, #7317).
  *
  * Two ways for a provider to answer a pact; most teams turn on both.
  *

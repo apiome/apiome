@@ -7,7 +7,7 @@
  * (`settingsProblems`) before anything is sent. A read-only role gets {@link PacticipantValues}
  * instead: the same values, without inputs.
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (Settings → General).
+ * Authority: `docs/mockups/pacts/pacticipant.html` (Settings → General).
  */
 
 import * as React from 'react';

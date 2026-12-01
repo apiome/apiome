@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Publish a pact · Apiome mockup</title>
 <link rel="stylesheet" href="../assets/hive.css" />
-<link rel="stylesheet" href="contracts.css" />
+<link rel="stylesheet" href="pacts.css" />
 <script src="../assets/hive.js" defer></script>
-<script src="contracts.js" defer></script>
+<script src="pacts.js" defer></script>
 </head>
-<body data-shell="app" data-nav="contracts" data-page="contracts/publish-pact" data-tenant="Acme Corp">
+<body data-shell="app" data-nav="pacts" data-page="pacts/publish-pact" data-tenant="Acme Corp">
 <main class="page">
   <header class="page-header">
     <div class="page-header__inner">
       <div class="page-header__row">
         <div class="min-w-0">
-          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Publish a pact</span></div>
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Pacts</a><i data-lucide="chevron-right"></i><span>Publish a pact</span></div>
           <h1 class="page-title">Publish a consumer pact</h1>
           <p class="page-desc">Bring a pact in, see how it fares against the provider today and tomorrow, then publish. Nothing is saved until you do.</p>
         </div>
@@ -178,7 +178,7 @@
       <div class="row gap-2 t-sm"><i data-lucide="circle-check" style="color:var(--ok)"></i>Orders API — unchanged since 2.1.0; already verified, nothing to do.</div>
       <div class="row gap-2 t-sm t-muted"><i data-lucide="play"></i>Hosted verification started for Billing Service · 3 webhooks fired</div>
     </div>
-    <div class="dialog__footer"><a class="btn" href="overview.html">Back to Contracts</a><a class="btn" href="#">Can I deploy?</a><a class="btn btn--primary" href="verify.html">Watch the verification</a></div>
+    <div class="dialog__footer"><a class="btn" href="overview.html">Back to Pacts</a><a class="btn" href="#">Can I deploy?</a><a class="btn btn--primary" href="verify.html">Watch the verification</a></div>
   </div>
 </div>
 <template id="notes">
@@ -204,7 +204,7 @@
   </ul>
   <h4>States</h4>
   <ul>
-    <li>Nothing to compare with: the aside reads “Billing Service has no contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.”</li>
+    <li>Nothing to compare with: the aside reads “Billing Service has no provider contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.”</li>
     <li>Invalid file: the row turns red with “Not a pact: missing <code>consumer</code>”; the others still publish.</li>
     <li>Same content as an existing pact: “Unchanged since 8d2f1c — its verification results still apply.”</li>
     <li>Conflict (same version, different content, merge off): “3.4.0 already has a different pact. Use a new version or turn on merge.”</li>

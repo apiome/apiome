@@ -2,7 +2,7 @@
 
 /**
  * Step 3 of the **Migration wizard** — **Copy** (PFX-8.16, #7313), built to
- * `docs/mockups/contracts/migrate.html`.
+ * `docs/mockups/pacts/migrate.html`.
  *
  * - a striped progress bar and a table with one row per kind: copied, skipped, failed;
  * - every record that failed, with its reason — nothing is dropped silently;

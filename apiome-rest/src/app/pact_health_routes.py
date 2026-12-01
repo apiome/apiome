@@ -79,7 +79,7 @@ def _error(exc: Exception) -> HTTPException:
 @router.get(
     _HEALTH,
     response_model=PactHealthOverview,
-    summary="Read the workspace's contract health",
+    summary="Read the workspace's pact health",
     description=(
         "Every consumer ↔ provider pair with a pact (PFX-6.3), rolled up into one state — `healthy`, "
         "`degraded`, `failing` or `unknown` — fused from its signals: the newest pact's latest verdict, the "
@@ -105,7 +105,7 @@ def read_health(
     ),
     auth_data: Dict[str, Any] = Depends(validate_broker_authentication),
 ) -> PactHealthOverview:
-    """Read the workspace's contract health.
+    """Read the workspace's pact health.
 
     Args:
         tenant_slug: The tenant in the URL (the authenticated tenant scopes every lookup).
@@ -139,7 +139,7 @@ def read_health(
 @router.get(
     _HEALTH + "/providers/{provider}/consumers/{consumer}",
     response_model=PactPairHealthDetail,
-    summary="Read one pair's contract health and trends",
+    summary="Read one pair's pact health and trends",
     description=(
         "One consumer ↔ provider pair's health (PFX-6.3) — its state, every fused signal and the window's "
         "analytics — and its **trend**: one bucket per day for `7d` and `30d`, per week for `90d`, oldest "

@@ -9,6 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 import {checkInternalLinks, checkOrphans} from './links.mjs';
+import {checkNaming} from './naming.mjs';
 import {checkDocs, listPages} from './pages.mjs';
 import {checkRestReference} from './rest-reference.mjs';
 import {checkScreenshots, loadManifest} from './screens.mjs';
@@ -27,7 +28,7 @@ import {checkStaleScreenshots, gitLastChange, loadReleases} from './staleness.mj
  * @returns {string[]} Every problem found; empty when the site passes.
  */
 export function runGate({siteDir, docsDir = path.join(siteDir, 'docs'), repoRoot = path.dirname(siteDir), lastChange}) {
-  const problems = [...checkDocs(docsDir)];
+  const problems = [...checkDocs(docsDir), ...checkNaming(docsDir)];
 
   const sidebarsFile = path.join(siteDir, 'sidebars.ts');
   if (fs.existsSync(sidebarsFile)) {

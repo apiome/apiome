@@ -40,30 +40,30 @@ from .database import db
 from .deploy_gate import (
     REASON_CONSUMERS_FORBIDDEN,
     REASON_CONSUMERS_NO_CHANGELOG,
-    REASON_CONTRACTS_FORBIDDEN,
-    REASON_CONTRACTS_NO_INTEGRATIONS,
-    REASON_CONTRACTS_NOT_BOUND,
-    REASON_CONTRACTS_VERSION_NOT_RECORDED,
+    REASON_PACTS_FORBIDDEN,
+    REASON_PACTS_NO_INTEGRATIONS,
+    REASON_PACTS_NOT_BOUND,
+    REASON_PACTS_VERSION_NOT_RECORDED,
     REASON_SIGNAL_UNAVAILABLE,
     SIGNAL_BREAKING,
     SIGNAL_CONSUMERS,
-    SIGNAL_CONTRACTS,
     SIGNAL_LINT,
     SIGNAL_MATURITY,
+    SIGNAL_PACTS,
     SIGNAL_VERIFICATION,
     STATUS_FAIL,
     STATUS_NOT_CONFIGURED,
     STATUS_UNKNOWN,
     DeployGatePolicyOut,
-    ContractThresholds,
     DeployGateReport,
     GateSignal,
+    PactThresholds,
     build_gate_report,
     evaluate_breaking,
     evaluate_consumers,
-    evaluate_contracts,
     evaluate_lint,
     evaluate_maturity,
+    evaluate_pacts,
     evaluate_verification,
     unavailable_signal,
 )
@@ -765,12 +765,12 @@ def _verification_signal(
 # -------------------------------------------------------------------------------------------
 
 
-def _contracts_signal(
+def _pacts_signal(
     tenant_id: str,
     project_id: str,
     version_label: Optional[str],
     *,
-    thresholds: ContractThresholds,
+    thresholds: PactThresholds,
     link: str,
     permitted: bool = True,
 ) -> GateSignal:
@@ -798,10 +798,10 @@ def _contracts_signal(
     """
     if not permitted:
         return unavailable_signal(
-            SIGNAL_CONTRACTS,
+            SIGNAL_PACTS,
             status=STATUS_UNKNOWN,
-            reason=REASON_CONTRACTS_FORBIDDEN,
-            detail="The caller may not read pacts, so the contract signal was not evaluated.",
+            reason=REASON_PACTS_FORBIDDEN,
+            detail="The caller may not read pacts, so the pacts signal was not evaluated.",
             link=link,
         )
     rows = db.execute_query(
@@ -814,10 +814,10 @@ def _contracts_signal(
     )
     if not rows:
         return unavailable_signal(
-            SIGNAL_CONTRACTS,
+            SIGNAL_PACTS,
             status=STATUS_NOT_CONFIGURED,
-            reason=REASON_CONTRACTS_NOT_BOUND,
-            detail="No Pact pacticipant is bound to this project, so there are no contracts to check.",
+            reason=REASON_PACTS_NOT_BOUND,
+            detail="No Pact pacticipant is bound to this project, so there are no pacts to check.",
             link=link,
         )
     pacticipant = rows[0]["slug"]
@@ -836,12 +836,12 @@ def _contracts_signal(
     )
     if not recorded:
         return unavailable_signal(
-            SIGNAL_CONTRACTS,
+            SIGNAL_PACTS,
             status=STATUS_NOT_CONFIGURED,
-            reason=REASON_CONTRACTS_VERSION_NOT_RECORDED,
+            reason=REASON_PACTS_VERSION_NOT_RECORDED,
             detail=(
                 f"Pacticipant {pacticipant} has no version {version_label or '(unlabelled)'}, "
-                "so no contract has been published for this revision."
+                "so no pact has been published for this revision."
             ),
             link=link,
             data={"pacticipant": pacticipant, "version": version_label, **extra},
@@ -860,14 +860,14 @@ def _contracts_signal(
     )
     if not result.integrations and not result.considered_rows and not result.ignored_rows:
         return unavailable_signal(
-            SIGNAL_CONTRACTS,
+            SIGNAL_PACTS,
             status=STATUS_NOT_CONFIGURED,
-            reason=REASON_CONTRACTS_NO_INTEGRATIONS,
+            reason=REASON_PACTS_NO_INTEGRATIONS,
             detail=f"Pacticipant {pacticipant} has no pacts with another pacticipant.",
             link=link,
             data={"pacticipant": pacticipant, "version": version_label, **extra},
         )
-    return evaluate_contracts(
+    return evaluate_pacts(
         verdict=deployment_verdict(result),
         pacticipant=pacticipant,
         version=str(version_label),
@@ -894,7 +894,7 @@ def _links(tenant_slug: str, project_id: str, revision_id: str) -> Dict[str, str
         SIGNAL_CONSUMERS: f"/v1/tenants/{tenant_slug}/projects/{project_id}/consumers",
         SIGNAL_VERIFICATION: f"/v1/tenants/{tenant_slug}/verification-schedules",
         SIGNAL_MATURITY: f"/v1/versions/{tenant_slug}/{project_id}/{revision_id}/lint/level",
-        SIGNAL_CONTRACTS: f"/v1/tenants/{tenant_slug}/pact-broker/can-i-deploy",
+        SIGNAL_PACTS: f"/v1/tenants/{tenant_slug}/pact-broker/can-i-deploy",
     }
 
 
@@ -954,7 +954,7 @@ def build_project_gate(
         revision_id: A specific published revision, or ``None`` for the newest published one.
         consumers_permitted: Whether the caller may read the consumer registry.
         pacts_permitted: Whether the caller may read pacts (``pacts:view``); without it the
-            ``contracts`` signal reports ``unknown``.
+            ``pacts`` signal reports ``unknown``.
         now: Reference instant (tests).
 
     Returns:
@@ -1047,15 +1047,15 @@ def build_project_gate(
         ),
     )
 
-    contracts = _guarded(
-        SIGNAL_CONTRACTS,
-        links[SIGNAL_CONTRACTS],
-        lambda: _contracts_signal(
+    pacts = _guarded(
+        SIGNAL_PACTS,
+        links[SIGNAL_PACTS],
+        lambda: _pacts_signal(
             tenant_id,
             project_id,
             version_label,
-            thresholds=thresholds.contracts,
-            link=links[SIGNAL_CONTRACTS],
+            thresholds=thresholds.pacts,
+            link=links[SIGNAL_PACTS],
             permitted=pacts_permitted,
         ),
     )
@@ -1072,7 +1072,7 @@ def build_project_gate(
         version_label=version_label,
         version_ref=version_ref,
         published_at=version.get("published_at"),
-        signals=[lint, breaking, consumers, verification, maturity, contracts],
+        signals=[lint, breaking, consumers, verification, maturity, pacts],
         policy=policy,
         evaluated_at=evaluated_at,
     )

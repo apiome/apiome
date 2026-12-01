@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Who talks to whom** — section 1 of **Set up contracts** (PFX-8.20, #7317).
+ * **Who talks to whom** — section 1 of **Set up pacts** (PFX-8.20, #7317).
  *
  * The pacticipants REST proposes from projects (providers) and from registered repositories no
  * project is read from (consumers), with where each was found, its role and its owner team. Ticked

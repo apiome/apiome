@@ -136,7 +136,7 @@ export function PairsTable({ pairs, window }: { pairs: PairHealth[]; window: str
     <div className="ppx__table-wrap">
       <table className="ppx__table" data-testid="phx-pairs-table">
         <caption className="sr-only">
-          Each consumer and provider pair&apos;s contract health, worst first
+          Each consumer and provider pair&apos;s pact health, worst first
         </caption>
         <thead>
           <tr>

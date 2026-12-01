@@ -3,7 +3,7 @@
 /**
  * The managed versions table of a pacticipant's **Versions** tab — PFX-8.11 (#7308).
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (Versions). One row per version: a select
+ * Authority: `docs/mockups/pacts/pacticipant.html` (Versions). One row per version: a select
  * box, the number, its branches, its tags with an inline **+ tag**, where it runs now, when it was
  * recorded, and its actions — a menu (**Pacts of this version**, **Can I deploy this?**, **Delete
  * version**) on a live row, **Restore** on a deleted one. A role without `pacts:create` sees no

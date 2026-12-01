@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Settings → CI and commit statuses** — PFX-8.15 (#7312), built to `docs/mockups/contracts/settings.html`.
+ * **Settings → CI and commit statuses** — PFX-8.15 (#7312), built to `docs/mockups/pacts/settings.html`.
  *
  * * **Commit statuses** — three switches: on the consumer's commit, on the provider's commit, and for
  *   bi-directional verdicts too (a spec comparison then sets its statuses and fires its verification
@@ -117,7 +117,7 @@ export default function CiTab() {
       <div className="pcx-split">
         <div className="pcx-split__main">
           <Panel id="pci-statuses" title="Commit statuses">
-            <p className="ppx__muted">Put the contract verdict on the commit, where the pull request is decided.</p>
+            <p className="ppx__muted">Put the pact verdict on the commit, where the pull request is decided.</p>
             {error ? (
               <SectionError title="The switches could not be read" error={error} onRetry={() => void load()} />
             ) : !settings || !switches ? (

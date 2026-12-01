@@ -1,5 +1,5 @@
 /**
- * **Export a contract** — the Export page, PFX-8.18 (#7315).
+ * **Export a pact** — the Export page, PFX-8.18 (#7315).
  *
  * The page: three option cards, one kind visible at a time; no primary in the header, Export studio
  * beside it; the Pacts tabs; a prefill problem on the one status line.

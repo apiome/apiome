@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Where things run** — section 2 of **Set up contracts** (PFX-8.20, #7317).
+ * **Where things run** — section 2 of **Set up pacts** (PFX-8.20, #7317).
  *
  * can-i-deploy needs to know where things run. The section offers production, staging and
  * development, takes any other name, and creates the ticked ones through
@@ -143,7 +143,7 @@ export function EnvironmentsSection({ state, onChanged }: SectionBodyProps) {
                 disabled={busy}
                 onChange={(event) => setRequireContract(event.target.checked)}
               />
-              Require a verified contract before anything reaches production
+              Require a verified pact before anything reaches production
             </label>
           ) : null}
         </>

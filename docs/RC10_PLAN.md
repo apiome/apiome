@@ -64,7 +64,7 @@ bi-directional testing wired to Apiome's spec model.
 | 4 | PFX-3.2 hosted verifier | Teams without a Pact library in the provider language can still verify |
 | 5 | PFX-6.7 migration | Removes the main adoption blocker for existing Broker/PactFlow users |
 | 6 | PFX-7.2/7.3 gate integration | Connects the new verdict to the CTG-4.5 deploy gate and the publish guardrail |
-| 7 | PFX-8.1/8.2 landing and the CLI ↔ UI parity gate, then the publish, verify, manage, migrate and export screens | The functionality exists but is CLI-only; the mockups Epic 5 was built from never covered it (design: `docs/mockups/contracts/`) |
+| 7 | PFX-8.1/8.2 landing and the CLI ↔ UI parity gate, then the publish, verify, manage, migrate and export screens | The functionality exists but is CLI-only; the mockups Epic 5 was built from never covered it (design: `docs/mockups/pacts/`) |
 | 8 | PFX-9.1–9.4 pact from a mock | A pact without a Pact library — something neither Pact Broker nor PactFlow offers |
 
 ---

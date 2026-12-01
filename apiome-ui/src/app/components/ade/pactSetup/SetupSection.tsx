@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * One collapsible section of **Set up contracts** (PFX-8.20, #7317): its number (a check once done),
+ * One collapsible section of **Set up pacts** (PFX-8.20, #7317): its number (a check once done),
  * title, one-line summary and state — Done, Next or To do — and, when open, its body. The header is
  * one button, so the whole row toggles and a screen reader hears the state with the title.
  */

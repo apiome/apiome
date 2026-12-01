@@ -2,7 +2,7 @@
 
 /**
  * **Pacts settings** — `/ade/dashboard/pacts/settings` (PFX-8.14, #7311; PFX-8.15, #7312), built to
- * `docs/mockups/contracts/settings.html`. The page opens on **Clean-up** (`CleanupTab`); `?tab=secrets`,
+ * `docs/mockups/pacts/settings.html`. The page opens on **Clean-up** (`CleanupTab`); `?tab=secrets`,
  * `?tab=ci` and `?tab=agents` are the PFX-8.15 tabs; the **Verification schedule** tab
  * (`?tab=verification`) is PFX-6.2's `VerificationSettingsClient`. No primary action in the header:
  * each tab owns its one primary (mockup Notes, §1.2).

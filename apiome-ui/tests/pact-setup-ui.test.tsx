@@ -1,5 +1,5 @@
 /**
- * **Set up contracts** — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`.
+ * **Set up pacts** — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`.
  *
  * * six sections with Done / Next / To do, only the next one open; the aside counts progress and
  *   carries `apiome pact setup`; axe passes;
@@ -121,8 +121,8 @@ beforeEach(() => {
             reason: sent.preview || row.repository_id === BILLING.id ? null : 'The linked account cannot push to acme/orders-ui. Add the workflow by hand.',
             url: sent.preview || row.repository_id !== BILLING.id ? null : 'https://github.com/acme/billing-service/pull/7',
             number: sent.preview || row.repository_id !== BILLING.id ? null : 7,
-            path: '.github/workflows/apiome-contracts.yml',
-            content: `name: apiome-contracts\n# ${row.pacticipant}\n`,
+            path: '.github/workflows/apiome-pacts.yml',
+            content: `name: apiome-pacts\n# ${row.pacticipant}\n`,
           })),
         },
       };
@@ -490,8 +490,8 @@ describe('Gate deploys and tell people', () => {
     fireEvent.click(within(form).getByTestId('pset-show-workflow'));
     const results = await screen.findByTestId('pset-pull-request-results');
     expect(writes()[0].body).toMatchObject({ preview: true, repositories: [{ repository_id: BILLING.id, pacticipant: 'Billing Service' }] });
-    expect(within(results).getByTestId(`pset-workflow-${BILLING.id}`)).toHaveTextContent('name: apiome-contracts');
-    expect(results).toHaveTextContent('.github/workflows/apiome-contracts.yml');
+    expect(within(results).getByTestId(`pset-workflow-${BILLING.id}`)).toHaveTextContent('name: apiome-pacts');
+    expect(results).toHaveTextContent('.github/workflows/apiome-pacts.yml');
   });
 
   it('points to the pipeline recipes when no GitHub repository is registered', async () => {

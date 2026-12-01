@@ -103,7 +103,7 @@ export default function PairHealthClient({
           { label: 'Pact health', href: healthRoute({ window }) },
           { label: title },
         ]}
-        description="This pair's contract health: each signal fused into it, and how its verification has trended."
+        description="This pair's pact health: each signal fused into it, and how its verification has trended."
         actions={
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw aria-hidden />

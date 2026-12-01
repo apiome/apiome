@@ -41,7 +41,7 @@ _ENVIRONMENTS = f"{_BROKER}/environments"
 _REPO = "22222222-2222-4222-8222-222222222222"
 _OTHER = "44444444-4444-4444-8444-444444444444"
 _KEY = "broker-token-0123456789"
-_WORKFLOW = "name: apiome-contracts\non:\n  pull_request:\n"
+_WORKFLOW = "name: apiome-pacts\non:\n  pull_request:\n"
 
 
 def _state(**overrides: Any) -> dict[str, Any]:
@@ -266,7 +266,7 @@ def test_ci_github_opens_pull_requests_and_prints_the_workflow_it_could_not_open
                     "status": "opened",
                     "url": "https://github.com/acme/billing-service/pull/7",
                     "number": 7,
-                    "path": ".github/workflows/apiome-contracts.yml",
+                    "path": ".github/workflows/apiome-pacts.yml",
                     "content": _WORKFLOW,
                 }
             ]
@@ -292,7 +292,7 @@ def test_ci_github_opens_pull_requests_and_prints_the_workflow_it_could_not_open
         "pull request acme/scripts: skipped — no pacticipant has this repository"
         in result.output
     )
-    assert "name: apiome-contracts" not in result.output
+    assert "name: apiome-pacts" not in result.output
 
 
 def test_ci_github_without_a_linked_account_previews_and_prints_the_workflow(
@@ -324,7 +324,7 @@ def test_ci_github_without_a_linked_account_previews_and_prints_the_workflow(
                     "repository_id": _REPO,
                     "full_name": "acme/billing-service",
                     "status": "preview",
-                    "path": ".github/workflows/apiome-contracts.yml",
+                    "path": ".github/workflows/apiome-pacts.yml",
                     "content": _WORKFLOW,
                 }
             ]
@@ -341,10 +341,10 @@ def test_ci_github_without_a_linked_account_previews_and_prints_the_workflow(
         in result.output
     )
     assert (
-        "Add this to acme/billing-service as .github/workflows/apiome-contracts.yml:"
+        "Add this to acme/billing-service as .github/workflows/apiome-pacts.yml:"
         in result.output
     )
-    assert "```yaml\nname: apiome-contracts" in result.output
+    assert "```yaml\nname: apiome-pacts" in result.output
 
 
 def test_ci_with_no_environment_fails_with_what_to_do(httpx_mock: Any) -> None:
@@ -412,7 +412,7 @@ def test_a_dry_run_writes_nothing_but_the_preview(httpx_mock: Any) -> None:
                     "repository_id": _REPO,
                     "full_name": "acme/billing-service",
                     "status": "preview",
-                    "path": ".github/workflows/apiome-contracts.yml",
+                    "path": ".github/workflows/apiome-pacts.yml",
                     "content": _WORKFLOW,
                 }
             ]
@@ -515,4 +515,4 @@ def test_the_helpers_keep_order_and_drop_nothing() -> None:
         ],
         "table",
     )
-    assert lines[:3] == ["", "Add this to a/b as p.yml:", "name: apiome-contracts"]
+    assert lines[:3] == ["", "Add this to a/b as p.yml:", "name: apiome-pacts"]

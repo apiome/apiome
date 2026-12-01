@@ -1,6 +1,6 @@
 """``/v1/tenants/{tenant_slug}/pact-setup`` — the Pacts guided set-up, PFX-8.20 (#7317).
 
-The HTTP face of :mod:`app.pact_setup`, for the **Set up contracts** page and ``apiome pact setup``:
+The HTTP face of :mod:`app.pact_setup`, for the **Set up pacts** page and ``apiome pact setup``:
 
 * ``GET …/pact-setup`` — the six sections with their state, the facts they are derived from, the
   pacticipants proposed from projects and repositories, and the GitHub repositories the secret and
@@ -191,8 +191,8 @@ def write_pact_setup_secrets(
     response_model=PactSetupPullRequestsResponse,
     summary="Open pull requests adding can-i-deploy and record-deployment",
     description=(
-        "For each registered repository, open a pull request from the branch `apiome/contracts-setup` adding "
-        "`.github/workflows/apiome-contracts.yml`: can-i-deploy for the given pacticipant and environment on "
+        "For each registered repository, open a pull request from the branch `apiome/pacts-setup` adding "
+        "`.github/workflows/apiome-pacts.yml`: can-i-deploy for the given pacticipant and environment on "
         "every pull request and push, and record-deployment after a push to the default branch. Each "
         "repository answers `opened`, `exists` (a pull request from the set-up is already open; its branch is "
         "brought up to date), or `skipped` with the reason (the same file is already on the default branch, no "

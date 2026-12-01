@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Settings → Clean-up** — PFX-8.14 (#7311), built to `docs/mockups/contracts/settings.html`.
+ * **Settings → Clean-up** — PFX-8.14 (#7311), built to `docs/mockups/pacts/settings.html`.
  *
  * * **What to keep** — the rules as sentences, each with how many versions it keeps now: every
  *   version deployed or released anywhere (always — it has no remove button and no rule set can turn

@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * **Set up contracts** — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`
- * (docs/mockups/contracts/setup.html).
+ * **Set up pacts** — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`
+ * (docs/mockups/pacts/setup.html).
  *
  * From nothing to a yes-or-no before every deploy, as one resumable page: six sections in the order
  * they depend on each other, each collapsible and each showing **Done**, **Next** or **To do**. Only
@@ -101,7 +101,7 @@ export function SetupClient() {
   return (
     <Page>
       <PageHeader
-        title="Set up contracts"
+        title="Set up pacts"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Set-up' }]}
         description="From nothing to a yes-or-no before every deploy. Six steps; stop and resume whenever you like."
         tabs={<PactsTabs active="overview" />}

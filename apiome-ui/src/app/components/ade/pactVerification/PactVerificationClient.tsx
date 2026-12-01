@@ -132,7 +132,7 @@ export function SectionError({ title, error, onRetry }: { title: string; error: 
 export default function PactVerificationClient({ slug, consumer }: { slug: string; consumer: string | null }) {
   const router = useRouter();
   const [status, setStatus] = React.useState<StatusRead>({ data: null, error: null });
-  /** Each consumer's contract health (PFX-6.3); empty when it could not be read. */
+  /** Each consumer's pact health (PFX-6.3); empty when it could not be read. */
   const [health, setHealth] = React.useState<Record<string, PairHealth>>({});
   const [history, setHistory] = React.useState<HistoryRead>({
     results: [],

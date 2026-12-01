@@ -2,7 +2,7 @@
  * @jest-environment node
  */
 /**
- * The BFF of **Set up contracts** — PFX-8.20 (#7317): `/api/pact/setup` (read, save),
+ * The BFF of **Set up pacts** — PFX-8.20 (#7317): `/api/pact/setup` (read, save),
  * `/api/pact/setup/github/secrets` and `/api/pact/setup/github/pull-requests`.
  *
  * * an unknown parameter or field is a 400 naming it — REST is not called;

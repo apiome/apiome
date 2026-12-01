@@ -339,3 +339,37 @@ def test_an_audit_failure_never_fails_the_policy_change():
         "app.deploy_gate_routes.db.write_access_audit", side_effect=RuntimeError("no audit")
     ):
         assert client.put(_POLICY, json={"thresholds": {}}).status_code == 200
+
+
+# ---------------------------------------------------------------------------------------------
+# SCT-1.1 (#7374): `contracts` is a deprecated spelling of the `pacts` group
+# ---------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("path,scope", [(_POLICY, "project"), (_TENANT_POLICY, "tenant")])
+def test_a_policy_write_using_contracts_works_and_is_marked_deprecated(path, scope):
+    with patch("app.deploy_gate_routes.enforce_permission", return_value="u"), patch(
+        "app.deploy_gate_routes._require_project_id", return_value=_PROJECT
+    ), patch(
+        "app.deploy_gate_routes.save_policy", return_value=_policy(scope)
+    ) as save, patch("app.deploy_gate_routes.db.write_access_audit"):
+        response = client.put(
+            path, json={"thresholds": {"contracts": {"environment": "production"}}}
+        )
+    assert response.status_code == 200
+    assert _kwargs(save)["body"] == {"contracts": {"environment": "production"}}
+    deprecations = response.json()["deprecations"]
+    assert len(deprecations) == 1 and "`pacts`" in deprecations[0]
+
+
+def test_a_current_policy_write_lists_no_deprecations():
+    with patch("app.deploy_gate_routes.enforce_permission", return_value="u"), patch(
+        "app.deploy_gate_routes._require_project_id", return_value=_PROJECT
+    ), patch(
+        "app.deploy_gate_routes.save_policy", return_value=_policy("project")
+    ), patch("app.deploy_gate_routes.db.write_access_audit"):
+        response = client.put(_POLICY, json={"thresholds": {"pacts": {"environment": "prod"}}})
+    assert response.status_code == 200
+    assert response.json()["deprecations"] == []
+    assert "pacts" in response.json()["thresholds"]
+    assert "contracts" not in response.json()["thresholds"]

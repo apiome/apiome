@@ -23,8 +23,8 @@ from .auth import get_authenticated_user_id, validate_authentication
 from .branch_push_policy import effective_require_merge_path
 from .api_check_suite_gate import assess_check_suite_gate
 from .approval_publish_gate import assess_approval_gate
-from .contracts_publish_gate import AUDIT_ACTION as CONTRACTS_GATE_AUDIT_ACTION
-from .contracts_publish_gate import assess_contracts_publish_gate
+from .pacts_publish_gate import AUDIT_ACTION as PACTS_GATE_AUDIT_ACTION
+from .pacts_publish_gate import assess_pacts_publish_gate
 from .maturity_publish_gate import AUDIT_ACTION as MATURITY_GATE_AUDIT_ACTION
 from .maturity_publish_gate import assess_maturity_gate
 from .breaking_publish_guardrail import assess_breaking_publish
@@ -105,7 +105,7 @@ from .mock_scenario_settings import (
 )
 from .models import (
     BreakingPublishGuardrailOut,
-    ContractsPublishGateOut,
+    PactsPublishGateOut,
     MockCapturePolicySpec,
     MockCaptureSummary,
     MockChaosSpec,
@@ -2419,12 +2419,12 @@ def publish_version(
         actor_id=user_id,
     )
 
-    _audit_contracts_gate(
+    _audit_pacts_gate(
         tenant_id=auth_data["tenant_id"],
         project_id=project_id,
         version_record_id=version_record_id,
         existing=existing,
-        contracts_gate=precheck.contracts_gate,
+        pacts_gate=precheck.pacts_gate,
         forced=bool(request.skip_publish_checks),
         force_reason=request.force_publish_reason,
         actor_id=user_id,
@@ -2703,19 +2703,19 @@ def _audit_maturity_gate(
         )
 
 
-def _audit_contracts_gate(
+def _audit_pacts_gate(
     *,
     tenant_id: str,
     project_id: str,
     version_record_id: str,
     existing: Dict[str, Any],
-    contracts_gate: Optional[Dict[str, Any]],
+    pacts_gate: Optional[Dict[str, Any]],
     forced: bool,
     force_reason: Optional[str],
     actor_id: Optional[str],
     pacts_permitted: bool,
 ) -> None:
-    """Record a flagged contracts publish in the workflow audit trail (PFX-7.3, #6963).
+    """Record a flagged pacts publish in the workflow audit trail (PFX-7.3, #6963).
 
     Two publishes have something to record: one the gate *warned* about and let through, and one
     *forced* past what would have warned or blocked. The forced case has no precheck assessment
@@ -2728,7 +2728,7 @@ def _audit_contracts_gate(
         project_id: Project of the published revision.
         version_record_id: The published revision.
         existing: The revision row as it was read before publish.
-        contracts_gate: The precheck's verdict payload, when the prechecks ran.
+        pacts_gate: The precheck's verdict payload, when the prechecks ran.
         forced: Whether this publish set ``skipPublishChecks``.
         force_reason: The recorded force-publish reason, when forced.
         actor_id: The publishing user.
@@ -2738,9 +2738,9 @@ def _audit_contracts_gate(
         None. Best-effort: an assessment or audit fault never fails a successful publish.
     """
     try:
-        payload = contracts_gate
+        payload = pacts_gate
         if forced:
-            payload = assess_contracts_publish_gate(
+            payload = assess_pacts_publish_gate(
                 tenant_id=tenant_id,
                 project_id=project_id,
                 version=existing,
@@ -2752,13 +2752,13 @@ def _audit_contracts_gate(
             tenant_id,
             project_id,
             version_record_id,
-            CONTRACTS_GATE_AUDIT_ACTION,
+            PACTS_GATE_AUDIT_ACTION,
             "success",
             actor_id,
             {
                 "action": "forced" if forced else "warned",
                 "reason": force_reason if forced else None,
-                "contractsPublishGate": payload,
+                "pactsPublishGate": payload,
             },
         )
     except Exception:  # noqa: BLE001 - auditing must never fail a completed publish
@@ -2886,21 +2886,22 @@ def get_breaking_publish_guardrail(
 
 
 @router.get(
-    "/{tenant_slug}/{project_id}/{version_record_id}/contracts-publish-gate",
-    response_model=ContractsPublishGateOut,
+    "/{tenant_slug}/{project_id}/{version_record_id}/pacts-publish-gate",
+    response_model=PactsPublishGateOut,
+    summary="Preflight the pacts publish gate",
 )
-def get_contracts_publish_gate(
+def get_pacts_publish_gate(
     tenant_slug: str,
     project_id: str,
     version_record_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> ContractsPublishGateOut:
+) -> PactsPublishGateOut:
     """
-    Preflight the contracts publish gate for a revision (PFX-7.3, #6963).
+    Preflight the pacts publish gate for a revision (PFX-7.3, #6963).
 
     What the publish dialog calls before showing Publish: whether the Pact can-i-deploy verdict
-    for this revision says it breaks a contract, which rows say so, and whether the policy
-    (`contracts.publishPolicy` in the deploy-gate policy) warns or blocks. Read-only — nothing
+    for this revision says it breaks a pact, which rows say so, and whether the policy
+    (`pacts.publishPolicy` in the deploy-gate policy) warns or blocks. Read-only — nothing
     is published or stored. A caller without `pacts:view` gets `unavailable`, never a verdict.
 
     Args:
@@ -2916,6 +2917,7 @@ def get_contracts_publish_gate(
     Raises:
         HTTPException: 404 when the revision does not exist in this project.
     """
+    _ = tenant_slug
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.VIEW)
     existing = db.get_version_by_id(version_record_id, auth_data["tenant_id"])
     if not existing or str(existing.get("project_id")) != str(project_id):
@@ -2923,13 +2925,54 @@ def get_contracts_publish_gate(
             status_code=404,
             detail=f"Version not found: {version_record_id}",
         )
-    assessment = assess_contracts_publish_gate(
+    assessment = assess_pacts_publish_gate(
         tenant_id=auth_data["tenant_id"],
         project_id=project_id,
         version=existing,
         permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
     )
-    return ContractsPublishGateOut.model_validate(assessment.as_payload())
+    return PactsPublishGateOut.model_validate(assessment.as_payload())
+
+
+@router.get(
+    "/{tenant_slug}/{project_id}/{version_record_id}/contracts-publish-gate",
+    response_model=PactsPublishGateOut,
+    deprecated=True,
+    summary="Preflight the pacts publish gate (deprecated path)",
+)
+def get_contracts_publish_gate_deprecated(
+    tenant_slug: str,
+    project_id: str,
+    version_record_id: str,
+    response: Response,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> PactsPublishGateOut:
+    """
+    Deprecated alias of `GET …/pacts-publish-gate`, kept for one release (SCT-1.1, #7374).
+
+    Answers exactly as `…/pacts-publish-gate` does, and says so on every response with a
+    `Deprecation: true` header and a `Link` header naming the successor path. "Contracts" now
+    names the spec payload contract-testing feature, so the Pact gate moved.
+
+    Args:
+        tenant_slug: The tenant slug
+        project_id: The project ID
+        version_record_id: The version record ID
+        response: The outgoing response, to carry the deprecation headers.
+        auth_data: Authentication data (injected by dependency)
+
+    Returns:
+        The same assessment as the successor route.
+
+    Raises:
+        HTTPException: 404 when the revision does not exist in this project.
+    """
+    response.headers["Deprecation"] = "true"
+    response.headers["Link"] = (
+        f"</v1/versions/{tenant_slug}/{project_id}/{version_record_id}/pacts-publish-gate>; "
+        'rel="successor-version"'
+    )
+    return get_pacts_publish_gate(tenant_slug, project_id, version_record_id, auth_data)
 
 
 @router.put("/{tenant_slug}/{project_id}/{version_record_id}/mock")

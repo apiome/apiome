@@ -1,6 +1,6 @@
 """``apiome pact setup`` — the Pacts guided set-up for scripted workspaces, PFX-8.20 (#7317).
 
-The same six sections the **Set up contracts** page walks through
+The same six sections the **Set up pacts** page walks through
 (``/v1/tenants/{t}/pact-setup``), as one command that can be run again and again:
 
 * with no flag it shows the sections — Done, Next, To do (``pacts:view``);
@@ -344,7 +344,7 @@ def setup(
     broker_base_url: Optional[str] = BROKER_BASE_URL,
     broker_token: Optional[str] = BROKER_TOKEN,
 ) -> None:
-    """Set up contracts: pacticipants, environments and pipelines, or show how far the set-up is.
+    """Set up pacts: pacticipants, environments and pipelines, or show how far the set-up is.
 
     With no flag, shows the six sections of the guided set-up (GET …/pact-setup). Each flag sets one
     part up and leaves what already exists alone, so the command can be run again. Reading needs

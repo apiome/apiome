@@ -3,14 +3,14 @@
 /**
  * **Badges** — the Settings tab's README badge panel (PFX-8.11, #7308).
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (Settings → Badges). Pick what the badge is
+ * Authority: `docs/mockups/pacts/pacticipant.html` (Settings → Badges). Pick what the badge is
  * **For** — the pacticipant (all its pacts) or one of its pacts — and the panel previews the badge
  * exactly as REST serves it to anyone (the `/api/pact/badges` proxy reads the public SVG), says its
  * state, and offers the Markdown (Apiome's SVG or shields.io) and the image URL to copy.
  *
  * Badges are served for a pacticipant linked to a **public** project; without one the panel says
  * how to get one. A branch, tag or environment selector is not served, and the panel says so
- * rather than offering it. Badges show a state, never contract content.
+ * rather than offering it. Badges show a state, never pact content.
  */
 
 import * as React from 'react';
@@ -186,7 +186,7 @@ export default function PacticipantBadgesPanel({ pacticipant, projects }: Pactic
           Badges
         </h2>
       </div>
-      <p className="ppx__meta">Put the verdict in a README. Badges show a state, never contract content.</p>
+      <p className="ppx__meta">Put the verdict in a README. Badges show a state, never pact content.</p>
       {body}
     </section>
   );

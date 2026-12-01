@@ -1,5 +1,5 @@
 /**
- * The workspace's contract health — PFX-6.3 (#6955).
+ * The workspace's pact health — PFX-6.3 (#6955).
  *
  * Proxies `GET /v1/tenants/{slug}/pact-health` with `window` (`7d`, `30d`, `90d`), `provider`,
  * `consumer` and `state`. Anything else, a repeated or empty parameter, an unknown window or state, or

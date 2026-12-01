@@ -2,7 +2,8 @@
 /**
  * `yarn docs:check` — every rule in scripts/lib/gate.mjs: front matter and groups (pages.mjs),
  * orphan pages and internal links (links.mjs), the screenshot manifest and images (screens.mjs),
- * stale screenshots (staleness.mjs) and the generated REST reference (rest-reference.mjs).
+ * stale screenshots (staleness.mjs), the generated REST reference (rest-reference.mjs) and the
+ * Contracts / Pacts naming rule (naming.mjs).
  *
  * Usage: node scripts/check-docs.mjs [docsDir]   (defaults to apiome-docs/docs)
  *

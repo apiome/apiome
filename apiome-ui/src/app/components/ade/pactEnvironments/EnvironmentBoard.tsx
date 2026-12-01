@@ -10,7 +10,7 @@
  * Pure presentation: the page owns the read and the dialogs. Actions are passed in, so a role that
  * may not record or end anything gets none of them.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`v-board`).
+ * Authority: `docs/mockups/pacts/environments.html` (`v-board`).
  */
 
 import * as React from 'react';

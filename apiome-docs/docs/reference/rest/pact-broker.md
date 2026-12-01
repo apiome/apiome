@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.721.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pact-broker` · 140 operations
 
@@ -2659,7 +2659,7 @@ Operation id: `read_deployment_simulation_v1_tenants__tenant_slug__pact_environm
 
 ## `GET /v1/tenants/{tenant_slug}/pact-health` {#read-health-v1-tenants-tenant-slug-pact-health-get}
 
-**Read the workspace's contract health**
+**Read the workspace's pact health**
 
 Every consumer ↔ provider pair with a pact (PFX-6.3), rolled up into one state — `healthy`, `degraded`, `failing` or `unknown` — fused from its signals: the newest pact's latest verdict, the window's pass rate and flakiness (how often the verdict flips between consecutive results), whether the stale-pact sweep found it overdue, an open re-publish request, and failed contract-webhook deliveries. Each signal says `ok`, `warn`, `fail` or `unknown` with a reason code. Pairs are listed worst first, at most 500 (`truncated`, `omitted_pairs`). Narrow by `provider`, `consumer` and `state`; the `counts` cover every pair the provider/consumer filter matches. Computed on every read. Requires `pacts:view`.
 
@@ -2681,14 +2681,14 @@ Operation id: `read_health_v1_tenants__tenant_slug__pact_health_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for read the workspace's contract health. | `application/json` [`PactHealthOverview`](#schema-pacthealthoverview) |
+| 200 | Successful response for read the workspace's pact health. | `application/json` [`PactHealthOverview`](#schema-pacthealthoverview) |
 | 400 | `pact-health-window-invalid` or `pact-health-state-invalid`. | — |
 | 404 | `pacticipant-not-found` for the `provider` or `consumer` filter. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/pact-health/providers/{provider}/consumers/{consumer}` {#read-pair-health-v1-tenants-tenant-slug-pact-health-providers-provider-consumers-consumer-get}
 
-**Read one pair's contract health and trends**
+**Read one pair's pact health and trends**
 
 One consumer ↔ provider pair's health (PFX-6.3) — its state, every fused signal and the window's analytics — and its **trend**: one bucket per day for `7d` and `30d`, per week for `90d`, oldest first and empty ones included, each with runs, pass rate, verdict flips, flakiness and mean duration. `{provider}` and `{consumer}` are handles, ids or names. Requires `pacts:view`.
 
@@ -2709,7 +2709,7 @@ Operation id: `read_pair_health_v1_tenants__tenant_slug__pact_health_providers__
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for read one pair's contract health and trends. | `application/json` [`PactPairHealthDetail`](#schema-pactpairhealthdetail) |
+| 200 | Successful response for read one pair's pact health and trends. | `application/json` [`PactPairHealthDetail`](#schema-pactpairhealthdetail) |
 | 400 | `pact-health-window-invalid`. | — |
 | 404 | `pacticipant-not-found`, or `pact-health-pair-not-found` when the consumer has published no pact for the provider. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
@@ -4588,7 +4588,7 @@ A stored override.
 
 ### `PactHealthOverview` {#schema-pacthealthoverview}
 
-The workspace's contract health over a window.
+The workspace's pact health over a window.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |

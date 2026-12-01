@@ -1,16 +1,16 @@
 'use client';
 
 /**
- * The contracts gate in the publish dialog — PFX-7.3 (#6963).
+ * the pacts gate in the publish dialog — PFX-7.3 (#6963).
  *
  * Loads the server assessment for the revision being published and surfaces the Pact
- * can-i-deploy verdict: which contract rows fail, and — when the tenant's `contracts.publishPolicy`
+ * can-i-deploy verdict: which pact rows fail, and — when the tenant's `pacts.publishPolicy`
  * is `block` — that publish is refused unless forced with a reason. It reports and decides
  * nothing: the refusal itself comes from apiome-rest's publish prechecks (422
- * `contractsPublishGate`), so the dialog and the API cannot disagree.
+ * `pactsPublishGate`), so the dialog and the API cannot disagree.
  *
- * Silent by design when there is nothing to say (deployable, no contracts, policy off, not
- * readable), so a project without contracts sees no friction. A verification that has not
+ * Silent by design when there is nothing to say (deployable, no pacts, policy off, not
+ * readable), so a project without pacts sees no friction. A verification that has not
  * arrived yet is shown as pending — never as a failure.
  */
 
@@ -22,11 +22,11 @@ import { LoadingState } from '../../ui/LoadingState';
 import { ErrorBanner } from '../../ui/ErrorState';
 import type { StatusTone } from '../../ui/statusVocabulary';
 import {
-  contractsGateIsVisible,
-  contractsGateStatusLabel,
-  fetchContractsPublishGate,
-  type ContractsPublishGate,
-} from '@/app/utils/contracts-publish-gate';
+  pactsGateIsVisible,
+  pactsGateStatusLabel,
+  fetchPactsPublishGate,
+  type PactsPublishGate,
+} from '@/app/utils/pacts-publish-gate';
 
 /** The vocabulary tone for each verdict. */
 const GATE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
@@ -34,12 +34,13 @@ const GATE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
   warning: 'warn',
   pending: 'accent',
   ok: 'ok',
+  'no-pacts': 'outline',
   'no-contracts': 'outline',
   disabled: 'outline',
   unavailable: 'outline',
 };
 
-export interface ContractsPublishGatePanelProps {
+export interface PactsPublishGatePanelProps {
   projectId: string;
   versionId: string;
   /** Only fetch while the dialog is open. */
@@ -47,14 +48,14 @@ export interface ContractsPublishGatePanelProps {
 }
 
 /**
- * Render the contracts verdict and its per-row reasons for publish.
+ * Render the pacts verdict and its per-row reasons for publish.
  */
-export function ContractsPublishGatePanel({
+export function PactsPublishGatePanel({
   projectId,
   versionId,
   enabled = true,
-}: ContractsPublishGatePanelProps) {
-  const [gate, setGate] = useState<ContractsPublishGate | null>(null);
+}: PactsPublishGatePanelProps) {
+  const [gate, setGate] = useState<PactsPublishGate | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<AbortController | null>(null);
@@ -67,7 +68,7 @@ export function ContractsPublishGatePanel({
     setLoading(true);
     setError(null);
     try {
-      const assessment = await fetchContractsPublishGate(projectId, versionId, {
+      const assessment = await fetchPactsPublishGate(projectId, versionId, {
         signal: controller.signal,
       });
       if (controller.signal.aborted) return;
@@ -93,7 +94,7 @@ export function ContractsPublishGatePanel({
 
   if (loading) {
     return (
-      <div className="ver-gate" data-testid="contracts-publish-gate-loading">
+      <div className="ver-gate" data-testid="pacts-publish-gate-loading">
         <div className="ver-gate__head">
           <h3 className="ver-gate__title">
             <Handshake aria-hidden />
@@ -116,12 +117,12 @@ export function ContractsPublishGatePanel({
         title="Couldn't check pacts"
         description={error}
         onRetry={() => void load()}
-        data-testid="contracts-publish-gate-error"
+        data-testid="pacts-publish-gate-error"
       />
     );
   }
 
-  if (!gate || !contractsGateIsVisible(gate)) return null;
+  if (!gate || !pactsGateIsVisible(gate)) return null;
 
   const tone = GATE_STATUS_TONE[gate.status] ?? 'neutral';
   const target = gate.pacticipant
@@ -131,15 +132,15 @@ export function ContractsPublishGatePanel({
   return (
     <div
       className={gate.status === 'pending' ? 'ver-gate' : 'ver-gate ver-gate--warn'}
-      data-testid="contracts-publish-gate-panel"
+      data-testid="pacts-publish-gate-panel"
     >
       <div className="ver-gate__head">
         <h3 className="ver-gate__title">
           <Handshake aria-hidden />
           Pacts
         </h3>
-        <Badge variant={tone} data-testid="contracts-publish-gate-status">
-          {contractsGateStatusLabel(gate.status)}
+        <Badge variant={tone} data-testid="pacts-publish-gate-status">
+          {pactsGateStatusLabel(gate.status)}
         </Badge>
       </div>
       {target ? <p className="ver-gate__sub mono">{target}</p> : null}
@@ -157,7 +158,7 @@ export function ContractsPublishGatePanel({
       {gate.reasons.length > 0 ? (
         <ul className="ver-gate__findings">
           {gate.reasons.map((row) => (
-            <li key={`${row.code}:${row.text}`} className="ver-gate__finding" data-testid="contracts-publish-gate-reason">
+            <li key={`${row.code}:${row.text}`} className="ver-gate__finding" data-testid="pacts-publish-gate-reason">
               <span className="ver-gate__tag mono">{row.code}</span>
               <span className="ver-gate__message">{row.text}</span>
             </li>

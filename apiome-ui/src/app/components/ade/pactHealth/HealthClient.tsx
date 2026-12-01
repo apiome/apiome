@@ -117,7 +117,7 @@ export default function HealthClient({
       setRead({
         data: null,
         loading: false,
-        error: describeFailure(caught, 'Could not load the contract health'),
+        error: describeFailure(caught, 'Could not load the pact health'),
       });
     }
   }, [window, state]);
@@ -161,13 +161,13 @@ export default function HealthClient({
           >
             {read.error ? (
               <SectionError
-                title="The contract health could not be read"
+                title="The pact health could not be read"
                 error={read.error}
                 onRetry={() => void load()}
               />
             ) : !data ? (
               <LoadingState
-                message="Rolling up the contract health…"
+                message="Rolling up the pact health…"
                 minHeightClassName="min-h-[4rem]"
               />
             ) : data.pairs.length === 0 ? (

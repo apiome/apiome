@@ -8,7 +8,7 @@ in ``pact_contract_settings`` (apiome-db V457; no row = the defaults here):
   bi-directional verdict sets statuses and fires its webhooks at all (``bidirectional``, off). A
   status a switch keeps from being written is still recorded, as ``suppressed`` with the reason
   (:mod:`app.pact_commit_status_store`), so nothing disappears without a trace.
-* **Agents** — what an MCP-connected agent may do with contracts: ``read`` (on), ``draft`` (on),
+* **Agents** — what an MCP-connected agent may do with pacts: ``read`` (on), ``draft`` (on),
   ``publish`` (off) and ``record`` (off). ``app.mcp_pact_routes`` refuses a switched-off action
   with the reason and audits the refusal. Whatever the switch says, an agent never records a
   deployment to an environment marked production and never publishes on a main branch.

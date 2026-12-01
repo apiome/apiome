@@ -1,10 +1,10 @@
 /**
- * GET /api/projects/[projectId]/versions/[versionId]/contracts-publish-gate
- * Proxies to REST GET /v1/versions/{tenantSlug}/{projectId}/{versionId}/contracts-publish-gate
+ * GET /api/projects/[projectId]/versions/[versionId]/pacts-publish-gate
+ * Proxies to REST GET /v1/versions/{tenantSlug}/{projectId}/{versionId}/pacts-publish-gate
  *
- * Preflights the PFX-7.3 (#6963) contracts gate for the publish dialog: whether the Pact
- * can-i-deploy verdict for this revision says it breaks a contract, and whether the tenant's
- * `contracts.publishPolicy` warns or blocks. Read-only — nothing is published or stored. The
+ * Preflights the PFX-7.3 (#6963) pacts gate for the publish dialog: whether the Pact
+ * can-i-deploy verdict for this revision says it breaks a pact, and whether the tenant's
+ * `pacts.publishPolicy` warns or blocks. Read-only — nothing is published or stored. The
  * `versions:view` and `pacts:view` permissions are REST's.
  */
 import { NextRequest, NextResponse } from 'next/server';
@@ -27,7 +27,7 @@ export async function GET(
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   return forwardConnectorRequest(
-    `${REST_API_BASE_URL}/versions/${encodeURIComponent(resolved.slug)}/${projectId}/${versionId}/contracts-publish-gate`,
+    `${REST_API_BASE_URL}/versions/${encodeURIComponent(resolved.slug)}/${projectId}/${versionId}/pacts-publish-gate`,
     { method: 'GET', user: resolved.user }
   );
 }

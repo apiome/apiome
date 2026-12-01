@@ -4,7 +4,7 @@
  * **A pacticipant's Versions** — `/ade/dashboard/pacts/pacticipants/{handle}/versions` (PFX-8.11,
  * #7308).
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (Versions). The versions as a managed list:
+ * Authority: `docs/mockups/pacts/pacticipant.html` (Versions). The versions as a managed list:
  *
  * - **Search** the loaded versions by number, branch or tag (the note says when more pages exist).
  * - **Views** (filter chips): **All**, the main branch, **Deployed** (what each environment runs

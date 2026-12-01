@@ -4,7 +4,7 @@
  * **Environments** — `/ade/dashboard/pacts/environments` (PFX-5.7, #6951).
  *
  * What is running where, what is released to users, and what can move next. Built to
- * `docs/mockups/contracts/environments.html`:
+ * `docs/mockups/pacts/environments.html`:
  *
  * * PFX-8.12 (#7309) made it writable: the header's **Record a deployment** (primary), **New
  *   environment** and **Record a release**, and each environment's menu (**Edit environment**,

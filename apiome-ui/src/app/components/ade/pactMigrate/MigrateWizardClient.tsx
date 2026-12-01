@@ -2,7 +2,7 @@
 
 /**
  * **Migrate from a broker** — `/ade/dashboard/pacts/migrate` (PFX-8.16, #7313), built to
- * `docs/mockups/contracts/migrate.html`: the screen for `apiome pact migrate`.
+ * `docs/mockups/pacts/migrate.html`: the screen for `apiome pact migrate`.
  *
  * A four-step wizard (`DESIGN.md` §8: one primary per step, a ghost **Back**, **Save & close**):
  *

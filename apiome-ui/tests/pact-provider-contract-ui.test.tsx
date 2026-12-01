@@ -1,6 +1,6 @@
 /**
  * The **Publish a provider contract** page — PFX-8.6 (#7303), built to
- * `docs/mockups/contracts/provider-contract.html` (Notes → States):
+ * `docs/mockups/pacts/provider-contract.html` (Notes → States):
  *
  * * a project version and graded evidence: five option cards each with its strength; the aside
  *   shows the verdict per consumer before anything is saved (a breaking consumer in production,

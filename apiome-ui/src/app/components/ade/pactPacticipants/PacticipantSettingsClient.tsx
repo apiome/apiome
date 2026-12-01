@@ -4,7 +4,7 @@
  * **A pacticipant's Settings** — `/ade/dashboard/pacts/pacticipants/{handle}/settings` (PFX-8.10,
  * #7307).
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (Settings). Three sections and an aside:
+ * Authority: `docs/mockups/pacts/pacticipant.html` (Settings). Three sections and an aside:
  *
  * - **General** — **Name**, **Display name**, **Main branch**, **Repository**, **Linked project**
  *   and **Labels**, saved together with **Save changes** (only what changed is sent: one `PATCH`,

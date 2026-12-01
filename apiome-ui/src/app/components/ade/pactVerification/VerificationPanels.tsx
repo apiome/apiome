@@ -169,7 +169,7 @@ export function StatusTable({
   entries: VerificationStatusEntry[];
   provider: string;
   onRerun: (entry: VerificationStatusEntry) => void;
-  /** Each consumer's contract health (PFX-6.3), by consumer handle; a missing one shows no badge. */
+  /** Each consumer's pact health (PFX-6.3), by consumer handle; a missing one shows no badge. */
   health?: Record<string, PairHealth>;
 }) {
   return (
@@ -201,7 +201,7 @@ export function StatusTable({
                     <Link
                       className="pvx-health"
                       href={pairHealthRoute(provider, entry.consumer)}
-                      aria-label={`${entry.consumer_name}'s contract health: ${healthStateText(health[entry.consumer].state).label}`}
+                      aria-label={`${entry.consumer_name}'s pact health: ${healthStateText(health[entry.consumer].state).label}`}
                       data-testid={`pvx-health-${entry.consumer}`}
                     >
                       <HealthStateBadge state={health[entry.consumer].state} />

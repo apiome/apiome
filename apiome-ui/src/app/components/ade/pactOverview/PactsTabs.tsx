@@ -3,7 +3,7 @@
 /**
  * The **Pacts** tab row (PFX-8.1, #7298) — drawn in the header of every Pacts page.
  *
- * Authority: `docs/mockups/contracts/overview.html` (`nav.tabs` under the title). The area used to
+ * Authority: `docs/mockups/pacts/overview.html` (`nav.tabs` under the title). The area used to
  * be a set of pages reached from a row of buttons on the Pacticipants header; the tabs replace those
  * buttons, so a header keeps one primary and at most two secondary actions (DESIGN.md §5.3).
  *

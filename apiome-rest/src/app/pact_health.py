@@ -445,7 +445,7 @@ class PactHealthCounts(BaseModel):
 
 
 class PactHealthOverview(BaseModel):
-    """The workspace's contract health over a window."""
+    """The workspace's pact health over a window."""
 
     model_config = ConfigDict(extra="forbid")
 

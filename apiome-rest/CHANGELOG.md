@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.897.0] - 2026-11-30
+
+### Changed
+- **The deploy gate's Pact signal is `pacts`; the Pacts naming is finished (SCT-1.1, #7374).** OpenAPI 1.721.0; no
+  migration.
+  - `GET /v1/projects/{t}/{p}/gate`: the Pact `can-i-deploy` signal is `pacts` (was `contracts`), with reason codes
+    `pacts-no-pacticipant`, `pacts-version-not-recorded`, `pacts-no-integrations`, `pacts-forbidden`,
+    `pacts-deployable`, `pacts-provider-contract-unverified`, `pacts-not-deployable` and
+    `pacts-verification-pending` (were `contracts-*`). **Deprecated, one release:** the report also carries a copy of
+    the signal named `contracts`, after the six real signals, with the old `contracts-*` reason code,
+    `deprecated: true` and `replacedBy: "pacts"`; it is never part of `status`, `counts` or `evaluatedSignals`. Every
+    `GateSignal` gains `deprecated` (false) and `replacedBy` (null).
+  - Deploy-gate policy (`PUT …/gate/policy`, `PUT /v1/tenants/{t}/governance/deploy-gate-policy`): the group is
+    `pacts` (`pacts.environment`, `pacts.publishPolicy`). **Deprecated, one release:** a body (or a stored policy)
+    using `contracts` is read as `pacts`, and the PUT response lists it in the new `deprecations` array; sending both
+    with different values is a 422. Responses carry `pacts` only. Fingerprints are unchanged: the group is digested
+    under its old key.
+  - Publish gate: `GET /v1/versions/{t}/{p}/{rev}/pacts-publish-gate` (schema `PactsPublishGateOut`, was
+    `ContractsPublishGateOut`). **Deprecated, one release:** `…/contracts-publish-gate` answers the same with
+    `Deprecation: true` and a `Link: <…/pacts-publish-gate>; rel="successor-version"` header. The blocked-publish 422
+    carries `detail.pactsPublishGate` and, for one release, the same payload as `detail.contractsPublishGate`. The
+    nothing-to-judge status is `no-pacts` (was `no-contracts`); the audit action is `version.pacts_gate` (was
+    `version.contracts_gate`); messages say "failing pacts".
+  - Pact set-up (`POST /v1/tenants/{t}/pact-setup/github/pull-requests`): the pull request is opened from
+    `apiome/pacts-setup` and adds `.github/workflows/apiome-pacts.yml` (workflow `apiome-pacts`, job `pacts`); was
+    `apiome/contracts-setup` / `apiome-contracts.yml`.
+  - Summaries that said *contracts* for pacts now say *pacts*: the Pacts guided set-up, the commit-status and agent
+    switches ("what MCP agents may do with pacts") and pact health.
+
 ## [1.896.0] - 2026-11-30
 
 ### Changed

@@ -1,4 +1,4 @@
-/* Contracts mockups — shared page helpers (tokens only; prefixed `ct-` so nothing collides
+/* Pacts mockups — shared page helpers (tokens only; prefixed `ct-` so nothing collides
    with hive.css's own .split / .kv / .method). Candidates for promotion are listed in README. */
 .ct-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
 .ct-aside { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }

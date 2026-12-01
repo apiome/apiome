@@ -144,7 +144,7 @@ describe('the answer', () => {
   it('says so when nothing could be compared', () => {
     const read = readCompareAnswer({ ...answer(), results: [] })!;
     expect(nothingToCompare(read)).toBe(
-      'Billing Service has no contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.',
+      'Billing Service has no provider contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.',
     );
   });
 

@@ -2,7 +2,7 @@
 
 /**
  * **Keep it current from CI** — the fourth source of **Generate a pact from a mock** (PFX-9.6,
- * #7324), built to `docs/mockups/contracts/pact-from-mock.html` (`data-opt-panel="ci"`):
+ * #7324), built to `docs/mockups/pacts/pact-from-mock.html` (`data-opt-panel="ci"`):
  *
  * * {@link CiPanel} — the pipeline line to add (`apiome pact record … --publish -- npm test`), the
  *   policy of the chosen mock and consumer (**Publish when**, **If the pact got looser**, saved as

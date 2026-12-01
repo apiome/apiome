@@ -148,9 +148,9 @@ registry, next to the specifications they test.
   breaking-change analysis, `apiome diff --consumers` and the CI diff gate name the real consumers a
   change would break.
 - **Pacts gate publishes and deploys.** A version publish can
-  [warn or be blocked](./can-i-deploy.mdx#block-a-publish-on-failing-contracts) on failing
-  contracts, and the project [deploy gate](./can-i-deploy.mdx#in-the-deploy-gate) has a
-  `contracts` signal with the same verdict as can-i-deploy.
+  [warn or be blocked](./can-i-deploy.mdx#block-a-publish-on-failing-pacts) on failing
+  pacts, and the project [deploy gate](./can-i-deploy.mdx#in-the-deploy-gate) has a
+  `pacts` signal with the same verdict as can-i-deploy.
 - **No Pact library required on either side.** Pacts can come from the mock, providers can be
   verified from Apiome or by their OpenAPI document, and provider tests can be scaffolded.
 - **Every surface, one model.** The **Pacts** workspace in the app, the `apiome pact` CLI, the
@@ -159,7 +159,7 @@ registry, next to the specifications they test.
   same ([one model, every surface](./overview.mdx#one-model-every-surface)).
 - **See the whole picture.** The [integration network](./network.mdx), the
   [environments board and deploy simulator](./environments-dashboard.mdx),
-  [contract health](./contract-health.mdx) with pass-rate and flakiness trends, and
+  [pact health](./contract-health.mdx) with pass-rate and flakiness trends, and
   [commit statuses](./commit-statuses.mdx) on GitHub and GitLab.
 - **Bring your history.** The [migration wizard](./migration.mdx) copies a Pact Broker or
   PactFlow workspace, proves both brokers give the same can-i-deploy answers, and keeps copying
@@ -172,7 +172,7 @@ registry, next to the specifications they test.
 
 | You are… | Start with |
 | --- | --- |
-| New to contracts in Apiome | [Set up in ten minutes](./overview.mdx#set-up-in-ten-minutes) — **Pacts** → **⋯** → **Set up contracts** walks a workspace from its projects to a yes or no before every deploy |
+| New to contracts in Apiome | [Set up in ten minutes](./overview.mdx#set-up-in-ten-minutes) — **Pacts** → **⋯** → **Set up pacts** walks a workspace from its projects to a yes or no before every deploy |
 | A consumer team with Pact tests | [Publish and fetch pacts](./publish-pacts.mdx) |
 | A consumer team without Pact tests | [Pact from a mock](./pact-from-mock.mdx) |
 | A provider team running Pact | [Choose pacts to verify with selectors](./selectors.mdx), then [Publish verification results](./verification-results.mdx) |

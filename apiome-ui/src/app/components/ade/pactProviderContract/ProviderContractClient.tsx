@@ -4,7 +4,7 @@
  * **Publish a provider contract** — `/ade/dashboard/pacts/provider-contracts/new` (PFX-8.6, #7303).
  *
  * The screen for `apiome pact publish-provider-contract`, built to
- * `docs/mockups/contracts/provider-contract.html`:
+ * `docs/mockups/pacts/provider-contract.html`:
  *
  * 1. **The contract** — *A project version* (rendered from the canonical model, `apiomeVersion`),
  *    *Upload* (OpenAPI 3.x or AsyncAPI 2.x / 3.x, JSON or YAML; the format pill says what was read,

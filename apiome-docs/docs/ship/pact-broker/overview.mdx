@@ -33,18 +33,18 @@ screen there, and every screen that changes something shows the command that doe
   mock and let Apiome [write the pact from its calls](./pact-from-mock.mdx) — recorded on the page,
   from past traffic, from mock scenarios, or on every CI run — then serve the published pacts back
   as a stub. Neither Pact Broker nor PactFlow does this.
-- **You want deploys gated on contracts.** Ask [can-i-deploy](./can-i-deploy.mdx) before each
+- **You want deploys gated on pacts.** Ask [can-i-deploy](./can-i-deploy.mdx) before each
   deployment, and let [contract webhooks](./webhooks.mdx) start a provider build when a pact
   changes.
 
 ## Set up in ten minutes
 
-**Set up contracts** takes a workspace from nothing to a yes or no before every deploy, on one page
+**Set up pacts** takes a workspace from nothing to a yes or no before every deploy, on one page
 you can leave and come back to. **Click Pacts** in the rail, then **click “⋯”** → **“Set up
 contracts”** — or **“Open the guided set-up”** on the landing's first-run checklist, or on
 **Settings** → **CI and commit statuses**. The page is `/ade/dashboard/pacts/setup`.
 
-<Screenshot id="pact-setup" alt="Set up contracts: six numbered sections. Who talks to whom and Where things run are Done, Connect your pipelines is Next and open with a Create a key button, the two broker variables and two repositories ticked for Write secrets, and three sections are To do. The side panel shows 2 of 6, about 8 minutes left, what you get at the end, and the apiome pact setup command."/>
+<Screenshot id="pact-setup" alt="Set up pacts: six numbered sections. Who talks to whom and Where things run are Done, Connect your pipelines is Next and open with a Create a key button, the two broker variables and two repositories ticked for Write secrets, and three sections are To do. The side panel shows 2 of 6, about 8 minutes left, what you get at the end, and the apiome pact setup command."/>
 
 The six sections come in the order they depend on each other. Each shows **Done**, **Next** or **To
 do**; only the next one is open, and **clicking a section's title** opens or closes any of them. A
@@ -57,7 +57,7 @@ nothing is set up twice when you come back.
    pacticipants”**. One that already exists reads **Already a pacticipant** and cannot be created
    again. With nothing to propose, **click “Add one by hand”** or follow **import a project**.
 2. **Where things run.** **Tick** `production`, `staging` or `development`, or type another name and
-   **click “Add another”**; leave **“Require a verified contract before anything reaches
+   **click “Add another”**; leave **“Require a verified pact before anything reaches
    production”** ticked to make can-i-deploy refuse a version with no contract there. **Click
    “Create N environments”**.
 3. **Connect your pipelines.** **Click “Create a key”**: an API key that can publish pacts, read
@@ -73,7 +73,7 @@ nothing is set up twice when you come back.
    the mock”** to run your consumer against the hosted mock and let Apiome write the pact
    ([Pact from a mock](./pact-from-mock.mdx)). Or choose **We already write Pact tests** and **click
    “Publish a pact”** ([Publish and fetch pacts](./publish-pacts.mdx#publish-from-the-ui)), or
-   **Start from the spec** and **click “Derive a pact”** ([Export a contract](./export-contracts.mdx)).
+   **Start from the spec** and **click “Derive a pact”** ([Export a pact](./export-contracts.mdx)).
    The section is done when the first pact is published.
 5. **The provider's side.** Under **The spec as the contract**, **click “Turn on”** beside a
    provider to publish each published version of its project as its provider contract
@@ -84,7 +84,7 @@ nothing is set up twice when you come back.
 6. **Gate deploys and tell people.** Leave **“Add a can-i-deploy step to each pipeline”** and
    **“Record deployments on merge”** ticked, choose the **Environment**, check the pacticipant beside
    each repository, and **click “Open N pull requests”**. Each pull request adds
-   `.github/workflows/apiome-contracts.yml` from the branch `apiome/contracts-setup`. **Click “Show
+   `.github/workflows/apiome-pacts.yml` from the branch `apiome/pacts-setup`. **Click “Show
    the workflow”** to read the file first. Commit statuses are on by default and notifications are
    [webhooks](./webhooks-console.mdx); the section links to both. **Click “Finish set-up”**.
 
@@ -176,7 +176,7 @@ fills it.
   the table.
 - **The facts line.** How many integrations, how many are verified, and how many pacticipants and
   environments the workspace has. **Click “Show stats”** for the
-  [contract health](./contract-health.mdx) rollup: pairs per state, pass rate, flakiness and mean
+  [pact health](./contract-health.mdx) rollup: pairs per state, pass rate, flakiness and mean
   duration.
 - **The integrations table.** One row per consumer → provider pair, worst first:
 
@@ -199,16 +199,16 @@ fills it.
 - **Start something.** The ways in, by who you are: **I consume an API**, **I provide an API** and
   **I run the pipeline**. Each entry opens its screen; the first, **Generate a pact from a mock**,
   [records a consumer's calls to a hosted mock](./pact-from-mock.mdx) and writes the pact. Until one integration is verified, a
-  **Your first contract, in four steps** checklist is shown above them.
+  **Your first pact, in four steps** checklist is shown above them.
 
 The header's **Publish a pact** and **Publish provider contract**, and its **⋯** menu (**Run a
-verification**, **Derive a pact from a project**, **Can I deploy?**, **Set up contracts**,
+verification**, **Derive a pact from a project**, **Can I deploy?**, **Set up pacts**,
 **Migrate from a broker**), open the same screens. **Publish provider contract** is also the action
 of the strip's **without a provider contract** chip. Only a role that can publish pacts
 (**Pacts** → **Create**) sees the header actions and **Start something**; anyone who can view pacts
 sees the strip and the table.
 
-A workspace with no pacts shows **No contracts yet** instead of the strip and the table, with the
+A workspace with no pacts shows **No pacts yet** instead of the strip and the table, with the
 checklist open. If the integrations cannot be read, one banner says why, with **Try again**.
 
 ### Every screen
@@ -230,10 +230,10 @@ checklist open. If the integrations cannot be read, one banner says why, with **
 | [**Secrets**](./secrets.mdx#manage-secrets-in-the-console) | **Settings** → **Secrets** | The workspace secrets, where each is used, and those waiting for a value |
 | [**CI and commit statuses**](./commit-statuses.mdx#choose-which-statuses-are-written) | **Settings** → **CI and commit statuses** | Which commit statuses are written, and a pipeline recipe for each CI system |
 | [**Verification settings**](./stale-pacts.mdx) | **Settings** → **Verification schedule** | Stale thresholds, verification schedules and per-pair overrides |
-| [**Agents**](./cli.mdx#choose-what-agents-may-do) | **Settings** → **Agents** | What an AI agent may do with contracts through the `pact` MCP tools |
+| [**Agents**](./cli.mdx#choose-what-agents-may-do) | **Settings** → **Agents** | What an AI agent may do with pacts through the `pact` MCP tools |
 | [**Pact comparisons**](./bi-directional.mdx#in-the-app) | **Pacticipants** (`/ade/dashboard/pacts/comparisons`) | The fidelity report of each bi-directional comparison |
 | [**Provider states**](./provider-states.mdx#see-provider-states-in-the-app) | **Pacticipants** (`/ade/dashboard/pacts/provider-states`) | A provider's registered states, and a check of its pacts against them before a run |
-| [**Set up contracts**](#set-up-in-ten-minutes) | **Overview** (`/ade/dashboard/pacts/setup`, **“⋯”** → **“Set up contracts”**) | Six resumable sections from an empty workspace to a yes or no before every deploy |
+| [**Set up pacts**](#set-up-in-ten-minutes) | **Overview** (`/ade/dashboard/pacts/setup`, **“⋯”** → **“Set up pacts”**) | Six resumable sections from an empty workspace to a yes or no before every deploy |
 | [**Generate a pact from a mock**](./pact-from-mock.mdx) | **Overview** (`/ade/dashboard/pacts/from-mock`, **Start something** → **“Generate a pact from a mock”**) | Record a consumer's calls to a hosted mock, review the pact Apiome writes from them, and publish it |
 | [**Publish a consumer pact**](./publish-pacts.mdx#publish-from-the-ui) | **Overview** (`/ade/dashboard/pacts/publish`, **“Publish a pact”**) | Upload, paste, write or derive pacts, check them against what is published, and publish them for a consumer version |
 | [**Publish a provider contract**](./bi-directional.mdx#publish-from-the-ui) | **Overview** (`/ade/dashboard/pacts/provider-contracts/new`, **“Publish provider contract”**) | A project version or an uploaded OpenAPI or AsyncAPI document with graded evidence, a preview of every consumer's verdict, and standing sources |
@@ -366,9 +366,10 @@ flows into them:
   [contract revision](./publish-pacts.mdx#one-consumer-model) in the provider's project, so
   breaking-change analysis sees consumers that publish pacts.
 - **The deploy gate.** The project [deploy gate](./can-i-deploy.mdx#in-the-deploy-gate) has a
-  `contracts` signal that gives the same verdict as can-i-deploy.
+  `pacts` signal that gives the same verdict as can-i-deploy (called `contracts` before it was
+  renamed; the old name is still reported, marked deprecated, for one release).
 - **The publish gate.** A version publish can warn or be
-  [blocked on failing contracts](./can-i-deploy.mdx#block-a-publish-on-failing-contracts).
+  [blocked on failing pacts](./can-i-deploy.mdx#block-a-publish-on-failing-pacts).
 - **Diff and CI.** `apiome diff --consumers` and the `diff-action`
   [name the pacticipant](../contract-testing-and-ci-gates.mdx#broker-consumers-in-the-diff-and-in-ci)
   behind each consumer verdict.

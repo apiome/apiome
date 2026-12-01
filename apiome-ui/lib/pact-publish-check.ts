@@ -391,7 +391,7 @@ export function interactionName(row: CheckInteraction): string {
  */
 export function nothingToCompare(answer: CompareAnswer): string | null {
   if (answer.results.length) return null;
-  return `${answer.provider} has no contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.`;
+  return `${answer.provider} has no provider contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.`;
 }
 
 // --- the drawer ----------------------------------------------------------------------------------

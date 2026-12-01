@@ -7,7 +7,7 @@
  * stops requiring its counterparts to stay compatible with it. The release stays in the history.
  * **The same, from anywhere** shows the command and the REST `PATCH`.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`#release-dialog`, “untick to end its support”).
+ * Authority: `docs/mockups/pacts/environments.html` (`#release-dialog`, “untick to end its support”).
  */
 
 import * as React from 'react';

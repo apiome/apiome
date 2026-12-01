@@ -14,7 +14,7 @@
  * * `GET environments/{uuid}/released-versions/currently-supported?pacticipant=&version=` then
  *   `PATCH released-versions/{uuid}` `{"currentlySupported": false}`.
  *
- * Both need `pacts:edit`. Authority: `docs/mockups/contracts/environments.html` (`#env-menu`,
+ * Both need `pacts:edit`. Authority: `docs/mockups/pacts/environments.html` (`#env-menu`,
  * `#release-dialog`).
  */
 

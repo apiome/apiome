@@ -3,7 +3,7 @@
 /**
  * The parts of the **Pacts** landing (PFX-8.1, #7298): the integrations table, the network view,
  * the "Start something" entry points, the first-run checklist and the command dialog an action with
- * no screen yet opens. Built to `docs/mockups/contracts/overview.html`; every visual is a `ctx-`
+ * no screen yet opens. Built to `docs/mockups/pacts/overview.html`; every visual is a `ctx-`
  * class in `globals.css`.
  */
 
@@ -321,7 +321,7 @@ export function FirstRunChecklist({ steps }: { steps: FirstRunStep[] }) {
   return (
     <div className="ctx-first-run" data-testid="ctx-first-run">
       <div className="ctx-first-run__head">
-        <h3 className="ctx-first-run__title">Your first contract, in four steps</h3>
+        <h3 className="ctx-first-run__title">Your first pact, in four steps</h3>
         <span className="ppx__meta">
           {done} of {steps.length} done
         </span>

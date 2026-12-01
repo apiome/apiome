@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Settings → Secrets** — PFX-8.15 (#7312), built to `docs/mockups/contracts/settings.html`.
+ * **Settings → Secrets** — PFX-8.15 (#7312), built to `docs/mockups/pacts/settings.html`.
  *
  * Values that webhooks and verification targets need, write-only: a value is never shown again, and
  * no route returns one. The table lists each secret with what uses it and when its value was set; a

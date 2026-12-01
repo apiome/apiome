@@ -1,9 +1,9 @@
 'use client';
 
 /**
- * **Settings → Agents** — PFX-8.15 (#7312), built to `docs/mockups/contracts/settings.html`.
+ * **Settings → Agents** — PFX-8.15 (#7312), built to `docs/mockups/pacts/settings.html`.
  *
- * What an AI agent connected through Apiome's MCP server may do with contracts: read pacts, verdicts
+ * What an AI agent connected through Apiome's MCP server may do with pacts: read pacts, verdicts
  * and can-i-deploy (on), draft a pact (on), publish (off) and record deployments (off). Reading is on;
  * anything that writes is the workspace's to allow. An action switched off is refused to the agent
  * with the reason and audited (`pacts.agent.refused`); an agent never records a deployment to an
@@ -65,12 +65,12 @@ export default function AgentsTab() {
           <section className="ppx__panel" aria-labelledby="pag-title" data-testid="pag-agents">
             <div className="ppx__panel-head">
               <h2 id="pag-title" className="ppx__title">
-                What an AI agent may do with contracts
+                What an AI agent may do with pacts
               </h2>
               <Badge variant="secondary">MCP</Badge>
             </div>
             <p className="ppx__muted">
-              Agents connected through Apiome’s MCP server see contracts as tools. Reading is on; anything that writes is
+              Agents connected through Apiome’s MCP server see pacts as tools. Reading is on; anything that writes is
               yours to allow. A refused action tells the agent why and is written to the access audit.
             </p>
             {error ? (

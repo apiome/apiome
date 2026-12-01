@@ -11,7 +11,7 @@
  * PFX-8.13 (#7310): each release that stays supported has a tick; unticking one ends its support
  * once the new release is recorded (`apiome pact record-support-ended`, shown in the block too).
  *
- * Authority: `docs/mockups/contracts/environments.html` (`#release-dialog`).
+ * Authority: `docs/mockups/pacts/environments.html` (`#release-dialog`).
  */
 
 import * as React from 'react';
