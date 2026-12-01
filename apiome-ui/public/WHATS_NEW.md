@@ -124,3 +124,4 @@ We'd love to hear your thoughts! Your feedback helps us make Apiome better.
 
 *Last updated: November 23, 2026*
 
+- **Contracts: check a workflow's recorded calls** — a **trace** is a recorded run of an Arazzo workflow, and Apiome now checks one step by step: each call against its step's operation, each step's success criteria, the values passed between steps and the order of the calls. Check one from the API, keep it as a case in a saved contract, or record one by running the workflow (`apiome arazzo run … --save-trace`) or from a consumer's calls to the hosted mock. See *Workflow traces* in the guide.
