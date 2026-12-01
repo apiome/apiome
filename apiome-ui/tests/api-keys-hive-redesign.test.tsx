@@ -962,4 +962,23 @@ describe('the docs fixtures', () => {
     expect(within(dialog).getByTestId('api-key-scope-pact_publish')).toHaveTextContent('pact:publish');
     writeA11yFixture('api-keys-pact-scope', bodyMarkup());
   });
+
+  it('renders the create dialog with the Contracts CI preset (SCT-1.4)', async () => {
+    const user = userEvent.setup();
+    render(<ApiKeysClient />);
+    await screen.findByText('CI contract gate');
+
+    const dialog = await openCreateDialog(user, 'Orders contract tests');
+    await user.type(within(dialog).getByLabelText('Description'), 'Runs the Orders contracts in CI.');
+    await user.click(within(dialog).getByTestId('api-key-scope-contracts_ci'));
+    await user.type(within(dialog).getByLabelText('Expires in (days)'), '365');
+    const card = within(dialog).getByTestId('api-key-scope-contracts_ci');
+    expect(card).toHaveAttribute('data-checked');
+    expect(card).toHaveTextContent('CI: contract tests');
+    expect(card).toHaveTextContent('contracts:check');
+    expect(card).toHaveTextContent('contracts:read');
+    expect(card).toHaveTextContent('contracts:write');
+    expect(card).not.toHaveTextContent('pact:');
+    writeA11yFixture('api-keys-contracts-scope', bodyMarkup());
+  });
 });

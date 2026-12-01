@@ -967,6 +967,23 @@ class Settings(BaseSettings):
             "pact_check_rate_limit_per_minute",
         ),
     )
+    # ``contracts_check_rate_limit_per_minute``: stateless Contracts checks (``POST …/contracts/check``,
+    # ``…/check-trace``, building cases with ``…/cases/from``; SCT-1.4) one workspace may run per
+    # ``rate_limit_window_seconds``. A check can carry thousands of exchanges, so it is budgeted
+    # apart from the general per-key limit.
+    contracts_check_rate_limit_per_minute: int = Field(
+        default=60,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_CHECK_RATE_LIMIT_PER_MINUTE",
+            "contracts_check_rate_limit_per_minute",
+        ),
+    )
+    # The largest request body a Contracts check route reads, in bytes (SCT-1.4). The body is read
+    # as a stream and abandoned at the limit, so an oversized upload is never held in memory.
+    contracts_check_max_bytes: int = Field(
+        default=20 * 1024 * 1024,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_CHECK_MAX_BYTES", "contracts_check_max_bytes"),
+    )
     # The largest Pact document accepted, in bytes. A bulk publish request may be this large per
     # contract (base64 included).
     pact_max_bytes: int = Field(

@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.899.0] - 2026-11-30
+
+### Added
+- **Contracts: permission, API key scopes, audit and limits (SCT-1.4, #7377).** OpenAPI 1.723.0; migration V467. No
+  route is added yet: this is what the Contracts routes of SCT epics 2–4 are built on.
+  - RBAC resource `contracts` (view / create / edit / delete) in `apiome.seed_builtin_roles`: Owner and Admin all,
+    Editor view / create / edit, Viewer view; every tenant reseeded. `contracts:delete` is the Contracts admin
+    permission (delete or restore a contract, save the settings). The Pact resource `pacts` is untouched.
+  - API key scopes `contracts:check` (the stateless `POST …/contracts/check` and `…/check-trace` only — no read of
+    a saved contract), `contracts:read` (saved contracts, cases, revisions, runs, status, contract file, settings)
+    and `contracts:write` (create and edit contracts and cases, import a contract file, start a run), allowlisted
+    in `app.auth`; deleting, restoring and settings stay full-access. `api_keys_scopes_vocab_ck` widened.
+  - `docs/contracts-permission-matrix.json` tables every planned route with its permission, scope, audit action,
+    limits and list bounds; `tests/test_contracts_permission_matrix.py` checks the allowlist against it, that no
+    contracts scope reaches any other route (the ECA routes under `…/contracts/{version_ref}` included), and —
+    as routes ship — that each is listed and wires its audit and limits.
+  - `app.contracts_audit.record_contract_audit`: `contracts.contract.create|update|delete`,
+    `contracts.run.create`, `contracts.settings.update` rows carrying the actor, `contract_id` and `run_id`; the
+    detail is a closed set of short fields and refuses anything that could hold a payload.
+  - `app.contracts_limits`: a per-workspace check budget (`APIOME_CONTRACTS_CHECK_RATE_LIMIT_PER_MINUTE`, default
+    60; `429 contracts-check-rate-limited` with `Retry-After`), a streamed body limit
+    (`APIOME_CONTRACTS_CHECK_MAX_BYTES`, default 20 MiB; `413 contracts-check-too-large`) and an in-process check
+    counter (checks are counted, not audited).
+
 ## [1.898.0] - 2026-11-30
 
 ### Added

@@ -128,7 +128,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-1.4 · [#7377](https://github.com/apiome/apiome/issues/7377) | Permission, API-key scopes, audit and limits | A `contracts` resource in RBAC, `contracts:*` key scopes, audit events and rate limits. | contracts, rest, roles, api-keys, security, mvp | Y | Y | S | apiome-rest (`app/permissions.py`, `app/auth.py`), apiome-db, apiome-ui roles |
 
 #### Detailed issue descriptions
 
@@ -158,7 +157,8 @@ flowchart LR
 - **Technical Stack:** Python (pure modules, no I/O), JSON Schema 2020-12.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/exchange-format.mdx` (new, with one example per source). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-**SCT-1.4 · #7377 Permission, API-key scopes, audit and limits**
+**✅ SCT-1.4 · #7377 Permission, API-key scopes, audit and limits — Complete**
+- **Shipped:** V467 (`contracts` in `seed_builtin_roles`: Editor view / create / edit; `contracts:check|read|write` in `api_keys_scopes_vocab_ck`); `Resource.CONTRACTS`; the scope allowlist in `app.auth`; `app/contracts_audit.py` (`record_contract_audit`, closed detail keys, no payload) and `app/contracts_limits.py` (check budget `contracts_check_rate_limit_per_minute`, body limit `contracts_check_max_bytes`, check counter); UI **Contracts** row on Roles and the **CI: contract tests** key preset. Every planned route of epics 2–4 (and the SCT-6.8 settings) is a row of **`docs/contracts-permission-matrix.json`** with its permission, scope, audit action, `limits` and `listBounds`; `apiome-rest/tests/test_contracts_permission_matrix.py` fails on a mounted contracts route without a row, and checks a mounted row calls `record_contract_audit` with its action, `enforce_contract_check_budget` + `read_contract_check_body` when `limits: check`, and records its list bounds. **For the REST issues of epics 2–4:** keep the row's method and path (or change row, allowlist and test together), add the list-bounds allowlist entry when the route ships (the allowlist refuses paths not yet in `openapi.json`), and reserve the slugs `check`, `check-trace` and `settings` in SCT-3.1. Restore is audited as `contracts.contract.update` (`change: restore`).
 - **Problem:** The new routes need their own permission: a CI key that checks payloads must not be able to publish pacts or versions, and reading a saved contract (which may hold real payloads) is more sensitive than reading a spec.
 - **Solution/Scope:** RBAC resource `contracts` (view / create / edit / delete), seeded into the built-in roles through `seed_builtin_roles` (migration: check V### on `origin/main` first). API-key scopes `contracts:check` (stateless checks; needs read access to the project), `contracts:read`, `contracts:write`, and a key preset **CI: contract tests**. Audit events `contracts.contract.create|update|delete`, `contracts.run.create`, `contracts.settings.update` (stateless checks are counted, not audited). Rate limits and body limits for the check routes; the list-bounds allowlist and export-permission style matrices get their rows. The Pact resource `pacts` is untouched.
 - **Acceptance Criteria:** Each route of epics 2–4 is classified in the scope tests; a key with only `contracts:check` can check and cannot read a saved contract; the roles screen shows the new resource; audit rows carry actor, contract and run ids and no payload.

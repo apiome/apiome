@@ -34,6 +34,7 @@ const RESOURCES = [
   'consumer_contracts',
   'teams',
   'pacts',
+  'contracts',
 ] as const;
 
 /** The spec-authoring resources an Editor writes to. */
@@ -85,7 +86,7 @@ export const DOCS_ROLES = [
     member_count: 3,
     permissions: [
       ...grant(RESOURCES, ['view']),
-      ...grant([...AUTHORING, 'lint_findings', 'pacts'], ['create', 'edit']),
+      ...grant([...AUTHORING, 'lint_findings', 'pacts', 'contracts'], ['create', 'edit']),
     ],
   },
   {

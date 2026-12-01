@@ -1572,6 +1572,13 @@
       "scrollTo": "[data-testid=\"api-key-scope-pact_verify\"]"
     },
     {
+      "id": "api-keys-contracts-scope",
+      "route": "/ade/dashboard/api-keys",
+      "waitFor": "[data-testid=\"api-key-create-dialog\"]",
+      "data": "fixture:hive-a11y/api-keys-contracts-scope.html",
+      "scrollTo": "[data-testid=\"api-key-scope-contracts_ci\"]"
+    },
+    {
       "id": "preferences-account",
       "route": "/ade/dashboard",
       "waitFor": "[data-testid=\"preferences-drawer\"]",

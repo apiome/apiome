@@ -222,10 +222,13 @@ describe('scopes', () => {
       'pact:read': 0,
       'pact:publish': 0,
       'pact:verify': 0,
+      'contracts:check': 0,
+      'contracts:read': 0,
+      'contracts:write': 0,
     });
   });
 
-  it('describes the nine scopes the reference card lists', () => {
+  it('describes the twelve scopes the reference card lists', () => {
     expect(API_KEY_SCOPE_REFERENCE.map((entry) => entry.scope)).toEqual([
       '*',
       'diff:read',
@@ -236,12 +239,15 @@ describe('scopes', () => {
       'pact:read',
       'pact:publish',
       'pact:verify',
+      'contracts:check',
+      'contracts:read',
+      'contracts:write',
     ]);
     expect(API_KEY_SCOPE_REFERENCE.filter((entry) => entry.full)).toHaveLength(1);
   });
 });
 
-describe('the ten presets', () => {
+describe('the eleven presets', () => {
   it('produce exactly the scope strings the server already stores', () => {
     // The acceptance criterion, as a property: every option reads its scopes from the shared
     // table rather than restating them.
@@ -253,7 +259,7 @@ describe('the ten presets', () => {
     }
   });
 
-  it('cover every preset the shared table defines, in the mockup order, then usage, registry and pact', () => {
+  it('cover every preset the shared table defines, in the mockup order, then usage, registry, pact and contracts', () => {
     expect(API_KEY_SCOPE_PRESET_OPTIONS.map((option) => option.value)).toEqual([
       'full',
       'diff',
@@ -265,6 +271,7 @@ describe('the ten presets', () => {
       'pact_read',
       'pact_publish',
       'pact_verify',
+      'contracts_ci',
     ]);
     expect(API_KEY_SCOPE_PRESET_OPTIONS).toHaveLength(
       Object.keys(API_KEY_SCOPE_PRESETS).length
@@ -280,6 +287,9 @@ describe('the ten presets', () => {
     expect(describeApiKeyScopePreset('pact_read')).toBe('pact:read');
     expect(describeApiKeyScopePreset('pact_publish')).toBe('pact:read + pact:publish');
     expect(describeApiKeyScopePreset('pact_verify')).toBe('pact:read + pact:verify');
+    expect(describeApiKeyScopePreset('contracts_ci')).toBe(
+      'contracts:check + contracts:read + contracts:write'
+    );
   });
 });
 

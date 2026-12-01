@@ -46,6 +46,9 @@ class Resource:
     TEAMS = "teams"
     #: The Pact Broker registry: pacticipants, their versions, branches and tags (PFX-1.1, #6914).
     PACTS = "pacts"
+    #: Saved contracts, their cases, revisions, runs and the area's settings (SCT-1.4, #7377). Its
+    #: ``delete`` is the Contracts admin permission (deleting a contract, saving the settings).
+    CONTRACTS = "contracts"
     #: Where the tenant's documents are kept (COA-5.15, #7092). Its only action is ``manage``.
     DOCUMENT_STORE = "document_store"
 
@@ -81,6 +84,7 @@ RESOURCES = frozenset(
         Resource.CONSUMER_CONTRACTS,
         Resource.TEAMS,
         Resource.PACTS,
+        Resource.CONTRACTS,
         Resource.DOCUMENT_STORE,
     }
 )

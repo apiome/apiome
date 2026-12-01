@@ -153,6 +153,27 @@ never holds a request body, so a webhook's token or a pact's content is never co
 A call that is refused changes nothing and writes no `pacts.*` row; a missing permission writes
 `permission.denied`.
 
+## Contracts events
+
+Every change to [Contracts](../ship/contracts/contracts-vs-pacts.mdx) writes one row, whether it came
+from the app, the API or a CI key. Source `api_key` is a key; `web` is a signed-in member. The
+target is `contract/<contract id>`, `contract/<contract id>/run/<run id>` for a run, or
+`contracts/settings`.
+
+| Event | Recorded when |
+|---|---|
+| `contracts.contract.create` | A contract is saved. |
+| `contracts.contract.update` | A contract or its cases change, a contract file is imported, or a deleted contract is restored. `change` says which. |
+| `contracts.contract.delete` | A contract is deleted; the detail holds the `reason` when one is given. |
+| `contracts.run.create` | A run of a saved contract is started. The detail holds the run id, what started it (`trigger`) and the version checked. |
+| `contracts.settings.update` | The workspace's Contracts settings are saved; the detail names the fields changed. |
+
+The detail holds the `contract_id`, the `run_id` for a run, and only short fields such as the
+contract's slug, the revision, the version and the counts by verdict. It never holds a request or
+response, because a contract's cases can hold real payloads. Checking a payload (`POST
+…/contracts/check` or `…/check-trace`) saves nothing and writes no row; Apiome only counts checks.
+A call that is refused writes no `contracts.*` row; a missing permission writes `permission.denied`.
+
 ## Security probe consent events
 
 [Security probe consent](../ship/contract-testing-and-ci-gates.mdx#grant-consent-before-security-probes)
