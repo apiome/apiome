@@ -1,18 +1,18 @@
 ---
 title: "Contract findings"
-description: Every rule a contract check reports, what it means and its default severity.
+description: Every rule a contract check reports, its severity per profile, and ignore rules.
 sidebar_position: 4
-tags: [contracts, testing, openapi, findings, validation, parameters, security, request body, response]
+tags: [contracts, testing, openapi, findings, validation, parameters, security, request body, response, strictness, ignore rules]
 ---
 
 Once an exchange has [found its operation](check-a-payload.mdx#how-the-operation-is-found), its
 request and its response are checked against that operation part by part. Everything that does
 not fit is reported as a **finding**. This page lists every rule, what it means, and how each part
-of a request and a response is read.
+of a request and a response is read, how a [strictness profile](#strictness-profiles) sets each
+rule's severity, and how to [ignore a finding](#ignore-rules) you have accepted.
 
 The **Contracts** screen, the `POST …/contracts/check` route and the `apiome contract check`
-command that run checks are not yet available. Strictness profiles and ignore rules are added to
-this page as they arrive.
+command that run checks are not yet available.
 
 ## What a finding tells you
 
@@ -27,15 +27,16 @@ this page as they arrive.
 | `actual` | What was sent, shortened to 200 characters. Never shown for a credential. |
 | `keyword` | For schema findings, the JSON Schema keyword that failed (`type`, `required`, `pattern`, …). |
 | `message` | One sentence saying what is wrong. |
+| `ignored` | Only on a finding an [ignore rule](#ignore-rules) matched: the rule's `reason`, its position (`rule`) and its `expires` date. |
 
 Findings are listed in a fixed order (by where they are in the exchange, then by code), so the same
 exchange checked twice gives the same report.
 
 ### Passed, failed and unchecked
 
-- **failed** — at least one finding is an `error`.
-- **passed** — something was checked and no finding is an `error`. Warnings do not fail an
-  exchange.
+- **failed** — at least one finding is an `error` and is not ignored.
+- **passed** — something was checked and no finding is an `error`. Warnings, infos and ignored
+  findings do not fail an exchange.
 - **unchecked** — nothing could be checked, for example because the exchange did not
   [find its operation](check-a-payload.mdx#what-you-see).
 
@@ -43,28 +44,46 @@ A part that cannot be read is listed as **unchecked**, with its reason, instead 
 passed. For example: a JSON body that does not parse, a multipart body without a boundary, an XML
 body, or a `label` path value without its leading `.`. The rest of the exchange is still checked.
 
+### Negative cases
+
+An exchange marked `"expect": "invalid"` in the [exchange format](exchange-format.mdx) is a
+**negative case**: it records a payload the spec must reject. Its verdict is turned around:
+
+- **passed** — at least one `error` was found (ignored findings do not count). The report's
+  `rejectedBy` lists each of those errors by `code` and `exchangePointer`, so you can see the case
+  was rejected for the reason you meant.
+- **failed** — the exchange was checked and no error was found: the spec accepts a payload you
+  said it must not.
+- **unchecked** — nothing could be checked, so whether the spec rejects it is unknown.
+
+The [strictness profile](#strictness-profiles) matters here too: under `lenient`, a case that relies
+on an undeclared query parameter finds only an `info`, so it fails.
+
 ## Request rules
 
-| Code | Default severity | What it means |
-| --- | --- | --- |
-| `request.path.schema` | error | A path parameter does not satisfy its schema. |
-| `request.query.required` | error | A required query parameter is missing. |
-| `request.query.schema` | error | A query parameter does not satisfy its schema. |
-| `request.query.undeclared` | warning | The request sends a query parameter the operation does not declare. |
-| `request.query.reserved` | warning | A query value carries a reserved character (such as `:` or `/`) unencoded, and the parameter does not set `allowReserved`. |
-| `request.header.required` | error | A required header is missing. |
-| `request.header.schema` | error | A header does not satisfy its schema. |
-| `request.header.undeclared` | warning | The request sends a header the operation does not declare. Standard HTTP and browser headers do not count. |
-| `request.cookie.required` | error | A required cookie is missing. |
-| `request.cookie.schema` | error | A cookie does not satisfy its schema. |
-| `request.security.missing` | error | No credential the operation's security requires is present where the spec says it goes. |
-| `request.body.required` | error | The operation requires a request body and none was sent. |
-| `request.body.undeclared` | error | The request sends a body, but the operation declares no request body. |
-| `request.content-type.missing` | warning | The request sends a body without a `Content-Type`. |
-| `request.content-type.undeclared` | error | The request's `Content-Type` is not one the operation declares, directly or by a range. |
-| `request.body.schema` | error | The request body does not satisfy its schema. |
-| `request.body.read-only` | error | The request body sends a property the schema marks `readOnly`. |
-| `request.body.encoding` | error | A multipart part's `Content-Type` is not one its `encoding` allows. |
+Each rule's severity depends on the [strictness profile](#strictness-profiles); the table there
+lists all three.
+
+| Code | What it means |
+| --- | --- |
+| `request.path.schema` | A path parameter does not satisfy its schema. |
+| `request.query.required` | A required query parameter is missing. |
+| `request.query.schema` | A query parameter does not satisfy its schema. |
+| `request.query.undeclared` | The request sends a query parameter the operation does not declare. |
+| `request.query.reserved` | A query value carries a reserved character (such as `:` or `/`) unencoded, and the parameter does not set `allowReserved`. |
+| `request.header.required` | A required header is missing. |
+| `request.header.schema` | A header does not satisfy its schema. |
+| `request.header.undeclared` | The request sends a header the operation does not declare. Standard HTTP and browser headers do not count. |
+| `request.cookie.required` | A required cookie is missing. |
+| `request.cookie.schema` | A cookie does not satisfy its schema. |
+| `request.security.missing` | No credential the operation's security requires is present where the spec says it goes. |
+| `request.body.required` | The operation requires a request body and none was sent. |
+| `request.body.undeclared` | The request sends a body, but the operation declares no request body. |
+| `request.content-type.missing` | The request sends a body without a `Content-Type`. |
+| `request.content-type.undeclared` | The request's `Content-Type` is not one the operation declares, directly or by a range. |
+| `request.body.schema` | The request body does not satisfy its schema. |
+| `request.body.read-only` | The request body sends a property the schema marks `readOnly`. |
+| `request.body.encoding` | A multipart part's `Content-Type` is not one its `encoding` allows. |
 
 ## Response rules
 
@@ -72,17 +91,113 @@ A response is read as the **provider** (the default) or the **consumer** — see
 [Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading). The rules
 marked *provider only* are never reported in the consumer reading.
 
-| Code | Default severity | What it means |
-| --- | --- | --- |
-| `response.status.undeclared` | error | The response's status is not declared by the operation: no exact code, no range (`2XX`) and no `default`. |
-| `response.header.required` | error | A header the response declares as required is missing. *Provider only.* |
-| `response.header.schema` | error | A response header does not satisfy its schema. |
-| `response.body.undeclared` | error | The response carries a body, but its status declares none — or it is a `204`, `304` or `HEAD` response, which never has one. |
-| `response.body.missing` | error | The response's status declares a body and none was returned. *Provider only.* |
-| `response.content-type.missing` | warning | The response carries a body without a `Content-Type`. |
-| `response.content-type.undeclared` | error | The response's `Content-Type` is not one its status declares, directly or by a range. |
-| `response.body.schema` | error | The response body does not satisfy its schema. |
-| `response.body.write-only` | error | The response body carries a property the schema marks `writeOnly`. |
+| Code | What it means |
+| --- | --- |
+| `response.status.undeclared` | The response's status is not declared by the operation: no exact code, no range (`2XX`) and no `default`. |
+| `response.header.required` | A header the response declares as required is missing. *Provider only.* |
+| `response.header.schema` | A response header does not satisfy its schema. |
+| `response.body.undeclared` | The response carries a body, but its status declares none — or it is a `204`, `304` or `HEAD` response, which never has one. |
+| `response.body.missing` | The response's status declares a body and none was returned. *Provider only.* |
+| `response.content-type.missing` | The response carries a body without a `Content-Type`. |
+| `response.content-type.undeclared` | The response's `Content-Type` is not one its status declares, directly or by a range. |
+| `response.body.schema` | The response body does not satisfy its schema. |
+| `response.body.write-only` | The response body carries a property the schema marks `writeOnly`. |
+
+## Strictness profiles
+
+Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
+**strictness profile** maps every code to a severity, and only an `error` fails an exchange.
+
+- **`strict`** — every finding is an `error`.
+- **`balanced`** (the default) — what breaks a client is an `error`; an undeclared query parameter
+  or header, an unencoded reserved character and a missing `Content-Type` are warnings.
+- **`lenient`** — what breaks a client stays an `error`; the warnings of `balanced` become `info`,
+  and the findings a client usually tolerates — an undeclared request body, `readOnly` and
+  `writeOnly` properties, multipart `encoding`, response headers, a response body where none is
+  declared — become warnings.
+
+Changing the profile changes the `severity` of findings and nothing else: the same findings are
+reported, in the same order, with the same pointers and messages.
+
+The table below is generated from the check engine. The same table is published as JSON for
+pipelines, at [`contract-check-rules.json`](/contracts/contract-check-rules.json): each code with
+its `part`, its summary and its severity per profile. A code never changes meaning once released.
+
+{/* contract-check-rules:begin — generated, do not edit by hand. Regenerate with: cd apiome-rest && uv run python scripts/generate_contract_check_rules_doc.py */}
+
+| Code | Strict | Balanced (default) | Lenient |
+| --- | --- | --- | --- |
+| `request.body.encoding` | error | error | warning |
+| `request.body.read-only` | error | error | warning |
+| `request.body.required` | error | error | error |
+| `request.body.schema` | error | error | error |
+| `request.body.undeclared` | error | error | warning |
+| `request.content-type.missing` | error | warning | info |
+| `request.content-type.undeclared` | error | error | error |
+| `request.cookie.required` | error | error | error |
+| `request.cookie.schema` | error | error | error |
+| `request.header.required` | error | error | error |
+| `request.header.schema` | error | error | error |
+| `request.header.undeclared` | error | warning | info |
+| `request.path.schema` | error | error | error |
+| `request.query.required` | error | error | error |
+| `request.query.reserved` | error | warning | info |
+| `request.query.schema` | error | error | error |
+| `request.query.undeclared` | error | warning | info |
+| `request.security.missing` | error | error | error |
+| `response.body.missing` | error | error | error |
+| `response.body.schema` | error | error | error |
+| `response.body.undeclared` | error | error | warning |
+| `response.body.write-only` | error | error | warning |
+| `response.content-type.missing` | error | warning | info |
+| `response.content-type.undeclared` | error | error | error |
+| `response.header.required` | error | error | warning |
+| `response.header.schema` | error | error | warning |
+| `response.status.undeclared` | error | error | error |
+
+{/* contract-check-rules:end */}
+
+## Ignore rules
+
+An **ignore rule** accepts findings you know about — a header your gateway adds, a field a
+partner sends that the spec will declare next quarter. A finding an ignore rule matches **stays in
+the report**, marked `ignored` with the rule's reason, but no longer fails the exchange.
+
+```json
+{
+  "profile": "balanced",
+  "ignore": [
+    {
+      "code": "request.header.undeclared",
+      "pointer": "/request/headers/*",
+      "reason": "The gateway adds X-Trace-Id to every request.",
+      "expires": "2027-03-31"
+    },
+    {
+      "operation": "GET /pets/{petId}",
+      "code": "response.body.*",
+      "reason": "Pet v2 body ships in March; tracked in PET-142."
+    }
+  ]
+}
+```
+
+| Field | What it does |
+| --- | --- |
+| `code` | A rule code, or a pattern over codes such as `request.query.*`. It must match at least one code. |
+| `pointer` | A pattern over the finding's `exchangePointer`: `*` matches within one segment, `**` across segments, `?` one character. For example `/response/body/json/**`. |
+| `operation` | The operation's `operationId`, or its method and path template: `GET /pets/{petId}`. |
+| `reason` | **Required.** Why the finding is accepted, up to 500 characters. It is shown on every finding the rule ignores. |
+| `expires` | Optional. The last day the rule ignores, written `YYYY-MM-DD` (UTC). |
+
+- A rule needs at least one of `code`, `pointer` or `operation`, and **every** one it gives must
+  match. `{"code": "request.query.undeclared", "operation": "listPets"}` ignores undeclared query
+  parameters on `listPets` only.
+- When several rules match a finding, the first one in the list is the one shown.
+- **An expired rule stops ignoring.** The day after its `expires` date, the findings it matched
+  count again, and the exchange's report lists the rule under `expiredIgnores` so you can renew or
+  remove it.
+- An `error` that is ignored does not count toward a [negative case](#negative-cases) either.
 
 ## How parameters are read
 

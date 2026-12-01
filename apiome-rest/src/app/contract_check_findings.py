@@ -1,12 +1,12 @@
-"""Findings of a contract check — the model SCT-2.2 / 2.3 report in (SCT-2.4, #7381). Pure.
+"""Findings of a contract check, rule codes and strictness profiles (SCT-2.4, #7381). Pure.
 
 A contract check (SCT-EPIC-2) compares one recorded exchange with one operation of a spec and
 reports what does not fit as **findings**. Every finding carries:
 
 * ``code`` — stable and namespaced (``request.query.undeclared``); a pipeline may parse it, so a
   code never changes meaning once released. Every code is registered in :data:`RULES`.
-* ``severity`` — ``error`` | ``warning`` | ``info``. Each rule has a default (the ``balanced``
-  severity); the strictness profiles of SCT-2.4 map a code to another severity.
+* ``severity`` — ``error`` | ``warning`` | ``info``. A check reports the ``balanced`` severity;
+  :func:`apply_profile` re-reads every finding under another strictness profile.
 * ``part`` — the part of the exchange it is about (``query``, ``header``, ``body``, …).
 * ``exchangePointer`` — a JSON Pointer into the exchange document (SCT-1.3).
 * ``specPointer`` — a JSON Pointer into the spec, where the rule that was broken is written.
@@ -17,20 +17,35 @@ reports what does not fit as **findings**. Every finding carries:
 What could not be checked is not a finding: it is an :class:`Unchecked` entry with its reason,
 so a body the engine cannot parse is ``unchecked``, never ``failed`` and never ``passed``.
 
-Verdict (:func:`verdict_of`): ``failed`` when any finding is an ``error``; otherwise ``passed``
-when anything was checked; otherwise ``unchecked``. Never guessed.
+Verdict (:func:`verdict_of`): ``failed`` when any finding that is not ignored is an ``error``;
+otherwise ``passed`` when anything was checked; otherwise ``unchecked``. Never guessed.
 
-SCT-2.4 builds the strictness profiles and ignore rules on top of this model.
+**Strictness profiles.** ``strict``, ``balanced`` (the default) and ``lenient`` each map every
+code to a severity (:data:`PROFILE_SEVERITIES`). Applying a profile changes a finding's
+``severity`` and nothing else — not its order, not its pointers, not its message.
+:func:`profile_table` is the machine-readable codes × profiles table; the docs page and the
+published JSON file are generated from it (``scripts/generate_contract_check_rules_doc.py``).
+
+**Ignored findings** stay in the report: a finding an ignore rule matches (SCT-2.4,
+:mod:`app.contract_check_policy`) carries an :class:`Ignored` marker with the rule's reason and
+no longer counts toward the verdict.
 """
 
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Dict, Iterable, List, Mapping, Optional, Tuple
 
 __all__ = [
+    "DEFAULT_PROFILE",
+    "PROFILES",
+    "PROFILE_BALANCED",
+    "PROFILE_LENIENT",
+    "PROFILE_SEVERITIES",
+    "PROFILE_STRICT",
     "RULES",
+    "RULE_TABLE_SCHEMA",
     "SEVERITIES",
     "SEVERITY_ERROR",
     "SEVERITY_INFO",
@@ -40,10 +55,14 @@ __all__ = [
     "VERDICT_PASSED",
     "VERDICT_UNCHECKED",
     "Finding",
+    "Ignored",
     "Rule",
     "Unchecked",
+    "apply_profile",
+    "profile_table",
     "render_value",
     "rule_table",
+    "severity_for",
     "sort_findings",
     "verdict_of",
 ]
@@ -59,6 +78,17 @@ VERDICT_FAILED = "failed"
 VERDICT_UNCHECKED = "unchecked"
 #: Every verdict an exchange (or one side of it) can get.
 VERDICTS = (VERDICT_PASSED, VERDICT_FAILED, VERDICT_UNCHECKED)
+
+PROFILE_STRICT = "strict"
+PROFILE_BALANCED = "balanced"
+PROFILE_LENIENT = "lenient"
+#: Every strictness profile, strictest first.
+PROFILES = (PROFILE_STRICT, PROFILE_BALANCED, PROFILE_LENIENT)
+#: The profile a check uses when none is chosen.
+DEFAULT_PROFILE = PROFILE_BALANCED
+
+#: The version tag of :func:`profile_table`'s JSON form.
+RULE_TABLE_SCHEMA = "apiome.contract.rules/v1"
 
 #: The longest rendering of ``expected`` / ``actual``, in characters.
 _MAX_RENDERED = 200
@@ -212,6 +242,63 @@ RULES: Dict[str, Rule] = _rules(
 )
 
 
+_E, _W, _I = SEVERITY_ERROR, SEVERITY_WARNING, SEVERITY_INFO
+
+#: Code → severity in each profile (``strict``, ``balanced``, ``lenient``). One row per code of
+#: :data:`RULES`; the ``balanced`` column is each rule's default severity. ``strict`` fails every
+#: finding; ``lenient`` keeps what breaks a client an error and turns what a client usually
+#: tolerates (undeclared parameters, a missing Content-Type, extra or access-marked properties)
+#: into a warning or an info. A registry test fails when a code has no row here.
+PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
+    "request.path.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.query.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.query.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.query.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "request.query.reserved": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "request.header.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.header.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.header.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "request.cookie.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.cookie.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.security.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.body.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.body.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "request.content-type.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "request.content-type.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.body.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "request.body.read-only": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "request.body.encoding": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "response.status.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "response.header.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "response.header.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "response.body.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "response.body.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "response.content-type.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "response.content-type.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "response.body.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "response.body.write-only": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+}
+
+
+def severity_for(code: str, profile: str = DEFAULT_PROFILE) -> str:
+    """The severity of a code under a strictness profile.
+
+    Args:
+        code: A code registered in :data:`RULES`.
+        profile: One of :data:`PROFILES`.
+
+    Returns:
+        ``error``, ``warning`` or ``info``.
+
+    Raises:
+        ValueError: When ``profile`` is not one of :data:`PROFILES`.
+        KeyError: When ``code`` is not registered.
+    """
+    if profile not in PROFILES:
+        raise ValueError(f"unknown strictness profile {profile!r}: use one of {', '.join(PROFILES)}")
+    return PROFILE_SEVERITIES[code][profile]
+
+
 def render_value(value: Any) -> Any:
     """Render ``expected`` / ``actual`` short enough for a report.
 
@@ -232,6 +319,32 @@ def render_value(value: Any) -> Any:
 
 
 @dataclass(frozen=True)
+class Ignored:
+    """Why a finding is ignored: the ignore rule that matched it.
+
+    Attributes:
+        reason: The rule's reason, as its author wrote it.
+        rule: The rule's position in the policy's list of ignore rules (0-based).
+        expires: The rule's expiry date (``YYYY-MM-DD``), when it has one.
+    """
+
+    reason: str
+    rule: int
+    expires: Optional[str] = None
+
+    def to_dict(self) -> Dict[str, Any]:
+        """The JSON form used in reports.
+
+        Returns:
+            ``reason`` and ``rule`` always; ``expires`` when set.
+        """
+        data: Dict[str, Any] = {"reason": self.reason, "rule": self.rule}
+        if self.expires is not None:
+            data["expires"] = self.expires
+        return data
+
+
+@dataclass(frozen=True)
 class Finding:
     """One way an exchange does not fit its operation.
 
@@ -246,6 +359,8 @@ class Finding:
         expected: What the spec asked for (rendered short), or ``None``.
         actual: What was sent (rendered short), or ``None`` — always ``None`` for a credential.
         keyword: The JSON Schema keyword that failed, for schema findings.
+        ignored: Set when an ignore rule matched the finding; it then stays in the report but no
+            longer counts toward the verdict.
     """
 
     code: str
@@ -257,6 +372,7 @@ class Finding:
     expected: Any = None
     actual: Any = None
     keyword: Optional[str] = None
+    ignored: Optional[Ignored] = None
 
     @classmethod
     def of(
@@ -305,7 +421,7 @@ class Finding:
 
         Returns:
             ``code``, ``severity``, ``part``, ``exchangePointer``, ``specPointer`` and
-            ``message`` always; ``expected``, ``actual`` and ``keyword`` when set.
+            ``message`` always; ``expected``, ``actual``, ``keyword`` and ``ignored`` when set.
         """
         data: Dict[str, Any] = {
             "code": self.code,
@@ -321,6 +437,8 @@ class Finding:
             data["actual"] = self.actual
         if self.keyword is not None:
             data["keyword"] = self.keyword
+        if self.ignored is not None:
+            data["ignored"] = self.ignored.to_dict()
         return data
 
 
@@ -387,24 +505,74 @@ def verdict_of(findings: Iterable[Finding], *, checked: bool) -> str:
         checked: Whether anything was actually checked.
 
     Returns:
-        ``failed`` when any finding is an error, else ``passed`` when something was checked,
-        else ``unchecked``.
+        ``failed`` when any finding that is not ignored is an error, else ``passed`` when
+        something was checked, else ``unchecked``.
     """
-    if any(finding.severity == SEVERITY_ERROR for finding in findings):
+    if any(finding.severity == SEVERITY_ERROR and finding.ignored is None for finding in findings):
         return VERDICT_FAILED
     return VERDICT_PASSED if checked else VERDICT_UNCHECKED
 
 
-def rule_table(rules: Mapping[str, Rule] = RULES) -> List[Dict[str, str]]:
+def apply_profile(findings: Iterable[Finding], profile: str = DEFAULT_PROFILE) -> List[Finding]:
+    """Re-read findings under a strictness profile.
+
+    Only ``severity`` changes: each finding gets its code's severity in ``profile``, whatever
+    profile it was read under before, so applying profiles one after the other is the same as
+    applying the last one. Order and every other field are kept.
+
+    Args:
+        findings: The findings (any profile).
+        profile: One of :data:`PROFILES`.
+
+    Returns:
+        A new list, in the same order.
+
+    Raises:
+        ValueError: When ``profile`` is not one of :data:`PROFILES`.
+    """
+    return [replace(finding, severity=severity_for(finding.code, profile)) for finding in findings]
+
+
+def rule_table(rules: Mapping[str, Rule] = RULES) -> List[Dict[str, Any]]:
     """The registered rules as rows, for the docs and for tooling.
 
     Args:
         rules: The registry (defaults to :data:`RULES`).
 
     Returns:
-        ``{"code", "part", "severity", "summary"}`` rows, in registry order.
+        ``{"code", "part", "severity", "summary", "profiles"}`` rows, in registry order;
+        ``severity`` is the default (``balanced``) one and ``profiles`` maps each profile to its
+        severity.
     """
     return [
-        {"code": rule.code, "part": rule.part, "severity": rule.severity, "summary": rule.summary}
+        {
+            "code": rule.code,
+            "part": rule.part,
+            "severity": rule.severity,
+            "summary": rule.summary,
+            "profiles": {profile: PROFILE_SEVERITIES[rule.code][profile] for profile in PROFILES},
+        }
         for rule in rules.values()
     ]
+
+
+def profile_table() -> Dict[str, Any]:
+    """The machine-readable codes × profiles table — the source of the docs page's table.
+
+    Returns:
+        ``{"schema", "profiles", "defaultProfile", "severities", "rules"}``: the schema tag
+        :data:`RULE_TABLE_SCHEMA`, the profiles strictest first, the default profile, the
+        severities most severe first, and one row per code (``code``, ``part``, ``summary``,
+        ``severities`` — profile → severity), sorted by code so the file diffs cleanly.
+    """
+    rows = sorted(rule_table(), key=lambda row: row["code"])
+    return {
+        "schema": RULE_TABLE_SCHEMA,
+        "profiles": list(PROFILES),
+        "defaultProfile": DEFAULT_PROFILE,
+        "severities": list(SEVERITIES),
+        "rules": [
+            {"code": row["code"], "part": row["part"], "summary": row["summary"], "severities": row["profiles"]}
+            for row in rows
+        ],
+    }

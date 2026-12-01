@@ -1305,10 +1305,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'contract-findings',
     title: 'Contract findings',
-    summary: 'Every rule a contract check reports, what it means and its default severity.',
+    summary: 'Every rule a contract check reports, its severity per profile, and ignore rules.',
     page: 'apiome-docs/docs/ship/contracts/contract-findings.mdx',
     section: 'reference',
-    keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked', 'response validation', 'status code', 'default response', 'response header', 'writeOnly', 'oneOf', 'discriminator', '204', 'HEAD'],
+    keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked', 'response validation', 'status code', 'default response', 'response header', 'writeOnly', 'oneOf', 'discriminator', '204', 'HEAD', 'strictness profile', 'strict', 'balanced', 'lenient', 'ignore rule', 'expires', 'negative case', 'expect invalid', 'rejectedBy'],
   },
   {
     id: 'contract-testing',
