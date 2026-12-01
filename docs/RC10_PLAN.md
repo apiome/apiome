@@ -160,7 +160,7 @@ is this feature. Roadmap: [`ROADMAP_CONTRACT_TESTING.md`](ROADMAP_CONTRACT_TESTI
 | SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Naming gate, mockups, exchange format, permission and scopes | 4 | 1.1–1.4 |
 | SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI: resolution, request, response, findings, REST, corpus | 7 | 2.1–2.5, 2.7 |
 | ✅ SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368), done 2026-12-01) | Saved contracts, runs and evidence, contract files, redaction | 7 | 3.1–3.3, 3.5, 3.7 |
-| SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4 | 4.1–4.3 |
+| ✅ SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369), done 2026-12-01) | Arazzo workflow traces | 4 | 4.1–4.3 |
 | SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | `apiome contract check | test | trace`, GitHub Action, MCP | 7 | 5.1, 5.2, 5.4, 5.5 |
 | SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI and the UI ↔ CLI parity ledger | 9 | 6.1–6.6, 6.9 |
 | SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Publish card, gate signals, notifications, consumer registry, demo data and hub | 6 | 7.6 |

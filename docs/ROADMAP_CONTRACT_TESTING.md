@@ -99,7 +99,7 @@ flowchart LR
 | ✅ SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
 | ✅ SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
 | ✅ SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
-| SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
+| ✅ SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
 | SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
 | SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
 | SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
@@ -333,7 +333,7 @@ erDiagram
 - **Technical Stack:** Python.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx` § What is stored, and what never is. Screenshots: n/a. Reference: n/a. Release notes: Release note (with 3.2).
 
-### SCT-EPIC-4 · [#7369](https://github.com/apiome/apiome/issues/7369) — Arazzo workflow traces
+### ✅ SCT-EPIC-4 · [#7369](https://github.com/apiome/apiome/issues/7369) — Arazzo workflow traces
 
 **Goal.** Check a recorded sequence of calls against a stored Arazzo workflow: each call fits its step's operation, each step's success criteria hold, and the values passed between steps are the ones the workflow says.
 
