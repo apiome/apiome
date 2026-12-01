@@ -1,0 +1,24 @@
+---
+slug: contract-check-cli
+title: "Check a payload from the terminal"
+description: "apiome contract check checks recorded calls against a version, with exit codes for CI."
+authors: [apiome]
+---
+
+`apiome contract check` puts a contract check one command away: point it at what you recorded and a
+project version, and it answers with every exchange's verdict and findings. See
+[Contracts from the CLI](/ship/contracts/contracts-cli).
+
+{/* truncate */}
+
+- **Whatever you have.** Exchange JSON, a HAR capture, raw HTTP messages, a curl command or stdin —
+  detected per file, or named with `--from`. Several files go as one batch. `--har-filter` keeps only
+  the calls you mean, and `--request-body` / `--response-body` check a body copied from a log.
+- **Findings you can read.** One block per exchange, each finding as *expected … but got … at …*.
+  `--profile`, `--mode`, `--ignore CODE:reason` and `--base-path` work as they do in the API.
+- **Made for CI.** `--json` prints the report unchanged; `--format junit|md|sarif --out FILE` writes
+  the test-tab, pull-request or code-scanning rendering. Exit `0` passed, `9` an exchange failed,
+  `8` one was unchecked (with `--fail-on-unchecked`), `1` the check could not run, `2` a usage
+  problem.
+- **No credentials on screen.** Headers, cookies and API keys in a HAR are sent to be checked but
+  never printed.

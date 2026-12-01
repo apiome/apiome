@@ -1,0 +1,167 @@
+---
+title: "Contracts from the CLI"
+description: Check requests and responses against a version with apiome contract check.
+sidebar_position: 9
+tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes]
+---
+
+`apiome contract` brings Contracts to a terminal and a pipeline. Today it has two commands:
+
+| Command | What it does |
+| --- | --- |
+| [`apiome contract check`](#check-a-payload) | Checks recorded requests and responses against a project version. Stores nothing. |
+| `apiome contract suite` | Compiles a version's executable contract suite (see the [CLI reference](../../reference/cli/contract.md#contract-suite)). |
+
+Running a folder of contract files, managing saved contracts and checking a workflow trace from the
+terminal are not yet available.
+
+Before you start, [install the CLI](../../reference/install-the-cli.md) and
+[sign it in](../../reference/sign-in-the-cli.mdx). In a pipeline, use an API key with the
+`contracts:check` scope — the **CI: contract tests** preset has it.
+
+## Check a payload
+
+`apiome contract check` sends what you recorded to Apiome, which checks each exchange against the
+version and answers with a report. The CLI checks nothing itself, so it gives the same answer as
+the [API](check-a-payload.mdx#from-the-api).
+
+```bash
+apiome contract check exchange.json --project petstore --version 1.0.0
+```
+
+1. **Name the version.** Give `--project` and `--version`. The version is a label (a draft's too), a
+   revision id, `latest` or `latest-published`. For a Catalog item, give `--catalog` instead of
+   `--project`.
+2. **Give the input.** Pass one or more files, or `-` to read stdin. With no file and piped input,
+   stdin is read.
+3. **Read the report.** Each exchange gets **passed**, **failed** or **unchecked**, with the
+   operation it landed on and its findings.
+
+### What you can check
+
+Each file is read as one of the [exchange formats](exchange-format.mdx). The format is detected per
+file; give `--from json`, `--from har`, `--from http` or `--from curl` to name it.
+
+| Input | Example |
+| --- | --- |
+| An exchange document, one exchange or an array | `apiome contract check exchanges.json --project petstore --version 1.0.0` |
+| A HAR capture from the browser's devtools | `apiome contract check session.har --project petstore --version latest` |
+| Raw HTTP messages, from a proxy or `curl -si` | `curl -si https://api.example.com/v1/pets/1 \| apiome contract check - --from http --project petstore --version 1.0.0` |
+| A curl command from a ticket | `apiome contract check repro.sh --project petstore --version 1.0.0` |
+| Several files at once | `apiome contract check captures/*.json --project petstore --version 1.0.0` |
+
+All files go to Apiome as **one batch**, at most 5,000 exchanges. A file that cannot be read stops
+the command before anything is sent, with the file, the line or entry, and the reason.
+
+**Only some of a HAR.** A browser capture holds scripts, images and calls to other services. Keep
+the calls you mean with `--har-filter`, repeated as often as you need:
+
+```bash
+apiome contract check session.har --project petstore --version 1.0.0 \
+  --har-filter url=*/v1/* --har-filter method=GET --har-filter method=POST --har-filter status=2xx
+```
+
+| Filter | Keeps an entry when |
+| --- | --- |
+| `url=PATTERN` | The URL matches. A pattern with `*` or `?` must match the whole URL; any other pattern is found anywhere in it. |
+| `method=GET` | The method is that method. |
+| `status=200` or `status=2xx` | The response has that status, or a status in that class. |
+
+Values of one filter keep an entry when any of them matches; different filters keep it only when all
+of them do.
+
+**A body on its own.** A body copied from a log says nothing about where it was sent, so name the
+operation and, for a response, the status:
+
+```bash
+apiome contract check --response-body pet.json --status 200 --operation getPet \
+  --project petstore --version 1.0.0
+```
+
+`--request-body` checks a request body the same way. Give both to check a request and its response
+as one exchange. `--operation` is an `operationId` or a method and a path template, such as
+`--operation "GET /pets/{petId}"`.
+
+**Point an exchange at its operation.** With files, `--operation` sets the
+[operation hint](check-a-payload.mdx#an-operation-hint-always-wins) of every exchange that names
+none. An exchange that already names its operation keeps it.
+
+### Options
+
+| Option | What it does |
+| --- | --- |
+| `--profile strict\|balanced\|lenient` | The [strictness profile](contract-findings.mdx#strictness-profiles). The default is `balanced`. |
+| `--mode provider\|consumer` | How responses are read — see [Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading). The default is `provider`. |
+| `--ignore CODE[:reason]` | Ignore a [rule code](contract-findings.mdx), with your reason. Repeat it for more rules. Ignored findings stay in the report, marked **ignored**. |
+| `--base-path /api` | Remove this base path from every request path instead of the spec's servers, for calls made through a gateway. |
+| `--fail-on-unchecked` | Exit `8` when an exchange could not be checked and none failed. |
+
+### What you see
+
+One block per exchange, then a summary:
+
+```text
+Contract check against project/petstore/1.0.0 (version 1.0.0): failed
+Profile balanced · provider reading
+
+[passed] #1 Get Rex
+    GET https://api.example.com/v1/pets/1 → GET /pets/{petId} (getPet)
+
+[failed] #2 Get a pet with a string id
+    GET https://api.example.com/v1/pets/2 → GET /pets/{petId} (getPet)
+    error  response.body.schema  expected integer but got "two" at /response/body/json/id
+
+[unchecked] #3 GET https://api.example.com/v1/owners/1
+    unresolved (no-path)
+    no path template fits /v1/owners/1 (tried /owners/1, /v1/owners/1)
+
+Summary: 1 passed · 1 failed · 1 unchecked
+Coverage: 1 of 3 operations (33%)
+```
+
+Each finding reads *expected … but got … at …*, where **at** is the place in the exchange. A finding
+that states no expectation shows its message. An unchecked exchange shows why — see
+[What you see](check-a-payload.mdx#what-you-see) for every reason.
+
+**Your credentials stay out of the output.** A HAR or a curl command often carries an
+`Authorization` header, a cookie or an `api_key` in the URL. They are sent to Apiome, which needs
+them to check the operation's security, but the CLI never prints them: a request's address is shown
+with its password and credential query values replaced by `redacted-credential`, and an error names
+the file and the entry, never the values in it.
+
+### For scripts and CI
+
+| You want | Use |
+| --- | --- |
+| The report as JSON | `--json` (or the global `apiome --json`). It is the report the [API](check-a-payload.mdx#what-you-get-back) returns, unchanged. |
+| A JUnit file for the test tab | `--format junit --out contract-check.xml` |
+| A pull-request comment | `--format md --out contract-check.md` |
+| A code-scanning upload | `--format sarif --out contract-check.sarif` |
+
+With `--out`, the table still prints and the exit code still follows the verdict. Without `--out`,
+`--format` prints only that rendering, ready to pipe. The rendering is made by Apiome, so it is the
+same file the API gives for that `Accept` header.
+
+```yaml title=".github/workflows/contract-check.yml (a step)"
+- name: Check recorded calls against the published version
+  env:
+    APIOME_API_KEY: ${{ secrets.APIOME_CONTRACTS_KEY }}
+    APIOME_TENANT_ID: acme
+  run: |
+    apiome contract check tests/recordings/*.har \
+      --project petstore --version latest-published \
+      --har-filter url=*/v1/* --format junit --out contract-check.xml
+```
+
+### Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| `0` | Every exchange passed — or some were unchecked and `--fail-on-unchecked` was not given. |
+| `9` | At least one exchange **failed** its contract. |
+| `8` | No exchange failed, at least one was **unchecked**, and `--fail-on-unchecked` was given. |
+| `1` | The check could not run: Apiome could not be reached, the batch was over the size or time budget, the workspace's check budget was used up, or the server failed. |
+| `2` | A usage problem: a wrong option, a file that cannot be read, an unknown project or version, or a rejected API key. |
+
+All codes are listed in [Exit codes](../../reference/cli/exit-codes.md); every option is in the
+[`apiome contract` reference](../../reference/cli/contract.md#contract-check).

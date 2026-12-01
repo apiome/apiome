@@ -1,6 +1,6 @@
 ---
 title: "apiome contract"
-description: "Compile and inspect executable contract suites for a version."
+description: "Check recorded exchanges against a version, and compile contract suites."
 sidebar_position: 11
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,13 +12,53 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome contract {#contract}
 
-Compile and inspect executable contract suites for a version.
+Check recorded exchanges against a version, and compile contract suites.
 
 ```text
 apiome contract [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`suite`](#contract-suite).
+Subcommands: [`check`](#contract-check), [`suite`](#contract-suite).
+
+## apiome contract check {#contract-check}
+
+Check recorded exchanges against a version (POST /v1/tenants/{tenant}/contracts/check).
+
+Reads each file — exchange JSON, a HAR capture, raw HTTP messages or a curl command — sends them as one batch, and prints one block per exchange with its findings. Nothing is stored.
+
+Exit codes: 0 passed, 9 an exchange failed its contract, 8 an exchange was unchecked (with --fail-on-unchecked), 1 the check could not run, 2 usage, input or credential problems.
+
+```text
+apiome contract check [OPTIONS] [FILE]...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `FILES...` | text |  | Exchange JSON, HAR captures, raw HTTP messages or curl commands. '-' (or no file, with piped input) reads stdin. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--project` | text |  |  | Project slug or id to check against. |
+| `--catalog` | text |  |  | Catalog item slug or id to check against, instead of --project. |
+| `--version` | text |  | yes | Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). |
+| `--from` | text |  |  | How to read the files: json, har, http, curl. Detected per file when left out. |
+| `--operation` | text |  |  | The operation to check against, as an operationId or 'METHOD /path/{template}'. Set on every exchange that names none. |
+| `--request-body` | path |  |  | Check a request body on its own (needs --operation). |
+| `--response-body` | path |  |  | Check a response body on its own (needs --operation and --status). |
+| `--status` | integer range |  |  | The status of --response-body. |
+| `--profile` | text | `balanced` |  | Strictness: strict, balanced, lenient. |
+| `--mode` | text | `provider` |  | How responses are read: provider (must satisfy the schema) or consumer (fields relied on). |
+| `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |
+| `--base-path` | text |  |  | Remove this base path from every request path instead of the spec's servers (/api). |
+| `--har-filter` | text (repeatable) |  |  | Keep only matching HAR entries: url=PATTERN, method=GET or status=2xx. Repeatable. |
+| `--format` | text |  |  | Also render the report as junit, md or sarif (to --out, or stdout instead of the table). |
+| `--out` | path |  |  | Write the --format rendering to this file. |
+| `--json` | flag |  |  | Print the report as JSON (same as the global --json). |
+| `--fail-on-unchecked` | flag |  |  | Exit 8 when an exchange could not be checked and none failed. |
 
 ## apiome contract suite {#contract-suite}
 

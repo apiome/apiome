@@ -1,18 +1,17 @@
 ---
 title: "Check a payload"
-description: Check exchanges against a version from the API, and how each is read.
+description: Check exchanges against a version from the CLI or API; how each is read.
 sidebar_position: 3
-tags: [contracts, testing, openapi, servers, path templates, provider, consumer, rest api, junit, sarif, markdown, xml, ndjson, server-sent events, binary]
+tags: [contracts, testing, openapi, servers, path templates, provider, consumer, rest api, cli, junit, sarif, markdown, xml, ndjson, server-sent events, binary]
 ---
 
 A contract check answers one question: does this request, and this response, fit this operation
 of this project version? Before anything is checked, each [exchange](exchange-format.mdx) has to
 land on exactly one operation of the spec. This page explains how to run a check
-[from the API](#from-the-api), how each exchange finds its operation, and what you see when it
-does not.
+[from the CLI](#from-the-cli) or [from the API](#from-the-api), how each exchange finds its
+operation, and what you see when it does not.
 
-The **Contracts** screen and the `apiome contract check` command are not yet available; both will
-call the same route.
+The **Contracts** screen is not yet available; it will call the same route.
 
 ## How the operation is found
 
@@ -242,6 +241,23 @@ with a line break), `id` and `retry`; comment lines starting with `:` are skippe
   checked like a line of line-delimited JSON.
 
 As for lines, at most 1,000 events are checked.
+
+## From the CLI
+
+`apiome contract check` sends your files to the same route and prints the report, one block per
+exchange. It reads exchange JSON, HAR captures, raw HTTP messages, curl commands and stdin, and a
+body on its own:
+
+```bash
+apiome contract check session.har --project petstore --version 1.0.0 --har-filter url=*/v1/*
+apiome contract check --response-body pet.json --status 200 --operation getPet --project petstore --version 1.0.0
+```
+
+Each finding reads *expected … but got … at …*. `--json` prints the report below unchanged, and
+`--format junit|md|sarif --out FILE` writes the JUnit, Markdown or SARIF rendering. The command exits
+`0` when every exchange passed, `9` when one failed and `8` when one was unchecked and you gave
+`--fail-on-unchecked`, so a pipeline can gate on it. Every option, CI recipes and the exit codes
+are on [Contracts from the CLI](contracts-cli.mdx).
 
 ## From the API
 

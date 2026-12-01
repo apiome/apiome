@@ -1,0 +1,23 @@
+{
+  "format": "apiome.contract.check-report/v1",
+  "spec": {"ref": "project/petstore/1.0.0", "kind": "project", "artifactSlug": "petstore", "versionLabel": "1.0.0"},
+  "profile": "balanced",
+  "mode": "provider",
+  "basePath": null,
+  "verdict": "passed",
+  "summary": {"exchanges": 1, "byVerdict": {"passed": 1, "failed": 0, "unchecked": 0}, "unresolved": 0, "byOperation": [], "byCode": []},
+  "coverage": {"total": 1, "touched": 1, "ratio": 1.0, "operations": []},
+  "expiredIgnores": [],
+  "exchanges": [
+    {
+      "index": 0,
+      "name": "Get Rex",
+      "request": {"method": "GET", "target": "https://api.example.com/v1/pets/1"},
+      "resolution": {"outcome": "matched", "operation": {"operationId": "getPet", "method": "GET", "path": "/pets/{petId}"}},
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": []
+    }
+  ]
+}
