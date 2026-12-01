@@ -478,6 +478,17 @@
       ]
     },
     {
+      "id": "contract-from-source",
+      "route": "/ade/dashboard/contracts",
+      "waitFor": "#a11y-mount > *",
+      "data": "fixture:hive-contracts/contract-from-source.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contracts/ContractFromSourceDialog.tsx",
+        "apiome-ui/lib/contracts-from-source.ts",
+        "apiome-ui/tests/contracts-from-source.test.tsx"
+      ]
+    },
+    {
       "id": "openapi-upgrade-plan",
       "route": "/ade/dashboard/versions",
       "waitFor": "#a11y-mount > *",

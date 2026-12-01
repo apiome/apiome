@@ -1,0 +1,425 @@
+"""``POST /v1/tenants/{tenant}/contracts/{slug}/cases/from`` — candidate cases, SCT-3.6 (#7390).
+
+Build a contract's first cases from what a team already has: the bound version's examples, a HAR
+capture, a mock capture session, or a Try-it call (:mod:`app.contract_seed`). The answer is a
+**review**: each candidate redacted (SCT-3.7), resolved and checked against the bound version.
+
+* **Nothing is saved.** Saving is an explicit second call: send the candidates you keep (each
+  candidate's ``case``) to ``POST …/cases``. This route is therefore counted
+  (:func:`app.contracts_limits.count_contract_check`), not audited.
+* **The source is in the query, its material in the body.** ``?source=har`` takes the capture
+  file itself as the body — read as a stream up to ``contracts_cases_from_max_bytes`` and walked
+  one entry at a time — with the filters ``url``, ``method`` and ``status`` in the query.
+  ``?source=tryit`` takes exchange JSON. ``examples`` and ``capture`` (``session=<id>``) need no body.
+* Permission ``contracts:edit`` (``capture`` also ``pacts:view``, as reading a capture session
+  does); API key scope ``contracts:write``. Budgeted per workspace with the
+  stateless checks (``contracts_check_rate_limit_per_minute``, ``429``) and checked within
+  ``contracts_check_time_budget_seconds`` (``413``).
+"""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional
+
+from fastapi import APIRouter, Depends, HTTPException, Path, Query
+from pydantic import BaseModel, Field
+from starlette.concurrency import run_in_threadpool
+
+from .auth import validate_authentication
+from .config import settings
+from .contract_check_service import CheckError
+from .contract_exchange import ExchangeParseError
+from .contract_exchange_har import HarFilters
+from .contract_model import ContractInvalidError
+from .contract_run_service import RunRefusedError, build_policy
+from .contract_seed import (
+    Harvest,
+    candidates_from_capture,
+    candidates_from_examples,
+    candidates_from_har,
+    candidates_from_tryit,
+    review_candidates,
+)
+from .contract_service import BoundVersion, build_case_redactor, load_bound_version
+from .contract_store import ContractNotFoundError, list_cases, read_contract
+from .contracts_limits import count_contract_check, enforce_contract_check_budget, read_contract_cases_body
+from .database import db
+from .intake_scrub_policy import load_tenant_scrub_policy
+from .pact_capture import MAX_CALLS_PER_SESSION
+from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, list_field_usage, read_session
+from .permissions import Action, Resource, enforce_permission
+
+__all__ = ["router"]
+
+router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
+
+#: ``contracts-cases-from-invalid``: a query parameter or a body the source cannot use.
+CODE_INVALID = "contracts-cases-from-invalid"
+#: ``contracts-cases-from-input-unreadable``: the HAR capture or exchange JSON cannot be read.
+CODE_UNREADABLE = "contracts-cases-from-input-unreadable"
+#: ``contracts-cases-from-version-unavailable``: the contract's bound version cannot be read.
+CODE_VERSION_UNAVAILABLE = "contracts-cases-from-version-unavailable"
+#: ``contracts-cases-from-session-not-found``: no such live capture session in the workspace.
+CODE_SESSION_NOT_FOUND = "contracts-cases-from-session-not-found"
+
+#: The counter tag of this route (:data:`app.contracts_limits.CHECK_KINDS`).
+_KIND = "cases-from"
+
+#: Calls read per page of a capture session.
+_CALLS_PAGE = 500
+
+Source = Literal["examples", "har", "capture", "tryit"]
+
+
+# ------------------------------------------------------------------------------------- models
+
+
+class CasesFromReading(BaseModel):
+    """How the candidates' responses were read."""
+
+    mode: Literal["provider", "consumer"] = Field(description="The reading the verdicts were given under.")
+    contract_mode: Literal["provider", "consumer"] = Field(description="The contract's own reading.")
+    from_field_usage: bool = Field(
+        description=(
+            "`true` when the capture session's field-usage reports switched the reading to `consumer`: set the "
+            "contract's `mode` to `consumer` before saving, or its runs read the trimmed responses as a provider's."
+        )
+    )
+
+
+class CasesFromSkipped(BaseModel):
+    """Something the source held that is not a candidate."""
+
+    reason: str = Field(
+        description=(
+            "`filtered`, `unreadable`, `too-large`, `protocol`, `chaos`, `rejected`, `off-spec`, `no-operation`, "
+            "`duplicate`, `no-status`, `unsupported-media`, `unstorable` or `over-limit`."
+        )
+    )
+    count: int
+    message: str
+
+
+class CasesFromSummary(BaseModel):
+    """Counts of one review."""
+
+    read: int = Field(description="Examples, HAR entries, captured calls or exchanges looked at.")
+    candidates: int = Field(description="Candidates returned (at most 500).")
+    by_verdict: Dict[str, int] = Field(description="Candidates by verdict: `passed`, `failed`, `unchecked`.")
+    trimmed: int = Field(default=0, description="Response bodies trimmed to the fields the consumer read.")
+    skipped: List[CasesFromSkipped] = Field(description="What was read and not kept, by reason.")
+
+
+class CasesFromCandidate(BaseModel):
+    """One candidate case, redacted and checked. Nothing about it is stored."""
+
+    index: int
+    case: Dict[str, Any] = Field(
+        description="The redacted exchange with its `name`, `expect` and `operation`: send it in `cases` to save it."
+    )
+    redactions: List[str] = Field(description="JSON pointers into `case` whose values were redacted.")
+    verdict: Literal["passed", "failed", "unchecked"]
+    operation: Optional[Dict[str, Any]] = Field(default=None, description="The operation it resolved to.")
+    check: Dict[str, Any] = Field(description="Its check-report entry: the resolution and the findings.")
+    calls: int = Field(description="How many calls of the source it stands for (duplicates collapsed).")
+    in_contract: bool = Field(description="`true` when the contract already holds this exact exchange.")
+    origin: Dict[str, Any] = Field(
+        description=(
+            "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`) with the example `pointer`, the HAR "
+            "`entry`, the capture `call`, and `synthesized` (what an example case needed and the spec gave no "
+            "example for)."
+        )
+    )
+
+
+class CasesFromOut(BaseModel):
+    """The review of ``POST …/cases/from``."""
+
+    format: str = Field(description="`apiome.contract.cases-from/v1`.")
+    source: Source
+    reference: Optional[str] = Field(default=None, description="The `project/{slug}/{version}` checked against.")
+    version: Optional[Dict[str, Any]] = Field(default=None, description="`{revision_id, version_label}`.")
+    revision_hash: Optional[str] = Field(
+        default=None, description="The contract's `ETag`; send it as `If-Match` when you save the candidates."
+    )
+    reading: CasesFromReading
+    summary: CasesFromSummary
+    candidates: List[CasesFromCandidate]
+    notes: List[str] = Field(default_factory=list)
+
+
+# ------------------------------------------------------------------------------------ helpers
+
+
+def _refuse(status_code: int, code: str, message: str, **extra: Any) -> HTTPException:
+    """An error of this route, in the Contracts error envelope."""
+    detail = {"code": code, "message": message, **{key: value for key, value in extra.items() if value is not None}}
+    return HTTPException(status_code=status_code, detail=detail)
+
+
+def _capture_harvest(
+    auth_data: Dict[str, Any], tenant_id: str, session_id: Optional[str], contract: Dict[str, Any], bound: BoundVersion
+) -> Harvest:
+    """Read a capture session and turn its calls into candidates.
+
+    Reading a session's calls needs ``pacts:view``, as the capture routes do: the permission to
+    edit a contract is not a permission to read what a consumer sent to the mock.
+
+    Args:
+        auth_data: The authenticated principal.
+        tenant_id: The caller's tenant.
+        session_id: The ``session`` query parameter.
+        contract: The contract.
+        bound: Its bound version.
+
+    Returns:
+        The harvest.
+
+    Raises:
+        HTTPException: 403 without ``pacts:view``; 422 without ``session`` or for a session of
+            another project; 404 for an unknown, expired or foreign session.
+    """
+    enforce_permission(db, auth_data, Resource.PACTS, Action.VIEW)
+    if not session_id:
+        raise _refuse(422, CODE_INVALID, "source=capture needs `session`: a capture session's id", location="session")
+    try:
+        session = read_session(db.execute_query, tenant_id, session_id)
+    except CaptureNotFoundError as exc:
+        raise _refuse(404, CODE_SESSION_NOT_FOUND, str(exc)) from exc
+    project = (contract.get("project") or {}).get("slug")
+    if session["project"] != project:
+        raise _refuse(
+            422,
+            CODE_INVALID,
+            f"The session recorded calls to project '{session['project']}'; this contract is bound to '{project}'.",
+            location="session",
+        )
+    calls: List[Dict[str, Any]] = []
+    cursor = None
+    while len(calls) < MAX_CALLS_PER_SESSION:
+        rows = list_calls(db.execute_query, tenant_id, session["id"], limit=_CALLS_PAGE + 1, cursor=cursor)
+        page = CALLS_ORDER.page(rows, _CALLS_PAGE)
+        calls.extend(page.items)
+        if not page.has_more or not page.next_cursor:
+            break
+        cursor = CALLS_ORDER.parse(page.next_cursor)
+    usage = list_field_usage(db.execute_query, tenant_id, [session["id"]])
+    harvest = candidates_from_capture(calls, bound.index(), usage, document=bound.document)  # type: ignore[arg-type]
+    harvest.notes.insert(
+        0,
+        f"Calls of {session['consumer']}@{session['consumer_version']} to the mock of "
+        f"{session['project']} {session['version']}.",
+    )
+    return harvest
+
+
+def _harvest(
+    source: str,
+    body: bytes,
+    auth_data: Dict[str, Any],
+    tenant_id: str,
+    contract: Dict[str, Any],
+    bound: BoundVersion,
+    *,
+    filters: HarFilters,
+    session_id: Optional[str],
+) -> Harvest:
+    """The candidates of one source (see :mod:`app.contract_seed`).
+
+    Raises:
+        HTTPException: 403 / 404 / 422 (see :func:`_capture_harvest`), or 422 for a missing body.
+        ExchangeParseError: A HAR capture or exchange JSON that cannot be read.
+    """
+    index = bound.index()
+    assert index is not None  # The caller refused a version that could not be read.
+    if source == "examples":
+        return candidates_from_examples(bound.document)
+    if source == "capture":
+        return _capture_harvest(auth_data, tenant_id, session_id, contract, bound)
+    if not body.strip():
+        what = "the HAR capture" if source == "har" else "the call as exchange JSON"
+        raise _refuse(422, CODE_INVALID, f"source={source} needs a body: {what}", location="body")
+    if source == "har":
+        return candidates_from_har(body, index, filters)
+    return candidates_from_tryit(body)
+
+
+def _run(
+    body: bytes,
+    auth_data: Dict[str, Any],
+    contract_slug: str,
+    source: str,
+    filters: HarFilters,
+    session_id: Optional[str],
+) -> Dict[str, Any]:
+    """Everything after the body is read: permission, budget, the source, the review.
+
+    Runs in the thread pool (it reads the database and may walk a 64 MiB capture).
+
+    Returns:
+        The review.
+
+    Raises:
+        HTTPException: 403, 404, 409, 413, 422 or 429.
+    """
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.EDIT)
+    tenant_id = auth_data.get("tenant_id")
+    if not tenant_id:
+        raise HTTPException(status_code=403, detail="No tenant context for this credential.")
+    tenant_id = str(tenant_id)
+    enforce_contract_check_budget(tenant_id, _KIND)
+    candidates = 0
+    try:
+        try:
+            contract = read_contract(db.execute_query, tenant_id, slug=contract_slug)
+        except ContractNotFoundError as exc:
+            raise HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)}) from exc
+        bound = load_bound_version(contract, tenant_id, db)
+        if bound.spec is None:
+            raise _refuse(
+                409,
+                CODE_VERSION_UNAVAILABLE,
+                f"Candidates are checked against the contract's bound version, which cannot be read: {bound.problem}",
+                reference=bound.reference,
+            )
+        policy, stored_policy = build_policy(contract)
+        harvest = _harvest(source, body, auth_data, tenant_id, contract, bound, filters=filters, session_id=session_id)
+        candidates = len(harvest.candidates)
+        entropy = bool(load_tenant_scrub_policy(tenant_id).entropy_detection)
+        review = review_candidates(
+            harvest,
+            spec=bound.spec,
+            redact=build_case_redactor(bound, entropy_detection=entropy),
+            policy=policy,
+            mode=stored_policy["mode"],
+            existing=list_cases(db.execute_query, tenant_id, contract["id"]),
+            time_budget_seconds=settings.contracts_check_time_budget_seconds,
+        )
+    except ExchangeParseError as exc:
+        count_contract_check(_KIND, "invalid", candidates)
+        problem = exc.as_dict()
+        raise _refuse(
+            422,
+            CODE_UNREADABLE,
+            str(exc),
+            reason=problem.get("code"),
+            line=problem.get("line"),
+            index=problem.get("index"),
+            location=problem.get("location"),
+        ) from exc
+    except (RunRefusedError, ContractInvalidError) as exc:
+        count_contract_check(_KIND, "invalid", candidates)
+        raise _refuse(422, CODE_INVALID, str(exc)) from exc
+    except CheckError as exc:
+        count_contract_check(_KIND, "too-large" if exc.status_code == 413 else "invalid", candidates)
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+    except HTTPException:
+        count_contract_check(_KIND, "invalid", candidates)
+        raise
+    count_contract_check(_KIND, "ok", candidates)
+    return {
+        **review,
+        "reference": bound.reference,
+        "version": bound.version,
+        "revision_hash": (contract.get("revision") or {}).get("content_hash"),
+    }
+
+
+# -------------------------------------------------------------------------------------- route
+
+
+@router.post(
+    "/{tenant_slug}/contracts/{contract_slug}/cases/from",
+    summary="Build candidate cases from a source",
+    description=(
+        "Build candidate cases for a contract from what you already have, and get them back **for review**: each "
+        "candidate redacted, resolved to an operation and checked against the contract's bound version. "
+        "**Nothing is saved** — send the candidates you keep (each one's `case`) to `POST …/cases`.\n\n"
+        "`source` says where the cases come from; its material is the request body:\n\n"
+        "- **`examples`** — the bound version's own examples: one case per operation × response example, its "
+        "request built from the parameter and request-body examples. What a valid request needs and the spec "
+        "gives no example for is built from the schema and listed in `origin.synthesized`. No body.\n"
+        "- **`har`** — the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). "
+        "`url`, `method` and `status` filter its entries.\n"
+        "- **`capture`** — a mock capture session of a consumer, named by `session`: its real calls and the "
+        "mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` "
+        "is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading "
+        "the session does. No body.\n"
+        "- **`tryit`** — the body is the request and response of a Try-it or mock try-out call, as exchange JSON "
+        "(`apiome.contract.exchange/v1`: one exchange, an array or a document).\n\n"
+        "`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call "
+        "that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; "
+        "`summary.skipped` counts everything that was read and not kept, by reason.\n\n"
+        "Requires `contracts:edit`; API keys need `contracts:write`. Counted against the workspace's contract "
+        "check budget; not audited, because it stores nothing."
+    ),
+    response_model=CasesFromOut,
+    openapi_extra={
+        "requestBody": {
+            "required": False,
+            "description": "`source=har`: the HAR capture. `source=tryit`: exchange JSON. Otherwise empty.",
+            "content": {"application/json": {"schema": {"type": "object", "additionalProperties": True}}},
+        }
+    },
+    responses={
+        404: {"description": "No such contract, or `contracts-cases-from-session-not-found`."},
+        409: {"description": "`contracts-cases-from-version-unavailable`: the bound version cannot be read."},
+        413: {
+            "description": (
+                "`contracts-check-too-large` (the body is over the limit) or `contracts-check-over-time-budget` "
+                "(narrow the capture with the filters)."
+            )
+        },
+        422: {
+            "description": (
+                "`contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad "
+                "status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
+            )
+        },
+        429: {"description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."},
+    },
+)
+async def build_cases_from_source(
+    tenant_slug: str,
+    contract_slug: str = Path(..., description="The contract's handle.", examples=["checkout-flow"]),
+    source: Source = Query(..., description="Where the candidate cases come from."),
+    url: Optional[List[str]] = Query(
+        default=None,
+        description="`har`: keep entries whose URL matches (a glob with `*` or `?`, else a substring). Repeatable.",
+    ),
+    method: Optional[List[str]] = Query(default=None, description="`har`: keep entries with this method. Repeatable."),
+    status: Optional[List[str]] = Query(
+        default=None, description="`har`: keep entries with this status (`201`) or class (`2xx`). Repeatable."
+    ),
+    session: Optional[str] = Query(default=None, max_length=64, description="`capture`: the capture session's id."),
+    # Authentication is resolved before the body: an unauthenticated caller is refused before
+    # a capture of tens of megabytes is read.
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+    body: bytes = Depends(read_contract_cases_body),
+) -> Dict[str, Any]:
+    """Build candidate cases from a source and return them for review.
+
+    Args:
+        tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
+        contract_slug: The handle.
+        source: ``examples``, ``har``, ``capture`` or ``tryit``.
+        url: HAR URL filters.
+        method: HAR method filters.
+        status: HAR status filters.
+        session: The capture session.
+        auth_data: The authenticated principal.
+        body: The request body, read within the body limit.
+
+    Returns:
+        The review (:class:`CasesFromOut`).
+
+    Raises:
+        HTTPException: see :func:`_run`.
+    """
+    del tenant_slug
+    filters = HarFilters(urls=tuple(url or ()), methods=tuple(method or ()), statuses=tuple(status or ()))
+    if source != "har" and (filters.urls or filters.methods or filters.statuses):
+        raise _refuse(422, CODE_INVALID, "`url`, `method` and `status` filter a HAR capture only", location="source")
+    if source != "capture" and session:
+        raise _refuse(422, CODE_INVALID, "`session` names a capture session (source=capture)", location="session")
+    return await run_in_threadpool(_run, body, auth_data, contract_slug, source, filters, session)

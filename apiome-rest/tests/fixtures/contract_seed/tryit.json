@@ -1,0 +1,17 @@
+{
+ "name": "Delete pet 7 (Try it)",
+ "request": {
+  "method": "DELETE",
+  "url": "https://api.example.com/v1/pets/7",
+  "headers": [
+   {
+    "name": "X-API-Key",
+    "value": "fixture-api-key-not-a-real-secret"
+   }
+  ]
+ },
+ "response": {
+  "status": 204,
+  "headers": []
+ }
+}

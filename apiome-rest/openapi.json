@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.733.0",
+    "version": "1.734.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -34425,6 +34425,231 @@
                 "type": "string",
                 "format": "binary",
                 "description": "Request body for importacontractfilerequest."
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/from": {
+      "post": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Build candidate cases from a source",
+        "description": "Build candidate cases for a contract from what you already have, and get them back **for review**: each candidate redacted, resolved to an operation and checked against the contract's bound version. **Nothing is saved** \u2014 send the candidates you keep (each one's `case`) to `POST \u2026/cases`.\n\n`source` says where the cases come from; its material is the request body:\n\n- **`examples`** \u2014 the bound version's own examples: one case per operation \u00d7 response example, its request built from the parameter and request-body examples. What a valid request needs and the spec gives no example for is built from the schema and listed in `origin.synthesized`. No body.\n- **`har`** \u2014 the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). `url`, `method` and `status` filter its entries.\n- **`capture`** \u2014 a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.\n- **`tryit`** \u2014 the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).\n\n`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; `summary.skipped` counts everything that was read and not kept, by reason.\n\nRequires `contracts:edit`; API keys need `contracts:write`. Counted against the workspace's contract check budget; not audited, because it stores nothing.",
+        "operationId": "build_cases_from_source_v1_tenants__tenant_slug__contracts__contract_slug__cases_from_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "contract_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The contract's handle.",
+              "examples": [
+                "checkout-flow"
+              ],
+              "title": "Contract Slug"
+            },
+            "description": "The contract's handle."
+          },
+          {
+            "name": "source",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "examples",
+                "har",
+                "capture",
+                "tryit"
+              ],
+              "type": "string",
+              "description": "Where the candidate cases come from.",
+              "title": "Source"
+            },
+            "description": "Where the candidate cases come from."
+          },
+          {
+            "name": "url",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Buildcandidatecasesfromasourceurl schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourceurl schema."
+                }
+              ],
+              "description": "`har`: keep entries whose URL matches (a glob with `*` or `?`, else a substring). Repeatable.",
+              "title": "Url"
+            },
+            "description": "`har`: keep entries whose URL matches (a glob with `*` or `?`, else a substring). Repeatable."
+          },
+          {
+            "name": "method",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Buildcandidatecasesfromasourcemethod schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourcemethod schema."
+                }
+              ],
+              "description": "`har`: keep entries with this method. Repeatable.",
+              "title": "Method"
+            },
+            "description": "`har`: keep entries with this method. Repeatable."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "array",
+                  "items": {
+                    "type": "string"
+                  },
+                  "description": "Buildcandidatecasesfromasourcestatus schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourcestatus schema."
+                }
+              ],
+              "description": "`har`: keep entries with this status (`201`) or class (`2xx`). Repeatable.",
+              "title": "Status"
+            },
+            "description": "`har`: keep entries with this status (`201`) or class (`2xx`). Repeatable."
+          },
+          {
+            "name": "session",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Buildcandidatecasesfromasourcesession schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourcesession schema."
+                }
+              ],
+              "description": "`capture`: the capture session's id.",
+              "title": "Session"
+            },
+            "description": "`capture`: the capture session's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Buildcandidatecasesfromasourceauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourceauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Buildcandidatecasesfromasource Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasource Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for build candidate cases from a source.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CasesFromOut",
+                  "description": "Response payload for buildcandidatecasesfromasourceresponse200."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such contract, or `contracts-cases-from-session-not-found`."
+          },
+          "409": {
+            "description": "`contracts-cases-from-version-unavailable`: the bound version cannot be read."
+          },
+          "413": {
+            "description": "`contracts-check-too-large` (the body is over the limit) or `contracts-check-over-time-budget` (narrow the capture with the filters)."
+          },
+          "422": {
+            "description": "`contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
+          },
+          "429": {
+            "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
+          }
+        },
+        "requestBody": {
+          "required": false,
+          "description": "`source=har`: the HAR capture. `source=tryit`: exchange JSON. Otherwise empty.",
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": true,
+                "description": "Request body for buildcandidatecasesfromasourcerequest."
               }
             }
           }
@@ -315740,6 +315965,312 @@
         ],
         "title": "ContractScheduleOut",
         "description": "A contract's run schedule and how its last tick went."
+      },
+      "CasesFromCandidate": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index",
+            "description": "Index.",
+            "example": 1
+          },
+          "case": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Case",
+            "description": "The redacted exchange with its `name`, `expect` and `operation`: send it in `cases` to save it."
+          },
+          "redactions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Redactions",
+            "description": "JSON pointers into `case` whose values were redacted.",
+            "maxItems": 1000
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "title": "Verdict",
+            "description": "Verdict.",
+            "example": "passed"
+          },
+          "operation": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "Cases From Candidate schema."
+              },
+              {
+                "type": "null",
+                "description": "Cases From Candidate schema."
+              }
+            ],
+            "title": "Operation",
+            "description": "The operation it resolved to."
+          },
+          "check": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Check",
+            "description": "Its check-report entry: the resolution and the findings."
+          },
+          "calls": {
+            "type": "integer",
+            "title": "Calls",
+            "description": "How many calls of the source it stands for (duplicates collapsed).",
+            "example": 1
+          },
+          "in_contract": {
+            "type": "boolean",
+            "title": "In Contract",
+            "description": "`true` when the contract already holds this exact exchange.",
+            "example": false
+          },
+          "origin": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Origin",
+            "description": "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`) with the example `pointer`, the HAR `entry`, the capture `call`, and `synthesized` (what an example case needed and the spec gave no example for)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "case",
+          "redactions",
+          "verdict",
+          "check",
+          "calls",
+          "in_contract",
+          "origin"
+        ],
+        "title": "CasesFromCandidate",
+        "description": "One candidate case, redacted and checked. Nothing about it is stored."
+      },
+      "CasesFromOut": {
+        "properties": {
+          "format": {
+            "type": "string",
+            "title": "Format",
+            "description": "`apiome.contract.cases-from/v1`.",
+            "example": "openapi"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "examples",
+              "har",
+              "capture",
+              "tryit"
+            ],
+            "title": "Source",
+            "description": "Provenance source for the record (for example human or imported).",
+            "example": "examples"
+          },
+          "reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for cases from."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for cases from."
+              }
+            ],
+            "title": "Reference",
+            "description": "The `project/{slug}/{version}` checked against."
+          },
+          "version": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "Response payload for cases from."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for cases from."
+              }
+            ],
+            "title": "Version",
+            "description": "`{revision_id, version_label}`."
+          },
+          "revision_hash": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for cases from."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for cases from."
+              }
+            ],
+            "title": "Revision Hash",
+            "description": "The contract's `ETag`; send it as `If-Match` when you save the candidates."
+          },
+          "reading": {
+            "$ref": "#/components/schemas/CasesFromReading",
+            "description": "Reading."
+          },
+          "summary": {
+            "$ref": "#/components/schemas/CasesFromSummary",
+            "description": "Short summary suitable for navigation and reference docs."
+          },
+          "candidates": {
+            "items": {
+              "$ref": "#/components/schemas/CasesFromCandidate"
+            },
+            "type": "array",
+            "title": "Candidates",
+            "description": "Candidates.",
+            "maxItems": 1000
+          },
+          "notes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Notes",
+            "description": "Notes.",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "format",
+          "source",
+          "reading",
+          "summary",
+          "candidates"
+        ],
+        "title": "CasesFromOut",
+        "description": "The review of ``POST \u2026/cases/from``."
+      },
+      "CasesFromReading": {
+        "properties": {
+          "mode": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer"
+            ],
+            "title": "Mode",
+            "description": "The reading the verdicts were given under.",
+            "example": "provider"
+          },
+          "contract_mode": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer"
+            ],
+            "title": "Contract Mode",
+            "description": "The contract's own reading.",
+            "example": "provider"
+          },
+          "from_field_usage": {
+            "type": "boolean",
+            "title": "From Field Usage",
+            "description": "`true` when the capture session's field-usage reports switched the reading to `consumer`: set the contract's `mode` to `consumer` before saving, or its runs read the trimmed responses as a provider's.",
+            "example": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode",
+          "contract_mode",
+          "from_field_usage"
+        ],
+        "title": "CasesFromReading",
+        "description": "How the candidates' responses were read."
+      },
+      "CasesFromSkipped": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "title": "Reason",
+            "description": "`filtered`, `unreadable`, `too-large`, `protocol`, `chaos`, `rejected`, `off-spec`, `no-operation`, `duplicate`, `no-status`, `unsupported-media`, `unstorable` or `over-limit`.",
+            "example": "example"
+          },
+          "count": {
+            "type": "integer",
+            "title": "Count",
+            "description": "Number of count.",
+            "example": 1
+          },
+          "message": {
+            "type": "string",
+            "title": "Message",
+            "description": "Message.",
+            "example": "Example validation message."
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "count",
+          "message"
+        ],
+        "title": "CasesFromSkipped",
+        "description": "Something the source held that is not a candidate."
+      },
+      "CasesFromSummary": {
+        "properties": {
+          "read": {
+            "type": "integer",
+            "title": "Read",
+            "description": "Examples, HAR entries, captured calls or exchanges looked at.",
+            "example": 1
+          },
+          "candidates": {
+            "type": "integer",
+            "title": "Candidates",
+            "description": "Candidates returned (at most 500).",
+            "example": 1
+          },
+          "by_verdict": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "By Verdict",
+            "description": "Candidates by verdict: `passed`, `failed`, `unchecked`."
+          },
+          "trimmed": {
+            "type": "integer",
+            "title": "Trimmed",
+            "description": "Response bodies trimmed to the fields the consumer read.",
+            "default": 0,
+            "example": 1
+          },
+          "skipped": {
+            "items": {
+              "$ref": "#/components/schemas/CasesFromSkipped"
+            },
+            "type": "array",
+            "title": "Skipped",
+            "description": "What was read and not kept, by reason.",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "read",
+          "candidates",
+          "by_verdict",
+          "skipped"
+        ],
+        "title": "CasesFromSummary",
+        "description": "Counts of one review."
       }
     },
     "securitySchemes": {

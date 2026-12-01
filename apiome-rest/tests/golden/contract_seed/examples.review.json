@@ -1,0 +1,741 @@
+{
+  "candidates": [
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "listPets · 200",
+        "operation": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "GET",
+          "path": "/pets",
+          "query": [
+            {
+              "name": "limit",
+              "value": "2"
+            }
+          ]
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": [
+              {
+                "id": 1,
+                "name": "Rex",
+                "owner": {
+                  "email": "ann@example.com",
+                  "name": "Ann"
+                },
+                "tag": "dog"
+              }
+            ]
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "status": 200
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 0,
+        "name": "listPets · 200",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "listPets",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/get"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "the hint names GET /pets, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 0,
+      "operation": {
+        "method": "GET",
+        "operationId": "listPets",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/get"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": "/paths/~1pets/get/responses/200/content/application~1json/example",
+        "request_pointer": null,
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "addPet · 201 cat",
+        "operation": {
+          "method": "POST",
+          "path": "/pets"
+        },
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Tom",
+              "tag": "cat"
+            }
+          },
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST",
+          "path": "/pets"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 8,
+              "name": "Tom",
+              "tag": "cat"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Location",
+              "value": "/pets/7"
+            }
+          ],
+          "status": 201
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 1,
+        "name": "addPet · 201 cat",
+        "profile": "balanced",
+        "request": {
+          "method": "POST",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "POST",
+            "operationId": "addPet",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/post"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "the hint names POST /pets, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "201",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 1,
+      "operation": {
+        "method": "POST",
+        "operationId": "addPet",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/post"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": "/paths/~1pets/post/responses/201/content/application~1json/examples/cat/value",
+        "request_pointer": "/paths/~1pets/post/requestBody/content/application~1json/examples/cat/value",
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "addPet · 201 dog",
+        "operation": {
+          "method": "POST",
+          "path": "/pets"
+        },
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Rex",
+              "tag": "dog"
+            }
+          },
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST",
+          "path": "/pets"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 7,
+              "name": "Rex",
+              "tag": "dog"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Location",
+              "value": "/pets/7"
+            }
+          ],
+          "status": 201
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 2,
+        "name": "addPet · 201 dog",
+        "profile": "balanced",
+        "request": {
+          "method": "POST",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "POST",
+            "operationId": "addPet",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/post"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "the hint names POST /pets, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "201",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 2,
+      "operation": {
+        "method": "POST",
+        "operationId": "addPet",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/post"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": "/paths/~1pets/post/responses/201/content/application~1json/examples/dog/value",
+        "request_pointer": "/paths/~1pets/post/requestBody/content/application~1json/examples/dog/value",
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "addPet · request nameless",
+        "operation": {
+          "method": "POST",
+          "path": "/pets"
+        },
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "tag": "fish"
+            }
+          },
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            },
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST",
+          "path": "/pets"
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [
+          {
+            "code": "request.body.schema",
+            "exchangePointer": "/request/body/json",
+            "expected": [
+              "name"
+            ],
+            "keyword": "required",
+            "message": "the request body leaves out 'name', which the schema requires",
+            "part": "body",
+            "severity": "error",
+            "specPointer": "/components/schemas/NewPet/required"
+          }
+        ],
+        "index": 3,
+        "name": "addPet · request nameless",
+        "profile": "balanced",
+        "request": {
+          "method": "POST",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "POST",
+            "operationId": "addPet",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/post"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "the hint names POST /pets, and the request fits it",
+          "source": "hint"
+        },
+        "unchecked": [],
+        "verdict": "failed"
+      },
+      "in_contract": false,
+      "index": 3,
+      "operation": {
+        "method": "POST",
+        "operationId": "addPet",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/post"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": "/paths/~1pets/post/requestBody/content/application~1json/examples/nameless/value",
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "failed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "getPet · 200",
+        "operation": {
+          "method": "GET",
+          "path": "/pets/{petId}"
+        },
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "GET",
+          "path": "/pets/7"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 7,
+              "name": "Rex",
+              "tag": "dog"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "status": 200
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 4,
+        "name": "getPet · 200",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets/7"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "getPet",
+            "path": "/pets/{petId}",
+            "pointer": "/paths/~1pets~1{petId}/get"
+          },
+          "outcome": "matched",
+          "path": "/pets/7",
+          "pathParameters": {
+            "petId": "7"
+          },
+          "reason": "the hint names GET /pets/{petId}, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 4,
+      "operation": {
+        "method": "GET",
+        "operationId": "getPet",
+        "path": "/pets/{petId}",
+        "pointer": "/paths/~1pets~1{petId}/get"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": null,
+        "request_pointer": null,
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "getPet · 404",
+        "operation": {
+          "method": "GET",
+          "path": "/pets/{petId}"
+        },
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "GET",
+          "path": "/pets/7"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "message": "No such pet"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "status": 404
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 5,
+        "name": "getPet · 404",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets/7"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "getPet",
+            "path": "/pets/{petId}",
+            "pointer": "/paths/~1pets~1{petId}/get"
+          },
+          "outcome": "matched",
+          "path": "/pets/7",
+          "pathParameters": {
+            "petId": "7"
+          },
+          "reason": "the hint names GET /pets/{petId}, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "404",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 5,
+      "operation": {
+        "method": "GET",
+        "operationId": "getPet",
+        "path": "/pets/{petId}",
+        "pointer": "/paths/~1pets~1{petId}/get"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": null,
+        "request_pointer": null,
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "deletePet · request",
+        "operation": {
+          "method": "DELETE",
+          "path": "/pets/{petId}"
+        },
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "X-API-Key",
+              "value": "redacted-credential"
+            }
+          ],
+          "method": "DELETE",
+          "path": "/pets/7"
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 6,
+        "name": "deletePet · request",
+        "profile": "balanced",
+        "request": {
+          "method": "DELETE",
+          "target": "/pets/7"
+        },
+        "resolution": {
+          "operation": {
+            "method": "DELETE",
+            "operationId": "deletePet",
+            "path": "/pets/{petId}",
+            "pointer": "/paths/~1pets~1{petId}/delete"
+          },
+          "outcome": "matched",
+          "path": "/pets/7",
+          "pathParameters": {
+            "petId": "7"
+          },
+          "reason": "the hint names DELETE /pets/{petId}, and the request fits it",
+          "source": "hint"
+        },
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 6,
+      "operation": {
+        "method": "DELETE",
+        "operationId": "deletePet",
+        "path": "/pets/{petId}",
+        "pointer": "/paths/~1pets~1{petId}/delete"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": null,
+        "synthesized": [
+          "a placeholder credential"
+        ]
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "health · 200",
+        "operation": {
+          "method": "GET",
+          "path": "/health"
+        },
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/health"
+        },
+        "response": {
+          "body": {
+            "contentType": "text/plain",
+            "text": "ok"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "status": 200
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 7,
+        "name": "health · 200",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/health"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "health",
+            "path": "/health",
+            "pointer": "/paths/~1health/get"
+          },
+          "outcome": "matched",
+          "path": "/health",
+          "pathParameters": {},
+          "reason": "the hint names GET /health, and the request fits it",
+          "source": "hint"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 7,
+      "operation": {
+        "method": "GET",
+        "operationId": "health",
+        "path": "/health",
+        "pointer": "/paths/~1health/get"
+      },
+      "origin": {
+        "kind": "example",
+        "pointer": "/paths/~1health/get/responses/200/content/text~1plain/example",
+        "request_pointer": null
+      },
+      "redactions": [],
+      "verdict": "passed"
+    }
+  ],
+  "format": "apiome.contract.cases-from/v1",
+  "notes": [],
+  "reading": {
+    "contract_mode": "provider",
+    "from_field_usage": false,
+    "mode": "provider"
+  },
+  "source": "examples",
+  "summary": {
+    "by_verdict": {
+      "failed": 1,
+      "passed": 7
+    },
+    "candidates": 8,
+    "read": 11,
+    "skipped": [
+      {
+        "count": 1,
+        "message": "A response example under `default` or a status range (2XX) names no status to record.",
+        "reason": "no-status"
+      }
+    ],
+    "trimmed": 0
+  }
+}

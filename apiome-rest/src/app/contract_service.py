@@ -31,7 +31,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .contract_check_resolve import OperationIndex, resolve_exchange
-from .contract_check_service import CheckError, load_spec
+from .contract_check_service import CheckError, CheckSpec, load_spec
 from .contract_exchange import ExchangeParseError, normalize_exchange
 from .contract_model import (
     POLICY_EVERY_VERSION,
@@ -90,6 +90,8 @@ class BoundVersion:
         mock_settings: The version's raw ``versions.mock_settings`` (its capture redaction rules).
         version: ``{revision_id, version_label}`` of the version read, or ``None``.
         problem: Why no document was read (one sentence), or ``None``.
+        spec: The version as the check engine reads it (SCT-3.6 checks candidate cases against
+            it), or ``None`` when it could not be read.
     """
 
     reference: Optional[str]
@@ -97,6 +99,7 @@ class BoundVersion:
     mock_settings: Any = None
     version: Optional[Json] = None
     problem: Optional[str] = None
+    spec: Optional[CheckSpec] = field(default=None, compare=False, repr=False)
     _index: List[OperationIndex] = field(default_factory=list, compare=False, repr=False)
 
     def index(self) -> Optional[OperationIndex]:
@@ -176,6 +179,7 @@ def load_bound_version(contract: Mapping[str, Any], tenant_id: str, database: An
         document=spec.document,
         mock_settings=_mock_settings(database.execute_query, tenant_id, revision_id) if revision_id else None,
         version={"revision_id": revision_id or None, "version_label": spec.coordinates.get("versionLabel")},
+        spec=spec,
     )
 
 

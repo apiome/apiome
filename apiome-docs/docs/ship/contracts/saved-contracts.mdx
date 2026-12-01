@@ -2,7 +2,7 @@
 title: "Saved contracts"
 description: What a saved contract holds, its cases, revisions and project binding.
 sidebar_position: 5
-tags: [contracts, testing, cases, revisions, version policy, schedule, reference]
+tags: [contracts, testing, cases, revisions, version policy, schedule, examples, HAR, mock capture, reference]
 ---
 
 A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contract** keeps the
@@ -10,8 +10,10 @@ exchanges you rely on, gives them a name, and says which project — and which v
 must keep holding against, so the same check can run again whenever the spec changes.
 
 You save and edit contracts [from the API](#from-the-api), keep them in a repository as
-[contract files](contract-files.mdx), and run them as [Contract runs](contract-runs.mdx) describes. Saving one from the **Contracts** screen is not yet
-available.
+[contract files](contract-files.mdx), and run them as [Contract runs](contract-runs.mdx) describes.
+You rarely have to write the first cases by hand:
+[start from examples, a recording or the mock](#start-from-examples-a-recording-or-the-mock).
+Saving one from the **Contracts** screen is not yet available.
 
 ## What a contract holds
 
@@ -179,6 +181,199 @@ seconds from 300 (5 minutes) to 2,592,000 (30 days). Send `"enabled": false` to 
 `errored` when the run could not start), `last_success_at` and `consecutive_failures`.
 `DELETE …/schedule` removes it; runs on publish and on draft changes go on.
 
+## Start from examples, a recording or the mock
+
+Writing exchanges by hand is the slow part of a first contract, and the data usually exists
+already. `POST /contracts/{contract}/cases/from` reads one of four sources and answers **candidate
+cases for review**. Nothing is saved until you send the ones you keep to
+`POST /contracts/{contract}/cases`.
+
+| `source` | What it reads | You send |
+| --- | --- | --- |
+| `examples` | The examples of the contract's bound version: one case per operation and example. | Nothing. |
+| `har` | A HAR recording from browser devtools or a proxy. | The file as the request body; optional `url`, `method` and `status` filters. |
+| `capture` | The calls one consumer made to the hosted mock, with the mock's answers. | `session`: the id of a [capture session](../../reference/mock-runtime/mock-consumer-capture.md). |
+| `tryit` | The request and response of a **Try it** or mock try-out call. | The call as [exchange JSON](exchange-format.mdx) in the request body. |
+
+### 1. Create the contract
+
+Candidates are checked against the contract's bound version, so the contract comes first. Create it
+with no cases:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "slug": "checkout", "name": "Checkout", "project": "petstore" }'
+```
+
+### 2. Ask for candidate cases
+
+```bash
+# From the spec's own examples
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=examples" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+
+# From a HAR file, keeping only successful calls to the API
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=har&url=*/v1/*&status=2xx" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  --data-binary @session.har
+
+# From a consumer's calls to the hosted mock
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=capture&session=$SESSION_ID" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+### 3. Review what comes back
+
+Every candidate has already been **redacted** — as
+[What is stored, and what never is](#what-is-stored-and-what-never-is) describes — and then
+resolved and checked against the bound version, so the verdict you read is the verdict of the case
+as it would be stored.
+
+| Field | What it tells you |
+| --- | --- |
+| `summary.read` | How many examples, HAR entries, captured calls or exchanges were looked at. |
+| `summary.candidates`, `summary.by_verdict` | How many candidates came back, and how many are `passed`, `failed` or `unchecked`. |
+| `summary.skipped` | Everything that was read and not kept, as `reason`, `count` and a sentence. |
+| `candidates[].case` | The redacted exchange with its `name`, `expect` and `operation`: what you send to save it. |
+| `candidates[].verdict`, `candidates[].check` | The verdict, the operation it resolved to and every [finding](contract-findings.mdx). |
+| `candidates[].redactions` | The JSON Pointers of the values that were replaced. |
+| `candidates[].calls` | How many calls of the source the candidate stands for. |
+| `candidates[].in_contract` | `true` when the contract already holds this exact exchange. |
+| `candidates[].origin` | Where it came from: the example's pointer, the HAR entry, the captured call. |
+| `reading` | The reading the verdicts were given under, and whether [field usage](#when-the-consumer-reported-which-fields-it-read) switched it. |
+| `revision_hash` | The contract's `ETag` when the review was made. Send it as `If-Match` when you save. |
+
+`skipped` says why something is not a candidate:
+
+| Reason | What it means |
+| --- | --- |
+| `filtered` | A HAR entry your `url`, `method` or `status` filters left out. |
+| `unreadable` | A HAR entry that is not a readable http(s) request: a `data:` URL, a blocked request. |
+| `too-large` | A body over 2 MiB. |
+| `no-operation` | A call that lands on no operation of the bound version — fonts, scripts, other hosts. The first few are named in `notes`. |
+| `duplicate` | Another call of the same operation and status is already a candidate. |
+| `protocol`, `chaos`, `rejected`, `off-spec` | A captured call that is not HTTP, was answered by chaos mode, was refused by the mock, or matched nothing in the mocked spec. |
+| `no-status` | A response example under `default` or a status range such as `2XX`, which names no status to record. |
+| `unsupported-media` | An example that cannot be written as a body: a structured value under a media type that is neither JSON nor a form. |
+| `unstorable` | A candidate that could not be stored as a case; `notes` says why. |
+| `over-limit` | Past the 500 candidates one review returns. |
+
+### 4. Save the ones you keep
+
+Send each kept candidate's `case` to `POST /contracts/{contract}/cases`, with the review's
+`revision_hash` as `If-Match`. If someone changed the cases since your review, the save is refused
+with **412** and nothing is written.
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -H 'If-Match: "3f9a…"' \
+  -d '{ "cases": [ … ], "message": "First cases, from the spec examples" }'
+```
+
+### From the spec's examples
+
+Each operation of the bound version gives **one case per response example**. Its request is built
+from the operation's parameter examples and its request-body example — the request example with the
+same name as the response example, else the first one. A request-body example no response example
+used becomes a request-only case. An operation with no example gives no case.
+
+A valid request sometimes needs something the spec gives no example for. It is filled in, and
+`origin.synthesized` lists what was:
+
+- a required parameter, a required request body or a required response header is built from its
+  schema;
+- the credential a security requirement asks for is the same placeholder redaction stores, such as
+  `Authorization: Bearer redacted-token`.
+
+These cases pass the day you save them — they are the spec's own examples. They fail when a later
+version stops accepting what an earlier one documented, which is the regression you want to hear
+about. An example that already breaks its own schema comes back `failed`, so you can fix the spec
+instead of saving the case.
+
+### From a HAR file
+
+The request body is the HAR file itself, up to **64 MiB**. It is read one entry at a time, and
+every entry is counted. A recording repeats itself — a page calls the same operation dozens of
+times — so the first call of each **operation and status** becomes the candidate and the rest are
+counted as `duplicate`; `calls` says how many it stands for.
+
+`url`, `method` and `status` narrow the file before it is read. Each may be repeated:
+
+| Filter | Keeps an entry when |
+| --- | --- |
+| `url` | Its URL contains the value, or matches it as a pattern with `*` and `?` (`https://api.example.com/v1/*`). |
+| `method` | Its method is the value, in any case. |
+| `status` | Its status is the code (`201`) or in the class (`2xx`). |
+
+### From the hosted mock
+
+`session` names a capture session of the contract's project: the calls one consumer made to the
+hosted mock, tagged as [Capture for a consumer](../../reference/mock-runtime/mock-consumer-capture.md)
+describes, with the mock's answers. Calls of other protocols, chaos answers, requests the mock
+refused and calls that matched nothing in the mocked spec are left out and counted. The rest are
+collapsed per operation and status, like a HAR.
+
+The mock never stores a credential: it drops the header or query parameter and notes that it did.
+The candidate gets the redaction placeholder in its place, so an operation that requires a
+credential still passes; `origin.restored` lists what was put back.
+
+Reading a capture session needs its own permission as well as **Contracts: edit** — see
+[the Pacts workspace](../pact-broker/overview.mdx).
+
+#### When the consumer reported which fields it read
+
+A consumer can report which response fields its code reads (see
+[Report which fields were read](../../reference/mock-runtime/mock-consumer-capture.md#report-which-fields-were-read)).
+When the session has such reports:
+
+- the candidates are read as a **consumer** reads them (`reading.mode` is `consumer` and
+  `reading.from_field_usage` is `true`) — see
+  [Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading);
+- each response of a reported operation is **trimmed to the fields that were read**. Reading an
+  object or a list keeps everything under it. `summary.trimmed` counts the responses, and each
+  candidate's `origin.fields_removed` the fields.
+
+A trimmed response no longer holds every required field, so it only passes under the consumer
+reading. Set the contract's `mode` to `consumer` before you save these cases:
+
+```bash
+curl -X PATCH "$APIOME_URL/v1/tenants/acme/contracts/checkout" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{ "mode": "consumer" }'
+```
+
+### From a Try-it call
+
+Send the request and response of the call as one [exchange](exchange-format.mdx) in the request
+body. It comes back as one candidate, redacted and checked, ready to save.
+
+### The review dialog
+
+The **Contracts** screens open the same review as a dialog from a contract's **Add cases**:
+
+1. Choose the **Source**. A **HAR file** takes the file and its filters, a **Mock capture** the
+   capture session.
+2. Select **Find cases**. The dialog lists the candidates with their operation and verdict, and
+   says what was skipped.
+3. Tick the cases to keep. Cases that pass and are not in the contract yet start ticked; a failed
+   case shows its first finding and starts unticked. **Change source** goes back without saving.
+4. Select **Add cases**.
+
+The dialog arrives with the Contracts screens, which are not yet available.
+
+<Screenshot id="contract-from-source" alt="The Add cases from what you already have dialog for the Checkout flow contract, showing the review of a HAR file: Source: HAR file with a Change source button; 5 candidate cases from 10 HAR entries, 4 passed and 1 failed; what was skipped (1 unreadable entry, 2 on no operation, 2 duplicates); and a table of candidates with a tick box, the case name, its operation and its verdict. Four passed cases are ticked; the failed DELETE case is unticked and says the request carries none of the credentials the operation requires. Cancel and Add 4 cases are below."/>
+
+### Limits
+
+- A review returns at most **500 candidates**, the number of cases a contract holds. The rest are
+  counted as `over-limit`: narrow a HAR with the filters, or save and ask again.
+- A HAR file holds at most **64 MiB**; any other request body at most 20 MiB.
+- A review is checked within the same time budget as a [check](check-a-payload.mdx) and counts
+  against the workspace's check budget. It is not written to the audit trail, because it stores
+  nothing; the save is.
+
 ## From the API
 
 Every route is under `/v1/tenants/{tenant}/contracts`, where `{contract}` is the contract's handle.
@@ -195,6 +390,7 @@ Every route is under `/v1/tenants/{tenant}/contracts`, where `{contract}` is the
 | `POST /contracts/{contract}/cases` | Add one or many cases | Contracts: edit | `contracts:write` |
 | `PATCH /contracts/{contract}/cases/{case}` | Edit, enable or disable a case | Contracts: edit | `contracts:write` |
 | `POST /contracts/{contract}/cases/reorder` | Put the cases in a new order | Contracts: edit | `contracts:write` |
+| `POST /contracts/{contract}/cases/from` | Build [candidate cases](#start-from-examples-a-recording-or-the-mock) from a source, for review | Contracts: edit | `contracts:write` |
 | `DELETE /contracts/{contract}/cases/{case}` | Remove a case | Contracts: edit | `contracts:write` |
 | `GET /contracts/{contract}/revisions` | List its revisions, newest first | Contracts: view | `contracts:read` |
 | `GET /contracts/{contract}/revisions/{number}` | Read one revision with its cases | Contracts: view | `contracts:read` |
@@ -204,7 +400,8 @@ Every route is under `/v1/tenants/{tenant}/contracts`, where `{contract}` is the
 | `GET /contracts/{contract}/file` | Export it as a [contract file](contract-files.mdx) | Contracts: view | `contracts:read` |
 | `PUT /contracts/{contract}/file` | Import a [contract file](contract-files.mdx) into it | Contracts: edit | `contracts:write` |
 
-Every change is written to the workspace's audit trail, without the cases' content.
+Every change is written to the workspace's audit trail, without the cases' content. Building
+candidate cases changes nothing, so it is counted, not audited.
 
 ### Create a contract
 
@@ -304,4 +501,9 @@ live contract has taken the handle since, the restore is refused with **409**.
 | 413 | `contracts-contract-too-large` | Over 500 cases, or a body over 2 MiB. |
 | 422 | `contracts-contract-invalid` | A field, a binding or a case that cannot be stored; `location` says where. |
 | 422 | `contracts-redaction-incomplete` | Something credential-shaped was still there after redaction. |
+| 404 | `contracts-cases-from-session-not-found` | Candidate cases: no such live capture session in this workspace. |
+| 409 | `contracts-cases-from-version-unavailable` | Candidate cases: the bound version cannot be read (the project is deleted, or nothing is published yet). |
+| 413 | `contracts-check-too-large`, `contracts-check-over-time-budget` | Candidate cases: the body is over its limit, or the candidates were not checked in time — narrow a HAR with the filters. |
+| 422 | `contracts-cases-from-invalid` | Candidate cases: a missing `session` or body, a session of another project, or a filter on the wrong source; `location` says which. |
+| 422 | `contracts-cases-from-input-unreadable` | Candidate cases: the HAR file or the exchange JSON cannot be read; `line` or `index` says where. |
 | 422 | `contracts-schedule-invalid` | A schedule for a `pinned:` contract, or a `cadence` outside 5 minutes to 30 days; `location` says which. |

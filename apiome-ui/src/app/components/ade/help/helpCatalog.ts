@@ -1316,7 +1316,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'What a saved contract holds: its cases, revisions, project binding and version policy.',
     page: 'apiome-docs/docs/ship/contracts/saved-contracts.mdx',
     section: 'reference',
-    keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB'],
+    keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB', 'cases from examples', 'HAR', 'mock capture', 'Try-it', 'candidate cases', 'field usage', 'cases/from'],
   },
   {
     id: 'contract-runs',

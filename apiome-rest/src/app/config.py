@@ -984,6 +984,13 @@ class Settings(BaseSettings):
         default=20 * 1024 * 1024,
         validation_alias=AliasChoices("APIOME_CONTRACTS_CHECK_MAX_BYTES", "contracts_check_max_bytes"),
     )
+    # The largest HAR capture ``POST …/contracts/{slug}/cases/from?source=har`` reads, in bytes
+    # (SCT-3.6). A browser capture of a whole session is tens of megabytes, far over the limit of a
+    # check; it is read as a stream, abandoned at this limit, and walked one entry at a time.
+    contracts_cases_from_max_bytes: int = Field(
+        default=64 * 1024 * 1024,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_CASES_FROM_MAX_BYTES", "contracts_cases_from_max_bytes"),
+    )
     # The wall-clock budget of one Contracts check request, in seconds (SCT-2.5). A batch that is not
     # checked within it is refused whole (413 ``contracts-check-over-time-budget``), never answered
     # in part; split it and send the parts.
