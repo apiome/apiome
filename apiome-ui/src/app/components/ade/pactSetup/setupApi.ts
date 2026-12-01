@@ -1,5 +1,5 @@
 /**
- * Browser calls for **Set up contracts** (PFX-8.20, #7317), through the `/api/pact/*` proxies. The
+ * Browser calls for **Set up pacts** (PFX-8.20, #7317), through the `/api/pact/*` proxies. The
  * page's own three proxies (`/api/pact/setup*`) are here; the sections' writes use the routes that
  * already exist (pacticipants, environments, provider-contract sources). Each call throws REST's
  * message on a failure, so the section can show it.

@@ -1,0 +1,63 @@
+---
+title: "Contracts and Pacts: which one"
+description: Contracts check your payloads against a spec; Pacts check consumers against providers.
+sidebar_position: 1
+tags: [contracts, pact, testing, naming]
+---
+
+Apiome has two ways to test that an API keeps its promises. They answer different questions, so
+they have different names, and Apiome never uses one name for the other.
+
+| | **Contracts** | **Pacts** |
+| --- | --- | --- |
+| The question | Does this request or response fit the spec? | Can this consumer and this provider be deployed together? |
+| What you bring | Exchanges you already have: a request and response, a HAR file, a curl command, a sequence of calls | Pact files your consumer tests (or Apiome's mock) produce |
+| What it is checked against | An operation of a project version (OpenAPI), or a workflow of it (Arazzo) | The provider's verification results, or its provider contract |
+| Who owns the expectation | You, for your own calls | The consumer team |
+| Where it lives | **Contracts** in the rail (not yet available); `apiome contract` | **Pacts** in the rail; `apiome pact`, and any Pact Broker client |
+| Its deploy-gate signal | Its own, arriving with the Contracts screen | `pacts` |
+
+## Use Contracts when
+
+- **You have a payload and a spec, and want to know if they agree.** Paste a request and response,
+  upload a HAR file, or give a curl command, and see which operation it matched and every place it
+  differs from the spec.
+- **No one else is involved.** A contract is your own set of exchanges that you expect to keep
+  working. Nobody has to publish anything or run a verifier.
+- **You call a workflow, not one endpoint.** A recorded sequence of calls can be checked against an
+  Arazzo workflow, step by step.
+
+The **Contracts** screen is not yet available in the app. Until it is, a live deployment can be
+checked against its spec with `apiome contract suite` and `apiome verify contract`; see
+[Check a live deployment](../contract-testing-and-ci-gates.mdx#check-a-live-deployment-v2).
+
+## Use Pacts when
+
+- **A consumer and a provider are tested apart, and must not drift.** The consumer records what it
+  needs in a pact; the provider proves it can serve it; `can-i-deploy` says whether a pair of
+  versions works together.
+- **You already use Pact.** Apiome is a Pact Broker: the Pact CLIs and libraries work against it
+  unchanged.
+
+Start at the [Pact Broker overview](../pact-broker/overview.mdx) or
+[Contract testing with Pact](../pact-broker/contract-testing.mdx).
+
+## The words, and where each one belongs
+
+- **Contracts** is the area for checking payloads against a spec. Its screens, commands and pages
+  do not talk about pacts, except to point here or to the Pacts area.
+- **Pacts** is the Pact Broker area. Its screens, commands and pages do not call it Contracts. The
+  Pact terms *consumer contract*, *provider contract* and the `contract_published` webhook event keep
+  their Pact names.
+- The deploy-gate signal for Pact's verdict is `pacts`. It was called `contracts` until the two areas
+  were separated; that name is still reported and accepted, marked deprecated, for one release (see
+  [In the deploy gate](../pact-broker/can-i-deploy.mdx#in-the-deploy-gate)).
+
+A check in the build keeps the two apart: a Pacts page or screen that names the area **Contracts**,
+or a Contracts page or screen that mentions pacts, fails it.
+
+## Related
+
+- [Pact Broker overview](../pact-broker/overview.mdx)
+- [Can I deploy?](../pact-broker/can-i-deploy.mdx)
+- [Contract testing and CI gates](../contract-testing-and-ci-gates.mdx)

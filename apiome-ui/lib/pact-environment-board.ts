@@ -11,7 +11,7 @@
  * * `GET history` — deployed / undeployed / released / support-ended events, newest first, with who
  *   and can-i-deploy's answer when it was recorded.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`v-board`, `v-time`).
+ * Authority: `docs/mockups/pacts/environments.html` (`v-board`, `v-time`).
  */
 
 import { MAX_CURSOR_LENGTH, MAX_FILTER_LENGTH } from '@lib/pact-pacticipants';

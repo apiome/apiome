@@ -1279,12 +1279,28 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['breaking', 'changelog', 'diff', 'fail-on', 'github action', 'pact', 'deploy gate', 'drift'],
   },
   {
+    id: 'contracts-vs-pacts',
+    title: 'Contracts and Pacts: which one',
+    summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',
+    page: 'apiome-docs/docs/ship/contracts/contracts-vs-pacts.mdx',
+    section: 'reference',
+    keywords: ['contract testing', 'pact broker', 'payload', 'openapi', 'arazzo', 'har', 'consumer-driven', 'naming', 'difference', 'which to use', 'deploy gate signal'],
+  },
+  {
+    id: 'contract-testing',
+    title: 'Contract testing with Pact',
+    summary: 'What contract testing is, why it matters, and how Apiome does it.',
+    page: 'apiome-docs/docs/ship/pact-broker/contract-testing.mdx',
+    section: 'reference',
+    keywords: ['consumer-driven', 'pacts', 'provider contract', 'bi-directional', 'can-i-deploy', 'introduction', 'why', 'getting started'],
+  },
+  {
     id: 'overview',
     title: 'Pact Broker overview',
     summary: 'Use Apiome as your Pact Broker, from publishing pacts to can-i-deploy.',
     page: 'apiome-docs/docs/ship/pact-broker/overview.mdx',
     section: 'reference',
-    keywords: ['consumer-driven contracts', 'pact cli', 'pact-js', 'can-i-deploy', 'record-deployment', 'verification', 'contract testing', 'set up contracts', 'guided set-up', 'ten minutes', 'first contract', 'pacticipants from projects', 'environments', 'CI key', 'PACT_BROKER_BASE_URL', 'PACT_BROKER_TOKEN', 'GitHub secrets', 'pull request', 'apiome pact setup'],
+    keywords: ['consumer-driven contracts', 'pact cli', 'pact-js', 'can-i-deploy', 'record-deployment', 'verification', 'contract testing', 'set up pacts', 'guided set-up', 'ten minutes', 'first pact', 'pacticipants from projects', 'environments', 'CI key', 'PACT_BROKER_BASE_URL', 'PACT_BROKER_TOKEN', 'GitHub secrets', 'pull request', 'apiome pact setup'],
   },
   {
     id: 'concepts',
@@ -1715,11 +1731,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'export-contracts',
-    title: 'Export a contract',
+    title: 'Export a pact',
     summary: 'Derive a pact, replay one in Postman, download pact files, or scaffold provider tests.',
     page: 'apiome-docs/docs/ship/pact-broker/export-contracts.mdx',
     section: 'reference',
-    keywords: ['pact', 'postman', 'collection', 'newman', 'derive', 'operation checklist', 'findings', 'provider states', 'pre-request script', 'state change url', 'all consumers', 'download', 'zip', 'pact file', 'export-consumer-contract', 'export-postman', 'fidelity', 'scaffold', 'provider tests', 'pact-js', 'pact-jvm', 'pact-go', 'pact-python', 'state handlers', 'scaffold-provider-tests', 'verifier'],
+    keywords: ['postman', 'collection', 'newman', 'derive', 'operation checklist', 'findings', 'provider states', 'pre-request script', 'state change url', 'all consumers', 'download', 'zip', 'pact file', 'export-consumer-contract', 'export-postman', 'fidelity', 'scaffold', 'provider tests', 'pact-js', 'pact-jvm', 'pact-go', 'pact-python', 'state handlers', 'scaffold-provider-tests', 'verifier'],
   },
   {
     id: 'migration',
@@ -2647,6 +2663,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     page: 'apiome-docs/docs/admin/feature-flags.mdx',
     section: 'reference',
     keywords: ['entitlement', 'flag package', 'override', 'preview'],
+  },
+  {
+    id: 'troubleshoot-sign-in',
+    title: 'Troubleshoot sign-in',
+    summary: 'Why a provider saved on System settings shows no button at sign-in.',
+    page: 'apiome-docs/docs/admin/troubleshoot-sign-in.mdx',
+    section: 'reference',
+    keywords: ['missing button', 'provider', 'INTERNAL_SERVICE_TOKEN', 'oauth', 'sso', '.env', 'client id', 'enabled (database)'],
   },
   {
     id: 'sign-in-overview',

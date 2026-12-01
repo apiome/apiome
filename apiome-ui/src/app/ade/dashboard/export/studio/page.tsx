@@ -128,7 +128,7 @@ function ExportStudioRouteContent() {
             <Button variant="outline" asChild>
               <Link href={EXPORT_ROUTE} data-testid="export-studio-contract-link">
                 <FileJson2 aria-hidden />
-                Export a contract
+                Export a pact
               </Link>
             </Button>
           }

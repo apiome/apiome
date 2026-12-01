@@ -1,0 +1,33 @@
+---
+slug: pacts-signal-and-naming-gate
+title: "The deploy gate's Pact signal is now pacts"
+description: "The can-i-deploy signal, the publish gate and the set-up workflow say pacts."
+authors: [apiome]
+---
+
+The deploy gate's Pact signal is now called **`pacts`**. Its old name, `contracts`, still works for
+one release, so no pipeline breaks today. See
+[In the deploy gate](/ship/pact-broker/can-i-deploy#in-the-deploy-gate).
+
+{/* truncate */}
+
+- **The signal.** `GET …/projects/{tenant}/{project}/gate` reports `pacts`, with reason codes that
+  start `pacts-` (for example `pacts-not-deployable`). Until the next release it also reports a copy
+  named `contracts`, with the old `contracts-*` reason code, `deprecated: true` and
+  `replacedBy: "pacts"`. The copy never counts toward the verdict.
+- **The policy.** The threshold group is `pacts` (`pacts.environment`, `pacts.publishPolicy`). A
+  policy that still sends `contracts` is accepted and read as `pacts`; the response lists it under
+  `deprecations`. Saved policies keep their fingerprints.
+- **The publish gate.** The preflight is `GET …/versions/{tenant}/{project}/{revision}/pacts-publish-gate`.
+  The old `…/contracts-publish-gate` path answers the same, with a `Deprecation: true` header, for
+  one release. A refused publish carries `detail.pactsPublishGate` (and `detail.contractsPublishGate`
+  for one release), a project with nothing to judge reports `no-pacts`, and the audit action is
+  `version.pacts_gate`.
+- **The set-up pull request.** **Set up pacts** now opens it from `apiome/pacts-setup` and adds
+  `.github/workflows/apiome-pacts.yml`. A repository that already has `apiome-contracts.yml` keeps
+  working; delete it if you open the new pull request.
+- **Words on Pact pages.** **Set up pacts**, **Export a pact**, **No pacts yet**, **Pact health** and
+  **What an AI agent may do with pacts** replace the last places that said *contracts* for a pact.
+- **Which one?** A new page, [Contracts and Pacts: which one](/ship/contracts/contracts-vs-pacts),
+  explains the two areas. A check in the build now fails any Pacts page or screen that names the area
+  **Contracts**, and any Contracts page or screen that mentions pacts.

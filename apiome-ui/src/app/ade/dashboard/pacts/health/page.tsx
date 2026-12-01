@@ -2,7 +2,7 @@ import { HealthClient } from '@/app/components/ade/pactHealth';
 import { HEALTH_STATES, readWindow } from '@lib/pact-health';
 
 /**
- * `/ade/dashboard/pacts/health` — every consumer ↔ provider pair's contract health, worst first, with
+ * `/ade/dashboard/pacts/health` — every consumer ↔ provider pair's pact health, worst first, with
  * the window's pass rate, flakiness and duration (PFX-6.3, #6955). `?window=` (`7d`, `30d`, `90d`;
  * anything else reads as `30d`) and `?state=` (one state; anything else reads as every state) narrow
  * it. A thin server wrapper that unwraps the query.

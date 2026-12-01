@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **The first consumer pact** — section 4 of **Set up contracts** (PFX-8.20, #7317).
+ * **The first consumer pact** — section 4 of **Set up pacts** (PFX-8.20, #7317).
  *
  * Three ways to the first pact, as option cards: record it from the hosted mock (the default since
  * PFX-9.3, #7321), publish the files Pact tests already produce, or derive one from the provider's

@@ -2,7 +2,7 @@
 
 /**
  * Step 4 of the **Migration wizard** — **Switch over** (PFX-8.16 #7313, PFX-8.17 #7314), built to
- * `docs/mockups/contracts/migrate.html`.
+ * `docs/mockups/pacts/migrate.html`.
  *
  * * **The agreement check** — REST asked both brokers the same can-i-deploy questions after the copy:
  *   “Copied. Apiome and acme.pactflow.io give the same answers.”, or “38 of 40 agree.” with each

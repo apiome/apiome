@@ -2949,7 +2949,7 @@
       "data": "fixture:hive-a11y/pact-settings-cleanup.html",
       "sources": [
         "apiome-ui/src/app/components/ade/pactSettings/CleanupTab.tsx",
-        "apiome-ui/src/app/components/ade/pactSettings/ContractsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/PactsSettingsClient.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SettingsTabs.tsx",
         "apiome-ui/lib/pact-retention.ts"
       ]
@@ -2961,7 +2961,7 @@
       "data": "fixture:hive-a11y/pact-settings-secrets.html",
       "sources": [
         "apiome-ui/src/app/components/ade/pactSettings/SecretsTab.tsx",
-        "apiome-ui/src/app/components/ade/pactSettings/ContractsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/PactsSettingsClient.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SettingsTabs.tsx",
         "apiome-ui/lib/pact-contract-settings.ts"
       ]
@@ -2973,7 +2973,7 @@
       "data": "fixture:hive-a11y/pact-settings-ci.html",
       "sources": [
         "apiome-ui/src/app/components/ade/pactSettings/CiTab.tsx",
-        "apiome-ui/src/app/components/ade/pactSettings/ContractsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/PactsSettingsClient.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SettingsTabs.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SwitchList.tsx",
         "apiome-ui/lib/pact-contract-settings.ts"
@@ -2986,7 +2986,7 @@
       "data": "fixture:hive-a11y/pact-settings-agents.html",
       "sources": [
         "apiome-ui/src/app/components/ade/pactSettings/AgentsTab.tsx",
-        "apiome-ui/src/app/components/ade/pactSettings/ContractsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/pactSettings/PactsSettingsClient.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SettingsTabs.tsx",
         "apiome-ui/src/app/components/ade/pactSettings/SwitchList.tsx",
         "apiome-ui/lib/pact-contract-settings.ts"
@@ -3151,7 +3151,7 @@
       "sources": [
         "apiome-ui/src/app/components/ade/pactOverview/PactOverviewClient.tsx",
         "apiome-ui/src/app/components/ade/pactOverview/OverviewPanels.tsx",
-        "apiome-ui/src/app/components/ade/pactOverview/ContractsTabs.tsx",
+        "apiome-ui/src/app/components/ade/pactOverview/PactsTabs.tsx",
         "apiome-ui/lib/pact-overview.ts"
       ]
     },

@@ -122,7 +122,7 @@ signal that nothing has produced yet is reported as `not_configured` and left ou
 
 The same contract verdict can also stop a **publish**: under the `block` policy a version whose
 contracts fail is refused unless it is force-published with a reason. See
-[Block a publish on failing contracts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-contracts).
+[Block a publish on failing pacts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-pacts).
 
 ### Grant consent before security probes
 
@@ -295,13 +295,15 @@ results providers published, and the deployments your deploy jobs recorded. See
 [Can I deploy?](./pact-broker/can-i-deploy.mdx).
 
 The same verdict is a signal of the project's [deploy gate](../reference/rest/deploy-gate.md): its
-**`contracts`** signal judges the pacticipant bound to the project and fails the gate when the
+**`pacts`** signal judges the pacticipant bound to the project and fails the gate when the
 version is not deployable (see
 [In the deploy gate](./pact-broker/can-i-deploy.mdx#in-the-deploy-gate)). It can also stop a
-version from being published at all: set **`contracts.publishPolicy`** in the gate policy to
+version from being published at all: set **`pacts.publishPolicy`** in the gate policy to
 `warn` (the default) or `block`, and the **Publish** dialog shows a **Pacts** card listing the
 failing integrations (see
-[Block a publish on failing contracts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-contracts)).
+[Block a publish on failing pacts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-pacts)).
+The signal was called `contracts` before it was renamed; that name is still reported and accepted,
+marked deprecated, for one release.
 
 So that a consumer's new expectation does not fail the provider's build the moment it is
 published, turn on **pending pacts** (`enablePending: true`) in the provider's verifier, and

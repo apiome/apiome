@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.721.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `pacticipants` · 43 operations
 
@@ -307,7 +307,7 @@ Operation id: `retry_pact_commit_status_v1_tenants__tenant_slug__pact_commit_sta
 
 **Read the Pacts commit-status and agent switches**
 
-The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** switches: what an MCP-connected agent may do with contracts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
+The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** switches: what an MCP-connected agent may do with pacts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).
 
 Requires `pacts:view`.
 
@@ -325,12 +325,12 @@ Operation id: `read_contract_settings_v1_tenants__tenant_slug__pact_contract_set
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for read the contracts commit-status and agent switches. | `application/json` [`ContractSettings`](#schema-contractsettings) |
+| 200 | Successful response for read the pacts commit-status and agent switches. | `application/json` [`ContractSettings`](#schema-contractsettings) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/tenants/{tenant_slug}/pact-contract-settings/agents` {#save-contract-agents-v1-tenants-tenant-slug-pact-contract-settings-agents-put}
 
-**Save what MCP agents may do with contracts**
+**Save what MCP agents may do with pacts**
 
 Replace the four agent switches. An MCP pact tool whose action is switched off is refused with `403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). Whatever the switches say, an agent never records a deployment to an environment marked production. No agent tool drafts or publishes yet: those two switches apply when one ships.
 
@@ -348,7 +348,7 @@ Operation id: `save_contract_agents_v1_tenants__tenant_slug__pact_contract_setti
 
 **Request body** (required)
 
-Request body for save what mcp agents may do with contracts.
+Request body for save what mcp agents may do with pacts.
 
 - `application/json` — [`AgentSettings`](#schema-agentsettings)
 
@@ -356,7 +356,7 @@ Request body for save what mcp agents may do with contracts.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for save what mcp agents may do with contracts. | `application/json` [`ContractSettings`](#schema-contractsettings) |
+| 200 | Successful response for save what mcp agents may do with pacts. | `application/json` [`ContractSettings`](#schema-contractsettings) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/tenants/{tenant_slug}/pact-contract-settings/commit-statuses` {#save-contract-commit-statuses-v1-tenants-tenant-slug-pact-contract-settings-commit-statuses-put}
@@ -571,7 +571,7 @@ Operation id: `read_pact_setup_v1_tenants__tenant_slug__pact_setup_get`
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for read the contracts guided set-up. | `application/json` [`PactSetupState`](#schema-pactsetupstate) |
+| 200 | Successful response for read the pacts guided set-up. | `application/json` [`PactSetupState`](#schema-pactsetupstate) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `PUT /v1/tenants/{tenant_slug}/pact-setup` {#save-pact-setup-v1-tenants-tenant-slug-pact-setup-put}
@@ -594,7 +594,7 @@ Operation id: `save_pact_setup_v1_tenants__tenant_slug__pact_setup_put`
 
 **Request body** (required)
 
-Request body for save progress of the contracts guided set-up.
+Request body for save progress of the pacts guided set-up.
 
 - `application/json` — [`PactSetupSave`](#schema-pactsetupsave)
 
@@ -602,14 +602,14 @@ Request body for save progress of the contracts guided set-up.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for save progress of the contracts guided set-up. | `application/json` [`PactSetupState`](#schema-pactsetupstate) |
+| 200 | Successful response for save progress of the pacts guided set-up. | `application/json` [`PactSetupState`](#schema-pactsetupstate) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/pact-setup/github/pull-requests` {#open-pact-setup-pull-requests-v1-tenants-tenant-slug-pact-setup-github-pull-requests-post}
 
 **Open pull requests adding can-i-deploy and record-deployment**
 
-For each registered repository, open a pull request from the branch `apiome/contracts-setup` adding `.github/workflows/apiome-contracts.yml`: can-i-deploy for the given pacticipant and environment on every pull request and push, and record-deployment after a push to the default branch. Each repository answers `opened`, `exists` (a pull request from the set-up is already open; its branch is brought up to date), or `skipped` with the reason (the same file is already on the default branch, no linked account, a branch rule) — and always the workflow's text, so it can be added by hand. With `preview: true` GitHub is not called and every repository answers `preview`. Audited as `pacts.setup.github.pull_requests` (a preview is not).
+For each registered repository, open a pull request from the branch `apiome/pacts-setup` adding `.github/workflows/apiome-pacts.yml`: can-i-deploy for the given pacticipant and environment on every pull request and push, and record-deployment after a push to the default branch. Each repository answers `opened`, `exists` (a pull request from the set-up is already open; its branch is brought up to date), or `skipped` with the reason (the same file is already on the default branch, no linked account, a branch rule) — and always the workflow's text, so it can be added by hand. With `preview: true` GitHub is not called and every repository answers `preview`. Audited as `pacts.setup.github.pull_requests` (a preview is not).
 
 Requires `pacts:delete`.
 

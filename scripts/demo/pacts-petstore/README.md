@@ -12,7 +12,7 @@ dev API key), REST and the hosted mock running. With `docker compose up`:
 
 ```bash
 python3 -m pip install httpx   # or use apiome-rest/.venv/bin/python
-python3 scripts/demo/contracts-petstore/seed.py --rest http://localhost:8000 --mock http://localhost:8775
+python3 scripts/demo/pacts-petstore/seed.py --rest http://localhost:8000 --mock http://localhost:8775
 ```
 
 - It takes about a minute. Each step prints what it did; it exits non-zero on a hard failure and
@@ -42,7 +42,7 @@ python3 scripts/demo/contracts-petstore/seed.py --rest http://localhost:8000 --m
 | **Inventory Service** | Provider consumed **by** Pet Store API | Pets Platform | Never verified (a second hop in the network) |
 
 Labels: `pets`, `backend`, `frontend`, `mobile`, `events`, `partners`. Environments: **Test**,
-**Staging** (contracts required), **Production** (production, contracts required).
+**Staging** (pacts required), **Production** (production, pacts required).
 
 ## What each step creates
 

@@ -1,7 +1,7 @@
 /**
  * The **Pacts** landing and the area's tab row — PFX-8.1 (#7298).
  *
- * Landing (`docs/mockups/contracts/overview.html`, Notes → States):
+ * Landing (`docs/mockups/pacts/overview.html`, Notes → States):
  * * populated: the tab row with Overview active, one status strip (the failing chip open), the
  *   facts line, every integration worst first with its kind, verdict, shared environments and
  *   when it was verified, a row menu, and "Start something"; header obeys the action cap; axe passes;
@@ -179,7 +179,7 @@ describe('Pacts landing', () => {
   it('shows an empty workspace with no strip, no facts and the first-run checklist', async () => {
     answers[INTEGRATIONS] = () => ({ status: 200, body: emptyPage() });
     const { container } = open();
-    expect(await screen.findByTestId('ctx-empty')).toHaveTextContent('No contracts yet');
+    expect(await screen.findByTestId('ctx-empty')).toHaveTextContent('No pacts yet');
     await screen.findByTestId('ctx-ways');
     expect(screen.queryByRole('group', { name: 'Pact status' })).toBeNull();
     expect(screen.queryByLabelText('Pacts summary')).toBeNull();

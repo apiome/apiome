@@ -2,7 +2,7 @@
 
 /**
  * **Upload verification results** (PFX-8.9, #7306) — the screen for `apiome pact
- * publish-verification-results`, built to the upload dialog of `docs/mockups/contracts/verify.html`.
+ * publish-verification-results`, built to the upload dialog of `docs/mockups/pacts/verify.html`.
  *
  * *Ran a verifier yourself? Attach its report to the pact it verified.* Consumer and pact version
  * (each consumer's newest pact, or a pasted SHA), provider version, report format (**Detect**, Pact

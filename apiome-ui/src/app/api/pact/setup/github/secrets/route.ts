@@ -1,5 +1,5 @@
 /**
- * Write the two broker secrets into repositories — PFX-8.20 (#7317), **Set up contracts → Connect
+ * Write the two broker secrets into repositories — PFX-8.20 (#7317), **Set up pacts → Connect
  * your pipelines**.
  *
  * `POST { repository_ids, token }` (`checkSecretsBody`) forwards

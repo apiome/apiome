@@ -2,7 +2,7 @@ import { PairHealthClient } from '@/app/components/ade/pactHealth';
 import { readWindow } from '@lib/pact-health';
 
 /**
- * `/ade/dashboard/pacts/health/{provider}/{consumer}` — one pair's contract health: every fused
+ * `/ade/dashboard/pacts/health/{provider}/{consumer}` — one pair's pact health: every fused
  * signal with why, and its pass-rate, flakiness and duration trends over the window (PFX-6.3,
  * #6955). `?window=` (`7d`, `30d`, `90d`; anything else reads as `30d`). A thin server wrapper that
  * unwraps the handles and the query.

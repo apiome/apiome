@@ -725,7 +725,7 @@ apiome pact scaffold-provider-tests [OPTIONS]
 
 ## apiome pact setup {#pact-setup}
 
-Set up contracts: pacticipants, environments and pipelines, or show how far the set-up is.
+Set up pacts: pacticipants, environments and pipelines, or show how far the set-up is.
 
 With no flag, shows the six sections of the guided set-up (GET …/pact-setup). Each flag sets one part up and leaves what already exists alone, so the command can be run again. Reading needs pacts:view, creating pacts:create, --ci and --write-secrets pacts:delete. Exits 1 when anything failed; a repository skipped with a reason is not a failure.
 

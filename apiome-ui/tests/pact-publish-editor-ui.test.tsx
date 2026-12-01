@@ -1,6 +1,6 @@
 /**
  * **Write interactions** on the Publish page — PFX-8.5 (#7302), built to
- * `docs/mockups/contracts/publish-pact.html` (`src-build`):
+ * `docs/mockups/pacts/publish-pact.html` (`src-build`):
  *
  * * leaving the provider field reads its spec; a path in the spec reads “Matches …”, and **Fill
  *   from the spec** fills the status, the example and the matcher chips;

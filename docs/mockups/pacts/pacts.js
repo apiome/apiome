@@ -1,4 +1,4 @@
-/* Contracts mockups — the three behaviours hive.js does not own. Mockup-only. */
+/* Pacts mockups — the three behaviours hive.js does not own. Mockup-only. */
 (function () {
   document.addEventListener('click', function (e) {
     // Option cards: one active per radiogroup; an option can also reveal its own panel.

@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Gate deploys and tell people** — section 6 of **Set up contracts** (PFX-8.20, #7317).
+ * **Gate deploys and tell people** — section 6 of **Set up pacts** (PFX-8.20, #7317).
  *
  * Make the verdict count where decisions are made.
  *

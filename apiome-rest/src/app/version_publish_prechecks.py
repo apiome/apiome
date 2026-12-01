@@ -11,11 +11,11 @@ from fastapi import HTTPException
 from .api_check_suite_gate import assess_check_suite_gate
 from .approval_publish_gate import assess_approval_gate
 from .breaking_publish_guardrail import assess_breaking_publish
-from .contracts_publish_gate import assess_contracts_publish_gate
 from .compatibility_engine import CompatibilityCheckEngine, openapi_for_revision
 from .database import db
 from .maturity_publish_gate import assess_maturity_gate
 from .models import VersionPublishRequest
+from .pacts_publish_gate import assess_pacts_publish_gate
 from .provenance_publish_gate import converted_source_provenance_violation
 from .publication_change_report import resolve_baseline_revision_id_for_change_report
 from .schema_compatibility import CompatibilityRules
@@ -47,7 +47,7 @@ class PublishPrecheckOutcome:
         check_suite_gate: GNC-3.1 API change check suite verdict when assessed.
         owner_gate: CDG-2.5 "require an owner to publish" verdict when assessed.
         maturity_gate: GVM-1.3 required-publish-level verdict when assessed.
-        contracts_gate: PFX-7.3 contract verdict (``off`` / ``warn`` / ``block``) when assessed.
+        pacts_gate: PFX-7.3 pact verdict (``off`` / ``warn`` / ``block``) when assessed.
     """
 
     lint_error_count: Optional[int] = None
@@ -61,7 +61,7 @@ class PublishPrecheckOutcome:
     check_suite_gate: Optional[Dict[str, Any]] = None
     owner_gate: Optional[Dict[str, Any]] = None
     maturity_gate: Optional[Dict[str, Any]] = None
-    contracts_gate: Optional[Dict[str, Any]] = None
+    pacts_gate: Optional[Dict[str, Any]] = None
 
 
 def enforce_publish_prechecks(
@@ -92,7 +92,7 @@ def enforce_publish_prechecks(
     collected the required review approvals is refused with the same 422 contract.
     Since GVM-1.3 (#5856) the maturity gate runs just before the approval gate: a draft below
     its guide's ``required_publish_level`` is refused with the blockers to its next level.
-    Since PFX-7.3 (#6963) the contracts gate runs right after the maturity gate: under the
+    Since PFX-7.3 (#6963) the pacts gate runs right after the maturity gate: under the
     ``block`` policy a revision whose Pact can-i-deploy verdict is "not deployable" is refused;
     ``pacts_permitted`` (the caller's ``pacts:view``) lets it read the verdict at all.
     Since CDG-2.5 (#5964) the owner gate is applied last: with ``require_owner_to_publish`` on, a
@@ -279,7 +279,7 @@ def enforce_publish_prechecks(
         version=existing,
     )
 
-    outcome = _with_contracts_gate(
+    outcome = _with_pacts_gate(
         outcome,
         tenant_id=tenant_id,
         project_id=project_id,
@@ -372,7 +372,7 @@ def _with_maturity_gate(
     return replace(outcome, maturity_gate=payload)
 
 
-def _with_contracts_gate(
+def _with_pacts_gate(
     outcome: PublishPrecheckOutcome,
     *,
     tenant_id: str,
@@ -380,10 +380,10 @@ def _with_contracts_gate(
     version: Dict[str, Any],
     pacts_permitted: bool,
 ) -> PublishPrecheckOutcome:
-    """Attach the PFX-7.3 verdict and refuse publish when failing contracts block.
+    """Attach the PFX-7.3 verdict and refuse publish when failing pacts block.
 
     Runs after the maturity gate and before the approval gate, for the same reason as the other
-    automated gates: a failing contract is fixed by a provider verification, which a publisher
+    automated gates: a failing pact is fixed by a provider verification, which a publisher
     should do before collecting approvals.
 
     Args:
@@ -394,13 +394,13 @@ def _with_contracts_gate(
         pacts_permitted: Whether the caller holds ``pacts:view``.
 
     Returns:
-        ``outcome`` with ``contracts_gate`` set — always a payload, including ``disabled`` and
+        ``outcome`` with ``pacts_gate`` set — always a payload, including ``disabled`` and
         ``unavailable``, so a caller can tell "checked and clean" from "not checked".
 
     Raises:
         HTTPException: 422 when the policy is ``block`` and the verdict is "not deployable".
     """
-    assessment = assess_contracts_publish_gate(
+    assessment = assess_pacts_publish_gate(
         tenant_id=tenant_id,
         project_id=project_id,
         version=version,
@@ -412,14 +412,16 @@ def _with_contracts_gate(
             status_code=422,
             detail={
                 "message": (
-                    f"{assessment.message()} Get the contracts verified (a provider "
-                    "verification result), relax the contracts publish policy, or "
+                    f"{assessment.message()} Get the pacts verified (a provider "
+                    "verification result), relax the pacts publish policy, or "
                     "force-publish with a reason."
                 ),
+                "pactsPublishGate": payload,
+                # Deprecated spelling, kept for one release (SCT-1.1, #7374).
                 "contractsPublishGate": payload,
             },
         )
-    return replace(outcome, contracts_gate=payload)
+    return replace(outcome, pacts_gate=payload)
 
 
 def _with_approval_gate(

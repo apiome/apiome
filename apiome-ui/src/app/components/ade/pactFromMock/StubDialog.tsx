@@ -3,7 +3,7 @@
 /**
  * **Serve pacts as a mock** — the dialog of Generate a pact from a mock (PFX-9.7, #7325).
  *
- * Built to the `stub-dialog` of `docs/mockups/contracts/pact-from-mock.html`: a hosted stub that
+ * Built to the `stub-dialog` of `docs/mockups/pacts/pact-from-mock.html`: a hosted stub that
  * answers with what the chosen pacts promise, each provider state a scenario. **Provider** and
  * **Pacts to serve** (every consumer's latest on main, the page's consumer version, whatever is
  * deployed to an environment), **When no interaction matches** (*Answer from the spec* — the page's

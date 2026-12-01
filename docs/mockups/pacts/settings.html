@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Contracts settings · Apiome mockup</title>
+<title>Pacts settings · Apiome mockup</title>
 <link rel="stylesheet" href="../assets/hive.css" />
-<link rel="stylesheet" href="contracts.css" />
+<link rel="stylesheet" href="pacts.css" />
 <script src="../assets/hive.js" defer></script>
-<script src="contracts.js" defer></script>
+<script src="pacts.js" defer></script>
 </head>
-<body data-shell="app" data-nav="contracts" data-page="contracts/settings" data-tenant="Acme Corp">
+<body data-shell="app" data-nav="pacts" data-page="pacts/settings" data-tenant="Acme Corp">
 <main class="page">
   <header class="page-header page-header--with-tabs">
     <div class="page-header__inner">
       <div class="page-header__row">
         <div class="min-w-0">
-          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Settings</span></div>
-          <h1 class="page-title">Contracts settings</h1>
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Pacts</a><i data-lucide="chevron-right"></i><span>Settings</span></div>
+          <h1 class="page-title">Pacts settings</h1>
           <p class="page-desc">How long things are kept, the secrets the broker may use, and how it talks to your pipelines and agents.</p>
         </div>
         <div class="page-actions">
@@ -24,7 +24,7 @@
           <a class="btn" href="../workspace/audit.html"><i data-lucide="scroll-text"></i>Audit log</a>
         </div>
       </div>
-      <nav class="tabs" aria-label="Contracts">
+      <nav class="tabs" aria-label="Pacts">
         <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
         <a class="tab" href="pacticipant.html"><i data-lucide="users"></i>Pacticipants</a>
         <a class="tab" href="#" title="Shipped with PFX-5 / PFX-6 — not redrawn in this set"><i data-lucide="table-2"></i>Matrix</a>
@@ -146,8 +146,8 @@
 
       <!-- ============ Agents ============ -->
       <div data-tab-panel="st-agents" hidden class="col gap-4">
-        <section class="card card--pad col gap-3"><div class="row-between"><h2 class="t-h4">What an AI agent may do with contracts</h2><span class="badge badge--outline">MCP</span></div>
-          <p class="t-sm t-muted">Agents connected through Apiome’s MCP server see contracts as tools. Reading is on; anything that writes is yours to allow.</p>
+        <section class="card card--pad col gap-3"><div class="row-between"><h2 class="t-h4">What an AI agent may do with pacts</h2><span class="badge badge--outline">MCP</span></div>
+          <p class="t-sm t-muted">Agents connected through Apiome’s MCP server see pacts as tools. Reading is on; anything that writes is yours to allow.</p>
           <div class="switch-row"><div><div class="sw-title">Read pacts, verdicts and can-i-deploy</div><div class="t-xs t-subtle">“Is it safe to change this field?” answered from real consumers.</div></div><button class="switch is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Read"></button></div>
           <div class="switch-row"><div><div class="sw-title">Draft a pact from a project or a mock capture</div><div class="t-xs t-subtle">Returns a draft for a person to review. Publishes nothing.</div></div><button class="switch is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Draft"></button></div>
           <div class="switch-row"><div><div class="sw-title">Publish pacts and provider contracts</div><div class="t-xs t-subtle">Only on branches that are not a main branch.</div></div><button class="switch" role="switch" aria-checked="false" data-action="switch" aria-label="Publish"></button></div>
@@ -189,7 +189,7 @@
     <li>Clean-up off: the preview reads “Nothing is removed while clean-up is off.”</li>
     <li>A rule that would remove a deployed version cannot be saved: “Deployed and released versions are always kept.”</li>
     <li>Deleting a secret in use: blocked, with the list of webhooks and targets that use it.</li>
-    <li>Needs the Contracts admin permission; otherwise every tab is read-only and says so once, in a callout.</li>
+    <li>Needs the Pacts admin permission; otherwise every tab is read-only and says so once, in a callout.</li>
   </ul>
 </template>
 </body>

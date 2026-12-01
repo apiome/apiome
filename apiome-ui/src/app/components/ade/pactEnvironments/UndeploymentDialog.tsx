@@ -9,7 +9,7 @@
  * and refuses with what *is* deployed when nothing matches. **The same, from anywhere** shows the
  * command and the REST `PATCH` it ends with.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`#env-menu`).
+ * Authority: `docs/mockups/pacts/environments.html` (`#env-menu`).
  */
 
 import * as React from 'react';

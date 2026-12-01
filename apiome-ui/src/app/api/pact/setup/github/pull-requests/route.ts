@@ -1,5 +1,5 @@
 /**
- * Open the can-i-deploy / record-deployment pull requests — PFX-8.20 (#7317), **Set up contracts →
+ * Open the can-i-deploy / record-deployment pull requests — PFX-8.20 (#7317), **Set up pacts →
  * Gate deploys and tell people**.
  *
  * `POST { repositories: [{ repository_id, pacticipant }], environment, can_i_deploy?, record_deployment?,

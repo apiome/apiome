@@ -3,7 +3,7 @@
 /**
  * **Publish a consumer pact** — `/ade/dashboard/pacts/publish` (PFX-8.3, #7300).
  *
- * Built to `docs/mockups/contracts/publish-pact.html`:
+ * Built to `docs/mockups/pacts/publish-pact.html`:
  *
  * 1. **The pact** — *Upload* (several files or a whole `pacts/` folder; each row shows its pair,
  *    specification, interaction count and kinds, or why it will not be published), *Paste*,

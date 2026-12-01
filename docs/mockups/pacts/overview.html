@@ -3,20 +3,20 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Contracts · Apiome mockup</title>
+<title>Pacts · Apiome mockup</title>
 <link rel="stylesheet" href="../assets/hive.css" />
-<link rel="stylesheet" href="contracts.css" />
+<link rel="stylesheet" href="pacts.css" />
 <script src="../assets/hive.js" defer></script>
-<script src="contracts.js" defer></script>
+<script src="pacts.js" defer></script>
 </head>
-<body data-shell="app" data-nav="contracts" data-page="contracts/overview" data-tenant="Acme Corp">
+<body data-shell="app" data-nav="pacts" data-page="pacts/overview" data-tenant="Acme Corp">
 <main class="page">
   <header class="page-header page-header--with-tabs">
     <div class="page-header__inner">
       <div class="page-header__row">
         <div class="min-w-0">
-          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><span>Ship</span><i data-lucide="chevron-right"></i><span>Contracts</span></div>
-          <h1 class="page-title">Contracts</h1>
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><span>Ship</span><i data-lucide="chevron-right"></i><span>Pacts</span></div>
+          <h1 class="page-title">Pacts</h1>
           <p class="page-desc">What your services need from each other, and whether a version is safe to deploy.</p>
         </div>
         <div class="page-actions">
@@ -25,7 +25,7 @@
           <a class="btn btn--primary" href="publish-pact.html"><i data-lucide="file-up"></i>Publish a pact</a>
         </div>
       </div>
-      <nav class="tabs" aria-label="Contracts">
+      <nav class="tabs" aria-label="Pacts">
         <a class="tab is-active" href="overview.html" aria-current="page"><i data-lucide="layout-dashboard"></i>Overview</a>
         <a class="tab" href="pacticipant.html"><i data-lucide="users"></i>Pacticipants</a>
         <a class="tab" href="#" title="Shipped with PFX-5 / PFX-6 — not redrawn in this set"><i data-lucide="table-2"></i>Matrix</a>
@@ -159,7 +159,7 @@
   <p class="route">/ade/dashboard/pacts</p>
   <h4>Replaces</h4>
   <ul>
-    <li>The redirect from <code>/ade/dashboard/pacts</code> to Pacticipants. This is the Contracts landing; every shipped PFX-5 / PFX-6 screen is a tab on it.</li>
+    <li>The redirect from <code>/ade/dashboard/pacts</code> to Pacticipants. This is the Pacts landing; every shipped PFX-5 / PFX-6 screen is a tab on it.</li>
   </ul>
   <h4>Keeps (1:1)</h4>
   <ul>
@@ -167,7 +167,7 @@
   </ul>
   <h4>Adds</h4>
   <ul>
-    <li>A shared tab row for the whole Contracts area (it was a set of pages linked from one header).</li>
+    <li>A shared tab row for the whole Pacts area (it was a set of pages linked from one header).</li>
     <li>A <b>status strip</b> (§5.4) for failing, stale, provider-less and pending integrations, one detail row open at a time.</li>
     <li>A <b>facts line</b> (§8) instead of a stat strip; <i>Show stats</i> expands the PFX-6.3 rollup.</li>
     <li>One integrations table: pair, kind (Pact or bi-directional), verdict, the environments both sides are deployed in, when it was last verified. Filters are chips and live in the URL.</li>
@@ -177,7 +177,7 @@
   </ul>
   <h4>States</h4>
   <ul>
-    <li>Empty workspace: the strip and facts line are absent; the table shows an <code>.empty</code> with hex art — “No contracts yet. Record a pact from a mock, or publish one.” — and the first-run checklist is open.</li>
+    <li>Empty workspace: the strip and facts line are absent; the table shows an <code>.empty</code> with hex art — “No pacts yet. Record a pact from a mock, or publish one.” — and the first-run checklist is open.</li>
     <li>Loading: skeleton rows in the table, never a spinner. Error: one inline banner with Retry.</li>
     <li>Read-only role: the header actions and “Start something” are hidden; the table and strip stay.</li>
   </ul>

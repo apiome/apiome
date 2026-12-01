@@ -148,7 +148,7 @@ describe('Pact health', () => {
   it('offers Try again when the health cannot be read', async () => {
     answers[HEALTH] = () => ({ status: 403, body: { success: false, error: 'Permission denied' } });
     render(<HealthClient window="30d" state={null} />);
-    expect(await screen.findByText('The contract health could not be read')).toBeInTheDocument();
+    expect(await screen.findByText('The pact health could not be read')).toBeInTheDocument();
     expect(screen.getByText(/Permission denied/)).toBeInTheDocument();
     answers[HEALTH] = () => ({ status: 200, body: fixture.overview });
     fireEvent.click(screen.getByRole('button', { name: /Try again/ }));

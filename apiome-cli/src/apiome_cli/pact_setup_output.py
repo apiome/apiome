@@ -1,6 +1,6 @@
 """Human output of ``apiome pact setup`` — PFX-8.20 (#7317).
 
-The six sections are printed as the **Set up contracts** page shows them — Done, Next, To do, each
+The six sections are printed as the **Set up pacts** page shows them — Done, Next, To do, each
 with its one-line summary — followed by what the command did, one line per thing: created, already
 there, opened, written, or skipped with the reason. ``table`` prints plain lines; ``markdown`` prints
 a GitHub list (for a job summary); ``json`` is handled by the command.

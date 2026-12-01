@@ -1,6 +1,6 @@
 /**
  * Standing sources on **Publish a provider contract** — PFX-8.7 (#7304), built to
- * `docs/mockups/contracts/provider-contract.html`:
+ * `docs/mockups/pacts/provider-contract.html`:
  *
  * * **Do this on every publish** is saved with the publish (the provider is bound to the project
  *   when it is bound to none) and the result dialog says so — or why it could not be;

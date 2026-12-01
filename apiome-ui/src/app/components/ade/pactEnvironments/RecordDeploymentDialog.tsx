@@ -12,7 +12,7 @@
  * an override to REST as `overrideCanIDeploy=true`, which the audit row keeps. **The same, from
  * anywhere** shows `apiome pact record-deployment`.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`#deploy-dialog`).
+ * Authority: `docs/mockups/pacts/environments.html` (`#deploy-dialog`).
  */
 
 import * as React from 'react';

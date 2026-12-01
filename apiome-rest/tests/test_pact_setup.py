@@ -224,7 +224,7 @@ def test_the_workflow_asks_and_records() -> None:
     import yaml
 
     parsed = yaml.safe_load(text)
-    assert [step.get("with", {}).get("command") for step in parsed["jobs"]["contracts"]["steps"]] == [
+    assert [step.get("with", {}).get("command") for step in parsed["jobs"]["pacts"]["steps"]] == [
         None,
         "can-i-deploy",
         "record-deployment",
@@ -248,7 +248,7 @@ def test_a_name_cannot_break_out_of_the_workflow() -> None:
     import yaml
 
     quoted = yaml.safe_load(workflow_text(pacticipant='He said "hi": #1', environment="production"))
-    assert quoted["jobs"]["contracts"]["steps"][1]["with"]["pacticipant"] == 'He said "hi": #1'
+    assert quoted["jobs"]["pacts"]["steps"][1]["with"]["pacticipant"] == 'He said "hi": #1'
 
 
 @pytest.mark.parametrize(
@@ -362,7 +362,7 @@ class _GitHub:
             return [{"path": ".github", "type": "tree", "sha": "t-github"}]
         if sha == "t-github":
             return [{"path": "workflows", "type": "tree", "sha": "t-workflows"}]
-        return [{"path": "apiome-contracts.yml", "type": "blob", "sha": "b-1", "mode": "100644"}]
+        return [{"path": "apiome-pacts.yml", "type": "blob", "sha": "b-1", "mode": "100644"}]
 
 
 def _repository(**overrides: Any) -> Dict[str, Any]:

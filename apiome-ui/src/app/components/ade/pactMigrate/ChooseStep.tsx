@@ -2,7 +2,7 @@
 
 /**
  * Step 2 of the **Migration wizard** — **Choose** (PFX-8.16, #7313), built to
- * `docs/mockups/contracts/migrate.html`.
+ * `docs/mockups/pacts/migrate.html`.
  *
  * - **What to copy** — eight tick boxes, each with what a dry run counted at the source. Nothing has
  *   been written yet.

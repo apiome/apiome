@@ -11,7 +11,7 @@ import { cn } from '../../../../lib/utils';
 /**
  * CommandBlock — **The same, from anywhere** (PFX-8.2, #7299).
  *
- * Authority: `docs/mockups/contracts/*.html` (`.ct-cli`): a card under a screen's form with one pill
+ * Authority: `docs/mockups/pacts/*.html` (`.ct-cli`): a card under a screen's form with one pill
  * per surface (for Pacts: apiome · Pact CLI · GitHub Action · REST), the command for the
  * selected one, and Copy. The page builds the surfaces from its form state on every render (see
  * `lib/pact-commands.ts`), so the block always shows what the form would do now.

@@ -172,7 +172,7 @@ export const PACTS_TABS: readonly PactsTab[] = [
     href: ENVIRONMENTS_ROUTE,
     description: 'What is deployed where',
   },
-  { id: 'webhooks', label: 'Webhooks', href: WEBHOOKS_ROUTE, description: 'Calls made when contracts change' },
+  { id: 'webhooks', label: 'Webhooks', href: WEBHOOKS_ROUTE, description: 'Calls made when pacts change' },
   { id: 'health', label: 'Health', href: HEALTH_ROUTE, description: 'Each pair rolled up into one state' },
   {
     id: 'settings',

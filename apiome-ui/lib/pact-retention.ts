@@ -19,7 +19,7 @@ export const SETTINGS_ROUTE = '/ade/dashboard/pacts/settings';
 /** What the settings page header says, on every tab. */
 export const SETTINGS_TITLE = 'Pacts settings';
 export const SETTINGS_DESCRIPTION =
-  'How long contract history is kept and when it is cleaned up, and when Apiome verifies pacts on its own.';
+  'How long pact history is kept and when it is cleaned up, and when Apiome verifies pacts on its own.';
 /** The page's Verification tab (PFX-6.2's verification settings). */
 export const VERIFICATION_TAB_ROUTE = `${SETTINGS_ROUTE}?tab=verification`;
 

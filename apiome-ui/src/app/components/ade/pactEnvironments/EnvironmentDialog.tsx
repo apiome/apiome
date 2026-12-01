@@ -13,7 +13,7 @@
  * **The same, from anywhere** shows `apiome pact create-environment` for a new one; no command
  * changes an environment yet, so an edit shows the REST request and says so.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`#env-dialog`).
+ * Authority: `docs/mockups/pacts/environments.html` (`#env-dialog`).
  */
 
 import * as React from 'react';

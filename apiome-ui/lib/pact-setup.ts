@@ -1,6 +1,6 @@
 /**
  * The Pacts guided set-up — PFX-8.20 (#7317), `/ade/dashboard/pacts/setup`
- * (docs/mockups/contracts/setup.html).
+ * (docs/mockups/pacts/setup.html).
  *
  * The page's types, constants and pure rules, shared by the page, its `/api/pact/setup*` proxies and
  * their tests. REST owns every decision (`GET /v1/tenants/{t}/pact-setup`): which section is done,
@@ -270,7 +270,7 @@ export function readSetupState(raw: unknown): SetupState | null {
         ];
       }),
     },
-    workflow_path: text(body.workflow_path) ?? '.github/workflows/apiome-contracts.yml',
+    workflow_path: text(body.workflow_path) ?? '.github/workflows/apiome-pacts.yml',
     can_edit: body.can_edit === true,
     updated_at: text(body.updated_at),
     updated_by: text(body.updated_by),

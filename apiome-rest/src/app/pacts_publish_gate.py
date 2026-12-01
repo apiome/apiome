@@ -1,30 +1,37 @@
-"""Pacts publish gate — block a version publish on failing contracts (PFX-7.3, #6963).
+"""Pacts publish gate — block a version publish on failing pacts (PFX-7.3, #6963).
+
+Named ``contracts_publish_gate`` until SCT-1.1 (#7374): "Contracts" now names the spec payload
+contract-testing feature, so the Pact gate is the *pacts* publish gate everywhere — module, route
+(``…/pacts-publish-gate``; the old ``…/contracts-publish-gate`` path is a deprecated alias for one
+release), 422 key (``pactsPublishGate``, with ``contractsPublishGate`` repeated for one release)
+and audit action (``version.pacts_gate``).
 
 A project bound to a Pact pacticipant carries consumer/provider contracts. This module answers
 one question about a draft that is about to publish:
 
-    Does the Pact ``can-i-deploy`` verdict for this revision say it breaks a contract?
+    Does the Pact ``can-i-deploy`` verdict for this revision say it breaks a pact?
 
-It is the CTG-3.4 guardrail pattern applied to contracts: a three-level policy
+It is the CTG-3.4 guardrail pattern applied to pacts: a three-level policy
 (``off`` / ``warn`` / ``block``), a read-only preflight the publish dialog calls, a 422 refusal
 inside :func:`app.version_publish_prechecks.enforce_publish_prechecks`, and the GOV-2.5
 force-publish (``skipPublishChecks`` + ``forcePublishReason``) as the only way past a block —
-audited as ``version.contracts_gate``::
+audited as ``version.pacts_gate``::
 
-    422 {"detail": {"message": "...", "contractsPublishGate": {policy, status, blocked, ...}}}
+    422 {"detail": {"message": "...", "pactsPublishGate": {policy, status, blocked, ...}}}
 
-The verdict is the deploy gate's ``contracts`` signal (PFX-7.2), which is itself the shared
+The verdict is the deploy gate's ``pacts`` signal (PFX-7.2), which is itself the shared
 :func:`app.pact_matrix.deployment_verdict` behind ``GET …/can-i-deploy``; the publish gate, the
 deploy gate and the broker route therefore cannot disagree about one revision.
 
 Status vocabulary (``blocked`` is the only one that refuses):
 
 * ``disabled``    — the policy is ``off``; nothing surfaces and nothing is audited.
-* ``no-contracts``— no bound pacticipant, version or pacts: there is nothing to judge.
+* ``no-pacts``    — no bound pacticipant, version or pacts: there is nothing to judge (called
+  ``no-contracts`` before SCT-1.1).
 * ``ok``          — deployable, no warnings.
-* ``warning``     — a failing contract under ``warn``, or a pass that leans on an unverified
+* ``warning``     — a failing pact under ``warn``, or a pass that leans on an unverified
   provider contract under any level.
-* ``blocked``     — a failing contract under ``block``.
+* ``blocked``     — a failing pact under ``block``.
 * ``pending``     — a verification result is missing: "not verified yet" is not "failed", so it
   never blocks.
 * ``unavailable`` — the gate could not be evaluated (a fault, or the caller may not read pacts);
@@ -46,7 +53,7 @@ from .breaking_publish_policy import (
     normalize_breaking_publish_policy,
 )
 from .deploy_gate import (
-    REASON_CONTRACTS_PENDING_RESULTS,
+    REASON_PACTS_PENDING_RESULTS,
     STATUS_FAIL,
     STATUS_NOT_CONFIGURED,
     STATUS_PASS,
@@ -59,24 +66,24 @@ logger = logging.getLogger(__name__)
 
 __all__ = [
     "AUDIT_ACTION",
-    "ContractsPublishAssessment",
+    "PactsPublishAssessment",
     "MAX_REASONS",
     "STATUS_BLOCKED",
     "STATUS_DISABLED",
-    "STATUS_NO_CONTRACTS",
+    "STATUS_NO_PACTS",
     "STATUS_OK",
     "STATUS_PENDING",
     "STATUS_UNAVAILABLE",
     "STATUS_WARNING",
-    "assess_contracts_publish_gate",
-    "resolve_contracts_publish_policy",
+    "assess_pacts_publish_gate",
+    "resolve_pacts_publish_policy",
 ]
 
 #: Workflow-audit action for every publish the gate warned about or that was forced past it.
-AUDIT_ACTION = "version.contracts_gate"
+AUDIT_ACTION = "version.pacts_gate"
 
 STATUS_DISABLED = "disabled"
-STATUS_NO_CONTRACTS = "no-contracts"
+STATUS_NO_PACTS = "no-pacts"
 STATUS_OK = "ok"
 STATUS_WARNING = "warning"
 STATUS_BLOCKED = "blocked"
@@ -92,19 +99,19 @@ SignalReader = Callable[[str, str, Optional[str], Optional[str], bool], GateSign
 
 
 @dataclass(frozen=True)
-class ContractsPublishAssessment:
+class PactsPublishAssessment:
     """The gate's verdict on one candidate publish.
 
     Attributes:
         policy: The resolved level — ``off`` / ``warn`` / ``block``.
         status: One of the ``STATUS_*`` constants.
-        signal: The deploy gate ``contracts`` signal behind it (``None`` when disabled or the
+        signal: The deploy gate ``pacts`` signal behind it (``None`` when disabled or the
             gate could not read it). Carries the pacticipant, version and per-row reasons.
         detail: Free-text explanation for ``unavailable`` outcomes.
     """
 
     policy: str = DEFAULT_BREAKING_PUBLISH_POLICY
-    status: str = STATUS_NO_CONTRACTS
+    status: str = STATUS_NO_PACTS
     signal: Optional[GateSignal] = None
     detail: Optional[str] = None
 
@@ -121,16 +128,16 @@ class ContractsPublishAssessment:
     def message(self) -> str:
         """Human-readable one-liner for the dialog, the API error and the audit row."""
         if self.status == STATUS_DISABLED:
-            return "Contract checks are off for publishing."
+            return "Pact checks are off for publishing."
         if self.status == STATUS_UNAVAILABLE:
             return self.detail or (
-                "The contract verdict could not be read for this version; publish was "
+                "The pact verdict could not be read for this version; publish was "
                 "allowed to proceed."
             )
         if self.signal is None:
             return self.detail or ""
         if self.status == STATUS_BLOCKED:
-            return f"Publishing is blocked by failing contracts: {self.signal.detail}"
+            return f"Publishing is blocked by failing pacts: {self.signal.detail}"
         if self.status == STATUS_WARNING:
             return f"Pacts need attention before publishing: {self.signal.detail}"
         return self.signal.detail
@@ -157,7 +164,7 @@ class ContractsPublishAssessment:
         }
 
 
-def resolve_contracts_publish_policy(tenant_id: str, project_id: Optional[str] = None) -> str:
+def resolve_pacts_publish_policy(tenant_id: str, project_id: Optional[str] = None) -> str:
     """Resolve the publish policy and the destination environment from the deploy-gate policy.
 
     Args:
@@ -174,12 +181,12 @@ def resolve_contracts_publish_policy(tenant_id: str, project_id: Optional[str] =
 def _policy_and_environment(
     tenant_id: str, project_id: Optional[str]
 ) -> "tuple[str, Optional[str]]":
-    """Read ``contracts.publishPolicy`` and ``contracts.environment`` from the policy in force."""
+    """Read ``pacts.publishPolicy`` and ``pacts.environment`` from the policy in force."""
     try:
         from .deploy_gate_store import load_policy  # Lazy: flat import graph.
 
-        contracts = load_policy(tenant_id, project_id).thresholds.contracts
-        return normalize_breaking_publish_policy(contracts.publish_policy), contracts.environment
+        pacts = load_policy(tenant_id, project_id).thresholds.pacts
+        return normalize_breaking_publish_policy(pacts.publish_policy), pacts.environment
     except Exception:  # noqa: BLE001 - policy resolution must never break a publish
         logger.warning(
             "Pacts publish policy resolution failed for tenant %s (project %s); "
@@ -199,21 +206,21 @@ def _default_reader(
     environment: Optional[str],
     permitted: bool,
 ) -> GateSignal:
-    """Read the signal with the deploy gate's ``_contracts_signal`` (one verdict, one code path)."""
-    from .deploy_gate import ContractThresholds
-    from .deploy_gate_service import _contracts_signal  # Lazy: flat import graph.
+    """Read the signal with the deploy gate's ``_pacts_signal`` (one verdict, one code path)."""
+    from .deploy_gate import PactThresholds
+    from .deploy_gate_service import _pacts_signal  # Lazy: flat import graph.
 
-    return _contracts_signal(
+    return _pacts_signal(
         tenant_id,
         project_id,
         version_label,
-        thresholds=ContractThresholds(environment=environment),
+        thresholds=PactThresholds(environment=environment),
         link="",
         permitted=permitted,
     )
 
 
-def assess_contracts_publish_gate(
+def assess_pacts_publish_gate(
     *,
     tenant_id: str,
     project_id: str,
@@ -221,8 +228,8 @@ def assess_contracts_publish_gate(
     permitted: bool = False,
     policy: Optional[str] = None,
     reader: Optional[SignalReader] = None,
-) -> ContractsPublishAssessment:
-    """Assess a candidate publish against the project's contract verdict. Never raises.
+) -> PactsPublishAssessment:
+    """Assess a candidate publish against the project's pact verdict. Never raises.
 
     Args:
         tenant_id: Tenant context; every read is scoped to it.
@@ -235,13 +242,13 @@ def assess_contracts_publish_gate(
         reader: Injection point for the signal read.
 
     Returns:
-        The :class:`ContractsPublishAssessment`.
+        The :class:`PactsPublishAssessment`.
     """
     resolved, environment = _policy_and_environment(tenant_id, project_id)
     if policy is not None:
         resolved = normalize_breaking_publish_policy(policy)
     if resolved == BREAKING_PUBLISH_POLICY_OFF:
-        return ContractsPublishAssessment(policy=resolved, status=STATUS_DISABLED)
+        return PactsPublishAssessment(policy=resolved, status=STATUS_DISABLED)
 
     label = str(version.get("version_id") or "") or None
     try:
@@ -252,12 +259,12 @@ def assess_contracts_publish_gate(
             str(version.get("id") or "?"),
             exc_info=True,
         )
-        return ContractsPublishAssessment(
-            policy=resolved, status=STATUS_UNAVAILABLE, detail=f"Contract gate fault: {exc}"
+        return PactsPublishAssessment(
+            policy=resolved, status=STATUS_UNAVAILABLE, detail=f"Pact gate fault: {exc}"
         )
 
     if signal.status == STATUS_NOT_CONFIGURED:
-        status = STATUS_NO_CONTRACTS
+        status = STATUS_NO_PACTS
     elif signal.status == STATUS_PASS:
         status = STATUS_OK
     elif signal.status == STATUS_WARN:
@@ -266,8 +273,8 @@ def assess_contracts_publish_gate(
         status = (
             STATUS_BLOCKED if resolved == BREAKING_PUBLISH_POLICY_BLOCK else STATUS_WARNING
         )
-    elif signal.status == STATUS_UNKNOWN and signal.reason == REASON_CONTRACTS_PENDING_RESULTS:
+    elif signal.status == STATUS_UNKNOWN and signal.reason == REASON_PACTS_PENDING_RESULTS:
         status = STATUS_PENDING
     else:
         status = STATUS_UNAVAILABLE
-    return ContractsPublishAssessment(policy=resolved, status=status, signal=signal)
+    return PactsPublishAssessment(policy=resolved, status=status, signal=signal)

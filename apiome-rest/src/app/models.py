@@ -8507,7 +8507,7 @@ class BreakingPublishGuardrailOut(BaseModel):
     message: str
 
 
-class ContractsPublishGateOut(BaseModel):
+class PactsPublishGateOut(BaseModel):
     """Pacts publish gate assessment for a candidate publish (PFX-7.3, #6963).
 
     Shared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,
@@ -8519,7 +8519,8 @@ class ContractsPublishGateOut(BaseModel):
     policy: str = Field(description="Resolved level: off | warn | block.")
     status: str = Field(
         description=(
-            "disabled | no-contracts | ok | warning | blocked | pending | unavailable."
+            "disabled | no-pacts | ok | warning | blocked | pending | unavailable "
+            "(`no-pacts` was `no-contracts` before SCT-1.1)."
         )
     )
     triggered: bool = Field(description="The gate has a warning or a block to report.")

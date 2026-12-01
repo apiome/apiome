@@ -4,7 +4,7 @@
  * The tabs of one pacticipant — **Overview**, **Versions** (PFX-8.11, #7308) and **Settings**
  * (PFX-8.10, #7307).
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (the tab row under the header). Each tab is
+ * Authority: `docs/mockups/pacts/pacticipant.html` (the tab row under the header). Each tab is
  * a route, so the strip is `<nav>` + `<Link>` wearing the shared tab classes with
  * `aria-current="page"` on the page's own tab, like `PactsTabs`. **Overview** keeps its
  * read-only versions panel; **Versions** manages them (tag, delete, restore).

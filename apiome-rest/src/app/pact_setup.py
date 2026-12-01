@@ -1,6 +1,6 @@
 """Pacts guided set-up: sections, detection and the pipeline file — PFX-8.20 (#7317).
 
-The **Set up contracts** page (``/ade/dashboard/pacts/setup``) and ``apiome pact setup`` take a
+The **Set up pacts** page (``/ade/dashboard/pacts/setup``) and ``apiome pact setup`` take a
 workspace from nothing to a yes-or-no before every deploy in six sections, in the order they depend
 on each other:
 
@@ -88,8 +88,8 @@ FIRST_PACT_PATHS = ("mock", "tests", "spec")
 SECRET_NAMES = ("PACT_BROKER_BASE_URL", "PACT_BROKER_TOKEN")
 
 #: Where the workflow goes in a repository, and the branch its pull request comes from.
-WORKFLOW_PATH = ".github/workflows/apiome-contracts.yml"
-SETUP_BRANCH = "apiome/contracts-setup"
+WORKFLOW_PATH = ".github/workflows/apiome-pacts.yml"
+SETUP_BRANCH = "apiome/pacts-setup"
 
 SectionId = Literal["pacticipants", "environments", "pipelines", "first-pact", "provider", "gates"]
 SectionState = Literal["done", "next", "todo"]
@@ -639,7 +639,7 @@ def workflow_text(
     lines = [
         "# Added by Apiome's Pacts set-up.",
         "# Reads PACT_BROKER_BASE_URL and PACT_BROKER_TOKEN from this repository's Actions secrets.",
-        "name: apiome-contracts",
+        "name: apiome-pacts",
         "on:",
         "  pull_request:",
         "  push:",
@@ -648,7 +648,7 @@ def workflow_text(
         "  contents: read",
         "  pull-requests: write",
         "jobs:",
-        "  contracts:",
+        "  pacts:",
         "    runs-on: ubuntu-latest",
         "    env:",
         "      PACT_BROKER_BASE_URL: ${{ secrets.PACT_BROKER_BASE_URL }}",

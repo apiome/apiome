@@ -1,6 +1,6 @@
 /**
  * The live run drawer and **Upload verification results** — PFX-8.9 (#7306), built to
- * `docs/mockups/contracts/verify.html`:
+ * `docs/mockups/pacts/verify.html`:
  *
  * * **Run verification** opens the drawer: progress, a row per consumer, the failing interaction with
  *   expected beside actual, the log; it follows the run by polling and ends on the verdict;

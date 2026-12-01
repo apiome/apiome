@@ -1,6 +1,6 @@
 /**
  * **Check it before it counts** on the Publish page — PFX-8.4 (#7301), built to
- * `docs/mockups/contracts/publish-pact.html`:
+ * `docs/mockups/pacts/publish-pact.html`:
  *
  * * **Compare with** starts on the provider's main branch and the production environment, offers
  *   every environment and the latest draft, and takes any version typed into **+ Another version**
@@ -321,7 +321,7 @@ describe('Check it before it counts', () => {
     await upload('billing.json', PACT);
     fireEvent.click(screen.getByTestId('ppub-check'));
     expect(await screen.findByTestId('ppub-check-nothing')).toHaveTextContent(
-      'Billing Service has no contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.',
+      'Billing Service has no provider contract or deployed version yet. Publish anyway — the verdict appears when the provider shows up.',
     );
   });
 

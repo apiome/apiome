@@ -12,7 +12,7 @@ import { readJson } from '../pactPacticipants/pacticipantsApi';
 const HEALTH = '/api/pact/health';
 
 /**
- * The workspace's (or one provider's) contract health.
+ * The workspace's (or one provider's) pact health.
  *
  * @param filters - The window, and optionally a state and a provider.
  * @returns The overview.
@@ -27,7 +27,7 @@ export async function fetchHealth(
   const rendered = query.toString();
   return readJson<HealthOverview>(
     await fetch(rendered ? `${HEALTH}?${rendered}` : HEALTH, { cache: 'no-store' }),
-    'Could not load the contract health',
+    'Could not load the pact health',
   );
 }
 

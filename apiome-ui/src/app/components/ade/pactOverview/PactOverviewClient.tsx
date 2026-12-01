@@ -3,7 +3,7 @@
 /**
  * **Pacts** — `/ade/dashboard/pacts`, the landing of the Pacts area (PFX-8.1, #7298).
  *
- * Built to `docs/mockups/contracts/overview.html`:
+ * Built to `docs/mockups/pacts/overview.html`:
  *
  * * the area's **tab row** ({@link PactsTabs}), shared by every Pacts page;
  * * one **status strip** (DESIGN.md §5.4) for failing, stale, provider-less and pending
@@ -127,7 +127,7 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
     // The rollup is only the facts line's "Show stats": a failure says so there, not as a banner.
     fetchHealth()
       .then((data) => setHealth({ data, error: null }))
-      .catch((caught) => setHealth({ data: null, error: describeFailure(caught, 'Could not load the contract health') }));
+      .catch((caught) => setHealth({ data: null, error: describeFailure(caught, 'Could not load the pact health') }));
   }, []);
 
   React.useEffect(() => {
@@ -207,7 +207,7 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
                   { id: 'verify', label: 'Run a verification', icon: ShieldCheck, href: VERIFY_RUN_ROUTE },
                   { id: 'export', label: 'Derive a pact from a project', icon: WandSparkles, href: EXPORT_ROUTE },
                   { id: 'can-i-deploy', label: 'Can I deploy?', icon: Rocket, href: CAN_I_DEPLOY_ROUTE, separatorBefore: true },
-                  { id: 'setup', label: 'Set up contracts', icon: ListChecks, href: SETUP_ROUTE },
+                  { id: 'setup', label: 'Set up pacts', icon: ListChecks, href: SETUP_ROUTE },
                   { id: 'migrate', label: 'Migrate from a broker', icon: Import, href: MIGRATE_ROUTE },
                 ],
               }
@@ -259,7 +259,7 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
                   <HealthKpis counts={health.data.counts} totals={health.data.totals} />
                 ) : (
                   <p className="ppx__muted" data-testid="ctx-stats-note">
-                    {health.error ?? 'Rolling up the contract health…'}
+                    {health.error ?? 'Rolling up the pact health…'}
                   </p>
                 )
               }
@@ -343,7 +343,7 @@ export default function PactOverviewClient({ query }: { query: OverviewQuery }) 
               <EmptyState
                 variant="compact"
                 titleAs="h2"
-                title="No contracts yet"
+                title="No pacts yet"
                 description="Record a pact from a consumer’s tests and publish it; both sides appear here."
                 data-testid="ctx-empty"
               />

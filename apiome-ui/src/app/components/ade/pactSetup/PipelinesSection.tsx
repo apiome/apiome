@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * **Connect your pipelines** — section 3 of **Set up contracts** (PFX-8.20, #7317).
+ * **Connect your pipelines** — section 3 of **Set up pacts** (PFX-8.20, #7317).
  *
  * One key, two variables; existing Pact tooling works unchanged.
  *

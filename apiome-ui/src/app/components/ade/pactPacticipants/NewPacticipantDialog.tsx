@@ -12,7 +12,7 @@
  * dropped silently. **The same, from anywhere** shows the form as
  * `apiome pact create-or-update-pacticipant`.
  *
- * Authority: `docs/mockups/contracts/pacticipant.html` (`#new-dialog`).
+ * Authority: `docs/mockups/pacts/pacticipant.html` (`#new-dialog`).
  */
 
 import * as React from 'react';

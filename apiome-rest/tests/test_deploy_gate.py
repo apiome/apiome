@@ -34,6 +34,7 @@ from app.deploy_gate import (
     SIGNAL_CONSUMERS,
     SIGNAL_LINT,
     SIGNAL_MATURITY,
+    SIGNAL_PACTS,
     SIGNAL_VERIFICATION,
     STATUS_FAIL,
     STATUS_NOT_CONFIGURED,
@@ -56,6 +57,7 @@ from app.deploy_gate import (
     evaluate_verification,
     overall_status,
     status_counts,
+    threshold_deprecations,
     thresholds_content_fingerprint,
     thresholds_from_body,
     unavailable_signal,
@@ -161,9 +163,9 @@ def test_the_fingerprint_covers_every_threshold_even_the_defaulted_ones():
         "consumers",
         "verification",
         "maturity",
-        "contracts",
+        "pacts",
     }
-    assert body["contracts"] == {"environment": None, "publishPolicy": "warn"}
+    assert body["pacts"] == {"environment": None, "publishPolicy": "warn"}
     assert body["maturity"] == {"minMaturityLevel": None}
     assert body["lint"] == {"warnBelowGrade": "B", "failBelowGrade": "D"}
 
@@ -502,12 +504,13 @@ def test_the_report_always_carries_every_signal_in_a_fixed_order():
             _signal(SIGNAL_BREAKING, STATUS_PASS),
             _signal(SIGNAL_LINT, STATUS_WARN),
             _signal(SIGNAL_MATURITY, STATUS_PASS),
-            _signal("contracts", STATUS_PASS),
+            _signal(SIGNAL_PACTS, STATUS_PASS),
         ],
         policy=_policy(),
         evaluated_at=_NOW,
     )
-    assert [s.signal for s in report.signals] == list(GATE_SIGNALS)
+    # The deprecated `contracts` copy of `pacts` follows the real signals (SCT-1.1).
+    assert [s.signal for s in report.signals] == [*GATE_SIGNALS, "contracts"]
     assert report.status == STATUS_FAIL
     assert report.evaluated_signals == 6
     assert "consumers" in report.summary
@@ -593,3 +596,111 @@ def test_complete_evidence_reports_partial_false():
         source=None, freshness_seconds=None, last_status=None, thresholds=VerificationThresholds()
     )
     assert "partial" not in never.data
+
+
+# ---------------------------------------------------------------------------------------------
+# SCT-1.1 (#7374): the Pact signal is `pacts`; `contracts` is a deprecated alias for one release
+# ---------------------------------------------------------------------------------------------
+
+
+def _report(signals):
+    """A gate report over the given signals, under the default policy."""
+    return build_gate_report(
+        project_id="p",
+        project_slug="petstore",
+        revision_id="r",
+        version_label="1.0.0",
+        version_ref="project/petstore/1.0.0",
+        published_at=_NOW,
+        signals=signals,
+        policy=_policy(),
+        evaluated_at=_NOW,
+    )
+
+
+def test_the_pact_signal_is_called_pacts():
+    assert SIGNAL_PACTS == "pacts"
+    assert GATE_SIGNALS[-1] == "pacts"
+    assert "contracts" not in GATE_SIGNALS
+
+
+def test_the_deprecated_contracts_copy_mirrors_pacts_with_the_old_reason_code():
+    pacts = GateSignal(
+        signal=SIGNAL_PACTS,
+        status=STATUS_FAIL,
+        satisfied=False,
+        reason="pacts-not-deployable",
+        detail="web 1.0 has not verified billing 2.0.",
+        link="/v1/tenants/acme/pact-broker/can-i-deploy",
+        data={"pacticipant": "billing"},
+    )
+    report = _report([_signal(SIGNAL_LINT, STATUS_PASS), pacts])
+    alias = report.signals[-1]
+    assert alias.signal == "contracts"
+    assert alias.deprecated is True
+    assert alias.replaced_by == "pacts"
+    assert alias.reason == "contracts-not-deployable"
+    assert (alias.status, alias.detail, alias.link, alias.data) == (
+        pacts.status,
+        pacts.detail,
+        pacts.link,
+        pacts.data,
+    )
+    current = next(s for s in report.signals if s.signal == "pacts")
+    assert current.deprecated is False and current.replaced_by is None
+
+
+def test_the_deprecated_copy_never_counts_toward_the_verdict():
+    report = _report([_signal(SIGNAL_LINT, STATUS_PASS), _signal(SIGNAL_PACTS, STATUS_FAIL)])
+    assert report.status == STATUS_FAIL
+    assert report.evaluated_signals == 2
+    assert report.counts[STATUS_FAIL] == 1
+    assert "2 signals evaluated" in report.summary
+
+
+def test_a_signal_that_could_not_be_read_keeps_its_reason_on_the_copy():
+    unread = unavailable_signal(
+        SIGNAL_PACTS, status=STATUS_UNKNOWN, reason="signal-unavailable", detail="x"
+    )
+    assert _report([unread]).signals[-1].reason == "signal-unavailable"
+
+
+def test_an_incoming_deprecated_entry_is_not_reported_twice():
+    report = _report([_signal(SIGNAL_PACTS, STATUS_PASS)])
+    again = _report(list(report.signals))
+    assert [s.signal for s in again.signals] == ["pacts", "contracts"]
+
+
+def test_the_wire_body_marks_the_deprecated_copy_in_camel_case():
+    body = _report([_signal(SIGNAL_PACTS, STATUS_PASS)]).model_dump(by_alias=True, mode="json")
+    assert body["signals"][-1]["deprecated"] is True
+    assert body["signals"][-1]["replacedBy"] == "pacts"
+    assert body["signals"][0]["deprecated"] is False
+
+
+def test_a_threshold_body_using_contracts_is_read_as_pacts_and_flagged():
+    body = {"contracts": {"environment": "production"}}
+    thresholds = thresholds_from_body(body)
+    assert thresholds.pacts.environment == "production"
+    assert canonical_thresholds_body(thresholds)["pacts"]["environment"] == "production"
+    assert "contracts" not in canonical_thresholds_body(thresholds)
+    assert threshold_deprecations(body) and "`pacts`" in threshold_deprecations(body)[0]
+    assert threshold_deprecations({"pacts": {}}) == []
+    assert threshold_deprecations(None) == []
+
+
+def test_both_spellings_are_accepted_when_they_agree_and_refused_when_they_do_not():
+    same = {"environment": "production"}
+    assert thresholds_from_body({"pacts": same, "contracts": same}).pacts.environment == (
+        "production"
+    )
+    with pytest.raises(GateThresholdError) as caught:
+        thresholds_from_body({"pacts": same, "contracts": {"environment": "staging"}})
+    assert "deprecated name" in str(caught.value)
+
+
+def test_renaming_the_group_does_not_move_the_fingerprint():
+    """The digest keeps the pre-rename key, so stored fingerprints and evaluations stay current."""
+    legacy = thresholds_from_body({"contracts": {"environment": "production"}})
+    current = thresholds_from_body({"pacts": {"environment": "production"}})
+    assert thresholds_content_fingerprint(legacy) == thresholds_content_fingerprint(current)

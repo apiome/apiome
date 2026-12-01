@@ -5,17 +5,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Environments · Apiome mockup</title>
 <link rel="stylesheet" href="../assets/hive.css" />
-<link rel="stylesheet" href="contracts.css" />
+<link rel="stylesheet" href="pacts.css" />
 <script src="../assets/hive.js" defer></script>
-<script src="contracts.js" defer></script>
+<script src="pacts.js" defer></script>
 </head>
-<body data-shell="app" data-nav="contracts" data-page="contracts/environments" data-tenant="Acme Corp">
+<body data-shell="app" data-nav="pacts" data-page="pacts/environments" data-tenant="Acme Corp">
 <main class="page">
   <header class="page-header page-header--with-tabs">
     <div class="page-header__inner">
       <div class="page-header__row">
         <div class="min-w-0">
-          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Environments</span></div>
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Pacts</a><i data-lucide="chevron-right"></i><span>Environments</span></div>
           <h1 class="page-title">Environments</h1>
           <p class="page-desc">What is running where, what is released to users, and what can move next.</p>
         </div>
@@ -25,7 +25,7 @@
           <button class="btn btn--primary" data-action="open" data-target="deploy-dialog"><i data-lucide="rocket"></i>Record a deployment</button>
         </div>
       </div>
-      <nav class="tabs" aria-label="Contracts">
+      <nav class="tabs" aria-label="Pacts">
         <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
         <a class="tab" href="pacticipant.html"><i data-lucide="users"></i>Pacticipants</a>
         <a class="tab" href="#" title="Shipped with PFX-5 / PFX-6 — not redrawn in this set"><i data-lucide="table-2"></i>Matrix</a>
@@ -49,7 +49,7 @@
           <div class="scroll-x"><table class="table ct-board">
             <thead><tr><th>Service</th>
               <th><span class="row gap-2">Development<button class="btn btn--ghost btn--sm btn--icon" aria-label="Development actions" data-action="open" data-target="env-menu"><i data-lucide="ellipsis"></i></button></span></th>
-              <th><span class="row gap-2">Staging <span class="badge badge--info">Contracts required</span></span></th>
+              <th><span class="row gap-2">Staging <span class="badge badge--info">Pacts required</span></span></th>
               <th><span class="row gap-2">Production <span class="badge badge--danger">Production</span></span></th>
               <th>Released to users</th></tr></thead>
             <tbody>
@@ -115,7 +115,7 @@
     <div class="dialog__body col gap-3">
       <div class="grid grid-2"><div class="field"><label for="e-d">Display name</label><input class="input" id="e-d" value="Production EU" /></div><div class="field"><label for="e-n">Name</label><input class="input mono" id="e-n" value="production-eu" /><div class="hint">Used in commands. Lowercase, no spaces.</div></div></div>
       <div class="switch-row"><div><div class="sw-title">Production</div><div class="t-xs t-subtle">Marked red everywhere. Verification never sends requests that change data here.</div></div><button class="switch is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Production"></button></div>
-      <div class="switch-row"><div><div class="sw-title">Contracts required</div><div class="t-xs t-subtle">A version with no verified contract gets a “no” from can-i-deploy.</div></div><button class="switch is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Contracts required"></button></div>
+      <div class="switch-row"><div><div class="sw-title">Pacts required</div><div class="t-xs t-subtle">A version with no verified contract gets a “no” from can-i-deploy.</div></div><button class="switch is-on" role="switch" aria-checked="true" data-action="switch" aria-label="Pacts required"></button></div>
       <div class="grid grid-2"><div class="field"><label for="e-c">Contact</label><input class="input" id="e-c" placeholder="Platform team" /></div><div class="field"><label for="e-e">Contact email</label><input class="input" id="e-e" placeholder="platform@acme.dev" /></div></div>
       <pre class="code code--dark" aria-label="CLI"><span>apiome pact create-environment --name production-eu \</span>
 <span>  --display-name "Production EU" --production --contract-required</span></pre>

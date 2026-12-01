@@ -39,6 +39,7 @@ from .deploy_gate import (
     DeployGatePolicyOut,
     DeployGateReport,
     GateThresholdError,
+    threshold_deprecations,
 )
 from .deploy_gate_service import (
     DeployGateError,
@@ -71,7 +72,9 @@ _POLICY_DESCRIPTION = (
     "either of which may be `null` to disable that rung. Absent keys take their documented "
     "defaults, so a body naming one threshold configures exactly that one.\n\n"
     "The default policy fails on a breaking change and on a broken consumer, and warns on a lint "
-    "grade below B or a verification older than a day."
+    "grade below B or a verification older than a day.\n\n"
+    "The Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and "
+    "read as `pacts`; the response then lists it under `deprecations`."
 )
 
 
@@ -91,6 +94,22 @@ class DeployGatePolicyPutRequest(BaseModel):
             "documented defaults."
         ),
     )
+
+
+def _with_deprecations(
+    saved: DeployGatePolicyOut, submitted: Dict[str, Any]
+) -> DeployGatePolicyOut:
+    """Mark the saved policy with any deprecated spelling the request used (SCT-1.1).
+
+    Args:
+        saved: The policy as stored.
+        submitted: The threshold body the caller sent.
+
+    Returns:
+        ``saved``, with ``deprecations`` filled when the body used an old key.
+    """
+    notes = threshold_deprecations(submitted)
+    return saved.model_copy(update={"deprecations": notes}) if notes else saved
 
 
 def _tenant_id(auth_data: Dict[str, Any]) -> str:
@@ -203,11 +222,15 @@ def _audit(
         "* **verification** — CTG-4.4 freshness, falling back to a manual CTG-4.3 report;\n"
         "* **maturity** — the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the "
         "style guide's `requiredPublishLevel`); `not_configured` without a ladder;\n"
-        "* **contracts** — the Pact `can-i-deploy` verdict (the same function as "
+        "* **pacts** — the Pact `can-i-deploy` verdict (the same function as "
         "`GET …/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against "
-        "`contracts.environment` or the latest counterparts; `not_configured` without a bound "
+        "`pacts.environment` or the latest counterparts; `not_configured` without a bound "
         "pacticipant, a recorded version or any pacts, `unknown` while a verification result is "
         "missing.\n\n"
+        "**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported "
+        "under its old name, `contracts`, after the six real signals: same status and detail, the "
+        "old `contracts-*` reason code, `deprecated: true` and `replacedBy: \"pacts\"`. It never "
+        "counts toward the verdict, `counts` or `evaluatedSignals`.\n\n"
         "**Partial inputs are the normal case.** A signal with nothing behind it reports "
         "`not_configured` and is excluded from the verdict rather than failing it; a signal that "
         "exists but could not be read reports `unknown` and is also excluded, counted apart. "
@@ -218,7 +241,8 @@ def _audit(
         "By default the gate judges the project's newest **published** revision. Pass "
         "`revisionId` to judge a specific one.\n\n"
         "Requires `versions:view`. The consumer signal additionally needs "
-        "`consumer_contracts:view`; without it that one signal reports `unknown`; likewise `contracts` needs `pacts:view`."
+        "`consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` "
+        "needs `pacts:view`."
     ),
     responses={
         404: {"description": "Project or revision not found in this tenant."},
@@ -374,7 +398,7 @@ def put_project_gate_policy(
         target=saved.policy_id,
         detail={"projectId": project_id, **audit_detail(saved)},
     )
-    return saved
+    return _with_deprecations(saved, body.thresholds)
 
 
 @router.delete(
@@ -511,7 +535,7 @@ def put_tenant_gate_policy(
         target=saved.policy_id,
         detail={"projectId": None, **audit_detail(saved)},
     )
-    return saved
+    return _with_deprecations(saved, body.thresholds)
 
 
 @tenant_router.delete(

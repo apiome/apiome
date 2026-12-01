@@ -7,7 +7,7 @@ computed: verdicts, comparisons, generated pacts, held pacts, can-i-deploy answe
 
 Run against a stack with the dev seed applied (tenant ``acme-corp``, the dev API key)::
 
-    python scripts/demo/contracts-petstore/seed.py \\
+    python scripts/demo/pacts-petstore/seed.py \\
         --rest http://localhost:8000 --mock http://localhost:8775
 
 Re-runnable: what exists is left alone (pacts are republished with identical content, which the
@@ -846,7 +846,7 @@ def step_setup(api: Api, ctx: Dict[str, Any]) -> None:
     if {"pipelines", "gates"} & set(left):
         api.warn(
             "the guided set-up did not keep the pipeline / gate marks (PUT …/pact-setup answered without saving); "
-            "Set up contracts will show those two sections as Next / To do"
+            "Set up pacts will show those two sections as Next / To do"
         )
 
 

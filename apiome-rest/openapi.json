@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.720.0",
+    "version": "1.721.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -1417,7 +1417,7 @@
           "pacticipants"
         ],
         "summary": "Read the Pacts commit-status and agent switches",
-        "description": "The **CI and commit statuses** switches \u2014 a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks \u2014 and the **Agents** switches: what an MCP-connected agent may do with contracts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).\n\nRequires `pacts:view`.",
+        "description": "The **CI and commit statuses** switches \u2014 a verdict on the consumer's commit, on the provider's commit, and whether bi-directional verdicts set statuses and fire webhooks \u2014 and the **Agents** switches: what an MCP-connected agent may do with pacts (read, draft, publish, record a deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change them (`pacts:delete`).\n\nRequires `pacts:view`.",
         "operationId": "read_contract_settings_v1_tenants__tenant_slug__pact_contract_settings_get",
         "parameters": [
           {
@@ -1439,11 +1439,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readthe Contractscommitstatusandagentswitauthorization schema."
+                  "description": "Readthe Pactscommitstatusandagentswitchesauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readthe Contractscommitstatusandagentswitauthorization schema."
+                  "description": "Readthe Pactscommitstatusandagentswitchesauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -1459,11 +1459,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readthe Contractscommitstatusandagentswit Xapikey schema."
+                  "description": "Readthe Pactscommitstatusandagentswitches Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readthe Contractscommitstatusandagentswit Xapikey schema."
+                  "description": "Readthe Pactscommitstatusandagentswitches Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -1474,12 +1474,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for read the contracts commit-status and agent switches.",
+            "description": "Successful response for read the pacts commit-status and agent switches.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractSettings",
-                  "description": "Response payload for readthe contractscommitstatusandagentswitresponse200."
+                  "description": "Response payload for readthe pactscommitstatusandagentswitchesresponse200."
                 }
               }
             }
@@ -1490,7 +1490,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for readthe contractscommitstatusandagentswitresponse422."
+                  "description": "Response payload for readthe pactscommitstatusandagentswitchesresponse422."
                 }
               }
             }
@@ -1602,7 +1602,7 @@
         "tags": [
           "pacticipants"
         ],
-        "summary": "Save what MCP agents may do with contracts",
+        "summary": "Save what MCP agents may do with pacts",
         "description": "Replace the four agent switches. An MCP pact tool whose action is switched off is refused with `403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). Whatever the switches say, an agent never records a deployment to an environment marked production. No agent tool drafts or publishes yet: those two switches apply when one ships.\n\nRequires `pacts:delete`.",
         "operationId": "save_contract_agents_v1_tenants__tenant_slug__pact_contract_settings_agents_put",
         "parameters": [
@@ -1625,11 +1625,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Savewhat Mcpagentsmaydowithcontractsauthorization schema."
+                  "description": "Savewhat Mcpagentsmaydowithpactsauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Savewhat Mcpagentsmaydowithcontractsauthorization schema."
+                  "description": "Savewhat Mcpagentsmaydowithpactsauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -1645,11 +1645,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Savewhat Mcpagentsmaydowithcontracts Xapikey schema."
+                  "description": "Savewhat Mcpagentsmaydowithpacts Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Savewhat Mcpagentsmaydowithcontracts Xapikey schema."
+                  "description": "Savewhat Mcpagentsmaydowithpacts Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -1664,20 +1664,20 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/AgentSettings",
-                "description": "Request body for savewhat mcpagentsmaydowithcontractsrequest."
+                "description": "Request body for savewhat mcpagentsmaydowithpactsrequest."
               }
             }
           },
-          "description": "Request body for save what mcp agents may do with contracts."
+          "description": "Request body for save what mcp agents may do with pacts."
         },
         "responses": {
           "200": {
-            "description": "Successful response for save what mcp agents may do with contracts.",
+            "description": "Successful response for save what mcp agents may do with pacts.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/ContractSettings",
-                  "description": "Response payload for savewhat mcpagentsmaydowithcontractsresponse200."
+                  "description": "Response payload for savewhat mcpagentsmaydowithpactsresponse200."
                 }
               }
             }
@@ -1688,7 +1688,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for savewhat mcpagentsmaydowithcontractsresponse422."
+                  "description": "Response payload for savewhat mcpagentsmaydowithpactsresponse422."
                 }
               }
             }
@@ -15851,7 +15851,7 @@
           "deploy-gate"
         ],
         "summary": "Can I promote this API version?",
-        "description": "One aggregate verdict for a CD pipeline, composed of six signals that already exist elsewhere in the platform:\n\n* **lint** \u2014 the GOV grade stored on the revision (never recomputed here);\n* **breaking** \u2014 the CTG-3.1 classification of the publish against its predecessor;\n* **consumers** \u2014 the CTG-4.2 per-consumer verdicts (\"breaks 2 of 7\");\n* **verification** \u2014 CTG-4.4 freshness, falling back to a manual CTG-4.3 report;\n* **maturity** \u2014 the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the style guide's `requiredPublishLevel`); `not_configured` without a ladder;\n* **contracts** \u2014 the Pact `can-i-deploy` verdict (the same function as `GET \u2026/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `contracts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing.\n\n**Partial inputs are the normal case.** A signal with nothing behind it reports `not_configured` and is excluded from the verdict rather than failing it; a signal that exists but could not be read reports `unknown` and is also excluded, counted apart. `evaluatedSignals` says how many actually took part \u2014 branch on that, not on `status`, if a project with nothing configured must not read as a green light.\n\n**The status is always 200.** The verdict lives in `status` (`pass` / `warn` / `fail`); the pipeline owns the exit code.\n\nBy default the gate judges the project's newest **published** revision. Pass `revisionId` to judge a specific one.\n\nRequires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `contracts` needs `pacts:view`.",
+        "description": "One aggregate verdict for a CD pipeline, composed of six signals that already exist elsewhere in the platform:\n\n* **lint** \u2014 the GOV grade stored on the revision (never recomputed here);\n* **breaking** \u2014 the CTG-3.1 classification of the publish against its predecessor;\n* **consumers** \u2014 the CTG-4.2 per-consumer verdicts (\"breaks 2 of 7\");\n* **verification** \u2014 CTG-4.4 freshness, falling back to a manual CTG-4.3 report;\n* **maturity** \u2014 the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the style guide's `requiredPublishLevel`); `not_configured` without a ladder;\n* **pacts** \u2014 the Pact `can-i-deploy` verdict (the same function as `GET \u2026/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `pacts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing.\n\n**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported under its old name, `contracts`, after the six real signals: same status and detail, the old `contracts-*` reason code, `deprecated: true` and `replacedBy: \"pacts\"`. It never counts toward the verdict, `counts` or `evaluatedSignals`.\n\n**Partial inputs are the normal case.** A signal with nothing behind it reports `not_configured` and is excluded from the verdict rather than failing it; a signal that exists but could not be read reports `unknown` and is also excluded, counted apart. `evaluatedSignals` says how many actually took part \u2014 branch on that, not on `status`, if a project with nothing configured must not read as a green light.\n\n**The status is always 200.** The verdict lives in `status` (`pass` / `warn` / `fail`); the pipeline owns the exit code.\n\nBy default the gate judges the project's newest **published** revision. Pass `revisionId` to judge a specific one.\n\nRequires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` needs `pacts:view`.",
         "operationId": "get_project_deploy_gate_v1_projects__tenant_slug___project_ref__gate_get",
         "parameters": [
           {
@@ -15979,7 +15979,7 @@
           "deploy-gate"
         ],
         "summary": "Get the deploy-gate policy in force for a project",
-        "description": "The thresholds this project's gate is judged under, and where they came from: `project` (an override saved here), `tenant` (the tenant-wide policy), or `default` (nothing saved anywhere).\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nReadable by anyone who can read the gate \u2014 a verdict nobody can explain is not a gate. Requires `versions:view`.",
+        "description": "The thresholds this project's gate is judged under, and where they came from: `project` (an override saved here), `tenant` (the tenant-wide policy), or `default` (nothing saved anywhere).\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nThe Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.\n\nReadable by anyone who can read the gate \u2014 a verdict nobody can explain is not a gate. Requires `versions:view`.",
         "operationId": "get_project_gate_policy_v1_projects__tenant_slug___project_ref__gate_policy_get",
         "parameters": [
           {
@@ -16079,7 +16079,7 @@
           "deploy-gate"
         ],
         "summary": "Set this project's deploy-gate thresholds",
-        "description": "Save an override for one project, replacing whatever it held. The tenant-wide policy still governs every project without one.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nRequires `verification_targets:edit`: moving the bar is the same class of decision as deciding where verification points. Audited as `governance.deploy_gate_policy.update`.",
+        "description": "Save an override for one project, replacing whatever it held. The tenant-wide policy still governs every project without one.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nThe Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.\n\nRequires `verification_targets:edit`: moving the bar is the same class of decision as deciding where verification points. Audited as `governance.deploy_gate_policy.update`.",
         "operationId": "put_project_gate_policy_v1_projects__tenant_slug___project_ref__gate_policy_put",
         "parameters": [
           {
@@ -33628,7 +33628,7 @@
           "governance"
         ],
         "summary": "Get the tenant's deploy-gate policy",
-        "description": "The thresholds every project in this tenant is judged under unless it saves its own override. A tenant that has never saved one gets the documented default with `source: \"default\"`.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nRequires `versions:view`.",
+        "description": "The thresholds every project in this tenant is judged under unless it saves its own override. A tenant that has never saved one gets the documented default with `source: \"default\"`.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nThe Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.\n\nRequires `versions:view`.",
         "operationId": "get_tenant_gate_policy_v1_tenants__tenant_slug__governance_deploy_gate_policy_get",
         "parameters": [
           {
@@ -33713,7 +33713,7 @@
           "governance"
         ],
         "summary": "Set the tenant's deploy-gate thresholds",
-        "description": "Save the tenant-wide policy, replacing whatever it held. Project overrides are left alone: they were configured deliberately, and a tenant-wide edit that silently reset them would move bars nobody asked to move.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nRequires `verification_targets:edit`. Audited as `governance.deploy_gate_policy.update`.",
+        "description": "Save the tenant-wide policy, replacing whatever it held. Project overrides are left alone: they were configured deliberately, and a tenant-wide edit that silently reset them would move bars nobody asked to move.\n\nThresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.\n\nThe default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.\n\nThe Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.\n\nRequires `verification_targets:edit`. Audited as `governance.deploy_gate_policy.update`.",
         "operationId": "put_tenant_gate_policy_v1_tenants__tenant_slug__governance_deploy_gate_policy_put",
         "parameters": [
           {
@@ -47654,11 +47654,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readthe Contractsguidedsetupauthorization schema."
+                  "description": "Readthe Pactsguidedsetupauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readthe Contractsguidedsetupauthorization schema."
+                  "description": "Readthe Pactsguidedsetupauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -47674,11 +47674,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readthe Contractsguidedsetup Xapikey schema."
+                  "description": "Readthe Pactsguidedsetup Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readthe Contractsguidedsetup Xapikey schema."
+                  "description": "Readthe Pactsguidedsetup Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -47689,12 +47689,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for read the contracts guided set-up.",
+            "description": "Successful response for read the pacts guided set-up.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PactSetupState",
-                  "description": "Response payload for readthe contractsguidedsetupresponse200."
+                  "description": "Response payload for readthe pactsguidedsetupresponse200."
                 }
               }
             }
@@ -47705,7 +47705,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for readthe contractsguidedsetupresponse422."
+                  "description": "Response payload for readthe pactsguidedsetupresponse422."
                 }
               }
             }
@@ -47739,11 +47739,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Saveprogressofthe Contractsguidedsetupauthorization schema."
+                  "description": "Saveprogressofthe Pactsguidedsetupauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Saveprogressofthe Contractsguidedsetupauthorization schema."
+                  "description": "Saveprogressofthe Pactsguidedsetupauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -47759,11 +47759,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Saveprogressofthe Contractsguidedsetup Xapikey schema."
+                  "description": "Saveprogressofthe Pactsguidedsetup Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Saveprogressofthe Contractsguidedsetup Xapikey schema."
+                  "description": "Saveprogressofthe Pactsguidedsetup Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -47778,20 +47778,20 @@
             "application/json": {
               "schema": {
                 "$ref": "#/components/schemas/PactSetupSave",
-                "description": "Request body for saveprogressofthe contractsguidedsetuprequest."
+                "description": "Request body for saveprogressofthe pactsguidedsetuprequest."
               }
             }
           },
-          "description": "Request body for save progress of the contracts guided set-up."
+          "description": "Request body for save progress of the pacts guided set-up."
         },
         "responses": {
           "200": {
-            "description": "Successful response for save progress of the contracts guided set-up.",
+            "description": "Successful response for save progress of the pacts guided set-up.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PactSetupState",
-                  "description": "Response payload for saveprogressofthe contractsguidedsetupresponse200."
+                  "description": "Response payload for saveprogressofthe pactsguidedsetupresponse200."
                 }
               }
             }
@@ -47802,7 +47802,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for saveprogressofthe contractsguidedsetupresponse422."
+                  "description": "Response payload for saveprogressofthe pactsguidedsetupresponse422."
                 }
               }
             }
@@ -47915,7 +47915,7 @@
           "pacticipants"
         ],
         "summary": "Open pull requests adding can-i-deploy and record-deployment",
-        "description": "For each registered repository, open a pull request from the branch `apiome/contracts-setup` adding `.github/workflows/apiome-contracts.yml`: can-i-deploy for the given pacticipant and environment on every pull request and push, and record-deployment after a push to the default branch. Each repository answers `opened`, `exists` (a pull request from the set-up is already open; its branch is brought up to date), or `skipped` with the reason (the same file is already on the default branch, no linked account, a branch rule) \u2014 and always the workflow's text, so it can be added by hand. With `preview: true` GitHub is not called and every repository answers `preview`. Audited as `pacts.setup.github.pull_requests` (a preview is not).\n\nRequires `pacts:delete`.",
+        "description": "For each registered repository, open a pull request from the branch `apiome/pacts-setup` adding `.github/workflows/apiome-pacts.yml`: can-i-deploy for the given pacticipant and environment on every pull request and push, and record-deployment after a push to the default branch. Each repository answers `opened`, `exists` (a pull request from the set-up is already open; its branch is brought up to date), or `skipped` with the reason (the same file is already on the default branch, no linked account, a branch rule) \u2014 and always the workflow's text, so it can be added by hand. With `preview: true` GitHub is not called and every repository answers `preview`. Audited as `pacts.setup.github.pull_requests` (a preview is not).\n\nRequires `pacts:delete`.",
         "operationId": "open_pact_setup_pull_requests_v1_tenants__tenant_slug__pact_setup_github_pull_requests_post",
         "parameters": [
           {
@@ -50295,7 +50295,7 @@
         "tags": [
           "pact-broker"
         ],
-        "summary": "Read the workspace's contract health",
+        "summary": "Read the workspace's pact health",
         "description": "Every consumer \u2194 provider pair with a pact (PFX-6.3), rolled up into one state \u2014 `healthy`, `degraded`, `failing` or `unknown` \u2014 fused from its signals: the newest pact's latest verdict, the window's pass rate and flakiness (how often the verdict flips between consecutive results), whether the stale-pact sweep found it overdue, an open re-publish request, and failed contract-webhook deliveries. Each signal says `ok`, `warn`, `fail` or `unknown` with a reason code. Pairs are listed worst first, at most 500 (`truncated`, `omitted_pairs`). Narrow by `provider`, `consumer` and `state`; the `counts` cover every pair the provider/consumer filter matches. Computed on every read. Requires `pacts:view`.",
         "operationId": "read_health_v1_tenants__tenant_slug__pact_health_get",
         "parameters": [
@@ -50319,11 +50319,11 @@
                 {
                   "type": "string",
                   "maxLength": 8,
-                  "description": "Readtheworkspacescontracthealthwindow schema."
+                  "description": "Readtheworkspacespacthealthwindow schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealthwindow schema."
+                  "description": "Readtheworkspacespacthealthwindow schema."
                 }
               ],
               "description": "`7d`, `30d` or `90d` (default `30d`).",
@@ -50341,11 +50341,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 255,
-                  "description": "Readtheworkspacescontracthealthprovider schema."
+                  "description": "Readtheworkspacespacthealthprovider schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealthprovider schema."
+                  "description": "Readtheworkspacespacthealthprovider schema."
                 }
               ],
               "description": "Only this provider's pairs.",
@@ -50363,11 +50363,11 @@
                   "type": "string",
                   "minLength": 1,
                   "maxLength": 255,
-                  "description": "Readtheworkspacescontracthealthconsumer schema."
+                  "description": "Readtheworkspacespacthealthconsumer schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealthconsumer schema."
+                  "description": "Readtheworkspacespacthealthconsumer schema."
                 }
               ],
               "description": "Only this consumer's pairs.",
@@ -50384,11 +50384,11 @@
                 {
                   "type": "string",
                   "maxLength": 16,
-                  "description": "Readtheworkspacescontracthealthstate schema."
+                  "description": "Readtheworkspacespacthealthstate schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealthstate schema."
+                  "description": "Readtheworkspacespacthealthstate schema."
                 }
               ],
               "description": "Only pairs in this state: `healthy`, `degraded`, `failing` or `unknown`.",
@@ -50404,11 +50404,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readtheworkspacescontracthealthauthorization schema."
+                  "description": "Readtheworkspacespacthealthauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealthauthorization schema."
+                  "description": "Readtheworkspacespacthealthauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -50424,11 +50424,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readtheworkspacescontracthealth Xapikey schema."
+                  "description": "Readtheworkspacespacthealth Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readtheworkspacescontracthealth Xapikey schema."
+                  "description": "Readtheworkspacespacthealth Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -50439,12 +50439,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for read the workspace's contract health.",
+            "description": "Successful response for read the workspace's pact health.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PactHealthOverview",
-                  "description": "Response payload for readtheworkspacescontracthealthresponse200."
+                  "description": "Response payload for readtheworkspacespacthealthresponse200."
                 }
               }
             }
@@ -50461,7 +50461,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for readtheworkspacescontracthealthresponse422."
+                  "description": "Response payload for readtheworkspacespacthealthresponse422."
                 }
               }
             }
@@ -50474,7 +50474,7 @@
         "tags": [
           "pact-broker"
         ],
-        "summary": "Read one pair's contract health and trends",
+        "summary": "Read one pair's pact health and trends",
         "description": "One consumer \u2194 provider pair's health (PFX-6.3) \u2014 its state, every fused signal and the window's analytics \u2014 and its **trend**: one bucket per day for `7d` and `30d`, per week for `90d`, oldest first and empty ones included, each with runs, pass rate, verdict flips, flakiness and mean duration. `{provider}` and `{consumer}` are handles, ids or names. Requires `pacts:view`.",
         "operationId": "read_pair_health_v1_tenants__tenant_slug__pact_health_providers__provider__consumers__consumer__get",
         "parameters": [
@@ -50520,11 +50520,11 @@
                 {
                   "type": "string",
                   "maxLength": 8,
-                  "description": "Readonepairscontracthealthandtrendswindow schema."
+                  "description": "Readonepairspacthealthandtrendswindow schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readonepairscontracthealthandtrendswindow schema."
+                  "description": "Readonepairspacthealthandtrendswindow schema."
                 }
               ],
               "description": "`7d`, `30d` or `90d` (default `30d`).",
@@ -50540,11 +50540,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readonepairscontracthealthandtrendsauthorization schema."
+                  "description": "Readonepairspacthealthandtrendsauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readonepairscontracthealthandtrendsauthorization schema."
+                  "description": "Readonepairspacthealthandtrendsauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -50560,11 +50560,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Readonepairscontracthealthandtrends Xapikey schema."
+                  "description": "Readonepairspacthealthandtrends Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Readonepairscontracthealthandtrends Xapikey schema."
+                  "description": "Readonepairspacthealthandtrends Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -50575,12 +50575,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for read one pair's contract health and trends.",
+            "description": "Successful response for read one pair's pact health and trends.",
             "content": {
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/PactPairHealthDetail",
-                  "description": "Response payload for readonepairscontracthealthandtrendsresponse200."
+                  "description": "Response payload for readonepairspacthealthandtrendsresponse200."
                 }
               }
             }
@@ -50597,7 +50597,7 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for readonepairscontracthealthandtrendsresponse422."
+                  "description": "Response payload for readonepairspacthealthandtrendsresponse422."
                 }
               }
             }
@@ -92628,9 +92628,10 @@
         "tags": [
           "versions"
         ],
-        "summary": "Get Contracts Publish Gate",
-        "description": "Preflight the contracts publish gate for a revision (PFX-7.3, #6963).\n\nWhat the publish dialog calls before showing Publish: whether the Pact can-i-deploy verdict\nfor this revision says it breaks a contract, which rows say so, and whether the policy\n(`contracts.publishPolicy` in the deploy-gate policy) warns or blocks. Read-only \u2014 nothing\nis published or stored. A caller without `pacts:view` gets `unavailable`, never a verdict.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project ID\n    version_record_id: The version record ID\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The gate assessment; `status` is `unavailable` (never an error) when the verdict could\n    not be read.\n\nRaises:\n    HTTPException: 404 when the revision does not exist in this project.",
-        "operationId": "get_contracts_publish_gate_v1_versions__tenant_slug___project_id___version_record_id__contracts_publish_gate_get",
+        "summary": "Preflight the pacts publish gate (deprecated path)",
+        "description": "Deprecated alias of `GET \u2026/pacts-publish-gate`, kept for one release (SCT-1.1, #7374).\n\nAnswers exactly as `\u2026/pacts-publish-gate` does, and says so on every response with a\n`Deprecation: true` header and a `Link` header naming the successor path. \"Contracts\" now\nnames the spec payload contract-testing feature, so the Pact gate moved.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project ID\n    version_record_id: The version record ID\n    response: The outgoing response, to carry the deprecation headers.\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The same assessment as the successor route.\n\nRaises:\n    HTTPException: 404 when the revision does not exist in this project.",
+        "operationId": "get_contracts_publish_gate_deprecated_v1_versions__tenant_slug___project_id___version_record_id__contracts_publish_gate_get",
+        "deprecated": true,
         "parameters": [
           {
             "name": "tenant_slug",
@@ -92673,11 +92674,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Get Contracts Publish Gateauthorization schema."
+                  "description": "Preflightthepactspublishgatedeprecatedpaauthorization schema."
                 },
                 {
                   "type": "null",
-                  "description": "Get Contracts Publish Gateauthorization schema."
+                  "description": "Preflightthepactspublishgatedeprecatedpaauthorization schema."
                 }
               ],
               "title": "Authorization",
@@ -92693,11 +92694,11 @@
               "anyOf": [
                 {
                   "type": "string",
-                  "description": "Get Contracts Publish Gate Xapikey schema."
+                  "description": "Preflightthepactspublishgatedeprecatedpa Xapikey schema."
                 },
                 {
                   "type": "null",
-                  "description": "Get Contracts Publish Gate Xapikey schema."
+                  "description": "Preflightthepactspublishgatedeprecatedpa Xapikey schema."
                 }
               ],
               "title": "X-Api-Key",
@@ -92708,12 +92709,12 @@
         ],
         "responses": {
           "200": {
-            "description": "Successful response for get contracts publish gate.",
+            "description": "Successful response for preflight the pacts publish gate (deprecated path).",
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractsPublishGateOut",
-                  "description": "Response payload for get contracts publish gateresponse200."
+                  "$ref": "#/components/schemas/PactsPublishGateOut",
+                  "description": "Response payload for preflightthepactspublishgatedeprecatedparesponse200."
                 }
               }
             }
@@ -92724,7 +92725,116 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
-                  "description": "Response payload for get contracts publish gateresponse422."
+                  "description": "Response payload for preflightthepactspublishgatedeprecatedparesponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/pacts-publish-gate": {
+      "get": {
+        "tags": [
+          "versions"
+        ],
+        "summary": "Preflight the pacts publish gate",
+        "description": "Preflight the pacts publish gate for a revision (PFX-7.3, #6963).\n\nWhat the publish dialog calls before showing Publish: whether the Pact can-i-deploy verdict\nfor this revision says it breaks a pact, which rows say so, and whether the policy\n(`pacts.publishPolicy` in the deploy-gate policy) warns or blocks. Read-only \u2014 nothing\nis published or stored. A caller without `pacts:view` gets `unavailable`, never a verdict.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project ID\n    version_record_id: The version record ID\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The gate assessment; `status` is `unavailable` (never an error) when the verdict could\n    not be read.\n\nRaises:\n    HTTPException: 404 when the revision does not exist in this project.",
+        "operationId": "get_pacts_publish_gate_v1_versions__tenant_slug___project_id___version_record_id__pacts_publish_gate_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "project_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Id",
+              "description": "Project Id schema."
+            },
+            "description": "Project identifier that scopes the request."
+          },
+          {
+            "name": "version_record_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Version Record Id",
+              "description": "Version Record Id schema."
+            },
+            "description": "Version row identifier (``versions.id`` UUID)."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Preflightthepactspublishgateauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Preflightthepactspublishgateauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Preflightthepactspublishgate Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Preflightthepactspublishgate Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for preflight the pacts publish gate.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PactsPublishGateOut",
+                  "description": "Response payload for preflightthepactspublishgateresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for preflightthepactspublishgateresponse422."
                 }
               }
             }
@@ -191304,18 +191414,18 @@
         "title": "ContractSuiteResponse",
         "description": "The compiled suite for one version."
       },
-      "ContractThresholds": {
+      "PactThresholds": {
         "properties": {
           "environment": {
             "anyOf": [
               {
                 "type": "string",
                 "maxLength": 200,
-                "description": "Contract Thresholds schema."
+                "description": "Pact Thresholds schema."
               },
               {
                 "type": "null",
-                "description": "Contract Thresholds schema."
+                "description": "Pact Thresholds schema."
               }
             ],
             "title": "Environment",
@@ -191324,17 +191434,17 @@
           "publishPolicy": {
             "type": "string",
             "title": "Publishpolicy",
-            "description": "PFX-7.3: what a failing contract does to a version publish \u2014 `off` (never surfaces), `warn` (the publish dialog warns; publish proceeds) or `block` (refused unless force-published with a reason). Does not change the gate verdict.",
+            "description": "PFX-7.3: what a failing pact does to a version publish \u2014 `off` (never surfaces), `warn` (the publish dialog warns; publish proceeds) or `block` (refused unless force-published with a reason). Does not change the gate verdict.",
             "default": "warn",
             "example": "example"
           }
         },
         "additionalProperties": false,
         "type": "object",
-        "title": "ContractThresholds",
-        "description": "Where the Pact ``can-i-deploy`` question (PFX-7.2) is asked.\n\nThe verdict itself has no rungs: it is the shared :func:`app.pact_matrix.deployment_verdict`.\nOnly the destination is configurable.\n\nAttributes:\n    environment: The Pact environment to check against (every version deployed to or\n        released in it); ``None`` checks against the latest version of each counterpart."
+        "title": "PactThresholds",
+        "description": "Where the Pact ``can-i-deploy`` question (PFX-7.2) is asked \u2014 the ``pacts`` group.\n\nThe verdict itself has no rungs: it is the shared :func:`app.pact_matrix.deployment_verdict`.\nOnly the destination is configurable.\n\nAttributes:\n    environment: The Pact environment to check against (every version deployed to or\n        released in it); ``None`` checks against the latest version of each counterpart."
       },
-      "ContractsPublishGateOut": {
+      "PactsPublishGateOut": {
         "properties": {
           "policy": {
             "type": "string",
@@ -191345,7 +191455,7 @@
           "status": {
             "type": "string",
             "title": "Status",
-            "description": "disabled | no-contracts | ok | warning | blocked | pending | unavailable.",
+            "description": "disabled | no-pacts | ok | warning | blocked | pending | unavailable (`no-pacts` was `no-contracts` before SCT-1.1).",
             "example": "active"
           },
           "triggered": {
@@ -191364,11 +191474,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Pacticipant",
@@ -191378,11 +191488,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Version",
@@ -191392,11 +191502,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Environment",
@@ -191406,11 +191516,11 @@
             "anyOf": [
               {
                 "type": "boolean",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Deployable",
@@ -191445,11 +191555,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Reason",
@@ -191459,11 +191569,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Link",
@@ -191473,11 +191583,11 @@
             "anyOf": [
               {
                 "type": "string",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               },
               {
                 "type": "null",
-                "description": "Response payload for contracts publish gate."
+                "description": "Response payload for pacts publish gate."
               }
             ],
             "title": "Detail",
@@ -191498,7 +191608,7 @@
           "blocked",
           "message"
         ],
-        "title": "ContractsPublishGateOut",
+        "title": "PactsPublishGateOut",
         "description": "Pacts publish gate assessment for a candidate publish (PFX-7.3, #6963).\n\nShared verbatim by the preflight endpoint, the blocked-publish 422 body and the audit trail,\nso the dialog, the API error and the audit row can never disagree."
       },
       "ConversionDefaultsRequest": {
@@ -193904,6 +194014,15 @@
             "description": "True when a saved policy could not be read and the default stood in.",
             "default": false,
             "example": false
+          },
+          "deprecations": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Deprecations",
+            "description": "Deprecated spellings the request used and that were accepted anyway (for example the `contracts` threshold group, now `pacts`). Empty on a current request.",
+            "maxItems": 1000
           }
         },
         "additionalProperties": false,
@@ -194065,7 +194184,7 @@
           "policy"
         ],
         "title": "DeployGateReport",
-        "description": "The single aggregate verdict a CD pipeline reads.\n\nAttributes:\n    schema_version: :data:`DEPLOY_GATE_SCHEMA_VERSION`.\n    status: ``pass`` / ``warn`` / ``fail`` \u2014 the worst *evaluated* signal.\n    summary: One line a pipeline can print.\n    project_id / project_slug: The gated project.\n    revision_id / version_label / version_ref / published_at: The gated published revision.\n    evaluated_at: When the verdict was computed.\n    evaluated_signals: How many of the signals took part. ``0`` means nothing could be judged and\n        ``status`` is ``pass`` by the partial-inputs rule \u2014 branch on this, not on the status,\n        if an unconfigured project must not read as a green light.\n    counts: Signals per status.\n    signals: All of them, always, in :data:`GATE_SIGNALS` order.\n    policy: The thresholds this verdict was judged under."
+        "description": "The single aggregate verdict a CD pipeline reads.\n\nAttributes:\n    schema_version: :data:`DEPLOY_GATE_SCHEMA_VERSION`.\n    status: ``pass`` / ``warn`` / ``fail`` \u2014 the worst *evaluated* signal.\n    summary: One line a pipeline can print.\n    project_id / project_slug: The gated project.\n    revision_id / version_label / version_ref / published_at: The gated published revision.\n    evaluated_at: When the verdict was computed.\n    evaluated_signals: How many of the signals took part. ``0`` means nothing could be judged and\n        ``status`` is ``pass`` by the partial-inputs rule \u2014 branch on this, not on the status,\n        if an unconfigured project must not read as a green light.\n    counts: Signals per status.\n    signals: All of them, always, in :data:`GATE_SIGNALS` order, followed by the deprecated\n        alias copies (``deprecated: true``) that are still reported for one release.\n    policy: The thresholds this verdict was judged under."
       },
       "DeployGateThresholds": {
         "properties": {
@@ -194089,9 +194208,9 @@
             "$ref": "#/components/schemas/MaturityThresholds",
             "description": "Maturity."
           },
-          "contracts": {
-            "$ref": "#/components/schemas/ContractThresholds",
-            "description": "Contracts."
+          "pacts": {
+            "$ref": "#/components/schemas/PactThresholds",
+            "description": "The Pact can-i-deploy signal. `contracts` is accepted as a deprecated spelling of this key for one release (SCT-1.1)."
           }
         },
         "additionalProperties": false,
@@ -209084,7 +209203,7 @@
           "signal": {
             "type": "string",
             "title": "Signal",
-            "description": "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `contracts`.",
+            "description": "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts`; also `contracts`, the deprecated copy of `pacts` (see `deprecated`).",
             "example": "example"
           },
           "status": {
@@ -209138,6 +209257,27 @@
             "type": "object",
             "title": "Data",
             "description": "The facts behind the judgment."
+          },
+          "deprecated": {
+            "type": "boolean",
+            "title": "Deprecated",
+            "description": "True on a deprecated alias entry: a copy of `replacedBy`, reported for one release under its old name and old reason codes. It never counts toward the verdict.",
+            "default": false,
+            "example": false
+          },
+          "replacedBy": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Gate Signal schema."
+              },
+              {
+                "type": "null",
+                "description": "Gate Signal schema."
+              }
+            ],
+            "title": "Replacedby",
+            "description": "On a deprecated entry, the signal to read instead."
           }
         },
         "additionalProperties": false,
@@ -239658,7 +239798,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this rollup was computed (it is computed on every read).",
-            "example": "2026-11-26T21:36:00Z"
+            "example": "2026-11-30T23:44:10Z"
           },
           "counts": {
             "$ref": "#/components/schemas/PactHealthCounts",
@@ -239704,7 +239844,7 @@
           "totals"
         ],
         "title": "PactHealthOverview",
-        "description": "The workspace's contract health over a window."
+        "description": "The workspace's pact health over a window."
       },
       "PactHeld": {
         "properties": {
@@ -240621,7 +240761,7 @@
             "type": "string",
             "title": "Generated At",
             "description": "When this was computed.",
-            "example": "2026-11-26T21:36:00Z"
+            "example": "2026-11-30T23:44:10Z"
           },
           "pair": {
             "$ref": "#/components/schemas/PactPairHealth",

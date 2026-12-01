@@ -2,7 +2,7 @@
 
 /**
  * The live run drawer of **Run a verification** (PFX-8.9, #7306), built to the run drawer of
- * `docs/mockups/contracts/verify.html`:
+ * `docs/mockups/pacts/verify.html`:
  *
  * - the header names the provider build and says *Against staging · started 14:02:11 · 38 of 61
  *   interactions*; a striped progress bar follows the run;

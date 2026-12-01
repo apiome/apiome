@@ -1,0 +1,12 @@
+{
+  "label": "Contracts",
+  "position": 5.4,
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "generated-index",
+    "title": "Contracts",
+    "description": "Check the requests and responses you already have against a project's OpenAPI or Arazzo spec.",
+    "slug": "/ship/contracts"
+  }
+}

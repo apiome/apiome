@@ -14,7 +14,7 @@
  *   with `?overrideCanIDeploy=true` when it is recorded over a "no" (written to the audit row).
  * * `POST pacticipants/{p}/versions/{v}/released-versions/environment/{uuid}` — `record-release`.
  *
- * Authority: `docs/mockups/contracts/environments.html`.
+ * Authority: `docs/mockups/pacts/environments.html`.
  */
 
 import { tenantPath, type PactAction, type PactOption, type PactUnsupported } from '@lib/pact-commands';

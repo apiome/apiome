@@ -1,7 +1,7 @@
 /**
- * The **Export a contract** page — PFX-8.18 (#7315), `/ade/dashboard/pacts/export`.
+ * The **Export a pact** page — PFX-8.18 (#7315), `/ade/dashboard/pacts/export`.
  *
- * Four kinds, one visible at a time (docs/mockups/contracts/export.html):
+ * Four kinds, one visible at a time (docs/mockups/pacts/export.html):
  *
  * * **A pact from a project** — `apiome pact export-consumer-contract`: a consumer's declared surface
  *   as a Pact v4 file, with an operation checklist saying where each example came from and why an

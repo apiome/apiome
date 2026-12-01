@@ -46,7 +46,7 @@ import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 const AXE_OPTIONS = { rules: { 'color-contrast': { enabled: false }, region: { enabled: false } } };
 const BASE = '/api/pact/pacticipants/ledger-api/verification';
 const RESULT_ID = fixture.detail.result.id;
-/** Ledger API's consumers' contract health (PFX-6.3): failing, and degraded (overdue; never verified). */
+/** Ledger API's consumers' pact health (PFX-6.3): failing, and degraded (overdue; never verified). */
 const [FAILING, DEGRADED] = healthFixture.overview.pairs;
 const HEALTH = {
   ...healthFixture.overview,

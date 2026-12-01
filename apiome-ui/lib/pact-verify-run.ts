@@ -1,7 +1,7 @@
 /**
  * **Run a verification** — the model of `/ade/dashboard/pacts/verification/new` (PFX-8.8, #7305).
  *
- * The screen for `apiome pact verify`, built to `docs/mockups/contracts/verify.html`. Pure: no
+ * The screen for `apiome pact verify`, built to `docs/mockups/pacts/verify.html`. Pure: no
  * fetch, no React. It holds
  *
  * - the form ({@link VerifyForm}) and its problems ({@link formProblems}) — including the one rule

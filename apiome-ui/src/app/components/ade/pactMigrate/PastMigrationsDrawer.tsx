@@ -2,7 +2,7 @@
 
 /**
  * The **Past migrations** drawer of the Migration wizard (PFX-8.16, #7313), built to
- * `docs/mockups/contracts/migrate.html`: every run the workspace started — its source, its state and
+ * `docs/mockups/pacts/migrate.html`: every run the workspace started — its source, its state and
  * when — newest first. Opening one puts it back in the wizard: a dry run on **Choose**, a copy on
  * **Copy** (to watch, resume or retry) or **Switch over** (to read its report).
  */

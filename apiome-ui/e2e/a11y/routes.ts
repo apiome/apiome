@@ -337,7 +337,7 @@ const ADDITIONAL: A11yRoute[] = [
     subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-export.html', 'pact-export-scaffold.html'] },
   },
   {
-    // PFX-8.20 (#7317): Set up contracts — six sections, the next one (Connect your pipelines) open,
+    // PFX-8.20 (#7317): Set up pacts — six sections, the next one (Connect your pipelines) open,
     // dumped by `tests/pact-setup-ui.test.tsx`.
     id: 'pact-setup',
     mockup: 'contracts/setup.html',

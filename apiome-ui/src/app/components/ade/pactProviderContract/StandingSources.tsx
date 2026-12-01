@@ -2,7 +2,7 @@
 
 /**
  * Standing sources on **Publish a provider contract** — PFX-8.7 (#7304), built to
- * `docs/mockups/contracts/provider-contract.html`:
+ * `docs/mockups/pacts/provider-contract.html`:
  *
  * - {@link FollowProjectToggle} — **Do this on every publish** on the *A project version* tab: each
  *   published version of the project becomes the provider's contract (drafts never do).

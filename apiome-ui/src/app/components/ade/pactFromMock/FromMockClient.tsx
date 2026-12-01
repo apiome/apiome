@@ -3,7 +3,7 @@
 /**
  * **Generate a pact from a mock** — `/ade/dashboard/pacts/from-mock` (PFX-9.3, #7321).
  *
- * Built to `docs/mockups/contracts/pact-from-mock.html`:
+ * Built to `docs/mockups/pacts/pact-from-mock.html`:
  *
  * 1. **Where the interactions come from** — the mock (a project and one of its versions), the
  *    consumer and its version, the provider, and the source: **Record a session** (the set-up

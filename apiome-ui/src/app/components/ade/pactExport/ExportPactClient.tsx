@@ -1,8 +1,8 @@
 'use client';
 
 /**
- * **Export a contract** — PFX-8.18 (#7315), `/ade/dashboard/pacts/export`
- * (docs/mockups/contracts/export.html).
+ * **Export a pact** — PFX-8.18 (#7315), `/ade/dashboard/pacts/export`
+ * (docs/mockups/pacts/export.html).
  *
  * Four kinds as option cards, one visible at a time: **A pact from a project**
  * (`apiome pact export-consumer-contract`), **A Postman collection** (`apiome pact export-postman`),
@@ -91,9 +91,9 @@ export function ExportPactClient({ prefill }: ExportPactClientProps) {
   return (
     <Page>
       <PageHeader
-        title="Export a contract"
+        title="Export a pact"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Export' }]}
-        description="Take a contract out as a pact, a Postman collection or a file."
+        description="Take a pact out as a file, a Postman collection or provider tests."
         tabs={<PactsTabs active="overview" />}
         actions={
           <Button variant="outline" asChild>

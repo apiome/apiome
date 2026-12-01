@@ -214,7 +214,12 @@ script exits with an error when any selected entry could not be captured.
 - a page shows a screenshot tagged `legacy` without the `<Legacy/>` callout;
 - a screenshot is **stale**: it was captured before the last two releases closed and the code behind
   its route (or its `sources`) changed since. Recapture it with `yarn docs:screenshots -- --id <id>`;
-- the REST reference was generated from an older `apiome-rest/openapi.yaml`.
+- the REST reference was generated from an older `apiome-rest/openapi.yaml`;
+- a page mixes up the two testing areas: a page under `ship/pact-broker/` (or any `pact*` folder)
+  names the area **Contracts**, or a page under `ship/contracts/` (or any `contracts*` folder)
+  mentions pacts outside a link to the Pacts area. *Provider contract* and *consumer contract* are
+  Pact terms and are fine. Only
+  [Contracts and Pacts: which one](../ship/contracts/contracts-vs-pacts.mdx) may talk about both.
 
 The build itself fails when a `<Screenshot/>` has no `alt` text. The message names the page, the
 link or the screenshot id, and the command that fixes it.

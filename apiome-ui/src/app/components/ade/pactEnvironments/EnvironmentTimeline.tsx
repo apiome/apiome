@@ -9,7 +9,7 @@
  * replacement is told once, on the deployment that replaced the old version ("Replaced 2.6.1").
  * **Show older** reads the next page; nothing is skipped between pages.
  *
- * Authority: `docs/mockups/contracts/environments.html` (`v-time`).
+ * Authority: `docs/mockups/pacts/environments.html` (`v-time`).
  */
 
 import * as React from 'react';

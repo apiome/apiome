@@ -1,5 +1,5 @@
 /**
- * The **Run a verification** page — PFX-8.8 (#7305), built to `docs/mockups/contracts/verify.html`
+ * The **Run a verification** page — PFX-8.8 (#7305), built to `docs/mockups/pacts/verify.html`
  * (Notes → States):
  *
  * * the provider, the version, a target and how it signs in; the rules as sentences with a pact

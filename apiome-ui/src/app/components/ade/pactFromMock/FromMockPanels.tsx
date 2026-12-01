@@ -2,7 +2,7 @@
 
 /**
  * The panels of **Generate a pact from a mock** (PFX-9.3, #7321), built to
- * `docs/mockups/contracts/pact-from-mock.html`:
+ * `docs/mockups/pacts/pact-from-mock.html`:
  *
  * * {@link RecordPanel} — *Point your consumer here*: the set-up snippet, the live counter, stop,
  *   start clean, and a private capture URL for a consumer that cannot add a header;

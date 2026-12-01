@@ -54,7 +54,7 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
     description=(
         "The **CI and commit statuses** switches — a verdict on the consumer's commit, on the provider's "
         "commit, and whether bi-directional verdicts set statuses and fire webhooks — and the **Agents** "
-        "switches: what an MCP-connected agent may do with contracts (read, draft, publish, record a "
+        "switches: what an MCP-connected agent may do with pacts (read, draft, publish, record a "
         "deployment). `configured: false` shows the defaults. `can_edit` says whether the caller may change "
         "them (`pacts:delete`).\n\nRequires `pacts:view`."
     ),
@@ -119,7 +119,7 @@ def save_contract_commit_statuses(
 @router.put(
     f"{_BASE}/agents",
     response_model=ContractSettings,
-    summary="Save what MCP agents may do with contracts",
+    summary="Save what MCP agents may do with pacts",
     description=(
         "Replace the four agent switches. An MCP pact tool whose action is switched off is refused with "
         "`403 mcp-pact-agent-action-off` and the reason, and the refusal is audited (`pacts.agent.refused`). "

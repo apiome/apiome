@@ -453,7 +453,7 @@
     },
     {
       "name": "setup",
-      "summary": "Set up contracts: pacticipants, environments and pipelines, or show how far the set-up is.",
+      "summary": "Set up pacts: pacticipants, environments and pipelines, or show how far the set-up is.",
       "arguments": [],
       "options": [
         "--from-projects",

@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.720.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.721.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `deploy-gate` · 4 operations
 
@@ -24,7 +24,9 @@ One aggregate verdict for a CD pipeline, composed of six signals that already ex
 * **consumers** — the CTG-4.2 per-consumer verdicts ("breaks 2 of 7");
 * **verification** — CTG-4.4 freshness, falling back to a manual CTG-4.3 report;
 * **maturity** — the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the style guide's `requiredPublishLevel`); `not_configured` without a ladder;
-* **contracts** — the Pact `can-i-deploy` verdict (the same function as `GET …/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `contracts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing.
+* **pacts** — the Pact `can-i-deploy` verdict (the same function as `GET …/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `pacts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing.
+
+**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported under its old name, `contracts`, after the six real signals: same status and detail, the old `contracts-*` reason code, `deprecated: true` and `replacedBy: "pacts"`. It never counts toward the verdict, `counts` or `evaluatedSignals`.
 
 **Partial inputs are the normal case.** A signal with nothing behind it reports `not_configured` and is excluded from the verdict rather than failing it; a signal that exists but could not be read reports `unknown` and is also excluded, counted apart. `evaluatedSignals` says how many actually took part — branch on that, not on `status`, if a project with nothing configured must not read as a green light.
 
@@ -32,7 +34,7 @@ One aggregate verdict for a CD pipeline, composed of six signals that already ex
 
 By default the gate judges the project's newest **published** revision. Pass `revisionId` to judge a specific one.
 
-Requires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `contracts` needs `pacts:view`.
+Requires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` needs `pacts:view`.
 
 Operation id: `get_project_deploy_gate_v1_projects__tenant_slug___project_ref__gate_get`
 
@@ -66,6 +68,8 @@ Thresholds are **two-rung**: each signal carries a warn threshold and a fail thr
 
 The default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.
 
+The Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.
+
 Readable by anyone who can read the gate — a verdict nobody can explain is not a gate. Requires `versions:view`.
 
 Operation id: `get_project_gate_policy_v1_projects__tenant_slug___project_ref__gate_policy_get`
@@ -96,6 +100,8 @@ Save an override for one project, replacing whatever it held. The tenant-wide po
 Thresholds are **two-rung**: each signal carries a warn threshold and a fail threshold, either of which may be `null` to disable that rung. Absent keys take their documented defaults, so a body naming one threshold configures exactly that one.
 
 The default policy fails on a breaking change and on a broken consumer, and warns on a lint grade below B or a verification older than a day.
+
+The Pact group is `pacts`. Its old name, `contracts`, is still accepted for one release and read as `pacts`; the response then lists it under `deprecations`.
 
 Requires `verification_targets:edit`: moving the bar is the same class of decision as deciding where verification points. Audited as `governance.deploy_gate_policy.update`.
 
@@ -178,6 +184,7 @@ Attributes:
 | `updatedAt` | string (date-time) or null | no | Updated At. |
 | `updatedBy` | string or null | no | Updated By. |
 | `degraded` | boolean | no | True when a saved policy could not be read and the default stood in. |
+| `deprecations` | array of string | no | Deprecated spellings the request used and that were accepted anyway (for example the `contracts` threshold group, now `pacts`). Empty on a current request. |
 
 ### `DeployGatePolicyPutRequest` {#schema-deploygatepolicyputrequest}
 
@@ -205,7 +212,8 @@ Attributes:
         ``status`` is ``pass`` by the partial-inputs rule — branch on this, not on the status,
         if an unconfigured project must not read as a green light.
     counts: Signals per status.
-    signals: All of them, always, in :data:`GATE_SIGNALS` order.
+    signals: All of them, always, in :data:`GATE_SIGNALS` order, followed by the deprecated
+        alias copies (``deprecated: true``) that are still reported for one release.
     policy: The thresholds this verdict was judged under.
 
 | Property | Type | Required | Description |
