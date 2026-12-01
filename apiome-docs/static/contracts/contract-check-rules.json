@@ -1,0 +1,286 @@
+{
+  "schema": "apiome.contract.rules/v1",
+  "profiles": [
+    "strict",
+    "balanced",
+    "lenient"
+  ],
+  "defaultProfile": "balanced",
+  "severities": [
+    "error",
+    "warning",
+    "info"
+  ],
+  "rules": [
+    {
+      "code": "request.body.encoding",
+      "part": "body",
+      "summary": "A multipart part's Content-Type is not one its encoding allows.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "request.body.read-only",
+      "part": "body",
+      "summary": "The request body sends a property the schema marks readOnly.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "request.body.required",
+      "part": "body",
+      "summary": "The operation requires a request body and none was sent.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.body.schema",
+      "part": "body",
+      "summary": "The request body does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.body.undeclared",
+      "part": "body",
+      "summary": "The request sends a body, but the operation declares no request body.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "request.content-type.missing",
+      "part": "body",
+      "summary": "The request sends a body without a Content-Type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "request.content-type.undeclared",
+      "part": "body",
+      "summary": "The request's Content-Type is not one the operation declares, directly or by a range.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.cookie.required",
+      "part": "cookie",
+      "summary": "A required cookie is missing.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.cookie.schema",
+      "part": "cookie",
+      "summary": "A cookie does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.header.required",
+      "part": "header",
+      "summary": "A required header is missing.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.header.schema",
+      "part": "header",
+      "summary": "A header does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.header.undeclared",
+      "part": "header",
+      "summary": "The request sends a header the operation does not declare (standard HTTP headers excepted).",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "request.path.schema",
+      "part": "path",
+      "summary": "A path parameter does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.query.required",
+      "part": "query",
+      "summary": "A required query parameter is missing.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.query.reserved",
+      "part": "query",
+      "summary": "A query value carries a reserved character unencoded, and the parameter does not set allowReserved.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "request.query.schema",
+      "part": "query",
+      "summary": "A query parameter does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "request.query.undeclared",
+      "part": "query",
+      "summary": "The request sends a query parameter the operation does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "request.security.missing",
+      "part": "security",
+      "summary": "No credential the operation's security requires is present where the spec says it goes.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "response.body.missing",
+      "part": "body",
+      "summary": "The response's status declares a body and none was returned (provider reading only).",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "response.body.schema",
+      "part": "body",
+      "summary": "The response body does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "response.body.undeclared",
+      "part": "body",
+      "summary": "The response carries a body, but its status declares none (or its status, or HEAD, never has one).",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "response.body.write-only",
+      "part": "body",
+      "summary": "The response body carries a property the schema marks writeOnly.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "response.content-type.missing",
+      "part": "body",
+      "summary": "The response carries a body without a Content-Type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "response.content-type.undeclared",
+      "part": "body",
+      "summary": "The response's Content-Type is not one its status declares, directly or by a range.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "response.header.required",
+      "part": "header",
+      "summary": "A header the response declares as required is missing (provider reading only).",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "response.header.schema",
+      "part": "header",
+      "summary": "A response header does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "response.status.undeclared",
+      "part": "status",
+      "summary": "The response's status is not declared by the operation: no exact code, no range (2XX) and no default.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    }
+  ]
+}
