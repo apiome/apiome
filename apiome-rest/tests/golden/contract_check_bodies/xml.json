@@ -1,0 +1,517 @@
+{
+  "description": "XML bodies read through the OpenAPI xml object: name, namespace, attribute, wrapped.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1"
+    },
+    "paths": {
+      "/pets": {
+        "post": {
+          "operationId": "addPet",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pet"
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "getPet",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/xml": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/books": {
+        "post": {
+          "operationId": "addBook",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/*+xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Book"
+                }
+              },
+              "text/xml": {
+                "schema": {
+                  "$ref": "#/components/schemas/Book"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Pet": {
+          "type": "object",
+          "required": [
+            "id",
+            "name"
+          ],
+          "additionalProperties": false,
+          "xml": {
+            "name": "pet"
+          },
+          "properties": {
+            "id": {
+              "type": "integer",
+              "xml": {
+                "attribute": true
+              }
+            },
+            "name": {
+              "type": "string",
+              "maxLength": 10
+            },
+            "tags": {
+              "type": "array",
+              "xml": {
+                "wrapped": true
+              },
+              "items": {
+                "type": "string",
+                "xml": {
+                  "name": "tag"
+                }
+              }
+            },
+            "photos": {
+              "type": "array",
+              "items": {
+                "type": "string",
+                "xml": {
+                  "name": "photoUrl"
+                }
+              }
+            },
+            "age": {
+              "type": "integer"
+            }
+          }
+        },
+        "Book": {
+          "type": "object",
+          "xml": {
+            "namespace": "urn:books"
+          },
+          "properties": {
+            "title": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a pet that fits: attribute, wrapped and unwrapped arrays",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</name><tags><tag>calm</tag><tag>old</tag></tags><photoUrl>a.png</photoUrl><photoUrl>b.png</photoUrl><age>3</age></pet>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "the root element is not the one the schema names",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<dog id=\"1\"><name>Rex</name></dog>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "xml",
+          "specPointer": "/components/schemas/Pet/xml/name",
+          "expected": "pet",
+          "actual": "dog"
+        }
+      ]
+    },
+    {
+      "name": "an attribute that is not an integer",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"one\"><name>Rex</name></pet>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "name": "a required element is missing",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"/>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required",
+          "expected": [
+            "name"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an undeclared element is refused by a closed schema",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</name><colour>red</colour></pet>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "additionalProperties"
+        }
+      ]
+    },
+    {
+      "name": "an element's text breaks maxLength",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rexolotl the Great</name></pet>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "maxLength"
+        }
+      ]
+    },
+    {
+      "name": "a wrapped array item of the wrong type is checked",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</name><age>old</age></pet>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "name": "an element in its namespace fits",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/books",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/atom+xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/atom+xml",
+            "text": "<Book xmlns=\"urn:books\"><title>Dune</title></Book>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "text/xml is read as XML",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/books",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/xml"
+            }
+          ],
+          "body": {
+            "contentType": "text/xml",
+            "text": "<Book xmlns=\"urn:books\"><title>Dune</title></Book>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "an element outside its namespace",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/books",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/xml"
+            }
+          ],
+          "body": {
+            "contentType": "text/xml",
+            "text": "<Book><title>Dune</title></Book>"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "xml",
+          "specPointer": "/components/schemas/Book/xml/namespace"
+        }
+      ]
+    },
+    {
+      "name": "XML that is not well formed is unchecked",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</pet>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "XML with a DTD is refused before reading and unchecked",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<?xml version=\"1.0\"?><!DOCTYPE pet [<!ENTITY x \"y\">]><pet id=\"1\"><name>&x;</name></pet>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "a response that fits",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</name><tags><tag>calm</tag><tag>old</tag></tags><photoUrl>a.png</photoUrl><photoUrl>b.png</photoUrl><age>3</age></pet>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "a response element of the wrong type",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<pet id=\"1\"><name>Rex</name><age>x</age></pet>"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,402 @@
+{
+  "description": "text/* bodies checked as the string (or number) the schema describes.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1"
+    },
+    "paths": {
+      "/notes": {
+        "post": {
+          "operationId": "addNote",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[a-z ]+$",
+                  "maxLength": 20
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "getNote",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "text/plain": {
+                  "schema": {
+                    "type": "string",
+                    "minLength": 3
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/count": {
+        "post": {
+          "operationId": "setCount",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "text/plain": {
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1
+                }
+              }
+            }
+          }
+        }
+      },
+      "/rows": {
+        "post": {
+          "operationId": "addRows",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "pattern": "^[^,\\n]+(,[^,\\n]+)*(\\n[^,\\n]+(,[^,\\n]+)*)*\\n?$"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/page": {
+        "post": {
+          "operationId": "addPage",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "text/html": {}
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "text that fits",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/notes",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "hello there"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "text that breaks the pattern",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/notes",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "Hello!"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "name": "text that is too long",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/notes",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "a very long note that goes on"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "maxLength"
+        }
+      ]
+    },
+    {
+      "name": "an integer schema reads the text as a number",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/count",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "5"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "a number below the minimum",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/count",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "0"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "minimum"
+        }
+      ]
+    },
+    {
+      "name": "text that is not a number",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/count",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "five"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "name": "CSV checked as a string",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/rows",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/csv"
+            }
+          ],
+          "body": {
+            "contentType": "text/csv",
+            "text": "a,b\nc,d\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "CSV that breaks the pattern",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/rows",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/csv"
+            }
+          ],
+          "body": {
+            "contentType": "text/csv",
+            "text": "a,,b"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "pattern"
+        }
+      ]
+    },
+    {
+      "name": "a media type with no schema is unchecked with the reason",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/page",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/html"
+            }
+          ],
+          "body": {
+            "contentType": "text/html",
+            "text": "<p>hi</p>"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "a response that is too short",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/notes"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "hi"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "minLength"
+        }
+      ]
+    },
+    {
+      "name": "a response that fits",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/notes"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "hello"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    }
+  ]
+}

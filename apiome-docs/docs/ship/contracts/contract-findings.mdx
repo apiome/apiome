@@ -42,7 +42,8 @@ exchange checked twice gives the same report.
 
 A part that cannot be read is listed as **unchecked**, with its reason, instead of being failed or
 passed. For example: a JSON body that does not parse, a multipart body without a boundary, an XML
-body, or a `label` path value without its leading `.`. The rest of the exchange is still checked.
+body with a DTD, or a `label` path value without its leading `.`. The rest of the exchange is still
+checked.
 
 ### Negative cases
 
@@ -266,7 +267,8 @@ optional. The finding lists each alternative and where its credential goes, for 
    - **`multipart/form-data`** is read part by part. A part's JSON is parsed when the part says
      `application/json`; a file part is read as a string. A part whose `Content-Type` its
      `encoding.contentType` does not allow is a finding.
-   - Other media types (XML, plain text, binary) are unchecked for now.
+   - XML, text, binary, line-delimited JSON and event streams are read as
+     [Body formats](check-a-payload.mdx#body-formats) explains.
 4. **`readOnly` properties must not be sent.** Each one in the body is a finding, also through a
    `$ref` or an `allOf`. A property that is both `required` and `readOnly` is not required in a
    request.
@@ -288,8 +290,8 @@ optional. The finding lists each alternative and where its credential goes, for 
    parsed as JSON and never fails a schema.
 4. **Which media type?** Chosen exactly as for a [request body](#request-bodies): the exact type,
    then the most specific range that covers it. A body with no `Content-Type` gets a warning.
-5. **The body itself.** A JSON body is validated against the schema; other media types are
-   unchecked for now. **`writeOnly` properties must not be returned**: each one in the body is a
+5. **The body itself.** A JSON body is validated against the schema; XML, text, binary and streamed
+   bodies are read as [Body formats](check-a-payload.mdx#body-formats) explains. **`writeOnly` properties must not be returned**: each one in the body is a
    finding, and a property that is both `required` and `writeOnly` is not required in a response.
 
 ### `oneOf` bodies

@@ -184,7 +184,6 @@ flowchart TD
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-2.6 · [#7383](https://github.com/apiome/apiome/issues/7383) | More body formats: XML, text and binary | Validate XML bodies against the spec's XML mapping, and treat text and binary honestly. | contracts, rest, validation, v2 | Y | N | M | apiome-rest |
 | SCT-2.7 · [#7384](https://github.com/apiome/apiome/issues/7384) | Conformance corpus for the check engine | A fixture corpus of specs × exchanges × expected findings, run in CI. | contracts, rest, testing, openapi, mvp | Y | Y | M | apiome-rest/tests, apiome-ui/examples |
 
 #### Detailed issue descriptions
@@ -234,7 +233,8 @@ flowchart TD
 - **Technical Stack:** FastAPI.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § From the API. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
 
-**SCT-2.6 · #7383 More body formats: XML, text and binary**
+**✅ SCT-2.6 · #7383 More body formats: XML, text and binary — Complete**
+- **Shipped:** `app/contract_check_bodies.py`: `plan_body(schemas, side=, body=, media=, media_anchor=, xml_schema=)` → `BodyPlan` (items with schema site and label, problems, skips, `xsd_text`); `CheckRun.apply_body_plan` (in `contract_check_common.py`) turns it into findings for either side, and `run_xml_schema_validation` runs IXH-5.1's `validate_xml_instance` from sync code. Kinds: XML (OpenAPI `xml` object: name / namespace / attribute / wrapped; root element = `xml.name` else the `$ref` component name; undeclared children kept, attributes not), `text/*` (string, or number via `text_readings`), binary (`format: binary|byte`, `contentMediaType`, `contentEncoding`, lengths in bytes / base64 characters; `{}` = any), line JSON (`x-ndjson`, `ndjson`, `jsonl`, `x-jsonlines`, `json-seq`) and `text/event-stream` (WHATWG parsing; `itemSchema` first, JSON `data` `contentSchema`), 1,000 items max. Messages carry the item via `CheckRun.body_noun` (`the response body (line 2)`). A WSDL / XSD revision's grammar reaches the checkers through `CheckSpec.xml_schema` (`load_spec` → `resolve_revision_model`); missing `xmllint` = body unchecked with the reason. Media entries with only `itemSchema` are accepted. Goldens: `apiome-rest/tests/golden/contract_check_bodies/*.json` (cases name their `side`). Two older goldens (a `text/csv` under `*/*`, a `text/plain` response) now pass instead of being unchecked.
 - **Problem:** MVP validates JSON and form bodies. SOAP-style and XML APIs, CSV and binary uploads would all read `unchecked`, which is correct but not useful.
 - **Solution/Scope:** XML bodies validated through the IXH-5.1 XML path (OpenAPI `xml` object: name, namespace, attribute, wrapped) or an XSD the revision holds; `text/*` against `type: string` constraints (`pattern`, lengths); binary bodies against `format: binary` / `contentMediaType` and size limits; `application/x-ndjson` and `text/event-stream` line by line. Each unsupported media type keeps a named `unchecked` reason.
 - **Acceptance Criteria:** Fixtures per format; an XML toolchain that is missing yields `unchecked` with the reason (as `apiome schema test` does), never a pass.
