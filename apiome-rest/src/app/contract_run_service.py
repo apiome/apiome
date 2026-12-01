@@ -41,7 +41,7 @@ from .contract_check_service import (
     report_coverage,
 )
 from .contract_model import ContractInvalidError
-from .contract_run_store import fail_run, finish_run, record_run_cases
+from .contract_run_store import fail_run, finish_run, record_run_cases, record_verdict_change
 from .contract_service import policy_reference
 
 __all__ = [
@@ -442,12 +442,24 @@ def execute_run(
             duration_ms=int((clock() - started) * 1000),
         )
     except Exception as exc:  # noqa: BLE001 - a run that cannot finish is closed, never left running
-        log.exception("contract run %s failed", run_id)
-        message = str(exc) if isinstance(exc, (CheckError, ContractInvalidError)) else "The run failed unexpectedly."
-        try:
-            fail_run(db, tenant_id, run_id, message, duration_ms=int((clock() - started) * 1000))
-        except Exception:  # noqa: BLE001 - the stale-run sweep closes it later
-            log.exception("could not close contract run %s", run_id)
+        _close_failed(db, tenant_id, run_id, exc, int((clock() - started) * 1000))
+        return
+    # SCT-3.4 (#7388): a verdict that differs from the previous one for the same policy target raises
+    # `contract.verdict.changed`. The run is already stored; a fault here never undoes it.
+    try:
+        record_verdict_change(db, tenant_id, run_id)
+    except Exception:  # noqa: BLE001 - the event is best-effort, the run is not
+        log.exception("could not record a verdict change for contract run %s", run_id)
+
+
+def _close_failed(db: Any, tenant_id: str, run_id: str, exc: Exception, duration_ms: int) -> None:
+    """Close a run that could not finish as ``error``, saying why when the reason is the user's."""
+    log.error("contract run %s failed", run_id, exc_info=exc)
+    message = str(exc) if isinstance(exc, (CheckError, ContractInvalidError)) else "The run failed unexpectedly."
+    try:
+        fail_run(db, tenant_id, run_id, message, duration_ms=duration_ms)
+    except Exception:  # noqa: BLE001 - the stale-run sweep closes it later
+        log.exception("could not close contract run %s", run_id)
 
 
 # ------------------------------------------------------------------------------------ the report

@@ -283,6 +283,36 @@
       "audit": null
     },
     {
+      "id": "schedule.read",
+      "label": "Read a contract's run schedule",
+      "issue": 7388,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/schedule",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
+      "id": "schedule.update",
+      "label": "Set a contract's run schedule",
+      "issue": 7388,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/schedule",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
+      "id": "schedule.delete",
+      "label": "Remove a contract's run schedule",
+      "issue": 7388,
+      "method": "DELETE",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/schedule",
+      "permission": "contracts:edit",
+      "scope": "contracts:write",
+      "audit": "contracts.contract.update"
+    },
+    {
       "id": "file.export",
       "label": "Export a contract file",
       "issue": 7389,

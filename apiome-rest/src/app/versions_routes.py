@@ -199,6 +199,7 @@ from .version_notes import (
     enforce_max_commit_payload,
     validate_version_notes,
 )
+from .contract_automation import run_on_publish as run_contract_runs_on_publish
 from .provider_contract_auto_publish import run_on_project_version as run_contract_auto_publish_on_version
 from .version_publish_prechecks import enforce_publish_prechecks
 from .version_pull_delta import SCHEMA_PULL_DELTA_GUARANTEE, build_schema_pull_delta
@@ -2503,6 +2504,15 @@ def publish_version(
         project_id=project_id,
         version_record_id=version_record_id,
         actor_id=user_id,
+    )
+    # SCT-3.4 (#7388): queue a run of every `latest-published` / `every-version` contract bound to the
+    # project against the new version — one statement, after the publish has committed; the contract
+    # automation sweep checks them. Never fails the publish.
+    background_tasks.add_task(
+        run_contract_runs_on_publish,
+        tenant_id=auth_data["tenant_id"],
+        project_id=project_id,
+        version_record_id=version_record_id,
     )
 
     return VersionSchema(**version)

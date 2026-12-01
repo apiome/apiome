@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.911.0] - 2026-12-01
+
+### Added
+- **Contracts: re-run when the spec changes (SCT-3.4, #7388).** OpenAPI 1.732.0; apiome-db V470.
+  - `latest-published` and `every-version` contracts now run themselves. Publishing a version queues a run of every
+    such contract bound to the project against the new version (trigger `publish`) — one `INSERT … SELECT` in an
+    after-commit background task, so 1,000 bound contracts never delay the publish. A draft whose content stamp moved
+    queues a run against the draft (`draft-change`), at most one per contract per draft per
+    `contracts_draft_debounce_seconds` (300); the first sighting of a draft only records a baseline. An optional
+    per-contract schedule (`schedule`) runs against the project's latest published version.
+  - The contract automation sweep (`APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS`, default 10 s; batch
+    `APIOME_CONTRACTS_AUTOMATION_BATCH_SIZE`, 20; kill switch `APIOME_CONTRACTS_AUTOMATION_ENABLED`) claims queued rows
+    with `SKIP LOCKED` and runs them. The queue is idempotent on (contract, version, content stamp), and a claimed row
+    whose (contract revision, spec stamp) pair already has a run is skipped as `duplicate`. Deleted contracts,
+    deleted projects and policies that are no longer automatic are skipped with the reason.
+  - Every run records `policy_target` (`latest-published`, `pinned:<v>` or `version:<id>`); a finished run whose
+    verdict differs from the previous finished run's for the same target writes a `contract.verdict.changed` row to
+    the new `contract_event` outbox (read by SCT-7.3).
+  - `GET` / `PUT` / `DELETE /v1/tenants/{t}/contracts/{slug}/schedule`: a contract's run schedule, stored in
+    `verification_schedule` (V253) with the new `contract_id` column — V253's cadence presets and 5-minute to 30-day
+    bounds, `last_status` / `last_success_at` / `consecutive_failures`. Only `latest-published` and `every-version`
+    contracts take one (`422 contracts-schedule-invalid`); `404 contracts-schedule-not-found` without one. Reads need
+    `contracts:view` (`contracts:read`), writes `contracts:edit` (`contracts:write`), audited as
+    `contracts.contract.update` with `change: schedule`. Provider-verification schedule reads ignore contract
+    schedules.
+  - Queue rows left running by a stopped process are closed after `contracts_run_stale_minutes`; finished queue rows
+    are pruned after 7 days (the newest draft-change row of each contract and draft is kept) and events after 90 days,
+    on the async-job retention tick.
+
 ## [1.910.0] - 2026-11-30
 
 ### Added

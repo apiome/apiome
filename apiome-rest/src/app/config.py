@@ -1008,6 +1008,39 @@ class Settings(BaseSettings):
         ge=1,
         validation_alias=AliasChoices("APIOME_CONTRACTS_RUN_STALE_MINUTES", "contracts_run_stale_minutes"),
     )
+    # SCT-3.4 (#7388): contracts whose policy is `latest-published` / `every-version` run themselves
+    # on publish, on a draft change and on their schedule (app.contract_automation).
+    #   contracts_automation_enabled           Kill switch: no runs are queued or drained when False.
+    #   contracts_automation_interval_seconds  How often the API process drains the queue (and looks
+    #                                          for changed drafts and due schedules); a publish that
+    #                                          breaks a bound contract has its run within a minute.
+    #   contracts_automation_batch_size        Queued runs checked per tick (schedules looked at per
+    #                                          tick; ten times as many drafts).
+    #   contracts_draft_debounce_seconds       At most one draft-change run per contract per draft
+    #                                          per this many seconds.
+    contracts_automation_enabled: bool = Field(
+        default=True,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_AUTOMATION_ENABLED", "contracts_automation_enabled"),
+    )
+    contracts_automation_interval_seconds: int = Field(
+        default=10,
+        ge=1,
+        le=60,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS", "contracts_automation_interval_seconds"
+        ),
+    )
+    contracts_automation_batch_size: int = Field(
+        default=20,
+        ge=1,
+        le=500,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_AUTOMATION_BATCH_SIZE", "contracts_automation_batch_size"),
+    )
+    contracts_draft_debounce_seconds: int = Field(
+        default=300,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_DRAFT_DEBOUNCE_SECONDS", "contracts_draft_debounce_seconds"),
+    )
     # The largest Pact document accepted, in bytes. A bulk publish request may be this large per
     # contract (base64 included).
     pact_max_bytes: int = Field(
