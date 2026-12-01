@@ -1,0 +1,26 @@
+---
+slug: workflow-traces
+title: "Check a workflow trace"
+description: "Check the recorded calls of an Arazzo workflow run, and keep them in a contract."
+authors: [apiome]
+---
+
+A workflow is a chain: the cart id one call returns is the id the next call sends. A **trace** is a
+recorded run of an Arazzo workflow — its calls, in order — and Apiome now checks one step by step.
+See [Workflow traces](/ship/contracts/workflow-traces).
+
+{/* truncate */}
+
+- **Check a trace from the API.** `POST /v1/tenants/{tenant}/contracts/check-trace` takes the version
+  that stores the workflow, and the trace as a document or a HAR capture. Nothing is stored.
+- **Every step, four checks.** Each call is mapped to its step and checked: the operation, the step's
+  success criteria against the recorded response, the values passed between steps (a call that sends
+  another id than the one the previous step returned fails, with both values), and the order of the
+  calls.
+- **The spec is found for you.** Leave out `spec` and the steps are checked against the one OpenAPI
+  version the workflow's steps call.
+- **The same report shapes.** JSON, JUnit, Markdown with a table of the steps, and SARIF.
+- **Trace cases in saved contracts.** A contract can hold a trace as one of its cases, beside its
+  exchange cases: stored, redacted step by step, revisioned, kept in a contract file, and run with the
+  contract. The run keeps every step's result, and its exports show them.
+- **Not yet on screen.** The **Contracts** screens for traces come later.

@@ -3,15 +3,19 @@
 A **contract** names a project, the versions of it the cases must hold against (its *version
 policy*), how the check engine reads them (``profile``, ``mode``, ignore rules) and who it belongs
 to (an owner team, a consumer of the CTG-4.1 registry, labels). Its **cases** are SCT-1.3 exchanges
-with a name, an expectation, an optional operation hint, tags and an enabled flag. Every change to
-the cases is kept as a write-once **revision** whose content hash names exactly those cases.
+with a name, an expectation, an optional operation hint, tags and an enabled flag — or, since SCT-4.3,
+**traces**: a recorded run of an Arazzo workflow (``apiome.contract.trace/v1``, ``kind: trace``),
+checked step by step. Every change to the cases is kept as a write-once **revision** whose content
+hash names exactly those cases.
 
 This module is pure (no I/O): it validates what a caller asks to store and builds the rows and the
 revision snapshot. :mod:`app.contract_store` writes them (apiome-db V468).
 
 Before a case is stored its exchange goes through a **redactor** (SCT-3.7): a callable that takes the
 canonical exchange and returns the exchange to store plus the JSON pointers whose values it replaced.
-The store requires one on every case write, so no caller can save a case without it.
+For a trace case it gets the whole canonical trace, and redacts each step's exchange
+(:func:`redact_trace` builds that from an exchange redactor). The store requires one on every case
+write, so no caller can save a case without it.
 """
 
 from __future__ import annotations
@@ -26,10 +30,15 @@ from .contract_check_findings import DEFAULT_PROFILE, PROFILES
 from .contract_check_policy import PolicyError, parse_ignore_rules
 from .contract_check_response import MODES, PROVIDER
 from .contract_exchange import MAX_BODY_BYTES, ExchangeParseError, normalize_exchange
+from .contract_trace import parse_trace
 
 __all__ = [
     "CODE_CONTRACT_INVALID",
     "CODE_CONTRACT_TOO_LARGE",
+    "CASE_KINDS",
+    "KIND_EXCHANGE",
+    "KIND_TRACE",
+    "MAX_TRACE_STEPS",
     "ContractFields",
     "ContractInvalidError",
     "ContractTooLargeError",
@@ -48,6 +57,7 @@ __all__ = [
     "pinned_version",
     "prepare_case",
     "prepare_cases",
+    "redact_trace",
     "validate_fields",
 ]
 
@@ -56,6 +66,16 @@ MAX_CASES = 500
 
 #: The most labels on a contract, and tags on a case.
 MAX_LABELS = 50
+
+#: A case that is one SCT-1.3 exchange.
+KIND_EXCHANGE = "exchange"
+#: A case that is a trace: a recorded run of an Arazzo workflow (SCT-4.3).
+KIND_TRACE = "trace"
+#: Every case kind (apiome-db V471 keeps the same list).
+CASE_KINDS = (KIND_EXCHANGE, KIND_TRACE)
+#: The most calls one trace case holds. A trace check reads up to 5,000; a saved case is kept
+#: smaller, as its 500 siblings are, so one contract stays a size a run can check in one go.
+MAX_TRACE_STEPS = 500
 
 #: Handles that are routes beside ``/contracts/{slug}`` (SCT-1.4 reserves them).
 RESERVED_SLUGS = ("check", "check-trace", "settings")
@@ -78,6 +98,7 @@ _MAX_NAME = 255
 _MAX_DESCRIPTION = 5000
 _MAX_LABEL = 100
 _CASE_KEYS = frozenset({"tags", "enabled"})
+_TRACE_CASE_KEYS = frozenset({"kind", "name", "expect", "trace", "tags", "enabled", "id"})
 
 Json = Dict[str, Any]
 
@@ -138,17 +159,19 @@ class ContractFields:
 
 @dataclass(frozen=True)
 class StoredCase:
-    """One case as it is stored: the redacted exchange and the columns beside it.
+    """One case as it is stored: the redacted exchange (or trace) and the columns beside it.
 
     Attributes:
         name: The case's name.
-        exchange: The redacted SCT-1.3 exchange without ``name``, ``expect`` and ``operation``.
+        exchange: The redacted SCT-1.3 exchange without ``name``, ``expect`` and ``operation`` — or,
+            for a trace case, the redacted canonical trace document.
         expect: ``valid`` or ``invalid``.
         operation: The operation hint, or ``None``.
         tags: Free-form tags.
         enabled: Whether a run checks the case.
         redactions: JSON pointers into ``exchange`` whose values redaction replaced.
         id: The case id to keep when the caller edits an existing case; ``None`` for a new one.
+        kind: :data:`KIND_EXCHANGE` or :data:`KIND_TRACE`.
     """
 
     name: str
@@ -159,14 +182,22 @@ class StoredCase:
     enabled: bool = True
     redactions: Tuple[str, ...] = ()
     id: Optional[str] = field(default=None, compare=False)
+    kind: str = KIND_EXCHANGE
+
+    @property
+    def is_trace(self) -> bool:
+        """Whether the case is a trace."""
+        return self.kind == KIND_TRACE
 
     def snapshot(self) -> Json:
         """The case as a revision keeps it (no id: a revision names content, not rows).
 
         Returns:
-            ``{name, expect, operation, tags, enabled, exchange, redactions}``.
+            ``{name, expect, operation, tags, enabled, exchange, redactions}``, plus
+            ``kind: "trace"`` for a trace case. An exchange case carries no ``kind``, so the hash
+            of every revision saved before trace cases existed is unchanged.
         """
-        return {
+        out: Json = {
             "name": self.name,
             "expect": self.expect,
             "operation": self.operation,
@@ -175,13 +206,29 @@ class StoredCase:
             "exchange": self.exchange,
             "redactions": list(self.redactions),
         }
+        if self.is_trace:
+            out["kind"] = KIND_TRACE
+        return out
+
+    def as_input(self) -> Json:
+        """The case as a caller sends it: an exchange, or ``{kind: "trace", name, trace}``.
+
+        Returns:
+            :meth:`as_exchange` for an exchange case; for a trace case its kind, name and trace.
+        """
+        if self.is_trace:
+            return {"kind": KIND_TRACE, "name": self.name, "trace": self.exchange}
+        return self.as_exchange()
 
     def as_exchange(self) -> Json:
         """The case as one SCT-1.3 exchange again (what the check engine reads).
 
         Returns:
-            The exchange with its ``name``, ``expect`` and ``operation`` put back.
+            The exchange with its ``name``, ``expect`` and ``operation`` put back (for a trace case,
+            :meth:`as_input`).
         """
+        if self.is_trace:
+            return self.as_input()
         out: Json = {"name": self.name, "protocol": self.exchange.get("protocol", "http")}
         if self.operation is not None:
             out["operation"] = self.operation
@@ -344,7 +391,7 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
     Args:
         raw: An SCT-1.3 exchange (``name``, ``protocol``, ``operation``, ``expect``, ``request``,
             ``response``) plus the case keys ``tags`` and ``enabled``, and ``id`` to keep an existing
-            case's id.
+            case's id — or a trace case, ``{kind: "trace", trace, name, tags, enabled, id}``.
         redact: The SCT-3.7 redactor every stored exchange goes through.
         index: The case's position, for messages and the default name.
 
@@ -358,6 +405,11 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
     where = f"cases[{index}]"
     if not isinstance(raw, Mapping):
         raise ContractInvalidError("a case is a JSON object", location=where)
+    kind = raw.get("kind", KIND_EXCHANGE)
+    if kind not in CASE_KINDS:
+        raise ContractInvalidError(f"`kind` is one of {', '.join(CASE_KINDS)}", location=f"{where}.kind")
+    if kind == KIND_TRACE:
+        return _prepare_trace_case(raw, redact=redact, index=index)
     case_id = raw.get("id")
     if case_id is not None and not isinstance(case_id, str):
         raise ContractInvalidError("must be a string", location=f"{where}.id")
@@ -365,7 +417,7 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
     if not isinstance(enabled, bool):
         raise ContractInvalidError("must be true or false", location=f"{where}.enabled")
     tags = _names(raw.get("tags"), f"{where}.tags")
-    exchange_in = {key: value for key, value in raw.items() if key not in _CASE_KEYS and key != "id"}
+    exchange_in = {key: value for key, value in raw.items() if key not in _CASE_KEYS and key not in ("id", "kind")}
     exchange = _exchange(exchange_in, where=where, index=index)
     redacted, pointers = redact(exchange)
     stored = _exchange(redacted, where=where, index=index)
@@ -381,6 +433,94 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
         enabled=enabled,
         redactions=tuple(pointers),
         id=case_id,
+    )
+
+
+def redact_trace(redact: Redactor, trace: Json) -> Tuple[Json, List[str]]:
+    """Redact every step of a trace with an exchange redactor.
+
+    Args:
+        redact: An SCT-3.7 exchange redactor.
+        trace: A canonical trace (:func:`app.contract_trace.parse_trace`).
+
+    Returns:
+        ``(trace, pointers)``: the trace with each step's exchange redacted (its ``stepId`` kept), and
+        the replaced values' pointers into the trace (``/steps/2/request/headers/0/value``).
+    """
+    steps: List[Json] = []
+    pointers: List[str] = []
+    for position, step in enumerate(trace.get("steps") or []):
+        exchange = {key: value for key, value in step.items() if key != "stepId"}
+        redacted, replaced = redact(exchange)
+        out: Json = {"stepId": step["stepId"]} if "stepId" in step else {}
+        out.update(redacted)
+        steps.append(out)
+        pointers.extend(f"/steps/{position}{pointer}" for pointer in replaced)
+    return {**trace, "steps": steps}, pointers
+
+
+def _trace(value: Any, *, where: str) -> Json:
+    """:func:`parse_trace`, its errors turned into contract errors located under ``where``."""
+    try:
+        trace = parse_trace(value)
+    except ExchangeParseError as exc:
+        error_type = ContractTooLargeError if exc.code == "LIMIT_EXCEEDED" else ContractInvalidError
+        location = f"{where}.{exc.location}" if exc.location and exc.location != "trace" else where
+        raise error_type(str(exc), location=location) from exc
+    if len(trace["steps"]) > MAX_TRACE_STEPS:
+        raise ContractTooLargeError(
+            f"a trace case holds at most {MAX_TRACE_STEPS} calls; this one has {len(trace['steps']):,}",
+            location=f"{where}.steps",
+        )
+    return trace
+
+
+def _prepare_trace_case(raw: Mapping[str, Any], *, redact: Redactor, index: int) -> StoredCase:
+    """Validate one trace case, redact its steps, and split it into the stored columns.
+
+    Args:
+        raw: ``{kind: "trace", trace, name?, tags?, enabled?, id?}``; ``expect`` may only be ``valid``.
+        redact: The redactor; it is handed the whole canonical trace.
+        index: The case's position.
+
+    Returns:
+        The case to store (``kind`` :data:`KIND_TRACE`).
+
+    Raises:
+        ContractInvalidError: An unknown key, a missing or invalid trace, ``expect: invalid``.
+        ContractTooLargeError: Over :data:`MAX_TRACE_STEPS` calls, or a body over 2 MiB.
+    """
+    where = f"cases[{index}]"
+    unknown = sorted(set(raw) - _TRACE_CASE_KEYS)
+    if unknown:
+        raise ContractInvalidError(
+            f"a trace case takes `trace`, `name`, `tags` and `enabled`, not `{unknown[0]}`",
+            location=f"{where}.{unknown[0]}",
+        )
+    if raw.get("expect", "valid") != "valid":
+        raise ContractInvalidError("a trace case is always `valid`", location=f"{where}.expect")
+    case_id = raw.get("id")
+    if case_id is not None and not isinstance(case_id, str):
+        raise ContractInvalidError("must be a string", location=f"{where}.id")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ContractInvalidError("must be true or false", location=f"{where}.enabled")
+    if "trace" not in raw:
+        raise ContractInvalidError("a trace case holds a `trace`", location=f"{where}.trace")
+    trace = _trace(raw["trace"], where=f"{where}.trace")
+    redacted, pointers = redact(trace)
+    if not isinstance(pointers, (list, tuple)) or not all(isinstance(p, str) for p in pointers):
+        raise ContractInvalidError("redaction returned an unreadable list of pointers", location=where)
+    stored = _trace(redacted, where=f"{where}.trace")
+    name = raw.get("name") or f"Trace of {stored['workflow']['id']}"
+    return StoredCase(
+        name=str(_text(name, f"{where}.name", limit=_MAX_NAME, required=True)),
+        exchange=stored,
+        tags=_names(raw.get("tags"), f"{where}.tags"),
+        enabled=enabled,
+        redactions=tuple(pointers),
+        id=case_id,
+        kind=KIND_TRACE,
     )
 
 

@@ -22,6 +22,11 @@ A run checks **every enabled case** of the contract's current revision with the 
 - or the `version` you give the run: a version label (a draft too), a revision id, `latest` or
   `latest-published`.
 
+A [trace case](workflow-traces.mdx#trace-cases-in-a-saved-contract) is checked step by step against the
+same version, with the stored workflow it names. Its entry in the run holds every step's result
+(`kind: "trace"`, `steps`, `order`) and its findings, each naming its step; it is one case in the
+counts.
+
 The run uses the contract's profile, reading mode and ignore rules. You can give it another
 `profile`, or check only some cases with `cases` (case ids or names). Disabled cases are counted, not
 checked.

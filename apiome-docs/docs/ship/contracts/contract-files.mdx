@@ -71,7 +71,7 @@ cases:
 | `consumer` | A consumer of the workspace's consumer registry: its id. |
 | `labels` | Free-form labels. |
 | `ignore` | Ignore rules, each with `reason` and at least one of `code`, `pointer` or `operation`, and an optional `expires` (`YYYY-MM-DD`). |
-| `cases` | The cases, in order — [inline](#inline-cases) or [in files of their own](#cases-in-files-of-their-own). |
+| `cases` | The cases, in order — [inline](#inline-cases), [in files of their own](#cases-in-files-of-their-own) or [traces of a workflow](#trace-cases). |
 
 The contract's **handle** is not in the file: it is the `{contract}` in the URL you import to, and
 the file's name when you export it (`checkout.contract.yaml`).
@@ -119,6 +119,41 @@ cases:
 A **suite** is a directory of contract files (`*.contract.yaml`, `*.contract.yml` or
 `*.contract.json`) and the files they name — for example a `contracts/` folder in the consumer's
 repository.
+
+### Trace cases
+
+A [trace case](workflow-traces.mdx#trace-cases-in-a-saved-contract) — a recorded run of an Arazzo
+workflow — is always written inline, with `kind: trace` and the trace under `trace`. Exporting a
+contract as a zip leaves it inline.
+
+```yaml
+cases:
+- name: Checkout works
+  kind: trace
+  tags:
+  - web
+  trace:
+    workflow:
+      id: checkout-flow
+      revision: project/checkout-flows/1.0.0
+    inputs:
+      sku: A-1
+    steps:
+    - request:
+        method: POST
+        path: /carts
+      response:
+        status: 201
+    - stepId: addItem
+      request:
+        method: POST
+        path: /carts/7/items
+      response:
+        status: 201
+```
+
+A trace case takes `name`, `kind`, `tags`, `enabled` and `trace`. Its trace is read in full when the
+file is imported; a trace that cannot be read is refused with its place (`cases[2].trace.steps[1]`).
 
 ### Canonical form
 

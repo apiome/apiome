@@ -195,6 +195,7 @@ from .provider_contract_routes import router as provider_contract_router
 from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
 from .contract_check_routes import router as contract_check_router
+from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
 from .contract_run_routes import router as contract_run_router
 from .contract_exchange_routes import router as contract_exchange_router
@@ -496,6 +497,8 @@ app.include_router(contract_file_schema_router)
 # contract_check_router: POST /v1/tenants/{tenant}/contracts/check — stateless contract check (SCT-2.5).
 # Mounted before contract_suite_router so the literal `check` is never read as a version reference.
 app.include_router(contract_check_router)
+# contract_trace_router: POST /v1/tenants/{tenant}/contracts/check-trace — stateless trace check (SCT-4.3).
+app.include_router(contract_trace_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).

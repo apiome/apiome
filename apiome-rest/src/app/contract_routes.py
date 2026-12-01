@@ -174,18 +174,28 @@ class ContractPage(BaseModel):
 
 
 class ContractCaseOut(BaseModel):
-    """A case: an SCT-1.3 exchange with its name, expectation, tags and enabled flag."""
+    """A case: an SCT-1.3 exchange, or a workflow trace, with its name, expectation, tags and enabled flag."""
 
     id: str
     position: int
+    kind: Literal["exchange", "trace"] = Field(
+        default="exchange", description="`exchange`: one exchange; `trace`: a recorded run of an Arazzo workflow."
+    )
     name: str
-    exchange: Dict[str, Any] = Field(description="The redacted `apiome.contract.exchange/v1` exchange.")
+    exchange: Optional[Dict[str, Any]] = Field(
+        default=None, description="The redacted `apiome.contract.exchange/v1` exchange (`null` for a trace case)."
+    )
+    trace: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description="The redacted `apiome.contract.trace/v1` document of a trace case (`null` for an exchange case).",
+    )
     expect: str
     operation: Optional[Dict[str, Any]] = None
     tags: List[str] = Field(default_factory=list)
     enabled: bool = True
     redactions: List[str] = Field(
-        default_factory=list, description="JSON pointers into `exchange` whose values were redacted."
+        default_factory=list,
+        description="JSON pointers into `exchange` (into `trace` for a trace case) whose values were redacted.",
     )
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -275,7 +285,10 @@ class _CaseSource(BaseModel):
 
     cases: Optional[List[Dict[str, Any]]] = Field(
         default=None,
-        description="Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`.",
+        description=(
+            "Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases "
+            '`{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document.'
+        ),
     )
     input: Optional[str] = Field(
         default=None,
@@ -354,6 +367,9 @@ class ContractCaseUpdateBody(BaseModel):
     protocol: Optional[str] = None
     request: Optional[Dict[str, Any]] = None
     response: Optional[Dict[str, Any]] = None
+    trace: Optional[Dict[str, Any]] = Field(
+        default=None, description="A trace case's whole `apiome.contract.trace/v1` document (trace cases only)."
+    )
     tags: Optional[List[str]] = None
     enabled: Optional[bool] = Field(default=None, description="`false` disables the case: a run skips it.")
     message: Optional[str] = Field(default=None, max_length=1000, description="The revision's message.")
@@ -1121,7 +1137,8 @@ def reorder_contract_cases(
     summary="Edit, enable or disable a case",
     description=(
         "Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` "
-        "or `enabled` (`false` disables it: a run skips it). An edited exchange is redacted again. Saved as a new "
+        "or `enabled` (`false` disables it: a run skips it). A trace case changes `name`, `trace` (the whole "
+        "document), `tags` or `enabled`. An edited exchange or trace is redacted again. Saved as a new "
         "revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`."
     ),
     response_model=ContractWriteOut,

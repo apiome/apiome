@@ -28,6 +28,7 @@ import psycopg2
 
 from .consumer_contract_store import ConsumerActor
 from .contract_model import (
+    KIND_EXCHANGE,
     ContractFields,
     ContractInvalidError,
     Redactor,
@@ -118,7 +119,7 @@ _CONTRACT_SELECT = """
 """
 
 _CASE_SELECT = """
-    SELECT id::text AS id, position, name, exchange, expect, operation_hint, tags, enabled, redactions,
+    SELECT id::text AS id, position, kind, name, exchange, expect, operation_hint, tags, enabled, redactions,
            created_at, updated_at
     FROM apiome.contract_case
     WHERE tenant_id = %s::uuid AND contract_id = %s::uuid
@@ -259,8 +260,13 @@ def read_contract(
 
 
 def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """A stored case row as the store answers it (the exchange with its name, expect, operation)."""
+    """A stored case row as the store answers it.
+
+    An exchange case answers ``exchange`` (with its name, expect and operation put back) and
+    ``trace: None``; a trace case (SCT-4.3) answers ``trace`` and ``exchange: None``.
+    """
     stored = StoredCase(
+        kind=row.get("kind") or KIND_EXCHANGE,
         name=row["name"],
         exchange=_json(row["exchange"]) or {},
         expect=row["expect"],
@@ -273,8 +279,10 @@ def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
     return {
         "id": row["id"],
         "position": row["position"],
+        "kind": stored.kind,
         "name": stored.name,
-        "exchange": stored.as_exchange(),
+        "exchange": None if stored.is_trace else stored.as_exchange(),
+        "trace": stored.exchange if stored.is_trace else None,
         "expect": stored.expect,
         "operation": stored.operation,
         "tags": list(stored.tags),
@@ -501,9 +509,9 @@ def _insert_cases(cursor: Any, tenant_id: str, contract_id: str, cases: Sequence
         cursor.execute(
             """
             INSERT INTO apiome.contract_case
-              (id, tenant_id, contract_id, position, name, exchange, expect, operation_hint, tags, enabled,
+              (id, tenant_id, contract_id, position, kind, name, exchange, expect, operation_hint, tags, enabled,
                redactions)
-            VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s::uuid, %s::uuid, %s, %s, %s::jsonb, %s, %s::jsonb,
+            VALUES (COALESCE(%s::uuid, gen_random_uuid()), %s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s, %s::jsonb,
                     %s::text[], %s, %s::jsonb)
             """,
             (
@@ -511,6 +519,7 @@ def _insert_cases(cursor: Any, tenant_id: str, contract_id: str, cases: Sequence
                 tenant_id,
                 contract_id,
                 position,
+                case.kind,
                 case.name,
                 json.dumps(case.exchange),
                 case.expect,

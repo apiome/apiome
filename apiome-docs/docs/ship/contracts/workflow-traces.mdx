@@ -10,8 +10,10 @@ the calls **in order**, and a way to say which call was which step — a HAR on 
 **trace** is that: the workflow it ran, the inputs it ran with, and the calls, in order.
 
 A trace is mapped to the workflow's steps, and then [each step is checked](#what-is-checked): its
-operation, its success criteria, the values passed between steps, and the order of the calls. The
-routes and the screen that take a trace are not yet available.
+operation, its success criteria, the values passed between steps, and the order of the calls. Check
+one [from the API](#check-a-trace-from-the-api), or keep it in a saved contract as a
+[trace case](#trace-cases-in-a-saved-contract) that runs whenever the contract runs. The **Contracts**
+screens for traces are not yet available.
 
 ## The trace file
 
@@ -39,7 +41,7 @@ A trace (`apiome.contract.trace/v1`) is JSON:
 | Key | What it is |
 | --- | --- |
 | `format` | `apiome.contract.trace/v1`. Optional when you write it; always present once it is read. |
-| `workflow` | The workflow the trace ran: its id (`"checkout-flow"`), or `{ "id", "revision" }` to name the revision of the stored workflow too. Required. |
+| `workflow` | The workflow the trace ran: its id (`"checkout-flow"`), or `{ "id", "revision" }`. In a [trace case](#trace-cases-in-a-saved-contract), `revision` names the version that stores the workflow (`project/checkout-flows/1.0.0`). Required. |
 | `inputs` | The workflow's inputs for this run, an object. Optional. |
 | `steps` | The calls, in the order they were made — at least one, at most **5,000**. Required. |
 
@@ -228,3 +230,111 @@ Their `exchangePointer` points into the trace (`/steps/3`).
 - A failure the workflow moved past with a `goto` still fails the trace.
 - The **trace** is `failed` when a step that counts, or the order, failed; `passed` when a step
   passed; `unchecked` when nothing could be checked.
+
+## Check a trace from the API
+
+`POST /v1/tenants/{tenant}/contracts/check-trace` checks one trace and stores nothing.
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/check-trace" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -H "Accept: text/markdown" \
+  -d '{
+    "workflow": "project/checkout-flows/1.0.0",
+    "trace": {
+      "workflow": "checkout-flow",
+      "inputs": { "sku": "A-1" },
+      "steps": [
+        { "request": { "method": "POST", "path": "/carts" },
+          "response": { "status": 201, "body": { "contentType": "application/json", "json": { "id": 7 } } } },
+        { "request": { "method": "POST", "path": "/carts/8/items",
+                       "body": { "contentType": "application/json", "json": { "sku": "A-1" } } },
+          "response": { "status": 201 } }
+      ]
+    }
+  }'
+```
+
+| Field | What it is |
+| --- | --- |
+| `workflow` | The version that stores the workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`, where `{version}` is a version label, a revision id, `latest` or `latest-published`. Required. |
+| `workflow_id` | The workflow's id. A trace document names its own; with a HAR it is required. |
+| `trace` | The [trace](#the-trace-file), as JSON. Send this or `input`. |
+| `input` | The trace as text: trace JSON, or a [HAR capture](#a-har-as-a-trace). |
+| `inputs` | The workflow's inputs, for a HAR. |
+| `har_urls`, `har_methods`, `har_statuses` | Which HAR entries to keep, as for a [check](check-a-payload.mdx). |
+| `spec` | The OpenAPI version the steps are checked against, as `spec` in a check. Leave it out to use the one version the workflow's steps were matched to when it was imported. |
+| `profile`, `mode`, `ignore`, `base_path` | As for a [check](check-a-payload.mdx#from-the-api). |
+
+When the workflow's steps call operations of more than one version, or of none in this workspace, name
+`spec`; the check is refused with `contracts-trace-spec-required` until you do.
+
+Checking a trace needs read access to the projects, like a check; an API key needs `contracts:check`.
+It counts against the same per-minute budget as a check, and is not written to the audit trail.
+
+### The report
+
+| Field | What it holds |
+| --- | --- |
+| `verdict` | `failed`, `passed` or `unchecked` — see [Verdicts](#verdicts). |
+| `spec`, `workflow` | The OpenAPI version and the stored workflow that were read. |
+| `summary` | How many calls, how many checked steps by verdict, how many attempts a retry superseded, and the findings by code. |
+| `steps` | One entry per call mapped to a step: `stepId`, `attempt`, `verdict`, the verdict of each check (`checks.operation`, `criteria`, `dataflow`, `outputs`), the criteria, the names of the outputs read, the findings and what was unchecked. |
+| `order` | What [mapping](#how-calls-are-mapped-to-steps) found: its findings, the calls not mapped, the steps no call reached and the steps that cannot be matched. |
+| `expiredIgnores` | Ignore rules that have expired and no longer ignore anything. |
+
+`Accept` chooses the format, as for a check: JSON (the default), `application/junit+xml` (one test case
+per checked call, plus one for the order), `text/markdown` (for a pull-request comment, with a table of
+the steps and the verdict of each check) or `application/sarif+json` (one result per finding; a
+`workflow.*` finding points into the Arazzo document).
+
+### Errors
+
+| Status | Code | When |
+| --- | --- | --- |
+| 400 | `contracts-check-reference-invalid` | `workflow` or `spec` is not a version reference. |
+| 404 | `contracts-check-reference-not-found` | The version is not in this workspace, or you cannot see it. |
+| 404 | `contracts-trace-workflow-not-found` | The version stores no workflow with that id. The message lists the ones it does store. |
+| 413 | `contracts-check-limit-exceeded` | More than 5,000 calls, or a body over 2 MiB. |
+| 422 | `contracts-check-request-invalid` | A field is wrong, or `workflow_id` is not the workflow the trace ran. |
+| 422 | `contracts-check-input-unreadable` | The trace cannot be read; `location` says where. |
+| 422 | `contracts-trace-spec-required` | The OpenAPI version cannot be told from the workflow; name it with `spec`. |
+| 429 | `contracts-check-rate-limited` | Over the workspace's budget; retry after `Retry-After` seconds. |
+
+## Trace cases in a saved contract
+
+A [saved contract](saved-contracts.mdx) can hold a trace as one of its cases, beside its exchange cases.
+It is stored, revisioned, redacted and run like any other case.
+
+```json
+{
+  "kind": "trace",
+  "name": "Checkout works",
+  "tags": ["web"],
+  "trace": {
+    "workflow": { "id": "checkout-flow", "revision": "project/checkout-flows/1.0.0" },
+    "inputs": { "sku": "A-1" },
+    "steps": [ … ]
+  }
+}
+```
+
+- **Add it** with `POST …/contracts/{contract}/cases` or when you create the contract, like any case.
+  A trace case is always `valid` and has no operation hint: its steps name their operations.
+- **At most 500 calls** per trace case.
+- **Redacted step by step.** Credentials and personal data are replaced in every call before the case
+  is stored, as for an exchange case
+  ([What is stored, and what never is](saved-contracts.mdx#what-is-stored-and-what-never-is)). Its
+  redaction list points into the trace: `/steps/1/request/headers/0/value`.
+- **Where the workflow is.** `workflow.revision` names the version that stores the workflow. Leave it
+  out and the workflow is looked for in the version the run checks.
+- **Edit it** with `PATCH …/cases/{case}`: `name`, `trace` (the whole trace), `tags` or `enabled`.
+- **In a run** the trace is checked against the run's version, step by step, and the run keeps every
+  step's result. It is one case of the run: its verdict counts like any other case's, and the run's
+  JUnit, Markdown and SARIF exports show its steps. A workflow that cannot be read makes the case
+  **unchecked**, with the reason. See [Contract runs](contract-runs.mdx#what-a-run-checks).
+- **In a contract file** a trace case is written inline, with `kind: trace`
+  ([Contract files](contract-files.mdx#a-contract-file)).
+- Reading a contract's cases answers `kind` for each case, and `trace` instead of `exchange` for a
+  trace case.

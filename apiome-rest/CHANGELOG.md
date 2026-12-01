@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.914.0] - 2026-12-01
+
+### Added
+- **Contracts: check a workflow trace, and workflow cases in contracts (SCT-4.3, #7394).** OpenAPI 1.735.0.
+  - `POST /v1/tenants/{t}/contracts/check-trace` checks a recorded run of an Arazzo workflow and stores nothing.
+    `workflow` names the version that stores the workflow (`project/{slug}/{version}` or `catalog/{item}/{version}`)
+    and `workflow_id` the workflow; the trace is a `trace` document (`apiome.contract.trace/v1`) or raw `input`
+    (trace JSON, or a HAR whose entries are the calls, with `inputs` and the `har_urls` / `har_methods` /
+    `har_statuses` filters). `spec` names the OpenAPI version the steps are checked against; left out, it is the
+    one version the workflow's steps resolved to (`422 contracts-trace-spec-required` when they resolved to none or
+    to several). `profile`, `mode`, `ignore` and `base_path` as for `…/contracts/check`.
+  - The report (`apiome.contract.trace-report/v1`) has the `spec`, the `workflow`, one entry per checked call (the
+    step, its attempt, the verdict of each check — operation, criteria, data flow, outputs — and its findings), the
+    `order` section and a `summary`. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json`
+    renders it with a step table.
+  - `versions:view`; API keys `contracts:check`. Counted against the workspace's check budget, read within the check
+    body limit, not audited. `404 contracts-trace-workflow-not-found` when the version stores no such workflow.
+  - **Trace cases.** A contract case can be `{kind: "trace", trace, name, tags, enabled}`: stored (apiome-db V471
+    `contract_case.kind`), revisioned and redacted step by step (its `redactions` point into the trace,
+    `/steps/1/request/headers/0/value`). At most 500 calls per trace case; always `expect: valid`, no operation hint.
+    Case reads answer `kind`, and `trace` (with `exchange: null`) for a trace case; `PATCH …/cases/{case_id}` changes a
+    trace case's `name`, `trace`, `tags` or `enabled`. The advice of a trace case says how many of its calls land on
+    an operation of the bound version.
+  - **Runs** check a trace case with the trace engine against the run's version and the workflow its
+    `workflow.revision` names (the contract's bound version when left out). The run record keeps every step's result;
+    the summary counts its findings, coverage counts its steps, and the JUnit, Markdown and SARIF exports render it
+    (one test case per trace case, its step table, `workflow.*` findings pointing into the Arazzo document). A
+    workflow that cannot be read makes the case `unchecked` with the reason.
+  - Contract files (`apiome.contract/v1`) hold trace cases inline (`kind: trace`); the JSON Schema has `traceCase`.
+
 ## [1.913.0] - 2026-12-01
 
 ### Added

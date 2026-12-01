@@ -94,13 +94,16 @@
   },
   "$defs": {
     "case": {
-      "description": "An inline exchange, or a `$file` reference to the exchanges in a file beside the contract file.",
+      "description": "An inline exchange, a `$file` reference to the exchanges in a file beside the contract file, or a trace of an Arazzo workflow run.",
       "oneOf": [
         {
           "$ref": "#/$defs/inlineCase"
         },
         {
           "$ref": "#/$defs/fileCase"
+        },
+        {
+          "$ref": "#/$defs/traceCase"
         }
       ]
     },
@@ -234,6 +237,152 @@
           "description": "`false` keeps the case but a run skips it."
         }
       }
+    },
+    "traceCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "trace"
+      ],
+      "description": "A recorded run of an Arazzo workflow, checked step by step: each call against its step's operation, the step's success criteria, the values passed between steps and the order.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The case's name."
+        },
+        "kind": {
+          "const": "trace",
+          "description": "Marks a trace case."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Free-form tags (at most 50)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "`false` keeps the case but a run skips it."
+        },
+        "trace": {
+          "$ref": "#/$defs/trace"
+        }
+      }
+    },
+    "trace": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "workflow",
+        "steps"
+      ],
+      "description": "An `apiome.contract.trace/v1` document: the workflow the trace ran, its inputs and its calls in order.",
+      "properties": {
+        "format": {
+          "const": "apiome.contract.trace/v1"
+        },
+        "workflow": {
+          "description": "The workflow's id, or `{id, revision}`; `revision` names the version that stores it (`project/{slug}/{version}` or `catalog/{item}/{version}`), the contract's bound version when left out.",
+          "oneOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "id"
+              ],
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1
+                },
+                "revision": {
+                  "type": "string",
+                  "minLength": 1
+                }
+              }
+            }
+          ]
+        },
+        "inputs": {
+          "type": "object",
+          "description": "The workflow's inputs for this run."
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "maxItems": 500,
+          "description": "The calls, in the order they were made.",
+          "items": {
+            "$ref": "#/$defs/traceStep"
+          }
+        }
+      }
+    },
+    "traceStep": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One call of a trace: an `apiome.contract.exchange/v1` exchange with an optional `stepId`.",
+      "properties": {
+        "stepId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The workflow step this call is; left out, the call is matched to a step from the operation it called."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 255,
+          "description": "The case's name."
+        },
+        "protocol": {
+          "enum": [
+            "http"
+          ],
+          "default": "http",
+          "description": "The protocol (HTTP only in this version)."
+        },
+        "operation": {
+          "$ref": "#/$defs/operation"
+        },
+        "expect": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "default": "valid",
+          "description": "`invalid` asserts that the spec rejects this payload (a negative case)."
+        },
+        "request": {
+          "$ref": "#/$defs/request"
+        },
+        "response": {
+          "$ref": "#/$defs/response"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "request"
+          ]
+        },
+        {
+          "required": [
+            "response"
+          ]
+        }
+      ]
     },
     "ignoreRule": {
       "type": "object",
