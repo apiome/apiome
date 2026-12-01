@@ -586,6 +586,41 @@ def contract_check(tenant_slug: str) -> str:
     return f"{V1}/tenants/{tenant_slug}/contracts/check"
 
 
+def contract_check_trace(tenant_slug: str) -> str:
+    """POST a workflow trace to check against a stored Arazzo workflow; stores nothing (SCT-4.3)."""
+    return f"{V1}/tenants/{tenant_slug}/contracts/check-trace"
+
+
+def saved_contracts(tenant_slug: str) -> str:
+    """GET (list) the workspace's saved contracts (SCT-3.2); filters go in the query string."""
+    return f"{V1}/tenants/{tenant_slug}/contracts"
+
+
+def saved_contract(tenant_slug: str, slug: str) -> str:
+    """One saved contract by handle (SCT-3.2)."""
+    return f"{saved_contracts(tenant_slug)}/{quote(slug, safe='')}"
+
+
+def saved_contract_cases(tenant_slug: str, slug: str) -> str:
+    """GET a saved contract's cases, in order (SCT-3.2)."""
+    return f"{saved_contract(tenant_slug, slug)}/cases"
+
+
+def saved_contract_file(tenant_slug: str, slug: str) -> str:
+    """GET (``?format=json``) or PUT a saved contract as an ``apiome.contract/v1`` file (SCT-3.5)."""
+    return f"{saved_contract(tenant_slug, slug)}/file"
+
+
+def saved_contract_runs(tenant_slug: str, slug: str) -> str:
+    """POST (start) or GET (list) a saved contract's runs (SCT-3.3)."""
+    return f"{saved_contract(tenant_slug, slug)}/runs"
+
+
+def saved_contract_run(tenant_slug: str, slug: str, number: int) -> str:
+    """GET one run of a saved contract, with its report once finished (SCT-3.3)."""
+    return f"{saved_contract_runs(tenant_slug, slug)}/{int(number)}"
+
+
 def contract_run(tenant_slug: str, version_ref: str) -> str:
     """POST a contract-suite execution against a verification target (ECA-2.1 / ECA-2.2).
 

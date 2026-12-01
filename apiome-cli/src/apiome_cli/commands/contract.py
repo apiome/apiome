@@ -1,4 +1,9 @@
-"""The ``apiome contract`` group: ``suite`` (ECA-1.1, #4729) and ``check`` (SCT-5.1, #7396).
+"""The ``apiome contract`` group: ``suite`` (ECA-1.1, #4729), ``check`` (SCT-5.1, #7396) and ``test`` (SCT-5.2, #7397).
+
+``apiome contract test ./contracts`` runs a suite: every ``apiome.contract/v1`` file is checked
+locally (nothing stored), or with ``--contract SLUG`` / ``--all --project P`` every saved contract
+is run on the server; one summary, ``--junit FILE`` for CI, exit codes as ``check``. The calls are
+in :mod:`apiome_cli.contract_test_run`, the model and renderings in :mod:`apiome_cli.contract_test`.
 
 ``apiome contract check exchange.json --project petstore --version 1.0.0`` checks recorded HTTP
 exchanges against a version through ``POST /v1/tenants/{tenant}/contracts/check`` and exits ``9``
@@ -26,6 +31,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import sys
 from pathlib import Path
 from typing import Any, Optional
@@ -42,23 +48,45 @@ from apiome_cli.contract_check import (
     CheckInput,
     CheckInputError,
     build_request_body,
+    exit_code_for_refusal,
     exit_code_for_report,
     operation_hint,
     parse_har_filters,
     parse_ignore_rules,
     read_body_exchange,
     read_inputs,
+    refusal_message,
     render_report_text,
     spec_reference,
 )
 from apiome_cli.contract_exchange_sources import SOURCES
+from apiome_cli.contract_file import ContractFileError
+from apiome_cli.contract_test import (
+    SuiteResult,
+    detect_build_url,
+    exit_code_for_suite,
+    render_junit,
+    render_markdown,
+    render_text,
+    suite_json,
+)
+from apiome_cli.contract_test_run import (
+    SuiteAborted,
+    SuiteOptions,
+    check_contract_file,
+    list_project_contracts,
+    load_suite,
+    record_contract_file,
+    run_saved_contract,
+)
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
 from apiome_cli.output import emit_json, json_mode_from_context
+from apiome_cli.pact_record import detect_commit
 
 app = typer.Typer(
     name="contract",
-    help="Check recorded exchanges against a version, and compile contract suites.",
+    help="Check recorded exchanges against a version, run contract suites, and compile contract suites.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -270,11 +298,6 @@ def _emit_summary(manifest: dict[str, Any], *, reference: str, out: Optional[Pat
 
 # ------------------------------------------------------------------------------------------ check
 
-#: HTTP statuses that mean "the check could not run" (exit 1) rather than "the request was wrong"
-#: (exit 2): a batch over the size or time budget, the rate limit, and any server error.
-_COULD_NOT_RUN = frozenset({413, 429})
-
-
 def _read_input(path: str) -> CheckInput:
     """Read one ``FILE`` argument (``-`` is stdin).
 
@@ -288,29 +311,6 @@ def _read_input(path: str) -> CheckInput:
         return CheckInput(path, Path(path).read_bytes())
     except OSError as exc:
         raise CheckInputError(f"{path}: cannot be read ({exc.strerror or exc}).") from exc
-
-
-def _refusal_message(response: httpx.Response) -> str:
-    """One line (or a few) for a refused check: ``[code] message`` and where in the input.
-
-    The route answers ``{"detail": {"code", "message", …}}``; anything else falls back to the
-    status and the body text.
-
-    :param response: The non-2xx response.
-    :returns: The message for stderr.
-    """
-    try:
-        payload = response.json()
-    except ValueError:
-        payload = None
-    detail = payload.get("detail") if isinstance(payload, dict) else None
-    if isinstance(detail, dict):
-        line = f"HTTP {response.status_code} [{detail.get('code') or 'error'}] {detail.get('message') or ''}".rstrip()
-        where = [f"{key} {detail[key]}" for key in ("reason", "index", "line", "location") if detail.get(key) is not None]
-        return line + (f"\n  {', '.join(where)}" if where else "")
-    if isinstance(detail, str):
-        return f"HTTP {response.status_code}: {detail}"
-    return f"HTTP {response.status_code}: {response.text.strip() or response.reason_phrase}"
 
 
 def _post_check(client: Any, path: str, body: dict[str, Any], accept: str) -> httpx.Response:
@@ -327,10 +327,8 @@ def _post_check(client: Any, path: str, body: dict[str, Any], accept: str) -> ht
     response = client.post_raw(path, json=body, headers={"Accept": accept})
     if response.is_success:
         return response
-    typer.echo(_refusal_message(response), err=True)
-    status = response.status_code
-    could_not_run = status in _COULD_NOT_RUN or status >= 500
-    raise typer.Exit(EXIT_ERROR if could_not_run else EXIT_USAGE)
+    typer.echo(refusal_message(response), err=True)
+    raise typer.Exit(exit_code_for_refusal(response.status_code))
 
 
 @app.command("check")
@@ -464,5 +462,156 @@ def check_exchanges(
             typer.echo(f"Wrote the {output_format} report to {out}")
 
     code = exit_code_for_report(report, fail_on_unchecked=fail_on_unchecked)
+    if code:
+        raise typer.Exit(code)
+
+
+# ------------------------------------------------------------------------------------------- test
+
+#: ``--format`` values of ``apiome contract test``.
+_TEST_FORMATS = ("text", "md")
+
+
+def _test_usage(message: str) -> None:
+    """Print a usage problem of ``apiome contract test`` and exit 2."""
+    typer.echo(message, err=True)
+    raise typer.Exit(EXIT_USAGE)
+
+
+@app.command("test")
+def test_contracts(
+    ctx: typer.Context,
+    paths: list[Path] | None = typer.Argument(
+        None,
+        metavar="[PATH]...",
+        help="Contract files (*.contract.yaml|yml|json) or directories searched for them. Default: the current directory.",
+        show_default=False,
+    ),
+    contract: list[str] | None = typer.Option(
+        None, "--contract", help="Run this saved contract (its handle) on the server instead of files. Repeatable."
+    ),
+    run_all: bool = typer.Option(False, "--all", help="Run every saved contract of --project on the server."),
+    project: str | None = typer.Option(None, "--project", help="The project whose saved contracts --all runs."),
+    version: str | None = typer.Option(
+        None,
+        "--version",
+        help="Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published').",
+    ),
+    tag: list[str] | None = typer.Option(None, "--tag", help="Check only cases with this tag. Repeatable (any matches)."),
+    case: list[str] | None = typer.Option(None, "--case", help="Check only the case with this name. Repeatable."),
+    junit: Path | None = typer.Option(None, "--junit", help="Also write the results as a JUnit XML file."),
+    output_format: str = typer.Option(
+        "text", "--format", help="How to print the results: text, or md (Markdown, for a pull-request comment)."
+    ),
+    json_output: bool = typer.Option(False, "--json", help="Print the results as JSON (same as the global --json)."),
+    record: bool = typer.Option(
+        False,
+        "--record",
+        help="Also store a run (trigger cli) of the saved contract with each file's project and name.",
+    ),
+    commit: str | None = typer.Option(
+        None, "--commit", help="The commit stored runs name. Default: the CI's commit variable, else git HEAD."
+    ),
+    build_url: str | None = typer.Option(
+        None, "--build-url", help="The CI build stored runs link to. Default: read from the CI's variables."
+    ),
+    fail_on_unchecked: bool = typer.Option(
+        False, "--fail-on-unchecked", help="Exit 8 when a case could not be checked and none failed."
+    ),
+    timeout: int = typer.Option(
+        900, "--timeout", min=1, help="Seconds to wait for each saved contract's run to finish."
+    ),
+) -> None:
+    """Run a suite of contracts: contract files checked locally, or saved contracts run on the server.
+
+    With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and
+    checked against the version its policy names (or --version); nothing is stored unless
+    --record. With --contract SLUG or --all --project P, each saved contract is run on the server
+    (a stored run, trigger cli) and the command waits for it.
+
+    Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names
+    stay the same across runs.
+
+    Exit codes: 0 passed, 9 a case failed, 8 a case was unchecked (with --fail-on-unchecked),
+    1 a contract could not run, 2 usage, input or credential problems.
+    """
+    as_json = json_output or json_mode_from_context(ctx)
+    saved_mode = bool(contract) or run_all
+    if output_format not in _TEST_FORMATS:
+        _test_usage(f"--format must be one of {', '.join(_TEST_FORMATS)}.")
+    if as_json and output_format != "text":
+        _test_usage("--json and --format md both print to stdout; give one.")
+    if saved_mode and paths:
+        _test_usage("Give PATHs (contract files) or --contract / --all (saved contracts), not both.")
+    if contract and run_all:
+        _test_usage("Give --contract SLUG or --all --project P, not both.")
+    if run_all != bool(project):
+        _test_usage("--all needs --project, and --project goes with --all.")
+    if record and saved_mode:
+        _test_usage("--record stores a run of a contract file's saved contract; a saved contract's run is stored already.")
+    if version is not None and not version.strip():
+        _test_usage("--version must not be empty.")
+
+    suite_files = []
+    if not saved_mode:
+        try:
+            suite_files = load_suite(list(paths or [Path(".")]))
+        except ContractFileError as exc:
+            _test_usage(str(exc))
+        if not suite_files:
+            _test_usage(f"No contract files (*.contract.yaml, .yml or .json) under {', '.join(str(p) for p in paths or ['.'])}.")
+
+    progress_on = sys.stderr.isatty() and not as_json
+    needs_ci = record or saved_mode
+    options = SuiteOptions(
+        version=version.strip() if version else None,
+        tags=tuple(tag or ()),
+        names=tuple(case or ()),
+        commit=(commit or detect_commit(os.environ)) if needs_ci else None,
+        build_url=(build_url or detect_build_url(os.environ)) if needs_ci else None,
+        timeout=float(timeout),
+        progress=(lambda line: typer.echo(line, err=True)) if progress_on else (lambda _line: None),
+    )
+
+    client, tenant_slug = tenant_scoped_client(ctx)
+    suite = SuiteResult()
+    try:
+        if saved_mode:
+            slugs = list(contract or []) if contract else list_project_contracts(client, tenant_slug, str(project))
+            if not slugs:
+                _test_usage(f"Project {project} has no saved contracts.")
+            for slug in slugs:
+                suite.contracts.append(run_saved_contract(client, tenant_slug, slug, options))
+        else:
+            for item in suite_files:
+                result = check_contract_file(client, tenant_slug, item, options)
+                if record and not result.error:
+                    record_contract_file(client, tenant_slug, item, result, options)
+                suite.contracts.append(result)
+    except SuiteAborted as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(exc.exit_code) from exc
+
+    if junit is not None:
+        junit.write_text(render_junit(suite), encoding="utf-8")
+    if as_json:
+        emit_json(suite_json(suite))
+    else:
+        typer.echo(render_markdown(suite) if output_format == "md" else render_text(suite), nl=False)
+        if junit is not None:
+            typer.echo(f"Wrote the JUnit report to {junit}", err=output_format == "md")
+
+    code = exit_code_for_suite(suite, fail_on_unchecked=fail_on_unchecked)
+    unmatched = [name for name in options.names if name not in options.matched_names]
+    if unmatched:
+        typer.echo(f"--case matched no case: {', '.join(unmatched)}", err=True)
+    if (tag or case) and not any(contract_result.cases for contract_result in suite.contracts) and code == 0:
+        typer.echo("No case matches --tag / --case.", err=True)
+        code = EXIT_USAGE
+    record_exits = [r.recorded.get("exit") for r in suite.contracts if r.recorded and r.recorded.get("exit")]
+    if record_exits and code == 0:
+        code = max(record_exits)
+    if unmatched and code == 0:
+        code = EXIT_USAGE
     if code:
         raise typer.Exit(code)

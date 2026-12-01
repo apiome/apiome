@@ -560,6 +560,12 @@ curl -si https://api.example.com/v1/payments/42 | apiome contract check - --proj
 apiome contract check --response-body payment.json --status 200 --operation getPayment --project payments-api --version 1.0.0
 apiome contract check ./captures/*.json --project payments-api --version 1.0.0 --format junit --out ./artifacts/contract-check.xml
 
+# Run a suite of contract files (SCT-5.2): one summary, JUnit for CI, exit 9 when a case fails
+apiome contract test ./contracts --junit ./artifacts/contract-tests.xml
+apiome contract test ./contracts --version 2.1.0-draft --format md > contract-tests.md
+apiome contract test ./contracts --record            # also store a cli run of each file's saved contract
+apiome contract test --all --project payments-api    # run the saved contracts on the server
+
 # Contract verification against a registered target (ECA-2.2): run + JUnit/JSON CI artifacts
 # Exit 0 only when the stored outcome is passed; evidence id and failure codes print on failure
 # Target auth is env/stored on the server — never pasted on the CLI

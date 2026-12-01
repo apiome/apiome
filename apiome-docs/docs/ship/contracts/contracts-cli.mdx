@@ -1,18 +1,19 @@
 ---
 title: "Contracts from the CLI"
-description: Check requests and responses against a version with apiome contract check.
+description: Check payloads and run contract suites with apiome contract check and test.
 sidebar_position: 9
-tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes]
+tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record]
 ---
 
-`apiome contract` brings Contracts to a terminal and a pipeline. Today it has two commands:
+`apiome contract` brings Contracts to a terminal and a pipeline. Today it has three commands:
 
 | Command | What it does |
 | --- | --- |
 | [`apiome contract check`](#check-a-payload) | Checks recorded requests and responses against a project version. Stores nothing. |
+| [`apiome contract test`](#run-a-suite-of-contracts) | Runs a folder of [contract files](contract-files.mdx), or saved contracts, as one suite with JUnit and exit codes for CI. |
 | `apiome contract suite` | Compiles a version's executable contract suite (see the [CLI reference](../../reference/cli/contract.md#contract-suite)). |
 
-Running a folder of contract files, managing saved contracts and checking a workflow trace from the
+Managing saved contracts (`list`, `push`, `pull`) and checking a single workflow trace from the
 terminal are not yet available.
 
 Before you start, [install the CLI](../../reference/install-the-cli.md) and
@@ -165,3 +166,101 @@ same file the API gives for that `Accept` header.
 
 All codes are listed in [Exit codes](../../reference/cli/exit-codes.md); every option is in the
 [`apiome contract` reference](../../reference/cli/contract.md#contract-check).
+
+## Run a suite of contracts
+
+`apiome contract test` runs every contract your repository promises and gives one answer. Point it
+at a folder of [contract files](contract-files.mdx):
+
+```bash
+apiome contract test ./contracts
+```
+
+1. **Name the contracts.** Pass contract files (`*.contract.yaml`, `.yml` or `.json`) or folders,
+   which are searched for them. With no path, the current folder is searched.
+2. **Read the results.** Each contract is checked against the version its `versionPolicy` names, and
+   each case gets **passed**, **failed** or **unchecked**. Disabled cases are listed as **disabled**
+   and not checked.
+3. **Read the summary.** One line counts every case of every contract, and **Failures** lists each
+   failing case by file, case and finding.
+
+Each file is read on your machine, with its `$file` cases. Its exchange cases go to Apiome as one
+check, and each [trace case](workflow-traces.mdx) as one trace check, so the answer is the one the
+[API](check-a-payload.mdx#from-the-api) gives. Nothing is stored. A file that cannot be read stops
+the command before anything is sent, with the file and the place in it.
+
+### Which version, which cases
+
+| Option | What it does |
+| --- | --- |
+| `--version V` | Check every contract against this version instead of the one its policy names: a label (a draft's too), a revision id, `latest` or `latest-published`. Use it to check the draft of a pull request's branch. |
+| `--tag smoke` | Check only cases with this tag. Repeat it for more tags; a case with any of them is checked. |
+| `--case "Get one pet"` | Check only the case with this name. Repeat it for more cases. A name that matches no case is a usage error. |
+| `--fail-on-unchecked` | Exit `8` when a case could not be checked and none failed. |
+
+Without `--version`, a `pinned:<version>` contract is checked against that version, a
+`latest-published` contract against the newest published version, and an `every-version` contract
+against the newest version.
+
+### What you see
+
+```text
+contracts/pets.contract.yaml — Pets against project/petstore/latest-published (version 1.0.0): failed
+    [passed] #1 Get one pet — GET /pets/{petId}
+    [failed] #2 Bad id — GET /pets/{petId}
+        response.body.schema: expected integer but got "two" at /response/body/json/id
+    [disabled] #3 Old checkout
+
+Failures:
+  contracts/pets.contract.yaml › #2 Bad id › response.body.schema: expected integer but got "two" at /response/body/json/id
+
+Summary: 1 contract · 2 cases: 1 passed · 1 failed · 0 unchecked · 1 disabled
+Verdict: failed
+```
+
+Each case is named by its place in the contract and its name (`#2 Bad id`). On a terminal the
+command also says which contract it is checking; in CI it stays quiet.
+
+### Run saved contracts
+
+Run [saved contracts](saved-contracts.mdx) on Apiome instead of files with `--contract` or `--all`:
+
+```bash
+apiome contract test --contract checkout-flow --contract pet-lookup
+apiome contract test --all --project petstore --version 2.1.0
+```
+
+Each contract starts a [run](contract-runs.mdx) with the trigger **cli**, and the command waits for it.
+The run is stored, so it shows in the contract's history. `--version`, `--tag` and `--case` work as
+they do for files. A run still checking after `--timeout` seconds (900 by default) is reported as
+could not run; it carries on in Apiome.
+
+Runs started by the command carry the commit and the CI build in their message. Both are read from
+the CI's variables; give `--commit` and `--build-url` to set them.
+
+### Record a run of a contract file
+
+`--record` checks your contract files as usual, then stores a run of each file's saved contract — the
+one in the same project with the same name:
+
+```bash
+apiome contract test ./contracts --record
+```
+
+The run has the trigger **cli** and the commit and build URL in its message, and shows in the
+contract's history. Apiome runs the **saved** contract's cases, so if they are not the same as the
+file's, the command warns you: push the file to the saved contract first to record exactly what was
+checked. A file with no saved contract of its name is reported and skipped.
+
+### For scripts and CI
+
+| You want | Use |
+| --- | --- |
+| A JUnit file for the test tab | `--junit contract-tests.xml`. The test names are the same on every run. |
+| A pull-request comment | `--format md > contract-tests.md` |
+| The results as JSON | `--json` (or the global `apiome --json`): an `apiome.contract.test-report/v1` document with every case and its findings. |
+
+The exit codes are the [ones `apiome contract check` uses](#exit-codes): `9` when a case failed,
+`8` when one was unchecked with `--fail-on-unchecked`, `1` when a contract could not run, and `2`
+for a usage problem. A contract that could not run does not stop the others; a rejected API key
+does. See [Contracts in CI](contracts-ci.mdx) for a complete pipeline.

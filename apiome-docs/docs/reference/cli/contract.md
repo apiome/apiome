@@ -1,6 +1,6 @@
 ---
 title: "apiome contract"
-description: "Check recorded exchanges against a version, and compile contract suites."
+description: "Check recorded exchanges against a version, run contract suites, and compile contract suites."
 sidebar_position: 11
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,13 +12,13 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome contract {#contract}
 
-Check recorded exchanges against a version, and compile contract suites.
+Check recorded exchanges against a version, run contract suites, and compile contract suites.
 
 ```text
 apiome contract [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`check`](#contract-check), [`suite`](#contract-suite).
+Subcommands: [`check`](#contract-check), [`suite`](#contract-suite), [`test`](#contract-test).
 
 ## apiome contract check {#contract-check}
 
@@ -84,3 +84,42 @@ apiome contract suite [OPTIONS]
 | `--operation` | text (repeatable) |  |  | Restrict to this operation key (repeatable), e.g. 'GET /pets/{petId}'. |
 | `--max-operations` | integer range |  |  | Cap on compiled operations. Truncation is reported as a finding. |
 | `--out` | path |  |  | Write the manifest's canonical bytes to this file (the bytes the digest covers). |
+
+## apiome contract test {#contract-test}
+
+Run a suite of contracts: contract files checked locally, or saved contracts run on the server.
+
+With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and checked against the version its policy names (or --version); nothing is stored unless --record. With --contract SLUG or --all --project P, each saved contract is run on the server (a stored run, trigger cli) and the command waits for it.
+
+Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names stay the same across runs.
+
+Exit codes: 0 passed, 9 a case failed, 8 a case was unchecked (with --fail-on-unchecked), 1 a contract could not run, 2 usage, input or credential problems.
+
+```text
+apiome contract test [OPTIONS] [PATH]...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `PATHS...` | path |  | Contract files (*.contract.yaml\|yml\|json) or directories searched for them. Default: the current directory. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--contract` | text (repeatable) |  |  | Run this saved contract (its handle) on the server instead of files. Repeatable. |
+| `--all` | flag |  |  | Run every saved contract of --project on the server. |
+| `--project` | text |  |  | The project whose saved contracts --all runs. |
+| `--version` | text |  |  | Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published'). |
+| `--tag` | text (repeatable) |  |  | Check only cases with this tag. Repeatable (any matches). |
+| `--case` | text (repeatable) |  |  | Check only the case with this name. Repeatable. |
+| `--junit` | path |  |  | Also write the results as a JUnit XML file. |
+| `--format` | text | `text` |  | How to print the results: text, or md (Markdown, for a pull-request comment). |
+| `--json` | flag |  |  | Print the results as JSON (same as the global --json). |
+| `--record` | flag |  |  | Also store a run (trigger cli) of the saved contract with each file's project and name. |
+| `--commit` | text |  |  | The commit stored runs name. Default: the CI's commit variable, else git HEAD. |
+| `--build-url` | text |  |  | The CI build stored runs link to. Default: read from the CI's variables. |
+| `--fail-on-unchecked` | flag |  |  | Exit 8 when a case could not be checked and none failed. |
+| `--timeout` | integer range | `900` |  | Seconds to wait for each saved contract's run to finish. |

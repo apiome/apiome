@@ -230,14 +230,14 @@ EXIT_REFRESH_CHECK_FAILED = 7
 #: partial archive from none. Another per-command use of 7.
 EXIT_EXPORT_PARTIAL = 7
 
-#: ``apiome contract check --fail-on-unchecked`` (SCT-5.1, #7396): no exchange failed, but at least
-#: one was **unchecked** — it reached no operation, or a part of it could not be read — so the check
-#: says nothing about it. Without ``--fail-on-unchecked`` such a run exits ``0``. Another
-#: per-command use of 8.
+#: ``apiome contract check`` / ``apiome contract test`` ``--fail-on-unchecked`` (SCT-5.1, #7396;
+#: SCT-5.2, #7397): no exchange or case failed, but at least one was **unchecked** — it reached no
+#: operation, or a part of it could not be read — so the check says nothing about it. Without
+#: ``--fail-on-unchecked`` such a run exits ``0``. Another per-command use of 8.
 EXIT_CONTRACT_UNCHECKED = 8
 
-#: ``apiome contract check`` (SCT-5.1, #7396): the check ran and at least one exchange **failed**
-#: its contract — an error finding, or a negative case (``expect: invalid``) the spec accepted.
+#: ``apiome contract check`` (SCT-5.1, #7396) and ``apiome contract test`` (SCT-5.2, #7397): the
+#: check ran and at least one exchange (or case of a suite) **failed** its contract — an error finding, or a negative case (``expect: invalid``) the spec accepted.
 #: Distinct from :data:`EXIT_ERROR` (the check could not run: transport, 5xx, a batch over the
 #: time budget or the rate limit) and :data:`EXIT_USAGE` (bad flags, an unreadable input, an
 #: unknown version, a rejected credential) so CI can gate on the verdict itself.
