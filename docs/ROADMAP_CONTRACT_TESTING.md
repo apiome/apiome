@@ -97,7 +97,7 @@ flowchart LR
 | Epic | Title | MVP issues | Issues |
 | --- | --- | --- | --- |
 | ✅ SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
-| SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
+| ✅ SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
 | SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
 | SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
 | SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
@@ -166,7 +166,7 @@ flowchart LR
 - **Technical Stack:** FastAPI, PostgreSQL.
 - **Documentation (Docusaurus):** Pages: `workspace/api-keys.mdx` (scopes and preset), `workspace/roles.mdx`, `govern/access-audit.mdx` (new events). Screenshots: `roles` and `api-keys` ids refreshed if the lists change. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-### SCT-EPIC-2 · [#7367](https://github.com/apiome/apiome/issues/7367) — Check engine for OpenAPI
+### ✅ SCT-EPIC-2 · [#7367](https://github.com/apiome/apiome/issues/7367) — Check engine for OpenAPI
 
 **Goal.** Answer one question with evidence: does this request and this response fit this operation of this project version?
 
