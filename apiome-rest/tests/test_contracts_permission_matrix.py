@@ -63,8 +63,8 @@ PATH_VALUES = {
     "version_ref": "project/payments/1.0.0",
 }
 
-#: The issues of SCT epics 2–4, and SCT-6.8 (the settings route owns ``contracts.settings.update``).
-PLANNED_ISSUES = {7382, 7386, 7387, 7389, 7390, 7394, 7410}
+#: The issues of SCT epics 2–4 (SCT-3.4's schedule routes included), and SCT-6.8 (the settings route owns ``contracts.settings.update``).
+PLANNED_ISSUES = {7382, 7386, 7387, 7388, 7389, 7390, 7394, 7410}
 
 #: Mounted paths that belong to the Contracts area or share its prefix.
 _AREA_PREFIXES = ("/v1/tenants/{tenant_slug}/contracts", "/v1/contracts")

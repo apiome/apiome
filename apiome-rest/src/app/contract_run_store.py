@@ -32,16 +32,19 @@ __all__ = [
     "RUN_RUNNING",
     "RunNotFoundError",
     "fail_run",
+    "VERDICT_CHANGED",
     "fail_stale_runs",
     "finish_run",
     "latest_runs_by_version",
     "list_run_cases",
     "list_runs",
     "mark_gate_referenced",
+    "pair_already_run",
     "prune_contract_runs",
     "read_run",
     "read_run_case",
     "record_run_cases",
+    "record_verdict_change",
     "run_settings",
     "start_run",
 ]
@@ -58,12 +61,15 @@ RUN_COMPLETE = "complete"
 #: A run that stopped without a verdict.
 RUN_ERROR = "error"
 
+#: The ``contract_event`` type raised when a run's verdict differs from the previous one (SCT-3.4).
+VERDICT_CHANGED = "contract.verdict.changed"
+
 _RUN_COLUMNS = """
     r.id::text AS id, r.number, r.contract_id::text AS contract_id, r.revision_id::text AS revision_id,
     r.revision_number, r.version_id::text AS version_id, r.version_label, r.spec_ref, r.spec_sha256,
     r.trigger, r.actor_label, r.message, r.profile, r.mode, r.ignore_rules, r.state, r.verdict, r.counts,
     r.case_count, r.cases_done, r.error, r.report_extra, r.started_at, r.finished_at, r.duration_ms,
-    r.gate_referenced_at, r.created_at
+    r.gate_referenced_at, r.created_at, r.policy_target
 """
 
 
@@ -132,6 +138,7 @@ def start_run(
     trigger: str,
     actor: ConsumerActor,
     message: Optional[str] = None,
+    policy_target: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Open a run (state ``running``) with the next number of its contract.
 
@@ -147,6 +154,9 @@ def start_run(
         trigger: ``manual`` | ``cli`` | ``publish`` | ``schedule`` | ``draft-change``.
         actor: Who started it.
         message: An optional note.
+        policy_target: The policy target the run answers for (SCT-3.4,
+            :func:`app.contract_automation.policy_target_key`); a run's verdict is compared with the
+            previous finished run for the same target.
 
     Returns:
         The run (see :func:`read_run`).
@@ -168,9 +178,9 @@ def start_run(
             INSERT INTO apiome.contract_run
               (tenant_id, contract_id, number, revision_id, revision_number, version_id, version_label,
                spec_ref, spec_sha256, trigger, actor_id, actor_label, message, profile, mode, ignore_rules,
-               state, counts, case_count)
+               state, counts, case_count, policy_target)
             VALUES (%s::uuid, %s::uuid, %s, %s::uuid, %s, %s::uuid, %s, %s, %s, %s, %s::uuid, %s, %s, %s, %s,
-                    %s::jsonb, 'running', %s::jsonb, %s)
+                    %s::jsonb, 'running', %s::jsonb, %s, %s)
             RETURNING {_RUN_COLUMNS.replace("r.", "")}
             """,
             (
@@ -192,6 +202,7 @@ def start_run(
                 json.dumps(list(policy.get("ignore") or [])),
                 json.dumps({"disabled": int(disabled)}),
                 int(case_count),
+                policy_target,
             ),
         )
         return _run(dict(cursor.fetchone()))
@@ -322,6 +333,92 @@ def mark_gate_referenced(db: Any, tenant_id: str, run_id: str) -> bool:
         (run_id, tenant_id),
     )
     return bool(rows)
+
+
+def pair_already_run(execute_query: Any, tenant_id: str, revision_id: str, spec_sha256: str) -> bool:
+    """Whether a contract revision has already been run against a spec stamp (SCT-3.4).
+
+    A run still checking counts; a run that ended in ``error`` does not, so a pair whose run was
+    cut short (its server restarted) can be run again.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The contract's tenant.
+        revision_id: The contract revision.
+        spec_sha256: The spec content stamp (SHA-256 of the rendered document).
+
+    Returns:
+        ``True`` when a run of that pair exists.
+    """
+    rows = execute_query(
+        """
+        SELECT 1 FROM apiome.contract_run
+        WHERE revision_id = %s::uuid AND spec_sha256 = %s AND tenant_id = %s::uuid AND state <> 'error'
+        LIMIT 1
+        """,
+        (revision_id, spec_sha256, tenant_id),
+    )
+    return bool(rows)
+
+
+_VERDICT_CHANGE_SQL = """
+WITH cur AS (
+    SELECT id, tenant_id, contract_id, number, verdict, policy_target, version_id, version_label,
+           spec_sha256, revision_number, trigger, counts
+    FROM apiome.contract_run
+    WHERE id = %s::uuid AND tenant_id = %s::uuid AND state = 'complete' AND policy_target IS NOT NULL
+),
+prev AS (
+    SELECT r.number, r.verdict, r.version_id, r.version_label
+    FROM apiome.contract_run r, cur
+    WHERE r.tenant_id = cur.tenant_id AND r.contract_id = cur.contract_id
+      AND r.policy_target = cur.policy_target AND r.state = 'complete' AND r.number < cur.number
+    ORDER BY r.number DESC
+    LIMIT 1
+)
+INSERT INTO apiome.contract_event (tenant_id, contract_id, run_id, event_type, payload)
+SELECT cur.tenant_id, cur.contract_id, cur.id, %s,
+       jsonb_build_object(
+           'policy_target', cur.policy_target,
+           'verdict', cur.verdict,
+           'previous_verdict', prev.verdict,
+           'run', cur.number,
+           'previous_run', prev.number,
+           'revision', cur.revision_number,
+           'trigger', cur.trigger,
+           'version_id', cur.version_id::text,
+           'version_label', cur.version_label,
+           'previous_version_label', prev.version_label,
+           'spec_sha256', btrim(cur.spec_sha256),
+           'counts', cur.counts
+       )
+FROM cur JOIN prev ON prev.verdict IS DISTINCT FROM cur.verdict
+RETURNING id::text AS id, payload
+"""
+
+
+def record_verdict_change(db: Any, tenant_id: str, run_id: str) -> Optional[Dict[str, Any]]:
+    """Raise ``contract.verdict.changed`` when a finished run's verdict differs from the previous one.
+
+    "The previous one" is the newest finished (``complete``) run of the same contract for the same
+    policy target (``contract_run.policy_target``) with a lower number. A contract's first run for a
+    target has nothing to differ from and raises nothing; a run without a policy target (one started
+    before SCT-3.4) neither. The event goes to the ``contract_event`` outbox, which SCT-7.3 reads.
+
+    Args:
+        db: The database.
+        tenant_id: The run's tenant.
+        run_id: The run that just finished.
+
+    Returns:
+        ``{id, payload}`` of the event raised, or ``None``.
+    """
+    rows = db.execute_query(_VERDICT_CHANGE_SQL, (run_id, tenant_id, VERDICT_CHANGED))
+    if not rows:
+        return None
+    event = dict(rows[0])
+    event["payload"] = _json(event.get("payload")) or {}
+    return event
 
 
 # ------------------------------------------------------------------------------------ reading

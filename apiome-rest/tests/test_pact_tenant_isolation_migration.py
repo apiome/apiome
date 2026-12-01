@@ -48,6 +48,10 @@ _EXCEPTIONS: Dict[Tuple[str, str], str] = {
         "versions carries no tenant_id (its tenant is its project's); the run's contract is a composite "
         "(…, tenant_id) reference and the version label and spec stamp are copied into the run (SCT-3.3)"
     ),
+    ("contract_run_queue", "version_id"): (
+        "versions carries no tenant_id (its tenant is its project's); the queued run's contract is a composite "
+        "(…, tenant_id) reference and the publish hook joins the version to the contract's own project (SCT-3.4)"
+    ),
 }
 
 
@@ -163,6 +167,18 @@ def test_the_replay_reads_the_contract_run_tables() -> None:
     assert KEYS["contract_run_contract_fk"].columns == ("contract_id", "tenant_id")
     assert KEYS["contract_run_revision_fk"].columns == ("revision_id", "tenant_id")
     assert KEYS["contract_run_case_run_fk"].columns == ("run_id", "tenant_id")
+
+
+def test_the_replay_reads_the_contract_automation_tables() -> None:
+    """SCT-3.4 (#7388): the run queue and the event outbox carry their tenant; contract schedules too."""
+    for table in ("contract_run_queue", "contract_event"):
+        assert "tenant_id" in COLUMNS[table], f"{table} must carry tenant_id"
+    assert KEYS["contract_run_queue_contract_fk"].columns == ("contract_id", "tenant_id")
+    assert KEYS["contract_run_queue_schedule_fk"].columns == ("schedule_id", "tenant_id")
+    assert KEYS["contract_run_queue_run_fk"].columns == ("run_id", "tenant_id")
+    assert KEYS["contract_event_contract_fk"].columns == ("contract_id", "tenant_id")
+    assert KEYS["contract_event_run_fk"].columns == ("run_id", "tenant_id")
+    assert KEYS["verification_schedule_contract_fk"].columns == ("contract_id", "tenant_id")
 
 
 def test_a_table_with_a_tenant_references_tenant_owned_rows_only_through_composite_keys() -> None:

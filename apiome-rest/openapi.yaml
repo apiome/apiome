@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.731.0
+  version: 1.732.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -23164,6 +23164,216 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for readacontractslatestverdictsresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/schedule:
+    get:
+      tags:
+      - contracts
+      summary: Read Contract Schedule
+      description: 'The contract''s run schedule: how often it runs against the project''s
+        latest published version, and how the last scheduled run went. **404** `contracts-schedule-not-found`
+        when it has none. Requires `contracts:view`; API keys need `contracts:read`.'
+      operationId: read_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Read Contract Scheduleauthorization schema.
+          - type: 'null'
+            description: Read Contract Scheduleauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Read Contract Schedule Xapikey schema.
+          - type: 'null'
+            description: Read Contract Schedule Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read contract schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractScheduleOut'
+                description: Response payload for read contract scheduleresponse200.
+        '404':
+          description: No such contract, or it has no schedule.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for read contract scheduleresponse422.
+    put:
+      tags:
+      - contracts
+      summary: Put Contract Schedule
+      description: Set the contract's run schedule (creating or replacing it). Every
+        `cadence` the contract runs against the project's latest published version;
+        a contract revision already run against that spec stamp is not run again. Only
+        `latest-published` and `every-version` contracts take a schedule (**422** `contracts-schedule-invalid`
+        otherwise, or for a cadence outside 5 minutes to 30 days). Requires `contracts:edit`;
+        API keys need `contracts:write`.
+      operationId: put_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Put Contract Scheduleauthorization schema.
+          - type: 'null'
+            description: Put Contract Scheduleauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Put Contract Schedule Xapikey schema.
+          - type: 'null'
+            description: Put Contract Schedule Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractScheduleBody'
+              description: Request body for put contract schedulerequest.
+        description: Request body for put contract schedule.
+      responses:
+        '200':
+          description: Successful response for put contract schedule.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractScheduleOut'
+                description: Response payload for put contract scheduleresponse200.
+        '404':
+          description: No such contract.
+        '422':
+          description: '`contracts-schedule-invalid`: a pinned contract, or a cadence
+            out of bounds.'
+    delete:
+      tags:
+      - contracts
+      summary: Delete Contract Schedule
+      description: Remove the contract's run schedule. Runs on publish and on draft
+        changes go on. **404** `contracts-schedule-not-found` when it has none. Requires
+        `contracts:edit`; API keys need `contracts:write`.
+      operationId: delete_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_delete
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Delete Contract Scheduleauthorization schema.
+          - type: 'null'
+            description: Delete Contract Scheduleauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Delete Contract Schedule Xapikey schema.
+          - type: 'null'
+            description: Delete Contract Schedule Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '204':
+          description: Successful response for delete contract schedule.
+        '404':
+          description: No such contract, or it has no schedule.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for delete contract scheduleresponse422.
   /v1/tenants/{tenant_slug}/contracts/{version_ref}/suite:
     post:
       tags:
@@ -237259,6 +237469,17 @@ components:
             description: Response payload for contract run.
           title: Gate Referenced At
           description: Gate Referenced At timestamp (ISO 8601).
+        policy_target:
+          anyOf:
+          - type: string
+            description: Response payload for contract run.
+          - type: 'null'
+            description: Response payload for contract run.
+          title: Policy Target
+          description: 'The policy target the run answers for: `latest-published`, `pinned:<version>`,
+            or `version:<id>` (an `every-version` contract, a draft, or a `version` override).
+            A verdict that differs from the previous run''s for the same target raises
+            `contract.verdict.changed`.'
       type: object
       required:
       - number
@@ -237295,6 +237516,111 @@ components:
       - items
       title: ContractRunPage
       description: One page of runs, newest first.
+    ContractScheduleBody:
+      properties:
+        cadence:
+          anyOf:
+          - type: integer
+            description: Request body for contract schedule.
+          - type: string
+            description: Request body for contract schedule.
+          title: Cadence
+          description: 'How often: a preset (`5m`, `15m`, `30m`, `hourly`, `6h`, `12h`,
+            `daily`, `weekly`) or a number of seconds from 300 (5 minutes) to 2592000
+            (30 days).'
+          examples:
+          - daily
+        enabled:
+          type: boolean
+          title: Enabled
+          description: Whether it runs; a paused schedule keeps its history.
+          default: true
+          example: true
+      additionalProperties: false
+      type: object
+      required:
+      - cadence
+      title: ContractScheduleBody
+      description: A contract's run schedule.
+    ContractScheduleOut:
+      properties:
+        cadence_seconds:
+          type: integer
+          title: Cadence Seconds
+          description: Seconds between runs.
+          example: 1
+        enabled:
+          type: boolean
+          title: Enabled
+          description: Whether the resource is active.
+          example: true
+        last_run_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract schedule.
+          - type: 'null'
+            description: Response payload for contract schedule.
+          title: Last Run At
+          description: When it last asked for a run.
+        last_status:
+          anyOf:
+          - type: string
+            enum:
+            - passed
+            - failed
+            - errored
+            description: Response payload for contract schedule.
+          - type: 'null'
+            description: Response payload for contract schedule.
+          title: Last Status
+          description: 'The verdict of the last scheduled run that ran (`errored`: it
+            could not run).'
+        last_success_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract schedule.
+          - type: 'null'
+            description: Response payload for contract schedule.
+          title: Last Success At
+          description: Last Success At timestamp (ISO 8601).
+        consecutive_failures:
+          type: integer
+          title: Consecutive Failures
+          default: 0
+          description: Consecutive Failures.
+          example: 1
+        run_count:
+          type: integer
+          title: Run Count
+          description: Ticks so far (a tick whose pair already ran adds no run).
+          default: 0
+          example: 1
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract schedule.
+          - type: 'null'
+            description: Response payload for contract schedule.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract schedule.
+          - type: 'null'
+            description: Response payload for contract schedule.
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+      type: object
+      required:
+      - cadence_seconds
+      - enabled
+      title: ContractScheduleOut
+      description: A contract's run schedule and how its last tick went.
     ContractStatusOut:
       properties:
         contract:

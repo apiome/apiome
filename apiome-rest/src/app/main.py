@@ -883,6 +883,7 @@ _catalog_graph_task: asyncio.Task | None = None
 _usage_sweep_task: asyncio.Task | None = None
 _lint_waiver_expiry_task: asyncio.Task | None = None
 _verification_schedule_task: asyncio.Task | None = None
+_contract_automation_task: asyncio.Task | None = None
 _pact_remediation_task: asyncio.Task | None = None
 _pact_migration_sync_task: asyncio.Task | None = None
 _async_job_retention_task: asyncio.Task | None = None
@@ -1337,6 +1338,36 @@ async def startup_event():
             except Exception:
                 log.exception("verification schedule sweep")
 
+    async def _contract_automation_sweep() -> None:
+        """Run saved contracts when the spec changes (SCT-3.4, #7388).
+
+        Ticks on ``APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS`` (default 10s): queues a run for each
+        due contract schedule and each changed draft (debounced), then checks up to
+        ``APIOME_CONTRACTS_AUTOMATION_BATCH_SIZE`` queued runs — including those the publish route
+        queued — on a worker thread. Queue rows are claimed with ``SKIP LOCKED``, so replicas share
+        the work without running a row twice.
+        """
+        from .config import settings
+
+        log = logging.getLogger(__name__)
+        tick_seconds = max(1, int(settings.contracts_automation_interval_seconds))
+        sweep_db = sweep_database()
+        while True:
+            await asyncio.sleep(tick_seconds)
+            try:
+
+                def _run_contracts() -> dict:
+                    with sweep_tick(sweep_db) as thread_db:
+                        from .contract_automation import process_contract_automation_sweep
+
+                        return process_contract_automation_sweep(thread_db)
+
+                await asyncio.to_thread(_run_contracts)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("contract automation sweep")
+
     async def _pact_remediation_sweep() -> None:
         """Remediate stale pacts and run scheduled Pact verifications (PFX-6.2, #6954).
 
@@ -1436,6 +1467,12 @@ async def startup_event():
 
                             fail_stale_runs(thread_db, stale_minutes=settings.contracts_run_stale_minutes)
                             prune_contract_runs(thread_db)
+                            # SCT-3.4 (#7388): queued runs of a stopped process, old queue rows
+                            # and old verdict-change events.
+                            from .contract_automation import fail_stale_queue, prune_contract_automation
+
+                            fail_stale_queue(thread_db, stale_minutes=settings.contracts_run_stale_minutes)
+                            prune_contract_automation(thread_db)
                         except Exception:
                             log.exception("contract run retention")
                         # Each workspace with Pacts clean-up on runs its rules once a day
@@ -1668,6 +1705,8 @@ async def startup_event():
     _lint_waiver_expiry_task = asyncio.create_task(_lint_waiver_expiry_sweep())
     global _verification_schedule_task
     _verification_schedule_task = asyncio.create_task(_verification_schedule_sweep())
+    global _contract_automation_task
+    _contract_automation_task = asyncio.create_task(_contract_automation_sweep())
     global _pact_remediation_task
     _pact_remediation_task = asyncio.create_task(_pact_remediation_sweep())
     global _pact_migration_sync_task
@@ -1804,6 +1843,14 @@ async def shutdown_event():
         except asyncio.CancelledError:
             pass
         _verification_schedule_task = None
+    global _contract_automation_task
+    if _contract_automation_task is not None:
+        _contract_automation_task.cancel()
+        try:
+            await _contract_automation_task
+        except asyncio.CancelledError:
+            pass
+        _contract_automation_task = None
     global _pact_remediation_task
     if _pact_remediation_task is not None:
         _pact_remediation_task.cancel()

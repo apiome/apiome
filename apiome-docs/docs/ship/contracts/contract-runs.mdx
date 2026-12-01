@@ -37,8 +37,9 @@ failed, and **unchecked** when no case could be placed on an operation.
 | **Revision** | The contract revision whose cases were checked. |
 | **Version** | The version checked, by id and label. |
 | **Spec stamp** | `spec_sha256`: the SHA-256 of the document the cases were checked against. |
-| **Trigger** | What started it: `manual`, `cli`, `publish`, `schedule` or `draft-change`. |
-| **Who** | The person or API key that started it, and an optional message. |
+| **Trigger** | What started it: `manual`, `cli`, or — for a run the contract started itself — `publish`, `schedule` or `draft-change` (see [When a contract runs](saved-contracts.mdx#when-a-contract-runs)). |
+| **Who** | The person or API key that started it, and an optional message; *Apiome (on publish)* and so on for an automatic run. |
+| **Policy target** | `policy_target`: the target of the version policy the run answers for — `latest-published`, `pinned:<version>` or `version:<id>`. A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. |
 | **Policy** | The profile, reading mode and ignore rules it used. |
 | **Verdict and counts** | Cases passed, failed, unchecked and disabled. |
 | **Duration** | When it started and finished, and how long it took. |

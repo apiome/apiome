@@ -1,7 +1,8 @@
 """``/v1/tenants/{tenant}/contracts/{slug}/runs`` and ``…/status`` — contract runs, SCT-3.3 (#7387).
 
 Start a run of a saved contract, read its history, read one run (or export it), read one case of a
-run, and read the contract's latest verdict per version-policy target.
+run, and read the contract's latest verdict per version-policy target. SCT-3.4 (#7388) adds
+``…/schedule``: read, set or remove the contract's run schedule (:mod:`app.contract_schedule`).
 
 * **Permissions** (``docs/contracts-permission-matrix.json``): starting a run needs
   ``contracts:create`` (API keys ``contracts:write``) and is audited as ``contracts.run.create``;
@@ -22,7 +23,7 @@ run, and read the contract's latest verdict per version-policy target.
 from __future__ import annotations
 
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.responses import JSONResponse
@@ -31,6 +32,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from .auth import validate_authentication
 from .config import settings
 from .consumer_contract_store import actor_from_auth
+from .contract_automation import policy_target_key
 from .contract_check_report import negotiate_format, render_report
 from .contract_check_service import CheckError
 from .contract_model import pinned_version
@@ -54,11 +56,13 @@ from .contract_run_store import (
     run_settings,
     start_run,
 )
+from .contract_schedule import ContractScheduleError, delete_schedule, put_schedule, read_schedule, schedule_out
 from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
 from .contracts_audit import record_contract_audit
 from .database import db
 from .gate_report_emit import GATE_FORMAT_JSON
 from .permissions import Action, Resource, enforce_permission
+from .revision_deprecation import is_uuid_string
 
 __all__ = ["router"]
 
@@ -70,6 +74,8 @@ DEFAULT_RUNS_PAGE = 50
 
 #: ``contracts-run-busy``: this server is already running as many large runs as it may.
 CODE_RUN_BUSY = "contracts-run-busy"
+#: ``contracts-schedule-not-found``: the contract has no schedule (SCT-3.4).
+CODE_SCHEDULE_NOT_FOUND = "contracts-schedule-not-found"
 #: ``contracts-run-not-finished``: an export of a run still checking.
 CODE_RUN_NOT_FINISHED = "contracts-run-not-finished"
 
@@ -138,6 +144,14 @@ class ContractRunOut(BaseModel):
     finished_at: Optional[datetime] = None
     duration_ms: Optional[int] = None
     gate_referenced_at: Optional[datetime] = None
+    policy_target: Optional[str] = Field(
+        default=None,
+        description=(
+            "The policy target the run answers for: `latest-published`, `pinned:<version>`, or `version:<id>` "
+            "(an `every-version` contract, a draft, or a `version` override). A verdict that differs from the "
+            "previous run's for the same target raises `contract.verdict.changed`."
+        ),
+    )
 
 
 class ContractRunPage(BaseModel):
@@ -189,6 +203,37 @@ class ContractStatusOut(BaseModel):
         )
     )
     targets: List[ContractStatusTarget]
+
+
+class ContractScheduleBody(BaseModel):
+    """A contract's run schedule."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    cadence: Union[int, str] = Field(
+        description=(
+            "How often: a preset (`5m`, `15m`, `30m`, `hourly`, `6h`, `12h`, `daily`, `weekly`) or a number of "
+            "seconds from 300 (5 minutes) to 2592000 (30 days)."
+        ),
+        examples=["daily"],
+    )
+    enabled: bool = Field(default=True, description="Whether it runs; a paused schedule keeps its history.")
+
+
+class ContractScheduleOut(BaseModel):
+    """A contract's run schedule and how its last tick went."""
+
+    cadence_seconds: int = Field(description="Seconds between runs.")
+    enabled: bool
+    last_run_at: Optional[datetime] = Field(default=None, description="When it last asked for a run.")
+    last_status: Optional[Literal["passed", "failed", "errored"]] = Field(
+        default=None, description="The verdict of the last scheduled run that ran (`errored`: it could not run)."
+    )
+    last_success_at: Optional[datetime] = None
+    consecutive_failures: int = 0
+    run_count: int = Field(default=0, description="Ticks so far (a tick whose pair already ran adds no run).")
+    created_at: Optional[datetime] = None
+    updated_at: Optional[datetime] = None
 
 
 # ------------------------------------------------------------------------------------ helpers
@@ -332,6 +377,9 @@ def start_contract_run(
             trigger=body.trigger,
             actor=actor_from_auth(auth_data, user_id),
             message=body.message,
+            policy_target=policy_target_key(
+                contract["version_policy"], target.get("version_id"), follows_policy=body.version is None
+            ),
         )
     except Exception:
         if as_job:
@@ -606,3 +654,161 @@ def read_contract_status(
         "verdict": _combine([target["verdict"] for target in targets]),
         "targets": targets,
     }
+
+
+# ------------------------------------------------------------------------------------ schedule
+
+
+def _schedule_not_found(contract_slug: str) -> HTTPException:
+    """``404 contracts-schedule-not-found``."""
+    return HTTPException(
+        status_code=404,
+        detail={"code": CODE_SCHEDULE_NOT_FOUND, "message": f"Contract '{contract_slug}' has no schedule."},
+    )
+
+
+@router.get(
+    "/{tenant_slug}/contracts/{contract_slug}/schedule",
+    description=(
+        "The contract's run schedule: how often it runs against the project's latest published version, and how "
+        "the last scheduled run went. **404** `contracts-schedule-not-found` when it has none. Requires "
+        "`contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractScheduleOut,
+    responses={404: {"description": "No such contract, or it has no schedule."}},
+)
+def read_contract_schedule(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Read a contract's schedule.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        auth_data: The authenticated principal.
+
+    Returns:
+        The schedule.
+
+    Raises:
+        HTTPException: 404 when the contract or its schedule does not exist.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    row = read_schedule(db.execute_query, tenant_id, contract["id"])
+    if row is None:
+        raise _schedule_not_found(contract_slug)
+    return schedule_out(row)
+
+
+@router.put(
+    "/{tenant_slug}/contracts/{contract_slug}/schedule",
+    description=(
+        "Set the contract's run schedule (creating or replacing it). Every `cadence` the contract runs against "
+        "the project's latest published version; a contract revision already run against that spec stamp is not "
+        "run again. Only `latest-published` and `every-version` contracts take a schedule (**422** "
+        "`contracts-schedule-invalid` otherwise, or for a cadence outside 5 minutes to 30 days). Requires "
+        "`contracts:edit`; API keys need `contracts:write`."
+    ),
+    response_model=ContractScheduleOut,
+    responses={
+        404: {"description": "No such contract."},
+        422: {"description": "`contracts-schedule-invalid`: a pinned contract, or a cadence out of bounds."},
+    },
+)
+def put_contract_schedule(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    body: ContractScheduleBody = Body(...),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Create or replace a contract's schedule.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        body: The cadence and whether it is enabled.
+        auth_data: The authenticated principal.
+
+    Returns:
+        The schedule.
+
+    Raises:
+        HTTPException: 404 for an unknown contract; 422 for a pinned contract or a bad cadence.
+    """
+    del tenant_slug
+    user_id = enforce_permission(db, auth_data, Resource.CONTRACTS, Action.EDIT)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    try:
+        row = put_schedule(
+            db, tenant_id, contract, cadence=body.cadence, enabled=body.enabled, actor_id=_actor_user_id(user_id)
+        )
+    except ContractScheduleError as exc:
+        raise HTTPException(status_code=422, detail=exc.detail()) from exc
+    record_contract_audit(
+        db,
+        auth_data,
+        "contracts.contract.update",
+        contract_id=contract["id"],
+        detail={
+            "slug": contract["slug"],
+            "change": "schedule",
+            "fields": ["cadence_seconds", "enabled"],
+            "route": "contracts",
+        },
+    )
+    return schedule_out(row)
+
+
+@router.delete(
+    "/{tenant_slug}/contracts/{contract_slug}/schedule",
+    status_code=204,
+    description=(
+        "Remove the contract's run schedule. Runs on publish and on draft changes go on. **404** "
+        "`contracts-schedule-not-found` when it has none. Requires `contracts:edit`; API keys need `contracts:write`."
+    ),
+    responses={404: {"description": "No such contract, or it has no schedule."}},
+)
+def delete_contract_schedule(
+    tenant_slug: str,
+    contract_slug: str = _SLUG_PATH,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Response:
+    """Remove a contract's schedule.
+
+    Args:
+        tenant_slug: The tenant in the URL.
+        contract_slug: The handle.
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``204``.
+
+    Raises:
+        HTTPException: 404 when the contract or its schedule does not exist.
+    """
+    del tenant_slug
+    user_id = enforce_permission(db, auth_data, Resource.CONTRACTS, Action.EDIT)
+    tenant_id = _tenant_id(auth_data)
+    contract = _contract(tenant_id, contract_slug)
+    if not delete_schedule(db, tenant_id, contract["id"], actor_id=_actor_user_id(user_id)):
+        raise _schedule_not_found(contract_slug)
+    record_contract_audit(
+        db,
+        auth_data,
+        "contracts.contract.update",
+        contract_id=contract["id"],
+        detail={"slug": contract["slug"], "change": "schedule", "fields": ["deleted"], "route": "contracts"},
+    )
+    return Response(status_code=204)
+
+
+def _actor_user_id(user_id: Any) -> Optional[str]:
+    """The acting user id as the schedule stores it (``None`` for an API key or a non-UUID test id)."""
+    text = str(user_id or "")
+    return text if is_uuid_string(text) else None

@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 20 operations."
+description: "REST endpoints tagged contracts: 23 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.731.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.732.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 20 operations
+Tag: `contracts` · 23 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -566,6 +566,87 @@ Operation id: `read_contract_run_case_v1_tenants__tenant_slug__contracts__contra
 | 200 | Successful response for read one case of a run. | `application/json` [`ContractRunCaseOut`](#schema-contractruncaseout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/schedule` {#read-contract-schedule-v1-tenants-tenant-slug-contracts-contract-slug-schedule-get}
+
+**Read Contract Schedule**
+
+The contract's run schedule: how often it runs against the project's latest published version, and how the last scheduled run went. **404** `contracts-schedule-not-found` when it has none. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read contract schedule. | `application/json` [`ContractScheduleOut`](#schema-contractscheduleout) |
+| 404 | No such contract, or it has no schedule. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/contracts/{contract_slug}/schedule` {#put-contract-schedule-v1-tenants-tenant-slug-contracts-contract-slug-schedule-put}
+
+**Put Contract Schedule**
+
+Set the contract's run schedule (creating or replacing it). Every `cadence` the contract runs against the project's latest published version; a contract revision already run against that spec stamp is not run again. Only `latest-published` and `every-version` contracts take a schedule (**422** `contracts-schedule-invalid` otherwise, or for a cadence outside 5 minutes to 30 days). Requires `contracts:edit`; API keys need `contracts:write`.
+
+Operation id: `put_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for put contract schedule.
+
+- `application/json` — [`ContractScheduleBody`](#schema-contractschedulebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for put contract schedule. | `application/json` [`ContractScheduleOut`](#schema-contractscheduleout) |
+| 404 | No such contract. | — |
+| 422 | `contracts-schedule-invalid`: a pinned contract, or a cadence out of bounds. | — |
+
+## `DELETE /v1/tenants/{tenant_slug}/contracts/{contract_slug}/schedule` {#delete-contract-schedule-v1-tenants-tenant-slug-contracts-contract-slug-schedule-delete}
+
+**Delete Contract Schedule**
+
+Remove the contract's run schedule. Runs on publish and on draft changes go on. **404** `contracts-schedule-not-found` when it has none. Requires `contracts:edit`; API keys need `contracts:write`.
+
+Operation id: `delete_contract_schedule_v1_tenants__tenant_slug__contracts__contract_slug__schedule_delete`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 204 | Successful response for delete contract schedule. | — |
+| 404 | No such contract, or it has no schedule. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/status` {#read-contract-status-v1-tenants-tenant-slug-contracts-contract-slug-status-get}
 
 **Read a contract's latest verdicts**
@@ -783,6 +864,7 @@ One run of a contract.
 | `finished_at` | string (date-time) or null | no | Finished At timestamp (ISO 8601). |
 | `duration_ms` | integer or null | no | Duration Ms. |
 | `gate_referenced_at` | string (date-time) or null | no | Gate Referenced At timestamp (ISO 8601). |
+| `policy_target` | string or null | no | The policy target the run answers for: `latest-published`, `pinned:<version>`, or `version:<id>` (an `every-version` contract, a draft, or a `version` override). A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. |
 
 ### `ContractRunPage` {#schema-contractrunpage}
 
@@ -792,6 +874,31 @@ One page of runs, newest first.
 | --- | --- | --- | --- |
 | `items` | array of [`ContractRunOut`](#schema-contractrunout) | yes | Items. |
 | `next_before` | integer or null | no | Pass as `before` for the next page; `null` at the end. |
+
+### `ContractScheduleBody` {#schema-contractschedulebody}
+
+A contract's run schedule.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cadence` | integer or string | yes | How often: a preset (`5m`, `15m`, `30m`, `hourly`, `6h`, `12h`, `daily`, `weekly`) or a number of seconds from 300 (5 minutes) to 2592000 (30 days). |
+| `enabled` | boolean | no | Whether it runs; a paused schedule keeps its history. |
+
+### `ContractScheduleOut` {#schema-contractscheduleout}
+
+A contract's run schedule and how its last tick went.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `cadence_seconds` | integer | yes | Seconds between runs. |
+| `enabled` | boolean | yes | Whether the resource is active. |
+| `last_run_at` | string (date-time) or null | no | When it last asked for a run. |
+| `last_status` | enum `"passed"`, `"failed"`, `"errored"` or null | no | The verdict of the last scheduled run that ran (`errored`: it could not run). |
+| `last_success_at` | string (date-time) or null | no | Last Success At timestamp (ISO 8601). |
+| `consecutive_failures` | integer | no | Consecutive Failures. |
+| `run_count` | integer | no | Ticks so far (a tick whose pair already ran adds no run). |
+| `created_at` | string (date-time) or null | no | Creation timestamp (ISO 8601). |
+| `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
 
 ### `ContractStatusOut` {#schema-contractstatusout}
 

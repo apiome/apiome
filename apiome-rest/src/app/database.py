@@ -37625,6 +37625,7 @@ class Database:
             SELECT {self._VERIFICATION_SCHEDULE_COLUMNS}
             FROM apiome.verification_schedule
             WHERE id = %s::uuid AND tenant_id = %s::uuid AND deleted_at IS NULL
+              AND contract_id IS NULL
             """,
             (schedule_id, tenant_id),
         )
@@ -37649,6 +37650,7 @@ class Database:
             SELECT {self._VERIFICATION_SCHEDULE_COLUMNS}
             FROM apiome.verification_schedule
             WHERE tenant_id = %s::uuid AND lower(slug) = lower(%s) AND deleted_at IS NULL
+              AND contract_id IS NULL
             """,
             (tenant_id, str(slug).strip()),
         )
@@ -37709,7 +37711,7 @@ class Database:
         """
         if not is_uuid_string(str(tenant_id or "")):
             return []
-        clauses = ["tenant_id = %s::uuid", "deleted_at IS NULL"]
+        clauses = ["tenant_id = %s::uuid", "deleted_at IS NULL", "contract_id IS NULL"]
         params: List[Any] = [tenant_id]
         if version_ref:
             clauses.append("version_ref = %s")
@@ -37780,6 +37782,7 @@ class Database:
             UPDATE apiome.verification_schedule
             SET {", ".join(assignments)}
             WHERE id = %s::uuid AND tenant_id = %s::uuid AND deleted_at IS NULL
+              AND contract_id IS NULL
             RETURNING {self._VERIFICATION_SCHEDULE_COLUMNS}
         """
         conn = self.connect()
@@ -37823,6 +37826,7 @@ class Database:
                         updated_at = CURRENT_TIMESTAMP,
                         updated_by = %s::uuid
                     WHERE id = %s::uuid AND tenant_id = %s::uuid AND deleted_at IS NULL
+                      AND contract_id IS NULL
                     RETURNING id
                     """,
                     (actor if is_uuid_string(actor) else None, schedule_id, tenant_id),
@@ -37859,6 +37863,7 @@ class Database:
             SELECT {self._VERIFICATION_SCHEDULE_COLUMNS}
             FROM apiome.verification_schedule
             WHERE deleted_at IS NULL
+              AND contract_id IS NULL
               AND enabled
               AND (
                 last_run_at IS NULL

@@ -85,9 +85,9 @@ API_KEY_SCOPE_PACT_VERIFY = "pact:verify"
 #:   ``…/check-trace``) and nothing else — not even reading a saved contract, whose cases may hold
 #:   real payloads. The route still needs read access to the project it checks against.
 #: * ``contracts:read`` admits the reads of saved contracts: list, contract, cases, revisions, runs,
-#:   status, the contract file and the area's settings.
+#:   status, schedule, the contract file and the area's settings.
 #: * ``contracts:write`` admits creating and editing contracts and their cases, importing a contract
-#:   file and starting a run.
+#:   file, starting a run and setting or removing a contract's run schedule (SCT-3.4).
 #:
 #: Deleting or restoring a contract and saving the Contracts settings are left to full-access keys.
 #: No contracts scope admits any other route (nor the older ECA check-suite routes under
@@ -296,7 +296,7 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # contracts:read — saved contracts and what hangs off them, and the area's settings.
     ("GET", re.compile(_CONTRACTS_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
-    ("GET", re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|file)/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|schedule|file)/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/(revisions|runs)/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/runs/[^/]+/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     # contracts:write — create and edit contracts and cases, import a contract file, start a run.
@@ -307,6 +307,8 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("DELETE", re.compile(_CONTRACT_PATH + r"/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
     ("POST", re.compile(_CONTRACT_PATH + r"/runs/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
     ("PUT", re.compile(_CONTRACT_PATH + r"/file/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("PUT", re.compile(_CONTRACT_PATH + r"/schedule/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    ("DELETE", re.compile(_CONTRACT_PATH + r"/schedule/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
 )
 
 
