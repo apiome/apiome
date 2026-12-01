@@ -1,0 +1,21 @@
+---
+slug: traces-from-workflow-runs
+title: "Record a workflow trace"
+description: "Keep a workflow run, or a consumer's calls to the mock, as a trace."
+authors: [apiome]
+---
+
+The fastest way to get a correct trace is to run the workflow once and keep what happened. Apiome now
+records one for you. See [Record a trace](/ship/contracts/workflow-traces#record-a-trace).
+
+{/* truncate */}
+
+- **`apiome arazzo run … --save-trace FILE`.** The run is written as a trace file: each step that got a
+  response, with its step id, method, path and status.
+- **From a run's evidence.** `POST …/contracts/{contract}/cases/from?source=workflow-run&run={id}`
+  proposes the run as one trace case, already checked, ready to save.
+- **From the hosted mock.** Add `workflow` to a `capture` request and the consumer's calls become one
+  trace case of that workflow, mapped step by step.
+- **Status-only traces.** A run's evidence keeps no headers or bodies, so its trace says
+  `"recorded": "status"` and the check leaves what it did not keep unchecked. A run saved as a trace
+  passes against the same workflow and fails on the step whose criteria changed.

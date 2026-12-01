@@ -515,6 +515,8 @@ def _compact_trace(trace: Mapping[str, Any]) -> Json:
     out["workflow"] = workflow.get("id") if set(workflow) == {"id"} else dict(workflow)
     if trace.get("inputs"):
         out["inputs"] = dict(trace["inputs"])
+    if trace.get("recorded"):
+        out["recorded"] = trace["recorded"]
     steps: List[Json] = []
     for step in trace.get("steps") or []:
         entry: Json = {key: step[key] for key in ("stepId", "name", "operation") if key in step}

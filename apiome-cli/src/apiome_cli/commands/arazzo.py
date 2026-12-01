@@ -6,7 +6,7 @@
   every stored step's ``operationRef`` / ``operationId`` resolved and every source was found;
 * ``apiome arazzo run WORKFLOW_ID --target T`` — run a stored workflow end to end against a
   verification target (a deployment or a mock) and print each step's criteria, expected vs
-  actual (COA-1.7, #7043).
+  actual (COA-1.7, #7043); ``--save-trace FILE`` keeps the run as a trace file (SCT-4.4, #7395).
 
 A revision is named with ``--project`` and ``--version`` (a Project's revision) or ``--catalog``
 (a catalog item's latest revision; ``--revision`` names another one). The reads are the REST
@@ -36,6 +36,7 @@ from apiome_cli.arazzo_run import (
     load_inputs,
     refusal_lines,
     report_lines,
+    save_trace,
 )
 from apiome_cli.cli_context import import_timeout_from_context, insecure_from_context, settings_from_context
 from apiome_cli.client import api_paths
@@ -46,6 +47,7 @@ from apiome_cli.exit_codes import EXIT_ARAZZO_INVALID, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
 from apiome_cli.import_.arazzo import ArazzoStructureError, load_and_validate_arazzo_file
 from apiome_cli.output import emit_json, json_mode_from_context
+from apiome_cli.workflow_run_trace import WorkflowRunTraceError
 
 app = typer.Typer(
     name="arazzo",
@@ -301,6 +303,38 @@ def validate(
     _validate_records(ctx, payload)
 
 
+def _trace_revision(
+    *, project: Optional[str], catalog: Optional[str], version_id: str
+) -> str:
+    """The version reference a saved trace names its workflow by (``workflow.revision``).
+
+    Args:
+        project: ``--project`` (a slug or UUID), or ``None`` with ``--catalog``.
+        catalog: ``--catalog`` item id.
+        version_id: The revision the run read the workflow from.
+
+    Returns:
+        ``project/{project}/{version_id}`` or ``catalog/{catalog}/{version_id}``.
+    """
+    if catalog:
+        return f"catalog/{catalog}/{version_id}"
+    return f"project/{project}/{version_id}"
+
+
+def _write_trace(payload: dict[str, Any], path: Path, revision: str) -> None:
+    """Write ``--save-trace``; a run with nothing to keep is reported, not fatal.
+
+    Raises:
+        typer.Exit: :data:`EXIT_USAGE` when the file cannot be written.
+    """
+    try:
+        typer.echo(save_trace(payload, path, revision=revision), err=True)
+    except WorkflowRunTraceError as exc:
+        typer.echo(f"No trace saved to {path}: {exc}", err=True)
+    except OSError as exc:
+        _usage(f"--save-trace: cannot write {path}: {exc.strerror or exc}")
+
+
 def _revision_id(
     ctx: typer.Context,
     *,
@@ -375,6 +409,15 @@ def run_workflow(
     context_pair: Optional[list[str]] = typer.Option(
         None, "--context", help="Non-secret CI context as KEY=VALUE (repeatable), e.g. commit=abc123."
     ),
+    save_trace_file: Optional[Path] = typer.Option(
+        None,
+        "--save-trace",
+        metavar="FILE",
+        help=(
+            "Write the run as a trace file (apiome.contract.trace/v1): each step's stepId, method, path "
+            "and status, from the run's evidence. Keep it as a contract's trace case."
+        ),
+    ),
 ) -> None:
     """Run a stored Arazzo workflow end to end against a verification target.
 
@@ -385,6 +428,11 @@ def run_workflow(
     steps run by default: a mutating step needs the target policy, --allow-mutating and a
     --fixtures entry, or the whole run is refused before anything is sent. Every executed run is
     recorded as verification evidence; --json prints the full response.
+
+    --save-trace FILE writes the executed run as a trace (each step that received a response, with
+    its stepId, method, path and status; the evidence keeps no headers or bodies, so the trace says
+    recorded: status). Check it later against the same workflow, or keep it as a contract's trace
+    case. A refused run writes no file.
 
     Exit codes: 0 every step passed; 3 refused because a mutating step lacked policy, opt-in or
     fixture; 7 a step failed or errored, or the run was refused for another reason (unresolved
@@ -420,6 +468,10 @@ def run_workflow(
         headers={"Accept": "application/json"},
     ).json()
 
+    if save_trace_file is not None:
+        _write_trace(
+            payload, save_trace_file, _trace_revision(project=project, catalog=catalog, version_id=version_id)
+        )
     if json_mode_from_context(ctx):
         emit_json(payload)
     elif not payload.get("ok"):

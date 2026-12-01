@@ -20,6 +20,12 @@ For each exchange SCT-4.1 mapped to a step, four things are checked:
 4. **Order and completeness** — what SCT-4.1 reported: a call that does not come next, an extra
    call, an unknown ``stepId``, a step no call reached.
 
+**A trace that kept only each call's status** (``recorded: "status"``, rebuilt from the evidence of
+an ``apiome arazzo run``, SCT-4.4) is checked for what it kept: the operation check keeps only its
+path and status findings, a criterion or output that reads a header, the query or a body is
+*unchecked*, and only path parameters are compared. Everything else is *unchecked* with the reason
+"not recorded" — never a failure.
+
 Findings are the SCT-2.4 model (:class:`~app.contract_check_findings.Finding`) with ``step`` set;
 their ``specPointer`` points into the Arazzo document (``/workflows/0/steps/1/successCriteria/0``).
 A step's ``exchangePointer`` is relative to its exchange (``/request/headers/0/value``); an order
@@ -37,6 +43,7 @@ The criteria and expression evaluators and the helpers that read a step's values
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, unquote, urlsplit
@@ -72,6 +79,7 @@ from .contract_trace import (
     REASON_NO_STEP,
     REASON_OUT_OF_ORDER,
     REASON_UNKNOWN_STEP,
+    RECORDED_STATUS,
     TraceMapping,
     map_trace,
 )
@@ -108,6 +116,13 @@ _UNMAPPED_CODES = {
     REASON_AFTER_END: CODE_EXTRA_CALL,
     REASON_UNKNOWN_STEP: CODE_STEP_UNKNOWN,
 }
+#: The operation-check findings a status-only trace can still be judged on: what it kept.
+_STATUS_ONLY_CODES = frozenset({"request.path.schema", "response.status.undeclared"})
+#: A runtime expression that reads something a status-only trace did not keep.
+_UNRECORDED_EXPRESSION = re.compile(r"\$(?:response\.|request\.(?:header|query|body))")
+#: Why a part of a status-only trace is not checked.
+_NOT_RECORDED = "Not recorded: the trace kept each call's method, path and status only (workflow-run evidence)"
+
 #: Body field names whose values are never rendered in a finding.
 _SECRET_WORDS = ("password", "secret", "token", "credential", "apikey", "authorization")
 
@@ -227,10 +242,18 @@ class _StepCheck:
         outputs: The step's outputs that resolved, for the steps after it.
     """
 
-    def __init__(self, step: WorkflowStepRow, pointer: str) -> None:
-        """Start the checks of ``step``, whose Arazzo pointer is ``pointer``."""
+    def __init__(self, step: WorkflowStepRow, pointer: str, *, status_only: bool = False) -> None:
+        """Start the checks of ``step``, whose Arazzo pointer is ``pointer``.
+
+        Args:
+            step: The workflow step.
+            pointer: Its JSON Pointer in the Arazzo document.
+            status_only: Whether the trace kept only the call's method, path and status, so that
+                what reads a header, the query or a body is *unchecked*.
+        """
         self.step = step
         self.pointer = pointer
+        self.status_only = status_only
         self.findings: List[Finding] = []
         self.unchecked: List[Unchecked] = []
         self.checked: List[str] = []
@@ -279,6 +302,10 @@ class _StepCheck:
         implicit = not declared
         for position, raw in enumerate(declared or [dict(IMPLICIT_CRITERION)]):
             where = self.pointer if implicit else f"{self.pointer}/successCriteria/{position}"
+            if self.status_only and _reads_unrecorded(raw):
+                self.criteria.append(_unrecorded_criterion(raw))
+                self.skip("criteria", "/response", f"`{_condition(raw)}` was not evaluated. {_NOT_RECORDED}.", where)
+                continue
             result = evaluate_criterion(raw, context, implicit=implicit)
             outcome = result.outcome if result.outcome in (CRITERION_PASSED, CRITERION_FAILED) else VERDICT_UNCHECKED
             entry: Dict[str, Any] = {
@@ -392,6 +419,9 @@ class _StepCheck:
         for (name, location), (value, where) in declared.items():
             if not has_expression(value):
                 continue
+            if self.status_only and location != "path":
+                self.skip("dataflow", "/request", f"{location} parameter `{name}`: {_NOT_RECORDED}", f"{where}/value")
+                continue
             pointer, actual, sent, secret = "/request", None, False, False
             if location == "path":
                 pointer = "/request/url" if request.get("url") else "/request/path"
@@ -445,6 +475,9 @@ class _StepCheck:
         if not has_expression(payload) and not any(has_expression(item.get("value")) for item in replacements):
             return
         where = f"{self.pointer}/requestBody"
+        if self.status_only:
+            self.skip("dataflow", "/request", f"The request body: {_NOT_RECORDED}", where)
+            return
         body = _mapping(_mapping(exchange.get("request")).get("body"))
         if not body:
             self._compare(
@@ -531,6 +564,10 @@ class _StepCheck:
             context: The step's recorded request and response.
         """
         for name, expression in _mapping(self.step.outputs).items():
+            if self.status_only and isinstance(expression, str) and _UNRECORDED_EXPRESSION.search(expression):
+                where = f"{self.pointer}/outputs/{_escape(name)}"
+                self.skip("outputs", "/response", f"Output `{name}`: {_NOT_RECORDED}", where)
+                continue
             self._mark("outputs")
             try:
                 self.outputs[str(name)] = resolve_value(expression, context)
@@ -546,6 +583,70 @@ class _StepCheck:
 
 #: Marks a declared value whose expression could not be evaluated.
 _UNRESOLVED = object()
+
+
+def _condition(raw: Any) -> str:
+    """A criterion's ``condition`` as written (``""`` when it has none)."""
+    condition = _mapping(raw).get("condition")
+    return condition if isinstance(condition, str) else ""
+
+
+def _reads_unrecorded(raw: Any) -> bool:
+    """Whether a success criterion reads a header, the query or a body (its condition or context).
+
+    Args:
+        raw: The criterion as the workflow declares it.
+
+    Returns:
+        ``True`` when a status-only trace cannot evaluate it.
+    """
+    criterion = _mapping(raw)
+    return any(
+        isinstance(text, str) and bool(_UNRECORDED_EXPRESSION.search(text))
+        for text in (criterion.get("condition"), criterion.get("context"))
+    )
+
+
+def _criterion_type(value: Any) -> str:
+    """A criterion's type name: the string, or the ``type`` of a criterion-expression-type object."""
+    if isinstance(value, Mapping):
+        value = value.get("type")
+    return value if isinstance(value, str) and value else "simple"
+
+
+def _unrecorded_criterion(raw: Any) -> Dict[str, Any]:
+    """The report entry of a criterion a status-only trace cannot evaluate."""
+    criterion = _mapping(raw)
+    entry: Dict[str, Any] = {
+        "condition": _condition(raw),
+        "type": _criterion_type(criterion.get("type")),
+        "outcome": VERDICT_UNCHECKED,
+        "expected": _condition(raw),
+        "implicit": False,
+        "message": _NOT_RECORDED,
+    }
+    if isinstance(criterion.get("context"), str):
+        entry["context"] = criterion["context"]
+    return entry
+
+
+class _KeptCheck:
+    """One side's operation check, cut down to what a status-only trace kept.
+
+    Findings about anything but the path and the status become *unchecked* parts, with the reason;
+    the shape is what :func:`app.contract_check_policy.judge_exchange` reads (``findings``,
+    ``unchecked``, ``checked``).
+    """
+
+    def __init__(self, check: Any) -> None:
+        """Split ``check``'s findings into the kept ones and the not-recorded ones."""
+        self.findings = [f for f in check.findings if f.code in _STATUS_ONLY_CODES]
+        self.unchecked = list(check.unchecked) + [
+            Unchecked(f.part, f.exchange_pointer, f"`{f.code}`: {_NOT_RECORDED}", f.spec_pointer)
+            for f in check.findings
+            if f.code not in _STATUS_ONLY_CODES
+        ]
+        self.checked = bool(check.checked)
 
 
 def _pointer(tokens: Sequence[str]) -> str:
@@ -702,6 +803,7 @@ def check_trace(
     requests = RequestChecker(document, xml_schema=xml_schema, xml_validator=xml_validator)
     responses = ResponseChecker(document, xml_schema=xml_schema, xml_validator=xml_validator)
     mapping = map_trace(trace, workflow, index, base_path=base_path)
+    status_only = trace.get("recorded") == RECORDED_STATUS
 
     base = f"/workflows/{workflow.ordinal}"
     inputs = apply_input_defaults(inputs_schema(workflow, comps), _mapping(trace.get("inputs")))
@@ -720,7 +822,7 @@ def check_trace(
         step = steps[mapped.step_index]
         exchange = _without_step_id(exchanges[mapped.exchange])
         resolution = mapped.resolution
-        check = _StepCheck(step, f"{base}/steps/{mapped.step_index}")
+        check = _StepCheck(step, f"{base}/steps/{mapped.step_index}", status_only=status_only)
 
         # 1. The operation check — only when the call is the operation the step names.
         operation_checks: List[Any] = []
@@ -754,6 +856,8 @@ def check_trace(
                 response_check = responses.check(exchange, resolution, mode=mode)
                 response_key = response_check.response_key
                 operation_checks.append(response_check)
+            if status_only:
+                operation_checks = [_KeptCheck(item) for item in operation_checks]
             judged = judge_exchange(exchange, resolution, operation_checks, active, today=day)
             operation_verdict = judged.verdict
             operation_findings = list(judged.findings)
@@ -832,6 +936,7 @@ def check_trace(
         "mode": mode,
         "basePath": base_path,
         "verdict": overall,
+        **({"recorded": RECORDED_STATUS} if status_only else {}),
         "summary": {
             "exchanges": len(exchanges),
             "steps": len(counting),

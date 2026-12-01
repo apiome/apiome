@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.735.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.736.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 28 operations
 
@@ -367,6 +367,9 @@ Build candidate cases for a contract from what you already have, and get them ba
 - **`har`** — the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). `url`, `method` and `status` filter its entries.
 - **`capture`** — a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.
 - **`tryit`** — the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).
+- **`workflow-run`** — the evidence of an `apiome arazzo run`, named by `run`: one **trace case** whose calls are the run's steps, `stepId` known. The evidence keeps each step's method, path and status only, so the trace is `recorded: status` and what reads headers, the query or bodies is left unchecked. Also needs `verification_evidence:view`. No body.
+
+`capture` with `workflow` (a `workflowId`) proposes one **trace case** too: the session's calls, in the order the mock received them, mapped onto that workflow's steps. A trace candidate is checked with the trace engine against the stored workflow (the run's version, else the bound version).
 
 `har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; `summary.skipped` counts everything that was read and not kept, by reason.
 
@@ -380,11 +383,13 @@ Operation id: `build_cases_from_source_v1_tenants__tenant_slug__contracts__contr
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `contract_slug` | path | string | yes | The contract's handle. |
-| `source` | query | enum `"examples"`, `"har"`, `"capture"`, `"tryit"` | yes | Where the candidate cases come from. |
+| `source` | query | enum `"examples"`, `"har"`, `"capture"`, `"tryit"`, `"workflow-run"` | yes | Where the candidate cases come from. |
 | `url` | query | array of string or null | no | `har`: keep entries whose URL matches (a glob with `*` or `?`, else a substring). Repeatable. |
 | `method` | query | array of string or null | no | `har`: keep entries with this method. Repeatable. |
 | `status` | query | array of string or null | no | `har`: keep entries with this status (`201`) or class (`2xx`). Repeatable. |
 | `session` | query | string or null | no | `capture`: the capture session's id. |
+| `run` | query | string or null | no | `workflow-run`: the verification run (evidence) id. |
+| `workflow` | query | string or null | no | `capture`: a `workflowId` — the session's calls become one trace case of that workflow. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -399,10 +404,10 @@ Operation id: `build_cases_from_source_v1_tenants__tenant_slug__contracts__contr
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for build candidate cases from a source. | `application/json` [`CasesFromOut`](#schema-casesfromout) |
-| 404 | No such contract, or `contracts-cases-from-session-not-found`. | — |
+| 404 | No such contract, `contracts-cases-from-session-not-found`, `contracts-cases-from-run-not-found`, or `contracts-trace-workflow-not-found`. | — |
 | 409 | `contracts-cases-from-version-unavailable`: the bound version cannot be read. | — |
 | 413 | `contracts-check-too-large` (the body is over the limit) or `contracts-check-over-time-budget` (narrow the capture with the filters). | — |
-| 422 | `contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`). | — |
+| 422 | `contracts-cases-from-invalid` (a missing `session`, `run` or body, a session or run of another project, a run that is not a workflow run, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/reorder` {#reorder-contract-cases-v1-tenants-tenant-slug-contracts-contract-slug-cases-reorder-post}
@@ -869,7 +874,7 @@ The review of ``POST …/cases/from``.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `format` | string | yes | `apiome.contract.cases-from/v1`. |
-| `source` | enum `"examples"`, `"har"`, `"capture"`, `"tryit"` | yes | Provenance source for the record (for example human or imported). |
+| `source` | enum `"examples"`, `"har"`, `"capture"`, `"tryit"`, `"workflow-run"` | yes | Provenance source for the record (for example human or imported). |
 | `reference` | string or null | no | The `project/{slug}/{version}` checked against. |
 | `version` | object or null | no | `{revision_id, version_label}`. |
 | `revision_hash` | string or null | no | The contract's `ETag`; send it as `If-Match` when you save the candidates. |

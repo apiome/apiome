@@ -47,6 +47,8 @@ Run a stored Arazzo workflow end to end against a verification target.
 
 Posts to POST /v1/workflows/{tenant}/versions/{version_id}/workflows/{workflow_id}/run. Steps run in order: their requests read --input values and earlier steps' outputs, their successCriteria are judged (each printed with its expected and, when it fails, actual value) and onSuccess / onFailure end, goto and retry actions are followed. Only GET/HEAD/OPTIONS steps run by default: a mutating step needs the target policy, --allow-mutating and a --fixtures entry, or the whole run is refused before anything is sent. Every executed run is recorded as verification evidence; --json prints the full response.
 
+--save-trace FILE writes the executed run as a trace (each step that received a response, with its stepId, method, path and status; the evidence keeps no headers or bodies, so the trace says recorded: status). Check it later against the same workflow, or keep it as a contract's trace case. A refused run writes no file.
+
 Exit codes: 0 every step passed; 3 refused because a mutating step lacked policy, opt-in or fixture; 7 a step failed or errored, or the run was refused for another reason (unresolved step, invalid inputs); 2 bad flags, unreadable files, or an unknown revision, workflow or target; 1 server or network error.
 
 ```text
@@ -74,6 +76,7 @@ apiome arazzo run [OPTIONS] WORKFLOW_ID
 | `--fixtures` | path |  |  | JSON or YAML list of mutating fixtures ({operation_key, case_id?, path_parameters?, query_parameters?, headers?, body?, note?}); case_id narrows one to a stepId. |
 | `--idempotency-key` | text |  |  | Evidence retry key; a repeated key returns the original run. |
 | `--context` | text (repeatable) |  |  | Non-secret CI context as KEY=VALUE (repeatable), e.g. commit=abc123. |
+| `--save-trace` | path |  |  | Write the run as a trace file (apiome.contract.trace/v1): each step's stepId, method, path and status, from the run's evidence. Keep it as a contract's trace case. |
 
 ## apiome arazzo show {#arazzo-show}
 

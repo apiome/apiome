@@ -5,8 +5,9 @@
 the stored workflow step by step against an ECA-1.2 verification target (a deployment or a
 ``mock`` target) and answers with a per-step report. This module is the pure half of the command:
 it turns ``--input`` / ``--inputs`` / ``--fixtures`` into the request body, renders the report
-(each criterion with its expected and actual value) and maps the response to an exit code. The
-flags and HTTP calls live in :mod:`apiome_cli.commands.arazzo`.
+(each criterion with its expected and actual value), maps the response to an exit code, and writes
+the run's evidence as a trace file for ``--save-trace`` (SCT-4.4, :func:`save_trace`). The flags
+and HTTP calls live in :mod:`apiome_cli.commands.arazzo`.
 """
 
 from __future__ import annotations
@@ -22,6 +23,7 @@ from apiome_cli.exit_codes import (
     EXIT_SUCCESS,
 )
 from apiome_cli.import_.yaml_load import safe_load
+from apiome_cli.workflow_run_trace import WorkflowRunTraceError, trace_from_workflow_run
 
 #: Refusal codes that mean "the CTG-4.3 safety model held a mutating step back".
 MUTATION_REFUSAL_CODES = frozenset({"mutating-method-blocked", "mutating-fixture-missing"})
@@ -287,3 +289,36 @@ def report_lines(payload: Mapping[str, Any], *, workflow_id: str, target: str) -
         lines.append(f"  output error: {error}")
     lines.extend(fixture_lines(payload))
     return lines
+
+
+def save_trace(payload: Mapping[str, Any], path: Path, *, revision: str | None) -> str:
+    """Write the run's evidence as an ``apiome.contract.trace/v1`` file (``--save-trace``).
+
+    The trace is the one ``POST …/contracts/{slug}/cases/from?source=workflow-run`` builds from the
+    same evidence (:mod:`apiome_cli.workflow_run_trace`, shared with the server): each step that
+    received a response, in execution order, with its ``stepId``, method, path and status, and
+    ``recorded: "status"`` — the evidence keeps no headers, query or bodies.
+
+    Args:
+        payload: The ``ArazzoWorkflowRunResponse`` body.
+        path: The file to write (overwritten).
+        revision: The version reference that stores the workflow (``project/{p}/{version id}`` or
+            ``catalog/{item}/{version id}``), written as ``workflow.revision``.
+
+    Returns:
+        One line for stderr saying what was written.
+
+    Raises:
+        WorkflowRunTraceError: When the run was refused (nothing was sent), recorded no evidence, or
+            no step received a response.
+        OSError: When the file cannot be written.
+    """
+    run = payload.get("run")
+    if not payload.get("ok") or not isinstance(run, Mapping):
+        raise WorkflowRunTraceError("The run did not execute, so there is no trace to save.")
+    built = trace_from_workflow_run(run, revision=revision)
+    path.write_text(json.dumps(built.trace, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    line = f"Trace of {built.workflow_id} saved to {path} ({len(built.trace['steps'])} call(s), status only)."
+    if built.skipped:
+        line += f" Left out (no response): {', '.join(built.skipped)}."
+    return line

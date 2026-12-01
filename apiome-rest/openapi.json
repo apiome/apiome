@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.735.0",
+    "version": "1.736.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -34832,7 +34832,7 @@
           "contracts"
         ],
         "summary": "Build candidate cases from a source",
-        "description": "Build candidate cases for a contract from what you already have, and get them back **for review**: each candidate redacted, resolved to an operation and checked against the contract's bound version. **Nothing is saved** \u2014 send the candidates you keep (each one's `case`) to `POST \u2026/cases`.\n\n`source` says where the cases come from; its material is the request body:\n\n- **`examples`** \u2014 the bound version's own examples: one case per operation \u00d7 response example, its request built from the parameter and request-body examples. What a valid request needs and the spec gives no example for is built from the schema and listed in `origin.synthesized`. No body.\n- **`har`** \u2014 the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). `url`, `method` and `status` filter its entries.\n- **`capture`** \u2014 a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.\n- **`tryit`** \u2014 the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).\n\n`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; `summary.skipped` counts everything that was read and not kept, by reason.\n\nRequires `contracts:edit`; API keys need `contracts:write`. Counted against the workspace's contract check budget; not audited, because it stores nothing.",
+        "description": "Build candidate cases for a contract from what you already have, and get them back **for review**: each candidate redacted, resolved to an operation and checked against the contract's bound version. **Nothing is saved** \u2014 send the candidates you keep (each one's `case`) to `POST \u2026/cases`.\n\n`source` says where the cases come from; its material is the request body:\n\n- **`examples`** \u2014 the bound version's own examples: one case per operation \u00d7 response example, its request built from the parameter and request-body examples. What a valid request needs and the spec gives no example for is built from the schema and listed in `origin.synthesized`. No body.\n- **`har`** \u2014 the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). `url`, `method` and `status` filter its entries.\n- **`capture`** \u2014 a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.\n- **`tryit`** \u2014 the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).\n- **`workflow-run`** \u2014 the evidence of an `apiome arazzo run`, named by `run`: one **trace case** whose calls are the run's steps, `stepId` known. The evidence keeps each step's method, path and status only, so the trace is `recorded: status` and what reads headers, the query or bodies is left unchecked. Also needs `verification_evidence:view`. No body.\n\n`capture` with `workflow` (a `workflowId`) proposes one **trace case** too: the session's calls, in the order the mock received them, mapped onto that workflow's steps. A trace candidate is checked with the trace engine against the stored workflow (the run's version, else the bound version).\n\n`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; `summary.skipped` counts everything that was read and not kept, by reason.\n\nRequires `contracts:edit`; API keys need `contracts:write`. Counted against the workspace's contract check budget; not audited, because it stores nothing.",
         "operationId": "build_cases_from_source_v1_tenants__tenant_slug__contracts__contract_slug__cases_from_post",
         "parameters": [
           {
@@ -34869,7 +34869,8 @@
                 "examples",
                 "har",
                 "capture",
-                "tryit"
+                "tryit",
+                "workflow-run"
               ],
               "type": "string",
               "description": "Where the candidate cases come from.",
@@ -34968,6 +34969,48 @@
             "description": "`capture`: the capture session's id."
           },
           {
+            "name": "run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Buildcandidatecasesfromasourcerun schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourcerun schema."
+                }
+              ],
+              "description": "`workflow-run`: the verification run (evidence) id.",
+              "title": "Run"
+            },
+            "description": "`workflow-run`: the verification run (evidence) id."
+          },
+          {
+            "name": "workflow",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 200,
+                  "description": "Buildcandidatecasesfromasourceworkflow schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Buildcandidatecasesfromasourceworkflow schema."
+                }
+              ],
+              "description": "`capture`: a `workflowId` \u2014 the session's calls become one trace case of that workflow.",
+              "title": "Workflow"
+            },
+            "description": "`capture`: a `workflowId` \u2014 the session's calls become one trace case of that workflow."
+          },
+          {
             "name": "authorization",
             "in": "header",
             "required": false,
@@ -35021,7 +35064,7 @@
             }
           },
           "404": {
-            "description": "No such contract, or `contracts-cases-from-session-not-found`."
+            "description": "No such contract, `contracts-cases-from-session-not-found`, `contracts-cases-from-run-not-found`, or `contracts-trace-workflow-not-found`."
           },
           "409": {
             "description": "`contracts-cases-from-version-unavailable`: the bound version cannot be read."
@@ -35030,7 +35073,7 @@
             "description": "`contracts-check-too-large` (the body is over the limit) or `contracts-check-over-time-budget` (narrow the capture with the filters)."
           },
           "422": {
-            "description": "`contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
+            "description": "`contracts-cases-from-invalid` (a missing `session`, `run` or body, a session or run of another project, a run that is not a workflow run, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
           },
           "429": {
             "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
@@ -316422,7 +316465,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Case",
-            "description": "The redacted exchange with its `name`, `expect` and `operation`: send it in `cases` to save it."
+            "description": "The redacted exchange with its `name`, `expect` and `operation` \u2014 or, for `workflow-run` and a capture with `workflow`, a trace case `{kind: trace, name, trace}`: send it in `cases` to save it."
           },
           "redactions": {
             "items": {
@@ -316463,7 +316506,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Check",
-            "description": "Its check-report entry: the resolution and the findings."
+            "description": "Its check-report entry: the resolution and the findings. For a trace case, the trace report (`apiome.contract.trace-report/v1`: steps, order, verdict)."
           },
           "calls": {
             "type": "integer",
@@ -316481,7 +316524,7 @@
             "additionalProperties": true,
             "type": "object",
             "title": "Origin",
-            "description": "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`) with the example `pointer`, the HAR `entry`, the capture `call`, and `synthesized` (what an example case needed and the spec gave no example for)."
+            "description": "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`, `workflow-run`) with the example `pointer`, the HAR `entry`, the capture `call`, and `synthesized` (what an example case needed and the spec gave no example for). A trace candidate's origin has the capture `calls` and `workflow`, or the evidence `run`, its `outcome` and the `skipped_steps` that received no response."
           }
         },
         "type": "object",
@@ -316512,7 +316555,8 @@
               "examples",
               "har",
               "capture",
-              "tryit"
+              "tryit",
+              "workflow-run"
             ],
             "title": "Source",
             "description": "Provenance source for the record (for example human or imported).",

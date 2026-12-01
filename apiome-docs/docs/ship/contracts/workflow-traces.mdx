@@ -12,7 +12,8 @@ the calls **in order**, and a way to say which call was which step — a HAR on 
 A trace is mapped to the workflow's steps, and then [each step is checked](#what-is-checked): its
 operation, its success criteria, the values passed between steps, and the order of the calls. Check
 one [from the API](#check-a-trace-from-the-api), or keep it in a saved contract as a
-[trace case](#trace-cases-in-a-saved-contract) that runs whenever the contract runs. The **Contracts**
+[trace case](#trace-cases-in-a-saved-contract) that runs whenever the contract runs. The quickest way to
+get a correct trace is to [record one](#record-a-trace): run the workflow once and keep what happened. The **Contracts**
 screens for traces are not yet available.
 
 ## The trace file
@@ -43,6 +44,7 @@ A trace (`apiome.contract.trace/v1`) is JSON:
 | `format` | `apiome.contract.trace/v1`. Optional when you write it; always present once it is read. |
 | `workflow` | The workflow the trace ran: its id (`"checkout-flow"`), or `{ "id", "revision" }`. In a [trace case](#trace-cases-in-a-saved-contract), `revision` names the version that stores the workflow (`project/checkout-flows/1.0.0`). Required. |
 | `inputs` | The workflow's inputs for this run, an object. Optional. |
+| `recorded` | How much of each call the trace kept. Leave it out when the calls are whole. `"status"` means only each call's method, path and status were kept — a trace [recorded from a workflow run](#record-a-trace) — and what reads headers, the query or bodies is [left unchecked](#what-a-status-only-trace-checks). Optional. |
 | `steps` | The calls, in the order they were made — at least one, at most **5,000**. Required. |
 
 Each entry of `steps` is an [exchange](exchange-format.mdx) — a request, a response, or both — with one
@@ -231,6 +233,109 @@ Their `exchangePointer` points into the trace (`/steps/3`).
 - The **trace** is `failed` when a step that counts, or the order, failed; `passed` when a step
   passed; `unchecked` when nothing could be checked.
 
+## Record a trace
+
+The fastest way to get a correct trace is to run the workflow once and keep what happened. There are
+three ways to record one.
+
+| From | You get | Steps named |
+| --- | --- | --- |
+| [`apiome arazzo run … --save-trace FILE`](#from-the-cli) | A trace file on your machine. | Yes: each call carries its `stepId`. |
+| [A workflow run's evidence](#from-a-workflow-runs-evidence) | A trace case for a saved contract, for review. | Yes. |
+| [The hosted mock](#from-the-hosted-mock) | A trace case built from the calls one consumer made to the mock. | No: calls are [mapped](#how-calls-are-mapped-to-steps). |
+
+A run of `apiome arazzo run` is recorded as verification evidence, and that evidence keeps each step's
+**method, path and status** — never its headers, query or bodies. A trace made from it is marked
+`"recorded": "status"` and has empty `inputs`, because the run does not store its inputs either. See
+[What a status-only trace checks](#what-a-status-only-trace-checks).
+
+### From the CLI
+
+Add **`--save-trace FILE`** to `apiome arazzo run`:
+
+```bash
+apiome arazzo run checkout-flow --project checkout-flows --version 1.0.0 \
+  --target shop-mock --save-trace checkout.trace.json
+```
+
+The run goes as usual, and the file gets every step that received a response, in the order the steps
+ran:
+
+```json
+{
+  "format": "apiome.contract.trace/v1",
+  "workflow": { "id": "checkout-flow", "revision": "project/checkout-flows/0b7c…" },
+  "inputs": {},
+  "recorded": "status",
+  "steps": [
+    { "stepId": "createCart", "request": { "method": "POST", "path": "/carts" }, "response": { "status": 201 } },
+    { "stepId": "addItem", "request": { "method": "POST", "path": "/carts/7/items" }, "response": { "status": 201 } },
+    { "stepId": "checkout", "request": { "method": "POST", "path": "/checkout" }, "response": { "status": 201 } }
+  ]
+}
+```
+
+- `workflow.revision` names the version the run read the workflow from: `project/{--project}/{version id}`,
+  or `catalog/{--catalog}/{version id}`.
+- A **failed** run is saved too: its trace stops where the run stopped. A step that got **no response**
+  (nothing was sent, or the connection failed) is left out, and the CLI names it.
+- A **refused** run sends nothing, so no file is written.
+- The CLI says on stderr what it wrote, so `--json` output stays clean. The exit code is the run's own;
+  a file that cannot be written exits **2**.
+
+Keep the file as a [trace case](#trace-cases-in-a-saved-contract), or check it later from the API.
+
+### From a workflow run's evidence
+
+`apiome arazzo run` prints the run's evidence id (`evidence: …`). Ask a saved contract for candidate
+cases from it:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=workflow-run&run=$RUN_ID" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+The answer is the same review as for the [other sources](saved-contracts.mdx#start-from-examples-a-recording-or-the-mock),
+with one candidate: a trace case (`case.kind` is `trace`), already checked against the workflow and the
+contract's bound version. `candidates[0].check` is the [trace report](#the-report), and `origin` names
+the `run`, its `outcome` and the `skipped_steps` that got no response. Save it as you save any candidate:
+send its `case` to `POST …/cases` with the review's `revision_hash` as `If-Match`.
+
+- The run must be an `apiome arazzo run` of a workflow in the **contract's project**.
+- You need **Contracts: edit** and permission to read verification evidence.
+
+### From the hosted mock
+
+A capture session of the hosted mock is the calls one consumer made, in the order the mock received
+them. Name a workflow and the session becomes **one trace case** instead of one case per call:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=capture&session=$SESSION_ID&workflow=checkout-flow" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+- Every kept call is in the trace, whole — headers and bodies included, then redacted. Duplicates are
+  **not** collapsed: a trace keeps every call. The calls the mock answered from chaos mode, refused or
+  could not match are left out, as for [capture candidates](saved-contracts.mdx#from-the-hosted-mock).
+- The calls carry no `stepId`; they are [mapped to steps](#how-calls-are-mapped-to-steps), and a call
+  that fits no step is reported, never guessed.
+- The workflow is read from the contract's bound version. At most **500** calls are kept.
+
+### What a status-only trace checks
+
+A trace with `"recorded": "status"` is checked for what it kept. Nothing it did not keep can fail it.
+
+| Check | On a status-only trace |
+| --- | --- |
+| The operation | The path and the status are checked: a status the operation does not declare still fails. Findings about headers, the query, the content type or a body are **unchecked**, with the reason. |
+| Success criteria | `$statusCode`, `$method`, `$url` and path values are evaluated. A criterion that reads `$response.…` or a request header, query or body is **unchecked**. |
+| Data flow | Path parameters are compared. Query, header and cookie parameters and the request body are **unchecked**. |
+| Outputs | An output read from the status or the path must resolve. One read from the response is **unchecked**, so a later step that uses it is too. |
+| Order | Checked in full. |
+
+So a run saved as a trace passes against the same workflow, and fails on the step whose status
+criterion changed. The report says `"recorded": "status"`.
+
 ## Check a trace from the API
 
 `POST /v1/tenants/{tenant}/contracts/check-trace` checks one trace and stores nothing.
@@ -329,6 +434,8 @@ It is stored, revisioned, redacted and run like any other case.
   redaction list points into the trace: `/steps/1/request/headers/0/value`.
 - **Where the workflow is.** `workflow.revision` names the version that stores the workflow. Leave it
   out and the workflow is looked for in the version the run checks.
+- **Start from a recording.** [Record a trace](#record-a-trace) from a workflow run or the hosted mock
+  instead of writing one.
 - **Edit it** with `PATCH …/cases/{case}`: `name`, `trace` (the whole trace), `tags` or `enabled`.
 - **In a run** the trace is checked against the run's version, step by step, and the run keeps every
   step's result. It is one case of the run: its verdict counts like any other case's, and the run's

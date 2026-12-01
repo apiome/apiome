@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.915.0] - 2026-12-01
+
+### Added
+- **Contracts: traces from workflow runs and from the mock (SCT-4.4, #7395).** OpenAPI 1.736.0.
+  - `POST /v1/tenants/{t}/contracts/{slug}/cases/from?source=workflow-run&run={id}` turns the ECA-1.3 evidence of an
+    `apiome arazzo run` into one candidate **trace case**: each step that received a response, in execution order,
+    with its `stepId`, method, path and status. The evidence keeps no headers, query or bodies, so the trace is
+    `recorded: "status"` and has empty `inputs`; `workflow.revision` is `project/{slug}/{version id}` of the run.
+    Also needs `verification_evidence:view`; the run must be a workflow run of the contract's project.
+    `404 contracts-cases-from-run-not-found`; `422 contracts-cases-from-invalid` for evidence that is not a
+    workflow run or has no step with a response.
+  - `source=capture&session={id}&workflow={workflowId}` turns a mock capture session's calls, in the order the mock
+    received them, into one trace case of that workflow (calls mapped onto steps by the trace engine; not collapsed;
+    at most 500).
+  - A trace candidate is redacted step by step and checked with the trace engine against the stored workflow (the
+    trace's `workflow.revision`, else the bound version; `404 contracts-trace-workflow-not-found`) and the bound
+    version; its `check` is the trace report. Save it with `POST …/cases` as any candidate.
+  - Trace documents accept `recorded: "status"` (contract files too). The trace engine checks such a trace for what it
+    kept: operation findings other than `request.path.schema` / `response.status.undeclared`, criteria and outputs
+    that read `$response.…` or a request header / query / body, and data flow other than path parameters are
+    `unchecked` with the reason. The trace report carries `recorded`.
+  - `app/workflow_run_trace.py` (pure) builds the trace; `apiome_cli/workflow_run_trace.py` is the same code
+    (`apiome arazzo run … --save-trace FILE`, apiome-cli 0.185.0).
+
 ## [1.914.0] - 2026-12-01
 
 ### Added

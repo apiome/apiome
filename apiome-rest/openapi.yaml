@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.735.0
+  version: 1.736.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -23953,6 +23953,18 @@ paths:
         call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array
         or a document).
 
+        - **`workflow-run`** — the evidence of an `apiome arazzo run`, named by `run`:
+        one **trace case** whose calls are the run''s steps, `stepId` known. The evidence
+        keeps each step''s method, path and status only, so the trace is `recorded:
+        status` and what reads headers, the query or bodies is left unchecked. Also
+        needs `verification_evidence:view`. No body.
+
+
+        `capture` with `workflow` (a `workflowId`) proposes one **trace case** too:
+        the session''s calls, in the order the mock received them, mapped onto that
+        workflow''s steps. A trace candidate is checked with the trace engine against
+        the stored workflow (the run''s version, else the bound version).
+
 
         `har` and `capture` keep one call per operation and status; the rest are counted
         as `duplicate`. A call that lands on no operation of the bound version is not
@@ -23991,6 +24003,7 @@ paths:
           - har
           - capture
           - tryit
+          - workflow-run
           type: string
           description: Where the candidate cases come from.
           title: Source
@@ -24054,6 +24067,34 @@ paths:
           description: '`capture`: the capture session''s id.'
           title: Session
         description: '`capture`: the capture session''s id.'
+      - name: run
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Buildcandidatecasesfromasourcerun schema.
+          - type: 'null'
+            description: Buildcandidatecasesfromasourcerun schema.
+          description: '`workflow-run`: the verification run (evidence) id.'
+          title: Run
+        description: '`workflow-run`: the verification run (evidence) id.'
+      - name: workflow
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Buildcandidatecasesfromasourceworkflow schema.
+          - type: 'null'
+            description: Buildcandidatecasesfromasourceworkflow schema.
+          description: '`capture`: a `workflowId` — the session''s calls become one
+            trace case of that workflow.'
+          title: Workflow
+        description: '`capture`: a `workflowId` — the session''s calls become one trace
+          case of that workflow.'
       - name: authorization
         in: header
         required: false
@@ -24088,7 +24129,8 @@ paths:
                 $ref: '#/components/schemas/CasesFromOut'
                 description: Response payload for buildcandidatecasesfromasourceresponse200.
         '404':
-          description: No such contract, or `contracts-cases-from-session-not-found`.
+          description: No such contract, `contracts-cases-from-session-not-found`, `contracts-cases-from-run-not-found`,
+            or `contracts-trace-workflow-not-found`.
         '409':
           description: '`contracts-cases-from-version-unavailable`: the bound version
             cannot be read.'
@@ -24096,9 +24138,10 @@ paths:
           description: '`contracts-check-too-large` (the body is over the limit) or
             `contracts-check-over-time-budget` (narrow the capture with the filters).'
         '422':
-          description: '`contracts-cases-from-invalid` (a missing `session` or body,
-            a session of another project, a bad status filter) or `contracts-cases-from-input-unreadable`
-            (with `reason`, `line`, `index`).'
+          description: '`contracts-cases-from-invalid` (a missing `session`, `run` or
+            body, a session or run of another project, a run that is not a workflow
+            run, a bad status filter) or `contracts-cases-from-input-unreadable` (with
+            `reason`, `line`, `index`).'
         '429':
           description: '`contracts-check-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -238486,8 +238529,9 @@ components:
           additionalProperties: true
           type: object
           title: Case
-          description: 'The redacted exchange with its `name`, `expect` and `operation`:
-            send it in `cases` to save it.'
+          description: 'The redacted exchange with its `name`, `expect` and `operation`
+            — or, for `workflow-run` and a capture with `workflow`, a trace case `{kind:
+            trace, name, trace}`: send it in `cases` to save it.'
         redactions:
           items:
             type: string
@@ -238517,7 +238561,9 @@ components:
           additionalProperties: true
           type: object
           title: Check
-          description: 'Its check-report entry: the resolution and the findings.'
+          description: 'Its check-report entry: the resolution and the findings. For a
+            trace case, the trace report (`apiome.contract.trace-report/v1`: steps, order,
+            verdict).'
         calls:
           type: integer
           title: Calls
@@ -238532,9 +238578,12 @@ components:
           additionalProperties: true
           type: object
           title: Origin
-          description: 'Where it came from: `kind` (`example`, `har`, `capture`, `tryit`)
-            with the example `pointer`, the HAR `entry`, the capture `call`, and `synthesized`
-            (what an example case needed and the spec gave no example for).'
+          description: 'Where it came from: `kind` (`example`, `har`, `capture`, `tryit`,
+            `workflow-run`) with the example `pointer`, the HAR `entry`, the capture `call`,
+            and `synthesized` (what an example case needed and the spec gave no example
+            for). A trace candidate''s origin has the capture `calls` and `workflow`,
+            or the evidence `run`, its `outcome` and the `skipped_steps` that received
+            no response.'
       type: object
       required:
       - index
@@ -238561,6 +238610,7 @@ components:
           - har
           - capture
           - tryit
+          - workflow-run
           title: Source
           description: Provenance source for the record (for example human or imported).
           example: examples
