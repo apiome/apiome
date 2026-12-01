@@ -17,6 +17,7 @@ request is checked against that operation, part by part:
   itself: JSON validated against the schema, ``application/x-www-form-urlencoded`` and
   ``multipart/form-data`` read field by field (with ``encoding``), and ``readOnly`` properties
   refused in a request (OpenAPI 3.0: a required ``readOnly`` property is not required in one).
+  XML, text, binary and line-based bodies are read by :mod:`app.contract_check_bodies` (SCT-2.6).
 
 Schemas are evaluated through the IXH-5.1 validator via :class:`app.pact_oas_schema.ProviderSchemas`
 (JSON Schema 2020-12; OpenAPI 3.0's ``nullable`` and boolean ``exclusiveMinimum`` lifted; 3.1's
@@ -25,7 +26,7 @@ mapped back (:mod:`app.contract_check_swagger`). The rules this check shares wit
 pact-versus-OpenAPI comparison live in :mod:`app.openapi_request_rules`.
 
 What the engine cannot read is **unchecked**, with its reason — a JSON body that does not parse,
-a multipart body without a boundary, an XML body (SCT-2.6) — never failed and never passed.
+a multipart body without a boundary, a media type no reader reads — never failed and never passed.
 Findings use the model of :mod:`app.contract_check_findings`; each one points into the exchange
 and into the spec.
 """
@@ -44,7 +45,8 @@ from urllib.parse import urlsplit
 
 from .change_taxonomy_enum import json_pointer_escape
 from .contract_check_access import READ_ONLY, AccessMarks
-from .contract_check_common import CheckRun, shape_of
+from .contract_check_bodies import plan_body
+from .contract_check_common import CheckRun, XmlSchemaValidator, shape_of
 from .contract_check_findings import (
     Finding,
     Unchecked,
@@ -363,11 +365,20 @@ class RequestChecker:
     Build it once per spec and check any number of exchanges; the spec is never mutated.
     """
 
-    def __init__(self, document: Mapping[str, Any]) -> None:
+    def __init__(
+        self,
+        document: Mapping[str, Any],
+        *,
+        xml_schema: Optional[str] = None,
+        xml_validator: Optional[XmlSchemaValidator] = None,
+    ) -> None:
         """Prepare a spec.
 
         Args:
             document: The parsed OpenAPI 3.x or Swagger 2.0 document.
+            xml_schema: The revision's XML Schema (XSD, or a WSDL carrying one), when it holds
+                one; XML bodies are then validated against it with ``xmllint`` (SCT-2.6).
+            xml_validator: Runs that validation (tests inject a fake; default ``xmllint``).
         """
         self._pointers: Optional[SwaggerPointers] = None
         if is_swagger2(document):
@@ -378,6 +389,9 @@ class RequestChecker:
         self.index = self.schemas.index
         self.access = AccessMarks(self.schemas)
         self._parameters: Dict[str, List[DeclaredParameter]] = {}
+        #: The revision's XML Schema (a WSDL or XSD source); XML bodies are validated against it.
+        self.xml_schema = xml_schema
+        self.xml_validator = xml_validator
 
     def spec_pointer(self, pointer: str) -> str:
         """A pointer of the checked document, in the document the user wrote.
@@ -460,6 +474,7 @@ class _Run(CheckRun):
         self.secret_headers: Set[str] = set(_CREDENTIAL_HEADERS)
         self.secret_query: Set[str] = set()
         self.secret_cookies: Set[str] = set()
+        self.body_noun = "the request body"
 
     def run(self) -> RequestCheck:
         """Run every request check.
@@ -921,18 +936,35 @@ class _Run(CheckRun):
             return
         media_anchor = f"{anchor}/content/{_escape(key)}"
         site = f"{media_anchor}/schema"
-        if not isinstance(_mapping(content.get(key)).get("schema"), dict):
+        entry = _mapping(content.get(key))
+        effective = stated or media_type(key) or ""
+        json_body = is_json_media_type(effective) or (stated is None and "json" in body)
+        structured = json_body or effective in (_FORM, _MULTIPART)
+        if not isinstance(entry.get("schema"), dict) and (structured or not isinstance(entry.get("itemSchema"), dict)):
             self.skip("body", "/request/body", f"the operation declares no schema for '{key}'", media_anchor)
             return
-        effective = stated or media_type(key) or ""
-        if is_json_media_type(effective) or (stated is None and "json" in body):
+        if json_body:
             self._check_json_body(body, site)
         elif effective == _FORM:
             self._check_form_body(body, site, media_anchor)
         elif effective == _MULTIPART:
             self._check_multipart_body(body, site, media_anchor, str(full_type or ""))
         else:
-            self.skip("body", "/request/body", f"'{effective}' bodies are not validated against a schema yet", site)
+            plan = plan_body(
+                self.schemas,
+                side="request",
+                body=body,
+                media=effective,
+                media_anchor=media_anchor,
+                xml_schema=self.checker.xml_schema,
+            )
+            self.apply_body_plan(
+                plan,
+                "request.body.schema",
+                lambda value, schema, where: self._validate_body(value, schema, where, pointer_inside=False),
+                xml_schema=self.checker.xml_schema,
+                xml_validator=self.checker.xml_validator,
+            )
 
     def _check_json_body(self, body: Mapping[str, Any], site: str) -> None:
         """Validate a JSON body.
@@ -1086,7 +1118,7 @@ class _Run(CheckRun):
         for pointer, spec in read_only:
             self.add(
                 "request.body.read-only",
-                f"the request body sends '{pointer_tokens(pointer)[-1]}' at {pointer}, which the schema marks "
+                f"{self.body_noun} sends '{pointer_tokens(pointer)[-1]}' at {pointer}, which the schema marks "
                 "readOnly",
                 f"{where}{pointer}" if pointer_inside else where,
                 f"{spec}/readOnly",
@@ -1131,7 +1163,7 @@ class _Run(CheckRun):
             names = ", ".join(f"'{name}'" for name in missing)
             self.add(
                 "request.body.schema",
-                f"the request body{at} leaves out {names}, which the schema requires",
+                f"{self.body_noun}{at} leaves out {names}, which the schema requires",
                 exchange_pointer,
                 spec,
                 expected=missing,
@@ -1140,7 +1172,7 @@ class _Run(CheckRun):
             return
         self.add(
             "request.body.schema",
-            f"the request body{at} does not satisfy its schema ({finding.keyword}): {finding.message}",
+            f"{self.body_noun}{at} does not satisfy its schema ({finding.keyword}): {finding.message}",
             exchange_pointer,
             spec,
             expected=finding.expected,

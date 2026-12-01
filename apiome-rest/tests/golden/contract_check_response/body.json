@@ -994,7 +994,7 @@
       ]
     },
     {
-      "name": "a text body is not validated against a schema yet",
+      "name": "a text body is validated as a string (SCT-2.6)",
       "exchange": {
         "request": {
           "method": "GET",
@@ -1015,9 +1015,7 @@
         }
       },
       "codes": [],
-      "unchecked": [
-        "body"
-      ]
+      "unchecked": []
     },
     {
       "name": "a JSON body that does not parse is unchecked, not failed",

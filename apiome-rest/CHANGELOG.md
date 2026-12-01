@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.905.0] - 2026-11-30
+
+### Added
+- **Contracts: XML, text, binary and streamed bodies (SCT-2.6, #7383).** OpenAPI 1.729.0 (version only); no
+  migration.
+  - `app/contract_check_bodies.py` reads every body that is not JSON, a form or multipart into a plan the request
+    and response checks apply (`CheckRun.apply_body_plan`): XML through the OpenAPI `xml` object (`name`,
+    `namespace`, `attribute`, `wrapped`; root element and namespace findings, undeclared elements kept so closed
+    schemas refuse them; every document through `secure_xml.parse_xml` first); `text/*` as the schema's string (or
+    number); binary bodies against `format: binary` / `byte`, `contentMediaType`, `contentEncoding` and
+    `minLength` / `maxLength` in bytes; `application/x-ndjson`, `jsonl`, `x-jsonlines`, `json-seq` line by line and
+    `text/event-stream` event by event, against OpenAPI 3.2 `itemSchema` (and a JSON `data` property's
+    `contentSchema`), else an array schema's `items`, else the schema; at most 1,000 items per body. Messages name
+    the item: `the response body (line 2) at /id …`.
+  - A revision whose source is an XSD or a WSDL is checked against that XML Schema with `xmllint` (IXH-5.1);
+    without the tool the body is unchecked with the reason, never passed (`run_xml_schema_validation`;
+    `CheckSpec.xml_schema`, `RequestChecker` / `ResponseChecker(xml_schema=, xml_validator=)`).
+  - A media type no reader reads is unchecked with a reason that names it.
+  - Golden fixtures `tests/golden/contract_check_bodies/{xml,text,binary,ndjson,event_stream}.json`.
+
 ## [1.904.0] - 2026-11-30
 
 ### Added

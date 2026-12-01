@@ -1,0 +1,264 @@
+{
+  "description": "text/event-stream bodies checked event by event (OpenAPI 3.2 itemSchema, contentSchema of data).",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1"
+    },
+    "paths": {
+      "/feed": {
+        "get": {
+          "operationId": "feed",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "text/event-stream": {
+                  "itemSchema": {
+                    "type": "object",
+                    "required": [
+                      "data"
+                    ],
+                    "properties": {
+                      "event": {
+                        "type": "string",
+                        "enum": [
+                          "tick",
+                          "done"
+                        ]
+                      },
+                      "data": {
+                        "type": "string",
+                        "contentMediaType": "application/json",
+                        "contentSchema": {
+                          "type": "object",
+                          "required": [
+                            "n"
+                          ],
+                          "properties": {
+                            "n": {
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      },
+                      "id": {
+                        "type": "string"
+                      },
+                      "retry": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/legacy": {
+        "get": {
+          "operationId": "legacyFeed",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "text/event-stream": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "n"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "events that fit their itemSchema and contentSchema",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/feed"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "event: tick\nid: 1\ndata: {\"n\": 1}\n\n: a comment\nevent: done\nretry: 500\ndata: {\"n\": 2}\n\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "an event name the itemSchema does not allow",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/feed"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "event: boom\ndata: {\"n\": 1}\n\n"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "enum"
+        }
+      ]
+    },
+    {
+      "name": "event data that breaks its contentSchema",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/feed"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "event: tick\ndata: {\"n\": 1}\n\nevent: tick\ndata: {\"m\": 1}\n\n"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required",
+          "message": "the response body (event 2 data) leaves out 'n', which the schema requires"
+        }
+      ]
+    },
+    {
+      "name": "multi-line data is joined",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/feed"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "data: {\"n\":\ndata: 3}\n\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "an event without data breaks a required data",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/feed"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "event: tick\n\n"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "name": "without itemSchema, each event's JSON data is checked against the schema",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/legacy"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/event-stream"
+            }
+          ],
+          "body": {
+            "contentType": "text/event-stream",
+            "text": "data: {\"n\": 1}\n\ndata: {\"x\": 1}\n\n"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required",
+          "message": "the response body (event 2) leaves out 'n', which the schema requires"
+        }
+      ]
+    }
+  ]
+}

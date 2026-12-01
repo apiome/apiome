@@ -38,7 +38,8 @@ nested combination. Findings come out in a deterministic order, so the same body
 gives byte-identical findings.
 
 What the engine cannot read is **unchecked**, with its reason — a JSON body that does not parse,
-a body in a media type with no validator yet (XML: SCT-2.6) — never failed and never passed.
+a body in a media type no reader reads (:mod:`app.contract_check_bodies` reads XML, text, binary and
+streams, SCT-2.6) — never failed and never passed.
 """
 
 from __future__ import annotations
@@ -49,7 +50,8 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .change_taxonomy_enum import json_pointer_escape
 from .contract_check_access import WRITE_ONLY, AccessMarks
-from .contract_check_common import CheckRun, shape_of
+from .contract_check_bodies import plan_body
+from .contract_check_common import CheckRun, XmlSchemaValidator, shape_of
 from .contract_check_findings import Finding, Unchecked, verdict_of
 from .contract_check_resolve import Resolution
 from .contract_check_styles import SHAPE_PRIMITIVE, deserialize_header
@@ -240,11 +242,20 @@ class ResponseChecker:
     Build it once per spec and check any number of exchanges; the spec is never mutated.
     """
 
-    def __init__(self, document: Mapping[str, Any]) -> None:
+    def __init__(
+        self,
+        document: Mapping[str, Any],
+        *,
+        xml_schema: Optional[str] = None,
+        xml_validator: Optional[XmlSchemaValidator] = None,
+    ) -> None:
         """Prepare a spec.
 
         Args:
             document: The parsed OpenAPI 3.x or Swagger 2.0 document.
+            xml_schema: The revision's XML Schema (XSD, or a WSDL carrying one), when it holds
+                one; XML bodies are then validated against it with ``xmllint`` (SCT-2.6).
+            xml_validator: Runs that validation (tests inject a fake; default ``xmllint``).
         """
         self._pointers: Optional[SwaggerPointers] = None
         if is_swagger2(document):
@@ -254,6 +265,8 @@ class ResponseChecker:
         self.schemas = ProviderSchemas(self.document)
         self.index = self.schemas.index
         self.access = AccessMarks(self.schemas)
+        self.xml_schema = xml_schema
+        self.xml_validator = xml_validator
 
     def spec_pointer(self, pointer: str) -> str:
         """A pointer of the checked document, in the document the user wrote.
@@ -340,6 +353,7 @@ class _Run(CheckRun):
         self.head = method == "HEAD" or self.ref.method == "head"
         self.headers = _read_headers(response)
         self.key: Optional[str] = None
+        self.body_noun = "the response body"
 
     @property
     def provider(self) -> bool:
@@ -574,12 +588,28 @@ class _Run(CheckRun):
             return
         media_anchor = f"{anchor}/content/{_escape(key)}"
         site = f"{media_anchor}/schema"
-        if not isinstance(_mapping(content.get(key)).get("schema"), dict):
+        entry = _mapping(content.get(key))
+        effective = stated or media_type(key) or ""
+        json_body = is_json_media_type(effective) or (stated is None and "json" in body)
+        if not isinstance(entry.get("schema"), dict) and (json_body or not isinstance(entry.get("itemSchema"), dict)):
             self.skip("body", "/response/body", f"'{self.key}' declares no schema for '{key}'", media_anchor)
             return
-        effective = stated or media_type(key) or ""
-        if not (is_json_media_type(effective) or (stated is None and "json" in body)):
-            self.skip("body", "/response/body", f"'{effective}' bodies are not validated against a schema yet", site)
+        if not json_body:
+            plan = plan_body(
+                self.schemas,
+                side="response",
+                body=body,
+                media=effective,
+                media_anchor=media_anchor,
+                xml_schema=self.checker.xml_schema,
+            )
+            self.apply_body_plan(
+                plan,
+                "response.body.schema",
+                lambda value, schema, where: self._validate_body(value, schema, where, pointer_inside=False),
+                xml_schema=self.checker.xml_schema,
+                xml_validator=self.checker.xml_validator,
+            )
             return
         if "json" in body:
             value, where = body["json"], "/response/body/json"
@@ -610,7 +640,7 @@ class _Run(CheckRun):
         for pointer, spec in self.checker.access.sent(site, value, WRITE_ONLY):
             self.add(
                 "response.body.write-only",
-                f"the response body carries '{pointer_tokens(pointer)[-1]}' at {pointer}, which the schema "
+                f"{self.body_noun} carries '{pointer_tokens(pointer)[-1]}' at {pointer}, which the schema "
                 "marks writeOnly",
                 f"{where}{pointer}" if pointer_inside else where,
                 f"{spec}/writeOnly",
@@ -680,7 +710,7 @@ class _Run(CheckRun):
                 names = ", ".join(f"'{name}'" for name in missing)
                 self.add(
                     "response.body.schema",
-                    f"the response body{at} leaves out {names}, which the schema requires{within}",
+                    f"{self.body_noun}{at} leaves out {names}, which the schema requires{within}",
                     exchange_pointer,
                     spec,
                     expected=missing,
@@ -689,7 +719,7 @@ class _Run(CheckRun):
                 continue
             self.add(
                 "response.body.schema",
-                f"the response body{at} does not satisfy its schema ({finding.keyword}){within}: {finding.message}",
+                f"{self.body_noun}{at} does not satisfy its schema ({finding.keyword}){within}: {finding.message}",
                 exchange_pointer,
                 spec,
                 expected=finding.expected,
@@ -735,7 +765,7 @@ class _Run(CheckRun):
         if written not in _COMBINATIONS or not isinstance(branches, list) or not branches:
             self.add(
                 "response.body.schema",
-                f"the response body{at} does not satisfy its schema ({finding.keyword}): {finding.message}",
+                f"{self.body_noun}{at} does not satisfy its schema ({finding.keyword}): {finding.message}",
                 exchange_pointer,
                 spec,
                 keyword=finding.keyword,
@@ -842,7 +872,7 @@ class _Run(CheckRun):
                 return True  # The discriminator picks the branch, and the value fits it.
             self.add(
                 "response.body.schema",
-                f"the response body{at} matches more than one branch of the {written}; exactly one must match",
+                f"{self.body_noun}{at} matches more than one branch of the {written}; exactly one must match",
                 exchange_pointer,
                 spec,
                 keyword=written,
@@ -898,7 +928,7 @@ class _Run(CheckRun):
         known = sorted(set(str(key) for key in mapping) | {ref.rsplit("/", 1)[-1] for ref in refs if ref})
         self.add(
             "response.body.schema",
-            f"the response body{at} names '{tag}' in '{name}', which no branch of the discriminator maps",
+            f"{self.body_noun}{at} names '{tag}' in '{name}', which no branch of the discriminator maps",
             exchange_pointer,
             f"{owner}/discriminator",
             expected=known,

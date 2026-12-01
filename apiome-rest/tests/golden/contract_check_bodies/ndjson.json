@@ -1,0 +1,328 @@
+{
+  "description": "Line-delimited JSON (application/x-ndjson, jsonl, json-seq) checked line by line.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1"
+    },
+    "paths": {
+      "/events": {
+        "post": {
+          "operationId": "addEvents",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/x-ndjson": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Event"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "listEvents",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/jsonl": {
+                  "itemSchema": {
+                    "$ref": "#/components/schemas/Event"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/stream": {
+        "post": {
+          "operationId": "streamEvents",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/x-ndjson": {
+                "itemSchema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/seq": {
+        "post": {
+          "operationId": "seqEvents",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json-seq": {
+                "schema": {
+                  "$ref": "#/components/schemas/Event"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Event": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every line fits the array's items",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-ndjson"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-ndjson",
+            "text": "{\"id\": 1}\n{\"id\": 2}\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "the line that breaks the schema is named",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-ndjson"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-ndjson",
+            "text": "{\"id\": 1}\n{\"name\": \"x\"}\n"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required",
+          "message": "the request body (line 2) leaves out 'id', which the schema requires"
+        }
+      ]
+    },
+    {
+      "name": "a line that is not JSON is unchecked, the others are checked",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-ndjson"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-ndjson",
+            "text": "{\"id\": 1}\nnope\n{\"id\": \"x\"}"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [
+        "body"
+      ],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "name": "itemSchema (OpenAPI 3.2) is used for each line",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/stream",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-ndjson"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-ndjson",
+            "text": "{\"id\": 1}\n{\"id\": true}"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type"
+        }
+      ]
+    },
+    {
+      "name": "json-seq records",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/seq",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json-seq"
+            }
+          ],
+          "body": {
+            "contentType": "application/json-seq",
+            "text": "\u001e{\"id\": 1}\n\u001e{\"id\": 2}\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "json-seq record that breaks the schema",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/seq",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json-seq"
+            }
+          ],
+          "body": {
+            "contentType": "application/json-seq",
+            "text": "\u001e{\"id\": 1}\n\u001e{}\n"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "name": "a response stream that fits",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/events"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/jsonl"
+            }
+          ],
+          "body": {
+            "contentType": "application/jsonl",
+            "text": "{\"id\": 1}\n"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "a response stream line that breaks the schema",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/events"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/jsonl"
+            }
+          ],
+          "body": {
+            "contentType": "application/jsonl",
+            "text": "{\"id\": 1}\n{\"id\": \"two\"}\n"
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "type",
+          "message": "the response body (line 2) at /id does not satisfy its schema (type): 'two' is not of type 'integer'"
+        }
+      ]
+    }
+  ]
+}

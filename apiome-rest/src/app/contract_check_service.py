@@ -35,6 +35,7 @@ from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
+from .contract_check_common import XmlSchemaValidator
 from .contract_check_findings import (
     DEFAULT_PROFILE,
     SEVERITY_ERROR,
@@ -55,10 +56,13 @@ from .schema_reference import (
     KIND_CATALOG,
     KIND_REGISTRY,
     LATEST_VERSION_TOKEN,
+    SchemaReference,
     SchemaReferenceError,
     load_reference_artifact,
     parse_schema_reference,
+    resolve_revision_model,
 )
+from .xml_instance_validation import XML_SCHEMA_SOURCE_FORMATS
 
 __all__ = [
     "CODE_INPUT_UNREADABLE",
@@ -281,11 +285,14 @@ class CheckSpec:
         document: The revision's OpenAPI document (the workspace members' rendering).
         coordinates: ``kind``, ``artifactId``, ``artifactSlug``, ``revisionId``, ``versionLabel``,
             ``published`` and the document's ``sha256``.
+        xml_schema: The revision's XML Schema when its source is one (XSD, or a WSDL carrying
+            one); XML bodies are validated against it (SCT-2.6).
     """
 
     ref: str
     document: Mapping[str, Any]
     coordinates: Dict[str, Any] = field(default_factory=dict)
+    xml_schema: Optional[str] = None
 
 
 def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str, database: Any) -> str:
@@ -381,7 +388,32 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
         "versionLabel": projection.get("version_label"),
         "sha256": rendered.sha256 if rendered is not None else None,
     }
-    return CheckSpec(ref=ref, document=document, coordinates=coordinates)
+    xml_schema = _xml_schema(reference, revision_id, projection, tenant_id=tenant_id)
+    return CheckSpec(ref=ref, document=document, coordinates=coordinates, xml_schema=xml_schema)
+
+
+def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any], *, tenant_id: str) -> Optional[str]:
+    """The revision's XML Schema text, when its source is an XSD or a WSDL.
+
+    Args:
+        reference: The parsed reference.
+        revision_id: The resolved revision.
+        projection: Its source projection (``source_format``).
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The grammar text, or ``None`` for any other source (or one that cannot be rebuilt — the
+        XML bodies are then read through the OpenAPI ``xml`` object instead).
+    """
+    if str(projection.get("source_format") or "").lower() not in XML_SCHEMA_SOURCE_FORMATS:
+        return None
+    pinned = SchemaReference(
+        kind=reference.kind, raw=reference.raw, artifact=reference.artifact, version=revision_id
+    )
+    try:
+        return resolve_revision_model(pinned, tenant_id=tenant_id).xml_schema_text
+    except SchemaReferenceError:
+        return None
 
 
 # =============================================================================================
@@ -523,6 +555,7 @@ def check_exchanges(
     time_budget_seconds: Optional[float] = None,
     today: Optional[date] = None,
     clock: Any = time.monotonic,
+    xml_validator: Optional[XmlSchemaValidator] = None,
 ) -> Dict[str, Any]:
     """Check a batch of exchanges against a spec and build the report.
 
@@ -535,6 +568,7 @@ def check_exchanges(
         time_budget_seconds: The wall-clock budget; ``None`` for none.
         today: The day of the check, for ignore-rule expiry (default: today in UTC).
         clock: A monotonic clock (seconds), for tests.
+        xml_validator: Runs XML Schema validation (tests inject a fake; default ``xmllint``).
 
     Returns:
         The report: ``format``, ``spec`` (reference and coordinates), ``profile``, ``mode``,
@@ -549,8 +583,8 @@ def check_exchanges(
     active = policy or CheckPolicy()
     day = today or datetime.now(timezone.utc).date()
     index = OperationIndex.from_document(spec.document)
-    requests = RequestChecker(spec.document)
-    responses = ResponseChecker(spec.document)
+    requests = RequestChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
+    responses = ResponseChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
     resolutions = resolve_exchanges(index, exchanges, base_path=base_path)
 
     entries: List[Dict[str, Any]] = []

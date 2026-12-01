@@ -2,7 +2,7 @@
 title: "Check a payload"
 description: Check exchanges against a version from the API, and how each is read.
 sidebar_position: 3
-tags: [contracts, testing, openapi, servers, path templates, provider, consumer, rest api, junit, sarif, markdown]
+tags: [contracts, testing, openapi, servers, path templates, provider, consumer, rest api, junit, sarif, markdown, xml, ndjson, server-sent events, binary]
 ---
 
 A contract check answers one question: does this request, and this response, fit this operation
@@ -137,6 +137,111 @@ a `User` schema that requires `id` and `name`:
 | `{"id": "one"}` | fails: `id` must be an integer, and `name` is required | fails: `id` must be an integer |
 
 The status, the `Content-Type` and `writeOnly` properties are checked the same way in both.
+
+## Body formats
+
+JSON, `application/x-www-form-urlencoded` and `multipart/form-data` bodies are read as
+[Contract findings](contract-findings.mdx#request-bodies) describes. Every other body is read by its
+media type, and anything that cannot be read is **unchecked** with a reason that names it — never
+failed and never passed.
+
+| Media type | How the body is read |
+| --- | --- |
+| `application/xml`, `text/xml`, any `+xml` | Through the schema's OpenAPI `xml` object — or the revision's XML Schema, when it holds one |
+| `text/plain`, `text/csv` and other `text/*` | As the string the schema describes |
+| `application/octet-stream`, `image/*`, `audio/*`, `video/*`, `font/*`, `application/pdf`, … | As bytes, against `format: binary`, `contentMediaType` and length limits |
+| `application/x-ndjson`, `application/jsonl`, `application/json-seq` | One JSON value per line |
+| `text/event-stream` | One event at a time |
+
+Findings about these bodies point at the stored body (`/request/body/text` or
+`/response/body/base64`), and the message says where inside it: a property path such as `at /id`,
+and for a stream the line or event, for example `the response body (line 2) at /id …`.
+
+### XML
+
+An XML body is read into the value its schema describes, using the OpenAPI `xml` object, and then
+checked like a JSON body: `required`, `type`, `maxLength`, `additionalProperties` and every other
+keyword apply.
+
+```yaml
+Pet:
+  type: object
+  xml: { name: pet }
+  properties:
+    id:     { type: integer, xml: { attribute: true } }
+    name:   { type: string }
+    tags:   { type: array, xml: { wrapped: true }, items: { type: string, xml: { name: tag } } }
+    photos: { type: array, items: { type: string, xml: { name: photoUrl } } }
+```
+
+reads `<pet id="1"><name>Rex</name><tags><tag>calm</tag></tags><photoUrl>a.png</photoUrl></pet>` as
+`{"id": 1, "name": "Rex", "tags": ["calm"], "photos": ["a.png"]}`.
+
+- **Element names.** A property is the child element named by its `xml.name`, else by the property's
+  name. The root element must be the one the schema names: its `xml.name`, else the name of the
+  component it refers to (`#/components/schemas/Pet` → `<Pet>`). Another root is a finding.
+- **Attributes.** A property with `xml.attribute: true` is read from the attribute of that name.
+- **Arrays.** Unwrapped, each item is a sibling element named by the items' `xml.name`, else the
+  property's name. With `xml.wrapped: true` the items sit inside one element named by the array's
+  `xml.name`, else the property's name.
+- **Namespaces.** An element whose `xml.namespace` says one namespace and is written in another is a
+  finding.
+- **Values.** Text becomes a number or a boolean where the schema asks for one, as for parameters.
+- **Undeclared elements** are kept under their name, so `additionalProperties: false` refuses them.
+  Undeclared attributes are not read.
+- **Safety.** A document with a DTD, an entity, an external reference or an XInclude, or one that is
+  too large or too deep, is not read: the body is unchecked.
+
+**A revision that holds an XML Schema** — imported from a WSDL or an XSD — is checked against that
+schema instead, with the `xmllint` validator. When `xmllint` is not available on the server, the
+body is **unchecked** with that reason, as `apiome schema test` reports it: never passed.
+
+### Text
+
+A `text/*` body is the string its schema describes, so `pattern`, `minLength`, `maxLength` and
+`enum` apply. Under `type: integer` or `type: number` the text is read as a number: `5` passes
+`minimum: 1`, and `five` is a `type` finding. A CSV body is checked as one string — write a
+`pattern` to constrain its shape.
+
+### Binary
+
+A binary body is checked against a string schema:
+
+| The schema says | What is checked |
+| --- | --- |
+| `format: binary` (OpenAPI 3.0) or an empty schema `{}` (3.1) | Any bytes |
+| `minLength` / `maxLength` | The size in bytes |
+| `format: byte` or `contentEncoding: base64` | The body is base64 text; lengths count its characters |
+| `contentMediaType: image/png` | The body's `Content-Type` is that type (`image/jpeg` is a finding) |
+
+A binary media type whose schema is not a string (an `object`, say) is unchecked, and so is a media
+type none of these readers reads, such as `application/vnd.acme.custom` with an object schema.
+
+### Line-delimited JSON
+
+`application/x-ndjson`, `application/jsonl` and `application/x-jsonlines` bodies hold one JSON value
+per line (`application/json-seq`, one per record). Each value is checked against, in this order:
+
+1. the media type's `itemSchema` (OpenAPI 3.2);
+2. the `items` of an array `schema`;
+3. the `schema` itself.
+
+Blank lines are skipped. A line that is not JSON is unchecked with its line number; the other
+lines are still checked. At most 1,000 lines are checked, and the rest are listed as unchecked.
+
+### Server-sent events
+
+A `text/event-stream` body is read event by event — `event`, `data` (several `data:` lines joined
+with a line break), `id` and `retry`; comment lines starting with `:` are skipped.
+
+- **With an `itemSchema`** (OpenAPI 3.2), each event is the object `{event, data, id, retry}` and is
+  checked against it. When the `data` property declares `contentMediaType: application/json` and a
+  `contentSchema`, the data is parsed and checked against that too (the message says
+  `(event 2 data)`).
+- **Without one**, each event's `data` is read as JSON (or as a string when it is not JSON) and
+  checked like a line of line-delimited JSON.
+
+As for lines, at most 1,000 events are checked.
 
 ## From the API
 

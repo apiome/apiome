@@ -1,0 +1,486 @@
+{
+  "description": "Binary bodies against format: binary / byte, contentMediaType, contentEncoding and length limits.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1"
+    },
+    "paths": {
+      "/upload": {
+        "post": {
+          "operationId": "upload",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "binary",
+                  "maxLength": 8
+                }
+              }
+            }
+          }
+        }
+      },
+      "/image": {
+        "post": {
+          "operationId": "addImage",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "image/*": {
+                "schema": {
+                  "type": "string",
+                  "contentMediaType": "image/png"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/encoded": {
+        "post": {
+          "operationId": "addEncoded",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "format": "byte",
+                  "minLength": 4
+                }
+              }
+            }
+          }
+        }
+      },
+      "/encoded-31": {
+        "post": {
+          "operationId": "addEncoded31",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "string",
+                  "contentEncoding": "base64"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/report": {
+        "post": {
+          "operationId": "addReport",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/pdf": {
+                "schema": {}
+              }
+            }
+          }
+        },
+        "get": {
+          "operationId": "getReport",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/pdf": {
+                  "schema": {
+                    "type": "string",
+                    "format": "binary",
+                    "minLength": 4
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/blob": {
+        "post": {
+          "operationId": "addBlob",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/octet-stream": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      },
+      "/custom": {
+        "post": {
+          "operationId": "addCustom",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          },
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/vnd.acme.custom": {
+                "schema": {
+                  "type": "object"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "bytes within maxLength",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/upload",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "base64": "AAECAw=="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "bytes over maxLength",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/upload",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "base64": "AAAAAAAAAAAAAA=="
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "maxLength",
+          "expected": 8,
+          "actual": 10,
+          "specPointer": "/paths/~1upload/post/requestBody/content/application~1octet-stream/schema/maxLength"
+        }
+      ]
+    },
+    {
+      "name": "an image of the declared type",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/image",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "image/png"
+            }
+          ],
+          "body": {
+            "contentType": "image/png",
+            "base64": "iVBORw=="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "an image of another type than contentMediaType",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/image",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "image/jpeg"
+            }
+          ],
+          "body": {
+            "contentType": "image/jpeg",
+            "base64": "/9j/"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "contentMediaType",
+          "expected": "image/png",
+          "actual": "image/jpeg"
+        }
+      ]
+    },
+    {
+      "name": "base64 text for format: byte",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/encoded",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "text": "aGVsbG8="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "text that is not base64 for format: byte",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/encoded",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "text": "not base64!"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "format"
+        }
+      ]
+    },
+    {
+      "name": "base64 text for contentEncoding",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/encoded-31",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "text": "aGk="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "not base64 for contentEncoding",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/encoded-31",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "text": "%%%"
+          }
+        }
+      },
+      "codes": [
+        "request.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "contentEncoding"
+        }
+      ]
+    },
+    {
+      "name": "an empty schema takes any bytes",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/report",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/pdf"
+            }
+          ],
+          "body": {
+            "contentType": "application/pdf",
+            "base64": "JVBERi0xLjc="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": []
+    },
+    {
+      "name": "a binary body whose schema is an object is unchecked",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/blob",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/octet-stream"
+            }
+          ],
+          "body": {
+            "contentType": "application/octet-stream",
+            "base64": "AA=="
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "a media type no reader reads is unchecked with its name",
+      "side": "request",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/custom",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/vnd.acme.custom"
+            }
+          ],
+          "body": {
+            "contentType": "application/vnd.acme.custom",
+            "text": "?"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "a response under minLength",
+      "side": "response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/report"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/pdf"
+            }
+          ],
+          "body": {
+            "contentType": "application/pdf",
+            "base64": "JVA="
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "unchecked": [],
+      "findings": [
+        {
+          "keyword": "minLength"
+        }
+      ]
+    }
+  ]
+}

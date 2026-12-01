@@ -325,7 +325,7 @@
       ]
     },
     {
-      "name": "a non-JSON type under a range is unchecked",
+      "name": "a text/csv body under */* is read as text (SCT-2.6)",
       "exchange": {
         "request": {
           "method": "POST",
@@ -334,7 +334,7 @@
         }
       },
       "codes": [],
-      "unchecked": ["body"]
+      "unchecked": []
     }
   ]
 }
