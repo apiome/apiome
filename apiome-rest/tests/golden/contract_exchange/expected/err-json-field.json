@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "exchanges[1].response.status: `status` must be an HTTP status code (100-599)",
+    "index": 1,
+    "location": "exchanges[1].response.status"
+  }
+}

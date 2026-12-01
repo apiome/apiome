@@ -1,0 +1,28 @@
+---
+slug: contract-exchange-format
+title: "One format for the payloads Contracts checks"
+description: "JSON, HAR files, raw HTTP messages and curl commands all read into one exchange document."
+authors: [apiome]
+---
+
+Contracts has its input format: **`apiome.contract.exchange/v1`**, one JSON document that holds the
+requests and responses a check reads. Whatever you already have — a JSON body from a log, a HAR file
+from your browser, a raw HTTP message from a proxy, a curl command from a ticket — Apiome reads it
+into that document. See [The exchange format](/ship/contracts/exchange-format).
+
+{/* truncate */}
+
+- **The document.** Each exchange is a request, a response or both. Headers are an ordered list, so
+  a header sent twice stays twice. Bodies are stored decoded, as JSON, text or base64. An exchange
+  can name its operation and say `expect: invalid` for a payload the spec should reject.
+- **HAR files** are read entry by entry, and can be filtered by URL, method and status. Forms saved
+  only as parameters and base64 response bodies are read too.
+- **Raw HTTP messages**: a request, a response, or both; chunked, gzip and deflate bodies are
+  decoded.
+- **curl commands**, including the ones a browser's **Copy as cURL** writes.
+- **Limits.** 2 MiB per body and 5,000 exchanges per document; a larger input is refused with its
+  size. An input that cannot be read is refused with the line or entry it fails on.
+- **The schema** is published at `GET /v1/contracts/exchange-schema` (no sign-in needed), and the
+  `apiome` CLI carries the same one.
+
+The **Contracts** screen and the `apiome contract check` command that read this format come next.

@@ -194,6 +194,7 @@ from .provider_contract_check_routes import router as provider_contract_check_ro
 from .provider_contract_routes import router as provider_contract_router
 from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
+from .contract_exchange_routes import router as contract_exchange_router
 from .push_webhook_crypto import validate_webhook_signing_key
 from .push_webhook_delivery import process_due_push_webhook_deliveries
 from .push_webhook_subscriptions_routes import router as push_webhook_subscriptions_router
@@ -481,6 +482,9 @@ app.include_router(xregistry_router)
 # public_types_router: anonymous dereference of a registry $id at /types/* (unauthenticated). Serves
 # only is_system AND is_public rows, so the std/* core set and nothing a tenant owns.
 app.include_router(public_types_router)
+# contract_exchange_router: the apiome.contract.exchange/v1 JSON Schema at /v1/contracts/exchange-schema
+# (unauthenticated; static, no tenant data — SCT-1.3, #7376).
+app.include_router(contract_exchange_router)
 # mcp_badge_router: anonymous public SVG status badges at /mcp/badge/* (unauthenticated, like browse).
 app.include_router(mcp_badge_router)
 # mcp_feed_router: anonymous public RSS/Atom/JSON change feeds at /mcp/feed/* (unauthenticated, like browse).

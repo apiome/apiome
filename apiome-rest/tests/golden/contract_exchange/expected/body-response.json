@@ -1,0 +1,21 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "operation": {
+        "method": "GET",
+        "path": "/pets/{petId}"
+      },
+      "expect": "valid",
+      "response": {
+        "status": 404,
+        "headers": [],
+        "body": {
+          "contentType": "text/plain",
+          "text": "Pet not found\n"
+        }
+      }
+    }
+  ]
+}

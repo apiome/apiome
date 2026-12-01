@@ -1,0 +1,45 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "PUT",
+        "path": "/pets/1",
+        "headers": [
+          {
+            "name": "Host",
+            "value": "api.example.com"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "id": 1,
+            "name": "Rex"
+          }
+        }
+      }
+    }
+  ]
+}

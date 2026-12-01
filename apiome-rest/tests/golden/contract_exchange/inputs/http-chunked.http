@@ -1,0 +1,14 @@
+GET /pets HTTP/1.1
+Host: api.example.com
+
+HTTP/1.1 200 OK
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+10
+[{"id":1,"name":
+7;ext=1
+"Rex"}]
+0
+X-Checksum: abc
+

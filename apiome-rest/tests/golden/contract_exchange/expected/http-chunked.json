@@ -1,0 +1,45 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "path": "/pets",
+        "headers": [
+          {
+            "name": "Host",
+            "value": "api.example.com"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Transfer-Encoding",
+            "value": "chunked"
+          },
+          {
+            "name": "X-Checksum",
+            "value": "abc"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": [
+            {
+              "id": 1,
+              "name": "Rex"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "line 63: not valid JSON (Unterminated string starting at)",
+    "line": 63
+  }
+}

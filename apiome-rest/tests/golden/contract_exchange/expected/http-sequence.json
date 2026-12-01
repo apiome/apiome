@@ -1,0 +1,58 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "path": "/pets/1",
+        "headers": [
+          {
+            "name": "Host",
+            "value": "api.example.com"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "text/plain"
+          },
+          {
+            "name": "Content-Length",
+            "value": "3"
+          }
+        ],
+        "body": {
+          "contentType": "text/plain",
+          "text": "Rex"
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "DELETE",
+        "path": "/pets/1",
+        "headers": [
+          {
+            "name": "Host",
+            "value": "api.example.com"
+          },
+          {
+            "name": "X-Long",
+            "value": "first continued"
+          }
+        ]
+      },
+      "response": {
+        "status": 204,
+        "headers": []
+      }
+    }
+  ]
+}

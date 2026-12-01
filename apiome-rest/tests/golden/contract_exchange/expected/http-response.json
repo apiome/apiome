@@ -1,0 +1,30 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "response": {
+        "status": 404,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/problem+json"
+          },
+          {
+            "name": "Content-Length",
+            "value": "40"
+          }
+        ],
+        "body": {
+          "contentType": "application/problem+json",
+          "json": {
+            "title": "Not Found",
+            "status": 404,
+            "x": 1
+          }
+        }
+      }
+    }
+  ]
+}

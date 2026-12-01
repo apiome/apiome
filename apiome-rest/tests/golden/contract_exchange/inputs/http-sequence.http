@@ -1,0 +1,15 @@
+GET /pets/1 HTTP/1.1
+Host: api.example.com
+
+HTTP/1.1 200 OK
+Content-Type: text/plain
+Content-Length: 3
+
+Rex
+DELETE /pets/1 HTTP/1.1
+Host: api.example.com
+X-Long: first
+  continued
+
+HTTP/1.1 204 No Content
+

@@ -1,0 +1,26 @@
+{
+  "name": "Create a pet without a name is rejected",
+  "operation": {
+    "operationId": "createPet"
+  },
+  "expect": "invalid",
+  "request": {
+    "method": "post",
+    "path": "/pets",
+    "headers": [
+      {
+        "name": "Content-Type",
+        "value": "application/json"
+      }
+    ],
+    "body": {
+      "contentType": "application/json",
+      "json": {
+        "tag": "dog"
+      }
+    }
+  },
+  "response": {
+    "status": 400
+  }
+}

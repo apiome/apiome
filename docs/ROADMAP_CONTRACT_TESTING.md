@@ -128,7 +128,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-1.3 · [#7376](https://github.com/apiome/apiome/issues/7376) | Exchange document format and parsers | Define `apiome.contract.exchange/v1` and read JSON, HAR, raw HTTP and curl into it. | contracts, rest, cli, data-model, mvp | Y | Y | M | apiome-rest (`app/contract_exchange*.py`), apiome-cli |
 | SCT-1.4 · [#7377](https://github.com/apiome/apiome/issues/7377) | Permission, API-key scopes, audit and limits | A `contracts` resource in RBAC, `contracts:*` key scopes, audit events and rate limits. | contracts, rest, roles, api-keys, security, mvp | Y | Y | S | apiome-rest (`app/permissions.py`, `app/auth.py`), apiome-db, apiome-ui roles |
 
 #### Detailed issue descriptions
@@ -150,7 +149,8 @@ flowchart LR
 - **Technical Stack:** Static HTML/CSS in `docs/mockups`.
 - **Documentation (Docusaurus):** Pages: n/a (mockups are not site pages). Screenshots: n/a. Reference: n/a. Release notes: n/a.
 
-**SCT-1.3 · #7376 Exchange document format and parsers**
+**✅ SCT-1.3 · #7376 Exchange document format and parsers — Complete**
+- **Shipped:** `app/contract_exchange*.py` (core, `_har`, `_http`, `_curl`, `_sources`), byte-for-byte the same code as `apiome_cli/contract_exchange*.py` (AST parity test); schema `app/data/contract_exchange_v1_schema.json` = `apiome_cli/contract_schemas/contract-exchange.v1.json`, served at `GET /v1/contracts/exchange-schema`; shared golden cases in `apiome-rest/tests/golden/contract_exchange/`. The HAR reader mirrors `app/har_parser.py`'s pair and `mimeType` handling but cannot import it (the CLI shares no code with REST) and keeps what that import scrubs. No CLI flags yet: `--request-body` / `--response-body` arrive with SCT-5.1 on top of `exchange_from_body`.
 - **Problem:** A user's payload arrives in many shapes: a JSON body copied from a log, a HAR from browser devtools, a raw HTTP message from a proxy, a curl command from a ticket. The engine needs one shape, and the UI, CLI and saved contracts must all agree on it.
 - **Solution/Scope:** A versioned JSON document, `apiome.contract.exchange/v1`: `request` (`method`, `url` or `path` + `query`, `headers` as ordered name/value pairs so repeats survive, `body` as `json`, `text` or `base64` with `contentType`) and `response` (`status`, `headers`, `body`), either side optional; `protocol` (`http` in MVP); `operation` hint (`operationId` or method + path template); `name`; `expect` (`valid` | `invalid`, default `valid`, so a negative case can assert that a bad payload is rejected by the spec). A JSON Schema for the document is published with the REST API and embedded in the CLI. Pure parsers into it: a single exchange or an array, HAR 1.2 (reusing `app/har_parser.py`, streaming, entry filters by URL / method / status), raw HTTP/1.1 request and response messages, and a curl command (request only). A body-only input is accepted when the caller names the operation and the direction (`--request-body` / `--response-body` + status). Limits: 2 MiB per body, 5,000 exchanges per document; a larger input is refused with the count.
 - **Acceptance Criteria:** Round-trip tests for each parser; duplicate headers, binary bodies, chunked and compressed raw messages, HAR `postData.params` and `content.encoding: base64` are covered by fixtures; an unreadable input is refused with the line or entry index; the schema validates every fixture; the same fixtures pass in REST and CLI (shared golden files).

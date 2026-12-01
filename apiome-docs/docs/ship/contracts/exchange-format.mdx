@@ -1,0 +1,267 @@
+---
+title: "The exchange format"
+description: The one JSON shape Contracts reads, and how JSON, HAR, HTTP and curl become it.
+sidebar_position: 2
+tags: [contracts, testing, har, curl, http, reference]
+---
+
+A contract check reads **exchanges**: a request, a response, or a request and its response. You
+can bring them in whatever shape you already have — a JSON body copied from a log, a HAR file from
+your browser, a raw HTTP message from a proxy, or a curl command from a ticket — and Apiome reads
+each one into the same document, `apiome.contract.exchange/v1`. The checks, saved contracts and the
+`apiome contract` commands all work on that document.
+
+The **Contracts** screen and the `apiome contract check` command that read this format are not
+yet available. The format, its readers and its schema are; this page is the reference for them.
+
+## The document
+
+```json
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "Get one pet",
+      "protocol": "http",
+      "operation": { "operationId": "getPet" },
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/pets/1",
+        "headers": [{ "name": "Accept", "value": "application/json" }]
+      },
+      "response": {
+        "status": 200,
+        "headers": [{ "name": "Content-Type", "value": "application/json" }],
+        "body": { "contentType": "application/json", "json": { "id": 1, "name": "Rex" } }
+      }
+    }
+  ]
+}
+```
+
+| Field | Required | What it holds |
+| --- | --- | --- |
+| `format` | Yes | Always `apiome.contract.exchange/v1`. |
+| `exchanges` | Yes | 1 to 5,000 exchanges. |
+| `name` | No | A label for the exchange. |
+| `protocol` | No | `http` (the default, and the only protocol for now). |
+| `operation` | No | Which operation the exchange belongs to: `{ "operationId": "getPet" }`, or a method and a path template, `{ "method": "GET", "path": "/pets/{petId}" }`. Without it, the check finds the operation from the request. |
+| `expect` | No | `valid` (the default) or `invalid`. Use `invalid` for a negative case: a payload you expect the spec to reject. |
+| `request` | One of the two | `method`; either `url` (absolute, query included) or `path` with an optional `query` list; `headers`; `body`. |
+| `response` | One of the two | `status` (100–599), `headers`, `body`. |
+
+A request without a `method` and a `url` or `path` is allowed only when the exchange names its
+`operation` — that is how a body on its own is stored (see [A body on its own](#a-body-on-its-own)).
+
+### Headers keep their order
+
+`headers` (and a request's `query`) is a list of `{ "name", "value" }` pairs, not a map. A header
+sent twice — two `Set-Cookie` lines, say — stays twice, in the order it was sent and with its
+original case.
+
+### Bodies are stored decoded
+
+A body has a `contentType` (the message's own `Content-Type`, left out when the source does not
+give one) and exactly one of:
+
+| Form | When |
+| --- | --- |
+| `json` | The media type is JSON (`application/json`, or any `…+json`) and the body parses. |
+| `text` | The body is UTF-8 text. A body that claims to be JSON but does not parse stays `text`, so the check can say so. |
+| `base64` | Anything else: images, PDFs, other binary bytes. |
+
+Chunked transfer coding and `gzip` / `deflate` compression are undone before the body is stored.
+The message's own `Transfer-Encoding` and `Content-Encoding` headers are kept as they were.
+
+### Limits
+
+- A body holds at most **2 MiB** once decoded.
+- A document holds at most **5,000** exchanges.
+
+A larger input is refused, and the message says how big it was — for example *The input holds
+7,312 exchanges; a document holds at most 5,000.* Split it, or filter a HAR file down (see below).
+
+Nothing is redacted when an input is read: a check needs the headers as they were sent. Credentials
+are stripped when an exchange is stored in a saved contract.
+
+## Where exchanges come from
+
+Apiome tells the sources apart by looking at the input, or you can name one.
+
+### Exchange JSON
+
+A whole document, a single exchange object, or an array of exchanges. Missing defaults are filled
+in (`protocol`, `expect`, an empty `headers` list) and methods are upper-cased.
+
+```json
+[
+  {
+    "request": { "method": "GET", "path": "/pets", "query": [{ "name": "tag", "value": "dog" }] },
+    "response": { "status": 200 }
+  }
+]
+```
+
+### A HAR file
+
+Save one from your browser: **Developer tools** → **Network** → **Save all as HAR**. Charles,
+Fiddler and mitmproxy write the same format (HAR 1.2). Each entry becomes one exchange:
+
+```json
+{
+  "log": {
+    "version": "1.2",
+    "entries": [
+      {
+        "request": {
+          "method": "POST",
+          "url": "https://shop.example.com/api/pets",
+          "headers": [{ "name": "content-type", "value": "application/json" }],
+          "postData": { "mimeType": "application/json", "text": "{\"name\":\"Rex\"}" }
+        },
+        "response": {
+          "status": 201,
+          "headers": [{ "name": "content-type", "value": "application/json" }],
+          "content": { "mimeType": "application/json", "text": "{\"id\":2,\"name\":\"Rex\"}" }
+        }
+      }
+    ]
+  }
+}
+```
+
+- HTTP/2 pseudo-headers (`:authority`, `:method` …) are dropped; every other header is kept.
+- A form saved only as `postData.params` is rebuilt into a body: URL-encoded, or
+  `multipart/form-data` with the boundary its `mimeType` names.
+- A response saved with `content.encoding: base64` is decoded first.
+- An entry the browser never got an answer for (status `0`) becomes a request-only exchange.
+- Entries are read one at a time, so a large capture does not have to fit in memory at once.
+
+**Filters** keep only the entries you want. Each filter keeps an entry when any of its values
+matches; together they keep an entry when all of them match.
+
+| Filter | Example | Matches |
+| --- | --- | --- |
+| URL | `api.example.com` | Any URL containing the text. |
+| URL (with `*` or `?`) | `https://api.example.com/v1/*` | The whole URL, as a wildcard pattern. |
+| Method | `GET`, `POST` | Those methods, in any case. |
+| Status | `201`, `2xx` | That code, or that class. An entry without a response never matches. |
+
+### A raw HTTP message
+
+What a proxy, `curl -i` or a packet capture shows. The input can be a request, a response, a
+request followed by its response, or several of those in a row:
+
+```http
+POST /pets?source=ticket HTTP/1.1
+Host: api.example.com
+Content-Type: application/json
+Content-Length: 26
+
+{"name":"Rex","tag":"dog"}
+
+HTTP/1.1 201 Created
+Content-Type: application/json
+Transfer-Encoding: chunked
+
+10
+[{"id":1,"name":
+7
+"Rex"}]
+0
+
+```
+
+- A body is read by `Transfer-Encoding: chunked`, then `Content-Length`. A message pasted by hand
+  often has neither: its body then runs to the next message (after a blank line) or to the end,
+  and loses its trailing line breaks.
+- `gzip`, `x-gzip` and `deflate` bodies are decompressed. Other codings, such as `br`, are refused:
+  save the message uncompressed.
+- A request line with an absolute URL (`GET https://api.example.com/pets HTTP/1.1`) gives a `url`;
+  one with a path gives a `path` and its `query`.
+- Header lines folded onto the next line are joined with a space.
+
+### A curl command
+
+From a ticket, a README, or your browser's **Copy as cURL**. A curl command is a request only:
+
+```bash
+curl 'https://shop.example.com/api/pets' \
+  -H 'accept: application/json' \
+  -H 'content-type: application/json' \
+  -b 'session=s1' \
+  --data-raw $'{"name":"Rex","tag":"dog"}' \
+  --compressed
+```
+
+- Quoting works as in bash, including the `$'…'` strings browsers write, and a leading `$` prompt is
+  ignored.
+- Read: `-X`, `-H`, `-d` / `--data`, `--data-raw`, `--data-binary`, `--data-urlencode`, `--json`,
+  `-G`, `-I`, `-u`, `--oauth2-bearer`, `-A`, `-e`, `-b` and `--url`.
+- Options that only change how curl runs (`-s`, `-L`, `-k`, `--compressed`, `-o file` …) are
+  ignored.
+- curl's own headers are added after yours, only when you did not set them yourself:
+  `Authorization` (from `-u` or `--oauth2-bearer`), `User-Agent` (`-A`), `Referer` (`-e`),
+  `Cookie` (`-b`), `Content-Type: application/x-www-form-urlencoded` for `-d`, and
+  `Content-Type` and `Accept: application/json` for `--json`.
+- Anything that reads a file — `-d @pet.json`, `-F`, `-T`, `-K`, `-b cookies.txt` — is refused:
+  paste the content into the command instead. So is an option Apiome does not know, and more than
+  one URL.
+
+### A body on its own
+
+A JSON file with just a request or response body says nothing about where it was sent, so you name
+the operation and the direction — and, for a response, its status. A body that parses as JSON is
+taken to be `application/json` unless you give a content type.
+
+```json
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "operation": { "method": "GET", "path": "/pets/{petId}" },
+      "expect": "valid",
+      "response": {
+        "status": 404,
+        "headers": [],
+        "body": { "contentType": "text/plain", "text": "Pet not found\n" }
+      }
+    }
+  ]
+}
+```
+
+## When an input cannot be read
+
+The input is refused, and the message says where:
+
+- **Line** — for JSON, raw HTTP and curl: *line 4: not a chunk size: 'zz'*, *line 3: \`@pet.json\`
+  reads a file; paste the body into the command instead*.
+- **Entry or exchange** — for a HAR file or an exchange list: *log.entries[2] has no
+  \`request.url\`*, *exchanges[1].response.status: \`status\` must be an HTTP status code (100-599)*.
+
+| Code | Meaning |
+| --- | --- |
+| `INPUT_MALFORMED` | The input is not readable as its source: bad JSON, a broken header line, a body shorter than its `Content-Length`, a missing field. |
+| `FORMAT_MISMATCH` | The input is not the source it was read as (or not any source). |
+| `INPUT_UNSUPPORTED` | Readable, but uses something Apiome does not read: a `br` body, a curl option that reads a file. |
+| `LIMIT_EXCEEDED` | A body over 2 MiB, or more than 5,000 exchanges. |
+| `OPTION_INVALID` | A filter or option is wrong, such as a status filter of `20x`. |
+
+## The JSON Schema
+
+The document's JSON Schema (draft 2020-12) is published, with no sign-in needed, at:
+
+```text
+GET /v1/contracts/exchange-schema
+```
+
+Point your editor at it to validate an exchange file as you write it. The `apiome` CLI carries the
+same schema, so a file it accepts the API accepts too. See the
+[REST reference](../../reference/rest/contracts.md).
+
+## Related
+
+- [Contract testing and CI gates](../contract-testing-and-ci-gates.mdx)

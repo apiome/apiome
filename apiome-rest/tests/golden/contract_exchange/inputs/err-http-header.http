@@ -1,0 +1,4 @@
+GET /pets HTTP/1.1
+Host: api.example.com
+this is not a header
+

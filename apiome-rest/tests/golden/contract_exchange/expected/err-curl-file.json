@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_UNSUPPORTED",
+    "message": "line 3: `@pet.json` reads a file; paste the body into the command instead",
+    "line": 3,
+    "index": 0
+  }
+}

@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.898.0] - 2026-11-30
+
+### Added
+- **The exchange document format and its parsers (SCT-1.3, #7376).** OpenAPI 1.722.0; no migration.
+  - `apiome.contract.exchange/v1`: a document of up to 5,000 exchanges, each a `request` (`method`, `url` or
+    `path` + `query`, ordered `headers` pairs, `body`) and / or a `response` (`status`, `headers`, `body`), with
+    `protocol` (`http`), an `operation` hint (`operationId`, or `method` + path template), `name` and `expect`
+    (`valid` | `invalid`). A body is stored decoded as `json`, `text` or `base64`, with the message's `contentType`;
+    at most 2 MiB each.
+  - Pure readers (`app/contract_exchange*.py`, shared with apiome-cli and kept identical by a parity test): exchange
+    JSON (a document, one exchange or an array), HAR 1.2 (streamed entry by entry, with URL / method / status
+    filters; `postData.params` and `content.encoding: base64` read), raw HTTP/1.1 messages (chunked,
+    `Content-Length` or unframed bodies; `gzip` / `deflate` decoded; `br` refused), curl commands (bash quoting,
+    `$'…'`, the request options; `@file` refused) and a body on its own with its operation and direction. An
+    unreadable input is refused with the line or entry index and a code (`INPUT_MALFORMED`, `FORMAT_MISMATCH`,
+    `INPUT_UNSUPPORTED`, `LIMIT_EXCEEDED`, `OPTION_INVALID`); a larger input with its count.
+  - `GET /v1/contracts/exchange-schema` (no credential): the document's JSON Schema (2020-12), as
+    `application/schema+json`; the CLI embeds the same file.
+  - Shared golden cases in `tests/golden/contract_exchange/`, run by both apiome-rest and apiome-cli.
+
 ## [1.897.0] - 2026-11-30
 
 ### Changed

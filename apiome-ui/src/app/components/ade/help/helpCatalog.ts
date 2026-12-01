@@ -1287,6 +1287,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['contract testing', 'pact broker', 'payload', 'openapi', 'arazzo', 'har', 'consumer-driven', 'naming', 'difference', 'which to use', 'deploy gate signal'],
   },
   {
+    id: 'exchange-format',
+    title: 'The exchange format',
+    summary: 'The one JSON shape Contracts reads, and how JSON, HAR, HTTP and curl become it.',
+    page: 'apiome-docs/docs/ship/contracts/exchange-format.mdx',
+    section: 'reference',
+    keywords: ['apiome.contract.exchange/v1', 'har', 'curl', 'raw http', 'request', 'response', 'payload', 'json schema', 'body', 'headers', 'limits', 'negative case'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',

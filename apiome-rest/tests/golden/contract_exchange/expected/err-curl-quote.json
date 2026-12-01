@@ -1,0 +1,7 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "line 2: a single quote is not closed",
+    "line": 2
+  }
+}

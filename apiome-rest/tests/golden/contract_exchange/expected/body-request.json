@@ -1,0 +1,22 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "operation": {
+        "operationId": "createPet"
+      },
+      "expect": "valid",
+      "request": {
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex",
+            "tag": "dog"
+          }
+        }
+      }
+    }
+  ]
+}
