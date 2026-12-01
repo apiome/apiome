@@ -1,0 +1,269 @@
+{
+  "description": "OpenAPI 3.1 null: a type array with \"null\" takes null, a type without it does not, oneOf with a null branch, and nullable: true — not a 3.1 keyword — admits nothing.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Nullable",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "paths": {
+      "/profiles/{id}": {
+        "get": {
+          "operationId": "getProfile",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the profile",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "name",
+                      "nickname"
+                    ],
+                    "properties": {
+                      "name": {
+                        "type": "string"
+                      },
+                      "nickname": {
+                        "type": [
+                          "string",
+                          "null"
+                        ]
+                      },
+                      "score": {
+                        "type": [
+                          "integer",
+                          "null"
+                        ],
+                        "minimum": 0
+                      },
+                      "legacy": {
+                        "type": "string",
+                        "nullable": true
+                      },
+                      "avatar": {
+                        "oneOf": [
+                          {
+                            "type": "string",
+                            "minLength": 1
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ]
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "null where nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": null,
+              "score": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a value where nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/2"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": "ada",
+              "score": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "null where not nullable",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/3"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": null,
+              "nickname": "ada"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a nullable value still meets its other keywords",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/4"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": null,
+              "score": -1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a required nullable property must still be present",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/5"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a oneOf with a null branch takes null",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/6"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": "ada",
+              "avatar": null
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "nullable: true is not a 3.1 keyword: null fails",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/7"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": "ada",
+              "legacy": null
+            }
+          }
+        }
+      }
+    }
+  ]
+}

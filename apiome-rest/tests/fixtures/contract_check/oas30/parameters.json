@@ -1,0 +1,136 @@
+{
+  "description": "Parameters by location: a typed path parameter; required and optional query parameters and an undeclared one; required and typed headers and an undeclared one (standard headers excepted); required and typed cookies; path-level parameters an operation inherits.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Parameters", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "paths": {
+      "/orders/{orderId}": {
+        "parameters": [{ "name": "orderId", "in": "path", "required": true, "schema": { "type": "integer", "minimum": 1 } }],
+        "get": {
+          "operationId": "getOrder",
+          "parameters": [
+            { "name": "fields", "in": "query", "required": true, "schema": { "type": "string", "enum": ["all", "summary"] } },
+            { "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 100 } },
+            { "name": "X-Request-Id", "in": "header", "required": true, "schema": { "type": "string", "minLength": 3 } },
+            { "name": "X-Retries", "in": "header", "schema": { "type": "integer" } },
+            { "name": "tenant", "in": "cookie", "required": true, "schema": { "type": "string", "pattern": "^t-[0-9]+$" } },
+            { "name": "debug", "in": "cookie", "schema": { "type": "boolean" } }
+          ],
+          "responses": { "204": { "description": "found" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every parameter in place, standard headers ignored",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all&limit=10",
+          "headers": [
+            { "name": "X-Request-Id", "value": "3f2504e0-4f89-41d3-9a0c-0305e82c3301" },
+            { "name": "X-Retries", "value": "2" },
+            { "name": "Accept", "value": "application/json" },
+            { "name": "User-Agent", "value": "corpus/1.0" },
+            { "name": "Cookie", "value": "tenant=t-42; debug=true" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a path parameter below its minimum",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/0?fields=all",
+          "headers": [
+            { "name": "X-Request-Id", "value": "r-1" },
+            { "name": "Cookie", "value": "tenant=t-1" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a required query parameter missing, another over its maximum",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?limit=500",
+          "headers": [
+            { "name": "X-Request-Id", "value": "r-2" },
+            { "name": "Cookie", "value": "tenant=t-1" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "an undeclared query parameter and header are warnings",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=summary&page=2",
+          "headers": [
+            { "name": "X-Request-Id", "value": "r-3" },
+            { "name": "X-Trace", "value": "abc" },
+            { "name": "Cookie", "value": "tenant=t-1" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a required header missing, another not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all",
+          "headers": [
+            { "name": "X-Retries", "value": "twice" },
+            { "name": "Cookie", "value": "tenant=t-1" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a required cookie missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all",
+          "headers": [
+            { "name": "X-Request-Id", "value": "r-4" },
+            { "name": "Cookie", "value": "debug=false" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a cookie that breaks its pattern and one that is not a boolean",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all",
+          "headers": [
+            { "name": "X-Request-Id", "value": "r-5" },
+            { "name": "Cookie", "value": "tenant=acme; debug=maybe" }
+          ]
+        },
+        "response": { "status": 204 }
+      }
+    }
+  ]
+}

@@ -1,0 +1,232 @@
+{
+  "description": "Swagger 2.0 additionalProperties: false refuses an extra property, a schema types every extra one (a map), and an open object takes anything.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Additional properties",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/settings": {
+        "put": {
+          "operationId": "putSettings",
+          "parameters": [
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "theme": {
+                    "type": "string"
+                  },
+                  "limits": {
+                    "type": "object",
+                    "additionalProperties": {
+                      "type": "integer",
+                      "minimum": 0
+                    }
+                  },
+                  "extra": {
+                    "type": "object"
+                  }
+                }
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "saved",
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "saved"
+                ],
+                "properties": {
+                  "saved": {
+                    "type": "boolean"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "declared properties, a typed map and an open object",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "dark",
+              "limits": {
+                "daily": 10
+              },
+              "extra": {
+                "anything": [
+                  1
+                ]
+              }
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an extra property where additionalProperties is false",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "dark",
+              "font": "mono"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a map value that breaks the additionalProperties schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "limits": {
+                "daily": -5
+              }
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an extra property in a closed response",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "light"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true,
+              "at": "now"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

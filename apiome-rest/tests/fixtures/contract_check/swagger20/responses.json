@@ -1,0 +1,272 @@
+{
+  "description": "Swagger 2.0 responses read as the provider: status by exact code and default (Swagger 2.0 has no ranges); typed response headers (never required in Swagger 2.0); a body where none is declared and none where one is. (Swagger 2.0 has no writeOnly.)",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Responses",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/accounts/{id}": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "type": "integer"
+          }
+        ],
+        "get": {
+          "operationId": "getAccount",
+          "responses": {
+            "200": {
+              "description": "the account",
+              "headers": {
+                "X-Rate-Limit": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              },
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            },
+            "404": {
+              "description": "missing",
+              "schema": {
+                "type": "object",
+                "required": [
+                  "error"
+                ]
+              }
+            }
+          }
+        },
+        "delete": {
+          "operationId": "deleteAccount",
+          "responses": {
+            "204": {
+              "description": "deleted"
+            }
+          }
+        }
+      },
+      "/accounts": {
+        "get": {
+          "operationId": "listAccounts",
+          "responses": {
+            "200": {
+              "description": "the accounts",
+              "schema": {
+                "type": "array",
+                "items": {
+                  "type": "object"
+                }
+              }
+            },
+            "default": {
+              "description": "anything else",
+              "schema": {
+                "type": "object",
+                "required": [
+                  "message"
+                ]
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "an exact status with its typed header",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts/1"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Rate-Limit",
+              "value": "99"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a response header that is not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts/2"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Rate-Limit",
+              "value": "lots"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a declared error status",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts/3"
+        },
+        "response": {
+          "status": 404,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "error": "not found"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a status not declared and no default",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts/4"
+        },
+        "response": {
+          "status": 500,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "error": "boom"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a status matched by default and judged by its schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts"
+        },
+        "response": {
+          "status": 503,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "error": "later"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a declared body missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/accounts"
+        },
+        "response": {
+          "status": 200
+        }
+      }
+    },
+    {
+      "name": "a body where the status declares none",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "DELETE",
+          "url": "https://api.example.com/accounts/5"
+        },
+        "response": {
+          "status": 204,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "deleted": true
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

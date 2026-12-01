@@ -1,0 +1,240 @@
+{
+  "description": "Swagger 2.0 content negotiation: an operation's consumes and produces override the document's; a type outside them is refused; parameters such as charset are ignored; a body without a Content-Type is a warning.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Content negotiation",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/documents": {
+        "post": {
+          "operationId": "addDocument",
+          "consumes": [
+            "application/json",
+            "text/plain"
+          ],
+          "produces": [
+            "application/json",
+            "text/csv"
+          ],
+          "parameters": [
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "type": "object",
+                "required": [
+                  "title"
+                ]
+              }
+            }
+          ],
+          "responses": {
+            "201": {
+              "description": "created",
+              "schema": {
+                "type": "object",
+                "required": [
+                  "id"
+                ],
+                "properties": {
+                  "id": {
+                    "type": "integer"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a declared request type, a response with a charset",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "title": "Spec"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "contentType": "application/json; charset=utf-8",
+            "json": {
+              "id": 1
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a JSON body judged by the body schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "kind": "memo"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a request type outside consumes",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "contentType": "application/xml",
+            "text": "<doc/>"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ]
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 3
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a response type outside produces",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "title": "Spec"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "contentType": "application/xml",
+            "text": "<id>4</id>"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a body without a Content-Type is a warning",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "json": {
+              "title": "Spec"
+            }
+          }
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 5
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

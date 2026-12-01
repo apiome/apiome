@@ -1,0 +1,136 @@
+{
+  "fixture": "oas30/additional-properties",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "declared properties, a typed map and an open object",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "PUT /settings is PUT /settings",
+        "source": "request",
+        "operation": {
+          "operationId": "putSettings",
+          "method": "PUT",
+          "path": "/settings",
+          "pointer": "/paths/~1settings/put"
+        },
+        "pathParameters": {},
+        "path": "/settings"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "an extra property where additionalProperties is false",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "PUT /settings is PUT /settings",
+        "source": "request",
+        "operation": {
+          "operationId": "putSettings",
+          "method": "PUT",
+          "path": "/settings",
+          "pointer": "/paths/~1settings/put"
+        },
+        "pathParameters": {},
+        "path": "/settings"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/paths/~1settings/put/requestBody/content/application~1json/schema/additionalProperties",
+          "message": "the request body does not satisfy its schema (additionalProperties): Additional properties are not allowed ('font' was unexpected)",
+          "expected": false,
+          "actual": {
+            "theme": "dark",
+            "font": "mono"
+          },
+          "keyword": "additionalProperties"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a map value that breaks the additionalProperties schema",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "PUT /settings is PUT /settings",
+        "source": "request",
+        "operation": {
+          "operationId": "putSettings",
+          "method": "PUT",
+          "path": "/settings",
+          "pointer": "/paths/~1settings/put"
+        },
+        "pathParameters": {},
+        "path": "/settings"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/limits/daily",
+          "specPointer": "/paths/~1settings/put/requestBody/content/application~1json/schema/properties/limits/additionalProperties/minimum",
+          "message": "the request body at /limits/daily does not satisfy its schema (minimum): -5 is less than the minimum of 0",
+          "expected": 0,
+          "actual": -5,
+          "keyword": "minimum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "an extra property in a closed response",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "PUT /settings is PUT /settings",
+        "source": "request",
+        "operation": {
+          "operationId": "putSettings",
+          "method": "PUT",
+          "path": "/settings",
+          "pointer": "/paths/~1settings/put"
+        },
+        "pathParameters": {},
+        "path": "/settings"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/paths/~1settings/put/responses/200/content/application~1json/schema/additionalProperties",
+          "message": "the response body does not satisfy its schema (additionalProperties): Additional properties are not allowed ('at' was unexpected)",
+          "expected": false,
+          "actual": {
+            "saved": true,
+            "at": "now"
+          },
+          "keyword": "additionalProperties"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    }
+  ]
+}

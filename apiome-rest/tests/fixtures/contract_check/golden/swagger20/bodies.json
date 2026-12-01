@@ -1,0 +1,235 @@
+{
+  "fixture": "swagger20/bodies",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "a body without its readOnly id",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /pets is POST /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "addPet",
+          "method": "POST",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/post"
+        },
+        "pathParameters": {},
+        "path": "/pets"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a readOnly id sent in a request",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /pets is POST /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "addPet",
+          "method": "POST",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/post"
+        },
+        "pathParameters": {},
+        "path": "/pets"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.read-only",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/id",
+          "specPointer": "/definitions/Pet/properties/id/readOnly",
+          "message": "the request body sends 'id' at /id, which the schema marks readOnly",
+          "expected": "not sent in a request"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a required body missing",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /pets is POST /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "addPet",
+          "method": "POST",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/post"
+        },
+        "pathParameters": {},
+        "path": "/pets"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.required",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request",
+          "specPointer": "/paths/~1pets/post/parameters/0/required",
+          "message": "the request has no body, but the operation requires one",
+          "expected": "a request body"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a body the operation does not declare",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets is GET /pets",
+        "source": "request",
+        "operation": {
+          "operationId": "listPets",
+          "method": "GET",
+          "path": "/pets",
+          "pointer": "/paths/~1pets/get"
+        },
+        "pathParameters": {},
+        "path": "/pets"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body",
+          "specPointer": "/paths/~1pets/get",
+          "message": "the request sends a body, but the operation declares no request body"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "formData fields read and typed",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /logins is POST /logins",
+        "source": "request",
+        "operation": {
+          "operationId": "login",
+          "method": "POST",
+          "path": "/logins",
+          "pointer": "/paths/~1logins/post"
+        },
+        "pathParameters": {},
+        "path": "/logins"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a formData field that is not a boolean",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /logins is POST /logins",
+        "source": "request",
+        "operation": {
+          "operationId": "login",
+          "method": "POST",
+          "path": "/logins",
+          "pointer": "/paths/~1logins/post"
+        },
+        "pathParameters": {},
+        "path": "/logins"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/text",
+          "specPointer": "/paths/~1logins/post/parameters/1/type",
+          "message": "the request body at /remember does not satisfy its schema (type): 'sometimes' is not of type 'boolean'",
+          "expected": "boolean",
+          "actual": "sometimes",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a multipart body with a file part",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /uploads is POST /uploads",
+        "source": "request",
+        "operation": {
+          "operationId": "upload",
+          "method": "POST",
+          "path": "/uploads",
+          "pointer": "/paths/~1uploads/post"
+        },
+        "pathParameters": {},
+        "path": "/uploads"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a multipart field over its maxLength",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /uploads is POST /uploads",
+        "source": "request",
+        "operation": {
+          "operationId": "upload",
+          "method": "POST",
+          "path": "/uploads",
+          "pointer": "/paths/~1uploads/post"
+        },
+        "pathParameters": {},
+        "path": "/uploads"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/text",
+          "specPointer": "/paths/~1uploads/post/parameters/0/maxLength",
+          "message": "the request body at /title does not satisfy its schema (maxLength): 'A long sunset title' is too long",
+          "expected": 10,
+          "actual": "A long sunset title",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

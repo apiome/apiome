@@ -1,0 +1,317 @@
+{
+  "description": "Request bodies: required-ness, a body an operation does not declare, readOnly properties refused in a request (a required readOnly one is not required there), form-urlencoded fields, and multipart parts with an encoding.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "components": {
+      "schemas": {
+        "Pet": {
+          "type": "object",
+          "required": [
+            "id",
+            "name"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer",
+              "readOnly": true
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      }
+    },
+    "paths": {
+      "/pets": {
+        "get": {
+          "operationId": "listPets",
+          "responses": {
+            "204": {
+              "description": "listed"
+            }
+          }
+        },
+        "post": {
+          "operationId": "addPet",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Pet"
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "added"
+            }
+          }
+        }
+      },
+      "/logins": {
+        "post": {
+          "operationId": "login",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "user",
+                    "remember"
+                  ],
+                  "properties": {
+                    "user": {
+                      "type": "string"
+                    },
+                    "remember": {
+                      "type": "boolean"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "logged in"
+            }
+          }
+        }
+      },
+      "/uploads": {
+        "post": {
+          "operationId": "upload",
+          "requestBody": {
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "title"
+                  ],
+                  "properties": {
+                    "title": {
+                      "type": "string"
+                    },
+                    "image": {
+                      "type": "string",
+                      "format": "binary"
+                    }
+                  }
+                },
+                "encoding": {
+                  "image": {
+                    "contentType": "image/png, image/jpeg"
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "uploaded"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a body without its readOnly id",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Rex"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a readOnly id sent in a request",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 3,
+              "name": "Rex"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a required body missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a body the operation does not declare",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Rex"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "form fields read and typed",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/logins",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-www-form-urlencoded",
+            "text": "user=ada&remember=true"
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a form field that is not a boolean",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/logins",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            }
+          ],
+          "body": {
+            "contentType": "application/x-www-form-urlencoded",
+            "text": "user=ada&remember=sometimes"
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a multipart part of an allowed type",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/uploads",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/form-data; boundary=XyZ"
+            }
+          ],
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nSunset\r\n--XyZ\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--XyZ--\r\n"
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a multipart part of a type its encoding does not allow",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/uploads",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/form-data; boundary=XyZ"
+            }
+          ],
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nSunset\r\n--XyZ\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.gif\"\r\nContent-Type: image/gif\r\n\r\nGIFDATA\r\n--XyZ--\r\n"
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,262 @@
+{
+  "fixture": "oas30/formats",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "every format satisfied",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a malformed date passes: format is an annotation",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a malformed uuid passes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a date-time without a zone passes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an email without a domain passes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an ipv4 address out of range passes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an int32 over its range passes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a uuid that is not a string",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/id",
+          "specPointer": "/paths/~1events/post/requestBody/content/application~1json/schema/properties/id/type",
+          "message": "the request body at /id does not satisfy its schema (type): 42 is not of type 'string'",
+          "expected": "string",
+          "actual": 42,
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an int64 that is not an integer",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/total",
+          "specPointer": "/paths/~1events/post/requestBody/content/application~1json/schema/properties/total/type",
+          "message": "the request body at /total does not satisfy its schema (type): 1.5 is not of type 'integer'",
+          "expected": "integer",
+          "actual": 1.5,
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a date-time that is not a string",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /events is POST /events",
+        "source": "request",
+        "operation": {
+          "operationId": "addEvent",
+          "method": "POST",
+          "path": "/events",
+          "pointer": "/paths/~1events/post"
+        },
+        "pathParameters": {},
+        "path": "/events"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/at",
+          "specPointer": "/paths/~1events/post/requestBody/content/application~1json/schema/properties/at/type",
+          "message": "the request body at /at does not satisfy its schema (type): 20261130 is not of type 'string'",
+          "expected": "string",
+          "actual": 20261130,
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

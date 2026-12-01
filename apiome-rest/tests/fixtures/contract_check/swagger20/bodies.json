@@ -1,0 +1,305 @@
+{
+  "description": "Swagger 2.0 bodies: an in: body parameter's required-ness, a body an operation does not declare, readOnly properties refused in a request, formData fields read from a form-urlencoded and a multipart body (type: file included).",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Bodies",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/pets": {
+        "get": {
+          "operationId": "listPets",
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        },
+        "post": {
+          "operationId": "addPet",
+          "parameters": [
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "$ref": "#/definitions/Pet"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/logins": {
+        "post": {
+          "operationId": "login",
+          "consumes": [
+            "application/x-www-form-urlencoded"
+          ],
+          "parameters": [
+            {
+              "name": "user",
+              "in": "formData",
+              "required": true,
+              "type": "string"
+            },
+            {
+              "name": "remember",
+              "in": "formData",
+              "required": true,
+              "type": "boolean"
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/uploads": {
+        "post": {
+          "operationId": "upload",
+          "consumes": [
+            "multipart/form-data"
+          ],
+          "parameters": [
+            {
+              "name": "title",
+              "in": "formData",
+              "required": true,
+              "type": "string",
+              "maxLength": 10
+            },
+            {
+              "name": "image",
+              "in": "formData",
+              "type": "file"
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    },
+    "definitions": {
+      "Pet": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer",
+            "readOnly": true
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a body without its readOnly id",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Rex"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a readOnly id sent in a request",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 3,
+              "name": "Rex"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a required body missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/pets"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a body the operation does not declare",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Rex"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "formData fields read and typed",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/logins",
+          "body": {
+            "contentType": "application/x-www-form-urlencoded",
+            "text": "user=ada&remember=true"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a formData field that is not a boolean",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/logins",
+          "body": {
+            "contentType": "application/x-www-form-urlencoded",
+            "text": "user=ada&remember=sometimes"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/x-www-form-urlencoded"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a multipart body with a file part",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/uploads",
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nSunset\r\n--XyZ\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--XyZ--\r\n"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/form-data; boundary=XyZ"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a multipart field over its maxLength",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/uploads",
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"title\"\r\n\r\nA long sunset title\r\n--XyZ\r\nContent-Disposition: form-data; name=\"image\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--XyZ--\r\n"
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "multipart/form-data; boundary=XyZ"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

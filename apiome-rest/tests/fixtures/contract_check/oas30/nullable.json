@@ -1,0 +1,96 @@
+{
+  "description": "OpenAPI 3.0 nullable: a nullable property takes null, a property without it does not, and nullable does not lift a $ref sibling or an enum that leaves null out.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Nullable", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "paths": {
+      "/profiles/{id}": {
+        "get": {
+          "operationId": "getProfile",
+          "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+          "responses": {
+            "200": {
+              "description": "the profile",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": ["name", "nickname"],
+                    "properties": {
+                      "name": { "type": "string" },
+                      "nickname": { "type": "string", "nullable": true },
+                      "score": { "type": "integer", "nullable": true, "minimum": 0 }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "null where nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/profiles/1" },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada", "nickname": null, "score": null } }
+        }
+      }
+    },
+    {
+      "name": "a value where nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/profiles/2" },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada", "nickname": "ada", "score": 4 } }
+        }
+      }
+    },
+    {
+      "name": "null where not nullable",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/profiles/3" },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": null, "nickname": "ada" } }
+        }
+      }
+    },
+    {
+      "name": "a nullable value still meets its other keywords",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/profiles/4" },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada", "nickname": null, "score": -1 } }
+        }
+      }
+    },
+    {
+      "name": "a required nullable property must still be present",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/profiles/5" },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada" } }
+        }
+      }
+    }
+  ]
+}

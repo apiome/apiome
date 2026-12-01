@@ -1,0 +1,188 @@
+{
+  "description": "Swagger 2.0 discriminator: a string naming the property on a base schema that subtypes extend with allOf. Only the base schema is referenced, so a body is judged by the base: subtype properties are not checked.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Discriminator",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/pets/{id}": {
+        "get": {
+          "operationId": "getPet",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the pet",
+              "schema": {
+                "$ref": "#/definitions/Pet"
+              }
+            }
+          }
+        }
+      }
+    },
+    "definitions": {
+      "Pet": {
+        "type": "object",
+        "discriminator": "petType",
+        "required": [
+          "petType",
+          "name"
+        ],
+        "properties": {
+          "petType": {
+            "type": "string"
+          },
+          "name": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      },
+      "Cat": {
+        "allOf": [
+          {
+            "$ref": "#/definitions/Pet"
+          },
+          {
+            "type": "object",
+            "required": [
+              "lives"
+            ],
+            "properties": {
+              "lives": {
+                "type": "integer",
+                "maximum": 9
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a cat with its base properties",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/1"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "Cat",
+              "name": "Tom",
+              "lives": 7
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a subtype property out of range passes: only the base is referenced",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/2"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "Cat",
+              "name": "Tom",
+              "lives": 12
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "the discriminator property is missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/3"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Tom"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a base property broken",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/4"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "Cat",
+              "name": ""
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

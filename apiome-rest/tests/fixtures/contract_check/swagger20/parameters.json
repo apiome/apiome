@@ -1,0 +1,180 @@
+{
+  "description": "Swagger 2.0 parameters by location: a typed path parameter; required and optional query parameters and an undeclared one; required and typed headers and an undeclared one (standard headers excepted); path-level parameters an operation inherits. (Swagger 2.0 has no cookie parameters.)",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Parameters",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/orders/{orderId}": {
+        "parameters": [
+          {
+            "name": "orderId",
+            "in": "path",
+            "required": true,
+            "type": "integer",
+            "minimum": 1
+          }
+        ],
+        "get": {
+          "operationId": "getOrder",
+          "parameters": [
+            {
+              "name": "fields",
+              "in": "query",
+              "required": true,
+              "type": "string",
+              "enum": [
+                "all",
+                "summary"
+              ]
+            },
+            {
+              "name": "limit",
+              "in": "query",
+              "type": "integer",
+              "maximum": 100
+            },
+            {
+              "name": "X-Request-Id",
+              "in": "header",
+              "required": true,
+              "type": "string",
+              "minLength": 3
+            },
+            {
+              "name": "X-Retries",
+              "in": "header",
+              "type": "integer"
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every parameter in place, standard headers ignored",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all&limit=10",
+          "headers": [
+            {
+              "name": "X-Request-Id",
+              "value": "r-1"
+            },
+            {
+              "name": "X-Retries",
+              "value": "2"
+            },
+            {
+              "name": "Accept",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a path parameter below its minimum",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/0?fields=all",
+          "headers": [
+            {
+              "name": "X-Request-Id",
+              "value": "r-2"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a required query parameter missing, another over its maximum",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?limit=500",
+          "headers": [
+            {
+              "name": "X-Request-Id",
+              "value": "r-3"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an undeclared query parameter and header are warnings",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=summary&page=2",
+          "headers": [
+            {
+              "name": "X-Request-Id",
+              "value": "r-4"
+            },
+            {
+              "name": "X-Trace",
+              "value": "abc"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a required header missing, another not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/orders/7?fields=all",
+          "headers": [
+            {
+              "name": "X-Retries",
+              "value": "twice"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

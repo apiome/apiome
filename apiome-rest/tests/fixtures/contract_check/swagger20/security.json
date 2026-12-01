@@ -1,0 +1,199 @@
+{
+  "description": "Swagger 2.0 security: an apiKey in a header or the query, HTTP basic, alternatives and a combined requirement, and an operation that opts out with security: []. Only presence is checked, never the value.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Security",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/reports": {
+        "get": {
+          "operationId": "listReports",
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/exports": {
+        "get": {
+          "operationId": "listExports",
+          "security": [
+            {
+              "queryKey": [],
+              "headerKey": []
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/health": {
+        "get": {
+          "operationId": "health",
+          "security": [],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    },
+    "securityDefinitions": {
+      "headerKey": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-API-Key"
+      },
+      "queryKey": {
+        "type": "apiKey",
+        "in": "query",
+        "name": "api_key"
+      },
+      "basic": {
+        "type": "basic"
+      }
+    },
+    "security": [
+      {
+        "headerKey": []
+      },
+      {
+        "basic": []
+      }
+    ]
+  },
+  "cases": [
+    {
+      "name": "the header key, one of two alternatives",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/reports",
+          "headers": [
+            {
+              "name": "X-API-Key",
+              "value": "k-12345"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "basic credentials, the other alternative",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/reports",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Basic dTpwYXNzd29yZA=="
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a bearer token where basic is asked for",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/reports",
+          "headers": [
+            {
+              "name": "Authorization",
+              "value": "Bearer t-12345"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "no credential at all",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/reports"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a combined requirement with both its keys",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/exports?api_key=q-12345",
+          "headers": [
+            {
+              "name": "X-API-Key",
+              "value": "k-12345"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a combined requirement with only one of its keys",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/exports?api_key=q-12345"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an operation that opts out of security",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/health"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,333 @@
+{
+  "description": "Formats: date, date-time, uuid, email and ipv4 strings, int32 / int64 integers and byte (base64) strings. format is an annotation, not an assertion: a malformed value of the right type passes; the wrong type fails.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Formats",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "paths": {
+      "/events": {
+        "post": {
+          "operationId": "addEvent",
+          "parameters": [
+            {
+              "name": "since",
+              "in": "query",
+              "schema": {
+                "type": "string",
+                "format": "date"
+              }
+            }
+          ],
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "format": "uuid"
+                    },
+                    "at": {
+                      "type": "string",
+                      "format": "date-time"
+                    },
+                    "contact": {
+                      "type": "string",
+                      "format": "email"
+                    },
+                    "from": {
+                      "type": "string",
+                      "format": "ipv4"
+                    },
+                    "count": {
+                      "type": "integer",
+                      "format": "int32"
+                    },
+                    "total": {
+                      "type": "integer",
+                      "format": "int64"
+                    },
+                    "blob": {
+                      "type": "string",
+                      "format": "byte"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "added"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every format satisfied",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events?since=2026-11-30",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+              "at": "2026-11-30T12:00:00Z",
+              "contact": "ada@example.com",
+              "from": "192.0.2.10",
+              "count": 2147483647,
+              "total": 9007199254740991,
+              "blob": "aGVsbG8="
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a malformed date passes: format is an annotation",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events?since=yesterday",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {}
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a malformed uuid passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "not-a-uuid"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a date-time without a zone passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "at": "2026-11-30 12:00"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an email without a domain passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "contact": "ada"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an ipv4 address out of range passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "from": "300.1.1.1"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an int32 over its range passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "count": 2147483648
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a uuid that is not a string",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 42
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an int64 that is not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "total": 1.5
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a date-time that is not a string",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "at": 20261130
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

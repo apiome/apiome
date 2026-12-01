@@ -1,0 +1,316 @@
+{
+  "fixture": "oas31/parameters",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "every parameter in place, standard headers ignored",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a path parameter below its minimum",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/0 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "0"
+        },
+        "path": "/orders/0"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "severity": "error",
+          "part": "path",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1orders~1{orderId}/parameters/0/schema/minimum",
+          "message": "path parameter 'orderId' does not satisfy its schema (minimum): 0 is less than the minimum of 1",
+          "expected": 1,
+          "actual": 0,
+          "keyword": "minimum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a required query parameter missing, another over its maximum",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.required",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/0/required",
+          "message": "the request leaves out query parameter 'fields', which the operation requires",
+          "expected": "fields"
+        },
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/1/schema/exclusiveMaximum",
+          "message": "query parameter 'limit' does not satisfy its schema (exclusiveMaximum): 500 is greater than or equal to the maximum of 100",
+          "expected": 100,
+          "actual": 500,
+          "keyword": "exclusiveMaximum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an undeclared query parameter and header are warnings",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.header.undeclared",
+          "severity": "warning",
+          "part": "header",
+          "exchangePointer": "/request/headers/1",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters",
+          "message": "the request sends header 'X-Trace', which the operation does not declare",
+          "actual": "X-Trace"
+        },
+        {
+          "code": "request.query.undeclared",
+          "severity": "warning",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters",
+          "message": "the request sends query parameter 'page', which the operation does not declare",
+          "actual": "page"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a required header missing, another not an integer",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.header.required",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/2/required",
+          "message": "the request leaves out header 'X-Request-Id', which the operation requires",
+          "expected": "X-Request-Id"
+        },
+        {
+          "code": "request.header.schema",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/3/schema/type",
+          "message": "header 'X-Retries' does not satisfy its schema (type): 'twice' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "twice",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a required cookie missing",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.cookie.required",
+          "severity": "error",
+          "part": "cookie",
+          "exchangePointer": "/request/headers/1",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/4/required",
+          "message": "the request leaves out cookie 'tenant', which the operation requires",
+          "expected": "tenant"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a cookie that breaks its pattern and one that is not a boolean",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.cookie.schema",
+          "severity": "error",
+          "part": "cookie",
+          "exchangePointer": "/request/headers/1",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/4/schema/pattern",
+          "message": "cookie 'tenant' does not satisfy its schema (pattern): 'acme' does not match '^t-[0-9]+$'",
+          "expected": "^t-[0-9]+$",
+          "actual": "acme",
+          "keyword": "pattern"
+        },
+        {
+          "code": "request.cookie.schema",
+          "severity": "error",
+          "part": "cookie",
+          "exchangePointer": "/request/headers/1",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/5/schema/type",
+          "message": "cookie 'debug' does not satisfy its schema (type): 'maybe' is not of type 'boolean'",
+          "expected": "boolean",
+          "actual": "maybe",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a query parameter equal to its numeric exclusiveMaximum",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /orders/7 is GET /orders/{orderId}",
+        "source": "request",
+        "operation": {
+          "operationId": "getOrder",
+          "method": "GET",
+          "path": "/orders/{orderId}",
+          "pointer": "/paths/~1orders~1{orderId}/get"
+        },
+        "pathParameters": {
+          "orderId": "7"
+        },
+        "path": "/orders/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1orders~1{orderId}/get/parameters/1/schema/exclusiveMaximum",
+          "message": "query parameter 'limit' does not satisfy its schema (exclusiveMaximum): 100 is greater than or equal to the maximum of 100",
+          "expected": 100,
+          "actual": 100,
+          "keyword": "exclusiveMaximum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

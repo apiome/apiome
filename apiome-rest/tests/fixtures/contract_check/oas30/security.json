@@ -1,0 +1,103 @@
+{
+  "description": "Security: an apiKey in a header, the query or a cookie; HTTP bearer and basic; alternatives (any one requirement) and a combined requirement (every scheme of it); an operation that opts out with security: []. Only presence is checked, never the value.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Security", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "components": {
+      "securitySchemes": {
+        "headerKey": { "type": "apiKey", "in": "header", "name": "X-API-Key" },
+        "queryKey": { "type": "apiKey", "in": "query", "name": "api_key" },
+        "cookieKey": { "type": "apiKey", "in": "cookie", "name": "session" },
+        "bearer": { "type": "http", "scheme": "bearer" },
+        "basic": { "type": "http", "scheme": "basic" }
+      }
+    },
+    "security": [{ "headerKey": [] }, { "bearer": [] }],
+    "paths": {
+      "/reports": {
+        "get": { "operationId": "listReports", "responses": { "204": { "description": "listed" } } }
+      },
+      "/exports": {
+        "get": {
+          "operationId": "listExports",
+          "security": [{ "queryKey": [], "cookieKey": [] }, { "basic": [] }],
+          "responses": { "204": { "description": "listed" } }
+        }
+      },
+      "/health": {
+        "get": { "operationId": "health", "security": [], "responses": { "204": { "description": "up" } } }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "the header key, one of two alternatives",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/reports", "headers": [{ "name": "X-API-Key", "value": "k-12345" }] },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a bearer token, the other alternative",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/reports", "headers": [{ "name": "Authorization", "value": "Bearer t-12345" }] },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "basic credentials where bearer is asked for",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/reports", "headers": [{ "name": "Authorization", "value": "Basic dTpwYXNzd29yZA==" }] },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "no credential at all",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/reports" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a combined requirement with both its keys",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/exports?api_key=q-12345",
+          "headers": [{ "name": "Cookie", "value": "session=c-12345" }]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a combined requirement with only one of its keys",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/exports?api_key=q-12345" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "basic credentials, the second alternative",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/exports", "headers": [{ "name": "Authorization", "value": "Basic dTpwYXNzd29yZA==" }] },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "an operation that opts out of security",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/health" },
+        "response": { "status": 204 }
+      }
+    }
+  ]
+}

@@ -1,0 +1,276 @@
+{
+  "description": "Swagger 2.0 recursive $ref under definitions: a tree whose children are trees, and two definitions that refer to each other.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Recursive references",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/trees": {
+        "post": {
+          "operationId": "addTree",
+          "parameters": [
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "$ref": "#/definitions/Node"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the tree",
+              "schema": {
+                "$ref": "#/definitions/Node"
+              }
+            }
+          }
+        }
+      },
+      "/employees/{id}": {
+        "get": {
+          "operationId": "getEmployee",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the employee",
+              "schema": {
+                "$ref": "#/definitions/Employee"
+              }
+            }
+          }
+        }
+      }
+    },
+    "definitions": {
+      "Node": {
+        "type": "object",
+        "required": [
+          "label"
+        ],
+        "properties": {
+          "label": {
+            "type": "string",
+            "minLength": 1
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "$ref": "#/definitions/Node"
+            }
+          }
+        }
+      },
+      "Employee": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "team": {
+            "$ref": "#/definitions/Team"
+          }
+        }
+      },
+      "Team": {
+        "type": "object",
+        "required": [
+          "lead"
+        ],
+        "properties": {
+          "lead": {
+            "$ref": "#/definitions/Employee"
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a tree three levels deep",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/trees",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "label": "root",
+              "children": [
+                {
+                  "label": "a",
+                  "children": [
+                    {
+                      "label": "a1"
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "label": "root"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an empty label three levels deep",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/trees",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "label": "root",
+              "children": [
+                {
+                  "label": "a",
+                  "children": [
+                    {
+                      "label": ""
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "label": "root"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "mutually recursive definitions",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/employees/1"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "team": {
+                "lead": {
+                  "name": "Grace",
+                  "team": {
+                    "lead": {
+                      "name": "Alan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a missing name two hops into the cycle",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/employees/2"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "team": {
+                "lead": {
+                  "team": {
+                    "lead": {
+                      "name": "Alan"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

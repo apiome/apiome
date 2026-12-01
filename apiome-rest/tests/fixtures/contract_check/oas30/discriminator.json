@@ -1,0 +1,257 @@
+{
+  "description": "Discriminators: a oneOf with a propertyName and an explicit mapping. The oneOf decides validity; when it fails, the branch the discriminator names is the one whose errors are reported. A body that fits exactly one other branch passes.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Discriminator",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "components": {
+      "schemas": {
+        "Cat": {
+          "type": "object",
+          "required": [
+            "petType",
+            "lives"
+          ],
+          "properties": {
+            "petType": {
+              "type": "string"
+            },
+            "lives": {
+              "type": "integer",
+              "maximum": 9
+            }
+          }
+        },
+        "Dog": {
+          "type": "object",
+          "required": [
+            "petType",
+            "bark"
+          ],
+          "properties": {
+            "petType": {
+              "type": "string"
+            },
+            "bark": {
+              "type": "string",
+              "enum": [
+                "soft",
+                "loud"
+              ]
+            }
+          }
+        },
+        "Pet": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cat"
+            },
+            {
+              "$ref": "#/components/schemas/Dog"
+            }
+          ],
+          "discriminator": {
+            "propertyName": "petType",
+            "mapping": {
+              "cat": "#/components/schemas/Cat",
+              "dog": "#/components/schemas/Dog"
+            }
+          }
+        }
+      }
+    },
+    "paths": {
+      "/pets/{id}": {
+        "get": {
+          "operationId": "getPet",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "schema": {
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the pet",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a cat named by the discriminator",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "lives": 7
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dog named by the discriminator",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/2"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "dog",
+              "bark": "loud"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the named branch is broken",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/3"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "lives": 12
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a dog body labelled as a cat passes: oneOf decides, the discriminator only picks the reported branch",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/4"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "bark": "soft"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the discriminator property is missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/5"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "lives": 3
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a discriminator value no branch maps",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/pets/6"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "fish",
+              "fins": 2
+            }
+          }
+        }
+      }
+    }
+  ]
+}

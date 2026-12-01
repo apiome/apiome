@@ -1,0 +1,131 @@
+{
+  "fixture": "swagger20/composition",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "allOf: every branch satisfied",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "allOf: a referenced branch broken",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/age",
+          "specPointer": "/definitions/Aged/properties/age/minimum",
+          "message": "the request body at /age does not satisfy its schema (minimum): -1 is less than the minimum of 0",
+          "expected": 0,
+          "actual": -1,
+          "keyword": "minimum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "allOf: a required property of one branch missing",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/definitions/Named/required",
+          "message": "the request body leaves out 'name', which the schema requires",
+          "expected": [
+            "name"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "allOf: the inline branch broken",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/nick",
+          "specPointer": "/paths/~1people/post/parameters/0/schema/allOf/2/properties/nick/maxLength",
+          "message": "the request body at /nick does not satisfy its schema (maxLength): 'augusta' is too long",
+          "expected": 5,
+          "actual": "augusta",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

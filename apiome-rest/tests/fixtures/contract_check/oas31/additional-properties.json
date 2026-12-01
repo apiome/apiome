@@ -1,0 +1,320 @@
+{
+  "description": "additionalProperties: false refuses an extra property, a schema types every extra one (a map), and an open object takes anything — in requests and in provider-read responses. OpenAPI 3.1 adds unevaluatedProperties, which sees through allOf.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Additional properties",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "paths": {
+      "/settings": {
+        "put": {
+          "operationId": "putSettings",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "properties": {
+                    "theme": {
+                      "type": "string"
+                    },
+                    "limits": {
+                      "type": "object",
+                      "additionalProperties": {
+                        "type": "integer",
+                        "minimum": 0
+                      }
+                    },
+                    "extra": {
+                      "type": "object"
+                    }
+                  }
+                }
+              }
+            }
+          },
+          "responses": {
+            "200": {
+              "description": "saved",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "additionalProperties": false,
+                    "required": [
+                      "saved"
+                    ],
+                    "properties": {
+                      "saved": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/profiles": {
+        "put": {
+          "operationId": "putProfile",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/json": {
+                "schema": {
+                  "allOf": [
+                    {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string"
+                        }
+                      }
+                    }
+                  ],
+                  "properties": {
+                    "bio": {
+                      "type": "string"
+                    }
+                  },
+                  "unevaluatedProperties": false
+                }
+              }
+            }
+          },
+          "responses": {
+            "204": {
+              "description": "saved"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "declared properties, a typed map and an open object",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "dark",
+              "limits": {
+                "daily": 10,
+                "monthly": 300
+              },
+              "extra": {
+                "anything": [
+                  1,
+                  "two"
+                ]
+              }
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an extra property where additionalProperties is false",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "dark",
+              "font": "mono"
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a map value that breaks the additionalProperties schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "limits": {
+                "daily": -5
+              }
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "an extra property in a closed response",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/settings",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "theme": "light"
+            }
+          }
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "saved": true,
+              "at": "now"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "unevaluatedProperties: properties from allOf and beside it",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/profiles",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "bio": "maths"
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "unevaluatedProperties: a property neither declares",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "PUT",
+          "url": "https://api.example.com/profiles",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "age": 36
+            }
+          }
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

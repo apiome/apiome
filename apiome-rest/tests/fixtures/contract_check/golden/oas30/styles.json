@@ -1,0 +1,404 @@
+{
+  "fixture": "oas30/styles",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "every query style read correctly",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a non-integer item in a non-exploded form array",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/1/schema/items/type",
+          "message": "query parameter 'ids' does not satisfy its schema (type): 'x' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "x",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a pipeDelimited item over its maxLength",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/3/schema/items/maxLength",
+          "message": "query parameter 'codes' does not satisfy its schema (maxLength): 'cde' is too long",
+          "expected": 2,
+          "actual": "cde",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a deepObject property outside its enum",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/4/schema/properties/color/enum",
+          "message": "query parameter 'filter' does not satisfy its schema (enum): 'green' is not one of ['red', 'blue']",
+          "expected": [
+            "red",
+            "blue"
+          ],
+          "actual": "green",
+          "keyword": "enum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "allowReserved lets a reserved character through unencoded",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an unencoded reserved character without allowReserved is a warning",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.reserved",
+          "severity": "warning",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/6",
+          "message": "query parameter 'q' carries ':' unencoded; percent-encode it, or set allowReserved on the parameter",
+          "expected": "percent-encoded reserved characters",
+          "actual": "a:b"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a simple path array of integers",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /items/1,2,3 is GET /items/{ids}",
+        "source": "request",
+        "operation": {
+          "operationId": "getItems",
+          "method": "GET",
+          "path": "/items/{ids}",
+          "pointer": "/paths/~1items~1{ids}/get"
+        },
+        "pathParameters": {
+          "ids": "1,2,3"
+        },
+        "path": "/items/1,2,3"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a simple path array with a non-integer item",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /items/1,two is GET /items/{ids}",
+        "source": "request",
+        "operation": {
+          "operationId": "getItems",
+          "method": "GET",
+          "path": "/items/{ids}",
+          "pointer": "/paths/~1items~1{ids}/get"
+        },
+        "pathParameters": {
+          "ids": "1,two"
+        },
+        "path": "/items/1,two"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "severity": "error",
+          "part": "path",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1items~1{ids}/get/parameters/0/schema/items/type",
+          "message": "path parameter 'ids' does not satisfy its schema (type): 'two' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "two",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an exploded label path array",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /labels/.red.green is GET /labels/{tags}",
+        "source": "request",
+        "operation": {
+          "operationId": "getLabels",
+          "method": "GET",
+          "path": "/labels/{tags}",
+          "pointer": "/paths/~1labels~1{tags}/get"
+        },
+        "pathParameters": {
+          "tags": ".red.green"
+        },
+        "path": "/labels/.red.green"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an exploded label item over its maxLength",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /labels/.red.magenta is GET /labels/{tags}",
+        "source": "request",
+        "operation": {
+          "operationId": "getLabels",
+          "method": "GET",
+          "path": "/labels/{tags}",
+          "pointer": "/paths/~1labels~1{tags}/get"
+        },
+        "pathParameters": {
+          "tags": ".red.magenta"
+        },
+        "path": "/labels/.red.magenta"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "severity": "error",
+          "part": "path",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1labels~1{tags}/get/parameters/0/schema/items/maxLength",
+          "message": "path parameter 'tags' does not satisfy its schema (maxLength): 'magenta' is too long",
+          "expected": 5,
+          "actual": "magenta",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a matrix path array and a simple header object",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /points/;coords=1.5,2 is GET /points/{coords}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPoint",
+          "method": "GET",
+          "path": "/points/{coords}",
+          "pointer": "/paths/~1points~1{coords}/get"
+        },
+        "pathParameters": {
+          "coords": ";coords=1.5,2"
+        },
+        "path": "/points/;coords=1.5,2"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a matrix item that is not a number",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /points/;coords=1,north is GET /points/{coords}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPoint",
+          "method": "GET",
+          "path": "/points/{coords}",
+          "pointer": "/paths/~1points~1{coords}/get"
+        },
+        "pathParameters": {
+          "coords": ";coords=1,north"
+        },
+        "path": "/points/;coords=1,north"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "severity": "error",
+          "part": "path",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1points~1{coords}/get/parameters/0/schema/items/type",
+          "message": "path parameter 'coords' does not satisfy its schema (type): 'north' is not of type 'number'",
+          "expected": "number",
+          "actual": "north",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a header object property that is not an integer",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /points/;coords=1 is GET /points/{coords}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPoint",
+          "method": "GET",
+          "path": "/points/{coords}",
+          "pointer": "/paths/~1points~1{coords}/get"
+        },
+        "pathParameters": {
+          "coords": ";coords=1"
+        },
+        "path": "/points/;coords=1"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.header.schema",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1points~1{coords}/get/parameters/1/schema/properties/x/type",
+          "message": "header 'X-Origin' does not satisfy its schema (type): 'left' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "left",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}
