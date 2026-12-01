@@ -48,6 +48,7 @@ from .contract_check_policy import CheckPolicy, PolicyError, judge_exchange, par
 from .contract_check_request import RequestChecker
 from .contract_check_resolve import OperationIndex, resolve_exchanges
 from .contract_check_response import PROVIDER, ResponseChecker
+from .contract_credentials import mask_target
 from .contract_exchange import ExchangeParseError, parse_exchange_json
 from .contract_exchange_sources import parse_exchange_input
 from .export_source import ExportSourceError, resolve_revision_id
@@ -537,7 +538,9 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
     if exchange.get("name"):
         entry["name"] = exchange["name"]
     if request:
-        entry["request"] = {"method": request.get("method"), "target": request.get("url") or request.get("path")}
+        # The target is echoed with its credential query values masked (SCT-3.7).
+        target = mask_target(request.get("url") or request.get("path"))
+        entry["request"] = {"method": request.get("method"), "target": target}
     entry["resolution"] = resolution.to_dict()
     entry.update(verdict.to_dict())
     if response_key is not None:

@@ -69,6 +69,7 @@ from .contract_check_styles import (
     unencoded_reserved,
 )
 from .contract_check_swagger import SwaggerPointers, is_swagger2, upgrade_for_check
+from .contract_credentials import is_credential_header, is_credential_query
 from .contract_exchange import is_json_media_type, media_type
 from .openapi_request_rules import (
     UNDECLARED_REQUEST_HEADERS,
@@ -770,7 +771,7 @@ class _Run(CheckRun):
             if not result.parsed:
                 self._required_missing(parameter, "request.query.required", label, self.read.query_pointer)
                 continue
-            secret = parameter.name in self.secret_query
+            secret = parameter.name in self.secret_query or is_credential_query(parameter.name)
             for parsed in result.parsed:
                 self._check_value(
                     parameter,
@@ -833,7 +834,7 @@ class _Run(CheckRun):
                 label=label,
                 part="header",
                 exchange_pointer=f"/request/headers/{position}",
-                secret=lowered in self.secret_headers,
+                secret=lowered in self.secret_headers or is_credential_header(lowered),
             )
         known = set(declared) | UNDECLARED_REQUEST_HEADERS | _TRANSPORT_HEADERS | self.secret_headers
         for lowered in sorted(self.read.headers):
@@ -870,7 +871,7 @@ class _Run(CheckRun):
                 label=label,
                 part="cookie",
                 exchange_pointer=f"/request/headers/{found[0][1]}",
-                secret=parameter.name in self.secret_cookies,
+                secret=True,  # A cookie travels in the Cookie header, a credential (SCT-3.7).
             )
 
     # -----------------------------------------------------------------------------------------

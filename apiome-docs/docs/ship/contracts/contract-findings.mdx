@@ -24,7 +24,7 @@ screen and the `apiome contract check` command are not yet available.
 | `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id`, `/request/headers/2` or `/response/status`. |
 | `specPointer` | Where in the spec the broken rule is written — for example `/components/schemas/Pet/properties/name/minLength`. For a Swagger 2.0 spec it points into the Swagger document you wrote. |
 | `expected` | What the spec asks for, shortened to 200 characters. |
-| `actual` | What was sent, shortened to 200 characters. Never shown for a credential. |
+| `actual` | What was sent, shortened to 200 characters. Never shown for a credential: the `Authorization`, `Cookie` and `Set-Cookie` headers and the other credential headers, every cookie, credential query parameters such as `api_key` or `access_token`, and anything a security scheme of the spec names. |
 | `keyword` | For schema findings, the JSON Schema keyword that failed (`type`, `required`, `pattern`, …). |
 | `message` | One sentence saying what is wrong. |
 | `ignored` | Only on a finding an [ignore rule](#ignore-rules) matched: the rule's `reason`, its position (`rule`) and its `expires` date. |

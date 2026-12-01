@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.908.0] - 2026-11-30
+
+### Added
+- **Contracts: redaction of stored exchanges (SCT-3.7, #7391).** No route change, OpenAPI unchanged; the save routes
+  (SCT-3.2) pass this redactor to the contract store.
+  - `app/contract_redaction.py` (pure): `build_redactor(document=, mock_settings=, entropy_detection=)` returns the
+    redactor every case write requires; `redact_case_exchange` returns the redacted exchange and its redaction list
+    (`pointer`, `rule`, `reason`). Credentials are replaced with typed placeholders that keep presence checks passing
+    (`Authorization` keeps its scheme word, cookie names and `Set-Cookie` attributes are kept,
+    `redacted-credential` elsewhere, the declared parameter's example when its schema rejects the placeholder). The
+    mock's redaction rules (always-on lists, credential-shaped names and values, JSON Web Tokens, the bound
+    version's `proxyCapture.redaction`) and the import secret scanner run over headers, query values and bodies;
+    card numbers are always caught (Luhn-checked). Replaced body fields and query values are restored from the
+    spec's example or a value synthesized from the schema, so a case that passed still passes. Anything
+    credential-shaped left after redaction refuses the case with `contracts-redaction-incomplete`.
+  - `app/contract_credentials.py`: the credential header and query names (the mock's always-on lists) and
+    `mask_target`, shared with the check engine.
+
+### Changed
+- **Contract checks never echo a credential (SCT-3.7, #7391).** `POST /v1/tenants/{t}/contracts/check` findings leave
+  out `actual` and the validator message for credential request headers (`X-API-Key`, …), credential query
+  parameters (`api_key`, `access_token`, `code`, …), every cookie and credential response headers (`Set-Cookie`);
+  the report's `request.target` has credential query values and the URL password masked as `redacted-credential`.
+
 ## [1.907.0] - 2026-11-30
 
 ### Added
