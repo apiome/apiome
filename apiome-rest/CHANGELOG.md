@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.906.0] - 2026-11-30
+
+### Added
+- **Contracts: conformance corpus for the check engine (SCT-2.7, #7384).** Tests only; no API change, no
+  migration.
+  - `tests/fixtures/contract_check/{oas30,oas31,swagger20}/`: one small spec per feature (styles, composition,
+    discriminator, nullable, formats, additionalProperties, recursive `$ref`, content negotiation, security,
+    parameters, bodies, responses) with passing and failing exchanges, and golden findings under `golden/`
+    (`pytest tests/test_contract_check_corpus.py --update-golden`).
+  - Every SCT-2.4 rule code is produced by a fixture, two runs give identical goldens, and the corpus plus a
+    generated 5,000-exchange × 2,000-operation fixture runs within 60 s (a test enforces each).
+  - Cross-check lane: where `openapi-core` is installed the same exchanges go through it; disagreements are
+    reported against the triaged `crosscheck-allowlist.json`, never failed. The `contract-check-corpus` workflow
+    runs it on every change to the engine.
+
 ## [1.905.0] - 2026-11-30
 
 ### Added

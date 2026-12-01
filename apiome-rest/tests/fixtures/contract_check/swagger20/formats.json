@@ -1,0 +1,224 @@
+{
+  "description": "Swagger 2.0 formats: date in a query parameter; uuid, date-time, int32, int64 and byte in a body. format is an annotation, not an assertion: a malformed value of the right type passes; the wrong type fails.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Formats",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/events": {
+        "post": {
+          "operationId": "addEvent",
+          "parameters": [
+            {
+              "name": "since",
+              "in": "query",
+              "type": "string",
+              "format": "date"
+            },
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "format": "uuid"
+                  },
+                  "at": {
+                    "type": "string",
+                    "format": "date-time"
+                  },
+                  "count": {
+                    "type": "integer",
+                    "format": "int32"
+                  },
+                  "total": {
+                    "type": "integer",
+                    "format": "int64"
+                  },
+                  "blob": {
+                    "type": "string",
+                    "format": "byte"
+                  }
+                }
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every format satisfied",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events?since=2026-11-30",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
+              "at": "2026-11-30T12:00:00Z",
+              "count": 7,
+              "total": 9007199254740991,
+              "blob": "aGVsbG8="
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a malformed date passes: format is an annotation",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events?since=yesterday",
+          "body": {
+            "contentType": "application/json",
+            "json": {}
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a malformed uuid passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "not-a-uuid"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an int32 over its range passes",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "count": 2147483648
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a uuid that is not a string",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 42
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an int64 that is not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/events",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "total": 1.5
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

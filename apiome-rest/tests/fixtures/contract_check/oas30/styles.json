@@ -1,0 +1,183 @@
+{
+  "description": "Parameter styles: form (exploded and not), spaceDelimited, pipeDelimited and deepObject in the query; simple, label and matrix in the path; simple objects in a header; allowReserved.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Styles", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "paths": {
+      "/search": {
+        "get": {
+          "operationId": "search",
+          "parameters": [
+            { "name": "tags", "in": "query", "schema": { "type": "array", "items": { "type": "string" } } },
+            { "name": "ids", "in": "query", "explode": false, "schema": { "type": "array", "items": { "type": "integer" } } },
+            { "name": "words", "in": "query", "style": "spaceDelimited", "explode": false, "schema": { "type": "array", "items": { "type": "string" } } },
+            { "name": "codes", "in": "query", "style": "pipeDelimited", "explode": false, "schema": { "type": "array", "items": { "type": "string", "maxLength": 2 } } },
+            {
+              "name": "filter",
+              "in": "query",
+              "style": "deepObject",
+              "explode": true,
+              "schema": {
+                "type": "object",
+                "properties": { "color": { "type": "string", "enum": ["red", "blue"] }, "size": { "type": "integer" } }
+              }
+            },
+            { "name": "next", "in": "query", "allowReserved": true, "schema": { "type": "string" } },
+            { "name": "q", "in": "query", "schema": { "type": "string" } }
+          ],
+          "responses": { "204": { "description": "searched" } }
+        }
+      },
+      "/items/{ids}": {
+        "get": {
+          "operationId": "getItems",
+          "parameters": [
+            { "name": "ids", "in": "path", "required": true, "schema": { "type": "array", "items": { "type": "integer" } } }
+          ],
+          "responses": { "204": { "description": "found" } }
+        }
+      },
+      "/labels/{tags}": {
+        "get": {
+          "operationId": "getLabels",
+          "parameters": [
+            { "name": "tags", "in": "path", "required": true, "style": "label", "explode": true, "schema": { "type": "array", "items": { "type": "string", "maxLength": 5 } } }
+          ],
+          "responses": { "204": { "description": "found" } }
+        }
+      },
+      "/points/{coords}": {
+        "get": {
+          "operationId": "getPoint",
+          "parameters": [
+            { "name": "coords", "in": "path", "required": true, "style": "matrix", "schema": { "type": "array", "items": { "type": "number" } } },
+            {
+              "name": "X-Origin",
+              "in": "header",
+              "schema": { "type": "object", "properties": { "x": { "type": "integer" }, "y": { "type": "integer" } } }
+            }
+          ],
+          "responses": { "204": { "description": "found" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every query style read correctly",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?tags=a&tags=b&ids=1,2,3&words=one%20two&codes=ab|cd&filter[color]=red&filter[size]=3"
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a non-integer item in a non-exploded form array",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/search?ids=1,x,3" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a pipeDelimited item over its maxLength",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/search?codes=ab|cde" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a deepObject property outside its enum",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/search?filter[color]=green" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "allowReserved lets a reserved character through unencoded",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/search?next=/page/2" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "an unencoded reserved character without allowReserved is a warning",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/search?q=a:b" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a simple path array of integers",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/items/1,2,3" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a simple path array with a non-integer item",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/items/1,two" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "an exploded label path array",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/labels/.red.green" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "an exploded label item over its maxLength",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/labels/.red.magenta" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a matrix path array and a simple header object",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/points/;coords=1.5,2",
+          "headers": [{ "name": "X-Origin", "value": "x,1,y,2" }]
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a matrix item that is not a number",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/points/;coords=1,north" },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "a header object property that is not an integer",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/points/;coords=1",
+          "headers": [{ "name": "X-Origin", "value": "x,left,y,2" }]
+        },
+        "response": { "status": 204 }
+      }
+    }
+  ]
+}

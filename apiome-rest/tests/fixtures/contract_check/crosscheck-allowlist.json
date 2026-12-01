@@ -1,0 +1,259 @@
+{
+  "format": "apiome.contract-check.crosscheck-allowlist/v1",
+  "description": "Disagreements between the contract check engine and an independent validator on the conformance corpus, each triaged with a reason. ours / theirs: whether that side of the exchange was found invalid. Regenerate with pytest tests/test_contract_check_corpus.py --update-golden (with openapi-core installed), then replace every 'untriaged' reason.",
+  "validator": "openapi-core 0.23.1 / openapi-schema-validator 0.8.1",
+  "disagreements": [
+    {
+      "key": "oas30/bodies#a body the operation does not declare/request",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a request body on an operation that declares none is request.body.undeclared (contract-findings › Request bodies). openapi-core ignores the body."
+    },
+    {
+      "key": "oas30/bodies#a multipart part of a type its encoding does not allow/request",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a multipart part whose Content-Type its encoding.contentType does not list is request.body.encoding. openapi-core does not check part types against encoding."
+    },
+    {
+      "key": "oas30/content-negotiation#a response type the status does not declare/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core matches text/plain to the text/* range but hands the schema raw bytes, so type: string fails. The engine reads the range as text."
+    },
+    {
+      "key": "oas30/content-negotiation#another +json type falls to the suffix range/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core has no deserializer for an application/*+json range and validates the raw bytes. The engine reads every +json type as JSON (suffix ranges, contract-findings › Request bodies)."
+    },
+    {
+      "key": "oas30/content-negotiation#another +json type falls to the suffix range/response",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core hands a text/csv body to the schema as raw bytes, so type: string fails. The engine reads it as text."
+    },
+    {
+      "key": "oas30/content-negotiation#the exact vendor type/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core has no deserializer for the vendor type application/vnd.acme.doc+json and validates the raw bytes. The engine reads every +json type as JSON."
+    },
+    {
+      "key": "oas30/discriminator#a dog body labelled as a cat passes: oneOf decides, the discriminator only picks the reported branch/response",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: oneOf decides validity and the discriminator only chooses which branch's errors are reported (contract-findings › oneOf bodies). openapi-core enforces the branch the mapping names."
+    },
+    {
+      "key": "oas30/formats#a date-time without a zone passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/formats#a malformed date passes: format is an annotation/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/formats#a malformed uuid passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/formats#an email without a domain passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/formats#an int32 over its range passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/formats#an ipv4 address out of range passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas30/responses#a body where the status declares none/response",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a body on a status that declares no content is response.body.undeclared (contract-findings › Responses). openapi-core ignores it."
+    },
+    {
+      "key": "oas30/styles#a matrix path array and a simple header object/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core does not deserialize matrix-style path parameters and reports the parameter missing."
+    },
+    {
+      "key": "oas30/styles#an exploded label path array/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core does not deserialize label-style path parameters and reports the parameter missing."
+    },
+    {
+      "key": "oas31/bodies#a body the operation does not declare/request",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a request body on an operation that declares none is request.body.undeclared (contract-findings › Request bodies). openapi-core ignores the body."
+    },
+    {
+      "key": "oas31/bodies#a body without its readOnly id/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine: OpenAPI 3.1 is read like 3.0 here — a required readOnly property is not required in a request (contract-findings › Request bodies). openapi-core treats readOnly as an annotation in 3.1 and requires id."
+    },
+    {
+      "key": "oas31/bodies#a multipart part of an allowed type/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core reads a 3.1 format: binary multipart part as bytes and fails type: string. The engine reads the part as its declared type allows."
+    },
+    {
+      "key": "oas31/bodies#a readOnly id sent in a request/request",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: readOnly properties are refused in a request in 3.1 as in 3.0 (request.body.read-only). openapi-core treats readOnly as an annotation in 3.1."
+    },
+    {
+      "key": "oas31/content-negotiation#a response type the status does not declare/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core matches text/plain to the text/* range but hands the schema raw bytes, so type: string fails. The engine reads the range as text."
+    },
+    {
+      "key": "oas31/content-negotiation#another +json type falls to the suffix range/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core has no deserializer for an application/*+json range and validates the raw bytes. The engine reads every +json type as JSON (suffix ranges, contract-findings › Request bodies)."
+    },
+    {
+      "key": "oas31/content-negotiation#another +json type falls to the suffix range/response",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core hands a text/csv body to the schema as raw bytes, so type: string fails. The engine reads it as text."
+    },
+    {
+      "key": "oas31/content-negotiation#the exact vendor type/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core has no deserializer for the vendor type application/vnd.acme.doc+json and validates the raw bytes. The engine reads every +json type as JSON."
+    },
+    {
+      "key": "oas31/discriminator#a dog body labelled as a cat passes: oneOf decides, the discriminator only picks the reported branch/response",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: oneOf decides validity and the discriminator only chooses which branch's errors are reported (contract-findings › oneOf bodies). openapi-core enforces the branch the mapping names."
+    },
+    {
+      "key": "oas31/formats#a date-time without a zone passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/formats#a malformed date passes: format is an annotation/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/formats#a malformed uuid passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/formats#an email without a domain passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/formats#an int32 over its range passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/formats#an ipv4 address out of range passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "oas31/responses#a body where the status declares none/response",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a body on a status that declares no content is response.body.undeclared (contract-findings › Responses). openapi-core ignores it."
+    },
+    {
+      "key": "oas31/responses#a writeOnly password returned/response",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: writeOnly properties are refused in a response in 3.1 as in 3.0 (response.body.write-only). openapi-core treats writeOnly as an annotation in 3.1."
+    },
+    {
+      "key": "oas31/responses#an exact status with its headers and without the writeOnly password/response",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine: a required writeOnly property is not required in a response, in 3.1 as in 3.0. openapi-core treats writeOnly as an annotation in 3.1 and requires password."
+    },
+    {
+      "key": "oas31/styles#a matrix path array and a simple header object/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core does not deserialize matrix-style path parameters and reports the parameter missing."
+    },
+    {
+      "key": "oas31/styles#an exploded label path array/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Validator limit: openapi-core does not deserialize label-style path parameters and reports the parameter missing."
+    },
+    {
+      "key": "swagger20/bodies#a body the operation does not declare/request",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a request body on an operation that declares none is request.body.undeclared (contract-findings › Request bodies). openapi-core ignores the body."
+    },
+    {
+      "key": "swagger20/content-negotiation#a body without a Content-Type is a warning/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine: a body without a Content-Type is a warning (request.content-type.missing) and is not checked further. openapi-core refuses the body because it cannot pick a media type."
+    },
+    {
+      "key": "swagger20/formats#a malformed date passes: format is an annotation/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "swagger20/formats#a malformed uuid passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "swagger20/formats#an int32 over its range passes/request",
+      "ours": false,
+      "theirs": true,
+      "reason": "Engine by design: format is an annotation, not an assertion (JSON Schema 2020-12 default; schema_instance_validation runs with assert_formats off). openapi-core asserts formats."
+    },
+    {
+      "key": "swagger20/responses#a body where the status declares none/response",
+      "ours": true,
+      "theirs": false,
+      "reason": "Engine: a body on a status that declares no content is response.body.undeclared (contract-findings › Responses). openapi-core ignores it."
+    }
+  ]
+}

@@ -1,0 +1,235 @@
+{
+  "description": "Swagger 2.0 collectionFormat: csv, ssv, pipes and multi in the query; csv in the path; csv in a header. (Swagger 2.0 has no deepObject, label, matrix or object parameters.)",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Styles",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/search": {
+        "get": {
+          "operationId": "search",
+          "parameters": [
+            {
+              "name": "tags",
+              "in": "query",
+              "type": "array",
+              "collectionFormat": "multi",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "ids",
+              "in": "query",
+              "type": "array",
+              "collectionFormat": "csv",
+              "items": {
+                "type": "integer"
+              }
+            },
+            {
+              "name": "words",
+              "in": "query",
+              "type": "array",
+              "collectionFormat": "ssv",
+              "items": {
+                "type": "string"
+              }
+            },
+            {
+              "name": "codes",
+              "in": "query",
+              "type": "array",
+              "collectionFormat": "pipes",
+              "items": {
+                "type": "string",
+                "maxLength": 2
+              }
+            },
+            {
+              "name": "q",
+              "in": "query",
+              "type": "string"
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/items/{ids}": {
+        "get": {
+          "operationId": "getItems",
+          "parameters": [
+            {
+              "name": "ids",
+              "in": "path",
+              "required": true,
+              "type": "array",
+              "items": {
+                "type": "integer"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      },
+      "/points": {
+        "get": {
+          "operationId": "getPoints",
+          "parameters": [
+            {
+              "name": "X-Coords",
+              "in": "header",
+              "type": "array",
+              "items": {
+                "type": "number"
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every collectionFormat read correctly",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?tags=a&tags=b&ids=1,2,3&words=one%20two&codes=ab|cd"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a non-integer item in a csv array",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?ids=1,x"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a pipes item over its maxLength",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?codes=ab|cde"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "an unencoded reserved character is a warning",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=a:b"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a csv path array of integers",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/items/1,2,3"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a csv path array with a non-integer item",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/items/1,two"
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a csv header array of numbers",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/points",
+          "headers": [
+            {
+              "name": "X-Coords",
+              "value": "1.5,2"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "a csv header item that is not a number",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/points",
+          "headers": [
+            {
+              "name": "X-Coords",
+              "value": "1,north"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

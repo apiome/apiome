@@ -1,0 +1,245 @@
+{
+  "fixture": "swagger20/styles",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "every collectionFormat read correctly",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a non-integer item in a csv array",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/1/items/type",
+          "message": "query parameter 'ids' does not satisfy its schema (type): 'x' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "x",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a pipes item over its maxLength",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "severity": "error",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/3/items/maxLength",
+          "message": "query parameter 'codes' does not satisfy its schema (maxLength): 'cde' is too long",
+          "expected": 2,
+          "actual": "cde",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an unencoded reserved character is a warning",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /search is GET /search",
+        "source": "request",
+        "operation": {
+          "operationId": "search",
+          "method": "GET",
+          "path": "/search",
+          "pointer": "/paths/~1search/get"
+        },
+        "pathParameters": {},
+        "path": "/search"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.query.reserved",
+          "severity": "warning",
+          "part": "query",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/4",
+          "message": "query parameter 'q' carries ':' unencoded; percent-encode it, or set allowReserved on the parameter",
+          "expected": "percent-encoded reserved characters",
+          "actual": "a:b"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a csv path array of integers",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /items/1,2,3 is GET /items/{ids}",
+        "source": "request",
+        "operation": {
+          "operationId": "getItems",
+          "method": "GET",
+          "path": "/items/{ids}",
+          "pointer": "/paths/~1items~1{ids}/get"
+        },
+        "pathParameters": {
+          "ids": "1,2,3"
+        },
+        "path": "/items/1,2,3"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a csv path array with a non-integer item",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /items/1,two is GET /items/{ids}",
+        "source": "request",
+        "operation": {
+          "operationId": "getItems",
+          "method": "GET",
+          "path": "/items/{ids}",
+          "pointer": "/paths/~1items~1{ids}/get"
+        },
+        "pathParameters": {
+          "ids": "1,two"
+        },
+        "path": "/items/1,two"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "severity": "error",
+          "part": "path",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1items~1{ids}/get/parameters/0/items/type",
+          "message": "path parameter 'ids' does not satisfy its schema (type): 'two' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "two",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a csv header array of numbers",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /points is GET /points",
+        "source": "request",
+        "operation": {
+          "operationId": "getPoints",
+          "method": "GET",
+          "path": "/points",
+          "pointer": "/paths/~1points/get"
+        },
+        "pathParameters": {},
+        "path": "/points"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a csv header item that is not a number",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /points is GET /points",
+        "source": "request",
+        "operation": {
+          "operationId": "getPoints",
+          "method": "GET",
+          "path": "/points",
+          "pointer": "/paths/~1points/get"
+        },
+        "pathParameters": {},
+        "path": "/points"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.header.schema",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1points/get/parameters/0/items/type",
+          "message": "header 'X-Coords' does not satisfy its schema (type): 'north' is not of type 'number'",
+          "expected": "number",
+          "actual": "north",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

@@ -1,0 +1,157 @@
+{
+  "description": "Responses read as the provider: status by exact code, range (2XX) and default; required and typed response headers; a body where none is declared and none where one is; writeOnly properties refused in a response (a required writeOnly one is not required there).",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Responses", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "components": {
+      "schemas": {
+        "Account": {
+          "type": "object",
+          "required": ["id", "password"],
+          "properties": { "id": { "type": "integer" }, "password": { "type": "string", "writeOnly": true } }
+        }
+      }
+    },
+    "paths": {
+      "/accounts/{id}": {
+        "get": {
+          "operationId": "getAccount",
+          "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+          "responses": {
+            "200": {
+              "description": "the account",
+              "headers": {
+                "X-Rate-Limit": { "required": true, "schema": { "type": "integer", "minimum": 0 } },
+                "ETag": { "schema": { "type": "string", "minLength": 3 } }
+              },
+              "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } }
+            },
+            "4XX": {
+              "description": "a client error",
+              "content": { "application/json": { "schema": { "type": "object", "required": ["error"] } } }
+            }
+          }
+        },
+        "delete": {
+          "operationId": "deleteAccount",
+          "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+          "responses": { "204": { "description": "deleted" } }
+        }
+      },
+      "/accounts": {
+        "get": {
+          "operationId": "listAccounts",
+          "responses": {
+            "200": { "description": "the accounts", "content": { "application/json": { "schema": { "type": "array" } } } },
+            "default": { "description": "anything else", "content": { "application/json": { "schema": { "type": "object", "required": ["message"] } } } }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "an exact status with its headers and without the writeOnly password",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts/1" },
+        "response": {
+          "status": 200,
+          "headers": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-Rate-Limit", "value": "99" },
+            { "name": "ETag", "value": "\"abc\"" }
+          ],
+          "body": { "contentType": "application/json", "json": { "id": 1 } }
+        }
+      }
+    },
+    {
+      "name": "a writeOnly password returned",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts/2" },
+        "response": {
+          "status": 200,
+          "headers": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "X-Rate-Limit", "value": "99" }
+          ],
+          "body": { "contentType": "application/json", "json": { "id": 2, "password": "hunter2" } }
+        }
+      }
+    },
+    {
+      "name": "a required response header missing, another too short",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts/3" },
+        "response": {
+          "status": 200,
+          "headers": [
+            { "name": "Content-Type", "value": "application/json" },
+            { "name": "ETag", "value": "a" }
+          ],
+          "body": { "contentType": "application/json", "json": { "id": 3 } }
+        }
+      }
+    },
+    {
+      "name": "a status matched by its range",
+      "verdict": "passed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts/4" },
+        "response": {
+          "status": 404,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "error": "not found" } }
+        }
+      }
+    },
+    {
+      "name": "a status neither declared nor covered",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts/5" },
+        "response": {
+          "status": 500,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "error": "boom" } }
+        }
+      }
+    },
+    {
+      "name": "a status matched by default and judged by its schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts" },
+        "response": {
+          "status": 503,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "error": "later" } }
+        }
+      }
+    },
+    {
+      "name": "a declared body missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "GET", "url": "https://api.example.com/accounts" },
+        "response": { "status": 200 }
+      }
+    },
+    {
+      "name": "a body where the status declares none",
+      "verdict": "failed",
+      "exchange": {
+        "request": { "method": "DELETE", "url": "https://api.example.com/accounts/6" },
+        "response": {
+          "status": 204,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "deleted": true } }
+        }
+      }
+    }
+  ]
+}

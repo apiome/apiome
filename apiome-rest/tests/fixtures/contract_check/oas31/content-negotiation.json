@@ -1,0 +1,307 @@
+{
+  "description": "Content negotiation: the exact media type wins over a range, a +json suffix range and a type range are matched, parameters such as charset are ignored, and a type no entry covers is refused — in requests and responses.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Content negotiation",
+      "version": "1.0.0"
+    },
+    "servers": [
+      {
+        "url": "https://api.example.com"
+      }
+    ],
+    "paths": {
+      "/documents": {
+        "post": {
+          "operationId": "addDocument",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/vnd.acme.doc+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "title"
+                  ]
+                }
+              },
+              "application/*+json": {
+                "schema": {
+                  "type": "object",
+                  "required": [
+                    "kind"
+                  ]
+                }
+              },
+              "text/*": {
+                "schema": {
+                  "type": "string",
+                  "maxLength": 20
+                }
+              }
+            }
+          },
+          "responses": {
+            "201": {
+              "description": "created",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "id"
+                    ],
+                    "properties": {
+                      "id": {
+                        "type": "integer"
+                      }
+                    }
+                  }
+                },
+                "text/csv": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "the exact vendor type",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/vnd.acme.doc+json"
+            }
+          ],
+          "body": {
+            "contentType": "application/vnd.acme.doc+json",
+            "json": {
+              "title": "Spec"
+            }
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": {
+            "contentType": "application/json; charset=utf-8",
+            "json": {
+              "id": 1
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "the exact type is judged by its own schema, not the range's",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/vnd.acme.doc+json"
+            }
+          ],
+          "body": {
+            "contentType": "application/vnd.acme.doc+json",
+            "json": {
+              "kind": "memo"
+            }
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "another +json type falls to the suffix range",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/merge-patch+json"
+            }
+          ],
+          "body": {
+            "contentType": "application/merge-patch+json",
+            "json": {
+              "kind": "memo"
+            }
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/csv"
+            }
+          ],
+          "body": {
+            "contentType": "text/csv",
+            "text": "id\n3\n"
+          }
+        }
+      }
+    },
+    {
+      "name": "a text type falls to the type range and its schema",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "a note far longer than twenty characters"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 4
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a request type no entry covers",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<doc/>"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 5
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "a response type the status does not declare",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "short"
+          }
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/xml"
+            }
+          ],
+          "body": {
+            "contentType": "application/xml",
+            "text": "<id>6</id>"
+          }
+        }
+      }
+    },
+    {
+      "name": "bodies without a Content-Type are warnings",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/documents",
+          "body": {
+            "text": "short"
+          }
+        },
+        "response": {
+          "status": 201,
+          "body": {
+            "text": "id\n7\n"
+          }
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,95 @@
+name: Contract Check Corpus
+
+# The SCT-2.7 conformance corpus of the Contracts check engine (#7384): OpenAPI 3.0, OpenAPI 3.1 and
+# Swagger 2.0 fixtures, one feature each, with golden findings; every rule code produced by at least
+# one fixture; two runs byte-identical; the corpus plus a 5,000-exchange × 2,000-operation
+# performance fixture inside 60 seconds. The cross-check lane runs the same exchanges through
+# openapi-core and reports disagreements against tests/fixtures/contract_check/crosscheck-allowlist.json
+# in the job summary — a disagreement never fails the run.
+#
+# Runs on every change that can move a verdict: the engine, the modules it reads exchanges and
+# schemas with, the corpus and this workflow. Regenerate after an intended change with
+#   uv run pytest tests/test_contract_check_corpus.py --update-golden
+
+on:
+  push:
+    branches: [ main ]
+    paths:
+      - 'apiome-rest/src/app/contract_check_*.py'
+      - 'apiome-rest/src/app/contract_exchange*.py'
+      - 'apiome-rest/src/app/pact_oas_schema.py'
+      - 'apiome-rest/src/app/schema_instance_validation.py'
+      - 'apiome-rest/src/app/openapi_request_rules.py'
+      - 'apiome-rest/src/app/openapi_upgrade_swagger2.py'
+      - 'apiome-rest/pyproject.toml'
+      - 'apiome-rest/uv.lock'
+      - 'apiome-rest/tests/contract_check_corpus.py'
+      - 'apiome-rest/tests/test_contract_check_corpus.py'
+      - 'apiome-rest/tests/fixtures/contract_check/**'
+      - '.github/workflows/contract-check-corpus.yml'
+  pull_request:
+    branches: [ main ]
+    paths:
+      - 'apiome-rest/src/app/contract_check_*.py'
+      - 'apiome-rest/src/app/contract_exchange*.py'
+      - 'apiome-rest/src/app/pact_oas_schema.py'
+      - 'apiome-rest/src/app/schema_instance_validation.py'
+      - 'apiome-rest/src/app/openapi_request_rules.py'
+      - 'apiome-rest/src/app/openapi_upgrade_swagger2.py'
+      - 'apiome-rest/pyproject.toml'
+      - 'apiome-rest/uv.lock'
+      - 'apiome-rest/tests/contract_check_corpus.py'
+      - 'apiome-rest/tests/test_contract_check_corpus.py'
+      - 'apiome-rest/tests/fixtures/contract_check/**'
+      - '.github/workflows/contract-check-corpus.yml'
+  workflow_dispatch:
+
+jobs:
+  corpus:
+    name: Contract check conformance corpus
+    runs-on: self-hosted
+    timeout-minutes: 15
+    env:
+      DATABASE_URL: ""
+      APIOME_CONTRACT_CHECK_CROSSCHECK_REPORT: ${{ github.workspace }}/apiome-rest/contract-check-crosscheck.json
+    defaults:
+      run:
+        working-directory: apiome-rest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # uv-managed Python: setup-python's Ubuntu 26.04 builds need an x86-64-v3 CPU the
+      # self-hosted runner does not have (see apiome-rest-test.yml).
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Set up Python
+        run: uv python install
+
+      - name: Install dependencies (incl. dev/test group)
+        run: uv sync
+
+      # openapi-core is the independent validator of the cross-check lane; --with adds it for this
+      # run only, so it never becomes a dependency of the service.
+      - name: Conformance corpus and cross-check lane
+        run: uv run --with openapi-core==0.23.1 pytest tests/test_contract_check_corpus.py -p no:cacheprovider -q -rs
+
+      - name: Cross-check summary
+        if: always()
+        run: |
+          {
+            echo '### Contract check corpus: cross-check disagreements'
+            echo ''
+            if [ -f contract-check-crosscheck.json ]; then
+              echo '```json'
+              cat contract-check-crosscheck.json
+              echo '```'
+            else
+              echo 'No report was written.'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

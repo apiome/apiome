@@ -1,0 +1,251 @@
+{
+  "fixture": "oas30/content-negotiation",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "the exact vendor type",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "the exact type is judged by its own schema, not the range's",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/paths/~1documents/post/requestBody/content/application~1vnd.acme.doc+json/schema/required",
+          "message": "the request body leaves out 'title', which the schema requires",
+          "expected": [
+            "title"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "another +json type falls to the suffix range",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a text type falls to the type range and its schema",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/text",
+          "specPointer": "/paths/~1documents/post/requestBody/content/text~1*/schema/maxLength",
+          "message": "the request body does not satisfy its schema (maxLength): 'a note far longer than twenty characters' is too long",
+          "expected": 20,
+          "actual": "a note far longer than twenty characters",
+          "keyword": "maxLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a request type no entry covers",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.content-type.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1documents/post/requestBody/content",
+          "message": "the request's Content-Type 'application/xml' is not one the operation declares",
+          "expected": [
+            "application/*+json",
+            "application/vnd.acme.doc+json",
+            "text/*"
+          ],
+          "actual": "application/xml"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a response type the status does not declare",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.content-type.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/headers/0",
+          "specPointer": "/paths/~1documents/post/responses/201/content",
+          "message": "the response's Content-Type 'application/xml' is not one '201' declares",
+          "expected": [
+            "application/json",
+            "text/csv"
+          ],
+          "actual": "application/xml"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "bodies without a Content-Type are warnings",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.content-type.missing",
+          "severity": "warning",
+          "part": "body",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/paths/~1documents/post/requestBody/content",
+          "message": "the request sends a body without a Content-Type",
+          "expected": [
+            "application/*+json",
+            "application/vnd.acme.doc+json",
+            "text/*"
+          ]
+        },
+        {
+          "code": "response.content-type.missing",
+          "severity": "warning",
+          "part": "body",
+          "exchangePointer": "/response/headers",
+          "specPointer": "/paths/~1documents/post/responses/201/content",
+          "message": "the response carries a body without a Content-Type",
+          "expected": [
+            "application/json",
+            "text/csv"
+          ]
+        }
+      ],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "/request/body",
+          "reason": "without a Content-Type, the body's media type is unknown"
+        },
+        {
+          "part": "body",
+          "exchangePointer": "/response/body",
+          "reason": "without a Content-Type, the body's media type is unknown"
+        }
+      ],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    }
+  ]
+}

@@ -1,0 +1,123 @@
+{
+  "fixture": "swagger20/recursive-ref",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "a tree three levels deep",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /trees is POST /trees",
+        "source": "request",
+        "operation": {
+          "operationId": "addTree",
+          "method": "POST",
+          "path": "/trees",
+          "pointer": "/paths/~1trees/post"
+        },
+        "pathParameters": {},
+        "path": "/trees"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "an empty label three levels deep",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /trees is POST /trees",
+        "source": "request",
+        "operation": {
+          "operationId": "addTree",
+          "method": "POST",
+          "path": "/trees",
+          "pointer": "/paths/~1trees/post"
+        },
+        "pathParameters": {},
+        "path": "/trees"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/children/0/children/0/label",
+          "specPointer": "/definitions/Node/properties/label/minLength",
+          "message": "the request body at /children/0/children/0/label does not satisfy its schema (minLength): '' should be non-empty",
+          "expected": 1,
+          "actual": "",
+          "keyword": "minLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "mutually recursive definitions",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /employees/1 is GET /employees/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getEmployee",
+          "method": "GET",
+          "path": "/employees/{id}",
+          "pointer": "/paths/~1employees~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "1"
+        },
+        "path": "/employees/1"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a missing name two hops into the cycle",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /employees/2 is GET /employees/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getEmployee",
+          "method": "GET",
+          "path": "/employees/{id}",
+          "pointer": "/paths/~1employees~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "2"
+        },
+        "path": "/employees/2"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/team/lead",
+          "specPointer": "/definitions/Employee/required",
+          "message": "the response body at /team/lead leaves out 'name', which the schema requires",
+          "expected": [
+            "name"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    }
+  ]
+}

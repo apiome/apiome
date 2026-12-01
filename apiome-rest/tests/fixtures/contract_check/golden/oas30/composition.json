@@ -1,0 +1,228 @@
+{
+  "fixture": "oas30/composition",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "allOf: both branches satisfied",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "allOf: one branch broken",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /people is POST /people",
+        "source": "request",
+        "operation": {
+          "operationId": "addPerson",
+          "method": "POST",
+          "path": "/people",
+          "pointer": "/paths/~1people/post"
+        },
+        "pathParameters": {},
+        "path": "/people"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json/age",
+          "specPointer": "/components/schemas/Aged/properties/age/minimum",
+          "message": "the request body at /age does not satisfy its schema (minimum): -1 is less than the minimum of 0",
+          "expected": 0,
+          "actual": -1,
+          "keyword": "minimum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "oneOf: exactly one branch, anyOf: the first branch",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /payments is POST /payments",
+        "source": "request",
+        "operation": {
+          "operationId": "pay",
+          "method": "POST",
+          "path": "/payments",
+          "pointer": "/paths/~1payments/post"
+        },
+        "pathParameters": {},
+        "path": "/payments"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "oneOf: no branch matches",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /payments is POST /payments",
+        "source": "request",
+        "operation": {
+          "operationId": "pay",
+          "method": "POST",
+          "path": "/payments",
+          "pointer": "/paths/~1payments/post"
+        },
+        "pathParameters": {},
+        "path": "/payments"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/paths/~1payments/post/requestBody/content/application~1json/schema/oneOf",
+          "message": "the request body does not satisfy its schema (oneOf): {'card': '4111'} is not valid under any of the given schemas",
+          "expected": [
+            {
+              "$ref": "#/components/schemas/Card"
+            },
+            {
+              "$ref": "#/components/schemas/Iban"
+            }
+          ],
+          "actual": {
+            "card": "4111"
+          },
+          "keyword": "oneOf"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "oneOf: two branches match",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /payments is POST /payments",
+        "source": "request",
+        "operation": {
+          "operationId": "pay",
+          "method": "POST",
+          "path": "/payments",
+          "pointer": "/paths/~1payments/post"
+        },
+        "pathParameters": {},
+        "path": "/payments"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/paths/~1payments/post/requestBody/content/application~1json/schema/oneOf",
+          "message": "the request body does not satisfy its schema (oneOf): {'card': '4111111111111111', 'iban': 'DE89370400440532013000'} is valid under each of {'$ref': '#/components/schemas/Iban'}, {'$ref': '#/components/schemas/Card'}",
+          "expected": [
+            {
+              "$ref": "#/components/schemas/Card"
+            },
+            {
+              "$ref": "#/components/schemas/Iban"
+            }
+          ],
+          "actual": {
+            "card": "4111111111111111",
+            "iban": "DE89370400440532013000"
+          },
+          "keyword": "oneOf"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "anyOf: both branches match",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /payments is POST /payments",
+        "source": "request",
+        "operation": {
+          "operationId": "pay",
+          "method": "POST",
+          "path": "/payments",
+          "pointer": "/paths/~1payments/post"
+        },
+        "pathParameters": {},
+        "path": "/payments"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "anyOf: no branch matches",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /payments is POST /payments",
+        "source": "request",
+        "operation": {
+          "operationId": "pay",
+          "method": "POST",
+          "path": "/payments",
+          "pointer": "/paths/~1payments/post"
+        },
+        "pathParameters": {},
+        "path": "/payments"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/paths/~1payments/post/responses/200/content/application~1json/schema/anyOf/0/required",
+          "message": "the response body leaves out 'receipt', which the schema requires (in branch '#0' of the anyOf)",
+          "expected": [
+            "receipt"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    }
+  ]
+}

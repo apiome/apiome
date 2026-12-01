@@ -1,0 +1,170 @@
+{
+  "description": "Swagger 2.0 x-nullable: a property marked x-nullable takes null, one without it does not, and x-nullable keeps the property's other keywords.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Nullable",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/profiles/{id}": {
+        "get": {
+          "operationId": "getProfile",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "the profile",
+              "schema": {
+                "type": "object",
+                "required": [
+                  "name",
+                  "nickname"
+                ],
+                "properties": {
+                  "name": {
+                    "type": "string"
+                  },
+                  "nickname": {
+                    "type": "string",
+                    "x-nullable": true
+                  },
+                  "score": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "x-nullable": true
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "null where x-nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/1"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": null,
+              "score": null
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "a value where x-nullable",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/2"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": "ada",
+              "score": 4
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "null where not x-nullable",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/3"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": null,
+              "nickname": "ada"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "an x-nullable value still meets its other keywords",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/profiles/4"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "nickname": null,
+              "score": -1
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

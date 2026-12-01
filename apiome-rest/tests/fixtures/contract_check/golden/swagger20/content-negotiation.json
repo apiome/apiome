@@ -1,0 +1,170 @@
+{
+  "fixture": "swagger20/content-negotiation",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "a declared request type, a response with a charset",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a JSON body judged by the body schema",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/paths/~1documents/post/parameters/0/schema/required",
+          "message": "the request body leaves out 'title', which the schema requires",
+          "expected": [
+            "title"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a request type outside consumes",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.content-type.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/paths/~1documents/post/consumes",
+          "message": "the request's Content-Type 'application/xml' is not one the operation declares",
+          "expected": [
+            "application/json",
+            "text/plain"
+          ],
+          "actual": "application/xml"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a response type outside produces",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.content-type.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/headers/0",
+          "specPointer": "/paths/~1documents/post/produces",
+          "message": "the response's Content-Type 'application/xml' is not one '201' declares",
+          "expected": [
+            "application/json",
+            "text/csv"
+          ],
+          "actual": "application/xml"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    },
+    {
+      "name": "a body without a Content-Type is a warning",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "POST /documents is POST /documents",
+        "source": "request",
+        "operation": {
+          "operationId": "addDocument",
+          "method": "POST",
+          "path": "/documents",
+          "pointer": "/paths/~1documents/post"
+        },
+        "pathParameters": {},
+        "path": "/documents"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.content-type.missing",
+          "severity": "warning",
+          "part": "body",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/paths/~1documents/post/consumes",
+          "message": "the request sends a body without a Content-Type",
+          "expected": [
+            "application/json",
+            "text/plain"
+          ]
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "201"
+    }
+  ]
+}

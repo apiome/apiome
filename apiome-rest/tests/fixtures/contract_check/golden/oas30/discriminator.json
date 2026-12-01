@@ -1,0 +1,192 @@
+{
+  "fixture": "oas30/discriminator",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "a cat named by the discriminator",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/1 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "1"
+        },
+        "path": "/pets/1"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a dog named by the discriminator",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/2 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "2"
+        },
+        "path": "/pets/2"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "the named branch is broken",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/3 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "3"
+        },
+        "path": "/pets/3"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/lives",
+          "specPointer": "/components/schemas/Cat/properties/lives/maximum",
+          "message": "the response body at /lives does not satisfy its schema (maximum) (in branch 'Cat' of the oneOf): 12 is greater than the maximum of 9",
+          "expected": 9,
+          "actual": 12,
+          "keyword": "maximum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a dog body labelled as a cat passes: oneOf decides, the discriminator only picks the reported branch",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/4 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "4"
+        },
+        "path": "/pets/4"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "the discriminator property is missing",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/5 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "5"
+        },
+        "path": "/pets/5"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/components/schemas/Cat/required",
+          "message": "the response body leaves out 'petType', which the schema requires (in branch 'Cat' of the oneOf)",
+          "expected": [
+            "petType"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a discriminator value no branch maps",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /pets/6 is GET /pets/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getPet",
+          "method": "GET",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "6"
+        },
+        "path": "/pets/6"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/components/schemas/Pet/discriminator",
+          "message": "the response body names 'fish' in 'petType', which no branch of the discriminator maps",
+          "expected": [
+            "Cat",
+            "Dog",
+            "cat",
+            "dog"
+          ],
+          "actual": "fish",
+          "keyword": "discriminator"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    }
+  ]
+}

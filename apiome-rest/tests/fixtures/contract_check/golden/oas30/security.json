@@ -1,0 +1,221 @@
+{
+  "fixture": "oas30/security",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "the header key, one of two alternatives",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /reports is GET /reports",
+        "source": "request",
+        "operation": {
+          "operationId": "listReports",
+          "method": "GET",
+          "path": "/reports",
+          "pointer": "/paths/~1reports/get"
+        },
+        "pathParameters": {},
+        "path": "/reports"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a bearer token, the other alternative",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /reports is GET /reports",
+        "source": "request",
+        "operation": {
+          "operationId": "listReports",
+          "method": "GET",
+          "path": "/reports",
+          "pointer": "/paths/~1reports/get"
+        },
+        "pathParameters": {},
+        "path": "/reports"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "basic credentials where bearer is asked for",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /reports is GET /reports",
+        "source": "request",
+        "operation": {
+          "operationId": "listReports",
+          "method": "GET",
+          "path": "/reports",
+          "pointer": "/paths/~1reports/get"
+        },
+        "pathParameters": {},
+        "path": "/reports"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.security.missing",
+          "severity": "error",
+          "part": "security",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/security",
+          "message": "the request carries none of the credentials the operation requires: headerKey (header 'X-API-Key'); or bearer (Authorization: Bearer …)",
+          "expected": [
+            "headerKey (header 'X-API-Key')",
+            "bearer (Authorization: Bearer …)"
+          ]
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "no credential at all",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /reports is GET /reports",
+        "source": "request",
+        "operation": {
+          "operationId": "listReports",
+          "method": "GET",
+          "path": "/reports",
+          "pointer": "/paths/~1reports/get"
+        },
+        "pathParameters": {},
+        "path": "/reports"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.security.missing",
+          "severity": "error",
+          "part": "security",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/security",
+          "message": "the request carries none of the credentials the operation requires: headerKey (header 'X-API-Key'); or bearer (Authorization: Bearer …)",
+          "expected": [
+            "headerKey (header 'X-API-Key')",
+            "bearer (Authorization: Bearer …)"
+          ]
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a combined requirement with both its keys",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /exports is GET /exports",
+        "source": "request",
+        "operation": {
+          "operationId": "listExports",
+          "method": "GET",
+          "path": "/exports",
+          "pointer": "/paths/~1exports/get"
+        },
+        "pathParameters": {},
+        "path": "/exports"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "a combined requirement with only one of its keys",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /exports is GET /exports",
+        "source": "request",
+        "operation": {
+          "operationId": "listExports",
+          "method": "GET",
+          "path": "/exports",
+          "pointer": "/paths/~1exports/get"
+        },
+        "pathParameters": {},
+        "path": "/exports"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "request.security.missing",
+          "severity": "error",
+          "part": "security",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/paths/~1exports/get/security",
+          "message": "the request carries none of the credentials the operation requires: cookieKey (cookie 'session') and queryKey (query 'api_key'); or basic (Authorization: Basic …)",
+          "expected": [
+            "cookieKey (cookie 'session') and queryKey (query 'api_key')",
+            "basic (Authorization: Basic …)"
+          ]
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "basic credentials, the second alternative",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /exports is GET /exports",
+        "source": "request",
+        "operation": {
+          "operationId": "listExports",
+          "method": "GET",
+          "path": "/exports",
+          "pointer": "/paths/~1exports/get"
+        },
+        "pathParameters": {},
+        "path": "/exports"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    },
+    {
+      "name": "an operation that opts out of security",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /health is GET /health",
+        "source": "request",
+        "operation": {
+          "operationId": "health",
+          "method": "GET",
+          "path": "/health",
+          "pointer": "/paths/~1health/get"
+        },
+        "pathParameters": {},
+        "path": "/health"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

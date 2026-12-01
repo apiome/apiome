@@ -1,0 +1,272 @@
+{
+  "fixture": "oas30/responses",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "an exact status with its headers and without the writeOnly password",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts/1 is GET /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getAccount",
+          "method": "GET",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "1"
+        },
+        "path": "/accounts/1"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a writeOnly password returned",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts/2 is GET /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getAccount",
+          "method": "GET",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "2"
+        },
+        "path": "/accounts/2"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.write-only",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/password",
+          "specPointer": "/components/schemas/Account/properties/password/writeOnly",
+          "message": "the response body carries 'password' at /password, which the schema marks writeOnly",
+          "expected": "not returned in a response"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a required response header missing, another too short",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts/3 is GET /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getAccount",
+          "method": "GET",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "3"
+        },
+        "path": "/accounts/3"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.header.required",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/response/headers",
+          "specPointer": "/paths/~1accounts~1{id}/get/responses/200/headers/X-Rate-Limit/required",
+          "message": "the response leaves out response header 'X-Rate-Limit', which it declares as required",
+          "expected": "X-Rate-Limit"
+        },
+        {
+          "code": "response.header.schema",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/response/headers/1",
+          "specPointer": "/paths/~1accounts~1{id}/get/responses/200/headers/ETag/schema/minLength",
+          "message": "response header 'ETag' does not satisfy its schema (minLength): 'a' is too short",
+          "expected": 3,
+          "actual": "a",
+          "keyword": "minLength"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a status matched by its range",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts/4 is GET /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getAccount",
+          "method": "GET",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "4"
+        },
+        "path": "/accounts/4"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "4XX"
+    },
+    {
+      "name": "a status neither declared nor covered",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts/5 is GET /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getAccount",
+          "method": "GET",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "5"
+        },
+        "path": "/accounts/5"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.status.undeclared",
+          "severity": "error",
+          "part": "status",
+          "exchangePointer": "/response/status",
+          "specPointer": "/paths/~1accounts~1{id}/get/responses",
+          "message": "the response's status 500 is not declared by the operation (no 500, no 5XX and no default)",
+          "expected": [
+            "200",
+            "4XX"
+          ],
+          "actual": 500
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": []
+    },
+    {
+      "name": "a status matched by default and judged by its schema",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts is GET /accounts",
+        "source": "request",
+        "operation": {
+          "operationId": "listAccounts",
+          "method": "GET",
+          "path": "/accounts",
+          "pointer": "/paths/~1accounts/get"
+        },
+        "pathParameters": {},
+        "path": "/accounts"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/paths/~1accounts/get/responses/default/content/application~1json/schema/required",
+          "message": "the response body leaves out 'message', which the schema requires",
+          "expected": [
+            "message"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "default"
+    },
+    {
+      "name": "a declared body missing",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /accounts is GET /accounts",
+        "source": "request",
+        "operation": {
+          "operationId": "listAccounts",
+          "method": "GET",
+          "path": "/accounts",
+          "pointer": "/paths/~1accounts/get"
+        },
+        "pathParameters": {},
+        "path": "/accounts"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.missing",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response",
+          "specPointer": "/paths/~1accounts/get/responses/200/content",
+          "message": "the response has no body, but its status declares one",
+          "expected": [
+            "application/json"
+          ]
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a body where the status declares none",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "DELETE /accounts/6 is DELETE /accounts/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "deleteAccount",
+          "method": "DELETE",
+          "path": "/accounts/{id}",
+          "pointer": "/paths/~1accounts~1{id}/delete"
+        },
+        "pathParameters": {
+          "id": "6"
+        },
+        "path": "/accounts/6"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body",
+          "specPointer": "/paths/~1accounts~1{id}/delete/responses/204",
+          "message": "a 204 response carries no body, but this one has one"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "204"
+    }
+  ]
+}

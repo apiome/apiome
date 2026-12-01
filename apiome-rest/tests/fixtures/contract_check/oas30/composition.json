@@ -1,0 +1,165 @@
+{
+  "description": "Schema composition: allOf (every branch), oneOf (exactly one branch — none and two both fail) and anyOf (at least one branch), in request and response bodies.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Composition", "version": "1.0.0" },
+    "servers": [{ "url": "https://api.example.com" }],
+    "components": {
+      "schemas": {
+        "Named": { "type": "object", "required": ["name"], "properties": { "name": { "type": "string" } } },
+        "Aged": { "type": "object", "required": ["age"], "properties": { "age": { "type": "integer", "minimum": 0 } } },
+        "Card": { "type": "object", "required": ["card"], "properties": { "card": { "type": "string", "pattern": "^[0-9]{16}$" } } },
+        "Iban": { "type": "object", "required": ["iban"], "properties": { "iban": { "type": "string", "minLength": 15 } } }
+      }
+    },
+    "paths": {
+      "/people": {
+        "post": {
+          "operationId": "addPerson",
+          "requestBody": {
+            "required": true,
+            "content": { "application/json": { "schema": { "allOf": [{ "$ref": "#/components/schemas/Named" }, { "$ref": "#/components/schemas/Aged" }] } } }
+          },
+          "responses": { "204": { "description": "added" } }
+        }
+      },
+      "/payments": {
+        "post": {
+          "operationId": "pay",
+          "requestBody": {
+            "required": true,
+            "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/Card" }, { "$ref": "#/components/schemas/Iban" }] } } }
+          },
+          "responses": {
+            "200": {
+              "description": "receipt",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "anyOf": [
+                      { "type": "object", "required": ["receipt"], "properties": { "receipt": { "type": "string" } } },
+                      { "type": "object", "required": ["pending"], "properties": { "pending": { "type": "boolean" } } }
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "allOf: both branches satisfied",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada", "age": 36 } }
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "allOf: one branch broken",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Ada", "age": -1 } }
+        },
+        "response": { "status": 204 }
+      }
+    },
+    {
+      "name": "oneOf: exactly one branch, anyOf: the first branch",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/payments",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "card": "4111111111111111" } }
+        },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "receipt": "r-1" } }
+        }
+      }
+    },
+    {
+      "name": "oneOf: no branch matches",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/payments",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "card": "4111" } }
+        },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "pending": true } }
+        }
+      }
+    },
+    {
+      "name": "oneOf: two branches match",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/payments",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "card": "4111111111111111", "iban": "DE89370400440532013000" } }
+        },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "receipt": "r-2" } }
+        }
+      }
+    },
+    {
+      "name": "anyOf: both branches match",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/payments",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "iban": "DE89370400440532013000" } }
+        },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "receipt": "r-3", "pending": false } }
+        }
+      }
+    },
+    {
+      "name": "anyOf: no branch matches",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/payments",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "iban": "DE89370400440532013000" } }
+        },
+        "response": {
+          "status": 200,
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "pending": "soon" } }
+        }
+      }
+    }
+  ]
+}

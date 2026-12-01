@@ -1,0 +1,190 @@
+{
+  "description": "Swagger 2.0 composition: allOf only (Swagger 2.0 has no oneOf or anyOf) — every branch must hold, including a constraint added beside the $ref.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Composition",
+      "version": "1.0.0"
+    },
+    "host": "api.example.com",
+    "schemes": [
+      "https"
+    ],
+    "consumes": [
+      "application/json"
+    ],
+    "produces": [
+      "application/json"
+    ],
+    "paths": {
+      "/people": {
+        "post": {
+          "operationId": "addPerson",
+          "parameters": [
+            {
+              "name": "body",
+              "in": "body",
+              "required": true,
+              "schema": {
+                "allOf": [
+                  {
+                    "$ref": "#/definitions/Named"
+                  },
+                  {
+                    "$ref": "#/definitions/Aged"
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "nick": {
+                        "type": "string",
+                        "maxLength": 5
+                      }
+                    }
+                  }
+                ]
+              }
+            }
+          ],
+          "responses": {
+            "204": {
+              "description": "done"
+            }
+          }
+        }
+      }
+    },
+    "definitions": {
+      "Named": {
+        "type": "object",
+        "required": [
+          "name"
+        ],
+        "properties": {
+          "name": {
+            "type": "string"
+          }
+        }
+      },
+      "Aged": {
+        "type": "object",
+        "required": [
+          "age"
+        ],
+        "properties": {
+          "age": {
+            "type": "integer",
+            "minimum": 0
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "allOf: every branch satisfied",
+      "verdict": "passed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "age": 36,
+              "nick": "ada"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "allOf: a referenced branch broken",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "age": -1
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "allOf: a required property of one branch missing",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "age": 3
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    },
+    {
+      "name": "allOf: the inline branch broken",
+      "verdict": "failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/people",
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ada",
+              "age": 36,
+              "nick": "augusta"
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ]
+        },
+        "response": {
+          "status": 204
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,221 @@
+{
+  "fixture": "oas31/nullable",
+  "verdict": "failed",
+  "cases": [
+    {
+      "name": "null where nullable",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/1 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "1"
+        },
+        "path": "/profiles/1"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a value where nullable",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/2 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "2"
+        },
+        "path": "/profiles/2"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "null where not nullable",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/3 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "3"
+        },
+        "path": "/profiles/3"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/name",
+          "specPointer": "/paths/~1profiles~1{id}/get/responses/200/content/application~1json/schema/properties/name/type",
+          "message": "the response body at /name does not satisfy its schema (type): None is not of type 'string'",
+          "expected": "string",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a nullable value still meets its other keywords",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/4 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "4"
+        },
+        "path": "/profiles/4"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/score",
+          "specPointer": "/paths/~1profiles~1{id}/get/responses/200/content/application~1json/schema/properties/score/minimum",
+          "message": "the response body at /score does not satisfy its schema (minimum): -1 is less than the minimum of 0",
+          "expected": 0,
+          "actual": -1,
+          "keyword": "minimum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a required nullable property must still be present",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/5 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "5"
+        },
+        "path": "/profiles/5"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "/paths/~1profiles~1{id}/get/responses/200/content/application~1json/schema/required",
+          "message": "the response body leaves out 'nickname', which the schema requires",
+          "expected": [
+            "nickname"
+          ],
+          "keyword": "required"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a oneOf with a null branch takes null",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/6 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "6"
+        },
+        "path": "/profiles/6"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "nullable: true is not a 3.1 keyword: null fails",
+      "resolution": {
+        "outcome": "matched",
+        "reason": "GET /profiles/7 is GET /profiles/{id}",
+        "source": "request",
+        "operation": {
+          "operationId": "getProfile",
+          "method": "GET",
+          "path": "/profiles/{id}",
+          "pointer": "/paths/~1profiles~1{id}/get"
+        },
+        "pathParameters": {
+          "id": "7"
+        },
+        "path": "/profiles/7"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/response/body/json/legacy",
+          "specPointer": "/paths/~1profiles~1{id}/get/responses/200/content/application~1json/schema/properties/legacy/type",
+          "message": "the response body at /legacy does not satisfy its schema (type): None is not of type 'string'",
+          "expected": "string",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "responseKey": "200"
+    }
+  ]
+}

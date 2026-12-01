@@ -184,7 +184,6 @@ flowchart TD
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-2.7 · [#7384](https://github.com/apiome/apiome/issues/7384) | Conformance corpus for the check engine | A fixture corpus of specs × exchanges × expected findings, run in CI. | contracts, rest, testing, openapi, mvp | Y | Y | M | apiome-rest/tests, apiome-ui/examples |
 
 #### Detailed issue descriptions
 
@@ -242,7 +241,8 @@ flowchart TD
 - **Technical Stack:** Python, the existing XML toolchain.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § Body formats. Screenshots: n/a. Reference: n/a. Release notes: Release note.
 
-**SCT-2.7 · #7384 Conformance corpus for the check engine**
+**✅ SCT-2.7 · #7384 Conformance corpus for the check engine — Complete**
+- **Shipped:** `apiome-rest/tests/fixtures/contract_check/{oas30,oas31,swagger20}/<feature>.json` — 12 features per dialect (the nine named plus `parameters`, `bodies`, `responses` for the rules those miss), 36 fixtures, each with passing and failing cases; goldens in `golden/<dialect>/<feature>.json` (`--update-golden`). Harness `tests/contract_check_corpus.py`, tests `tests/test_contract_check_corpus.py`: every `RULES` code produced, a fixture per feature × dialect, two runs byte-identical, corpus + generated performance fixture (`perf_spec` / `perf_exchanges`: 2,000 operations × 5,000 exchanges) under 60 s (~2 s locally). Cross-check lane: `openapi-core` (0.23.1 / openapi-schema-validator 0.8.1) when installed; 42 disagreements triaged in `crosscheck-allowlist.json` (formats are annotations, discriminator only picks the reported branch, 3.1 readOnly / writeOnly read as 3.0, validator limits on label / matrix, `+json` and type ranges); untriaged or stale ones warn, never fail. CI: `.github/workflows/contract-check-corpus.yml` (path-filtered PRs, `uv run --with openapi-core==0.23.1`, report in the job summary). Developer notes: the corpus README. `apiome-ui/examples` was not needed.
 - **Problem:** A validator is only trusted when its edge cases are pinned. Without a corpus, each fix to parameter styles or `oneOf` reporting risks changing verdicts users depend on.
 - **Solution/Scope:** `apiome-rest/tests/fixtures/contract_check/`: for OpenAPI 3.0, 3.1 and Swagger 2.0, small specs each exercising one feature (styles, `allOf` / `oneOf` / `anyOf`, discriminators, `nullable`, formats, `additionalProperties`, recursive `$ref`, content negotiation, security), with passing and failing exchanges and golden findings (`--update-golden`). A cross-check lane runs the same exchanges through an independent validator where one is installed and reports disagreements as a triaged allowlist, not a failure. Performance fixture: 5,000 exchanges × 2,000 operations.
 - **Acceptance Criteria:** Every rule code of SCT-2.4 is produced by at least one fixture (a test enforces it); goldens are stable across two runs; the corpus runs in under 60 s in CI.
