@@ -1,0 +1,72 @@
+---
+title: "Saved contracts"
+description: What a saved contract holds, its cases, revisions and project binding.
+sidebar_position: 5
+tags: [contracts, testing, cases, revisions, version policy, reference]
+---
+
+A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contract** keeps the
+exchanges you rely on, gives them a name, and says which project — and which versions of it — they
+must keep holding against, so the same check can run again whenever the spec changes.
+
+Saving a contract from the API or the **Contracts** screen is not yet available. This page
+describes what a saved contract holds, so you can plan the contracts you will keep.
+
+## What a contract holds
+
+### The contract
+
+| Field | What it is |
+| --- | --- |
+| **Handle** | The short name URLs, contract files and CI jobs use, such as `checkout`. Lowercase letters, digits and hyphens, at most 128 characters. It is unique among the workspace's contracts and never changes. `check`, `check-trace` and `settings` are reserved. |
+| **Name** and **description** | What people read. |
+| **Project** | The project whose versions the cases are checked against. Every contract is bound to exactly one project of the same workspace. |
+| **Version policy** | Which versions of that project the contract must hold against — see [below](#version-policy). |
+| **Profile** | How strict the check is: `strict`, `balanced` (the default) or `lenient`. See [Contract findings](contract-findings.mdx). |
+| **Mode** | How responses are read: `provider` (the response must satisfy the schema, the default) or `consumer` (only the fields the consumer relies on). See [Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading). |
+| **Ignore rules** | Findings the contract accepts, each with a reason and an optional expiry date — the same rules a check takes. |
+| **Owner team** | Optional: the team that answers for the contract. |
+| **Consumer** | Optional: the consumer, from the workspace's consumer registry, whose use of the API the contract records. |
+| **Labels** | Free-form labels for finding and grouping contracts, at most 50. |
+
+### Version policy
+
+| Policy | The contract holds against |
+| --- | --- |
+| `pinned:<version>` | One version you name: a version label such as `pinned:2.1.0`, or a revision id. |
+| `latest-published` | The project's latest published version. This is the default. |
+| `every-version` | Every version of the project, drafts included. |
+
+### Cases
+
+A contract holds up to **500 cases**, in order. Each case is one
+[exchange](exchange-format.mdx) — a request, a response, or both — with:
+
+- a **name** (when you leave it out, the request names it, such as `GET /pets/1`);
+- what it **expects**: `valid` (the payload must fit the spec) or `invalid` (the spec must reject
+  it — a negative case);
+- an optional **operation hint** (`operationId`, or a method and path template) that says which
+  operation the case is meant for;
+- **tags**, and whether the case is **enabled** — a disabled case is kept but not checked.
+
+A body holds at most **2 MiB**. Credentials and personal data are removed from every exchange
+before it is stored, and each case lists which values were replaced.
+
+### Revisions
+
+Every change to the cases — adding, editing, reordering, enabling, disabling or removing one —
+saves a new **revision**: a numbered, read-only copy of all the cases as they were, with who saved
+it, an optional message and a content hash. Older revisions stay readable, and a run names the
+exact revision it checked, so a result can always be traced back to the cases that produced it.
+Saving the same cases again does not add a revision. Changing the contract's settings (its name,
+policy, profile and so on) does not add one either.
+
+### When the project or the contract is deleted
+
+- **Deleting the bound project** keeps the contract. It still names the project and reads
+  *project deleted*, and nothing is cleared. A project cannot be deleted permanently while a
+  contract — even a deleted one — is bound to it; bind the contract to another project first.
+- **Deleting a contract** hides it but keeps its cases and every revision. Restoring it brings all
+  of them back. Its handle is free for a new contract in the meantime; if one has taken it, delete
+  that contract before restoring the old one.
+- Removing the owner team or the consumer clears only that field.

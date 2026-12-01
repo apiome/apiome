@@ -1311,6 +1311,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked', 'response validation', 'status code', 'default response', 'response header', 'writeOnly', 'oneOf', 'discriminator', '204', 'HEAD', 'strictness profile', 'strict', 'balanced', 'lenient', 'ignore rule', 'expires', 'negative case', 'expect invalid', 'rejectedBy'],
   },
   {
+    id: 'saved-contracts',
+    title: 'Saved contracts',
+    summary: 'What a saved contract holds: its cases, revisions, project binding and version policy.',
+    page: 'apiome-docs/docs/ship/contracts/saved-contracts.mdx',
+    section: 'reference',
+    keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',

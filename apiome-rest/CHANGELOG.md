@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.907.0] - 2026-11-30
+
+### Added
+- **Contracts: contract, case and binding model (SCT-3.1, #7385).** Migration V468; no API change (the routes come
+  with SCT-3.2), OpenAPI unchanged.
+  - apiome-db V468: `contract` (handle unique among live contracts, `check` / `check-trace` / `settings` reserved;
+    project binding; `version_policy` `pinned:<version>` | `latest-published` | `every-version`; `profile`, `mode`,
+    ignore rules, optional owner team and consumer, labels; PFX-1.11-style soft delete), `contract_case` (ordered,
+    positions 0–499 so at most 500 cases; exchange, `expect`, operation hint, tags, enabled, redaction pointers) and
+    `contract_revision` (write-once snapshot of the cases with a SHA-256 content hash, author and message). Every
+    table carries `tenant_id` and every reference to a tenant-owned row is composite; `teams` gains
+    `teams_id_tenant_key`. The project binding has no `ON DELETE` action: a soft-deleted project leaves the contract
+    reading `binding: project-deleted`, and a permanent project delete answers 409 `delete_blocked` (table
+    `contract`).
+  - `app/contract_model.py` (pure): handle, version-policy and settings validation (ignore rules through the check
+    engine's `parse_ignore_rules`), case preparation through a required SCT-3.7 redactor, the 500-case and 2 MiB
+    body limits, `cases_hash`.
+  - `app/contract_store.py`: `create_contract`, `read_contract`, `update_contract`, `save_cases` (replaces the cases
+    and appends a revision; identical cases add none; optional `expected_hash` for `If-Match`), `list_cases`,
+    `list_revisions`, `read_revision`, `delete_contract`, `restore_contract` (with every revision; a handle taken
+    since is a conflict). Errors carry `contracts-contract-{invalid,too-large,not-found,conflict}` codes.
+  - `tests/test_pact_tenant_isolation_migration.py` now replays the Contracts migrations too.
+
 ## [1.906.0] - 2026-11-30
 
 ### Added
