@@ -1,0 +1,31 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://api.example.com/login",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Basic YW5uOnNlY3JldA=="
+          },
+          {
+            "name": "User-Agent",
+            "value": "pets-cli/1.0"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "contentType": "application/x-www-form-urlencoded",
+          "text": "user=ann&note=a b"
+        }
+      }
+    }
+  ]
+}

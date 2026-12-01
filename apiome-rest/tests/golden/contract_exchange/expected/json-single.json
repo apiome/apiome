@@ -1,0 +1,33 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "Create a pet without a name is rejected",
+      "protocol": "http",
+      "operation": {
+        "operationId": "createPet"
+      },
+      "expect": "invalid",
+      "request": {
+        "method": "POST",
+        "path": "/pets",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "tag": "dog"
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": []
+      }
+    }
+  ]
+}

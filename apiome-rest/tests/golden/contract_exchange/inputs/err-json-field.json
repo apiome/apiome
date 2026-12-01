@@ -1,0 +1,17 @@
+[
+  {
+    "request": {
+      "method": "GET",
+      "path": "/pets"
+    }
+  },
+  {
+    "request": {
+      "method": "GET",
+      "path": "/pets/1"
+    },
+    "response": {
+      "status": 99
+    }
+  }
+]

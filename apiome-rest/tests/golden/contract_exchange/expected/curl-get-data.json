@@ -1,0 +1,19 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://api.example.com/pets?q=red%20dog&limit=10",
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -1,0 +1,30 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "image/png"
+          },
+          {
+            "name": "Content-Encoding",
+            "value": "deflate"
+          },
+          {
+            "name": "Content-Length",
+            "value": "69"
+          }
+        ],
+        "body": {
+          "contentType": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AAX+Av6n1qShAAAAAElFTkSuQmCC"
+        }
+      }
+    }
+  ]
+}

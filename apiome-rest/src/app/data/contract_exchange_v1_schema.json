@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://api.apiome.dev/v1/contracts/exchange-schema",
+  "title": "apiome.contract.exchange/v1",
+  "description": "A document of HTTP exchanges (a request, a response or both) for a contract check. Bodies are stored decoded; headers are ordered name/value pairs so repeats survive.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["format", "exchanges"],
+  "properties": {
+    "format": {
+      "const": "apiome.contract.exchange/v1",
+      "description": "The document format and its version."
+    },
+    "exchanges": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 5000,
+      "items": { "$ref": "#/$defs/exchange" }
+    }
+  },
+  "$defs": {
+    "exchange": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "One request, one response, or a request and its response.",
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "description": "A label for the exchange." },
+        "protocol": { "enum": ["http"], "default": "http", "description": "The protocol (HTTP only in this version)." },
+        "operation": { "$ref": "#/$defs/operation" },
+        "expect": {
+          "enum": ["valid", "invalid"],
+          "default": "valid",
+          "description": "`invalid` asserts that the spec rejects this payload (a negative case)."
+        },
+        "request": { "$ref": "#/$defs/request" },
+        "response": { "$ref": "#/$defs/response" }
+      },
+      "anyOf": [{ "required": ["request"] }, { "required": ["response"] }],
+      "if": {
+        "required": ["request"],
+        "properties": { "request": { "not": { "required": ["method"] } } }
+      },
+      "then": { "required": ["operation"] }
+    },
+    "operation": {
+      "description": "Which operation the exchange belongs to: an operationId, or a method and a path template.",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["operationId"],
+          "properties": { "operationId": { "type": "string", "minLength": 1 } }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["method", "path"],
+          "properties": {
+            "method": { "$ref": "#/$defs/method" },
+            "path": { "type": "string", "pattern": "^/", "description": "A path template such as /pets/{petId}." }
+          }
+        }
+      ]
+    },
+    "method": {
+      "type": "string",
+      "pattern": "^[!#$%&'*+.^_`|~0-9A-Z-]+$",
+      "description": "An HTTP method, upper-case."
+    },
+    "pairs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["name", "value"],
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "value": { "type": "string" }
+        }
+      }
+    },
+    "headers": {
+      "description": "Headers in the order they were sent, with their original case; a repeated header appears once per value.",
+      "allOf": [{ "$ref": "#/$defs/pairs" }],
+      "items": { "properties": { "name": { "pattern": "^[!#$%&'*+.^_`|~0-9A-Za-z-]+$" } } }
+    },
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "A decoded body: `json` when its media type is JSON and it parses, `text` for UTF-8 text, `base64` otherwise. At most 2 MiB decoded.",
+      "properties": {
+        "contentType": { "type": "string", "minLength": 1, "description": "The message's Content-Type, as sent. Absent when the source did not say." },
+        "json": { "description": "A JSON value." },
+        "text": { "type": "string" },
+        "base64": { "type": "string", "contentEncoding": "base64", "pattern": "^[A-Za-z0-9+/]*={0,2}$" }
+      },
+      "oneOf": [
+        { "required": ["json"] },
+        { "required": ["text"] },
+        { "required": ["base64"] }
+      ]
+    },
+    "request": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "method": { "$ref": "#/$defs/method" },
+        "url": { "type": "string", "pattern": "^https?://", "description": "The absolute URL, query included." },
+        "path": { "type": "string", "pattern": "^/", "description": "The path, without its query." },
+        "query": { "$ref": "#/$defs/pairs", "description": "Query parameters in order (with `path` only)." },
+        "headers": { "$ref": "#/$defs/headers" },
+        "body": { "$ref": "#/$defs/body" }
+      },
+      "not": { "anyOf": [{ "required": ["url", "path"] }, { "required": ["url", "query"] }] },
+      "dependentRequired": { "query": ["path"], "url": ["method"], "path": ["method"] }
+    },
+    "response": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "properties": {
+        "status": { "type": "integer", "minimum": 100, "maximum": 599 },
+        "headers": { "$ref": "#/$defs/headers" },
+        "body": { "$ref": "#/$defs/body" }
+      }
+    }
+  }
+}

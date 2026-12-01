@@ -1,0 +1,77 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "path": "/pets",
+        "query": [
+          {
+            "name": "tag",
+            "value": "dog"
+          },
+          {
+            "name": "tag",
+            "value": "cat"
+          },
+          {
+            "name": "limit",
+            "value": "10"
+          }
+        ],
+        "headers": [
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": [
+            {
+              "id": 1,
+              "name": "Rex",
+              "tag": "dog"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "name": "Not found",
+      "protocol": "http",
+      "operation": {
+        "method": "GET",
+        "path": "/pets/{petId}"
+      },
+      "expect": "valid",
+      "response": {
+        "status": 404,
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "application/problem+json"
+          }
+        ],
+        "body": {
+          "contentType": "application/problem+json",
+          "json": {
+            "title": "Not Found",
+            "status": 404
+          }
+        }
+      }
+    }
+  ]
+}

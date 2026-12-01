@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "line 4: not a chunk size: 'zz'",
+    "line": 4,
+    "index": 0
+  }
+}

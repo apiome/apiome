@@ -1,0 +1,52 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "path": "/pets",
+        "query": [
+          {
+            "name": "source",
+            "value": "ticket"
+          }
+        ],
+        "headers": [
+          {
+            "name": "Host",
+            "value": "api.example.com"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Accept",
+            "value": "application/json"
+          },
+          {
+            "name": "X-Trace",
+            "value": "one"
+          },
+          {
+            "name": "X-Trace",
+            "value": "two"
+          },
+          {
+            "name": "Content-Length",
+            "value": "26"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex",
+            "tag": "dog"
+          }
+        }
+      }
+    }
+  ]
+}

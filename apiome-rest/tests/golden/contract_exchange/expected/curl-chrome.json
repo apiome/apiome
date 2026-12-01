@@ -1,0 +1,38 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example.com/api/pets",
+        "headers": [
+          {
+            "name": "accept",
+            "value": "application/json"
+          },
+          {
+            "name": "content-type",
+            "value": "application/json"
+          },
+          {
+            "name": "x-note",
+            "value": "it's a é test"
+          },
+          {
+            "name": "Cookie",
+            "value": "session=s1; theme=dark"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex",
+            "tag": "dog"
+          }
+        }
+      }
+    }
+  ]
+}

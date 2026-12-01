@@ -1,0 +1,33 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://api.example.com/pets",
+        "headers": [
+          {
+            "name": "Authorization",
+            "value": "Bearer tok123"
+          },
+          {
+            "name": "Content-Type",
+            "value": "application/json"
+          },
+          {
+            "name": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex"
+          }
+        }
+      }
+    }
+  ]
+}

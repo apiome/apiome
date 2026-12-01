@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.721.0",
+    "version": "1.722.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -4858,6 +4858,24 @@
                   "description": "Response payload for getapublicregistrytypebyitsidpathresponse422."
                 }
               }
+            }
+          }
+        }
+      }
+    },
+    "/v1/contracts/exchange-schema": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Get the exchange document JSON Schema",
+        "description": "The JSON Schema (2020-12) of `apiome.contract.exchange/v1`: a document of HTTP exchanges \u2014 a request, a response or both, with ordered headers and a decoded `json`, `text` or `base64` body \u2014 that a contract check reads. No credential is needed. The CLI embeds the same schema.",
+        "operationId": "get_exchange_schema_v1_contracts_exchange_schema_get",
+        "responses": {
+          "200": {
+            "description": "The schema document.",
+            "content": {
+              "application/schema+json": {}
             }
           }
         }

@@ -1,0 +1,194 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/app.js",
+        "headers": []
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "text/javascript"
+          }
+        ],
+        "body": {
+          "contentType": "text/javascript",
+          "text": "console.log('hi');"
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/api/pets?tag=dog&tag=cat",
+        "headers": [
+          {
+            "name": "accept",
+            "value": "application/json"
+          },
+          {
+            "name": "authorization",
+            "value": "Bearer abc123"
+          }
+        ]
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "application/json; charset=utf-8"
+          },
+          {
+            "name": "set-cookie",
+            "value": "a=1"
+          },
+          {
+            "name": "set-cookie",
+            "value": "b=2"
+          }
+        ],
+        "body": {
+          "contentType": "application/json; charset=utf-8",
+          "json": [
+            {
+              "id": 1,
+              "name": "Rex"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example.com/api/pets",
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "name": "Rex",
+            "tag": "dog"
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "id": 2,
+            "name": "Rex"
+          }
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/api/pets/2/photo",
+        "headers": []
+      },
+      "response": {
+        "status": 200,
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "image/png"
+          }
+        ],
+        "body": {
+          "contentType": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AAX+Av6n1qShAAAAAElFTkSuQmCC"
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example.com/api/login",
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "application/x-www-form-urlencoded"
+          }
+        ],
+        "body": {
+          "contentType": "application/x-www-form-urlencoded",
+          "text": "user=ann&note=a+b%26c"
+        }
+      },
+      "response": {
+        "status": 302,
+        "headers": [
+          {
+            "name": "location",
+            "value": "/home"
+          }
+        ]
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example.com/api/pets/2/files",
+        "headers": [],
+        "body": {
+          "contentType": "multipart/form-data; boundary=----WebKitFormBoundaryX",
+          "text": "------WebKitFormBoundaryX\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\nRex at the park\r\n------WebKitFormBoundaryX\r\nContent-Disposition: form-data; name=\"file\"; filename=\"rex.txt\"\r\nContent-Type: text/plain\r\n\r\nwoof\r\n------WebKitFormBoundaryX--\r\n"
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": [
+          {
+            "name": "content-type",
+            "value": "application/problem+json"
+          }
+        ],
+        "body": {
+          "contentType": "application/problem+json",
+          "json": {
+            "title": "Bad Request"
+          }
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "url": "https://shop.example.com/api/blocked",
+        "headers": []
+      }
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "line 3: not a header line: 'this is not a header'",
+    "line": 3,
+    "index": 0
+  }
+}

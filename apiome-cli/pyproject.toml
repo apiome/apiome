@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "apiome-cli"
-version = "0.180.2"
+version = "0.181.0"
 description = "Command-line client for the Apiome REST API"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -44,6 +44,7 @@ packages = ["src/apiome_cli"]
 
 [tool.hatch.build.targets.wheel.force-include]
 "src/apiome_cli/import_/schemas" = "apiome_cli/import_/schemas"
+"src/apiome_cli/contract_schemas" = "apiome_cli/contract_schemas"
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

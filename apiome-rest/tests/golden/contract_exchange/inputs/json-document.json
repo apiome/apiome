@@ -1,0 +1,45 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "Upload a photo",
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "PUT",
+        "url": "https://api.example.com/pets/1/photo",
+        "headers": [
+          {
+            "name": "Content-Type",
+            "value": "image/png"
+          },
+          {
+            "name": "X-Trace",
+            "value": "a"
+          },
+          {
+            "name": "X-Trace",
+            "value": "b"
+          }
+        ],
+        "body": {
+          "contentType": "image/png",
+          "base64": "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP4//8/AAX+Av6n1qShAAAAAElFTkSuQmCC"
+        }
+      },
+      "response": {
+        "status": 204,
+        "headers": [
+          {
+            "name": "Set-Cookie",
+            "value": "a=1; Path=/"
+          },
+          {
+            "name": "Set-Cookie",
+            "value": "b=2; Path=/"
+          }
+        ]
+      }
+    }
+  ]
+}

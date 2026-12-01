@@ -1,0 +1,9 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "log.entries[2] has no `request.url`",
+    "line": 124,
+    "index": 2,
+    "location": "log.entries[2].request.url"
+  }
+}

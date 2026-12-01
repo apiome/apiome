@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_UNSUPPORTED",
+    "message": "line 2: Content-Encoding 'br' cannot be decoded; save the message uncompressed",
+    "line": 2,
+    "index": 0
+  }
+}
