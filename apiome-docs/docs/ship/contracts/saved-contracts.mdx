@@ -49,8 +49,64 @@ A contract holds up to **500 cases**, in order. Each case is one
   operation the case is meant for;
 - **tags**, and whether the case is **enabled** — a disabled case is kept but not checked.
 
-A body holds at most **2 MiB**. Credentials and personal data are removed from every exchange
-before it is stored, and each case lists which values were replaced.
+A body holds at most **2 MiB**. Credentials and personal data are replaced in every exchange
+before it is stored, and each case lists which values were replaced — see
+[What is stored, and what never is](#what-is-stored-and-what-never-is).
+
+### What is stored, and what never is
+
+Recorded traffic carries tokens, cookies and personal data. A saved case keeps the exchange you
+sent **except** those values, so a contract is never a place where a secret can be read by everyone
+who can view it. They are replaced before anything is stored — there is no setting that keeps them.
+
+**Credentials** are replaced with a placeholder that still counts as *present*, so a check of the
+operation's security still passes:
+
+| What was sent | What is stored |
+| --- | --- |
+| `Authorization: Bearer eyJhbGci…` | `Authorization: Bearer redacted-token` — the scheme word is kept. |
+| `Authorization: Basic dXNlcjpw…` | `Authorization: Basic cmVkYWN0ZWQ6cmVkYWN0ZWQ=` — a well-formed `redacted:redacted`. |
+| `Cookie: session=…; theme=dark` | `Cookie: session=redacted; theme=light` — every cookie name is kept; a value the spec limits takes the spec's example. |
+| `Set-Cookie: session=…; Path=/; HttpOnly` | `Set-Cookie: session=redacted; Path=/; HttpOnly` — the name and attributes are kept. |
+| `X-API-Key`, `X-Auth-Token`, `Proxy-Authorization` and the other credential headers | `redacted-credential` |
+| `?api_key=…`, `?access_token=…`, `?token=…` and the other credential query parameters | `redacted-credential` |
+| The header, query parameter or cookie an `apiKey` security scheme of the spec names | `redacted-credential` |
+| A password in the URL (`https://bob:…@api.example.com`) | `https://bob:redacted-credential@api.example.com` |
+
+When the spec declares the header or query parameter with a schema the placeholder does not fit —
+a pattern, a list of values, a number — the spec's example for it is stored instead.
+
+**Sensitive values in query parameters and bodies** are found with the same rules the hosted mock
+uses when it records traffic, and with the secret scanner that checks imported files:
+
+- fields whose name says they hold a secret (`password`, `accessToken`, `clientSecret`, …), and
+  any JSON Web Token, wherever it is;
+- card numbers (13 to 19 digits that pass the card checksum);
+- provider keys and other secrets the scanner recognizes (an AWS access key, a Stripe key, a
+  `password=` assignment) and long random tokens;
+- the extra headers, query parameters, body fields and value patterns (email, phone, national ID,
+  IP address) added in the bound version's
+  [proxy capture redaction rules](../../reference/mock-runtime/mock-proxy-capture.md).
+
+A replaced body field or query value is **restored from the spec**: its `example`, its `default`,
+the first of its allowed values, or a value built from its type, format and pattern. That keeps the
+case valid — a case that passed before redaction still passes. Where the spec says nothing about
+that place, a value of the same kind is stored (`"redacted"`, `0`, `false`, `{}` or `[]`).
+A text body (a form, XML) has each secret replaced with `«redacted»` in place. A binary body is
+stored as sent.
+
+Each case keeps its **redaction list**: the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901)
+of every value that was replaced, such as `/request/headers/0/value`,
+`/request/body/json/card/number` or `/request/url` (a URL whose query or password was changed).
+The values themselves are never kept anywhere.
+
+If anything that looks like a credential is still there after redaction, the case is **not
+saved**: the save is refused with `contracts-redaction-incomplete` and the place it was found.
+
+A [check](check-a-payload.mdx) stores nothing, so it replaces nothing — it reads the headers as
+they were sent. It never repeats a credential, though: a finding about a credential header, a
+cookie or a credential query parameter leaves out the value, and the request target the report
+repeats has its credential query values and URL password masked.
 
 ### Revisions
 

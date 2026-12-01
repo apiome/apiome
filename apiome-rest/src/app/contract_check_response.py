@@ -56,6 +56,7 @@ from .contract_check_findings import Finding, Unchecked, verdict_of
 from .contract_check_resolve import Resolution
 from .contract_check_styles import SHAPE_PRIMITIVE, deserialize_header
 from .contract_check_swagger import SwaggerPointers, is_swagger2, upgrade_for_check
+from .contract_credentials import is_credential_header
 from .contract_exchange import body_bytes, is_json_media_type, media_type
 from .openapi_request_rules import pick_media, text_readings, value_at
 from .pact_oas_schema import REQUEST, RESPONSE, ProviderSchemas, pointer_tokens
@@ -442,9 +443,13 @@ class _Run(CheckRun):
                     )
                 continue
             value = ", ".join(text for _, _, text in found)
-            self._check_header_value(node, pointer, label, value, f"/response/headers/{found[0][0]}")
+            self._check_header_value(
+                node, pointer, label, value, f"/response/headers/{found[0][0]}", secret=is_credential_header(str(name))
+            )
 
-    def _check_header_value(self, node: Mapping[str, Any], pointer: str, label: str, value: str, where: str) -> None:
+    def _check_header_value(
+        self, node: Mapping[str, Any], pointer: str, label: str, value: str, where: str, *, secret: bool = False
+    ) -> None:
         """Validate one response header's value against its schema or content.
 
         Args:
@@ -453,6 +458,7 @@ class _Run(CheckRun):
             label: How to name it.
             value: The value as sent (repeated headers joined by ``,``).
             where: JSON Pointer of the header in the exchange.
+            secret: Whether the header carries a credential (its value is never echoed).
         """
         content = node.get("content")
         if isinstance(content, dict) and content:
@@ -486,14 +492,16 @@ class _Run(CheckRun):
         if found is None:
             self.skip("header", where, f"the schema of {label} could not be evaluated", site)
             return
+        # A credential header (Set-Cookie, …) is checked, but its value is never echoed (SCT-3.7).
         for finding in found:
+            detail = "" if secret else f": {finding.message}"
             self.add(
                 "response.header.schema",
-                f"{label} does not satisfy its schema ({finding.keyword}): {finding.message}",
+                f"{label} does not satisfy its schema ({finding.keyword}){detail}",
                 where,
                 self.schemas.locate(site, pointer_tokens(finding.schema_pointer)),
                 expected=finding.expected,
-                actual=finding.actual,
+                actual=None if secret else finding.actual,
                 keyword=finding.keyword,
             )
 

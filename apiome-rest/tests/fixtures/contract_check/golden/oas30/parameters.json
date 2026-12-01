@@ -255,9 +255,8 @@
           "part": "cookie",
           "exchangePointer": "/request/headers/1",
           "specPointer": "/paths/~1orders~1{orderId}/get/parameters/4/schema/pattern",
-          "message": "cookie 'tenant' does not satisfy its schema (pattern): 'acme' does not match '^t-[0-9]+$'",
+          "message": "cookie 'tenant' does not satisfy its schema (pattern)",
           "expected": "^t-[0-9]+$",
-          "actual": "acme",
           "keyword": "pattern"
         },
         {
@@ -266,9 +265,8 @@
           "part": "cookie",
           "exchangePointer": "/request/headers/1",
           "specPointer": "/paths/~1orders~1{orderId}/get/parameters/5/schema/type",
-          "message": "cookie 'debug' does not satisfy its schema (type): 'maybe' is not of type 'boolean'",
+          "message": "cookie 'debug' does not satisfy its schema (type)",
           "expected": "boolean",
-          "actual": "maybe",
           "keyword": "type"
         }
       ],
