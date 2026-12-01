@@ -1,0 +1,49 @@
+{
+  "format": "apiome.contract.check-report/v1",
+  "spec": {
+    "ref": "project/petstore/1.0.0",
+    "kind": "project",
+    "artifactSlug": "petstore",
+    "versionLabel": "1.0.0"
+  },
+  "profile": "balanced",
+  "mode": "provider",
+  "basePath": null,
+  "verdict": "unchecked",
+  "summary": {
+    "exchanges": 1,
+    "byVerdict": {
+      "passed": 0,
+      "failed": 0,
+      "unchecked": 1
+    },
+    "unresolved": 1,
+    "byOperation": [],
+    "byCode": []
+  },
+  "coverage": {
+    "total": 1,
+    "touched": 0,
+    "ratio": 0.0,
+    "operations": []
+  },
+  "expiredIgnores": [],
+  "exchanges": [
+    {
+      "index": 0,
+      "request": {
+        "method": "GET",
+        "target": "https://api.example.com/v1/owners/1"
+      },
+      "resolution": {
+        "outcome": "no-path",
+        "reason": "no path template fits /v1/owners/1"
+      },
+      "verdict": "unchecked",
+      "expect": "valid",
+      "findings": [],
+      "unchecked": [],
+      "reason": "no path template fits /v1/owners/1"
+    }
+  ]
+}

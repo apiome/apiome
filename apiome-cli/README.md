@@ -552,6 +552,14 @@ apiome contract suite --project payments-api --version 1.0.0
 apiome contract suite --project payments-api --version 1.0.0 --out ./artifacts/contract-suite.json
 apiome contract suite --project payments-api --version 1.0.0 --no-negative --operation "GET /payments"
 
+# Check recorded exchanges against a version (SCT-5.1): stores nothing
+# Exit 0 passed, 9 an exchange failed, 8 unchecked (with --fail-on-unchecked), 1 could not run, 2 usage
+apiome contract check exchange.json --project payments-api --version 1.0.0
+apiome contract check session.har --project payments-api --version latest --har-filter url=*/v1/* --har-filter status=2xx
+curl -si https://api.example.com/v1/payments/42 | apiome contract check - --project payments-api --version 1.0.0 --from http
+apiome contract check --response-body payment.json --status 200 --operation getPayment --project payments-api --version 1.0.0
+apiome contract check ./captures/*.json --project payments-api --version 1.0.0 --format junit --out ./artifacts/contract-check.xml
+
 # Contract verification against a registered target (ECA-2.2): run + JUnit/JSON CI artifacts
 # Exit 0 only when the stored outcome is passed; evidence id and failure codes print on failure
 # Target auth is env/stored on the server — never pasted on the CLI

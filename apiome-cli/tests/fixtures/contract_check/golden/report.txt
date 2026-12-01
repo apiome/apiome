@@ -1,0 +1,31 @@
+Contract check against project/petstore/1.0.0 (version 1.0.0): failed
+Profile balanced · provider reading
+
+[passed] #1 Get Rex
+    GET https://api.example.com/v1/pets/1 → GET /pets/{petId} (getPet)
+
+[failed] #2 Get a pet with a string id
+    GET https://api.example.com/v1/pets/2 → GET /pets/{petId} (getPet)
+    error  response.body.schema  expected integer but got "two" at /response/body/json/id
+
+[unchecked] #3 GET https://api.example.com/v1/owners/1
+    unresolved (no-path)
+    no path template fits /v1/owners/1 (tried /owners/1, /v1/owners/1)
+
+[passed] #4 An empty name is refused
+    POST https://api.example.com/v1/pets → POST /pets (addPet)
+    error  request.body.schema  expected minLength 1 but got "" at /request/body/json/name
+    The spec rejects this negative case, as expected: request.body.schema.
+
+[failed] #5 A good pet is refused
+    POST https://api.example.com/v1/pets → POST /pets (addPet)
+    This negative case expects the spec to reject the exchange, but no error was found.
+
+[passed] #6 Traced | debug call
+    GET https://api.example.com/v1/pets/3?debug=1 → GET /pets/{petId} (getPet)
+    ignored  request.header.undeclared  the request sends header 'X-Trace-Id', which the operation does not declare at /request/headers/0
+    warning  request.query.undeclared   the request sends query parameter 'debug', which the operation does not declare at /request/url
+
+Summary: 3 passed · 2 failed · 1 unchecked
+Coverage: 2 of 3 operations (67%)
+Expired ignore rule 1 (response.body.schema, expired 2020-01-01): Ids become strings in v2.

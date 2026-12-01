@@ -578,6 +578,14 @@ def contract_suite(tenant_slug: str, version_ref: str) -> str:
     return f"{V1}/tenants/{tenant_slug}/contracts/{version_ref}/suite"
 
 
+def contract_check(tenant_slug: str) -> str:
+    """POST recorded exchanges to check against a version; stores nothing (SCT-2.5, #7382).
+
+    The version reference travels in the body (``spec``), not the path.
+    """
+    return f"{V1}/tenants/{tenant_slug}/contracts/check"
+
+
 def contract_run(tenant_slug: str, version_ref: str) -> str:
     """POST a contract-suite execution against a verification target (ECA-2.1 / ECA-2.2).
 
