@@ -98,7 +98,7 @@ flowchart LR
 | --- | --- | --- | --- |
 | ✅ SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Foundations and naming | 1.1, 1.2, 1.3, 1.4 | 4 |
 | ✅ SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI | 2.1, 2.2, 2.3, 2.4, 2.5, 2.7 | 7 |
-| SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
+| ✅ SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
 | SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
 | SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
 | SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
@@ -250,7 +250,7 @@ flowchart TD
 - **Technical Stack:** pytest.
 - **Documentation (Docusaurus):** Pages: `admin/contribute-to-the-docs.mdx` is not affected; developer notes in the corpus README. Screenshots: n/a. Reference: n/a. Release notes: n/a.
 
-### SCT-EPIC-3 · [#7368](https://github.com/apiome/apiome/issues/7368) — Saved contracts, runs and evidence
+### ✅ SCT-EPIC-3 · [#7368](https://github.com/apiome/apiome/issues/7368) — Saved contracts, runs and evidence
 
 **Goal.** A user's contract is a named set of exchanges they expect to keep working. Store it, run it against any version of the project, and keep what each run found.
 
