@@ -1,0 +1,95 @@
+{
+  "description": "OpenAPI 3.0 dialect: nullable and the boolean exclusiveMinimum / exclusiveMaximum.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Dialect 3.0", "version": "1.0.0" },
+    "paths": {
+      "/scores": {
+        "post": {
+          "operationId": "postScore",
+          "parameters": [
+            {
+              "name": "ratio",
+              "in": "query",
+              "schema": { "type": "number", "minimum": 0, "maximum": 1, "exclusiveMaximum": true }
+            }
+          ],
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "tag": { "type": "string", "nullable": true },
+                    "score": { "type": "number", "minimum": 0, "exclusiveMinimum": true },
+                    "rank": { "type": "integer", "minimum": 0, "exclusiveMinimum": false }
+                  }
+                }
+              }
+            }
+          },
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "nullable null, exclusive bounds respected",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/scores",
+          "query": [{ "name": "ratio", "value": "0.5" }],
+          "body": { "contentType": "application/json", "json": { "tag": null, "score": 0.5, "rank": 0 } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "boolean exclusiveMinimum: the bound itself is refused",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/scores",
+          "body": { "contentType": "application/json", "json": { "score": 0 } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [{ "code": "request.body.schema", "keyword": "exclusiveMinimum" }]
+    },
+    {
+      "name": "boolean exclusiveMaximum on a query parameter",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/scores",
+          "query": [{ "name": "ratio", "value": "1" }],
+          "body": { "contentType": "application/json", "json": {} }
+        }
+      },
+      "codes": ["request.query.schema"],
+      "findings": [{ "code": "request.query.schema", "keyword": "exclusiveMaximum" }]
+    },
+    {
+      "name": "null where nullable is not set",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/scores",
+          "body": { "contentType": "application/json", "json": { "score": null } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [{ "code": "request.body.schema", "keyword": "type", "exchangePointer": "/request/body/json/score" }]
+    }
+  ]
+}

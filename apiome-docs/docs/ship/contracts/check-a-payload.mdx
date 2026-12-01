@@ -70,7 +70,8 @@ So `/pets/mine` goes to `/pets/mine` rather than `/pets/{petId}`, and `/pets/7/p
   encoded slash (`%2F`) stays inside its segment.
 - **Path parameter values** are reported exactly as they were sent — still encoded, and with the
   `;name=` of a `matrix` parameter or the `.` of a `label` parameter kept. The request check reads
-  them according to each parameter's `style`.
+  them according to each parameter's `style` (see
+  [How parameters are read](contract-findings.mdx#how-parameters-are-read)).
 
 The same splitting rules are used for usage events, so a contract check and a usage event for the
 same call land on the same operation.
@@ -109,3 +110,8 @@ Each exchange gets one of these results:
 
 An exchange that is **no-path**, **no-method** or **ambiguous** is reported as **unchecked**, with
 its reason. It is never counted as passed.
+
+## What is checked next
+
+A matched exchange's request is checked against its operation — parameters, security, content type
+and body. [Contract findings](contract-findings.mdx) lists every rule and how each part is read.

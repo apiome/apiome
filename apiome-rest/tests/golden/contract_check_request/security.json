@@ -1,0 +1,222 @@
+{
+  "description": "Security: a credential the operation requires must be present where its scheme says; its value is never read or reported.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": { "title": "Security", "version": "1.0.0" },
+    "security": [{ "bearer": [] }],
+    "components": {
+      "securitySchemes": {
+        "bearer": { "type": "http", "scheme": "bearer" },
+        "basic": { "type": "http", "scheme": "basic" },
+        "apiKeyHeader": { "type": "apiKey", "in": "header", "name": "X-API-Key" },
+        "apiKeyQuery": { "type": "apiKey", "in": "query", "name": "api_key" },
+        "apiKeyCookie": { "type": "apiKey", "in": "cookie", "name": "sid" },
+        "oauth": {
+          "type": "oauth2",
+          "flows": { "clientCredentials": { "tokenUrl": "https://auth.example.com/token", "scopes": { "read": "Read" } } }
+        },
+        "mtls": { "type": "mutualTLS" }
+      }
+    },
+    "paths": {
+      "/inherit": { "get": { "operationId": "inherit", "responses": { "200": { "description": "ok" } } } },
+      "/either": {
+        "get": {
+          "operationId": "either",
+          "security": [{ "apiKeyHeader": [] }, { "basic": [] }],
+          "parameters": [{ "name": "X-API-Key", "in": "header", "schema": { "type": "string", "minLength": 20 } }],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/both": {
+        "get": {
+          "operationId": "both",
+          "security": [{ "apiKeyQuery": [], "apiKeyCookie": [] }],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/oauth": {
+        "get": {
+          "operationId": "oauth",
+          "security": [{ "oauth": ["read"] }],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/optional": {
+        "get": {
+          "operationId": "optional",
+          "security": [{}, { "bearer": [] }],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/public": {
+        "get": { "operationId": "public", "security": [], "responses": { "200": { "description": "ok" } } }
+      },
+      "/mtls": {
+        "get": {
+          "operationId": "mtls",
+          "security": [{ "mtls": [] }],
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "document-level bearer present",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/inherit",
+          "headers": [{ "name": "Authorization", "value": "Bearer s3cr3t-token-value" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "document-level bearer: a Basic credential does not count",
+      "rule": "request.security.missing",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/inherit",
+          "headers": [{ "name": "Authorization", "value": "Basic dXNlcjpzM2NyM3Q=" }]
+        }
+      },
+      "codes": ["request.security.missing"],
+      "findings": [
+        {
+          "code": "request.security.missing",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/security",
+          "expected": ["bearer (Authorization: Bearer …)"]
+        }
+      ],
+      "secrets": ["dXNlcjpzM2NyM3Q="]
+    },
+    {
+      "name": "either: the API key header satisfies the first alternative",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/either",
+          "headers": [{ "name": "X-API-Key", "value": "k3y-0123456789abcdefghij" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "either: Basic satisfies the second alternative",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/either",
+          "headers": [{ "name": "authorization", "value": "basic dXNlcjpzM2NyM3Q=" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "either: neither alternative present",
+      "rule": "request.security.missing",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "path": "/either" } },
+      "codes": ["request.security.missing"],
+      "findings": [
+        {
+          "code": "request.security.missing",
+          "specPointer": "/paths/~1either/get/security",
+          "expected": ["apiKeyHeader (header 'X-API-Key')", "basic (Authorization: Basic …)"]
+        }
+      ]
+    },
+    {
+      "name": "a credential header declared as a parameter is validated but never rendered",
+      "rule": "request.header.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/either",
+          "headers": [{ "name": "X-API-Key", "value": "short-s3cr3t" }]
+        }
+      },
+      "codes": ["request.header.schema"],
+      "findings": [{ "code": "request.header.schema", "keyword": "minLength", "expected": 20 }],
+      "secrets": ["short-s3cr3t"]
+    },
+    {
+      "name": "both: query key and cookie key together",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/both?api_key=qk3y-value",
+          "headers": [{ "name": "Cookie", "value": "theme=dark; sid=ck3y-value" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "both: the cookie key alone is not enough",
+      "rule": "request.security.missing",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/both",
+          "headers": [{ "name": "Cookie", "value": "sid=ck3y-value" }]
+        }
+      },
+      "codes": ["request.security.missing"]
+    },
+    {
+      "name": "oauth2 bearer token present",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/oauth",
+          "headers": [{ "name": "Authorization", "value": "Bearer 0auth-t0ken" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "oauth2 token missing",
+      "rule": "request.security.missing",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "path": "/oauth" } },
+      "codes": ["request.security.missing"]
+    },
+    {
+      "name": "optional security: nothing needed",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/optional" } },
+      "codes": []
+    },
+    {
+      "name": "public operation: nothing needed",
+      "rule": "request.security.missing",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/public" } },
+      "codes": []
+    },
+    {
+      "name": "mutual TLS cannot be seen in a recorded request",
+      "exchange": { "request": { "method": "GET", "path": "/mtls" } },
+      "codes": [],
+      "unchecked": ["security"]
+    }
+  ]
+}

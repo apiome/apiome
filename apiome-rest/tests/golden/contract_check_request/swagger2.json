@@ -1,0 +1,254 @@
+{
+  "description": "Swagger 2.0: in: body and in: formData parameters, inline parameter types, collectionFormat, x-nullable and securityDefinitions — with every spec pointer in the Swagger document itself.",
+  "spec": {
+    "swagger": "2.0",
+    "info": { "title": "Swagger", "version": "1.0.0" },
+    "basePath": "/v1",
+    "consumes": ["application/json"],
+    "securityDefinitions": {
+      "api_key": { "type": "apiKey", "in": "header", "name": "X-API-Key" }
+    },
+    "security": [{ "api_key": [] }],
+    "definitions": {
+      "Pet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {
+          "id": { "type": "integer", "readOnly": true },
+          "name": { "type": "string" },
+          "tag": { "type": "string", "x-nullable": true }
+        }
+      }
+    },
+    "parameters": {
+      "Limit": { "name": "limit", "in": "query", "type": "integer", "maximum": 10 }
+    },
+    "paths": {
+      "/pets": {
+        "get": {
+          "operationId": "listPets",
+          "parameters": [
+            {
+              "name": "tags",
+              "in": "query",
+              "type": "array",
+              "items": { "type": "integer" },
+              "collectionFormat": "pipes"
+            },
+            { "$ref": "#/parameters/Limit" }
+          ],
+          "responses": { "200": { "description": "ok" } }
+        },
+        "post": {
+          "operationId": "createPet",
+          "parameters": [{ "name": "body", "in": "body", "required": true, "schema": { "$ref": "#/definitions/Pet" } }],
+          "responses": { "201": { "description": "created" } }
+        }
+      },
+      "/pets/{id}/photo": {
+        "post": {
+          "operationId": "uploadPhoto",
+          "consumes": ["multipart/form-data"],
+          "parameters": [
+            { "name": "id", "in": "path", "required": true, "type": "integer" },
+            { "name": "caption", "in": "formData", "type": "string", "maxLength": 5 },
+            { "name": "file", "in": "formData", "type": "file", "required": true }
+          ],
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "in: body that fits, x-nullable null",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets",
+          "headers": [
+            { "name": "X-API-Key", "value": "sw4gger-k3y" },
+            { "name": "Content-Type", "value": "application/json" }
+          ],
+          "body": { "contentType": "application/json", "json": { "name": "Rex", "tag": null } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "in: body missing a required property; the pointer is in definitions",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets",
+          "headers": [{ "name": "X-API-Key", "value": "sw4gger-k3y" }],
+          "body": { "contentType": "application/json", "json": { "tag": "x" } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [{ "code": "request.body.schema", "keyword": "required", "specPointer": "/definitions/Pet/required" }]
+    },
+    {
+      "name": "in: body required and missing; the pointer is the body parameter",
+      "rule": "request.body.required",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets",
+          "headers": [{ "name": "X-API-Key", "value": "sw4gger-k3y" }]
+        }
+      },
+      "codes": ["request.body.required"],
+      "findings": [
+        { "code": "request.body.required", "specPointer": "/paths/~1pets/post/parameters/0/required" }
+      ]
+    },
+    {
+      "name": "readOnly property in the body",
+      "rule": "request.body.read-only",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets",
+          "headers": [{ "name": "X-API-Key", "value": "sw4gger-k3y" }],
+          "body": { "contentType": "application/json", "json": { "id": 3, "name": "Rex" } }
+        }
+      },
+      "codes": ["request.body.read-only"],
+      "findings": [
+        { "code": "request.body.read-only", "specPointer": "/definitions/Pet/properties/id/readOnly" }
+      ]
+    },
+    {
+      "name": "content type outside consumes",
+      "rule": "request.content-type.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets",
+          "headers": [
+            { "name": "X-API-Key", "value": "sw4gger-k3y" },
+            { "name": "Content-Type", "value": "application/xml" }
+          ],
+          "body": { "contentType": "application/xml", "text": "<pet/>" }
+        }
+      },
+      "codes": ["request.content-type.undeclared"],
+      "findings": [{ "code": "request.content-type.undeclared", "specPointer": "/consumes" }]
+    },
+    {
+      "name": "pipes collection and a shared parameter that fit",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/v1/pets?tags=1|2&limit=5",
+          "headers": [{ "name": "X-API-Key", "value": "sw4gger-k3y" }]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "pipes collection with a bad item, and a shared parameter over its maximum",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/v1/pets?tags=1|x&limit=50",
+          "headers": [{ "name": "X-API-Key", "value": "sw4gger-k3y" }]
+        }
+      },
+      "codes": ["request.query.schema"],
+      "findings": [
+        { "code": "request.query.schema", "specPointer": "/paths/~1pets/get/parameters/0/items/type" },
+        { "code": "request.query.schema", "specPointer": "/parameters/Limit/maximum" }
+      ]
+    },
+    {
+      "name": "formData fields that fit",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets/4/photo",
+          "headers": [
+            { "name": "X-API-Key", "value": "sw4gger-k3y" },
+            { "name": "Content-Type", "value": "multipart/form-data; boundary=b0" }
+          ],
+          "body": {
+            "contentType": "multipart/form-data; boundary=b0",
+            "text": "--b0\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\nhi\r\n--b0\r\nContent-Disposition: form-data; name=\"file\"; filename=\"p.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--b0--\r\n"
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a formData field over its maxLength; the pointer is the formData parameter",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets/4/photo",
+          "headers": [
+            { "name": "X-API-Key", "value": "sw4gger-k3y" },
+            { "name": "Content-Type", "value": "multipart/form-data; boundary=b0" }
+          ],
+          "body": {
+            "contentType": "multipart/form-data; boundary=b0",
+            "text": "--b0\r\nContent-Disposition: form-data; name=\"caption\"\r\n\r\nmuch too long\r\n--b0\r\nContent-Disposition: form-data; name=\"file\"; filename=\"p.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--b0--\r\n"
+          }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "specPointer": "/paths/~1pets~1{id}~1photo/post/parameters/1/maxLength"
+        }
+      ]
+    },
+    {
+      "name": "path parameter of the wrong type; the pointer is the Swagger parameter",
+      "rule": "request.path.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "url": "https://api.example.com/v1/pets/four/photo",
+          "headers": [
+            { "name": "X-API-Key", "value": "sw4gger-k3y" },
+            { "name": "Content-Type", "value": "multipart/form-data; boundary=b0" }
+          ],
+          "body": {
+            "contentType": "multipart/form-data; boundary=b0",
+            "text": "--b0\r\nContent-Disposition: form-data; name=\"file\"; filename=\"p.png\"\r\nContent-Type: image/png\r\n\r\nPNG\r\n--b0--\r\n"
+          }
+        }
+      },
+      "codes": ["request.path.schema"],
+      "findings": [
+        { "code": "request.path.schema", "specPointer": "/paths/~1pets~1{id}~1photo/post/parameters/0/type" }
+      ]
+    },
+    {
+      "name": "security from securityDefinitions missing",
+      "rule": "request.security.missing",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "url": "https://api.example.com/v1/pets" } },
+      "codes": ["request.security.missing"],
+      "findings": [{ "code": "request.security.missing", "specPointer": "/security" }]
+    }
+  ]
+}

@@ -1303,6 +1303,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked'],
   },
   {
+    id: 'contract-findings',
+    title: 'Contract findings',
+    summary: 'Every rule a contract check reports, what it means and its default severity.',
+    page: 'apiome-docs/docs/ship/contracts/contract-findings.mdx',
+    section: 'reference',
+    keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked'],
+  },
+  {
     id: 'contract-testing',
     title: 'Contract testing with Pact',
     summary: 'What contract testing is, why it matters, and how Apiome does it.',

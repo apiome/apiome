@@ -38,11 +38,18 @@ fidelity list is not empty, and ``pass`` only when everything in the pact was co
 
 from __future__ import annotations
 
-import re
-from dataclasses import dataclass
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 
 from .change_taxonomy_enum import json_pointer_escape
+from .openapi_request_rules import (
+    UNDECLARED_REQUEST_HEADERS,
+    DeclaredParameter,
+    merged_parameters,
+    pick_media,
+    range_matches,
+    text_readings,
+    value_at,
+)
 from .pact_contract_import import (
     interaction_is_http,
     pact_consumer_name,
@@ -100,149 +107,17 @@ __all__ = [
     "compare_pact_to_oas",
 ]
 
-#: Request headers every HTTP client sends, which providers do not declare as parameters.
-#: (``Accept``, ``Content-Type`` and ``Authorization`` are never parameters in OpenAPI at all.)
-_UNDECLARED_REQUEST_HEADERS = frozenset(
-    {
-        "accept",
-        "accept-charset",
-        "accept-encoding",
-        "accept-language",
-        "authorization",
-        "cache-control",
-        "connection",
-        "content-length",
-        "content-type",
-        "cookie",
-        "host",
-        "origin",
-        "pragma",
-        "referer",
-        "user-agent",
-    }
-)
-
 #: Parameter styles whose serialization the engine does not parse.
 _UNPARSED_STYLES = ("deepObject", "pipeDelimited", "spaceDelimited", "matrix", "label")
 
-_INTEGER = re.compile(r"^-?(0|[1-9]\d*)$")
-_NUMBER = re.compile(r"^-?(0|[1-9]\d*)(\.\d+)?([eE][+-]?\d+)?$")
-
-
-# =============================================================================================
-# Small readers
-# =============================================================================================
-
-
-def _range_matches(declared: str, wanted: str) -> bool:
-    """Whether a declared media type or range covers a concrete media type.
-
-    Args:
-        declared: A media type or range (``application/json``, ``application/*``, ``*/*``).
-        wanted: A concrete media type, or a range from an ``Accept`` header.
-
-    Returns:
-        True when one covers the other.
-    """
-    left, right = (_media(declared) or ""), (_media(wanted) or "")
-    if left == right or "*/*" in (left, right):
-        return True
-    left_type, _, left_sub = left.partition("/")
-    right_type, _, right_sub = right.partition("/")
-    return left_type == right_type and "*" in (left_sub, right_sub)
-
-
-def _pick_media(content: Mapping[str, Any], wanted: Optional[str]) -> Optional[str]:
-    """Choose the declared media type a body is compared against.
-
-    Args:
-        content: An OpenAPI ``content`` map.
-        wanted: The body's media type, or ``None`` when the pact does not say.
-
-    Returns:
-        The key of ``content`` to use — the exact type, else a covering range, and for an
-        unstated type the first JSON type (sorted, so the choice is stable) — or ``None``.
-    """
-    keys = sorted(str(key) for key in content)
-    if wanted is None:
-        for key in keys:
-            if _is_json(_media(key)):
-                return key
-        return keys[0] if keys else None
-    for key in keys:
-        if _media(key) == wanted:
-            return key
-    for key in keys:
-        if "*" in key and _range_matches(key, wanted):
-            return key
-    return None
-
-
-def _value_at(instance: Any, tokens: Sequence[str]) -> Any:
-    """Read a value out of a parsed JSON instance by pointer tokens.
-
-    Args:
-        instance: The instance.
-        tokens: Unescaped JSON Pointer tokens.
-
-    Returns:
-        The value, or ``None`` when a token leads nowhere.
-    """
-    current = instance
-    for token in tokens:
-        if isinstance(current, dict) and token in current:
-            current = current[token]
-        elif isinstance(current, list) and token.isdigit() and int(token) < len(current):
-            current = current[int(token)]
-        else:
-            return None
-    return current
-
-
-def _candidates(raw: str, types: Optional[Set[str]]) -> List[Any]:
-    """The JSON values a parameter's text may stand for.
-
-    A parameter travels as text; ``10`` is the integer ten to a schema of ``type: integer``
-    and the string ``"10"`` to one of ``type: string``.
-
-    Args:
-        raw: The value as the pact recorded it.
-        types: The types the parameter's schema admits, or ``None`` when it does not say.
-
-    Returns:
-        The readings to try, most specific first. The parameter is valid when any is.
-    """
-    found: List[Any] = []
-    # Longer digit strings are not numbers any API means, and int() refuses them outright.
-    numeric = len(raw) <= 64 and (types is None or bool(types & {"integer", "number"}))
-    if numeric and _INTEGER.match(raw):
-        found.append(int(raw))
-    elif numeric and _NUMBER.match(raw):
-        found.append(float(raw))
-    if (types is None or "boolean" in types) and raw in ("true", "false"):
-        found.append(raw == "true")
-    if types is None or "string" in types or not found:
-        found.append(raw)
-    return found
-
-
-@dataclass
-class _Parameter:
-    """A declared parameter or response header.
-
-    Attributes:
-        name: Its name as declared.
-        location: ``path``, ``query``, ``header`` or ``cookie``.
-        node: The parameter or header object, ``$ref`` resolved.
-        pointer: JSON Pointer of where that object actually lives.
-        anchor: Its operation-anchored pointer in the CTG-1.1 vocabulary.
-    """
-
-    name: str
-    location: str
-    node: Dict[str, Any]
-    pointer: str
-    anchor: str
+# The rules shared with the contract check's request validation (SCT-2.2) live in
+# app.openapi_request_rules; the private names below keep this module's call sites unchanged.
+_UNDECLARED_REQUEST_HEADERS = UNDECLARED_REQUEST_HEADERS
+_range_matches = range_matches
+_pick_media = pick_media
+_value_at = value_at
+_candidates = text_readings
+_Parameter = DeclaredParameter
 
 
 # =============================================================================================
@@ -278,33 +153,8 @@ class _Comparison:
             The parameters; one declared on the operation replaces a path-level one of the
             same name and location. Cached per operation.
         """
-        if entry.pointer in self._parameters:
-            return self._parameters[entry.pointer]
-        path_pointer = f"/paths/{json_pointer_escape(entry.path)}"
-        merged: Dict[Tuple[str, str], _Parameter] = {}
-        sources = (
-            (path_pointer, _as_dict(self.index.node_at(path_pointer)).get("parameters")),
-            (entry.pointer, entry.operation.get("parameters")),
-        )
-        for base, declared in sources:
-            for position, raw in enumerate(declared if isinstance(declared, list) else []):
-                node, target = self.index.resolve_reference(raw)
-                node = _as_dict(node)
-                name, location = str(node.get("name", "")), str(node.get("in", ""))
-                if not name:
-                    continue
-                key = (location, name.lower() if location == "header" else name)
-                merged[key] = _Parameter(
-                    name=name,
-                    location=location,
-                    node=node,
-                    pointer=target or f"{base}/parameters/{position}",
-                    anchor=(
-                        f"{entry.pointer}/parameters/"
-                        f"{json_pointer_escape(f'{location}:{name}')}"
-                    ),
-                )
-        self._parameters[entry.pointer] = [merged[key] for key in sorted(merged)]
+        if entry.pointer not in self._parameters:
+            self._parameters[entry.pointer] = merged_parameters(self.index, entry.path, entry.pointer)
         return self._parameters[entry.pointer]
 
 

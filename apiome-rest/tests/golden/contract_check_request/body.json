@@ -1,0 +1,340 @@
+{
+  "description": "Request bodies: required-ness, an undeclared body, Content-Type (exact, +json suffix ranges, type ranges), schema, readOnly, and bodies that cannot be parsed.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": { "title": "Bodies", "version": "1.0.0" },
+    "components": {
+      "schemas": {
+        "Pet": {
+          "type": "object",
+          "required": ["id", "name"],
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "integer", "readOnly": true },
+            "name": { "type": "string", "minLength": 1 },
+            "owner": { "$ref": "#/components/schemas/Owner" }
+          }
+        },
+        "Owner": {
+          "type": "object",
+          "properties": {
+            "id": { "type": "integer", "readOnly": true },
+            "email": { "type": "string" }
+          }
+        }
+      },
+      "requestBodies": {
+        "PetBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pet" } } }
+        }
+      }
+    },
+    "paths": {
+      "/pets": {
+        "get": { "operationId": "listPets", "responses": { "200": { "description": "ok" } } },
+        "post": {
+          "operationId": "createPet",
+          "requestBody": { "$ref": "#/components/requestBodies/PetBody" },
+          "responses": { "201": { "description": "created" } }
+        }
+      },
+      "/ranges": {
+        "post": {
+          "operationId": "ranges",
+          "requestBody": {
+            "content": {
+              "application/vnd.acme+json": { "schema": { "type": "object", "required": ["exact"] } },
+              "application/*+json": { "schema": { "type": "object", "required": ["suffix"] } },
+              "application/*": { "schema": { "type": "object", "required": ["range"] } },
+              "*/*": { "schema": { "type": "string" } }
+            }
+          },
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "required body sent; a required readOnly id is not required in a request",
+      "rule": "request.body.required",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "json": { "name": "Rex" } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "required body missing",
+      "rule": "request.body.required",
+      "pass": false,
+      "exchange": { "request": { "method": "POST", "path": "/pets" } },
+      "codes": ["request.body.required"],
+      "findings": [
+        {
+          "code": "request.body.required",
+          "exchangePointer": "/request",
+          "specPointer": "/components/requestBodies/PetBody/required"
+        }
+      ]
+    },
+    {
+      "name": "no body where none is declared",
+      "rule": "request.body.undeclared",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/pets" } },
+      "codes": []
+    },
+    {
+      "name": "a body where none is declared",
+      "rule": "request.body.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "q": 1 } }
+        }
+      },
+      "codes": ["request.body.undeclared"],
+      "findings": [
+        { "code": "request.body.undeclared", "exchangePointer": "/request/body", "specPointer": "/paths/~1pets/get" }
+      ]
+    },
+    {
+      "name": "Content-Type with parameters matches its declared type",
+      "rule": "request.content-type.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [{ "name": "Content-Type", "value": "Application/JSON; charset=utf-8" }],
+          "body": { "contentType": "Application/JSON; charset=utf-8", "json": { "name": "Rex" } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "Content-Type the operation does not declare",
+      "rule": "request.content-type.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [{ "name": "Content-Type", "value": "text/xml" }],
+          "body": { "contentType": "text/xml", "text": "<pet/>" }
+        }
+      },
+      "codes": ["request.content-type.undeclared"],
+      "findings": [
+        {
+          "code": "request.content-type.undeclared",
+          "exchangePointer": "/request/headers/0",
+          "specPointer": "/components/requestBodies/PetBody/content",
+          "expected": ["application/json"],
+          "actual": "text/xml"
+        }
+      ]
+    },
+    {
+      "name": "Content-Type stated only on the body",
+      "rule": "request.content-type.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "name": "Rex" } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "no Content-Type at all; the JSON body is still checked",
+      "rule": "request.content-type.missing",
+      "pass": false,
+      "exchange": {
+        "request": { "method": "POST", "path": "/pets", "body": { "json": { "name": "" } } }
+      },
+      "codes": ["request.body.schema", "request.content-type.missing"],
+      "findings": [{ "code": "request.content-type.missing", "severity": "warning" }]
+    },
+    {
+      "name": "body fits its schema",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "name": "Rex", "owner": { "email": "a@b.c" } } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "body breaks its schema in two places",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "name": "", "colour": "red" } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "exchangePointer": "/request/body/json/name",
+          "specPointer": "/components/schemas/Pet/properties/name/minLength",
+          "keyword": "minLength"
+        },
+        {
+          "code": "request.body.schema",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/components/schemas/Pet/additionalProperties",
+          "keyword": "additionalProperties"
+        }
+      ]
+    },
+    {
+      "name": "a required property left out",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "owner": {} } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "keyword": "required",
+          "expected": ["name"],
+          "specPointer": "/components/schemas/Pet/required"
+        }
+      ]
+    },
+    {
+      "name": "no readOnly property sent",
+      "rule": "request.body.read-only",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "name": "Rex" } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "readOnly properties sent, at the root and through a $ref",
+      "rule": "request.body.read-only",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "body": { "contentType": "application/json", "json": { "id": 7, "name": "Rex", "owner": { "id": 9 } } }
+        }
+      },
+      "codes": ["request.body.read-only"],
+      "findings": [
+        {
+          "code": "request.body.read-only",
+          "exchangePointer": "/request/body/json/id",
+          "specPointer": "/components/schemas/Pet/properties/id/readOnly"
+        },
+        {
+          "code": "request.body.read-only",
+          "exchangePointer": "/request/body/json/owner/id",
+          "specPointer": "/components/schemas/Owner/properties/id/readOnly"
+        }
+      ]
+    },
+    {
+      "name": "a JSON body that does not parse is unchecked, not failed",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/pets",
+          "headers": [{ "name": "Content-Type", "value": "application/json" }],
+          "body": { "contentType": "application/json", "text": "{\"name\": \"Rex\"" }
+        }
+      },
+      "codes": [],
+      "unchecked": ["body"]
+    },
+    {
+      "name": "exact media type wins over every range",
+      "rule": "request.content-type.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/ranges",
+          "body": { "contentType": "application/vnd.acme+json", "json": { "exact": 1 } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a +json type is read by the application/*+json range",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/ranges",
+          "body": { "contentType": "application/problem+json", "json": { "suffix": 1 } }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "the +json range is chosen before application/*",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/ranges",
+          "body": { "contentType": "application/problem+json", "json": { "range": 1 } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "specPointer": "/paths/~1ranges/post/requestBody/content/application~1*+json/schema/required"
+        }
+      ]
+    },
+    {
+      "name": "a non-JSON type under a range is unchecked",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/ranges",
+          "body": { "contentType": "text/csv", "text": "a,b" }
+        }
+      },
+      "codes": [],
+      "unchecked": ["body"]
+    }
+  ]
+}

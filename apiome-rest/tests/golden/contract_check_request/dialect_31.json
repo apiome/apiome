@@ -1,0 +1,103 @@
+{
+  "description": "OpenAPI 3.1 dialect: type arrays with null, const, prefixItems and the numeric exclusiveMinimum.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": { "title": "Dialect 3.1", "version": "1.0.0" },
+    "paths": {
+      "/shapes": {
+        "post": {
+          "operationId": "postShape",
+          "requestBody": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "kind": { "const": "point" },
+                    "at": {
+                      "type": "array",
+                      "prefixItems": [{ "type": "number" }, { "type": "string" }],
+                      "items": false
+                    },
+                    "size": { "type": "number", "exclusiveMinimum": 0 },
+                    "label": { "type": ["string", "null"] }
+                  }
+                }
+              }
+            }
+          },
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "const, prefixItems, numeric exclusiveMinimum and a null type all satisfied",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/shapes",
+          "body": {
+            "contentType": "application/json",
+            "json": { "kind": "point", "at": [1.5, "north"], "size": 0.1, "label": null }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "const broken",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/shapes",
+          "body": { "contentType": "application/json", "json": { "kind": "line" } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [{ "code": "request.body.schema", "keyword": "const", "expected": "point", "actual": "line" }]
+    },
+    {
+      "name": "prefixItems broken, and an extra item where items is false",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/shapes",
+          "body": { "contentType": "application/json", "json": { "at": ["north", 1, 2] } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        { "code": "request.body.schema", "exchangePointer": "/request/body/json/at/0", "keyword": "type" },
+        { "code": "request.body.schema", "exchangePointer": "/request/body/json/at", "keyword": "items" }
+      ]
+    },
+    {
+      "name": "numeric exclusiveMinimum: the bound itself is refused",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/shapes",
+          "body": { "contentType": "application/json", "json": { "size": 0 } }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "keyword": "exclusiveMinimum",
+          "specPointer": "/paths/~1shapes/post/requestBody/content/application~1json/schema/properties/size/exclusiveMinimum"
+        }
+      ]
+    }
+  ]
+}
