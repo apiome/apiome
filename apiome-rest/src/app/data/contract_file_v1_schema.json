@@ -319,6 +319,10 @@
           "type": "object",
           "description": "The workflow's inputs for this run."
         },
+        "recorded": {
+          "const": "status",
+          "description": "Left out when each call is recorded whole; `status` when only each call's method, path and status were kept (a trace rebuilt from `apiome arazzo run` evidence): what reads headers, the query or bodies is left unchecked."
+        },
         "steps": {
           "type": "array",
           "minItems": 1,

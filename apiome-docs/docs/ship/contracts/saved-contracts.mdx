@@ -188,7 +188,7 @@ seconds from 300 (5 minutes) to 2,592,000 (30 days). Send `"enabled": false` to 
 ## Start from examples, a recording or the mock
 
 Writing exchanges by hand is the slow part of a first contract, and the data usually exists
-already. `POST /contracts/{contract}/cases/from` reads one of four sources and answers **candidate
+already. `POST /contracts/{contract}/cases/from` reads one of five sources and answers **candidate
 cases for review**. Nothing is saved until you send the ones you keep to
 `POST /contracts/{contract}/cases`.
 
@@ -198,6 +198,10 @@ cases for review**. Nothing is saved until you send the ones you keep to
 | `har` | A HAR recording from browser devtools or a proxy. | The file as the request body; optional `url`, `method` and `status` filters. |
 | `capture` | The calls one consumer made to the hosted mock, with the mock's answers. | `session`: the id of a [capture session](../../reference/mock-runtime/mock-consumer-capture.md). |
 | `tryit` | The request and response of a **Try it** or mock try-out call. | The call as [exchange JSON](exchange-format.mdx) in the request body. |
+| `workflow-run` | The evidence of an `apiome arazzo run`: one [trace case](workflow-traces.mdx#from-a-workflow-runs-evidence). | `run`: the run's evidence id. |
+
+Add `workflow` (a workflow id) to a `capture` request and the session becomes one
+[trace case](workflow-traces.mdx#from-the-hosted-mock) of that workflow instead.
 
 ### 1. Create the contract
 
@@ -506,8 +510,10 @@ live contract has taken the handle since, the restore is refused with **409**.
 | 422 | `contracts-contract-invalid` | A field, a binding or a case that cannot be stored; `location` says where. |
 | 422 | `contracts-redaction-incomplete` | Something credential-shaped was still there after redaction. |
 | 404 | `contracts-cases-from-session-not-found` | Candidate cases: no such live capture session in this workspace. |
+| 404 | `contracts-cases-from-run-not-found` | Candidate cases: no such verification run in this workspace. |
+| 404 | `contracts-trace-workflow-not-found` | Candidate cases: the version no longer stores the workflow the trace ran. |
 | 409 | `contracts-cases-from-version-unavailable` | Candidate cases: the bound version cannot be read (the project is deleted, or nothing is published yet). |
 | 413 | `contracts-check-too-large`, `contracts-check-over-time-budget` | Candidate cases: the body is over its limit, or the candidates were not checked in time — narrow a HAR with the filters. |
-| 422 | `contracts-cases-from-invalid` | Candidate cases: a missing `session` or body, a session of another project, or a filter on the wrong source; `location` says which. |
+| 422 | `contracts-cases-from-invalid` | Candidate cases: a missing `session`, `run` or body, a session or run of another project, a run that is not a workflow run or got no response, or a filter on the wrong source; `location` says which. |
 | 422 | `contracts-cases-from-input-unreadable` | Candidate cases: the HAR file or the exchange JSON cannot be read; `line` or `index` says where. |
 | 422 | `contracts-schedule-invalid` | A schedule for a `pinned:` contract, or a `cadence` outside 5 minutes to 30 days; `location` says which. |

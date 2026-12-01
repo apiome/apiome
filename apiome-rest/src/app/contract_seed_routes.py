@@ -11,6 +11,10 @@ capture, a mock capture session, or a Try-it call (:mod:`app.contract_seed`). Th
   file itself as the body — read as a stream up to ``contracts_cases_from_max_bytes`` and walked
   one entry at a time — with the filters ``url``, ``method`` and ``status`` in the query.
   ``?source=tryit`` takes exchange JSON. ``examples`` and ``capture`` (``session=<id>``) need no body.
+* **Traces** (SCT-4.4, :mod:`app.contract_seed_trace`): ``?source=workflow-run&run=<id>`` turns the
+  evidence of an ``apiome arazzo run`` into one trace case (also needs ``verification_evidence:view``),
+  and ``?source=capture&session=<id>&workflow=<workflowId>`` turns the session's calls, in order, into
+  one trace of that workflow. Both are checked with the trace engine against the stored workflow.
 * Permission ``contracts:edit`` (``capture`` also ``pacts:view``, as reading a capture session
   does); API key scope ``contracts:write``. Budgeted per workspace with the
   stateless checks (``contracts_check_rate_limit_per_minute``, ``429``) and checked within
@@ -40,14 +44,24 @@ from .contract_seed import (
     candidates_from_tryit,
     review_candidates,
 )
+from .contract_seed_trace import (
+    SOURCE_WORKFLOW_RUN,
+    review_trace_candidates,
+    trace_harvest_from_capture,
+    trace_harvest_from_run,
+)
 from .contract_service import BoundVersion, build_case_redactor, load_bound_version
 from .contract_store import ContractNotFoundError, list_cases, read_contract
+from .contract_trace_service import load_workflow
 from .contracts_limits import count_contract_check, enforce_contract_check_budget, read_contract_cases_body
 from .database import db
 from .intake_scrub_policy import load_tenant_scrub_policy
 from .pact_capture import MAX_CALLS_PER_SESSION
 from .pact_capture_store import CALLS_ORDER, CaptureNotFoundError, list_calls, list_field_usage, read_session
 from .permissions import Action, Resource, enforce_permission
+from .verification_evidence import EvidenceValidationError
+from .verification_evidence_store import get_run
+from .workflow_run_trace import WorkflowRunTraceError
 
 __all__ = ["router"]
 
@@ -61,6 +75,8 @@ CODE_UNREADABLE = "contracts-cases-from-input-unreadable"
 CODE_VERSION_UNAVAILABLE = "contracts-cases-from-version-unavailable"
 #: ``contracts-cases-from-session-not-found``: no such live capture session in the workspace.
 CODE_SESSION_NOT_FOUND = "contracts-cases-from-session-not-found"
+#: ``contracts-cases-from-run-not-found``: no such verification run in the workspace.
+CODE_RUN_NOT_FOUND = "contracts-cases-from-run-not-found"
 
 #: The counter tag of this route (:data:`app.contracts_limits.CHECK_KINDS`).
 _KIND = "cases-from"
@@ -68,7 +84,7 @@ _KIND = "cases-from"
 #: Calls read per page of a capture session.
 _CALLS_PAGE = 500
 
-Source = Literal["examples", "har", "capture", "tryit"]
+Source = Literal["examples", "har", "capture", "tryit", "workflow-run"]
 
 
 # ------------------------------------------------------------------------------------- models
@@ -115,19 +131,28 @@ class CasesFromCandidate(BaseModel):
 
     index: int
     case: Dict[str, Any] = Field(
-        description="The redacted exchange with its `name`, `expect` and `operation`: send it in `cases` to save it."
+        description=(
+            "The redacted exchange with its `name`, `expect` and `operation` — or, for `workflow-run` and a capture "
+            "with `workflow`, a trace case `{kind: trace, name, trace}`: send it in `cases` to save it."
+        )
     )
     redactions: List[str] = Field(description="JSON pointers into `case` whose values were redacted.")
     verdict: Literal["passed", "failed", "unchecked"]
     operation: Optional[Dict[str, Any]] = Field(default=None, description="The operation it resolved to.")
-    check: Dict[str, Any] = Field(description="Its check-report entry: the resolution and the findings.")
+    check: Dict[str, Any] = Field(
+        description=(
+            "Its check-report entry: the resolution and the findings. For a trace case, the trace report "
+            "(`apiome.contract.trace-report/v1`: steps, order, verdict)."
+        )
+    )
     calls: int = Field(description="How many calls of the source it stands for (duplicates collapsed).")
     in_contract: bool = Field(description="`true` when the contract already holds this exact exchange.")
     origin: Dict[str, Any] = Field(
         description=(
-            "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`) with the example `pointer`, the HAR "
-            "`entry`, the capture `call`, and `synthesized` (what an example case needed and the spec gave no "
-            "example for)."
+            "Where it came from: `kind` (`example`, `har`, `capture`, `tryit`, `workflow-run`) with the example "
+            "`pointer`, the HAR `entry`, the capture `call`, and `synthesized` (what an example case needed and the "
+            "spec gave no example for). A trace candidate's origin has the capture `calls` and `workflow`, or the "
+            "evidence `run`, its `outcome` and the `skipped_steps` that received no response."
         )
     )
 
@@ -179,6 +204,41 @@ def _capture_harvest(
         HTTPException: 403 without ``pacts:view``; 422 without ``session`` or for a session of
             another project; 404 for an unknown, expired or foreign session.
     """
+    session = _read_session(auth_data, tenant_id, session_id, contract)
+    calls = _read_calls(tenant_id, session["id"])
+    usage = list_field_usage(db.execute_query, tenant_id, [session["id"]])
+    harvest = candidates_from_capture(calls, bound.index(), usage, document=bound.document)  # type: ignore[arg-type]
+    harvest.notes.insert(
+        0,
+        f"Calls of {session['consumer']}@{session['consumer_version']} to the mock of "
+        f"{session['project']} {session['version']}.",
+    )
+    return harvest
+
+
+def _read_calls(tenant_id: str, session_id: str) -> List[Dict[str, Any]]:
+    """A capture session's calls, oldest first, up to :data:`MAX_CALLS_PER_SESSION`."""
+    calls: List[Dict[str, Any]] = []
+    cursor = None
+    while len(calls) < MAX_CALLS_PER_SESSION:
+        rows = list_calls(db.execute_query, tenant_id, session_id, limit=_CALLS_PAGE + 1, cursor=cursor)
+        page = CALLS_ORDER.page(rows, _CALLS_PAGE)
+        calls.extend(page.items)
+        if not page.has_more or not page.next_cursor:
+            break
+        cursor = CALLS_ORDER.parse(page.next_cursor)
+    return calls
+
+
+def _read_session(
+    auth_data: Dict[str, Any], tenant_id: str, session_id: Optional[str], contract: Dict[str, Any]
+) -> Dict[str, Any]:
+    """Read a capture session of the contract's project (``pacts:view`` required).
+
+    Raises:
+        HTTPException: 403 without ``pacts:view``; 422 without ``session`` or for a session of
+            another project; 404 for an unknown, expired or foreign session.
+    """
     enforce_permission(db, auth_data, Resource.PACTS, Action.VIEW)
     if not session_id:
         raise _refuse(422, CODE_INVALID, "source=capture needs `session`: a capture session's id", location="session")
@@ -194,23 +254,48 @@ def _capture_harvest(
             f"The session recorded calls to project '{session['project']}'; this contract is bound to '{project}'.",
             location="session",
         )
-    calls: List[Dict[str, Any]] = []
-    cursor = None
-    while len(calls) < MAX_CALLS_PER_SESSION:
-        rows = list_calls(db.execute_query, tenant_id, session["id"], limit=_CALLS_PAGE + 1, cursor=cursor)
-        page = CALLS_ORDER.page(rows, _CALLS_PAGE)
-        calls.extend(page.items)
-        if not page.has_more or not page.next_cursor:
-            break
-        cursor = CALLS_ORDER.parse(page.next_cursor)
-    usage = list_field_usage(db.execute_query, tenant_id, [session["id"]])
-    harvest = candidates_from_capture(calls, bound.index(), usage, document=bound.document)  # type: ignore[arg-type]
-    harvest.notes.insert(
-        0,
-        f"Calls of {session['consumer']}@{session['consumer_version']} to the mock of "
-        f"{session['project']} {session['version']}.",
-    )
-    return harvest
+    return session
+
+
+def _run_harvest(
+    auth_data: Dict[str, Any], tenant_id: str, run_id: Optional[str], contract: Dict[str, Any]
+) -> Harvest:
+    """Read the evidence of an Arazzo workflow run and turn it into one trace candidate.
+
+    Reading evidence needs ``verification_evidence:view``, as ``GET /v1/verification-runs/{id}`` does.
+
+    Raises:
+        HTTPException: 403 without the permission; 422 without ``run``, for evidence that is not a
+            workflow run of the contract's project, or a run with no step that got a response; 404
+            for an unknown run.
+    """
+    enforce_permission(db, auth_data, Resource.VERIFICATION_EVIDENCE, Action.VIEW)
+    if not run_id:
+        raise _refuse(
+            422, CODE_INVALID, "source=workflow-run needs `run`: the verification run's id", location="run"
+        )
+    try:
+        record = get_run(tenant_id, run_id).model_dump(mode="json")
+    except EvidenceValidationError as exc:
+        raise _refuse(404, CODE_RUN_NOT_FOUND, str(exc)) from exc
+    version_id = str((record.get("source") or {}).get("version_id") or "")
+    projection = db.get_version_source_projection(version_id, tenant_id) if version_id else None
+    project = (contract.get("project") or {}).get("slug")
+    if (record.get("source") or {}).get("artifact_kind") == "arazzo_workflow" and (
+        projection is None or projection.get("project_slug") != project
+    ):
+        raise _refuse(
+            422,
+            CODE_INVALID,
+            f"The run read its workflow from a version that is not in project '{project}', which this contract is "
+            "bound to.",
+            location="run",
+        )
+    revision = f"project/{project}/{version_id}" if projection else None
+    try:
+        return trace_harvest_from_run(record, revision=revision)
+    except WorkflowRunTraceError as exc:
+        raise _refuse(422, CODE_INVALID, str(exc), location="run") from exc
 
 
 def _harvest(
@@ -244,6 +329,55 @@ def _harvest(
     return candidates_from_tryit(body)
 
 
+def _trace_review(
+    source: str,
+    auth_data: Dict[str, Any],
+    tenant_id: str,
+    contract: Dict[str, Any],
+    bound: BoundVersion,
+    *,
+    session_id: Optional[str],
+    run_id: Optional[str],
+    workflow_id: Optional[str],
+    entropy: bool,
+) -> Dict[str, Any]:
+    """The review of a trace source: ``workflow-run``, or ``capture`` with ``workflow`` (SCT-4.4).
+
+    The workflow is read from the trace's ``workflow.revision`` (the run's version), else from the
+    contract's bound version; the steps are checked against the bound version, as a run does.
+
+    Raises:
+        HTTPException: see :func:`_run_harvest` and :func:`_read_session`.
+        CheckError: 404 when the version stores no such workflow.
+    """
+    if source == SOURCE_WORKFLOW_RUN:
+        harvest = _run_harvest(auth_data, tenant_id, run_id, contract)
+    else:
+        session = _read_session(auth_data, tenant_id, session_id, contract)
+        harvest = trace_harvest_from_capture(
+            _read_calls(tenant_id, session["id"]), str(workflow_id), document=bound.document
+        )
+        harvest.notes.insert(
+            0,
+            f"Calls of {session['consumer']}@{session['consumer_version']} to the mock of "
+            f"{session['project']} {session['version']}, in the order the mock received them.",
+        )
+    trace = (harvest.candidates[0].exchange.get("trace") or {}) if harvest.candidates else {}
+    named = (trace.get("workflow") or {}) if trace else {"id": workflow_id}
+    ref = str(named.get("revision") or bound.reference)
+    loaded = load_workflow(ref, str(named.get("id")), tenant_id=tenant_id, database=db)
+    policy, stored_policy = build_policy(contract)
+    return review_trace_candidates(
+        harvest,
+        workflow=loaded,
+        spec=bound.spec,  # type: ignore[arg-type]
+        redact=build_case_redactor(bound, entropy_detection=entropy),
+        policy=policy,
+        mode=stored_policy["mode"],
+        existing=list_cases(db.execute_query, tenant_id, contract["id"]),
+    )
+
+
 def _run(
     body: bytes,
     auth_data: Dict[str, Any],
@@ -251,6 +385,8 @@ def _run(
     source: str,
     filters: HarFilters,
     session_id: Optional[str],
+    run_id: Optional[str] = None,
+    workflow_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Everything after the body is read: permission, budget, the source, the review.
 
@@ -282,19 +418,35 @@ def _run(
                 f"Candidates are checked against the contract's bound version, which cannot be read: {bound.problem}",
                 reference=bound.reference,
             )
-        policy, stored_policy = build_policy(contract)
-        harvest = _harvest(source, body, auth_data, tenant_id, contract, bound, filters=filters, session_id=session_id)
-        candidates = len(harvest.candidates)
         entropy = bool(load_tenant_scrub_policy(tenant_id).entropy_detection)
-        review = review_candidates(
-            harvest,
-            spec=bound.spec,
-            redact=build_case_redactor(bound, entropy_detection=entropy),
-            policy=policy,
-            mode=stored_policy["mode"],
-            existing=list_cases(db.execute_query, tenant_id, contract["id"]),
-            time_budget_seconds=settings.contracts_check_time_budget_seconds,
-        )
+        if source == SOURCE_WORKFLOW_RUN or workflow_id:
+            review = _trace_review(
+                source,
+                auth_data,
+                tenant_id,
+                contract,
+                bound,
+                session_id=session_id,
+                run_id=run_id,
+                workflow_id=workflow_id,
+                entropy=entropy,
+            )
+            candidates = len(review["candidates"])
+        else:
+            policy, stored_policy = build_policy(contract)
+            harvest = _harvest(
+                source, body, auth_data, tenant_id, contract, bound, filters=filters, session_id=session_id
+            )
+            candidates = len(harvest.candidates)
+            review = review_candidates(
+                harvest,
+                spec=bound.spec,
+                redact=build_case_redactor(bound, entropy_detection=entropy),
+                policy=policy,
+                mode=stored_policy["mode"],
+                existing=list_cases(db.execute_query, tenant_id, contract["id"]),
+                time_budget_seconds=settings.contracts_check_time_budget_seconds,
+            )
     except ExchangeParseError as exc:
         count_contract_check(_KIND, "invalid", candidates)
         problem = exc.as_dict()
@@ -346,7 +498,14 @@ def _run(
         "is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading "
         "the session does. No body.\n"
         "- **`tryit`** — the body is the request and response of a Try-it or mock try-out call, as exchange JSON "
-        "(`apiome.contract.exchange/v1`: one exchange, an array or a document).\n\n"
+        "(`apiome.contract.exchange/v1`: one exchange, an array or a document).\n"
+        "- **`workflow-run`** — the evidence of an `apiome arazzo run`, named by `run`: one **trace case** whose "
+        "calls are the run's steps, `stepId` known. The evidence keeps each step's method, path and status only, so "
+        "the trace is `recorded: status` and what reads headers, the query or bodies is left unchecked. Also needs "
+        "`verification_evidence:view`. No body.\n\n"
+        "`capture` with `workflow` (a `workflowId`) proposes one **trace case** too: the session's calls, in the "
+        "order the mock received them, mapped onto that workflow's steps. A trace candidate is checked with the "
+        "trace engine against the stored workflow (the run's version, else the bound version).\n\n"
         "`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call "
         "that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; "
         "`summary.skipped` counts everything that was read and not kept, by reason.\n\n"
@@ -362,7 +521,12 @@ def _run(
         }
     },
     responses={
-        404: {"description": "No such contract, or `contracts-cases-from-session-not-found`."},
+        404: {
+            "description": (
+                "No such contract, `contracts-cases-from-session-not-found`, `contracts-cases-from-run-not-found`, "
+                "or `contracts-trace-workflow-not-found`."
+            )
+        },
         409: {"description": "`contracts-cases-from-version-unavailable`: the bound version cannot be read."},
         413: {
             "description": (
@@ -372,8 +536,9 @@ def _run(
         },
         422: {
             "description": (
-                "`contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad "
-                "status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
+                "`contracts-cases-from-invalid` (a missing `session`, `run` or body, a session or run of another "
+                "project, a run that is not a workflow run, a bad status filter) or "
+                "`contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`)."
             )
         },
         429: {"description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."},
@@ -392,6 +557,14 @@ async def build_cases_from_source(
         default=None, description="`har`: keep entries with this status (`201`) or class (`2xx`). Repeatable."
     ),
     session: Optional[str] = Query(default=None, max_length=64, description="`capture`: the capture session's id."),
+    run: Optional[str] = Query(
+        default=None, max_length=64, description="`workflow-run`: the verification run (evidence) id."
+    ),
+    workflow: Optional[str] = Query(
+        default=None,
+        max_length=200,
+        description="`capture`: a `workflowId` — the session's calls become one trace case of that workflow.",
+    ),
     # Authentication is resolved before the body: an unauthenticated caller is refused before
     # a capture of tens of megabytes is read.
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -402,11 +575,13 @@ async def build_cases_from_source(
     Args:
         tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
         contract_slug: The handle.
-        source: ``examples``, ``har``, ``capture`` or ``tryit``.
+        source: ``examples``, ``har``, ``capture``, ``tryit`` or ``workflow-run``.
         url: HAR URL filters.
         method: HAR method filters.
         status: HAR status filters.
         session: The capture session.
+        run: The verification run of ``workflow-run``.
+        workflow: The workflow a capture session's calls are a trace of.
         auth_data: The authenticated principal.
         body: The request body, read within the body limit.
 
@@ -422,4 +597,14 @@ async def build_cases_from_source(
         raise _refuse(422, CODE_INVALID, "`url`, `method` and `status` filter a HAR capture only", location="source")
     if source != "capture" and session:
         raise _refuse(422, CODE_INVALID, "`session` names a capture session (source=capture)", location="session")
-    return await run_in_threadpool(_run, body, auth_data, contract_slug, source, filters, session)
+    if source != SOURCE_WORKFLOW_RUN and run:
+        raise _refuse(422, CODE_INVALID, "`run` names a workflow run's evidence (source=workflow-run)", location="run")
+    if source != "capture" and workflow:
+        raise _refuse(
+            422, CODE_INVALID, "`workflow` makes a capture session one trace (source=capture)", location="workflow"
+        )
+    if workflow is not None and not workflow.strip():
+        raise _refuse(422, CODE_INVALID, "`workflow` is a workflowId", location="workflow")
+    return await run_in_threadpool(
+        _run, body, auth_data, contract_slug, source, filters, session, run, workflow.strip() if workflow else None
+    )

@@ -7,11 +7,17 @@ which call was which step. A **trace** (``apiome.contract.trace/v1``) is that::
       "format": "apiome.contract.trace/v1",         # optional on input, always written
       "workflow": {"id": "checkout", "revision": "3"},   # or just "checkout"
       "inputs": {"sku": "A-1"},                     # the workflow's inputs for this run
+      "recorded": "status",                         # optional: only method, path and status kept
       "steps": [                                    # ordered; each is an exchange (SCT-1.3)
         {"stepId": "createCart", "request": {...}, "response": {...}},
         {"request": {...}, "response": {...}}       # no stepId: mapped from what it called
       ]
     }
+
+``recorded`` says how much of each call the trace kept. Left out, it is everything a call carried.
+``"status"`` (:data:`RECORDED_STATUS`) is a trace rebuilt from the evidence of an ``apiome arazzo run``
+(SCT-4.4), which keeps each step's method, path and status and never its headers, query or bodies:
+the check engine then leaves what was not kept *unchecked* instead of reading it as missing.
 
 A HAR capture is accepted as a trace too (:func:`parse_trace_input`): its entries, in order, with
 the HAR filters, become the steps; the workflow is named by the caller.
@@ -49,6 +55,7 @@ from .contract_exchange_har import HarFilters, is_har_text, iter_har_exchanges
 
 __all__ = [
     "FORMAT",
+    "RECORDED_STATUS",
     "MappedStep",
     "MissingStep",
     "TraceMapping",
@@ -74,7 +81,10 @@ REASON_NO_STEPS = "no-steps"
 #: ``retryLimit`` when an action gives none — what ``apiome arazzo run`` does.
 DEFAULT_RETRY_LIMIT = 1
 
-_TRACE_KEYS = ("format", "workflow", "inputs", "steps")
+#: ``recorded`` of a trace that kept only each call's method, path and status (SCT-4.4).
+RECORDED_STATUS = "status"
+
+_TRACE_KEYS = ("format", "workflow", "inputs", "recorded", "steps")
 _WORKFLOW_KEYS = ("id", "revision")
 
 
@@ -125,7 +135,8 @@ def parse_trace(value: Any) -> Json:
 
     Returns:
         ``{"format", "workflow", "inputs", "steps"}`` — ``steps`` each a canonical exchange
-        (:func:`~app.contract_exchange.normalize_exchange`) with ``stepId`` first when it had one.
+        (:func:`~app.contract_exchange.normalize_exchange`) with ``stepId`` first when it had one —
+        plus ``recorded`` when the trace kept only each call's status (:data:`RECORDED_STATUS`).
 
     Raises:
         ExchangeParseError: Naming the offending field (``steps[2].stepId``); ``LIMIT_EXCEEDED``
@@ -143,6 +154,9 @@ def parse_trace(value: Any) -> Json:
     inputs = value.get("inputs", {})
     if not isinstance(inputs, Mapping):
         raise _fail("`inputs` must be an object", "inputs")
+    recorded = value.get("recorded")
+    if recorded is not None and recorded != RECORDED_STATUS:
+        raise _fail(f"`recorded` is `{RECORDED_STATUS}` or left out", "recorded")
     steps = value.get("steps")
     if not isinstance(steps, list) or not steps:
         raise _fail("`steps` must be a list with at least one exchange", "steps")
@@ -166,7 +180,11 @@ def parse_trace(value: Any) -> Json:
             step["stepId"] = step_id.strip()
         step.update(normalize_exchange(body, where=where, index=index))
         canonical.append(step)
-    return {"format": FORMAT, "workflow": _workflow_ref(value["workflow"]), "inputs": dict(inputs), "steps": canonical}
+    trace: Json = {"format": FORMAT, "workflow": _workflow_ref(value["workflow"]), "inputs": dict(inputs)}
+    if recorded is not None:
+        trace["recorded"] = recorded
+    trace["steps"] = canonical
+    return trace
 
 
 def parse_trace_input(

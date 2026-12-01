@@ -349,7 +349,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-4.4 · [#7395](https://github.com/apiome/apiome/issues/7395) | Traces from workflow runs and from the mock | Turn an `apiome arazzo run` evidence record or a mock capture into a trace case. | contracts, arazzo, rest, mock-server, v2 | Y | N | M | apiome-rest, apiome-mock |
 
 #### Detailed issue descriptions
 
@@ -380,7 +379,8 @@ erDiagram
 - **Technical Stack:** FastAPI.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx` (new). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note + What's new line.
 
-**SCT-4.4 · #7395 Traces from workflow runs and from the mock**
+**✅ SCT-4.4 · #7395 Traces from workflow runs and from the mock — Complete**
+- **Shipped:** (OpenAPI 1.736.0, apiome-rest 1.915.0, apiome-cli 0.185.0.) The ECA-1.3 evidence keeps no request/response bytes (only method, path, status and criteria per step), so — agreed with the user — a workflow-run trace is **thin**: `app/workflow_run_trace.py` (pure; byte-identical `apiome_cli/workflow_run_trace.py`, parity test) builds `apiome.contract.trace/v1` from the evidence record — each step with a response, in execution order, `stepId` known, empty `inputs`, `recorded: "status"`; steps with no response are listed as skipped. The trace document (and contract files, both schema copies) accept `recorded: "status"`; `check_trace` then keeps only `request.path.schema` / `response.status.undeclared` from the operation check, leaves criteria / outputs that read `$response.…` or a request header / query / body and all data flow but path parameters **unchecked** ("Not recorded"), and the report carries `recorded`. `POST …/cases/from`: `source=workflow-run&run=<evidence id>` (also `verification_evidence:view`; the run's version must be in the contract's project; `workflow.revision` = `project/{slug}/{version id}`; `404 contracts-cases-from-run-not-found`) and `source=capture&session=…&workflow=<workflowId>` (the session's calls in order, uncollapsed, ≤ 500, no `stepId`) each propose one trace case, redacted and checked with the trace engine (`app/contract_seed_trace.py`). CLI: `apiome arazzo run … --save-trace FILE` (stderr note; refused run writes nothing; unwritable file exits 2). Acceptance tests in `tests/test_workflow_run_trace.py` run the real runner against a mock. No apiome-mock change was needed (capture sessions are read through REST); no UI (the Contracts screens come with SCT-6.x).
 - **Problem:** The fastest way to get a correct trace is to run the workflow once and keep what happened.
 - **Solution/Scope:** `POST /contracts/{slug}/cases/from` gains sources `workflow-run` (the ECA-1.3 evidence of a COA-1.7 run: each executed step's request and response become the trace, step ids known) and `capture` for a session whose calls map onto a workflow. `apiome arazzo run … --save-trace FILE` writes the trace file locally.
 - **Acceptance Criteria:** A run saved as a trace and checked against the same workflow passes; against a workflow whose criteria changed it fails on the changed step.
