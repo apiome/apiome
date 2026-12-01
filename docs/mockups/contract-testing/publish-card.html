@@ -1,0 +1,107 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Publish dialog: Contracts card · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="projects" data-page="contract-testing/publish-card" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="../build/versions.html">Payments API</a><i data-lucide="chevron-right"></i><span>Publish 3.1.0</span></div>
+          <h1 class="page-title">Publish dialog: Contracts card</h1>
+          <p class="page-desc">Which saved contracts this version would break, before it is published.</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <!-- The dialog, drawn in place so the card is visible without opening it -->
+    <div class="dialog dialog--xl" role="dialog" aria-labelledby="pv-title" style="position:static;margin:0 auto;max-width:1080px">
+      <div class="dialog__header"><span class="icon-tile icon-tile--ok"><i data-lucide="lock"></i></span><div><div class="dialog__title" id="pv-title">Publish 3.1.0</div><div class="dialog__desc">Once published, this version becomes read-only.</div></div></div>
+      <div class="dialog__body">
+        <div class="grid" style="grid-template-columns:minmax(0,1fr) 400px;gap:24px">
+          <div class="col gap-4">
+            <div class="field"><label>Revision note <span class="req">*</span></label><input class="input" value="Card payments need a method; receipts move to /receipts" /></div>
+            <div class="field"><label>Changelog <span class="t-subtle t-500">(markdown)</span></label><textarea class="textarea input--mono" style="min-height:80px">- breaking: Payment.receiptUrl removed (use GET /receipts/{id})
+- added: method on POST /payments</textarea></div>
+            <label class="check"><input type="checkbox" checked /><span>Force publish (ignore validation errors)</span></label>
+            <div class="field is-invalid"><label>Force publish reason <span class="req">*</span></label><textarea class="textarea" style="min-height:56px" placeholder="Why the gates are being bypassed (audit trail)"></textarea><div class="error"><i data-lucide="circle-alert" style="width:12px;height:12px"></i>Enter a reason — 2 contracts block this publish and the reason is audited.</div></div>
+          </div>
+          <div>
+            <div class="t-caps mb-2">Publish gates</div>
+            <div class="gate"><div class="row-between"><div class="gate__title"><i data-lucide="book-open-check"></i>Style guide</div><span class="badge badge--ok">Passed</span></div></div>
+            <div class="gate"><div class="row-between"><div class="gate__title"><i data-lucide="octagon-alert"></i>Breaking changes</div><span class="badge" data-status="warning">Warning</span></div><div class="t-xs t-subtle mt-1">1 removed property · recommended version 4.0.0</div></div>
+
+            <!-- The Contracts card: its own gate, never merged with its neighbour -->
+            <div class="gate" style="background:var(--danger-soft)">
+              <div class="row-between"><div class="gate__title"><i data-lucide="clipboard-check"></i>Contracts</div><span class="badge" data-status="blocked">Blocked</span></div>
+              <div class="t-xs t-subtle mt-1">2 of 5 contracts bound to Payments API fail on 3.1.0 · policy: block</div>
+              <ul class="findings">
+                <li class="col gap-1"><span class="row gap-2"><a class="t-600" href="contract.html">Mobile checkout</a><span class="t-subtle">Mobile team</span><a class="btn btn--link btn--sm" href="run.html">Run #148</a></span><span class="t-subtle">Create a card payment — “receiptUrl” is not declared on Payment.</span></li>
+                <li class="col gap-1"><span class="row gap-2"><a class="t-600" href="contract.html">Partner refunds</a><span class="t-subtle">Partner squad</span><a class="btn btn--link btn--sm" href="run.html">Run #149</a></span><span class="t-subtle">Refund a card payment — “method” is required in the request.</span></li>
+              </ul>
+              <details class="mt-2"><summary class="t-xs t-600" style="cursor:pointer">Passing (3)</summary><ul class="findings"><li>Checkout flow</li><li>Ledger sync <span class="t-subtle">· 3 cases unchecked</span></li><li>Billing webhooks</li></ul></details>
+              <div class="t-xs mt-2">Fix the spec, or publish with a reason. The owners are not told until the version is published.</div>
+            </div>
+
+            <div class="gate"><div class="row-between"><div class="gate__title"><i data-lucide="handshake"></i>Pacts</div><span class="badge badge--ok">Passed</span></div><div class="t-xs t-subtle mt-1">A separate card, owned by the <a href="../pacts/overview.html">Pacts area</a>.</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="dialog__footer"><span class="ctr-why" style="margin-right:auto">Enter a force publish reason to publish past 2 failing contracts.</span><button class="btn">Cancel</button><button class="btn btn--primary" disabled>Publish 3.1.0</button></div>
+    </div>
+
+    <!-- The card's other states -->
+    <section class="col gap-3" aria-labelledby="states-h" style="max-width:1080px;margin:0 auto;width:100%">
+      <h2 class="t-h3" id="states-h">The card’s other states</h2>
+      <div class="grid grid-3">
+        <div class="gate"><div class="row-between"><div class="gate__title"><i data-lucide="clipboard-check"></i>Contracts</div><span class="badge badge--dot" data-status="running">Checking</span></div><div class="t-xs t-subtle mt-1">Running 3 bound contracts against 3.1.0…</div><div class="progress progress--striped mt-2"><span style="width:40%"></span></div><div class="t-xs mt-2">Publishing does not wait for these runs.</div></div>
+        <div class="gate" style="background:var(--warn-soft)"><div class="row-between"><div class="gate__title"><i data-lucide="clipboard-check"></i>Contracts</div><span class="badge" data-status="warning">Warning</span></div><div class="t-xs t-subtle mt-1">1 of 5 fails · policy: warn</div><div class="t-xs mt-2"><a href="contract.html">Mobile checkout</a> — Create a card payment. Publishing is allowed.</div></div>
+        <div class="gate"><div class="row-between"><div class="gate__title"><i data-lucide="clipboard-check"></i>Contracts</div><span class="badge badge--ok">Passed</span></div><div class="t-xs t-subtle mt-1">5 bound contracts pass on 3.1.0.</div></div>
+      </div>
+      <div class="t-xs t-subtle">No contract bound to the project, or the policy is “Say nothing”: there is no card.</div>
+    </section>
+
+    <section class="card card--pad ctr-cli" aria-label="The same from anywhere" style="max-width:1080px;margin:0 auto;width:100%">
+      <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <pre class="code code--dark" aria-label="apiome"><span>apiome contract test --all --project payments-api --version 3.1.0   # what the card reads</span>
+<span>apiome checks run --project payments-api --version 3.1.0            # signal contract-tests (SCT-7.2)</span></pre>
+    </section>
+  </div>
+</main>
+<template id="notes">
+  <p class="route">PublishVersionDialog (Versions ▸ Publish) — a card, not a route</p>
+  <p>Issue: SCT-7.1 (#7412), <b>V2</b>. A publish pre-check reading the latest run of every contract bound to the project whose policy includes the candidate version. It shares the component frame of the neighbouring gate cards and never merges with any of them.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li>The publish pre-checks response (<code>app/version_publish_prechecks.py</code>) gains a <code>contracts</code> block: policy, counts, failing contracts with owner, first finding and run id. A bound contract without a fresh run is started and reported as <i>checking</i> (SCT-3.4 keeps runs fresh).</li>
+    <li>Policy from <code>GET /v1/tenants/{t}/contracts/settings</code> (SCT-6.8): off / warn (default) / block.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Read: <code>apiome contract test --all --project P --version V</code> (SCT-5.2) answers the same question; <code>apiome checks run</code> reports the <code>contract-tests</code> signal (SCT-7.2).</li>
+    <li>Write: publishing past a block reuses the dialog's existing <b>Force publish</b> reason (audited). <code>apiome versions publish</code> has no force option today; SCT-7.1 adds one (for example <code>--force --reason</code>) or the parity ledger records why the CLI publish is not gated.</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Blocked (drawn): danger card, failing contracts with owner, first finding and run link; Publish disabled until a force reason is entered (reason beside the button).</li>
+    <li>Checking, warning and passed: below the dialog. No contract bound, or policy off: no card.</li>
+    <li>Error reading runs: neutral card “Could not read contract runs — publishing is not blocked by this card.” with Retry.</li>
+    <li>Read-only: the dialog is not reachable without publish permission; the card has no write of its own.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>The whole card (SCT-7.1), its re-runs on publish and draft changes (SCT-3.4), owner notifications after publish (SCT-7.3).</li>
+  </ul>
+</template>
+</body>
+</html>

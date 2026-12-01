@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Runs · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/runs" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Runs</span></div>
+          <h1 class="page-title">Runs</h1>
+          <p class="page-desc">Every contract run in this workspace, from the page, the CLI and CI.</p>
+        </div>
+        <div class="page-actions">
+          <a class="btn btn--primary" href="contracts.html"><i data-lucide="play"></i>Run a contract</a>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab is-active" href="runs.html" aria-current="page"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <section class="table-wrap" aria-label="Runs">
+      <div class="table-toolbar">
+        <select class="select select--sm" style="width:170px" aria-label="Contract"><option>All contracts</option><option>Mobile checkout</option><option>Partner refunds</option></select>
+        <select class="select select--sm" style="width:150px" aria-label="Project"><option>All projects</option><option>Payments API</option></select>
+        <select class="select select--sm" style="width:130px" aria-label="Version"><option>Any version</option><option>3.1.0</option><option>3.0.2</option></select>
+        <select class="select select--sm" style="width:130px" aria-label="Trigger"><option>Any trigger</option><option>Manual</option><option>CLI</option></select>
+        <select class="select select--sm" style="width:140px" aria-label="Date"><option>Last 30 days</option><option>Last 7 days</option><option>Today</option></select>
+        <span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failed</span><span class="chip" data-action="chip">Unchecked</span>
+      </div>
+      <div class="scroll-x"><table class="table">
+        <thead><tr><th>Run</th><th>Contract</th><th>Version</th><th>Trigger</th><th>Verdict</th><th>Cases</th><th>Duration</th><th>When</th></tr></thead>
+        <tbody>
+          <tr><td class="cell-primary"><a href="run.html">#149</a></td><td>Partner refunds</td><td class="mono">3.1.0 · draft</td><td><span class="row gap-1"><i data-lucide="loader" class="t-subtle"></i>Manual</span></td><td><span class="badge badge--dot" data-status="running">Running</span></td><td class="t-num">9 / 22</td><td class="t-muted">—</td><td class="t-muted">now</td></tr>
+          <tr><td class="cell-primary"><a href="run.html">#148</a></td><td>Mobile checkout</td><td class="mono">3.1.0 · draft</td><td>Manual · Ada Lovelace</td><td><span class="badge badge--dot" data-status="failed">Failed</span></td><td class="t-num">10 / 14</td><td class="t-num">1.4 s</td><td class="t-muted">2 min ago</td></tr>
+          <tr><td class="cell-primary"><a href="run.html">#147</a></td><td>Mobile checkout</td><td class="mono">3.0.2</td><td>CLI · <a href="#">build 2211</a> · <span class="mono">4c1e2d0</span></td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td class="t-num">13 / 14</td><td class="t-num">1.2 s</td><td class="t-muted">2 min ago</td></tr>
+          <tr><td class="cell-primary"><a href="run.html">#146</a></td><td>Checkout flow</td><td class="mono">3.0.2</td><td>CLI · build 2208</td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td class="t-num">4 steps</td><td class="t-num">0.6 s</td><td class="t-muted">yesterday</td></tr>
+          <tr><td class="cell-primary"><a href="run.html">#139</a></td><td>Ledger sync</td><td class="mono">3.0.2</td><td>Manual · Grace Hopper</td><td><span class="badge badge--dot" data-status="warn">Passed, 3 unchecked</span></td><td class="t-num">9 / 12</td><td class="t-num">0.9 s</td><td class="t-muted">3 days ago</td></tr>
+        </tbody>
+      </table></div>
+      <div class="table-foot"><span class="t-xs t-subtle">5 of 148 runs · kept for 180 days or the last 200 per contract</span><div class="pager"><button class="btn btn--sm" disabled>Previous</button><button class="btn btn--sm">Next</button></div></div>
+    </section>
+
+    <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+      <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">REST</button></div>
+      <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract runs mobile-checkout --verdict failed</span>
+<span>apiome contract test ./contracts --record     # a CI run that shows up here, trigger “CLI”</span></pre></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="REST"><span>GET /v1/tenants/acme/contracts/mobile-checkout/runs?verdict=failed</span></pre></div></div>
+    </section>
+  </div>
+</main>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/runs</p>
+  <p>Issue: SCT-6.5 (#7407). Every run of the workspace with filters for contract, project, version, verdict, trigger and date, all kept in the address. A row opens the run page.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET /contracts/{slug}/runs</code> per contract (SCT-3.3). <b>Gap:</b> SCT-3.3 names only per-contract run lists; this workspace-wide view needs one route across contracts with the same filters (for example <code>GET /v1/tenants/{t}/contracts/runs</code>, bounded pages, index-backed at 100,000 runs). Settle it in SCT-3.3 or SCT-6.5.</li>
+    <li>Running rows poll <code>GET …/runs/{id}</code> until they end.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Read only: <code>apiome contract runs SLUG</code> (SCT-5.3, V2). <i>Run a contract</i> opens the list, whose bulk action is <code>apiome contract test --contract SLUG…</code>. A CI run appears here with trigger <i>CLI</i>, commit and build link when <code>apiome contract test --record</code> is used (SCT-5.2).</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>No runs: “No runs yet. Run a contract, or record one from CI.” with <i>Run a contract</i>.</li>
+    <li>No match for the filters: “No run matches these filters.” with Clear filters.</li>
+    <li>Loading: skeleton rows. Error: inline banner with Retry. Read-only: <i>Run a contract</i> is hidden.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Triggers <i>publish</i>, <i>schedule</i> and <i>draft change</i> join the trigger filter with SCT-3.4. Retention numbers come from Settings (SCT-6.8); MVP shows the defaults.</li>
+  </ul>
+</template>
+</body>
+</html>

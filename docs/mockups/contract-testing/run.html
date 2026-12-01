@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Run #148 · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/run" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><a href="runs.html">Runs</a><i data-lucide="chevron-right"></i><span>#148</span></div>
+          <h1 class="page-title">Mobile checkout · run #148</h1>
+          <p class="page-desc">Each case of the contract, checked against Payments API 3.1.0.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" data-action="open" data-target="dl-menu" aria-haspopup="menu"><i data-lucide="download"></i>Download</button>
+          <button class="btn" data-action="open" data-target="compare-drawer"><i data-lucide="git-compare"></i>Compare with the previous run</button>
+          <button class="btn btn--primary" data-action="open" data-target="again-dialog"><i data-lucide="rotate-cw"></i>Run again</button>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab is-active" href="runs.html" aria-current="page"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="banner banner--danger" role="status"><i data-lucide="circle-x"></i><div><span class="banner-title">Failed — 2 of 14 cases do not fit 3.1.0.</span> <span class="banner-body">Both break on the <span class="mono">Payment</span> schema changed in this draft. The previous run, against 3.0.2, passed.</span></div></div>
+
+    <div class="facts"><span>Version <b class="mono">3.1.0</b> (draft)</span><span class="sep"></span><span>Spec stamp <b class="mono">sha256:7c4e…a1</b></span><span class="sep"></span><span>Contract <a href="contract.html"><b class="mono">r7</b></a></span><span class="sep"></span><span>Manual · Ada Lovelace</span><span class="sep"></span><span>Balanced · provider</span><span class="sep"></span><span><b>1.4 s</b></span><span class="sep"></span><span>today 14:02</span></div>
+
+    <div class="ctr-tiles">
+      <div class="ctr-tile"><div class="t-caps">Passed</div><div class="ctr-tile__v">10</div></div>
+      <div class="ctr-tile"><div class="t-caps">Failed</div><div class="ctr-tile__v">2</div></div>
+      <div class="ctr-tile"><div class="t-caps">Unchecked</div><div class="ctr-tile__v">1</div></div>
+      <div class="ctr-tile"><div class="t-caps">Disabled</div><div class="ctr-tile__v">1</div></div>
+    </div>
+
+    <div class="ctr-split">
+      <section class="table-wrap" aria-label="Cases, worst first">
+        <div class="table-toolbar"><span class="t-sm t-600">Cases, worst first</span><span class="spacer"></span><span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failed</span><span class="chip" data-action="chip">Unchecked</span></div>
+        <table class="table">
+          <thead><tr><th>Case</th><th>Operation</th><th>Verdict</th><th>Findings</th></tr></thead>
+          <tbody>
+            <tr class="is-selected"><td class="cell-primary">Create a card payment</td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments</span></td><td><span class="badge badge--dot" data-status="failed">Failed</span></td><td class="t-num">2 errors</td></tr>
+            <tr><td class="cell-primary">Read a payment</td><td><span class="method method--get">GET</span> <span class="ctr-path">/payments/{paymentId}</span></td><td><span class="badge badge--dot" data-status="failed">Failed</span></td><td class="t-num">1 error</td></tr>
+            <tr><td class="cell-primary">Wallet top-up</td><td><span class="ctr-path t-muted">POST /wallet/top-ups</span></td><td><span class="badge badge--dot" data-status="warn">Unchecked</span></td><td class="t-xs t-muted">no operation</td></tr>
+            <tr><td class="cell-primary">Reject a negative amount</td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments</span></td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td class="t-xs t-muted">rejected as expected</td></tr>
+            <tr><td class="cell-primary">List payments</td><td><span class="method method--get">GET</span> <span class="ctr-path">/payments</span></td><td><span class="badge badge--dot" data-status="passed">Passed</span></td><td class="t-xs t-muted">1 ignored</td></tr>
+          </tbody>
+        </table>
+        <div class="table-foot"><span class="t-xs t-subtle">5 of 14</span><div class="pager"><button class="btn btn--sm" disabled>Previous</button><button class="btn btn--sm">Next</button></div></div>
+      </section>
+
+      <aside class="ctr-aside" aria-label="Selected case">
+        <section class="card card--pad col gap-1">
+          <div class="row-between"><div class="t-h4">Create a card payment</div><a class="btn btn--link btn--sm" href="check.html">Open in Check</a></div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">“receiptUrl” is not declared on Payment.</span></div>
+            <div class="ctr-code">response.body.undeclared-property · /response/body/receiptUrl</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span>id, status, amount, currency, createdAt</span></pre></div><div><div class="t-caps mb-1">Case has</div><pre class="code code--dark"><span class="diff-add">"receiptUrl": "…"</span></pre></div></div>
+          </div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">“currency” is now required in the request.</span></div>
+            <div class="ctr-code">request.body.schema · /request/body</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span class="diff-del">required: [amount, currency, method]</span></pre></div><div><div class="t-caps mb-1">Case has</div><pre class="code code--dark"><span>amount, currency, customerId</span></pre></div></div>
+          </div>
+        </section>
+        <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+          <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+          <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">REST</button></div>
+          <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract runs show 148 --format junit --out run-148.xml</span>
+<span>apiome contract test --contract mobile-checkout --version 3.1.0   # Run again</span></pre></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="REST"><span>GET  /v1/tenants/acme/contracts/mobile-checkout/runs/148</span>
+<span>GET  …/runs/148   Accept: application/junit+xml</span>
+<span>POST /v1/tenants/acme/contracts/mobile-checkout/runs</span></pre></div></div>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="dl-menu" data-overlay style="background:transparent;align-items:flex-start;justify-content:flex-end;padding:64px 330px 0 0">
+  <div class="menu" role="menu" style="min-width:200px">
+    <button class="menu__item" role="menuitem"><i data-lucide="file-code"></i>JUnit XML</button>
+    <button class="menu__item" role="menuitem"><i data-lucide="braces"></i>JSON</button>
+    <button class="menu__item" role="menuitem"><i data-lucide="file-text"></i>Markdown</button>
+  </div>
+</div>
+<div class="overlay overlay--drawer" id="compare-drawer" data-overlay>
+  <div class="drawer" role="dialog" aria-label="Compare with the previous run">
+    <div class="drawer__header"><div><div class="drawer__title">#148 against #147</div><div class="t-xs t-muted">3.1.0 (draft) compared with 3.0.2 · same contract revision r7</div></div><button class="btn btn--ghost btn--icon" style="margin-left:auto" data-action="close" aria-label="Close"><i data-lucide="x"></i></button></div>
+    <div class="drawer__body col gap-2">
+      <div class="t-caps">Cases whose verdict changed</div>
+      <div class="ctr-ix"><i data-lucide="circle-x" style="color:var(--danger)"></i><div><div class="t-sm t-600">Create a card payment</div><div class="ctr-ix__sub">Passed → Failed</div></div><span></span></div>
+      <div class="ctr-ix"><i data-lucide="circle-x" style="color:var(--danger)"></i><div><div class="t-sm t-600">Read a payment</div><div class="ctr-ix__sub">Passed → Failed</div></div><span></span></div>
+      <div class="t-xs t-subtle">12 cases kept their verdict.</div>
+    </div>
+  </div>
+</div>
+<div class="overlay" id="again-dialog" data-overlay>
+  <div class="dialog" role="dialog" aria-labelledby="again-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="rotate-cw"></i></span><div><div class="dialog__title" id="again-t">Run again</div><div class="dialog__desc">Same contract revision, against this or another version.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="field"><label>Version</label><select class="select"><option>3.1.0 — draft (this run)</option><option>3.0.2 — latest published</option></select></div>
+      <div class="field"><label>Strictness</label><select class="select"><option>Balanced (the contract’s)</option><option>Strict</option><option>Lenient</option></select></div>
+      <pre class="code code--dark"><span>apiome contract test --contract mobile-checkout --version 3.1.0</span></pre>
+    </div>
+    <div class="dialog__footer"><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Run</button></div>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/runs/[id]</p>
+  <p>Issue: SCT-6.5 (#7407). A failed run explains itself to someone who did not write the contract. Runs are immutable: the page names the exact contract revision and spec stamp.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET /contracts/{slug}/runs/{id}</code> and <code>/runs/{id}/cases/{n}</code> (findings of the selected case); exports with <code>Accept: application/junit+xml | application/json | text/markdown</code> (SCT-3.3, ECA-1.3 exporters).</li>
+    <li>Compare: the previous run for the same contract (<code>GET /contracts/{slug}/runs?before={id}&amp;limit=1</code>) and a case-by-case verdict diff in the page.</li>
+    <li>Run again writes: <code>POST /contracts/{slug}/runs</code> with a version and profile override.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Read and download: <code>apiome contract runs show ID [--format junit|md]</code> (SCT-5.3, V2). Run again: <code>apiome contract test --contract SLUG --version V</code> (SCT-5.2, MVP).</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Running (a large contract runs as a job): an accent banner with a striped progress bar, “Checking 6 of 140 cases…”, rows fill in as they finish; Download and Compare are disabled with “Available when the run ends.”</li>
+    <li>Passed: ok banner, “Every enabled case fits 3.0.2.” Partly unchecked: warn banner naming how many and why. Could not run (spec unreadable): danger banner with the reason — never shown as a failed contract.</li>
+    <li>No previous run: Compare is disabled with “This is the first run of this contract.”</li>
+    <li>Loading: skeleton tiles and rows. Error: inline banner with Retry. Read-only: Run again is hidden; Download stays.</li>
+    <li>A run pruned by retention returns 404: “This run was removed by the retention rule (keep 200 runs, 180 days).”</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Run live against a target (SCT-8.4); triggers <i>publish</i>, <i>schedule</i> and <i>draft change</i> appear once SCT-3.4 runs them.</li>
+  </ul>
+</template>
+</body>
+</html>

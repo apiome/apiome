@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Check a workflow trace · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/workflow-trace" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Workflows</span></div>
+          <h1 class="page-title">Check a workflow trace</h1>
+          <p class="page-desc">See whether a recorded sequence of calls follows an Arazzo workflow.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" data-action="open" data-target="save-dialog"><i data-lucide="bookmark-plus"></i>Save as a contract case</button>
+          <button class="btn btn--primary"><i data-lucide="scan-search"></i>Check trace</button>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab is-active" href="workflow-trace.html" aria-current="page"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <section class="card card--pad col gap-3" aria-labelledby="s1">
+      <div class="ctr-step"><span class="step__num">1</span><h2 class="t-h4" id="s1">Workflow and trace</h2></div>
+      <div class="grid grid-3">
+        <div class="field"><label>Project</label><select class="select"><option>Payments API</option></select></div>
+        <div class="field"><label>Version</label><select class="select"><option>3.0.2 — latest published</option><option>3.1.0 — draft</option></select></div>
+        <div class="field"><label>Workflow</label><select class="select"><option>checkout — Buy the items in a cart</option><option>refund — Refund a captured payment</option></select><div class="hint">From the Arazzo documents stored with this version.</div></div>
+      </div>
+      <div class="ctr-drop ctr-drop--sm"><i data-lucide="file-up"></i><span class="t-sm"><b>checkout-run.har</b> · 7 entries, 4 kept by the filter</span><button class="btn btn--sm">Replace</button><span class="t-xs t-subtle">or paste an <span class="mono">apiome.contract.trace/v1</span> document</span></div>
+    </section>
+
+    <section class="card card--pad col gap-2" aria-labelledby="s2">
+      <div class="ctr-step"><span class="step__num">2</span><h2 class="t-h4" id="s2">Which call is which step</h2></div>
+      <table class="table table--dense"><thead><tr><th>#</th><th>Call</th><th>Step</th><th>How</th></tr></thead><tbody>
+        <tr><td class="t-num">1</td><td><span class="method method--post">POST</span> <span class="ctr-path">/carts</span></td><td><select class="select select--sm" aria-label="Step for call 1"><option>createCart</option></select></td><td class="t-xs t-muted">by operation</td></tr>
+        <tr><td class="t-num">2</td><td><span class="method method--post">POST</span> <span class="ctr-path">/carts/c_77/items</span></td><td><select class="select select--sm" aria-label="Step for call 2"><option>addItem</option></select></td><td class="t-xs t-muted">by operation</td></tr>
+        <tr><td class="t-num">3</td><td><span class="method method--post">POST</span> <span class="ctr-path">/carts/c_77/items</span></td><td><select class="select select--sm" aria-label="Step for call 3"><option>addItem (retry)</option></select></td><td class="t-xs t-muted">retry action</td></tr>
+        <tr><td class="t-num">4</td><td><span class="method method--post">POST</span> <span class="ctr-path">/checkout</span></td><td><select class="select select--sm" aria-label="Step for call 4"><option>checkout</option></select></td><td class="t-xs t-muted">by operation</td></tr>
+        <tr><td class="t-faint">—</td><td class="t-muted">no call</td><td><span class="mono t-sm">confirmPayment</span></td><td><span class="badge badge--warn">Missing</span></td></tr>
+      </tbody></table>
+      <div class="t-xs t-subtle">Mapped by walking the workflow from its first step. Change a step by hand when the guess is wrong; an ambiguous call is never guessed.</div>
+    </section>
+
+    <section class="card card--pad col gap-3" aria-labelledby="res-h" aria-live="polite">
+      <div class="row gap-2"><h2 class="t-h4" id="res-h">Result</h2><span class="badge badge--dot" data-status="failed">Failed — 2 of 5 steps</span></div>
+      <div class="ctr-split" style="grid-template-columns:240px minmax(0,1fr)">
+        <nav class="ctr-steps" aria-label="Steps">
+          <a class="ctr-steps__item" href="#"><span class="ctr-steps__dot" data-verdict="passed"></span><span><span class="t-sm t-600 mono">createCart</span><div class="t-xs t-subtle">call 1</div></span></a>
+          <a class="ctr-steps__item" href="#"><span class="ctr-steps__dot" data-verdict="passed"></span><span><span class="t-sm t-600 mono">addItem</span><div class="t-xs t-subtle">calls 2–3 · retried once</div></span></a>
+          <a class="ctr-steps__item is-active" href="#" aria-current="step"><span class="ctr-steps__dot" data-verdict="failed"></span><span><span class="t-sm t-600 mono">checkout</span><div class="t-xs t-subtle">call 4 · data flow</div></span></a>
+          <a class="ctr-steps__item" href="#"><span class="ctr-steps__dot" data-verdict="failed"></span><span><span class="t-sm t-600 mono">confirmPayment</span><div class="t-xs t-subtle">missing</div></span></a>
+          <a class="ctr-steps__item" href="#"><span class="ctr-steps__dot" data-verdict="unchecked"></span><span><span class="t-sm t-600 mono">sendReceipt</span><div class="t-xs t-subtle">calls another workflow</div></span></a>
+        </nav>
+        <div class="col gap-3">
+          <div class="row gap-2"><span class="mono t-600">checkout</span><span class="method method--post">POST</span><span class="ctr-path">/checkout</span><span class="t-xs t-subtle mono">operationId: checkoutCart</span></div>
+          <div><div class="t-caps mb-1">Operation</div><div class="row gap-2 t-sm"><i data-lucide="circle-check" style="color:var(--ok)"></i>The request and the 201 response fit <span class="mono">checkoutCart</span>.</div></div>
+          <div><div class="t-caps mb-1">Success criteria</div>
+            <table class="table table--dense"><thead><tr><th>Criterion</th><th>Expected</th><th>Actual</th><th></th></tr></thead><tbody>
+              <tr><td class="mono t-xs">$statusCode == 201</td><td class="mono t-xs">201</td><td class="mono t-xs">201</td><td><span class="badge badge--dot" data-status="passed">Holds</span></td></tr>
+              <tr><td class="mono t-xs">$response.body#/status == "placed"</td><td class="mono t-xs">"placed"</td><td class="mono t-xs">"placed"</td><td><span class="badge badge--dot" data-status="passed">Holds</span></td></tr>
+            </tbody></table>
+          </div>
+          <div><div class="t-caps mb-1">Data passed between steps</div>
+            <table class="table table--dense"><thead><tr><th>Request value</th><th>Expression</th><th>From earlier steps</th><th>Sent</th><th></th></tr></thead><tbody>
+              <tr><td class="mono t-xs">body#/cartId</td><td class="mono t-xs">$steps.createCart.outputs.cartId</td><td class="mono t-xs">"c_77"</td><td class="mono t-xs">"c_77"</td><td><span class="badge badge--dot" data-status="passed">Same</span></td></tr>
+              <tr><td class="mono t-xs">body#/total</td><td class="mono t-xs">$steps.addItem.outputs.total</td><td class="mono t-xs">2500</td><td class="mono t-xs">1250</td><td><span class="badge badge--dot" data-status="failed">Differs</span></td></tr>
+            </tbody></table>
+            <div class="ctr-code mt-1">workflow.dataflow.mismatch · step checkout · /request/body/total</div>
+          </div>
+          <div class="banner banner--neutral"><i data-lucide="info"></i><div class="t-xs"><span class="mono">sendReceipt</span> calls another workflow (<span class="mono">workflowId: notify</span>). Steps like it are not supported yet and are left out of the verdict.</div></div>
+        </div>
+      </div>
+    </section>
+
+    <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+      <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+      <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">REST</button></div>
+      <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract trace checkout-run.har \</span>
+<span>  --project payments-api --version 3.0.2 \</span>
+<span>  --workflow checkout --from har --format junit --out trace.xml</span></pre><div class="t-xs t-subtle mt-2"><span class="mono">apiome arazzo run</span> <i>executes</i> a workflow against a target; <span class="mono">apiome contract trace</span> checks calls you already made.</div></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="REST"><span>POST /v1/tenants/acme/contracts/check-trace</span></pre></div></div>
+    </section>
+  </div>
+</main>
+
+<div class="overlay" id="save-dialog" data-overlay>
+  <div class="dialog" role="dialog" aria-labelledby="save-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="bookmark-plus"></i></span><div><div class="dialog__title" id="save-t">Save as a contract case</div><div class="dialog__desc">The whole trace becomes one case, checked step by step.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="field"><label>Contract</label><select class="select"><option>Checkout flow — Payments API</option><option>New contract…</option></select></div>
+      <div class="field"><label>Case name</label><input class="input" value="Checkout with one retry" /></div>
+      <pre class="code code--dark"><span>apiome contract push checkout-flow.contract.yaml</span></pre>
+    </div>
+    <div class="dialog__footer"><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Save case</button></div>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/workflows</p>
+  <p>Issue: SCT-6.6 (#7408). Pick a stored workflow (COA-1.5), give a trace or a HAR, check the mapping, read a step rail with verdicts. Per step: the operation check, each success criterion with expected and actual, and the data-flow table.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>POST /v1/tenants/{t}/contracts/check-trace</code> (SCT-4.3) — stateless; the response carries the mapping (mapped / unmapped / missing), and per step the findings, criteria and data-flow rows. A hand-fixed mapping is sent back as <code>stepId</code> on each exchange of the <code>apiome.contract.trace/v1</code> document.</li>
+    <li>The stored workflows of a version (COA-1.5 reads) — the Workflow picker.</li>
+    <li>Save as a contract case writes <code>POST /contracts/{slug}/cases</code> with <code>kind: trace</code>.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Check: <code>apiome contract trace FILE --project P --version V --workflow ID [--from trace|har]</code> with the profile, mode, ignore and format options of <code>check</code> (SCT-5.4). Save as a case: <code>apiome contract push FILE</code> (SCT-5.3, V2).</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Before a trace: the Result card is an <code>.empty</code> — “Upload a trace or a HAR, then Check trace.” <i>Check trace</i> is disabled with “Pick a workflow and add a trace.”</li>
+    <li>A version without stored workflows: the picker is empty — “This version has no Arazzo workflow. Import one with the spec.”</li>
+    <li>Unmapped call: listed with “No step expects this call here” and a step picker. Missing step: amber row, failed in the rail. A criterion that cannot be evaluated: “unchecked” with the reason.</li>
+    <li>Loading: skeleton rail and rows. Error: inline banner with Retry. Read-only: <i>Save as a contract case</i> is hidden.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Steps that call another workflow: reported <code>unsupported</code> with the reason (amber in the rail), as in COA-1.7. Traces from an <code>apiome arazzo run</code> evidence record or a mock capture (SCT-4.4).</li>
+  </ul>
+</template>
+</body>
+</html>

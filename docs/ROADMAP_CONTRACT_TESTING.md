@@ -128,7 +128,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-1.2 · [#7375](https://github.com/apiome/apiome/issues/7375) | Mockups for the Contracts area | One HTML mockup per screen with implementation notes, before any screen is built. | contracts, ui, design-system, mvp, documentation | Y | Y | M | docs/mockups/contract-testing |
 | SCT-1.3 · [#7376](https://github.com/apiome/apiome/issues/7376) | Exchange document format and parsers | Define `apiome.contract.exchange/v1` and read JSON, HAR, raw HTTP and curl into it. | contracts, rest, cli, data-model, mvp | Y | Y | M | apiome-rest (`app/contract_exchange*.py`), apiome-cli |
 | SCT-1.4 · [#7377](https://github.com/apiome/apiome/issues/7377) | Permission, API-key scopes, audit and limits | A `contracts` resource in RBAC, `contracts:*` key scopes, audit events and rate limits. | contracts, rest, roles, api-keys, security, mvp | Y | Y | S | apiome-rest (`app/permissions.py`, `app/auth.py`), apiome-db, apiome-ui roles |
 
@@ -142,7 +141,8 @@ flowchart LR
 - **Technical Stack:** Next.js, FastAPI, Typer, Jest, Docusaurus.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-vs-pacts.mdx` (new, Ship ▸ Contracts); `ship/pact-broker/overview.mdx`, `ship/pact-broker/can-i-deploy.mdx` and `ship/contract-testing-and-ci-gates.mdx` updated for the signal name. Screenshots: Any Pact screenshot whose copy changes (ids `pact-setup`, `pact-export`, `pact-overview`); light + dark. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note: the signal rename and its alias.
 
-**SCT-1.2 · #7375 Mockups for the Contracts area**
+**✅ SCT-1.2 · #7375 Mockups for the Contracts area — Complete**
+- **Mockups:** [`docs/mockups/contract-testing/`](mockups/contract-testing/) — [`overview.html`](mockups/contract-testing/overview.html) (SCT-6.1), [`check.html`](mockups/contract-testing/check.html) (SCT-6.2), [`contracts.html`](mockups/contract-testing/contracts.html) (SCT-6.3), [`contract.html`](mockups/contract-testing/contract.html) (SCT-6.4), [`run.html`](mockups/contract-testing/run.html) and [`runs.html`](mockups/contract-testing/runs.html) (SCT-6.5), [`workflow-trace.html`](mockups/contract-testing/workflow-trace.html) (SCT-6.6), [`settings.html`](mockups/contract-testing/settings.html) (SCT-6.8), [`publish-card.html`](mockups/contract-testing/publish-card.html) (SCT-7.1). Each page's **Notes** list the REST routes read, the `apiome contract` command, the states and what is out of MVP.
 - **Problem:** PFX epics 5 and 8 showed what happens when screens are built from partial mockups: ten commands had no screen and a second epic was needed. The Contracts area has no design at all.
 - **Solution/Scope:** Create `docs/mockups/contract-testing/` in the house style of `docs/mockups/pacts/` (shared `pacts.css` / `.js` copied and renamed): `overview.html` (landing, status strip, table, Start something), `check.html` (check a payload: source tabs, operation picker, result with expected beside actual), `contracts.html` (list), `contract.html` (detail with cases and the case editor), `run.html` (one run), `runs.html` (history), `workflow-trace.html` (trace check), `settings.html`, `publish-card.html` (the Contracts card of the Publish dialog). Each mockup ends with implementation notes: REST routes read, the equivalent `apiome contract` command, empty / loading / error / read-only states, and what is out of MVP. Follow DESIGN.md (one primary action, 14-word descriptions, disabled buttons with a reason).
 - **Acceptance Criteria:** Nine mockups render in light and dark; every `apiome contract` command planned in SCT-EPIC-5 is named on a screen and every screen that writes names its command; the mockups are linked from this roadmap and from each UI issue.
@@ -472,7 +472,7 @@ erDiagram
 
 ### SCT-EPIC-6 · [#7371](https://github.com/apiome/apiome/issues/7371) — Contracts workspace UI
 
-**Goal.** A Contracts area in the rail, beside Pacts, where a user checks a payload, keeps contracts, reads runs and checks workflow traces. Every screen shows its command.
+**Goal.** A Contracts area in the rail, beside Pacts, where a user checks a payload, keeps contracts, reads runs and checks workflow traces. Every screen shows its command. **Mockups:** [`docs/mockups/contract-testing/`](mockups/contract-testing/) (SCT-1.2).
 
 ```
  Ship ▸ Contracts                                   Ship ▸ Pacts  (unchanged)

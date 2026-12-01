@@ -1,0 +1,225 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Check a payload · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/check" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Check</span></div>
+          <h1 class="page-title">Check a payload</h1>
+          <p class="page-desc">See whether a request or response fits an operation of your spec.</p>
+        </div>
+        <div class="page-actions">
+          <button class="btn" data-action="open" data-target="save-dialog"><i data-lucide="bookmark-plus"></i>Save as a contract case</button>
+          <button class="btn btn--primary"><i data-lucide="scan-search"></i>Check</button>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab is-active" href="check.html" aria-current="page"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab" href="settings.html"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="ctr-split">
+      <div class="col gap-4">
+
+        <section class="card card--pad col gap-3" aria-labelledby="s1">
+          <div class="ctr-step"><span class="step__num">1</span><h2 class="t-h4" id="s1">Against</h2></div>
+          <div class="grid grid-3">
+            <div class="field"><label for="proj">Project</label><select class="select" id="proj"><option>Payments API</option><option>Ledger API</option></select></div>
+            <div class="field"><label for="ver">Version</label><select class="select" id="ver"><option>3.1.0 — draft</option><option>3.0.2 — latest published</option><option>3.0.1</option></select></div>
+            <div class="field"><label for="op">Operation</label><select class="select" id="op"><option>Detect from the request</option><option>POST /payments · createPayment</option><option>GET /payments/{paymentId} · getPayment</option><option>POST /payments/{paymentId}/refunds · createRefund</option></select><div class="hint">Searchable. Pick one when you only have a body.</div></div>
+          </div>
+        </section>
+
+        <section class="card card--pad col gap-3" aria-labelledby="s2">
+          <div class="ctr-step"><span class="step__num">2</span><h2 class="t-h4" id="s2">Your payload</h2></div>
+          <div class="tabs" role="tablist" data-tabs="src">
+            <button class="tab is-active" role="tab" data-action="tab" data-target="src-0"><i data-lucide="arrow-left-right"></i>Request and response</button>
+            <button class="tab" role="tab" data-action="tab" data-target="src-1"><i data-lucide="clipboard-paste"></i>Paste</button>
+            <button class="tab" role="tab" data-action="tab" data-target="src-2"><i data-lucide="file-up"></i>Upload</button>
+          </div>
+          <div id="src">
+            <div data-tab-panel="src-0" class="col gap-3">
+              <div class="grid grid-2">
+                <div class="col gap-2">
+                  <div class="t-caps">Request</div>
+                  <div class="row gap-2"><select class="select select--sm" style="width:96px" aria-label="Method"><option>POST</option><option>GET</option><option>PUT</option><option>PATCH</option><option>DELETE</option></select><input class="input mono" value="https://api.acme.dev/v3/payments" aria-label="URL" /></div>
+                  <div class="field"><label>Headers</label><textarea class="textarea input--mono" style="min-height:56px">Content-Type: application/json
+Authorization: Bearer ••••••</textarea></div>
+                  <div class="field"><label>Body</label><textarea class="textarea input--mono" style="min-height:120px">{
+  "amount": 1250,
+  "currency": "EUR",
+  "customerId": "cus_42"
+}</textarea></div>
+                </div>
+                <div class="col gap-2">
+                  <div class="t-caps">Response</div>
+                  <div class="row gap-2"><input class="input mono" style="width:96px" value="201" aria-label="Status" /><span class="t-xs t-subtle">Leave empty to check the request only.</span></div>
+                  <div class="field"><label>Headers</label><textarea class="textarea input--mono" style="min-height:56px">Content-Type: application/json
+Location: /v3/payments/pay_9f31</textarea></div>
+                  <div class="field"><label>Body</label><textarea class="textarea input--mono" style="min-height:120px">{
+  "id": "pay_9f31",
+  "status": "pending",
+  "amount": "1250",
+  "receiptUrl": "https://r.acme.dev/9f31"
+}</textarea></div>
+                </div>
+              </div>
+            </div>
+            <div data-tab-panel="src-1" hidden class="col gap-2">
+              <div class="field"><label>Raw HTTP, a curl command or an exchange document</label><textarea class="textarea input--mono" style="min-height:160px">curl -X POST https://api.acme.dev/v3/payments \
+  -H 'Content-Type: application/json' \
+  -d '{"amount":1250,"currency":"EUR","customerId":"cus_42"}'</textarea></div>
+              <div class="row gap-2 t-xs t-subtle"><span class="badge badge--outline">Detected: curl</span>Request only. Add a response on the first tab to check both.</div>
+            </div>
+            <div data-tab-panel="src-2" hidden class="col gap-3">
+              <div class="ctr-drop"><i data-lucide="file-up"></i><span class="t-sm t-600">Drop a HAR or exchange files</span><span class="t-xs t-subtle">Up to 5,000 exchanges, 2 MiB per body.</span><button class="btn btn--sm">Browse</button></div>
+              <div class="table-wrap">
+                <div class="table-toolbar"><span class="t-sm t-600">checkout-session.har</span><span class="t-xs t-subtle">212 entries · 48 match this project</span><span class="spacer"></span><div class="input-wrap"><i data-lucide="filter"></i><input class="input" placeholder="Filter by URL, method or status" aria-label="Filter entries" /></div></div>
+                <table class="table table--dense"><thead><tr><th><input type="checkbox" aria-label="Select all" /></th><th>Call</th><th>Status</th><th>Operation</th></tr></thead><tbody>
+                  <tr><td><input type="checkbox" aria-label="Select" /></td><td><span class="method method--post">POST</span> <span class="ctr-path">/v3/payments</span></td><td class="t-num">201</td><td class="mono t-xs">createPayment</td></tr>
+                  <tr><td><input type="checkbox" aria-label="Select" /></td><td><span class="method method--get">GET</span> <span class="ctr-path">/v3/payments/pay_9f31</span></td><td class="t-num">200</td><td class="mono t-xs">getPayment</td></tr>
+                  <tr><td><input type="checkbox" aria-label="Select" /></td><td><span class="method method--get">GET</span> <span class="ctr-path">/v3/health</span></td><td class="t-num">200</td><td class="t-xs t-subtle">No operation</td></tr>
+                </tbody></table>
+                <div class="table-foot"><span class="t-xs t-subtle">3 of 212 shown</span><span class="row gap-2"><span class="ctr-why">Pick at least one entry.</span><button class="btn btn--sm" disabled>Check 0 selected</button></span></div>
+              </div>
+            </div>
+          </div>
+          <div class="row wrap gap-4">
+            <div class="field"><label>Strictness</label><div class="segmented segmented--sm" role="group" aria-label="Strictness"><button>Strict</button><button class="is-active">Balanced</button><button>Lenient</button></div></div>
+            <div class="field"><label>Read the response as</label><div class="segmented segmented--sm" role="group" aria-label="Reading"><button class="is-active" title="The response must satisfy the schema">Provider</button><button title="The response lists the fields you rely on; missing optional fields are fine">Consumer</button></div></div>
+          </div>
+        </section>
+
+        <!-- Result -->
+        <section class="card card--pad col gap-3" aria-labelledby="res-h" aria-live="polite">
+          <div class="row-between wrap gap-2">
+            <div class="row gap-2"><h2 class="t-h4" id="res-h">Result</h2><span class="badge badge--dot" data-status="failed">Failed</span></div>
+            <div class="row gap-2 t-sm"><span class="method method--post">POST</span><span class="ctr-path">/payments</span><span class="mono t-xs t-subtle">createPayment · matched by path and method</span><a class="btn btn--link btn--sm" href="../build/versions.html">Open in the spec</a></div>
+          </div>
+          <div class="ctr-tiles">
+            <div class="ctr-tile"><div class="t-caps">Errors</div><div class="ctr-tile__v">2</div></div>
+            <div class="ctr-tile"><div class="t-caps">Warnings</div><div class="ctr-tile__v">1</div></div>
+            <div class="ctr-tile"><div class="t-caps">Unchecked</div><div class="ctr-tile__v">0</div></div>
+            <div class="ctr-tile"><div class="t-caps">Ignored</div><div class="ctr-tile__v">0</div></div>
+          </div>
+
+          <div class="t-caps mt-2">Response · body</div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">“amount” is a string; the spec says integer.</span><span class="ctr-code">response.body.schema</span></div>
+            <div class="t-xs t-subtle mono">at /response/body/amount · spec #/components/schemas/Payment/properties/amount</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span class="diff-del">"amount": { "type": "integer", "minimum": 1 }</span></pre></div><div><div class="t-caps mb-1">You sent</div><pre class="code code--dark"><span class="diff-add">"amount": "1250"</span></pre></div></div>
+          </div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">“receiptUrl” is not declared on Payment in 3.1.0.</span><span class="ctr-code">response.body.undeclared-property</span></div>
+            <div class="t-xs t-subtle mono">at /response/body/receiptUrl · spec #/components/schemas/Payment (additionalProperties: false)</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span>id, status, amount, currency, createdAt</span></pre></div><div><div class="t-caps mb-1">You sent</div><pre class="code code--dark"><span class="diff-add">"receiptUrl": "https://r.acme.dev/9f31"</span></pre></div></div>
+            <div class="row gap-2"><button class="btn btn--sm" data-action="open" data-target="ignore-dialog"><i data-lucide="eye-off"></i>Ignore with a reason</button><span class="t-xs t-subtle">3.0.2 declares it — this is a change in the draft.</span></div>
+          </div>
+
+          <div class="t-caps mt-2">Request · headers</div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--warn">Warning</span><span class="t-600">Header “Idempotency-Key” is required and was not sent.</span><span class="ctr-code">request.header.missing</span></div>
+            <div class="t-xs t-subtle mono">at /request/headers · spec #/paths/~1payments/post/parameters/0</div>
+          </div>
+          <div class="t-xs t-subtle">Credential values are never shown or kept: the check only looks for an <span class="mono">Authorization</span> header where the operation needs one.</div>
+        </section>
+      </div>
+
+      <aside class="ctr-aside" aria-label="This check">
+        <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+          <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+          <div class="tabs tabs--pills" role="tablist" data-tabs="cli"><button class="tab is-active" role="tab" data-action="tab" data-target="cli-0">apiome</button><button class="tab" role="tab" data-action="tab" data-target="cli-1">curl</button><button class="tab" role="tab" data-action="tab" data-target="cli-2">GitHub Action</button></div>
+          <div id="cli"><div data-tab-panel="cli-0"><pre class="code code--dark" aria-label="apiome"><span>apiome contract check exchange.json \</span>
+<span>  --project payments-api --version 3.1.0 \</span>
+<span>  --operation createPayment \</span>
+<span>  --profile balanced --mode provider</span></pre><div class="t-xs t-subtle mt-2">Exit 0 passed · 9 failed · 8 unchecked with <span class="mono">--fail-on-unchecked</span>.</div></div><div data-tab-panel="cli-1" hidden><pre class="code code--dark" aria-label="curl"><span>curl -X POST \</span>
+<span>  https://apiome.acme.dev/v1/tenants/acme/contracts/check \</span>
+<span>  -H "Authorization: Bearer $APIOME_API_KEY" \</span>
+<span>  -d @check.json</span></pre></div><div data-tab-panel="cli-2" hidden><pre class="code code--dark" aria-label="GitHub Action"><span>- uses: apiome/contract-action@v1</span>
+<span>  with:</span>
+<span>    path: contracts/</span>
+<span>    project: payments-api</span>
+<span>    version: 3.1.0</span></pre></div></div>
+        </section>
+        <section class="card card--pad col gap-2">
+          <div class="t-caps">Keep this check</div>
+          <p class="t-sm t-muted">Save it as a case of a contract, and it runs again against every version you choose.</p>
+          <button class="btn btn--sm" data-action="open" data-target="save-dialog"><i data-lucide="bookmark-plus"></i>Save as a contract case</button>
+        </section>
+      </aside>
+    </div>
+  </div>
+</main>
+
+<div class="overlay" id="save-dialog" data-overlay>
+  <div class="dialog" role="dialog" aria-labelledby="save-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="bookmark-plus"></i></span><div><div class="dialog__title" id="save-t">Save as a contract case</div><div class="dialog__desc">Add this exchange to a contract so it runs again later.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="field"><label>Contract</label><select class="select"><option>Mobile checkout — Payments API</option><option>Partner refunds — Payments API</option><option>New contract…</option></select></div>
+      <div class="field"><label>Case name</label><input class="input" value="Create a card payment" /></div>
+      <div class="field"><label>Expect</label><div class="segmented segmented--sm" role="group" aria-label="Expect"><button class="is-active">Valid</button><button title="The spec must reject this payload">Invalid</button></div></div>
+      <div class="banner"><i data-lucide="shield"></i><div class="t-xs"><span class="banner-title">Before it is stored:</span> the <span class="mono">Authorization</span> header is replaced with a placeholder. You will see the list on the case.</div></div>
+      <pre class="code code--dark"><span>apiome contract push mobile-checkout.contract.yaml</span></pre>
+    </div>
+    <div class="dialog__footer"><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" data-action="close">Save case</button></div>
+  </div>
+</div>
+<div class="overlay" id="ignore-dialog" data-overlay>
+  <div class="dialog" role="dialog" aria-labelledby="ign-t">
+    <div class="dialog__header"><span class="icon-tile icon-tile--accent"><i data-lucide="eye-off"></i></span><div><div class="dialog__title" id="ign-t">Ignore a finding</div><div class="dialog__desc">For this check only. Saved contracts keep their own ignore rules.</div></div></div>
+    <div class="dialog__body col gap-3">
+      <div class="field"><label>Rule</label><input class="input mono" value="response.body.undeclared-property" readonly /></div>
+      <div class="field"><label>Where</label><select class="select"><option>Only at /response/body/receiptUrl</option><option>Anywhere in this operation</option><option>Everywhere</option></select></div>
+      <div class="field"><label>Reason</label><input class="input" placeholder="Why this finding does not matter" /></div>
+    </div>
+    <div class="dialog__footer"><span class="ctr-why" style="margin-right:auto">A reason is required.</span><button class="btn" data-action="close">Cancel</button><button class="btn btn--primary" disabled>Ignore</button></div>
+  </div>
+</div>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/check</p>
+  <p>Issue: SCT-6.2 (#7404). The headline screen: an answer in the browser without saving anything. Project, version, operation, strictness and reading live in the address; payloads never leave the page except in the check call.</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>POST /v1/tenants/{t}/contracts/check</code> (SCT-2.5) — stateless, scope <code>contracts:check</code>. The body is an <code>apiome.contract.exchange/v1</code> document (SCT-1.3), or <code>source: har|http|curl</code> with the raw text.</li>
+    <li><code>GET /v1/tenants/{t}/projects</code>, the project's versions (drafts included) and its operations — the pickers.</li>
+    <li>Save as a contract case: <code>GET /v1/tenants/{t}/contracts?project=…</code> (picker) and <code>POST /v1/tenants/{t}/contracts/{slug}/cases</code> (SCT-3.2).</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Check: <code>apiome contract check [FILE…|-] --project P --version V</code> with <code>--from json|har|http|curl</code>, <code>--operation</code>, <code>--request-body</code> / <code>--response-body --status</code>, <code>--profile</code>, <code>--mode provider|consumer</code>, <code>--ignore CODE[:reason]</code>, <code>--base-path</code>, <code>--har-filter</code>, <code>--json</code>, <code>--format junit|md|sarif</code> (SCT-5.1).</li>
+    <li>Save as a contract case writes: <code>apiome contract push FILE</code> (SCT-5.3, V2) — the dialog shows it.</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Before the first check: the Result card is an <code>.empty</code> — “Paste a request or a response, then Check.” <i>Check</i> is disabled until there is a payload (reason beside it).</li>
+    <li>Checking: the Result card shows skeleton tiles; a HAR of thousands of entries shows a progress line, and the entry list is virtualised.</li>
+    <li>Passed: green verdict, tiles at 0, “Every part of the exchange fits <code>createPayment</code>.” Unchecked: amber verdict with the reason (“No operation matches <code>GET /v3/health</code> — pick one”). Could not resolve: the operation picker opens with the candidates (ambiguous) or the methods the path has (no-method).</li>
+    <li>Failed: findings grouped by part (request path / query / headers / body, response status / headers / body), each with the spec fragment beside what was sent; body findings are also marked in the body editor’s gutter, and the operation links to the spec viewer.</li>
+    <li>Error: one inline banner — “The check could not run: version 3.1.0 is not readable — try again.” Problem details from REST are shown as text, never as JSON.</li>
+    <li>Read-only: checking needs only <code>contracts:check</code>; <i>Save as a contract case</i> is hidden without <code>contracts:edit</code>.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>Offline check against a local spec file (<code>--spec</code>, SCT-5.7); XML, text and binary bodies (SCT-2.6) read “unchecked” with the reason; AsyncAPI, GraphQL and gRPC (SCT-EPIC-8); entry points from an operation, Try-it and the mock (SCT-6.7).</li>
+  </ul>
+</template>
+</body>
+</html>

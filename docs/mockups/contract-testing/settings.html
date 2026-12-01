@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Contracts settings · Apiome mockup</title>
+<link rel="stylesheet" href="../assets/hive.css" />
+<link rel="stylesheet" href="contracts.css" />
+<script src="../assets/hive.js" defer></script>
+<script src="contracts.js" defer></script>
+</head>
+<body data-shell="app" data-nav="contracts" data-page="contract-testing/settings" data-tenant="Acme Corp">
+<main class="page">
+  <header class="page-header page-header--with-tabs">
+    <div class="page-header__inner">
+      <div class="page-header__row">
+        <div class="min-w-0">
+          <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Settings</span></div>
+          <h1 class="page-title">Contracts settings</h1>
+          <p class="page-desc">Workspace defaults for checks, contracts, runs and the publish gate.</p>
+        </div>
+        <div class="page-actions">
+          <span class="ctr-why">No changes to save.</span>
+          <button class="btn btn--primary" disabled><i data-lucide="save"></i>Save changes</button>
+        </div>
+      </div>
+      <nav class="tabs" aria-label="Contracts">
+        <a class="tab" href="overview.html"><i data-lucide="layout-dashboard"></i>Overview</a>
+        <a class="tab" href="check.html"><i data-lucide="scan-search"></i>Check</a>
+        <a class="tab" href="contracts.html"><i data-lucide="clipboard-list"></i>Contracts</a>
+        <a class="tab" href="runs.html"><i data-lucide="history"></i>Runs</a>
+        <a class="tab" href="workflow-trace.html"><i data-lucide="workflow"></i>Workflows</a>
+        <a class="tab is-active" href="settings.html" aria-current="page"><i data-lucide="settings-2"></i>Settings</a>
+      </nav>
+    </div>
+  </header>
+
+  <div class="page-body">
+    <div class="col gap-4" style="max-width:880px">
+      <section class="card card--pad col gap-3" aria-labelledby="def-h">
+        <div><h2 class="t-h4" id="def-h">Defaults</h2><p class="t-sm t-muted">Used by the Check page and by new contracts. A contract can change its own.</p></div>
+        <div class="field"><label>Strictness</label>
+          <div class="grid grid-3" role="radiogroup" aria-label="Strictness">
+            <label class="ctr-opt"><input type="radio" name="prof" /><span class="grow"><span class="ctr-opt__title">Strict</span><div class="ctr-opt__desc">Undeclared parameters and fields are errors.</div></span></label>
+            <label class="ctr-opt is-active"><input type="radio" name="prof" checked /><span class="grow"><span class="ctr-opt__title">Balanced</span><div class="ctr-opt__desc">Undeclared parameters are warnings.</div></span></label>
+            <label class="ctr-opt"><input type="radio" name="prof" /><span class="grow"><span class="ctr-opt__title">Lenient</span><div class="ctr-opt__desc">Only shape and required fields fail.</div></span></label>
+          </div>
+        </div>
+        <div class="field"><label>Read responses as</label>
+          <div class="grid grid-2" role="radiogroup" aria-label="Reading">
+            <label class="ctr-opt is-active"><input type="radio" name="mode" checked /><span class="grow"><span class="ctr-opt__title">Provider</span><div class="ctr-opt__desc">The response must satisfy the schema.</div></span></label>
+            <label class="ctr-opt"><input type="radio" name="mode" /><span class="grow"><span class="ctr-opt__title">Consumer</span><div class="ctr-opt__desc">The response lists what you rely on; missing optional fields are fine.</div></span></label>
+          </div>
+        </div>
+      </section>
+
+      <section class="card card--pad col gap-3" aria-labelledby="ret-h">
+        <div><h2 class="t-h4" id="ret-h">Run history</h2><p class="t-sm t-muted">Older runs are removed. The latest run per version is always kept.</p></div>
+        <div class="grid grid-2">
+          <div class="field"><label>Keep the last</label><div class="row gap-2"><input class="input" style="width:100px" value="200" aria-label="Runs to keep" /><span class="t-sm">runs per contract</span></div></div>
+          <div class="field"><label>And at most</label><div class="row gap-2"><input class="input" style="width:100px" value="180" aria-label="Days to keep" /><span class="t-sm">days</span></div></div>
+        </div>
+      </section>
+
+      <section class="card card--pad col gap-3" aria-labelledby="ign-h">
+        <div class="row-between"><div><h2 class="t-h4" id="ign-h">Ignore everywhere</h2><p class="t-sm t-muted">Findings every contract and check skips. Each needs a reason.</p></div><button class="btn btn--sm"><i data-lucide="plus"></i>Add a rule</button></div>
+        <div class="ctr-rule"><span><span class="mono">request.header.undeclared</span> for <span class="mono">X-Request-Id</span> — “added by the gateway” · no expiry</span><button class="btn btn--ghost btn--sm btn--icon" aria-label="Remove rule"><i data-lucide="x"></i></button></div>
+      </section>
+
+      <section class="card card--pad col gap-3" aria-labelledby="gate-h">
+        <div><h2 class="t-h4" id="gate-h">When a version would break a contract</h2><p class="t-sm t-muted">What the Publish dialog does with failing bound contracts.</p></div>
+        <div class="grid grid-3" role="radiogroup" aria-label="Publish gate">
+          <label class="ctr-opt"><input type="radio" name="gate" /><span class="grow"><span class="ctr-opt__title">Say nothing</span><div class="ctr-opt__desc">No Contracts card in Publish.</div></span></label>
+          <label class="ctr-opt is-active"><input type="radio" name="gate" checked /><span class="grow"><span class="ctr-opt__title">Warn</span><div class="ctr-opt__desc">Show the card; publishing is allowed.</div></span></label>
+          <label class="ctr-opt"><input type="radio" name="gate" /><span class="grow"><span class="ctr-opt__title">Block</span><div class="ctr-opt__desc">Publishing needs a reason, which is audited.</div></span></label>
+        </div>
+        <a class="btn btn--link btn--sm" href="publish-card.html" style="align-self:flex-start">See the Publish dialog card</a>
+      </section>
+
+      <section class="card card--pad col gap-2" aria-labelledby="ag-h">
+        <h2 class="t-h4" id="ag-h">Agents</h2>
+        <div class="switch-row"><div><div class="sw-title">Agents can start contract runs</div><div class="t-xs t-subtle">Checks and reads are always allowed with the right key. Starting a run is audited.</div></div><button class="switch" role="switch" aria-checked="false" data-action="switch" aria-label="Agents can start runs"></button></div>
+      </section>
+
+      <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
+        <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
+        <pre class="code code--dark" aria-label="REST"><span>GET /v1/tenants/acme/contracts/settings</span>
+<span>PUT /v1/tenants/acme/contracts/settings</span></pre>
+        <div class="t-xs t-subtle mt-2">No <span class="mono">apiome contract</span> command writes workspace settings; the parity ledger lists this screen with that reason.</div>
+      </section>
+    </div>
+  </div>
+</main>
+<template id="notes">
+  <p class="route">/ade/dashboard/contracts/settings</p>
+  <p>Issue: SCT-6.8 (#7410), <b>V2</b>. The tab is in the MVP tab row; until SCT-6.8 ships it shows the built-in defaults read-only with one line: “Workspace defaults arrive in a later release.” (a <code>ComingNext</code> line, never a dead control).</p>
+  <h4>REST routes read</h4>
+  <ul>
+    <li><code>GET|PUT /v1/tenants/{t}/contracts/settings</code> — default profile and reading, retention (count and days), workspace ignore rules (reason and expiry required), the agents switch (SCT-5.6) and the publish-gate policy (SCT-7.1). Audit event <code>contracts.settings.update</code>.</li>
+  </ul>
+  <h4>Equivalent command</h4>
+  <ul>
+    <li>Writes: <code>PUT /v1/tenants/{t}/contracts/settings</code> only. No <code>apiome contract</code> command is planned in SCT-EPIC-5; the parity ledger (SCT-6.9) carries this write route with the reason “workspace admin setting, REST only”.</li>
+  </ul>
+  <h4>States</h4>
+  <ul>
+    <li>Unchanged: <i>Save changes</i> disabled with “No changes to save.” Invalid: a rule without a reason disables Save with “Every ignore rule needs a reason.”</li>
+    <li>Read-only without <code>contracts:delete</code> (the Contracts admin permission): every control is read-only and a neutral banner says “You can view these settings. Ask a workspace admin to change them.”</li>
+    <li>Loading: skeleton cards. Error: inline banner with Retry; nothing is editable until it loads.</li>
+  </ul>
+  <h4>Out of MVP</h4>
+  <ul>
+    <li>The whole page is V2 (SCT-6.8). The publish-gate block depends on SCT-7.1, the agents switch on SCT-5.6.</li>
+  </ul>
+</template>
+</body>
+</html>

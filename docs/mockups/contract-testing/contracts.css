@@ -1,0 +1,121 @@
+/* Contracts mockups — shared page helpers (tokens only). Copied from the sibling area's stylesheet
+   and renamed: prefixed `ctr-` so nothing collides with hive.css's own .split / .kv / .method, nor
+   with the sibling area's `ct-` helpers. Candidates for promotion are listed in README. */
+.ctr-split { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 20px; align-items: start; }
+.ctr-aside { position: sticky; top: 16px; display: flex; flex-direction: column; gap: 12px; }
+@media (max-width: 1180px) { .ctr-split { grid-template-columns: minmax(0, 1fr); } .ctr-aside { position: static; } }
+
+.ctr-step { display: flex; align-items: center; gap: 8px; }
+.ctr-opt { display: flex; gap: 12px; align-items: flex-start; padding: 12px 14px; border-radius: var(--r-lg); box-shadow: 0 0 0 1px var(--border) inset; background: var(--bg-surface); text-align: left; width: 100%; cursor: pointer; transition: box-shadow var(--dur-fast); }
+.ctr-opt:hover { box-shadow: 0 0 0 1px var(--border-strong) inset; }
+.ctr-opt.is-active { box-shadow: 0 0 0 2px var(--accent) inset; }
+.ctr-opt__title { font-size: var(--fs-sm); font-weight: 600; }
+.ctr-opt__desc { font-size: var(--fs-xs); color: var(--fg-muted); margin-top: 2px; }
+.ctr-opt > input { margin-top: 3px; }
+
+.ctr-drop { border: 1.5px dashed var(--border-strong); border-radius: var(--r-lg); padding: 20px; display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; background: var(--bg-canvas); }
+.ctr-drop--sm { padding: 12px; flex-direction: row; justify-content: center; gap: 10px; }
+
+.ctr-ix { display: grid; grid-template-columns: 20px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 10px 0; border-bottom: 1px solid var(--border); }
+.ctr-ix:last-child { border-bottom: 0; }
+.ctr-ix > [data-lucide] { margin-top: 3px; width: 16px; height: 16px; }
+.ctr-ix__sub { font-size: var(--fs-xs); color: var(--fg-muted); margin-top: 3px; }
+.ctr-path { font-family: var(--font-mono); font-size: var(--fs-sm); overflow-wrap: anywhere; }
+
+.ctr-tile { padding: 12px 14px; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--border) inset; background: var(--bg-surface); }
+.ctr-tile__v { font-size: var(--fs-xl); font-weight: 600; margin-top: 4px; font-variant-numeric: tabular-nums; }
+.ctr-log { font-family: var(--font-mono); font-size: var(--fs-2xs); line-height: 1.7; background: var(--bg-inset); border-radius: var(--r-md); padding: 10px 12px; max-height: 170px; overflow: auto; white-space: pre; }
+.ctr-bar { display: flex; height: 8px; border-radius: var(--r-full); overflow: hidden; background: var(--bg-inset); }
+.ctr-bar > span { display: block; height: 100%; }
+.ctr-rec { width: 8px; height: 8px; border-radius: 50%; background: var(--danger); display: inline-block; flex: none; }
+.ctr-flow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.ctr-flow [data-lucide] { width: 14px; height: 14px; color: var(--fg-subtle); }
+
+/* A path row: one way into the product, with the command that does the same. */
+.ctr-way { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 12px; align-items: center; padding: 10px 12px; border-radius: var(--r-md); text-decoration: none; color: inherit; }
+.ctr-way:hover { background: var(--bg-subtle); }
+.ctr-way__title { font-size: var(--fs-sm); font-weight: 600; display: flex; align-items: center; gap: 6px; }
+.ctr-way__desc { font-size: var(--fs-xs); color: var(--fg-muted); }
+.ctr-way > [data-lucide] { width: 16px; height: 16px; color: var(--fg-faint); }
+
+/* A finding: rule code and pointers, then what the spec expected beside what was sent. */
+.ctr-finding { display: flex; flex-direction: column; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--border); }
+.ctr-finding:last-child { border-bottom: 0; }
+.ctr-finding__head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-size: var(--fs-sm); }
+.ctr-code { font-family: var(--font-mono); font-size: var(--fs-xs); color: var(--fg-muted); }
+.ctr-ea { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+.ctr-ea pre { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 760px) { .ctr-ea { grid-template-columns: minmax(0, 1fr); } }
+
+/* Verdict tiles in a row: passed · failed · unchecked · ignored. */
+.ctr-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 760px) { .ctr-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+
+/* Step rail of a workflow trace: one row per step, a verdict dot, a line between steps. */
+.ctr-steps { display: flex; flex-direction: column; }
+.ctr-steps__item { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 10px; padding: 8px 10px; border-radius: var(--r-md); text-decoration: none; color: inherit; position: relative; }
+.ctr-steps__item:hover { background: var(--bg-subtle); }
+.ctr-steps__item.is-active { background: var(--accent-soft); }
+.ctr-steps__dot { width: 10px; height: 10px; border-radius: 50%; margin: 5px 4px 0; background: var(--fg-faint); }
+.ctr-steps__dot[data-verdict="passed"] { background: var(--ok); }
+.ctr-steps__dot[data-verdict="failed"] { background: var(--danger); }
+.ctr-steps__dot[data-verdict="unchecked"] { background: var(--warn); }
+
+/* Publish-dialog gate frame, copied verbatim from the page-local styles of build/versions.html. */
+.gate { padding: 12px 14px; border-radius: var(--r-md); box-shadow: 0 0 0 1px var(--border) inset; }
+.gate + .gate { margin-top: 10px; }
+.grid > .gate { margin-top: 0; }
+.gate__title { display: flex; align-items: center; gap: 8px; font-size: var(--fs-sm); font-weight: 600; }
+.gate__title [data-lucide] { width: 14px; height: 14px; color: var(--fg-subtle); }
+.gate ul.findings { margin-top: 8px; display: flex; flex-direction: column; gap: 4px; font-size: var(--fs-xs); }
+
+/* A disabled button keeps its reason next to it: the tooltip cannot show on a disabled control. */
+.ctr-why { font-size: var(--fs-xs); color: var(--fg-subtle); }
+
+/* Selector builder rows, matcher rows. */
+.ctr-rule { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: center; padding: 8px 10px; border-radius: var(--r-md); background: var(--bg-subtle); font-size: var(--fs-sm); }
+.ctr-kv { display: grid; grid-template-columns: max-content auto; justify-content: start; gap: 6px 12px; align-items: center; font-size: var(--fs-sm); }
+.ctr-kv > :nth-child(odd) { font-family: var(--font-mono); font-size: var(--fs-xs); }
+
+/* Same-everywhere block: one command, every surface. */
+.ctr-cli .tabs { margin-bottom: 8px; flex-wrap: wrap; }
+.ctr-cli .tabs--pills .tab { height: 24px; padding: 0 9px; font-size: var(--fs-2xs); }
+.ctr-cli pre { margin: 0; }
+
+/* Wizard body inside a card. */
+.ctr-wiz { width: 100%; max-width: 1040px; margin: 0 auto; overflow: hidden; }
+.ctr-wiz__steps { display: flex; justify-content: center; padding: 8px 24px 16px; border-bottom: 1px solid var(--border); }
+.ctr-wiz .step { cursor: pointer; background: none; border: 0; font: inherit; color: inherit; }
+
+/* Adopted patterns that still live page-local in build/versions.html and sources/catalog.html
+   (status strip §5.4, facts line and first-visit callout §8). Copied verbatim, plus a danger tone. */
+.status-strip { background: var(--bg-surface); border-radius: var(--r-lg); box-shadow: var(--shadow-sm); }
+.status-strip__row { display: flex; align-items: center; gap: 6px; padding: 8px 10px; flex-wrap: wrap; }
+.status-chip { display: inline-flex; align-items: center; gap: 7px; height: 30px; padding: 0 11px 0 9px; border-radius: var(--r-full); font-size: var(--fs-sm); font-weight: 500; color: var(--fg-muted); background: transparent; border: 0; cursor: pointer; }
+.status-chip [data-lucide] { width: 14px; height: 14px; }
+.status-chip:hover { background: var(--bg-subtle); color: var(--fg); }
+.status-chip.is-open { color: var(--fg); }
+.status-chip--ok [data-lucide] { color: var(--ok); } .status-chip--ok.is-open { background: var(--ok-soft); color: var(--ok-fg); }
+.status-chip--accent [data-lucide] { color: var(--accent); } .status-chip--accent.is-open { background: var(--accent-soft); color: var(--accent-fg); }
+.status-chip--warn [data-lucide] { color: var(--warn); } .status-chip--warn.is-open { background: var(--warn-soft); color: var(--warn-fg); }
+.status-chip--danger [data-lucide] { color: var(--danger); } .status-chip--danger.is-open { background: var(--danger-soft); color: var(--danger-fg); }
+.status-strip__detail { display: flex; align-items: flex-start; gap: 10px; padding: 10px 14px 12px; border-top: 1px solid var(--border); font-size: var(--fs-sm); color: var(--fg-muted); }
+.status-strip__detail .banner-title { color: var(--fg); font-weight: 600; }
+.status-strip__detail .banner-actions { margin-left: auto; display: flex; gap: 6px; flex-shrink: 0; }
+.status-strip__detail [data-lucide] { width: 16px; height: 16px; margin-top: 1px; flex-shrink: 0; }
+.status-strip__detail[data-tone="ok"] > [data-lucide]:first-child { color: var(--ok); }
+.status-strip__detail[data-tone="accent"] > [data-lucide]:first-child { color: var(--accent); }
+.status-strip__detail[data-tone="warn"] > [data-lucide]:first-child { color: var(--warn); }
+.status-strip__detail[data-tone="danger"] > [data-lucide]:first-child { color: var(--danger); }
+.facts { display: flex; align-items: center; gap: 6px 10px; flex-wrap: wrap; font-size: var(--fs-sm); color: var(--fg-muted); font-variant-numeric: tabular-nums; }
+.facts b { color: var(--fg); font-weight: 600; }
+.facts .sep { width: 3px; height: 3px; border-radius: 50%; background: var(--fg-faint); }
+.callout--dismiss { display: flex; align-items: flex-start; gap: 10px; background: var(--accent-soft); color: var(--accent-fg); border-left: 0; }
+.callout--dismiss [data-lucide] { width: 16px; height: 16px; margin-top: 1px; flex-shrink: 0; }
+.callout--dismiss .callout__actions { margin-left: auto; display: flex; gap: 4px; flex-shrink: 0; }
+.ctr-way__title, .ctr-way__desc { display: flex; } .ctr-way__desc { display: block; }
+.card .tabs[role="tablist"] { flex-wrap: wrap; }
+.table .ctr-path { overflow-wrap: normal; white-space: nowrap; }
+.table .tag, .ctr-kv .tag, .ctr-kv .badge { white-space: nowrap; }
+.table td:has(> .method) { white-space: nowrap; }
+.table td:has(> .method) .cell-sub { white-space: normal; }
