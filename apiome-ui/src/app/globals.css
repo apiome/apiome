@@ -50379,3 +50379,171 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   list-style: disc;
 }
 
+/* ---- Contract cases from a source (SCT-3.6, #7390) ---------------------------
+   The review dialog of a contract's Add cases flow: the source picker and its
+   options, the Find cases row, then the review — headline, what was skipped and
+   one row per candidate with its operation and verdict. The error strip reuses
+   `.cid-refresh__error`, the quiet lines `.cid-note`, operation paths
+   `.oau-code`, field-like labels `.hive-label`. Tokens only. */
+.cfs-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.cfs-source,
+.cfs-options,
+.cfs-review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+}
+
+.cfs-source .cid-note,
+.cfs-review .cid-note {
+  margin-block-start: 0;
+}
+
+.cfs-filters {
+  display: grid;
+  grid-template-columns: 2fr 1fr 1fr;
+  gap: var(--space-3);
+}
+
+.cfs-find {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.cfs-status,
+.cfs-done {
+  margin: 0;
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+}
+
+.cfs-done {
+  color: var(--fg);
+}
+
+.cfs-headline {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.cfs-skipped {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  list-style: none;
+  font-size: var(--fs-sm);
+  color: var(--fg-muted);
+}
+
+.cfs-skipped__row {
+  display: flex;
+  gap: var(--space-3);
+}
+
+.cfs-skipped__count {
+  flex: none;
+  min-inline-size: calc(var(--space-12) * 2);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--fg);
+}
+
+.cfs-table-wrap {
+  max-block-size: calc(var(--space-12) * 9);
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.cfs-table {
+  inline-size: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.cfs-caption {
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--fg-muted);
+  text-align: start;
+}
+
+.cfs-table th,
+.cfs-table td {
+  padding: var(--space-2) var(--space-3);
+  border-block-start: 1px solid var(--border);
+  text-align: start;
+  vertical-align: top;
+}
+
+.cfs-table th {
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  color: var(--fg-muted);
+}
+
+.cfs-table th.cfs-table__check,
+.cfs-table td.cfs-table__check {
+  inline-size: var(--space-8);
+  padding-inline-end: 0;
+}
+
+.cfs-case__name {
+  display: block;
+  font-weight: 600;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cfs-case__notes,
+.cfs-case__problem {
+  display: block;
+  margin-block-start: var(--space-1);
+  font-size: var(--fs-xs);
+  color: var(--fg-muted);
+  overflow-wrap: anywhere;
+}
+
+.cfs-case__problem {
+  color: var(--danger-fg);
+}
+
+.cfs-operation {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cfs-reading {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  font-size: var(--fs-sm);
+  color: var(--fg);
+}
+
+@media (max-width: 40rem) {
+  .cfs-filters {
+    grid-template-columns: 1fr;
+  }
+}

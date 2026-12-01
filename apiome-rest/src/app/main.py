@@ -199,6 +199,7 @@ from .contract_routes import router as contract_router
 from .contract_run_routes import router as contract_run_router
 from .contract_exchange_routes import router as contract_exchange_router
 from .contract_file_routes import router as contract_file_router
+from .contract_seed_routes import router as contract_seed_router
 from .contract_file_routes import schema_router as contract_file_schema_router
 from .push_webhook_crypto import validate_webhook_signing_key
 from .push_webhook_delivery import process_due_push_webhook_deliveries
@@ -501,6 +502,8 @@ app.include_router(contract_router)
 app.include_router(contract_run_router)
 # contract_file_router: export / import a contract as an apiome.contract/v1 file (SCT-3.5, #7389).
 app.include_router(contract_file_router)
+# contract_seed_router: candidate cases from examples, a HAR, a mock capture or a Try-it call (SCT-3.6, #7390).
+app.include_router(contract_seed_router)
 # mcp_badge_router: anonymous public SVG status badges at /mcp/badge/* (unauthenticated, like browse).
 app.include_router(mcp_badge_router)
 # mcp_feed_router: anonymous public RSS/Atom/JSON change feeds at /mcp/feed/* (unauthenticated, like browse).

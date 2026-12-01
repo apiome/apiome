@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 26 operations."
+description: "REST endpoints tagged contracts: 27 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.733.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.734.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 26 operations
+Tag: `contracts` · 27 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -295,6 +295,56 @@ Request body for add cases.
 | --- | --- | --- |
 | 201 | Successful response for add cases. | `application/json` [`ContractWriteOut`](#schema-contractwriteout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/from` {#build-cases-from-source-v1-tenants-tenant-slug-contracts-contract-slug-cases-from-post}
+
+**Build candidate cases from a source**
+
+Build candidate cases for a contract from what you already have, and get them back **for review**: each candidate redacted, resolved to an operation and checked against the contract's bound version. **Nothing is saved** — send the candidates you keep (each one's `case`) to `POST …/cases`.
+
+`source` says where the cases come from; its material is the request body:
+
+- **`examples`** — the bound version's own examples: one case per operation × response example, its request built from the parameter and request-body examples. What a valid request needs and the spec gives no example for is built from the schema and listed in `origin.synthesized`. No body.
+- **`har`** — the body is a HAR capture, as the file is (up to 64 MiB; walked one entry at a time). `url`, `method` and `status` filter its entries.
+- **`capture`** — a mock capture session of a consumer, named by `session`: its real calls and the mock's answers. With field-usage reports the cases are read as the consumer reads them (`reading.mode` is `consumer`) and each response is trimmed to the fields it read. Also needs `pacts:view`, as reading the session does. No body.
+- **`tryit`** — the body is the request and response of a Try-it or mock try-out call, as exchange JSON (`apiome.contract.exchange/v1`: one exchange, an array or a document).
+
+`har` and `capture` keep one call per operation and status; the rest are counted as `duplicate`. A call that lands on no operation of the bound version is not a candidate. At most 500 candidates come back; `summary.skipped` counts everything that was read and not kept, by reason.
+
+Requires `contracts:edit`; API keys need `contracts:write`. Counted against the workspace's contract check budget; not audited, because it stores nothing.
+
+Operation id: `build_cases_from_source_v1_tenants__tenant_slug__contracts__contract_slug__cases_from_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `source` | query | enum `"examples"`, `"har"`, `"capture"`, `"tryit"` | yes | Where the candidate cases come from. |
+| `url` | query | array of string or null | no | `har`: keep entries whose URL matches (a glob with `*` or `?`, else a substring). Repeatable. |
+| `method` | query | array of string or null | no | `har`: keep entries with this method. Repeatable. |
+| `status` | query | array of string or null | no | `har`: keep entries with this status (`201`) or class (`2xx`). Repeatable. |
+| `session` | query | string or null | no | `capture`: the capture session's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (optional)
+
+`source=har`: the HAR capture. `source=tryit`: exchange JSON. Otherwise empty.
+
+- `application/json` — object
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for build candidate cases from a source. | `application/json` [`CasesFromOut`](#schema-casesfromout) |
+| 404 | No such contract, or `contracts-cases-from-session-not-found`. | — |
+| 409 | `contracts-cases-from-version-unavailable`: the bound version cannot be read. | — |
+| 413 | `contracts-check-too-large` (the body is over the limit) or `contracts-check-over-time-budget` (narrow the capture with the filters). | — |
+| 422 | `contracts-cases-from-invalid` (a missing `session` or body, a session of another project, a bad status filter) or `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`). | — |
+| 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/reorder` {#reorder-contract-cases-v1-tenants-tenant-slug-contracts-contract-slug-cases-reorder-post}
 
@@ -752,6 +802,22 @@ Operation id: `read_contract_status_v1_tenants__tenant_slug__contracts__contract
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## Schemas used {#schemas-used}
+
+### `CasesFromOut` {#schema-casesfromout}
+
+The review of ``POST …/cases/from``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `format` | string | yes | `apiome.contract.cases-from/v1`. |
+| `source` | enum `"examples"`, `"har"`, `"capture"`, `"tryit"` | yes | Provenance source for the record (for example human or imported). |
+| `reference` | string or null | no | The `project/{slug}/{version}` checked against. |
+| `version` | object or null | no | `{revision_id, version_label}`. |
+| `revision_hash` | string or null | no | The contract's `ETag`; send it as `If-Match` when you save the candidates. |
+| `reading` | `CasesFromReading` | yes | Reading. |
+| `summary` | `CasesFromSummary` | yes | Short summary suitable for navigation and reference docs. |
+| `candidates` | array of `CasesFromCandidate` | yes | Candidates. |
+| `notes` | array of string | no | Notes. |
 
 ### `ContractCaseList` {#schema-contractcaselist}
 

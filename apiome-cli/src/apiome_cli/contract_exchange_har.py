@@ -43,7 +43,15 @@ from .contract_exchange import (
     normalize_exchange,
 )
 
-__all__ = ["HarFilters", "document_to_har", "is_har_text", "iter_har_exchanges", "parse_har"]
+__all__ = [
+    "HarEntry",
+    "HarFilters",
+    "document_to_har",
+    "is_har_text",
+    "iter_har_entries",
+    "iter_har_exchanges",
+    "parse_har",
+]
 
 _DECODER = json.JSONDecoder()
 _WHITESPACE = re.compile(r"[ \t\n\r]*")
@@ -391,6 +399,58 @@ def iter_har_exchanges(data: Union[bytes, str], filters: Optional[HarFilters] = 
             if exc.line is None:
                 exc.line = _line_of(text, start)
             raise
+
+
+@dataclass(frozen=True)
+class HarEntry:
+    """What became of one HAR entry (see :func:`iter_har_entries`).
+
+    Attributes:
+        index: The entry's 0-based position in ``log.entries``.
+        exchange: The canonical exchange, or ``None`` when the entry was skipped.
+        skipped: Why it was skipped: ``filtered`` (the filters left it out), ``too-large`` (a body
+            over 2 MiB) or ``unreadable`` (not a readable http(s) entry); ``None`` when it was read.
+        message: The reader's sentence for a ``too-large`` or ``unreadable`` entry.
+    """
+
+    index: int
+    exchange: Optional[Json] = None
+    skipped: Optional[str] = None
+    message: Optional[str] = None
+
+
+def iter_har_entries(data: Union[bytes, str], filters: Optional[HarFilters] = None) -> Iterator[HarEntry]:
+    """Yield every HAR entry with its exchange or the reason it was skipped, one at a time.
+
+    Unlike :func:`iter_har_exchanges`, an entry that cannot be read does not end the walk: a
+    capture of a whole browser session holds ``data:`` URLs, blocked requests and oversized
+    downloads beside the API calls, and a reader that seeds cases from it must be able to count
+    them and go on.
+
+    Args:
+        data: The HAR text (or UTF-8 bytes).
+        filters: Which entries to keep (all when ``None``).
+
+    Yields:
+        One :class:`HarEntry` per member of ``log.entries``, in capture order.
+
+    Raises:
+        ExchangeParseError: For a text that is not a HAR capture, or a JSON syntax error (with the
+            line) — the walk cannot go past either.
+    """
+    filters = filters or HarFilters()
+    filters.validate()
+    text = _text(data)
+    for index, entry, _start in _iter_entries(text):
+        try:
+            request, method, url, response, status = _entry_parts(entry, index)
+            if not filters.matches(url=url, method=method, status=status):
+                yield HarEntry(index=index, skipped="filtered")
+                continue
+            yield HarEntry(index=index, exchange=_entry_exchange(request, method, url, response, index))
+        except ExchangeParseError as exc:
+            reason = "too-large" if exc.code == "LIMIT_EXCEEDED" else "unreadable"
+            yield HarEntry(index=index, skipped=reason, message=str(exc))
 
 
 def parse_har(data: Union[bytes, str], filters: Optional[HarFilters] = None) -> Json:

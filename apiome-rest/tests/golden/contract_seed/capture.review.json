@@ -1,0 +1,335 @@
+{
+  "candidates": [
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "GET /pets · 200",
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "GET",
+          "path": "/pets",
+          "query": [
+            {
+              "name": "limit",
+              "value": "2"
+            }
+          ]
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": [
+              {
+                "id": 7,
+                "name": "Rex",
+                "owner": {
+                  "email": "ann@example.com",
+                  "name": "Ann"
+                },
+                "tag": "dog"
+              }
+            ]
+          },
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "status": 200
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 0,
+        "name": "GET /pets · 200",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "listPets",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/get"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "GET /pets is GET /pets",
+          "source": "request"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 0,
+      "operation": {
+        "method": "GET",
+        "operationId": "listPets",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/get"
+      },
+      "origin": {
+        "answered_from": "spec",
+        "call": "1",
+        "kind": "capture",
+        "restored": [
+          "header authorization"
+        ]
+      },
+      "redactions": [
+        "/request/headers/1/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 2,
+      "case": {
+        "expect": "valid",
+        "name": "GET /pets/{petId} · 200",
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "GET",
+          "path": "/pets/7"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 7,
+              "owner": {
+                "name": "Ann"
+              }
+            }
+          },
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "status": 200
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 1,
+        "name": "GET /pets/{petId} · 200",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets/7"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "getPet",
+            "path": "/pets/{petId}",
+            "pointer": "/paths/~1pets~1{petId}/get"
+          },
+          "outcome": "matched",
+          "path": "/pets/7",
+          "pathParameters": {
+            "petId": "7"
+          },
+          "reason": "GET /pets/7 is GET /pets/{petId}",
+          "source": "request"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 1,
+      "operation": {
+        "method": "GET",
+        "operationId": "getPet",
+        "path": "/pets/{petId}",
+        "pointer": "/paths/~1pets~1{petId}/get"
+      },
+      "origin": {
+        "answered_from": "spec",
+        "call": "2",
+        "fields_removed": 3,
+        "kind": "capture",
+        "restored": [
+          "header authorization"
+        ]
+      },
+      "redactions": [
+        "/request/headers/1/value"
+      ],
+      "verdict": "passed"
+    },
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "POST /pets · 201",
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Bo"
+            }
+          },
+          "headers": [
+            {
+              "name": "accept",
+              "value": "application/json"
+            },
+            {
+              "name": "content-type",
+              "value": "application/json"
+            },
+            {
+              "name": "authorization",
+              "value": "Bearer redacted-token"
+            }
+          ],
+          "method": "POST",
+          "path": "/pets"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 9,
+              "name": "Bo"
+            }
+          },
+          "headers": [
+            {
+              "name": "content-type",
+              "value": "application/json"
+            }
+          ],
+          "status": 201
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 2,
+        "name": "POST /pets · 201",
+        "profile": "balanced",
+        "request": {
+          "method": "POST",
+          "target": "/pets"
+        },
+        "resolution": {
+          "operation": {
+            "method": "POST",
+            "operationId": "addPet",
+            "path": "/pets",
+            "pointer": "/paths/~1pets/post"
+          },
+          "outcome": "matched",
+          "path": "/pets",
+          "pathParameters": {},
+          "reason": "POST /pets is POST /pets",
+          "source": "request"
+        },
+        "responseKey": "201",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 2,
+      "operation": {
+        "method": "POST",
+        "operationId": "addPet",
+        "path": "/pets",
+        "pointer": "/paths/~1pets/post"
+      },
+      "origin": {
+        "answered_from": "spec",
+        "call": "8",
+        "kind": "capture",
+        "restored": [
+          "header authorization"
+        ]
+      },
+      "redactions": [
+        "/request/headers/2/value"
+      ],
+      "verdict": "passed"
+    }
+  ],
+  "format": "apiome.contract.cases-from/v1",
+  "notes": [
+    "The session has field-usage reports, so the cases are read as the consumer reads them: 1 responses were trimmed to the fields it read. Set the contract's reading to consumer before you save them."
+  ],
+  "reading": {
+    "contract_mode": "provider",
+    "from_field_usage": true,
+    "mode": "consumer"
+  },
+  "source": "capture",
+  "summary": {
+    "by_verdict": {
+      "passed": 3
+    },
+    "candidates": 3,
+    "read": 8,
+    "skipped": [
+      {
+        "count": 1,
+        "message": "Not an HTTP call (GraphQL, gRPC or an event message); a case is an HTTP exchange.",
+        "reason": "protocol"
+      },
+      {
+        "count": 1,
+        "message": "Answered by chaos mode, so not something the spec promises.",
+        "reason": "chaos"
+      },
+      {
+        "count": 1,
+        "message": "The mock refused the request itself, so the request does not satisfy the spec.",
+        "reason": "rejected"
+      },
+      {
+        "count": 1,
+        "message": "Nothing in the mocked spec matched the call.",
+        "reason": "off-spec"
+      },
+      {
+        "count": 1,
+        "message": "Another call of the same operation and status is already a candidate.",
+        "reason": "duplicate"
+      }
+    ],
+    "trimmed": 1
+  }
+}

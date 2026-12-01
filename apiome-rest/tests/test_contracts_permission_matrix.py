@@ -311,7 +311,9 @@ def test_mounted_rows_wire_their_audit_and_limits() -> None:
         if row["audit"] and ("record_contract_audit(" not in source or f'"{row["audit"]}"' not in source):
             problems.append(f"{row['id']}: does not record {row['audit']}")
         if row.get("limits") == "check" and not (
-            "enforce_contract_check_budget(" in source and "read_contract_check_body" in source
+            "enforce_contract_check_budget(" in source
+            # ``read_contract_cases_body`` is the same reader with a HAR capture's limit (SCT-3.6).
+            and ("read_contract_check_body" in source or "read_contract_cases_body" in source)
         ):
             problems.append(f"{row['id']}: does not apply the check budget and body limit")
         if row["permission"].startswith("contracts:") and "Resource.CONTRACTS" not in source:

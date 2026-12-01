@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.913.0] - 2026-12-01
+
+### Added
+- **Contracts: create a contract from what you already have (SCT-3.6, #7390).** OpenAPI 1.734.0.
+  - `POST /v1/tenants/{t}/contracts/{slug}/cases/from?source=examples|har|capture|tryit` builds candidate cases and
+    returns them **for review**: each one redacted (SCT-3.7 applies first), resolved to an operation and checked
+    against the contract's bound version, with its verdict, findings, redaction pointers, origin and whether the
+    contract already holds it. **Nothing is saved**: send the candidates you keep (each one's `case`) to
+    `POST …/cases`, with the review's `revision_hash` as `If-Match`.
+  - `examples` — one case per operation × response example of the bound version: the request is built from the
+    parameter and request-body examples (the request example of the same name, else the first), plus one
+    request-only case per unpaired request example. A required parameter, header or body without an example is built
+    from its schema, the credential a security requirement asks for is the redaction placeholder, and both are listed
+    in `origin.synthesized`. A response example under `default` or a status range is counted as `no-status`.
+  - `har` — the request body is the HAR capture as the file is, up to `contracts_cases_from_max_bytes`
+    (`APIOME_CONTRACTS_CASES_FROM_MAX_BYTES`, 64 MiB), read as a stream and walked one entry at a time; `url`,
+    `method` and `status` query parameters filter its entries. An entry that cannot be read (a `data:` URL, a body
+    over 2 MiB) is counted and the walk goes on.
+  - `capture` — a mock capture session of one consumer (`session=<id>`, of the contract's project): its real calls
+    and the mock's answers. Chaos answers, refused requests, off-spec and non-HTTP calls are left out; a credential
+    the mock dropped from a stored request comes back as its placeholder. With field-usage reports the cases are read
+    as a consumer reads them (`reading.mode: consumer`, `from_field_usage: true`) and each response is trimmed to the
+    fields read.
+  - `tryit` — the request body is the request and response of a Try-it or mock try-out call as exchange JSON.
+  - `har` and `capture` keep one call per operation and status (`calls` says how many each candidate stands for); a
+    call on no operation of the bound version is not a candidate. At most 500 candidates; `summary.skipped` counts
+    everything read and not kept, by reason (`filtered`, `unreadable`, `too-large`, `protocol`, `chaos`, `rejected`,
+    `off-spec`, `no-operation`, `duplicate`, `no-status`, `unsupported-media`, `unstorable`, `over-limit`).
+  - Requires `contracts:edit` (API keys: `contracts:write`); `capture` also needs `pacts:view`, as reading a capture
+    session does. Counted against the workspace's contract check budget
+    (`429`), checked within the check time budget (`413`), not audited. `409
+    contracts-cases-from-version-unavailable` when the bound version cannot be read; `422
+    contracts-cases-from-invalid` / `contracts-cases-from-input-unreadable`; `404
+    contracts-cases-from-session-not-found`.
+  - `app.contract_exchange_har.iter_har_entries` (also in apiome-cli): every HAR entry with its exchange or the reason
+    it was skipped, without ending the walk at the first unreadable entry.
+
 ## [1.912.0] - 2026-12-01
 
 ### Added

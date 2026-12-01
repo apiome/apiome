@@ -1,0 +1,90 @@
+{
+  "candidates": [
+    {
+      "calls": 1,
+      "case": {
+        "expect": "valid",
+        "name": "Delete pet 7 (Try it)",
+        "protocol": "http",
+        "request": {
+          "headers": [
+            {
+              "name": "X-API-Key",
+              "value": "redacted-credential"
+            }
+          ],
+          "method": "DELETE",
+          "url": "https://api.example.com/v1/pets/7"
+        },
+        "response": {
+          "headers": [],
+          "status": 204
+        }
+      },
+      "check": {
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 0,
+        "name": "Delete pet 7 (Try it)",
+        "profile": "balanced",
+        "request": {
+          "method": "DELETE",
+          "target": "https://api.example.com/v1/pets/7"
+        },
+        "resolution": {
+          "operation": {
+            "method": "DELETE",
+            "operationId": "deletePet",
+            "path": "/pets/{petId}",
+            "pointer": "/paths/~1pets~1{petId}/delete"
+          },
+          "outcome": "matched",
+          "path": "/pets/7",
+          "pathParameters": {
+            "petId": "7"
+          },
+          "reason": "DELETE /pets/7 is DELETE /pets/{petId}",
+          "server": "https://api.example.com/v1",
+          "source": "request"
+        },
+        "responseKey": "204",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      "in_contract": false,
+      "index": 0,
+      "operation": {
+        "method": "DELETE",
+        "operationId": "deletePet",
+        "path": "/pets/{petId}",
+        "pointer": "/paths/~1pets~1{petId}/delete"
+      },
+      "origin": {
+        "index": 0,
+        "kind": "tryit"
+      },
+      "redactions": [
+        "/request/headers/0/value"
+      ],
+      "verdict": "passed"
+    }
+  ],
+  "format": "apiome.contract.cases-from/v1",
+  "notes": [],
+  "reading": {
+    "contract_mode": "provider",
+    "from_field_usage": false,
+    "mode": "provider"
+  },
+  "source": "tryit",
+  "summary": {
+    "by_verdict": {
+      "passed": 1
+    },
+    "candidates": 1,
+    "read": 1,
+    "skipped": [],
+    "trimmed": 0
+  }
+}

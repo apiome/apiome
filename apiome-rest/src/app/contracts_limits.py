@@ -10,7 +10,8 @@ of exchanges and run the check engine over it. Three guards keep them cheap to e
   general per-key limit of :mod:`app.rate_limit`, as the pre-publish pact check's is.
 * **A body limit.** :func:`read_contract_check_body` reads the body as a stream and abandons it at
   ``contracts_check_max_bytes`` with ``413 contracts-check-too-large``, so an oversized upload is
-  never held in memory.
+  never held in memory. :func:`read_contract_cases_body` is the same reader for ``…/cases/from``,
+  where a HAR capture may be as large as ``contracts_cases_from_max_bytes`` (SCT-3.6).
 * **A count, not an audit row.** A check changes nothing, so it writes no ``access_audit`` row;
   :func:`count_contract_check` adds it to an in-process counter (per replica, reset on restart, the
   posture of :mod:`app.import_export_metrics`) and logs one structured line. Every tag comes from a
@@ -41,6 +42,7 @@ __all__ = [
     "check_counts",
     "count_contract_check",
     "enforce_contract_check_budget",
+    "read_contract_cases_body",
     "read_contract_check_body",
     "reset_contract_check_state",
 ]
@@ -146,14 +148,15 @@ def enforce_contract_check_budget(tenant_id: str, kind: str = "check") -> None:
     )
 
 
-async def read_contract_check_body(request: Request) -> bytes:
-    """Read a check request's body, refusing it at ``contracts_check_max_bytes``.
+async def _read_body(request: Request, limit: int) -> bytes:
+    """Read a request body as a stream, refusing it at ``limit`` bytes.
 
-    Use as a FastAPI dependency. A declared ``Content-Length`` over the limit is refused before
-    anything is read; otherwise the stream is read chunk by chunk and abandoned at the limit.
+    A declared ``Content-Length`` over the limit is refused before anything is read; otherwise the
+    stream is read chunk by chunk and abandoned at the limit.
 
     Args:
         request: The incoming request.
+        limit: The most bytes read.
 
     Returns:
         The body bytes.
@@ -161,7 +164,6 @@ async def read_contract_check_body(request: Request) -> bytes:
     Raises:
         HTTPException: 413 ``contracts-check-too-large`` naming the limit.
     """
-    limit = max(1, settings.contracts_check_max_bytes)
     too_large = HTTPException(
         status_code=413,
         detail={"code": CODE_CHECK_TOO_LARGE, "message": f"the request body is over the limit of {limit} bytes"},
@@ -177,3 +179,41 @@ async def read_contract_check_body(request: Request) -> bytes:
             raise too_large
         chunks.append(chunk)
     return b"".join(chunks)
+
+
+async def read_contract_check_body(request: Request) -> bytes:
+    """Read a check request's body, refusing it at ``contracts_check_max_bytes``.
+
+    Use as a FastAPI dependency (see :func:`_read_body`).
+
+    Args:
+        request: The incoming request.
+
+    Returns:
+        The body bytes.
+
+    Raises:
+        HTTPException: 413 ``contracts-check-too-large`` naming the limit.
+    """
+    return await _read_body(request, max(1, settings.contracts_check_max_bytes))
+
+
+async def read_contract_cases_body(request: Request) -> bytes:
+    """Read the body of ``POST …/cases/from``: the body limit of a check, or a HAR capture's.
+
+    With ``?source=har`` the body is the capture itself, which may be as large as
+    ``contracts_cases_from_max_bytes`` (64 MiB by default); any other source sends a small JSON
+    body under the check limit. Use as a FastAPI dependency.
+
+    Args:
+        request: The incoming request.
+
+    Returns:
+        The body bytes.
+
+    Raises:
+        HTTPException: 413 ``contracts-check-too-large`` naming the limit that applies.
+    """
+    if request.query_params.get("source") == "har":
+        return await _read_body(request, max(1, settings.contracts_cases_from_max_bytes))
+    return await _read_body(request, max(1, settings.contracts_check_max_bytes))

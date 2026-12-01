@@ -1,0 +1,75 @@
+/**
+ * Calls from the Contracts BFF routes to apiome-rest, as the signed-in user — SCT-3.6 (#7390).
+ *
+ * The server half of {@link import('./contracts-proxy')}: it resolves the caller's tenant, signs the
+ * call, and passes REST's answer through. {@link forwardSeedRequest} hands the request body to REST
+ * as a stream, so a HAR file of tens of megabytes is never held whole in this process.
+ */
+
+import { NextResponse } from 'next/server';
+import { resolveConnectorTenant, tenantUrl } from '@lib/connectors-proxy';
+import { createRestAuthHeaders } from '@lib/rest-auth';
+import { CONTRACTS_UNAVAILABLE, refusal, type ProxyAnswer, type RestCall } from '@lib/contracts-proxy';
+
+/**
+ * An error answer of a Contracts BFF route.
+ *
+ * @param status - The HTTP status.
+ * @param error - The message.
+ * @returns `{ success: false, error }`.
+ */
+export function contractsError(status: number, error: string): NextResponse {
+  return NextResponse.json({ success: false, error }, { status });
+}
+
+/**
+ * Run a handler with a {@link RestCall} bound to the signed-in user's tenant.
+ *
+ * @param handler - Uses the call and answers the status and body to send back.
+ * @returns The handler's answer, or the response saying why the caller has no tenant.
+ */
+export async function answerWithContractsCall(handler: (call: RestCall) => Promise<ProxyAnswer>): Promise<NextResponse> {
+  const resolved = await resolveConnectorTenant();
+  if ('error' in resolved) return resolved.error;
+  const call: RestCall = async (method, path, body, headers) => {
+    try {
+      const rest = await fetch(tenantUrl(resolved.slug, path), {
+        method,
+        headers: { ...createRestAuthHeaders(resolved.user), 'Content-Type': 'application/json', ...(headers ?? {}) },
+        body: body === undefined ? undefined : JSON.stringify(body),
+        cache: 'no-store',
+      });
+      return { status: rest.status, body: (await rest.json().catch(() => ({}))) as unknown };
+    } catch {
+      return null;
+    }
+  };
+  const answer = await handler(call);
+  return NextResponse.json(answer.body, { status: answer.status });
+}
+
+/**
+ * Forward a **cases from a source** request, streaming its body to REST.
+ *
+ * @param path - The REST path below `/v1/tenants/{slug}/`, with its query.
+ * @param body - The request's body stream (a HAR file, exchange JSON, or nothing).
+ * @returns REST's review, or its refusal as `{ success: false, error, code? }`.
+ */
+export async function forwardSeedRequest(path: string, body: ReadableStream<Uint8Array> | null): Promise<NextResponse> {
+  const resolved = await resolveConnectorTenant();
+  if ('error' in resolved) return resolved.error;
+  try {
+    const rest = await fetch(tenantUrl(resolved.slug, path), {
+      method: 'POST',
+      headers: { ...createRestAuthHeaders(resolved.user), 'Content-Type': 'application/json' },
+      ...(body ? { body, duplex: 'half' } : {}),
+      cache: 'no-store',
+    } as RequestInit);
+    const parsed = (await rest.json().catch(() => ({}))) as unknown;
+    if (rest.ok) return NextResponse.json(parsed);
+    const refused = refusal(rest.status, parsed);
+    return NextResponse.json(refused.body, { status: refused.status });
+  } catch {
+    return contractsError(503, CONTRACTS_UNAVAILABLE);
+  }
+}

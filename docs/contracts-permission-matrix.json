@@ -208,7 +208,7 @@
       "scope": "contracts:write",
       "audit": null,
       "limits": "check",
-      "why": "Returns candidates for review and stores nothing, so it is counted, not audited; saving them is case.add."
+      "why": "Returns candidates for review and stores nothing, so it is counted, not audited; saving them is case.add. source=capture also needs pacts:view, as reading a capture session does."
     },
     {
       "id": "revision.list",
