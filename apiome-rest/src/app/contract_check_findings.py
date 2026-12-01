@@ -165,6 +165,50 @@ RULES: Dict[str, Rule] = _rules(
         SEVERITY_ERROR,
         "A multipart part's Content-Type is not one its encoding allows.",
     ),
+    Rule(
+        "response.status.undeclared",
+        "status",
+        SEVERITY_ERROR,
+        "The response's status is not declared by the operation: no exact code, no range (2XX) and no default.",
+    ),
+    Rule(
+        "response.header.required",
+        "header",
+        SEVERITY_ERROR,
+        "A header the response declares as required is missing (provider reading only).",
+    ),
+    Rule("response.header.schema", "header", SEVERITY_ERROR, "A response header does not satisfy its schema."),
+    Rule(
+        "response.body.undeclared",
+        "body",
+        SEVERITY_ERROR,
+        "The response carries a body, but its status declares none (or its status, or HEAD, never has one).",
+    ),
+    Rule(
+        "response.body.missing",
+        "body",
+        SEVERITY_ERROR,
+        "The response's status declares a body and none was returned (provider reading only).",
+    ),
+    Rule(
+        "response.content-type.missing",
+        "body",
+        SEVERITY_WARNING,
+        "The response carries a body without a Content-Type.",
+    ),
+    Rule(
+        "response.content-type.undeclared",
+        "body",
+        SEVERITY_ERROR,
+        "The response's Content-Type is not one its status declares, directly or by a range.",
+    ),
+    Rule("response.body.schema", "body", SEVERITY_ERROR, "The response body does not satisfy its schema."),
+    Rule(
+        "response.body.write-only",
+        "body",
+        SEVERITY_ERROR,
+        "The response body carries a property the schema marks writeOnly.",
+    ),
 )
 
 
@@ -195,7 +239,7 @@ class Finding:
         code: A code registered in :data:`RULES`.
         severity: ``error`` | ``warning`` | ``info``.
         part: The part of the exchange (``path``, ``query``, ``header``, ``cookie``,
-            ``security``, ``body``).
+            ``security``, ``body`` — and ``status`` on the response side).
         exchange_pointer: JSON Pointer into the exchange document.
         spec_pointer: JSON Pointer into the spec.
         message: One sentence a person can act on.

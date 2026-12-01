@@ -43,16 +43,16 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple
 from urllib.parse import urlsplit
 
 from .change_taxonomy_enum import json_pointer_escape
+from .contract_check_access import READ_ONLY, AccessMarks
+from .contract_check_common import CheckRun, shape_of
 from .contract_check_findings import (
     Finding,
     Unchecked,
-    sort_findings,
     verdict_of,
 )
 from .contract_check_resolve import Resolution
 from .contract_check_styles import (
     DEFAULT_STYLES,
-    SHAPE_ARRAY,
     SHAPE_OBJECT,
     SHAPE_PRIMITIVE,
     Parsed,
@@ -77,7 +77,6 @@ from .openapi_request_rules import (
     text_readings,
     value_at,
 )
-from .pact_matching_rules import schema_types
 from .pact_oas_schema import REQUEST, ProviderSchemas, pointer_tokens
 
 __all__ = ["RequestCheck", "RequestChecker", "check_request"]
@@ -115,9 +114,6 @@ _IGNORED_HEADER_PARAMETERS = frozenset({"accept", "content-type", "authorization
 
 _FORM = "application/x-www-form-urlencoded"
 _MULTIPART = "multipart/form-data"
-
-#: How many nodes the ``readOnly`` walk visits in one body before it stops.
-_MAX_READ_ONLY_NODES = 20_000
 
 
 # =============================================================================================
@@ -226,22 +222,6 @@ def _body_bytes(body: Mapping[str, Any]) -> bytes:
         except (binascii.Error, ValueError):
             return b""
     return str(body.get("text", "")).encode("utf-8")
-
-
-def _shape(types: Optional[Set[str]]) -> str:
-    """The serialization shape a schema's types call for.
-
-    Args:
-        types: The schema's types, or ``None``.
-
-    Returns:
-        ``array``, ``object`` or ``primitive``.
-    """
-    if types and "array" in types:
-        return SHAPE_ARRAY
-    if types and "object" in types:
-        return SHAPE_OBJECT
-    return SHAPE_PRIMITIVE
 
 
 @dataclass
@@ -396,6 +376,7 @@ class RequestChecker:
         self.document: Dict[str, Any] = dict(document)
         self.schemas = ProviderSchemas(self.document)
         self.index = self.schemas.index
+        self.access = AccessMarks(self.schemas)
         self._parameters: Dict[str, List[DeclaredParameter]] = {}
 
     def spec_pointer(self, pointer: str) -> str:
@@ -455,7 +436,7 @@ def check_request(document: Mapping[str, Any], exchange: Mapping[str, Any], reso
     return RequestChecker(document).check(exchange, resolution)
 
 
-class _Run:
+class _Run(CheckRun):
     """The check of one request: the steps, in order, and what each one found."""
 
     def __init__(self, checker: RequestChecker, request: Mapping[str, Any], resolution: Resolution) -> None:
@@ -467,81 +448,18 @@ class _Run:
             resolution: Its (resolved) resolution.
         """
         assert resolution.operation is not None
+        super().__init__(checker.schemas, checker.spec_pointer)
         self.checker = checker
-        self.schemas = checker.schemas
-        self.index = checker.index
         self.request = request
         self.resolution = resolution
         self.ref = resolution.operation
         self.operation = _mapping(self.index.node_at(self.ref.pointer))
         self.parameters = checker.parameters(self.ref.path, self.ref.pointer)
         self.read = _read_request(request)
-        self.findings: List[Finding] = []
-        self.unchecked: List[Unchecked] = []
-        self.checked: List[str] = []
         # Names that carry a credential (lower-cased headers; query and cookie names as written).
         self.secret_headers: Set[str] = set(_CREDENTIAL_HEADERS)
         self.secret_query: Set[str] = set()
         self.secret_cookies: Set[str] = set()
-
-    # -----------------------------------------------------------------------------------------
-    # Recording
-    # -----------------------------------------------------------------------------------------
-
-    def add(
-        self,
-        code: str,
-        message: str,
-        exchange_pointer: str,
-        spec_pointer: str,
-        *,
-        expected: Any = None,
-        actual: Any = None,
-        keyword: Optional[str] = None,
-    ) -> None:
-        """Record a finding, its spec pointer mapped into the document the user wrote.
-
-        Args:
-            code: A registered rule code.
-            message: One sentence.
-            exchange_pointer: JSON Pointer into the exchange.
-            spec_pointer: JSON Pointer into the checked document.
-            expected: What the spec asked for.
-            actual: What was sent (``None`` for a credential).
-            keyword: The failing JSON Schema keyword.
-        """
-        self.findings.append(
-            Finding.of(
-                code,
-                message,
-                exchange_pointer=exchange_pointer,
-                spec_pointer=self.checker.spec_pointer(spec_pointer),
-                expected=expected,
-                actual=actual,
-                keyword=keyword,
-            )
-        )
-
-    def skip(self, part: str, exchange_pointer: str, reason: str, spec_pointer: Optional[str] = None) -> None:
-        """Record a part that could not be checked.
-
-        Args:
-            part: The part.
-            exchange_pointer: JSON Pointer into the exchange.
-            reason: Why.
-            spec_pointer: JSON Pointer into the checked document, when relevant.
-        """
-        mapped = self.checker.spec_pointer(spec_pointer) if spec_pointer is not None else None
-        self.unchecked.append(Unchecked(part, exchange_pointer, reason, mapped))
-
-    def mark(self, part: str) -> None:
-        """Note that a part was checked.
-
-        Args:
-            part: The part.
-        """
-        if part not in self.checked:
-            self.checked.append(part)
 
     def run(self) -> RequestCheck:
         """Run every request check.
@@ -555,82 +473,11 @@ class _Run:
         self._check_headers()
         self._check_cookies()
         self._check_body()
-        return RequestCheck(
-            findings=sort_findings(self.findings),
-            unchecked=sorted(self.unchecked, key=lambda entry: (entry.exchange_pointer, entry.part, entry.reason)),
-            checked=self.checked,
-        )
+        return RequestCheck(findings=self.sorted_findings(), unchecked=self.sorted_unchecked(), checked=self.checked)
 
     # -----------------------------------------------------------------------------------------
     # Validation of one value
     # -----------------------------------------------------------------------------------------
-
-    def _types(self, pointer: Optional[str]) -> Optional[Set[str]]:
-        """The JSON types the schema at a pointer admits.
-
-        Args:
-            pointer: JSON Pointer of a schema, or ``None``.
-
-        Returns:
-            The types, or ``None`` when the schema does not say.
-        """
-        if pointer is None:
-            return None
-        return schema_types(self.schemas.node(self.schemas.follow(pointer), normalized=True))
-
-    def _property_types(self, site: str, name: str) -> Optional[Set[str]]:
-        """The types of one property of an object schema.
-
-        Args:
-            site: The object schema's pointer.
-            name: The property.
-
-        Returns:
-            The types, or ``None``.
-        """
-        found, _ = self.schemas.descend(site, [name])
-        return self._types(found)
-
-    def _coerce(self, value: Any, site: str, shape: str) -> Any:
-        """Turn deserialized text into the JSON value its schema describes.
-
-        Args:
-            value: A string, a list of strings or a map of strings.
-            site: The schema's pointer.
-            shape: The serialization shape.
-
-        Returns:
-            The value with numbers and booleans read where the schema calls for them.
-        """
-        if shape == SHAPE_ARRAY and isinstance(value, list):
-            item_types = self._types(f"{self.schemas.follow(site)}/items")
-            return [text_readings(str(item), item_types)[0] for item in value]
-        if shape == SHAPE_OBJECT and isinstance(value, dict):
-            return {key: text_readings(str(item), self._property_types(site, key))[0] for key, item in value.items()}
-        return value
-
-    def _validate(self, site: str, readings: Sequence[Any]) -> Optional[List[Any]]:
-        """Validate the readings of one value and keep the best.
-
-        Args:
-            site: The schema's pointer.
-            readings: The JSON values the text may stand for, most specific first.
-
-        Returns:
-            The validator findings of the best reading (empty when one is valid), or ``None`` when
-            the schema could not be evaluated.
-        """
-        best: Optional[List[Any]] = None
-        for reading in readings:
-            outcome = self.schemas.validate(REQUEST, site, reading)
-            if outcome is None:
-                return None
-            findings, _ = outcome
-            if best is None or len(findings) < len(best):
-                best = findings
-            if not findings:
-                break
-        return best or []
 
     def _check_value(
         self,
@@ -675,14 +522,14 @@ class _Run:
             if not isinstance(parameter.node.get("schema"), dict):
                 self.skip(part, exchange_pointer, f"{label} declares no schema", spec)
                 return
-            types = self._types(site)
-            shape = _shape(types)
+            types = self.types(site)
+            shape = shape_of(types)
             readings = (
                 text_readings(str(parsed.value), types)
                 if shape == SHAPE_PRIMITIVE
-                else [self._coerce(parsed.value, site, shape)]
+                else [self.coerce(parsed.value, site, shape)]
             )
-        found = self._validate(site, readings)
+        found = self.validate_readings(REQUEST, site, readings)
         if found is None:
             self.skip(part, exchange_pointer, f"the schema of {label} could not be evaluated", site)
             return
@@ -712,7 +559,7 @@ class _Run:
         explode = explode if isinstance(explode, bool) else default_explode(parameter.location, style)
         if isinstance(parameter.node.get("content"), dict):
             return style, explode, SHAPE_PRIMITIVE
-        return style, explode, _shape(self._types(f"{parameter.pointer}/schema"))
+        return style, explode, shape_of(self.types(f"{parameter.pointer}/schema"))
 
     def _required_missing(self, parameter: DeclaredParameter, code: str, label: str, exchange_pointer: str) -> None:
         """Report a required parameter that is not there.
@@ -1126,8 +973,8 @@ class _Run:
         value: Dict[str, Any] = {}
         for name in sorted({pair.name for pair in pairs}):
             field_site, _ = self.schemas.descend(site, [name])
-            types = self._types(field_site)
-            shape = _shape(types)
+            types = self.types(field_site)
+            shape = shape_of(types)
             rule = _mapping(encoding.get(name))
             style = str(rule.get("style") or "form")
             explode = rule.get("explode") if isinstance(rule.get("explode"), bool) else style == "form"
@@ -1139,7 +986,7 @@ class _Run:
             if shape == SHAPE_PRIMITIVE:
                 value[name] = text_readings(str(parsed.value), types)[0]
             elif field_site is not None:
-                value[name] = self._coerce(parsed.value, field_site, shape)
+                value[name] = self.coerce(parsed.value, field_site, shape)
             else:
                 value[name] = parsed.value
         self._validate_body(value, site, where, pointer_inside=False)
@@ -1169,7 +1016,7 @@ class _Run:
         value: Dict[str, Any] = {}
         for name in sorted(grouped):
             field_site, _ = self.schemas.descend(site, [name])
-            types = self._types(field_site)
+            types = self.types(field_site)
             allowed = _mapping(encoding.get(name)).get("contentType")
             readings = []
             for part in grouped[name]:
@@ -1216,7 +1063,7 @@ class _Run:
             return text
         item_types = types
         if types and "array" in types and field_site is not None:
-            item_types = self._types(f"{self.schemas.follow(field_site)}/items")
+            item_types = self.types(f"{self.schemas.follow(field_site)}/items")
         return text_readings(text, item_types)[0]
 
     def _validate_body(self, value: Any, site: str, where: str, *, pointer_inside: bool) -> None:
@@ -1229,7 +1076,7 @@ class _Run:
             pointer_inside: Whether ``where`` can be extended with the instance pointer (a JSON
                 body); for a form body the field path goes in the message instead.
         """
-        read_only = self._read_only(site, value)
+        read_only = self.checker.access.sent(site, value, READ_ONLY)
         outcome = self.schemas.validate(REQUEST, site, value)
         if outcome is None:
             self.skip("body", where, "the body's schema could not be evaluated", site)
@@ -1278,7 +1125,7 @@ class _Run:
             ]
             # OpenAPI: a required readOnly property is required in responses only.
             owner = spec.rsplit("/", 1)[0]
-            missing = [name for name in missing if not self._declares_read_only(owner, name)]
+            missing = [name for name in missing if not self.checker.access.declares(owner, name, READ_ONLY)]
             if not missing:
                 return
             names = ", ".join(f"'{name}'" for name in missing)
@@ -1300,98 +1147,3 @@ class _Run:
             actual=finding.actual,
             keyword=finding.keyword,
         )
-
-    # -----------------------------------------------------------------------------------------
-    # readOnly
-    # -----------------------------------------------------------------------------------------
-
-    def _is_read_only(self, pointer: str) -> bool:
-        """Whether a property schema is ``readOnly`` (on the node itself or where its ``$ref`` goes).
-
-        Args:
-            pointer: The property schema's pointer.
-
-        Returns:
-            True when ``readOnly: true`` is written there.
-        """
-        for candidate in (pointer, self.schemas.follow(pointer)):
-            node = self.schemas.node(candidate)
-            if isinstance(node, dict) and node.get("readOnly") is True:
-                return True
-        return False
-
-    def _property_sites(self, pointer: str, name: str, depth: int = 0) -> List[str]:
-        """Every schema an object schema gives one property, through ``$ref`` and ``allOf``.
-
-        Args:
-            pointer: The object schema's pointer.
-            name: The property.
-            depth: How deep in ``allOf`` the search is.
-
-        Returns:
-            The property schemas' pointers.
-        """
-        current = self.schemas.follow(pointer)
-        node = self.schemas.node(current)
-        if not isinstance(node, dict) or depth > 8:
-            return []
-        found: List[str] = []
-        properties = node.get("properties")
-        if isinstance(properties, dict) and name in properties:
-            found.append(f"{current}/properties/{_escape(name)}")
-        for key in ("allOf", "anyOf", "oneOf"):
-            branches = node.get(key)
-            if isinstance(branches, list):
-                for position in range(len(branches)):
-                    found.extend(self._property_sites(f"{current}/{key}/{position}", name, depth + 1))
-        return found
-
-    def _declares_read_only(self, owner: str, name: str) -> bool:
-        """Whether an object schema declares a property ``readOnly``.
-
-        Args:
-            owner: The object schema's pointer.
-            name: The property.
-
-        Returns:
-            True when any schema it gives the property is ``readOnly``.
-        """
-        return any(self._is_read_only(site) for site in self._property_sites(owner, name))
-
-    def _read_only(self, site: str, value: Any) -> List[Tuple[str, str]]:
-        """The ``readOnly`` properties a request body sends.
-
-        Args:
-            site: The body schema's pointer.
-            value: The body.
-
-        Returns:
-            ``(instance pointer, property schema pointer)`` pairs, in document order.
-        """
-        hits: List[Tuple[str, str]] = []
-        budget = [_MAX_READ_ONLY_NODES]
-
-        def walk(schema: str, instance: Any, at: str) -> None:
-            """Visit one value and its schema."""
-            budget[0] -= 1
-            if budget[0] < 0:
-                return
-            if isinstance(instance, dict):
-                for key in sorted(instance):
-                    sites = self._property_sites(schema, str(key))
-                    pointer = f"{at}/{_escape(key)}"
-                    marked = [candidate for candidate in sites if self._is_read_only(candidate)]
-                    if marked:
-                        hits.append((pointer, marked[0]))
-                        continue
-                    for candidate in sites[:1]:
-                        walk(candidate, instance[key], pointer)
-            elif isinstance(instance, list):
-                node = self.schemas.node(self.schemas.follow(schema))
-                if isinstance(node, dict) and isinstance(node.get("items"), dict):
-                    items = f"{self.schemas.follow(schema)}/items"
-                    for position, item in enumerate(instance):
-                        walk(items, item, f"{at}/{position}")
-
-        walk(site, value, "")
-        return hits

@@ -1,0 +1,229 @@
+{
+  "description": "Swagger 2.0: responses are checked through the 3.0 rewrite and every pointer lands in the Swagger document.",
+  "spec": {
+    "swagger": "2.0",
+    "info": {
+      "title": "Items",
+      "version": "1.0.0"
+    },
+    "produces": [
+      "application/json"
+    ],
+    "definitions": {
+      "Item": {
+        "type": "object",
+        "required": [
+          "id"
+        ],
+        "properties": {
+          "id": {
+            "type": "integer"
+          },
+          "label": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "paths": {
+      "/items/{id}": {
+        "get": {
+          "operationId": "getItem",
+          "parameters": [
+            {
+              "name": "id",
+              "in": "path",
+              "required": true,
+              "type": "integer"
+            }
+          ],
+          "responses": {
+            "200": {
+              "description": "ok",
+              "schema": {
+                "$ref": "#/definitions/Item"
+              },
+              "headers": {
+                "X-Count": {
+                  "type": "integer"
+                }
+              }
+            },
+            "404": {
+              "description": "missing"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a valid response",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Count",
+              "value": "3"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a body breaking the definition",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "x"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/definitions/Item/properties/id/type"
+        }
+      ]
+    },
+    {
+      "name": "a header breaking its type",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Count",
+              "value": "many"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.header.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/paths/~1items~1{id}/get/responses/200/headers/X-Count/type"
+        }
+      ]
+    },
+    {
+      "name": "a Content-Type outside produces",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/html"
+            }
+          ],
+          "body": {
+            "contentType": "text/html",
+            "text": "<p/>"
+          }
+        }
+      },
+      "codes": [
+        "response.content-type.undeclared"
+      ],
+      "findings": [
+        {
+          "specPointer": "/produces"
+        }
+      ]
+    },
+    {
+      "name": "a declared body missing",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      "codes": [
+        "response.body.missing"
+      ],
+      "findings": [
+        {
+          "specPointer": "/produces"
+        }
+      ]
+    },
+    {
+      "name": "an undeclared status",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/items/1"
+        },
+        "response": {
+          "status": 500
+        }
+      },
+      "codes": [
+        "response.status.undeclared"
+      ],
+      "findings": [
+        {
+          "specPointer": "/paths/~1items~1{id}/get/responses"
+        }
+      ]
+    }
+  ]
+}

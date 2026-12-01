@@ -1,0 +1,516 @@
+{
+  "description": "oneOf bodies (OpenAPI 3.1): the branch a discriminator names, or the branch that came closest, is reported instead of every branch's errors.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Pets",
+      "version": "1.0.0"
+    },
+    "components": {
+      "schemas": {
+        "Pet": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cat"
+            },
+            {
+              "$ref": "#/components/schemas/Dog"
+            }
+          ],
+          "discriminator": {
+            "propertyName": "petType",
+            "mapping": {
+              "cat": "#/components/schemas/Cat",
+              "dog": "#/components/schemas/Dog"
+            }
+          }
+        },
+        "Animal": {
+          "oneOf": [
+            {
+              "$ref": "#/components/schemas/Cat"
+            },
+            {
+              "$ref": "#/components/schemas/Dog"
+            }
+          ],
+          "discriminator": {
+            "propertyName": "petType"
+          }
+        },
+        "Cat": {
+          "type": "object",
+          "required": [
+            "petType",
+            "lives"
+          ],
+          "properties": {
+            "petType": {
+              "type": "string"
+            },
+            "lives": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "Dog": {
+          "type": "object",
+          "required": [
+            "petType",
+            "bark"
+          ],
+          "properties": {
+            "petType": {
+              "type": "string"
+            },
+            "bark": {
+              "type": "string",
+              "enum": [
+                "woof",
+                "yap"
+              ]
+            },
+            "name": {
+              "type": [
+                "string",
+                "null"
+              ]
+            }
+          }
+        },
+        "Shape": {
+          "oneOf": [
+            {
+              "title": "Circle",
+              "type": "object",
+              "required": [
+                "radius",
+                "kind"
+              ],
+              "properties": {
+                "radius": {
+                  "type": "number"
+                },
+                "kind": {
+                  "type": "string"
+                }
+              }
+            },
+            {
+              "title": "Square",
+              "type": "object",
+              "required": [
+                "side"
+              ],
+              "properties": {
+                "side": {
+                  "type": "number"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
+    "paths": {
+      "/pets": {
+        "get": {
+          "operationId": "getPet",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Pet"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/animals": {
+        "get": {
+          "operationId": "getAnimal",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Animal"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/shapes": {
+        "get": {
+          "operationId": "getShape",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Shape"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "a cat",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "lives": 9,
+              "name": null
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a cat with a bad field: only the Cat branch's error",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "lives": -1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "exchangePointer": "/response/body/json/lives",
+          "specPointer": "/components/schemas/Cat/properties/lives/minimum",
+          "keyword": "minimum"
+        }
+      ]
+    },
+    {
+      "name": "a dog chosen by the mapping",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "dog",
+              "bark": "meow"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Dog/properties/bark/enum"
+        }
+      ]
+    },
+    {
+      "name": "a discriminator value no branch maps",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "fish"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Pet/discriminator",
+          "keyword": "discriminator",
+          "actual": "fish",
+          "expected": [
+            "Cat",
+            "Dog",
+            "cat",
+            "dog"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "an implicit mapping by schema name",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/animals"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "Dog",
+              "bark": 1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Dog/properties/bark/type"
+        }
+      ]
+    },
+    {
+      "name": "no discriminator: the closest branch (Square, one error) instead of Circle's two",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/shapes"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "side": "big"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Shape/oneOf/1/properties/side/type",
+          "exchangePointer": "/response/body/json/side"
+        }
+      ]
+    },
+    {
+      "name": "no discriminator: a body that matches two branches breaks oneOf",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/shapes"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "radius": 1,
+              "kind": "c",
+              "side": 2
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Shape/oneOf",
+          "keyword": "oneOf"
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: a partial cat",
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: a dog with a bad field, closest branch only",
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "dog",
+              "bark": "meow"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "specPointer": "/components/schemas/Dog/properties/bark/enum"
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: a field no branch declares",
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/pets"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "petType": "cat",
+              "lives": 1,
+              "wings": 2
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "count": 1,
+      "findings": [
+        {
+          "keyword": "unevaluatedProperties"
+        }
+      ]
+    }
+  ]
+}

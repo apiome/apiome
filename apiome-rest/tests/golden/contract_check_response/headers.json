@@ -1,0 +1,397 @@
+{
+  "description": "Declared response headers: required-ness (provider reading only) and schema; Content-Type is ignored; undeclared headers are fine.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Headers",
+      "version": "1.0.0"
+    },
+    "components": {
+      "headers": {
+        "Trace": {
+          "required": true,
+          "schema": {
+            "type": "string",
+            "pattern": "^[0-9a-f]{8}$"
+          }
+        }
+      }
+    },
+    "paths": {
+      "/limits": {
+        "get": {
+          "operationId": "limits",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "headers": {
+                "X-Rate-Limit": {
+                  "required": true,
+                  "schema": {
+                    "type": "integer",
+                    "minimum": 0
+                  }
+                },
+                "X-Tags": {
+                  "schema": {
+                    "type": "array",
+                    "items": {
+                      "type": "string",
+                      "enum": [
+                        "a",
+                        "b"
+                      ]
+                    }
+                  }
+                },
+                "X-Meta": {
+                  "content": {
+                    "application/json": {
+                      "schema": {
+                        "type": "object",
+                        "properties": {
+                          "v": {
+                            "type": "integer"
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "Content-Type": {
+                  "required": true,
+                  "schema": {
+                    "type": "string",
+                    "enum": [
+                      "text/x-never"
+                    ]
+                  }
+                },
+                "X-Trace": {
+                  "$ref": "#/components/headers/Trace"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "every declared header present and valid; Content-Type and undeclared headers are not checked",
+      "rule": "response.header.required",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "X-Rate-Limit",
+              "value": "10"
+            },
+            {
+              "name": "x-tags",
+              "value": "a,b"
+            },
+            {
+              "name": "X-Meta",
+              "value": "{\"v\": 1}"
+            },
+            {
+              "name": "X-Trace",
+              "value": "deadbeef"
+            },
+            {
+              "name": "X-Other",
+              "value": "anything"
+            }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a required header missing",
+      "rule": "response.header.required",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Trace",
+              "value": "deadbeef"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.required"
+      ],
+      "findings": [
+        {
+          "code": "response.header.required",
+          "exchangePointer": "/response/headers",
+          "specPointer": "/paths/~1limits/get/responses/200/headers/X-Rate-Limit/required"
+        }
+      ]
+    },
+    {
+      "name": "a required header declared through a $ref, missing",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "1"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.required"
+      ],
+      "findings": [
+        {
+          "code": "response.header.required",
+          "specPointer": "/components/headers/Trace/required"
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: required headers may be left out",
+      "rule": "response.header.required",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a header value valid against its schema",
+      "rule": "response.header.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "0"
+            },
+            {
+              "name": "X-Trace",
+              "value": "0123abcd"
+            }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a header value breaking its schema",
+      "rule": "response.header.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "-1"
+            },
+            {
+              "name": "X-Trace",
+              "value": "0123abcd"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.schema"
+      ],
+      "findings": [
+        {
+          "code": "response.header.schema",
+          "exchangePointer": "/response/headers/0",
+          "specPointer": "/paths/~1limits/get/responses/200/headers/X-Rate-Limit/schema/minimum",
+          "keyword": "minimum"
+        }
+      ]
+    },
+    {
+      "name": "an array header with a value outside its items' enum",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "1"
+            },
+            {
+              "name": "X-Trace",
+              "value": "0123abcd"
+            },
+            {
+              "name": "X-Tags",
+              "value": "a,c"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/paths/~1limits/get/responses/200/headers/X-Tags/schema/items/enum",
+          "keyword": "enum"
+        }
+      ]
+    },
+    {
+      "name": "a $ref header breaking its pattern",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "1"
+            },
+            {
+              "name": "X-Trace",
+              "value": "nothex!!"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/components/headers/Trace/schema/pattern"
+        }
+      ]
+    },
+    {
+      "name": "a content-typed header that is not JSON is unchecked",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "1"
+            },
+            {
+              "name": "X-Trace",
+              "value": "0123abcd"
+            },
+            {
+              "name": "X-Meta",
+              "value": "{nope"
+            }
+          ]
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "header"
+      ]
+    },
+    {
+      "name": "consumer reading: a header present must still fit its schema",
+      "rule": "response.header.schema",
+      "pass": false,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "many"
+            }
+          ]
+        }
+      },
+      "codes": [
+        "response.header.schema"
+      ]
+    },
+    {
+      "name": "consumer reading: a header present and valid",
+      "rule": "response.header.schema",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/limits"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "X-Rate-Limit",
+              "value": "5"
+            }
+          ]
+        }
+      },
+      "codes": []
+    }
+  ]
+}

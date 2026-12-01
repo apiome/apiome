@@ -21,9 +21,15 @@ Pointer in the rewrite                          Pointer in the Swagger document
 ``properties/{n}…``
 ``…/requestBody/content``                       the operation's ``/consumes``
 ``…/requestBody/required``                      the ``in: body`` parameter's ``/required``
+``…/responses/{code}/content/{type}/schema…``   ``…/responses/{code}/schema…``
+``…/responses/{code}/content``                  the operation's ``/produces`` (SCT-2.3)
+``…/responses/{code}/headers/{n}/schema…``      ``…/responses/{code}/headers/{n}…``
+``/components/responses/X…``                    ``/responses/X…`` (mapped as above)
 ==============================================  ============================================
 
-Anything else maps to itself (paths, methods and responses keep their pointers).
+Anything else maps to itself (paths, methods and status codes keep their pointers). A rewritten
+response pointer that names nothing in the Swagger document falls back to its nearest ancestor
+that does.
 """
 
 from __future__ import annotations
@@ -159,6 +165,8 @@ class SwaggerPointers:
         tokens = pointer_tokens(pointer)
         if len(tokens) >= 3 and tokens[0] == "components":
             home = {"schemas": "definitions", "securitySchemes": "securityDefinitions", "parameters": "parameters"}
+            if tokens[1] == "responses":
+                return self._response(["responses", tokens[2]], tokens[3:], None)
             if tokens[1] in home:
                 rest = tokens[3:]
                 if tokens[1] == "parameters" and rest[:1] == ["schema"]:
@@ -175,7 +183,40 @@ class SwaggerPointers:
             return self._parameter(path, method, tokens[4:]) or pointer
         if len(tokens) >= 4 and tokens[3] == "requestBody":
             return self._request_body(path, method, tokens[4:])
+        if len(tokens) >= 5 and tokens[3] == "responses":
+            return self._response(tokens[:5], tokens[5:], _join("paths", path, method))
         return pointer
+
+    def _response(self, base: List[str], rest: List[str], operation: Optional[str]) -> str:
+        """Map a pointer inside a response object of the rewrite — SCT-2.3 (#7380).
+
+        Args:
+            base: The tokens naming the response (``paths, {path}, {method}, responses, {code}``
+                or ``responses, {name}``).
+            rest: The tokens after it.
+            operation: The operation's pointer, or ``None`` for a shared response.
+
+        Returns:
+            The pointer in the Swagger document: the response's ``schema`` for its content
+            schema, the header itself for a header's schema, ``produces`` for the content map —
+            or the nearest ancestor that exists.
+        """
+        tokens = list(base)
+        if rest[:1] == ["content"]:
+            if len(rest) == 1:
+                if operation and self._exists(f"{operation}/produces"):
+                    return f"{operation}/produces"
+                if "produces" in self._doc:
+                    return "/produces"
+            elif len(rest) >= 3 and rest[2] == "schema":
+                tokens += ["schema", *rest[3:]]
+        elif rest[:1] == ["headers"] and len(rest) >= 3 and rest[2] == "schema":
+            tokens += ["headers", rest[1], *rest[3:]]
+        else:
+            return _join(*base, *rest)  # Status codes and headers keep their pointers.
+        while tokens and not self._exists(_join(*tokens)):
+            tokens.pop()
+        return _join(*tokens)
 
     def _parameter(self, path: str, method: Optional[str], rest: List[str]) -> Optional[str]:
         """Map ``…/parameters/{i}…`` of the rewrite.
