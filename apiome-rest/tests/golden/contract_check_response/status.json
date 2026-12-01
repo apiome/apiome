@@ -1,0 +1,343 @@
+{
+  "description": "Status lookup: exact code, then range (any case), then default; an undeclared status.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Statuses",
+      "version": "1.0.0"
+    },
+    "components": {
+      "schemas": {
+        "Error": {
+          "type": "object",
+          "required": [
+            "code"
+          ],
+          "properties": {
+            "code": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    "paths": {
+      "/status": {
+        "get": {
+          "operationId": "status",
+          "responses": {
+            "200": {
+              "description": "exact",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "ok"
+                    ],
+                    "properties": {
+                      "ok": {
+                        "type": "boolean"
+                      }
+                    }
+                  }
+                }
+              }
+            },
+            "2xx": {
+              "description": "range, lower case",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "range"
+                    ]
+                  }
+                }
+              }
+            },
+            "4XX": {
+              "description": "range",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/Error"
+                  }
+                }
+              }
+            },
+            "default": {
+              "description": "anything else",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "fallback"
+                    ]
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/strict": {
+        "get": {
+          "operationId": "strict",
+          "responses": {
+            "200": {
+              "description": "ok"
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "the exact code wins",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "ok": true
+            }
+          }
+        }
+      },
+      "codes": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "a range matches when the exact code is not declared (2xx in lower case)",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 201,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "range": 1
+            }
+          }
+        }
+      },
+      "codes": [],
+      "responseKey": "2xx"
+    },
+    {
+      "name": "4XX range through a $ref",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "code": "missing"
+            }
+          }
+        }
+      },
+      "codes": [],
+      "responseKey": "4XX"
+    },
+    {
+      "name": "default when no code and no range matches",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 503,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "fallback": true
+            }
+          }
+        }
+      },
+      "codes": [],
+      "responseKey": "default"
+    },
+    {
+      "name": "default is not used when a range matches",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 202,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "fallback": true
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "responseKey": "2xx",
+      "findings": [
+        {
+          "code": "response.body.schema",
+          "specPointer": "/paths/~1status/get/responses/2xx/content/application~1json/schema/required",
+          "expected": [
+            "range"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a declared status",
+      "rule": "response.status.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/strict"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      "codes": [],
+      "responseKey": "200"
+    },
+    {
+      "name": "an undeclared status, with no range and no default",
+      "rule": "response.status.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/strict"
+        },
+        "response": {
+          "status": 500,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "x": 1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.status.undeclared"
+      ],
+      "findings": [
+        {
+          "code": "response.status.undeclared",
+          "exchangePointer": "/response/status",
+          "specPointer": "/paths/~1strict/get/responses",
+          "expected": [
+            "200"
+          ],
+          "actual": 500
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: a declared status",
+      "rule": "response.status.undeclared",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/status"
+        },
+        "response": {
+          "status": 418,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "code": "teapot"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: an undeclared status",
+      "rule": "response.status.undeclared",
+      "pass": false,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/strict"
+        },
+        "response": {
+          "status": 404
+        }
+      },
+      "codes": [
+        "response.status.undeclared"
+      ]
+    }
+  ]
+}

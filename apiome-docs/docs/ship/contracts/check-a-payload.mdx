@@ -1,8 +1,8 @@
 ---
 title: "Check a payload"
-description: How a contract check finds the operation each request and response belongs to.
+description: How a contract check finds each exchange's operation and reads its response.
 sidebar_position: 3
-tags: [contracts, testing, openapi, servers, path templates]
+tags: [contracts, testing, openapi, servers, path templates, provider, consumer]
 ---
 
 A contract check answers one question: does this request, and this response, fit this operation
@@ -114,4 +114,26 @@ its reason. It is never counted as passed.
 ## What is checked next
 
 A matched exchange's request is checked against its operation — parameters, security, content type
-and body. [Contract findings](contract-findings.mdx) lists every rule and how each part is read.
+and body — and so is its response — status, headers, content type and body.
+[Contract findings](contract-findings.mdx) lists every rule and how each part is read.
+
+## Provider and consumer reading
+
+A stored response can mean two different things, so each check reads it one of two ways:
+
+| Reading | The stored response is… | Fields | Required headers and body |
+| --- | --- | --- | --- |
+| **Provider** (the default) | what the provider returned, and it must satisfy the schema. | Must satisfy the schema as written: `required` properties must be there, and `additionalProperties` means what the spec says. | Must be there. |
+| **Consumer** | what the consumer **relies on**. | Every field present must exist in the schema with a compatible type — even where the spec leaves an object open. A field left out is fine. | May be left out. |
+
+Use the **consumer** reading when the stored response was written by the consumer, or trimmed to
+the fields it reads: a partial recorded response is then a usable contract. For example, against
+a `User` schema that requires `id` and `name`:
+
+| Stored body | Provider reading | Consumer reading |
+| --- | --- | --- |
+| `{"name": "Ann"}` | fails: `id` is required | passes |
+| `{"id": 1, "name": "Ann", "age": 3}` | passes (`User` is open) | fails: `age` is not in the schema |
+| `{"id": "one"}` | fails: `id` must be an integer, and `name` is required | fails: `id` must be an integer |
+
+The status, the `Content-Type` and `writeOnly` properties are checked the same way in both.

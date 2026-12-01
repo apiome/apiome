@@ -2,17 +2,17 @@
 title: "Contract findings"
 description: Every rule a contract check reports, what it means and its default severity.
 sidebar_position: 4
-tags: [contracts, testing, openapi, findings, validation, parameters, security, request body]
+tags: [contracts, testing, openapi, findings, validation, parameters, security, request body, response]
 ---
 
 Once an exchange has [found its operation](check-a-payload.mdx#how-the-operation-is-found), its
-request is checked against that operation part by part. Everything that does not fit is reported
-as a **finding**. This page lists every rule, what it means, and how each part of a request is
-read.
+request and its response are checked against that operation part by part. Everything that does
+not fit is reported as a **finding**. This page lists every rule, what it means, and how each part
+of a request and a response is read.
 
 The **Contracts** screen, the `POST …/contracts/check` route and the `apiome contract check`
-command that run checks are not yet available. Response rules, strictness profiles and ignore
-rules are added to this page as they arrive.
+command that run checks are not yet available. Strictness profiles and ignore rules are added to
+this page as they arrive.
 
 ## What a finding tells you
 
@@ -20,8 +20,8 @@ rules are added to this page as they arrive.
 | --- | --- |
 | `code` | The rule that was broken, for example `request.query.undeclared`. Codes never change meaning, so a pipeline can rely on them. |
 | `severity` | `error`, `warning` or `info`. Only an `error` fails the exchange. |
-| `part` | The part of the request: `path`, `query`, `header`, `cookie`, `security` or `body`. |
-| `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id` or `/request/headers/2`. |
+| `part` | The part of the exchange: `path`, `query`, `header`, `cookie`, `security` or `body` — and `status` for a response. |
+| `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id`, `/request/headers/2` or `/response/status`. |
 | `specPointer` | Where in the spec the broken rule is written — for example `/components/schemas/Pet/properties/name/minLength`. For a Swagger 2.0 spec it points into the Swagger document you wrote. |
 | `expected` | What the spec asks for, shortened to 200 characters. |
 | `actual` | What was sent, shortened to 200 characters. Never shown for a credential. |
@@ -41,7 +41,7 @@ exchange checked twice gives the same report.
 
 A part that cannot be read is listed as **unchecked**, with its reason, instead of being failed or
 passed. For example: a JSON body that does not parse, a multipart body without a boundary, an XML
-body, or a `label` path value without its leading `.`. The rest of the request is still checked.
+body, or a `label` path value without its leading `.`. The rest of the exchange is still checked.
 
 ## Request rules
 
@@ -65,6 +65,24 @@ body, or a `label` path value without its leading `.`. The rest of the request i
 | `request.body.schema` | error | The request body does not satisfy its schema. |
 | `request.body.read-only` | error | The request body sends a property the schema marks `readOnly`. |
 | `request.body.encoding` | error | A multipart part's `Content-Type` is not one its `encoding` allows. |
+
+## Response rules
+
+A response is read as the **provider** (the default) or the **consumer** — see
+[Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading). The rules
+marked *provider only* are never reported in the consumer reading.
+
+| Code | Default severity | What it means |
+| --- | --- | --- |
+| `response.status.undeclared` | error | The response's status is not declared by the operation: no exact code, no range (`2XX`) and no `default`. |
+| `response.header.required` | error | A header the response declares as required is missing. *Provider only.* |
+| `response.header.schema` | error | A response header does not satisfy its schema. |
+| `response.body.undeclared` | error | The response carries a body, but its status declares none — or it is a `204`, `304` or `HEAD` response, which never has one. |
+| `response.body.missing` | error | The response's status declares a body and none was returned. *Provider only.* |
+| `response.content-type.missing` | warning | The response carries a body without a `Content-Type`. |
+| `response.content-type.undeclared` | error | The response's `Content-Type` is not one its status declares, directly or by a range. |
+| `response.body.schema` | error | The response body does not satisfy its schema. |
+| `response.body.write-only` | error | The response body carries a property the schema marks `writeOnly`. |
 
 ## How parameters are read
 
@@ -138,6 +156,42 @@ optional. The finding lists each alternative and where its credential goes, for 
    `$ref` or an `allOf`. A property that is both `required` and `readOnly` is not required in a
    request.
 
+## Responses
+
+1. **Which response object?** The status picks the entry of `responses`, in this order: the exact
+   code (`404`), then its range (`4XX`, in any case), then `default`. `default` is used only when
+   no code and no range matches — a `201` against `200`, `2XX` and `default` is read by `2XX`. A
+   status none of them covers is a finding, and nothing else of the response is checked.
+2. **Headers.** Each header the response object declares is checked: a `required` one must be
+   there, and its value is read as `simple` style (or parsed by its `content` media type) and
+   validated against its schema. A declared `Content-Type` header is ignored, as OpenAPI says.
+   Headers the response sends without declaring them are not findings.
+3. **Is a body expected?** A body where the status declares no `content` is a finding, and so is
+   a missing body where it declares one (provider reading only). Some responses never have a body,
+   so they are never asked for one: a `1xx`, `204` or `304` response and the response to `HEAD`.
+   A `Content-Length: 0` response, or an empty recorded body, counts as no body — it is never
+   parsed as JSON and never fails a schema.
+4. **Which media type?** Chosen exactly as for a [request body](#request-bodies): the exact type,
+   then the most specific range that covers it. A body with no `Content-Type` gets a warning.
+5. **The body itself.** A JSON body is validated against the schema; other media types are
+   unchecked for now. **`writeOnly` properties must not be returned**: each one in the body is a
+   finding, and a property that is both `required` and `writeOnly` is not required in a response.
+
+### `oneOf` bodies
+
+When a body fails a `oneOf` (or an `anyOf`), you see the errors of **one** branch — the one that
+came closest — instead of every branch's errors:
+
+- With a `discriminator`, the branch it names. `{"petType": "dog", "bark": "meow"}` against a
+  `Pet` that maps `dog` to `Dog` reports only that `bark` is not one of `woof`, `yap`. A
+  discriminator value no branch maps is itself the finding (keyword `discriminator`). The
+  mapping can be implicit: without `mapping`, `Dog` is the branch whose `$ref` ends in `/Dog`.
+- Without one, the branch with the fewest errors (the first one on a tie).
+- A body that fits more than one branch, with no discriminator to choose, breaks `oneOf` and is
+  reported once.
+
+The message names the branch, for example `(in branch 'Dog' of the oneOf)`.
+
 ## Spec dialects
 
 - **OpenAPI 3.0** — `nullable: true` admits `null`; the boolean `exclusiveMinimum` and
@@ -147,4 +201,5 @@ optional. The finding lists each alternative and where its credential goes, for 
 - **Swagger 2.0** — `in: body` and `in: formData` parameters, inline parameter types,
   `collectionFormat` and `x-nullable` are all read. Every `specPointer` points into the Swagger
   document: a body schema under `/definitions/…`, a form field at its `formData` parameter, a
-  `Content-Type` problem at `consumes`.
+  request `Content-Type` problem at `consumes` and a response one at `produces`, a response body
+  at the response's `schema`, and a response header at the header itself.

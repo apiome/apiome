@@ -375,7 +375,7 @@ class ProviderSchemas:
         return self._registries[side]
 
     def validate(
-        self, side: str, pointer: str, instance: Any
+        self, side: str, pointer: str, instance: Any, *, closed: bool = False
     ) -> Optional[Tuple[List[InstanceFinding], int]]:
         """Validate a value against the schema at a pointer of the document.
 
@@ -384,6 +384,9 @@ class ProviderSchemas:
                 other side (``message``) reads the response view.
             pointer: JSON Pointer of the schema node in the document.
             instance: The parsed JSON value.
+            closed: Refuse properties the schema does not evaluate, as the response view does
+                for a whole value — used when one branch of a combination is checked on its own
+                (SCT-2.3), where the view left the branch open.
 
         Returns:
             ``(findings, total)`` — the ordered findings (at most :data:`MAX_SITE_FINDINGS`,
@@ -395,7 +398,9 @@ class ProviderSchemas:
         # Any side other than the request one (a message, PFX-3.6) is read as a response: the
         # provider produces it and the consumer reads it.
         side = side if side in (REQUEST, RESPONSE_PROBE) else RESPONSE
-        wrapper = {"$ref": f"{self._uri(side)}#{quote(pointer, safe=_FRAGMENT_SAFE)}"}
+        wrapper: Dict[str, Any] = {"$ref": f"{self._uri(side)}#{quote(pointer, safe=_FRAGMENT_SAFE)}"}
+        if closed:
+            wrapper["unevaluatedProperties"] = False
         try:
             result = validate_json_instance(
                 wrapper,

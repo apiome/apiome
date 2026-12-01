@@ -1297,10 +1297,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'check-a-payload',
     title: 'Check a payload',
-    summary: 'How a contract check finds the operation each request and response belongs to.',
+    summary: "How a contract check finds each exchange's operation and reads its response.",
     page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
     section: 'reference',
-    keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked'],
+    keywords: ['contract check', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response'],
   },
   {
     id: 'contract-findings',
@@ -1308,7 +1308,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Every rule a contract check reports, what it means and its default severity.',
     page: 'apiome-docs/docs/ship/contracts/contract-findings.mdx',
     section: 'reference',
-    keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked'],
+    keywords: ['rule codes', 'severity', 'request validation', 'query parameter', 'style', 'explode', 'allowReserved', 'header', 'cookie', 'security', 'credential', 'content type', 'request body', 'readOnly', 'multipart', 'form data', 'swagger 2.0', 'unchecked', 'response validation', 'status code', 'default response', 'response header', 'writeOnly', 'oneOf', 'discriminator', '204', 'HEAD'],
   },
   {
     id: 'contract-testing',

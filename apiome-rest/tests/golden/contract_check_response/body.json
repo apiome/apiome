@@ -1,0 +1,1049 @@
+{
+  "description": "Response bodies: declared or not, the empty-body cases (204, 304, HEAD, Content-Length: 0), Content-Type selection, schema in both readings, writeOnly.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {
+      "title": "Bodies",
+      "version": "1.0.0"
+    },
+    "components": {
+      "schemas": {
+        "User": {
+          "type": "object",
+          "required": [
+            "id",
+            "name",
+            "password"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "name": {
+              "type": "string",
+              "minLength": 1
+            },
+            "password": {
+              "type": "string",
+              "writeOnly": true
+            },
+            "nickname": {
+              "type": "string",
+              "nullable": true
+            },
+            "profile": {
+              "type": "object",
+              "properties": {
+                "bio": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "paths": {
+      "/users/{id}": {
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer"
+            }
+          }
+        ],
+        "get": {
+          "operationId": "getUser",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            },
+            "304": {
+              "description": "not modified"
+            },
+            "404": {
+              "description": "no body"
+            }
+          }
+        },
+        "head": {
+          "operationId": "headUser",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        },
+        "delete": {
+          "operationId": "deleteUser",
+          "responses": {
+            "204": {
+              "description": "gone",
+              "content": {
+                "application/json": {
+                  "schema": {
+                    "$ref": "#/components/schemas/User"
+                  }
+                }
+              }
+            }
+          }
+        }
+      },
+      "/ranges": {
+        "get": {
+          "operationId": "ranges",
+          "responses": {
+            "200": {
+              "description": "ok",
+              "content": {
+                "application/vnd.acme+json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "exact"
+                    ]
+                  }
+                },
+                "application/*+json": {
+                  "schema": {
+                    "type": "object",
+                    "required": [
+                      "suffix"
+                    ]
+                  }
+                },
+                "text/plain": {
+                  "schema": {
+                    "type": "string"
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "provider reading: a full body; a required writeOnly property is not required in a response",
+      "rule": "response.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1,
+              "name": "Ann",
+              "nickname": null
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "provider reading: wrong types",
+      "rule": "response.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "1",
+              "name": ""
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response/body/json/id",
+          "specPointer": "/components/schemas/User/properties/id/type",
+          "keyword": "type"
+        },
+        {
+          "exchangePointer": "/response/body/json/name",
+          "specPointer": "/components/schemas/User/properties/name/minLength"
+        }
+      ]
+    },
+    {
+      "name": "provider reading: a required property missing",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ann"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/components/schemas/User/required",
+          "expected": [
+            "id"
+          ],
+          "keyword": "required"
+        }
+      ]
+    },
+    {
+      "name": "provider reading: an undeclared property where the schema leaves objects open",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1,
+              "name": "Ann",
+              "age": 3
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: a partial body is a usable contract",
+      "rule": "response.body.schema",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ann"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: every field present must exist in the schema",
+      "rule": "response.body.schema",
+      "pass": false,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "name": "Ann",
+              "age": 3,
+              "profile": {
+                "bio": "x",
+                "avatar": "y"
+              }
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response/body/json",
+          "keyword": "unevaluatedProperties"
+        },
+        {
+          "exchangePointer": "/response/body/json/profile",
+          "keyword": "unevaluatedProperties"
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: a field present with an incompatible type",
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "one"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/components/schemas/User/properties/id/type"
+        }
+      ]
+    },
+    {
+      "name": "no writeOnly property returned",
+      "rule": "response.body.write-only",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2,
+              "name": "Bo"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a writeOnly property returned",
+      "rule": "response.body.write-only",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2,
+              "name": "Bo",
+              "password": "hunter2"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.write-only"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response/body/json/password",
+          "specPointer": "/components/schemas/User/properties/password/writeOnly"
+        }
+      ]
+    },
+    {
+      "name": "consumer reading: a writeOnly property relied on",
+      "rule": "response.body.write-only",
+      "pass": false,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "password": "x"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.write-only"
+      ]
+    },
+    {
+      "name": "consumer reading: no writeOnly property relied on",
+      "rule": "response.body.write-only",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "nickname": "A"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "provider reading: a declared body returned",
+      "rule": "response.body.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1,
+              "name": "A"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "provider reading: a declared body missing",
+      "rule": "response.body.missing",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      "codes": [
+        "response.body.missing"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response",
+          "specPointer": "/paths/~1users~1{id}/get/responses/200/content"
+        }
+      ]
+    },
+    {
+      "name": "provider reading: Content-Length: 0 is no body, never an unparseable one",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            },
+            {
+              "name": "Content-Length",
+              "value": "0"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "text": ""
+          }
+        }
+      },
+      "codes": [
+        "response.body.missing"
+      ]
+    },
+    {
+      "name": "consumer reading: a body may be left out",
+      "rule": "response.body.missing",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: Content-Length: 0",
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Length",
+              "value": "0"
+            }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "no body where none is declared",
+      "rule": "response.body.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 404
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a body where none is declared",
+      "rule": "response.body.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "error": "nope"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.undeclared"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response/body",
+          "specPointer": "/paths/~1users~1{id}/get/responses/404"
+        }
+      ]
+    },
+    {
+      "name": "an empty body with Content-Length: 0 where none is declared",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "Content-Length",
+              "value": "0"
+            }
+          ],
+          "body": {
+            "text": ""
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "consumer reading: a body where none is declared",
+      "rule": "response.body.undeclared",
+      "pass": false,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 404,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "error": "nope"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.undeclared"
+      ]
+    },
+    {
+      "name": "consumer reading: no body where none is declared",
+      "rule": "response.body.undeclared",
+      "pass": true,
+      "mode": "consumer",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 404
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "204: no body, even though the spec declares content for it",
+      "exchange": {
+        "request": {
+          "method": "DELETE",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 204
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "204 carrying a body",
+      "exchange": {
+        "request": {
+          "method": "DELETE",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 204,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.undeclared"
+      ],
+      "findings": [
+        {
+          "specPointer": "/paths/~1users~1{id}/delete/responses/204"
+        }
+      ]
+    },
+    {
+      "name": "304: no body",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 304,
+          "headers": [
+            {
+              "name": "ETag",
+              "value": "\"v1\""
+            }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "HEAD: no body, though the status declares content, and a Content-Length that describes GET",
+      "exchange": {
+        "request": {
+          "method": "HEAD",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Length",
+              "value": "123"
+            }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a Content-Type",
+      "rule": "response.content-type.missing",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1,
+              "name": "A"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a body without a Content-Type (JSON still checked)",
+      "rule": "response.content-type.missing",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "body": {
+            "json": {
+              "id": "x",
+              "name": "A"
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema",
+        "response.content-type.missing"
+      ]
+    },
+    {
+      "name": "a Content-Type with parameters",
+      "rule": "response.content-type.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json; charset=utf-8"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1,
+              "name": "A"
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a Content-Type the status does not declare",
+      "rule": "response.content-type.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/html"
+            }
+          ],
+          "body": {
+            "contentType": "text/html",
+            "text": "<p>hi</p>"
+          }
+        }
+      },
+      "codes": [
+        "response.content-type.undeclared"
+      ],
+      "findings": [
+        {
+          "exchangePointer": "/response/headers/0",
+          "specPointer": "/paths/~1users~1{id}/get/responses/200/content",
+          "actual": "text/html"
+        }
+      ]
+    },
+    {
+      "name": "the exact media type",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/ranges"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/vnd.acme+json"
+            }
+          ],
+          "body": {
+            "contentType": "application/vnd.acme+json",
+            "json": {
+              "exact": 1
+            }
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a +json suffix range",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/ranges"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/problem+json"
+            }
+          ],
+          "body": {
+            "contentType": "application/problem+json",
+            "json": {
+              "exact": 1
+            }
+          }
+        }
+      },
+      "codes": [
+        "response.body.schema"
+      ],
+      "findings": [
+        {
+          "specPointer": "/paths/~1ranges/get/responses/200/content/application~1*+json/schema/required"
+        }
+      ]
+    },
+    {
+      "name": "a text body is not validated against a schema yet",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/ranges"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "text/plain"
+            }
+          ],
+          "body": {
+            "contentType": "text/plain",
+            "text": "hello"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    },
+    {
+      "name": "a JSON body that does not parse is unchecked, not failed",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/users/1"
+        },
+        "response": {
+          "status": 200,
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "body": {
+            "contentType": "application/json",
+            "text": "{oops"
+          }
+        }
+      },
+      "codes": [],
+      "unchecked": [
+        "body"
+      ]
+    }
+  ]
+}
