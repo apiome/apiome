@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.729.0
+  version: 1.730.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -21507,6 +21507,1162 @@ paths:
               - code: request.header.undeclared
                 reason: The gateway adds X-Trace-Id.
         description: Request body for check exchanges against a version.
+  /v1/tenants/{tenant_slug}/contracts:
+    get:
+      tags:
+      - contracts
+      summary: List contracts
+      description: 'One page of the workspace''s saved contracts, ordered by handle.
+
+
+        Filters: `q` (a substring of the handle, name or description), `project` and
+        `owner` (an id or a slug), `label` (exact), `verdict` (the latest run''s: every
+        contract is `never-run` until it is run) and `state=deleted` (the deleted contracts,
+        to restore one). Pages hold at most 100; follow `next_cursor`.
+
+
+        Requires `contracts:view`; API keys need `contracts:read`.'
+      operationId: list_saved_contracts_v1_tenants__tenant_slug__contracts_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: q
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listcontractsq schema.
+          - type: 'null'
+            description: Listcontractsq schema.
+          description: A substring of the handle, name or description.
+          title: Q
+        description: A substring of the handle, name or description.
+      - name: project
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listcontractsproject schema.
+          - type: 'null'
+            description: Listcontractsproject schema.
+          description: Only contracts bound to this project (id or slug).
+          title: Project
+        description: Only contracts bound to this project (id or slug).
+      - name: owner
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listcontractsowner schema.
+          - type: 'null'
+            description: Listcontractsowner schema.
+          description: Only contracts owned by this team (id or slug).
+          title: Owner
+        description: Only contracts owned by this team (id or slug).
+      - name: label
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 100
+            description: Listcontractslabel schema.
+          - type: 'null'
+            description: Listcontractslabel schema.
+          description: Only contracts carrying this label.
+          title: Label
+        description: Only contracts carrying this label.
+      - name: verdict
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - passed
+            - failed
+            - unchecked
+            - never-run
+            type: string
+            description: Listcontractsverdict schema.
+          - type: 'null'
+            description: Listcontractsverdict schema.
+          description: Only contracts whose latest run has this verdict.
+          title: Verdict
+        description: Only contracts whose latest run has this verdict.
+      - name: state
+        in: query
+        required: false
+        schema:
+          enum:
+          - live
+          - deleted
+          type: string
+          description: '`deleted` lists the deleted contracts.'
+          default: live
+          title: State
+        description: '`deleted` lists the deleted contracts.'
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 100
+          minimum: 1
+          description: Page size (at most 100).
+          default: 50
+          title: Limit
+        description: Page size (at most 100).
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Listcontractscursor schema.
+          - type: 'null'
+            description: Listcontractscursor schema.
+          description: '`next_cursor` of the previous page.'
+          title: Cursor
+        description: '`next_cursor` of the previous page.'
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listcontractsauthorization schema.
+          - type: 'null'
+            description: Listcontractsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listcontracts Xapikey schema.
+          - type: 'null'
+            description: Listcontracts Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list contracts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractPage'
+                description: Response payload for listcontractsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listcontractsresponse422.
+    post:
+      tags:
+      - contracts
+      summary: Create a contract
+      description: 'Save a contract bound to a project, with its first cases (revision
+        1, possibly with no cases).
+
+
+        Cases come as `cases` (exchanges with optional `tags` and `enabled`) or as raw
+        `input` text (exchange JSON, a HAR capture, HTTP messages or a curl command;
+        `source` says which). Every exchange is redacted before it is stored. Each case
+        is resolved against the version the policy names and the result is returned
+        as `advice`: a case that resolves to no operation is saved and flagged.
+
+
+        At most 500 cases (`413`). A handle a live contract has is `409`. Requires `contracts:create`;
+        API keys need `contracts:write`.'
+      operationId: create_saved_contract_v1_tenants__tenant_slug__contracts_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createacontractauthorization schema.
+          - type: 'null'
+            description: Createacontractauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createacontract Xapikey schema.
+          - type: 'null'
+            description: Createacontract Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCreateBody'
+              description: Request body for createacontractrequest.
+        description: Request body for create a contract.
+      responses:
+        '201':
+          description: Successful response for create a contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for createacontractresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for createacontractresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}:
+    get:
+      tags:
+      - contracts
+      summary: Read a contract
+      description: 'A live contract''s settings, binding and latest revision. `ETag`
+        is the latest revision''s content hash: send it as `If-Match` on a case write.
+        Requires `contracts:view`; API keys need `contracts:read`.'
+      operationId: read_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readacontractauthorization schema.
+          - type: 'null'
+            description: Readacontractauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readacontract Xapikey schema.
+          - type: 'null'
+            description: Readacontract Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read a contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOut'
+                description: Response payload for readacontractresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readacontractresponse422.
+    patch:
+      tags:
+      - contracts
+      summary: Edit a contract
+      description: 'Change a contract''s settings: only the fields sent change; the
+        handle never does. Its cases and revisions are untouched. When the project or
+        the version policy changes, the cases are resolved against the newly bound version
+        and returned as `advice`. Requires `contracts:edit`; API keys need `contracts:write`.'
+      operationId: update_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__patch
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editacontractauthorization schema.
+          - type: 'null'
+            description: Editacontractauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editacontract Xapikey schema.
+          - type: 'null'
+            description: Editacontract Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractUpdateBody'
+              description: Request body for editacontractrequest.
+        description: Request body for edit a contract.
+      responses:
+        '200':
+          description: Successful response for edit a contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for editacontractresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for editacontractresponse422.
+    delete:
+      tags:
+      - contracts
+      summary: Delete a contract
+      description: 'Soft-delete a contract: it leaves the list and its handle is free
+        again, but its cases and revisions are kept. `GET …/contracts?state=deleted`
+        lists it and `POST …/{id}/restore` brings it back. Requires `contracts:delete`;
+        API keys must be full access.'
+      operationId: delete_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__delete
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: reason
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 500
+            description: Deleteacontractreason schema.
+          - type: 'null'
+            description: Deleteacontractreason schema.
+          description: Why (kept with the contract).
+          title: Reason
+        description: Why (kept with the contract).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteacontractauthorization schema.
+          - type: 'null'
+            description: Deleteacontractauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteacontract Xapikey schema.
+          - type: 'null'
+            description: Deleteacontract Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for delete a contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOut'
+                description: Response payload for deleteacontractresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for deleteacontractresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/restore:
+    post:
+      tags:
+      - contracts
+      summary: Restore a deleted contract
+      description: Bring a deleted contract back with its cases and every revision.
+        Name it by its id, or by the handle it had (the most recently deleted contract
+        with that handle). A live contract that has taken the handle since is `409`.
+        Requires `contracts:delete`; API keys must be full access.
+      operationId: restore_saved_contract_v1_tenants__tenant_slug__contracts__contract_slug__restore_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The deleted contract's id, or the handle it had.
+          title: Contract Slug
+        description: The deleted contract's id, or the handle it had.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Restoreadeletedcontractauthorization schema.
+          - type: 'null'
+            description: Restoreadeletedcontractauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Restoreadeletedcontract Xapikey schema.
+          - type: 'null'
+            description: Restoreadeletedcontract Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for restore a deleted contract.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractOut'
+                description: Response payload for restoreadeletedcontractresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for restoreadeletedcontractresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases:
+    get:
+      tags:
+      - contracts
+      summary: List a contract's cases
+      description: Every case of the contract, in order (at most 500), with the latest
+        revision. `ETag` is that revision's content hash. Requires `contracts:view`;
+        API keys need `contracts:read`.
+      operationId: list_contract_cases_v1_tenants__tenant_slug__contracts__contract_slug__cases_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listacontractscasesauthorization schema.
+          - type: 'null'
+            description: Listacontractscasesauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listacontractscases Xapikey schema.
+          - type: 'null'
+            description: Listacontractscases Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list a contract's cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractCaseList'
+                description: Response payload for listacontractscasesresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listacontractscasesresponse422.
+    post:
+      tags:
+      - contracts
+      summary: Add cases
+      description: 'Add one or many cases, at the end or at `position`: as `cases` (exchanges
+        with optional `tags` and `enabled`) or as raw `input` (exchange JSON, a HAR
+        capture, HTTP messages or a curl command). The cases are redacted, saved as
+        a new revision and resolved against the bound version (`advice`). Send the `ETag`
+        of your read as `If-Match` to be refused (`412`) when someone else changed the
+        cases first. At most 500 cases in a contract (`413`). Requires `contracts:edit`;
+        API keys need `contracts:write`.'
+      operationId: add_contract_cases_v1_tenants__tenant_slug__contracts__contract_slug__cases_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Addcases If Match schema.
+          - type: 'null'
+            description: Addcases If Match schema.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
+          title: If-Match
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Addcasesauthorization schema.
+          - type: 'null'
+            description: Addcasesauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Addcases Xapikey schema.
+          - type: 'null'
+            description: Addcases Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCasesAddBody'
+              description: Request body for addcasesrequest.
+        description: Request body for add cases.
+      responses:
+        '201':
+          description: Successful response for add cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for addcasesresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for addcasesresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/reorder:
+    post:
+      tags:
+      - contracts
+      summary: Reorder cases
+      description: 'Put the cases in a new order: `order` names every case id once.
+        Saved as a new revision. Honors `If-Match`. Requires `contracts:edit`; API keys
+        need `contracts:write`.'
+      operationId: reorder_contract_cases_v1_tenants__tenant_slug__contracts__contract_slug__cases_reorder_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Reordercases If Match schema.
+          - type: 'null'
+            description: Reordercases If Match schema.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
+          title: If-Match
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Reordercasesauthorization schema.
+          - type: 'null'
+            description: Reordercasesauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Reordercases Xapikey schema.
+          - type: 'null'
+            description: Reordercases Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCasesReorderBody'
+              description: Request body for reordercasesrequest.
+        description: Request body for reorder cases.
+      responses:
+        '200':
+          description: Successful response for reorder cases.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for reordercasesresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for reordercasesresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases/{case_id}:
+    patch:
+      tags:
+      - contracts
+      summary: Edit, enable or disable a case
+      description: 'Change one case: `name`, `expect`, `operation` (`null` removes the
+        hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run
+        skips it). An edited exchange is redacted again. Saved as a new revision; honors
+        `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.'
+      operationId: update_contract_case_v1_tenants__tenant_slug__contracts__contract_slug__cases__case_id__patch
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The case's id.
+          title: Case Id
+        description: The case's id.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editenableordisableacase If Match schema.
+          - type: 'null'
+            description: Editenableordisableacase If Match schema.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
+          title: If-Match
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editenableordisableacaseauthorization schema.
+          - type: 'null'
+            description: Editenableordisableacaseauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editenableordisableacase Xapikey schema.
+          - type: 'null'
+            description: Editenableordisableacase Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContractCaseUpdateBody'
+              description: Request body for editenableordisableacaserequest.
+        description: Request body for edit, enable or disable a case.
+      responses:
+        '200':
+          description: Successful response for edit, enable or disable a case.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for editenableordisableacaseresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for editenableordisableacaseresponse422.
+    delete:
+      tags:
+      - contracts
+      summary: Delete a case
+      description: Remove one case. Saved as a new revision; earlier revisions keep
+        the case. Honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.
+      operationId: delete_contract_case_v1_tenants__tenant_slug__contracts__contract_slug__cases__case_id__delete
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: case_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The case's id.
+          title: Case Id
+        description: The case's id.
+      - name: message
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Deleteacasemessage schema.
+          - type: 'null'
+            description: Deleteacasemessage schema.
+          description: The revision's message.
+          title: Message
+        description: The revision's message.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteacase If Match schema.
+          - type: 'null'
+            description: Deleteacase If Match schema.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
+          title: If-Match
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteacaseauthorization schema.
+          - type: 'null'
+            description: Deleteacaseauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteacase Xapikey schema.
+          - type: 'null'
+            description: Deleteacase Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for delete a case.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractWriteOut'
+                description: Response payload for deleteacaseresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for deleteacaseresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/revisions:
+    get:
+      tags:
+      - contracts
+      summary: List a contract's revisions
+      description: The contract's revisions, newest first, without their cases. Pages
+        hold at most 200; follow `next_before`. Requires `contracts:view`; API keys
+        need `contracts:read`.
+      operationId: list_contract_revisions_v1_tenants__tenant_slug__contracts__contract_slug__revisions_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size (at most 200).
+          default: 50
+          title: Limit
+        description: Page size (at most 200).
+      - name: before
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: integer
+            minimum: 1
+            description: Listacontractsrevisionsbefore schema.
+          - type: 'null'
+            description: Listacontractsrevisionsbefore schema.
+          description: '`next_before` of the previous page.'
+          title: Before
+        description: '`next_before` of the previous page.'
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listacontractsrevisionsauthorization schema.
+          - type: 'null'
+            description: Listacontractsrevisionsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listacontractsrevisions Xapikey schema.
+          - type: 'null'
+            description: Listacontractsrevisions Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list a contract's revisions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRevisionPage'
+                description: Response payload for listacontractsrevisionsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listacontractsrevisionsresponse422.
+  /v1/tenants/{tenant_slug}/contracts/{contract_slug}/revisions/{revision_number}:
+    get:
+      tags:
+      - contracts
+      summary: Read a revision
+      description: One revision with its cases exactly as they were saved. Requires
+        `contracts:view`; API keys need `contracts:read`.
+      operationId: read_contract_revision_v1_tenants__tenant_slug__contracts__contract_slug__revisions__revision_number__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: contract_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The contract's handle.
+          examples:
+          - checkout-flow
+          title: Contract Slug
+        description: The contract's handle.
+      - name: revision_number
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          description: The revision number (1 is the first).
+          title: Revision Number
+        description: The revision number (1 is the first).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readarevisionauthorization schema.
+          - type: 'null'
+            description: Readarevisionauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readarevision Xapikey schema.
+          - type: 'null'
+            description: Readarevision Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read a revision.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractRevisionOut'
+                description: Response payload for readarevisionresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readarevisionresponse422.
   /v1/tenants/{tenant_slug}/contracts/{version_ref}/suite:
     post:
       tags:
@@ -234255,6 +235411,1032 @@ components:
       - kind
       title: PactStubSource
       description: Which pacts a stub serves.
+    CaseAdviceOut:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            description: Response payload for case advice.
+          - type: 'null'
+            description: Response payload for case advice.
+          title: Id
+          description: Stable resource identifier.
+        position:
+          anyOf:
+          - type: integer
+            description: Response payload for case advice.
+          - type: 'null'
+            description: Response payload for case advice.
+          title: Position
+          description: Position.
+        name:
+          anyOf:
+          - type: string
+            description: Response payload for case advice.
+          - type: 'null'
+            description: Response payload for case advice.
+          title: Name
+          description: Human-readable name.
+        resolved:
+          type: boolean
+          title: Resolved
+          description: Resolved.
+          example: false
+        outcome:
+          type: string
+          title: Outcome
+          description: '`matched`, `no-path`, `no-method`, `ambiguous`, `hint-mismatch`,
+            …'
+          example: example
+        reason:
+          type: string
+          title: Reason
+          description: Reason.
+          example: example
+        operation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Response payload for case advice.
+          - type: 'null'
+            description: Response payload for case advice.
+          title: Operation
+          description: HTTP method name (GET, POST, PUT, PATCH, DELETE, …).
+      type: object
+      required:
+      - resolved
+      - outcome
+      - reason
+      title: CaseAdviceOut
+      description: What one case resolves to in the bound version.
+    ContractAdvice:
+      properties:
+        status:
+          type: string
+          enum:
+          - resolved
+          - unavailable
+          title: Status
+          description: Status.
+          example: resolved
+        reference:
+          anyOf:
+          - type: string
+            description: Contract Advice schema.
+          - type: 'null'
+            description: Contract Advice schema.
+          title: Reference
+          description: The `project/{slug}/{version}` the policy names.
+        version:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Contract Advice schema.
+          - type: 'null'
+            description: Contract Advice schema.
+          title: Version
+          description: Version.
+        reason:
+          anyOf:
+          - type: string
+            description: Contract Advice schema.
+          - type: 'null'
+            description: Contract Advice schema.
+          title: Reason
+          description: Why the version could not be read (`unavailable`).
+        unresolved:
+          type: integer
+          title: Unresolved
+          default: 0
+          description: Unresolved.
+          example: 1
+        cases:
+          items:
+            $ref: '#/components/schemas/CaseAdviceOut'
+          type: array
+          title: Cases
+          description: Cases.
+          maxItems: 1000
+      type: object
+      required:
+      - status
+      title: ContractAdvice
+      description: The cases resolved against the contract's bound version (advice, never
+        a refusal).
+    ContractCaseList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ContractCaseOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        revision:
+          $ref: '#/components/schemas/ContractRevisionHead'
+          description: Revision.
+      type: object
+      required:
+      - items
+      - revision
+      title: ContractCaseList
+      description: A contract's cases, in order (at most 500).
+    ContractCaseOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        position:
+          type: integer
+          title: Position
+          description: Position.
+          example: 1
+        name:
+          type: string
+          title: Name
+          description: Human-readable name.
+          example: Pet
+        exchange:
+          additionalProperties: true
+          type: object
+          title: Exchange
+          description: The redacted `apiome.contract.exchange/v1` exchange.
+        expect:
+          type: string
+          title: Expect
+          description: Expect.
+          example: example
+        operation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Response payload for contract case.
+          - type: 'null'
+            description: Response payload for contract case.
+          title: Operation
+          description: HTTP method name (GET, POST, PUT, PATCH, DELETE, …).
+        tags:
+          items:
+            type: string
+          type: array
+          title: Tags
+          description: Associated tag labels.
+          maxItems: 1000
+        enabled:
+          type: boolean
+          title: Enabled
+          default: true
+          description: Whether the resource is active.
+          example: true
+        redactions:
+          items:
+            type: string
+          type: array
+          title: Redactions
+          description: JSON pointers into `exchange` whose values were redacted.
+          maxItems: 1000
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract case.
+          - type: 'null'
+            description: Response payload for contract case.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract case.
+          - type: 'null'
+            description: Response payload for contract case.
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+      type: object
+      required:
+      - id
+      - position
+      - name
+      - exchange
+      - expect
+      title: ContractCaseOut
+      description: 'A case: an SCT-1.3 exchange with its name, expectation, tags and enabled
+        flag.'
+    ContractCaseUpdateBody:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Name
+          description: Human-readable name.
+        expect:
+          anyOf:
+          - type: string
+            enum:
+            - valid
+            - invalid
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Expect
+          description: Expect.
+        operation:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Operation
+          description: The operation hint; `null` removes it.
+        protocol:
+          anyOf:
+          - type: string
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Protocol
+          description: Protocol.
+        request:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Request
+          description: Request.
+        response:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Response
+          description: Response.
+        tags:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Tags
+          description: Associated tag labels.
+        enabled:
+          anyOf:
+          - type: boolean
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Enabled
+          description: '`false` disables the case: a run skips it.'
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Message
+          description: The revision's message.
+      additionalProperties: false
+      type: object
+      title: ContractCaseUpdateBody
+      description: 'The body of ``PATCH …/cases/{case_id}``: only the fields sent change.'
+    ContractCasesAddBody:
+      properties:
+        cases:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            description: Request body for contract cases add.
+          - type: 'null'
+            description: Request body for contract cases add.
+          title: Cases
+          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional `tags`
+            and `enabled`.'
+        input:
+          anyOf:
+          - type: string
+            description: Request body for contract cases add.
+          - type: 'null'
+            description: Request body for contract cases add.
+          title: Input
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP
+            messages or a curl command.'
+        source:
+          anyOf:
+          - type: string
+            enum:
+            - json
+            - har
+            - http
+            - curl
+            description: Request body for contract cases add.
+          - type: 'null'
+            description: Request body for contract cases add.
+          title: Source
+          description: How to read `input`; detected when left out.
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for contract cases add.
+          - type: 'null'
+            description: Request body for contract cases add.
+          title: Message
+          description: The revision's message.
+        position:
+          anyOf:
+          - type: integer
+            minimum: 0.0
+            description: Request body for contract cases add.
+          - type: 'null'
+            description: Request body for contract cases add.
+          title: Position
+          description: Where the first new case goes (0-based); the end when left out.
+      additionalProperties: false
+      type: object
+      title: ContractCasesAddBody
+      description: 'The body of ``POST …/contracts/{slug}/cases``: one or many cases.'
+    ContractCasesReorderBody:
+      properties:
+        order:
+          items:
+            type: string
+          type: array
+          title: Order
+          description: Every case id of the contract, once each, in the new order.
+          maxItems: 1000
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for contract cases reorder.
+          - type: 'null'
+            description: Request body for contract cases reorder.
+          title: Message
+          description: The revision's message.
+      additionalProperties: false
+      type: object
+      required:
+      - order
+      title: ContractCasesReorderBody
+      description: The body of ``POST …/cases/reorder``.
+    ContractCreateBody:
+      properties:
+        cases:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Cases
+          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional `tags`
+            and `enabled`.'
+        input:
+          anyOf:
+          - type: string
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Input
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP
+            messages or a curl command.'
+        source:
+          anyOf:
+          - type: string
+            enum:
+            - json
+            - har
+            - http
+            - curl
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Source
+          description: How to read `input`; detected when left out.
+        message:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Message
+          description: The revision's message.
+        slug:
+          type: string
+          title: Slug
+          description: 'The handle: lowercase letters, digits and inner hyphens (1–128).'
+          examples:
+          - checkout-flow
+        name:
+          type: string
+          title: Name
+          description: Display name (1–255 characters).
+          examples:
+          - Checkout flow
+        project:
+          type: string
+          title: Project
+          description: 'The bound project: its id or slug.'
+          examples:
+          - petstore
+        description:
+          anyOf:
+          - type: string
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Description
+          description: Free text (at most 5,000 characters).
+        version_policy:
+          type: string
+          title: Version Policy
+          description: '`pinned:<version label or revision id>`, `latest-published` (default)
+            or `every-version`.'
+          default: latest-published
+          example: 1.0.0
+        profile:
+          type: string
+          title: Profile
+          description: '`strict`, `balanced` (default) or `lenient`.'
+          default: balanced
+          example: example
+        mode:
+          type: string
+          title: Mode
+          description: '`provider` (default) or `consumer`.'
+          default: provider
+          example: example
+        ignore:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Ignore
+          description: Ignore rules, as a check takes them (`code`, `pointer`, `operation`,
+            `reason`, `expires`).
+          maxItems: 1000
+        owner_team:
+          anyOf:
+          - type: string
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Owner Team
+          description: 'The owner team: its id or slug.'
+        consumer:
+          anyOf:
+          - type: string
+            description: Request body for contract create.
+          - type: 'null'
+            description: Request body for contract create.
+          title: Consumer
+          description: 'A consumer of the registry: its id.'
+        labels:
+          items:
+            type: string
+          type: array
+          title: Labels
+          description: Free-form labels (at most 50).
+          maxItems: 1000
+      additionalProperties: false
+      type: object
+      required:
+      - slug
+      - name
+      - project
+      title: ContractCreateBody
+      description: The body of ``POST …/contracts``.
+    ContractOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        slug:
+          type: string
+          title: Slug
+          description: URL-safe identifier.
+          example: pet-store
+        name:
+          type: string
+          title: Name
+          description: Human-readable name.
+          example: Pet
+        description:
+          anyOf:
+          - type: string
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Description
+          description: Free-text description.
+        project:
+          $ref: '#/components/schemas/ContractRef'
+          description: Project.
+        binding:
+          type: string
+          enum:
+          - ok
+          - project-deleted
+          title: Binding
+          description: Binding.
+          example: ok
+        version_policy:
+          type: string
+          title: Version Policy
+          description: '`pinned:<version>`, `latest-published` or `every-version`.'
+          example: 1.0.0
+        profile:
+          type: string
+          title: Profile
+          description: Profile.
+          example: example
+        mode:
+          type: string
+          title: Mode
+          description: Mode.
+          example: example
+        ignore:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Ignore
+          description: Ignore.
+          maxItems: 1000
+        labels:
+          items:
+            type: string
+          type: array
+          title: Labels
+          description: Labels.
+          maxItems: 1000
+        owner_team:
+          anyOf:
+          - $ref: '#/components/schemas/ContractRef'
+          - type: 'null'
+            description: Response payload for contract.
+          description: Owner Team.
+        consumer:
+          anyOf:
+          - $ref: '#/components/schemas/ContractRef'
+          - type: 'null'
+            description: Response payload for contract.
+          description: Consumer.
+        revision:
+          $ref: '#/components/schemas/ContractRevisionHead'
+          description: Revision.
+        latest_verdict:
+          type: string
+          enum:
+          - passed
+          - failed
+          - unchecked
+          - never-run
+          title: Latest Verdict
+          description: '`never-run` until the contract is run.'
+          default: never-run
+          example: never-run
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+        created_by_label:
+          anyOf:
+          - type: string
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Created By Label
+          description: Created By Label.
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+        updated_by_label:
+          anyOf:
+          - type: string
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Updated By Label
+          description: Updated By Label.
+        deleted_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Deleted At
+          description: Deleted At timestamp (ISO 8601).
+        deleted_by_label:
+          anyOf:
+          - type: string
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Deleted By Label
+          description: Deleted By Label.
+        delete_reason:
+          anyOf:
+          - type: string
+            description: Response payload for contract.
+          - type: 'null'
+            description: Response payload for contract.
+          title: Delete Reason
+          description: Delete Reason.
+      type: object
+      required:
+      - id
+      - slug
+      - name
+      - project
+      - binding
+      - version_policy
+      - profile
+      - mode
+      - revision
+      title: ContractOut
+      description: A saved contract (its cases are listed separately).
+    ContractPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ContractOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Contract Page schema.
+          - type: 'null'
+            description: Contract Page schema.
+          title: Next Cursor
+          description: Pass as `cursor` for the next page; `null` at the end.
+      type: object
+      required:
+      - items
+      title: ContractPage
+      description: One page of contracts.
+    ContractRef:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        slug:
+          anyOf:
+          - type: string
+            description: Contract Ref schema.
+          - type: 'null'
+            description: Contract Ref schema.
+          title: Slug
+          description: URL-safe identifier.
+        name:
+          anyOf:
+          - type: string
+            description: Contract Ref schema.
+          - type: 'null'
+            description: Contract Ref schema.
+          title: Name
+          description: Human-readable name.
+        deleted:
+          type: boolean
+          title: Deleted
+          default: false
+          description: Deleted.
+          example: false
+      type: object
+      required:
+      - id
+      title: ContractRef
+      description: A bound project, owner team or consumer.
+    ContractRevisionHead:
+      properties:
+        number:
+          anyOf:
+          - type: integer
+            description: Contract Revision Head schema.
+          - type: 'null'
+            description: Contract Revision Head schema.
+          title: Number
+          description: Number.
+        content_hash:
+          anyOf:
+          - type: string
+            description: Contract Revision Head schema.
+          - type: 'null'
+            description: Contract Revision Head schema.
+          title: Content Hash
+          description: The `ETag` of the cases; send it as `If-Match`.
+        case_count:
+          anyOf:
+          - type: integer
+            description: Contract Revision Head schema.
+          - type: 'null'
+            description: Contract Revision Head schema.
+          title: Case Count
+          description: Number of case.
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Contract Revision Head schema.
+          - type: 'null'
+            description: Contract Revision Head schema.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+      type: object
+      title: ContractRevisionHead
+      description: The latest revision of a contract's cases.
+    ContractRevisionOut:
+      properties:
+        number:
+          type: integer
+          title: Number
+          description: Number.
+          example: 1
+        content_hash:
+          type: string
+          title: Content Hash
+          description: Content Hash.
+          example: a1b2c3d4e5f6789012345678901234ab
+        case_count:
+          type: integer
+          title: Case Count
+          description: Number of case.
+          example: 1
+        author_label:
+          anyOf:
+          - type: string
+            description: Response payload for contract revision.
+          - type: 'null'
+            description: Response payload for contract revision.
+          title: Author Label
+          description: Author Label.
+        message:
+          anyOf:
+          - type: string
+            description: Response payload for contract revision.
+          - type: 'null'
+            description: Response payload for contract revision.
+          title: Message
+          description: Message.
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for contract revision.
+          - type: 'null'
+            description: Response payload for contract revision.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+        cases:
+          items:
+            additionalProperties: true
+            type: object
+          type: array
+          title: Cases
+          description: Cases.
+          maxItems: 1000
+      type: object
+      required:
+      - number
+      - content_hash
+      - case_count
+      - cases
+      title: ContractRevisionOut
+      description: One revision with its cases exactly as they were saved.
+    ContractRevisionPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/ContractRevisionSummary'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_before:
+          anyOf:
+          - type: integer
+            description: Contract Revision Page schema.
+          - type: 'null'
+            description: Contract Revision Page schema.
+          title: Next Before
+          description: Pass as `before` for the next page; `null` at the end.
+      type: object
+      required:
+      - items
+      title: ContractRevisionPage
+      description: One page of revisions, newest first.
+    ContractRevisionSummary:
+      properties:
+        number:
+          type: integer
+          title: Number
+          description: Number.
+          example: 1
+        content_hash:
+          type: string
+          title: Content Hash
+          description: Content Hash.
+          example: a1b2c3d4e5f6789012345678901234ab
+        case_count:
+          type: integer
+          title: Case Count
+          description: Number of case.
+          example: 1
+        author_label:
+          anyOf:
+          - type: string
+            description: Contract Revision schema.
+          - type: 'null'
+            description: Contract Revision schema.
+          title: Author Label
+          description: Author Label.
+        message:
+          anyOf:
+          - type: string
+            description: Contract Revision schema.
+          - type: 'null'
+            description: Contract Revision schema.
+          title: Message
+          description: Message.
+        created_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Contract Revision schema.
+          - type: 'null'
+            description: Contract Revision schema.
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+      type: object
+      required:
+      - number
+      - content_hash
+      - case_count
+      title: ContractRevisionSummary
+      description: One revision, without its cases.
+    ContractUpdateBody:
+      properties:
+        name:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Name
+          description: Display name (1–255 characters).
+        description:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Description
+          description: Free text (at most 5,000 characters). `null` clears it.
+        project:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Project
+          description: 'The bound project: its id or slug.'
+        version_policy:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Version Policy
+          description: '`pinned:<version label or revision id>`, `latest-published` (default)
+            or `every-version`.'
+        profile:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Profile
+          description: '`strict`, `balanced` (default) or `lenient`.'
+        mode:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Mode
+          description: '`provider` (default) or `consumer`.'
+        ignore:
+          anyOf:
+          - items:
+              additionalProperties: true
+              type: object
+            type: array
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Ignore
+          description: Ignore rules, as a check takes them (`code`, `pointer`, `operation`,
+            `reason`, `expires`).
+        owner_team:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Owner Team
+          description: 'The owner team: its id or slug. `null` clears it.'
+        consumer:
+          anyOf:
+          - type: string
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Consumer
+          description: 'A consumer of the registry: its id. `null` clears it.'
+        labels:
+          anyOf:
+          - items:
+              type: string
+            type: array
+            description: Request body for contract update.
+          - type: 'null'
+            description: Request body for contract update.
+          title: Labels
+          description: Free-form labels (at most 50).
+      additionalProperties: false
+      type: object
+      title: ContractUpdateBody
+      description: 'The body of ``PATCH …/contracts/{slug}``: only the fields sent change.'
+    ContractWriteOut:
+      properties:
+        contract:
+          $ref: '#/components/schemas/ContractOut'
+          description: Contract.
+        cases:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/ContractCaseOut'
+            type: array
+            description: Response payload for contract write.
+          - type: 'null'
+            description: Response payload for contract write.
+          title: Cases
+          description: Cases.
+        advice:
+          anyOf:
+          - $ref: '#/components/schemas/ContractAdvice'
+          - type: 'null'
+            description: Response payload for contract write.
+          description: Advice.
+        revision_created:
+          type: boolean
+          title: Revision Created
+          description: Whether the write added a revision.
+          default: false
+          example: false
+      type: object
+      required:
+      - contract
+      title: ContractWriteOut
+      description: 'The result of a write: the contract, its cases and the advice when
+        cases were checked.'
   securitySchemes:
     Bearer:
       type: http

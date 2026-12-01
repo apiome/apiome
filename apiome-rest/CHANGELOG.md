@@ -6,6 +6,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.909.0] - 2026-11-30
+
+### Added
+- **Contracts: create, read, update and delete saved contracts (SCT-3.2, #7386).** OpenAPI 1.730.0.
+  - `GET /v1/tenants/{t}/contracts` lists contracts a page at a time (`limit` ≤ 100, `cursor`), filtered by `q`
+    (handle, name or description), `project` and `owner` (id or slug), `label`, `verdict` (every contract is
+    `never-run` until runs ship in SCT-3.3) and `state=deleted`. `POST` creates one with its first cases (`cases`,
+    or raw `input` read by the SCT-1.3 readers). `GET`, `PATCH` and `DELETE …/contracts/{slug}` read, edit and
+    soft-delete it; `POST …/{slug-or-id}/restore` brings a deleted one back with its cases and revisions.
+  - `…/contracts/{slug}/cases`: list, add (one or many, at a `position`), `PATCH …/cases/{id}` (edit, enable or
+    disable), `POST …/cases/reorder` and `DELETE …/cases/{id}` — each a new revision. `…/revisions` lists them
+    (`limit` ≤ 200, `before`) and `…/revisions/{number}` reads one with its cases.
+  - Optimistic concurrency: reads answer `ETag` (the latest revision's content hash); a case write with a stale
+    `If-Match` is `412 contracts-contract-precondition-failed`, a lost race without one `409`.
+  - Validation on write: every exchange goes through the SCT-3.7 redactor for the bound version, and each case is
+    resolved against that version and returned as `advice` — a case that resolves to no operation is saved and
+    flagged, never refused. A case saved again unchanged keeps its stored redactions.
+  - Every write is audited (`contracts.contract.create` / `update` / `delete`, restore as `change: restore`).
+    New modules `app/contract_routes.py` and `app/contract_service.py`; `contract_store` gains `list_contracts`,
+    `find_deleted_contract` and a `before` cursor for `list_revisions`.
+
 ## [1.908.0] - 2026-11-30
 
 ### Added

@@ -47,7 +47,9 @@ __all__ = [
     "ContractNotFoundError",
     "create_contract",
     "delete_contract",
+    "find_deleted_contract",
     "list_cases",
+    "list_contracts",
     "list_revisions",
     "read_contract",
     "read_revision",
@@ -278,7 +280,9 @@ def list_cases(execute_query: Any, tenant_id: str, contract_id: str) -> List[Dic
     return [_case(dict(row)) for row in execute_query(_CASE_SELECT, (tenant_id, contract_id)) or []]
 
 
-def list_revisions(execute_query: Any, tenant_id: str, contract_id: str, *, limit: int = 100) -> List[Dict[str, Any]]:
+def list_revisions(
+    execute_query: Any, tenant_id: str, contract_id: str, *, limit: int = 100, before: Optional[int] = None
+) -> List[Dict[str, Any]]:
     """A contract's revisions, newest first, without their cases.
 
     Args:
@@ -286,20 +290,98 @@ def list_revisions(execute_query: Any, tenant_id: str, contract_id: str, *, limi
         tenant_id: The caller's tenant.
         contract_id: The contract.
         limit: At most this many (1–500).
+        before: Only revisions numbered below this one (the next page after a revision number).
 
     Returns:
         ``{number, content_hash, case_count, author_label, message, created_at}`` per revision.
     """
+    cursor_sql = " AND number < %s" if before is not None else ""
+    cursor_params: Tuple[Any, ...] = (int(before),) if before is not None else ()
     rows = execute_query(
-        """
+        f"""
         SELECT number, content_hash, case_count, author_label, message, created_at
         FROM apiome.contract_revision
-        WHERE tenant_id = %s::uuid AND contract_id = %s::uuid
+        WHERE tenant_id = %s::uuid AND contract_id = %s::uuid{cursor_sql}
         ORDER BY number DESC LIMIT %s
         """,
-        (tenant_id, contract_id, max(1, min(int(limit), 500))),
+        (tenant_id, contract_id, *cursor_params, max(1, min(int(limit), 500))),
     )
     return [dict(row) for row in rows or []]
+
+
+def _like(text: str) -> str:
+    """``text`` as an ``ILIKE`` substring pattern, its wildcards escaped."""
+    escaped = text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+    return f"%{escaped}%"
+
+
+def list_contracts(
+    execute_query: Any,
+    tenant_id: str,
+    *,
+    search: Optional[str] = None,
+    project_id: Optional[str] = None,
+    owner_team_id: Optional[str] = None,
+    label: Optional[str] = None,
+    deleted: bool = False,
+    limit: int = 50,
+    after: Optional[Tuple[str, str]] = None,
+) -> List[Dict[str, Any]]:
+    """One page of the workspace's contracts, ordered by handle (then id).
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        search: A case-insensitive substring of the handle, name or description.
+        project_id: Only contracts bound to this project.
+        owner_team_id: Only contracts owned by this team.
+        label: Only contracts carrying this label (exact match).
+        deleted: List soft-deleted contracts instead of live ones (to find one to restore).
+        limit: At most this many (1–500); ask for one more than a page to know if another follows.
+        after: The ``(slug, id)`` of the last contract of the previous page.
+
+    Returns:
+        The contracts (see :func:`_contract`).
+    """
+    clauses = [" AND c.deleted_at IS NOT NULL" if deleted else " AND c.deleted_at IS NULL"]
+    params: List[Any] = [tenant_id]
+    if search:
+        clauses.append(" AND (c.slug ILIKE %s OR c.name ILIKE %s OR COALESCE(c.description, '') ILIKE %s)")
+        params.extend([_like(search)] * 3)
+    if project_id:
+        clauses.append(" AND c.project_id = %s::uuid")
+        params.append(project_id)
+    if owner_team_id:
+        clauses.append(" AND c.owner_team_id = %s::uuid")
+        params.append(owner_team_id)
+    if label:
+        clauses.append(" AND %s = ANY(c.labels)")
+        params.append(label)
+    if after is not None:
+        clauses.append(" AND (c.slug, c.id) > (%s, %s::uuid)")
+        params.extend(after)
+    params.append(max(1, min(int(limit), 500)))
+    rows = execute_query(_CONTRACT_SELECT + "".join(clauses) + " ORDER BY c.slug, c.id LIMIT %s", tuple(params))
+    return [_contract(dict(row)) for row in rows or []]
+
+
+def find_deleted_contract(execute_query: Any, tenant_id: str, slug: str) -> Optional[str]:
+    """The id of the most recently deleted contract that had a handle.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        slug: The handle it had.
+
+    Returns:
+        The contract id, or ``None`` when no deleted contract of this workspace had the handle.
+    """
+    rows = execute_query(
+        "SELECT id::text AS id FROM apiome.contract WHERE tenant_id = %s::uuid AND slug = %s "
+        "AND deleted_at IS NOT NULL ORDER BY deleted_at DESC LIMIT 1",
+        (tenant_id, slug),
+    )
+    return str(dict(rows[0])["id"]) if rows else None
 
 
 def read_revision(execute_query: Any, tenant_id: str, contract_id: str, number: int) -> Dict[str, Any]:
