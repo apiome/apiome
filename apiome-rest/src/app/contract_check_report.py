@@ -16,6 +16,11 @@ of the ECA-1.3 evidence exports, chosen by the request's ``Accept`` header:
 
 Every rendering is derived from the report alone and never recomputes a verdict, so the four
 shapes always agree.
+
+A contract run's report can hold **trace cases** (SCT-4.3): an entry with ``kind: "trace"``, its
+``steps`` and its findings flattened into ``findings``. It is one test case (named after the case,
+grouped under its workflow), its Markdown section adds the step table, and its SARIF results point
+the ``workflow.*`` findings into the Arazzo document (:mod:`app.contract_trace_report`).
 """
 
 from __future__ import annotations
@@ -26,6 +31,7 @@ from xml.etree import ElementTree
 
 from .contract_check_findings import RULES, VERDICT_FAILED, VERDICT_UNCHECKED
 from .contract_check_service import operation_label
+from .contract_trace_report import sarif_results, step_table
 from .gate_report_emit import (
     GATE_FORMAT_JSON,
     GATE_FORMAT_JUNIT,
@@ -97,6 +103,30 @@ def _exchange_label(entry: Mapping[str, Any]) -> str:
     return f"#{entry['index'] + 1}{target}"
 
 
+def _is_trace(entry: Mapping[str, Any]) -> bool:
+    """Whether a report entry is a trace case of a contract run."""
+    return entry.get("kind") == "trace"
+
+
+def _entry_operation(entry: Mapping[str, Any]) -> str:
+    """What an entry was checked against: ``METHOD /path``, or ``workflow <id>`` for a trace case."""
+    if _is_trace(entry):
+        return f"workflow {(entry.get('workflow') or {}).get('id')}"
+    return operation_label((entry.get("resolution") or {}).get("operation"))
+
+
+def _unchecked_reason(entry: Mapping[str, Any]) -> Optional[str]:
+    """Why an entry is unchecked: its own reason, else its resolution's (or its first unchecked step's)."""
+    if entry.get("reason"):
+        return str(entry["reason"])
+    if _is_trace(entry):
+        for step in entry.get("steps") or []:
+            for item in step.get("unchecked") or []:
+                return str(item.get("reason"))
+        return None
+    return (entry.get("resolution") or {}).get("reason")
+
+
 def _counting(entry: Mapping[str, Any]) -> List[Mapping[str, Any]]:
     """The findings of an entry that count: not ignored, error severity."""
     return [f for f in entry.get("findings", []) if "ignored" not in f and f.get("severity") == "error"]
@@ -155,12 +185,12 @@ def render_junit(report: Mapping[str, Any]) -> str:
             suite,
             "testcase",
             {
-                "classname": xml_text(operation_label(entry["resolution"].get("operation"))),
+                "classname": xml_text(_entry_operation(entry)),
                 "name": xml_text(_exchange_label(entry)),
             },
         )
         if entry["verdict"] == VERDICT_UNCHECKED:
-            reason = entry.get("reason") or entry["resolution"].get("reason") or "nothing could be checked"
+            reason = _unchecked_reason(entry) or "nothing could be checked"
             ElementTree.SubElement(case, "skipped", {"message": xml_text(reason)})
         elif entry["verdict"] == VERDICT_FAILED:
             message, kind, detail = _failure_text(entry)
@@ -229,13 +259,15 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             continue
         lines += ["", f"### {heading}"]
         for entry in entries:
-            operation = operation_label(entry["resolution"].get("operation"))
+            operation = _entry_operation(entry)
             lines += ["", f"#### {_cell(_exchange_label(entry))} → {operation}"]
             reason = entry.get("reason")
             if reason is None and verdict == VERDICT_UNCHECKED:
-                reason = entry["resolution"].get("reason")
+                reason = _unchecked_reason(entry)
             if reason:
                 lines += ["", _cell(reason)]
+            if _is_trace(entry) and entry.get("steps"):
+                lines += [""] + step_table(entry["steps"])
             table = _findings_table(entry.get("findings", []))
             if table:
                 lines += [""] + table
@@ -256,6 +288,11 @@ def render_sarif(report: Mapping[str, Any]) -> str:
     for entry in report["exchanges"]:
         label = _exchange_label(entry)
         identity = entry.get("name") or str(entry["index"])
+        if _is_trace(entry):
+            for result in sarif_results({**entry, "spec": report["spec"]}, label=f"{label}: "):
+                result["properties"]["exchangeIndex"] = entry["index"]
+                findings.append(result)
+            continue
         operation = operation_label(entry["resolution"].get("operation"))
         for finding in entry.get("findings", []):
             if "ignored" in finding:

@@ -255,11 +255,12 @@ def read_exchanges(body: CheckRequestBody) -> List[Dict[str, Any]]:
     return list(document["exchanges"])
 
 
-def build_policy(body: CheckRequestBody) -> CheckPolicy:
+def build_policy(body: Any) -> CheckPolicy:
     """The profile and ignore rules of a request.
 
     Args:
-        body: The validated body.
+        body: The validated body — any request with ``profile`` and ``ignore`` (a check's, or a
+            trace check's).
 
     Returns:
         The policy.
@@ -350,15 +351,46 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
             nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has no
             HTTP operations to check against.
     """
+    reference, artifact, revision_id = resolve_reference_revision(ref, tenant_id=tenant_id, database=database)
+    return spec_for_revision(
+        ref,
+        revision_id,
+        kind=reference.kind,
+        artifact=artifact,
+        tenant_id=tenant_id,
+        database=database,
+        label=f"{reference.kind} {reference.artifact!r}",
+        version=reference.version,
+    )
+
+
+def resolve_reference_revision(ref: str, *, tenant_id: str, database: Any) -> Tuple[Any, Mapping[str, Any], str]:
+    """Resolve a ``project/…`` or ``catalog/…`` version reference to its revision.
+
+    The first half of :func:`load_spec`, shared with the trace check (SCT-4.3), which names the
+    version holding a stored Arazzo workflow the same way.
+
+    Args:
+        ref: ``project/{slug}/{version}`` or ``catalog/{item}/{version}``.
+        tenant_id: The caller's tenant; every lookup is scoped to it.
+        database: The database layer.
+
+    Returns:
+        ``(reference, artifact row, revision id)``.
+
+    Raises:
+        CheckError: 400 ``contracts-check-reference-invalid`` or 404
+            ``contracts-check-reference-not-found``, as :func:`load_spec`.
+    """
     try:
         reference = parse_schema_reference(ref)
         if reference.kind == KIND_REGISTRY:
-            raise CheckError(400, CODE_REFERENCE_INVALID, "Check against a version: `project/…` or `catalog/…`.")
+            raise CheckError(400, CODE_REFERENCE_INVALID, "Name a version: `project/…` or `catalog/…`.")
         if reference.type_name is not None:
             raise CheckError(
                 400,
                 CODE_REFERENCE_INVALID,
-                "A check runs against a whole version; drop the trailing type segment "
+                "Name a whole version; drop the trailing type segment "
                 f"(`{reference.kind}/{reference.artifact}/{reference.version}`).",
             )
         artifact = load_reference_artifact(reference, tenant_id=tenant_id)
@@ -366,13 +398,52 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
         code = CODE_REFERENCE_NOT_FOUND if exc.status_code == 404 else CODE_REFERENCE_INVALID
         raise CheckError(404 if exc.status_code == 404 else 400, code, str(exc)) from exc
     revision_id = _revision_id(reference, artifact, tenant_id=tenant_id, database=database)
-
     projection = database.get_version_source_projection(revision_id, tenant_id)
     if projection is None or str(projection.get("id")) != str(artifact["id"]):
         raise CheckError(
             404,
             CODE_REFERENCE_NOT_FOUND,
             f"Version {reference.version!r} was not found for {reference.kind} {reference.artifact!r}.",
+        )
+    return reference, artifact, revision_id
+
+
+def spec_for_revision(
+    ref: str,
+    revision_id: str,
+    *,
+    kind: str,
+    artifact: Mapping[str, Any],
+    tenant_id: str,
+    database: Any,
+    label: Optional[str] = None,
+    version: Optional[str] = None,
+) -> CheckSpec:
+    """The OpenAPI document of one revision, as a check reads it.
+
+    Args:
+        ref: The reference to report (as sent, or built for an inferred version).
+        revision_id: The revision.
+        kind: ``project`` or ``catalog``.
+        artifact: The project or catalog item row (its ``id``, and ``slug`` when known).
+        tenant_id: The caller's tenant.
+        database: The database layer.
+        label: How a message names the artifact (``project 'petstore'``).
+        version: How a message names the version (the reference's ``{version}``).
+
+    Returns:
+        The spec.
+
+    Raises:
+        CheckError: 404 when the revision is not the artifact's; 422
+            ``contracts-check-spec-unreadable`` when it declares no HTTP operations.
+    """
+    projection = database.get_version_source_projection(revision_id, tenant_id)
+    if projection is None or str(projection.get("id")) != str(artifact["id"]):
+        raise CheckError(
+            404,
+            CODE_REFERENCE_NOT_FOUND,
+            f"Version {version or revision_id!r} was not found for {label or kind}.",
         )
     rendered = rendered_document(revision_id, KIND_OPENAPI_MEMBERS, tenant_id=tenant_id, database=database)
     document = rendered.json() if rendered is not None else None
@@ -383,14 +454,17 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
             "This version declares no HTTP operations, so there is nothing to check an exchange against.",
         )
     coordinates = {
-        "kind": reference.kind,
+        "kind": kind,
         "artifactId": str(artifact["id"]),
         "artifactSlug": projection.get("project_slug") or artifact.get("slug"),
         "revisionId": revision_id,
         "versionLabel": projection.get("version_label"),
         "sha256": rendered.sha256 if rendered is not None else None,
     }
-    xml_schema = _xml_schema(reference, revision_id, projection, tenant_id=tenant_id)
+    pinned = SchemaReference(
+        kind=kind, raw=ref, artifact=str(artifact.get("slug") or artifact["id"]), version=revision_id
+    )
+    xml_schema = _xml_schema(pinned, revision_id, projection, tenant_id=tenant_id)
     return CheckSpec(ref=ref, document=document, coordinates=coordinates, xml_schema=xml_schema)
 
 
@@ -398,7 +472,7 @@ def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any],
     """The revision's XML Schema text, when its source is an XSD or a WSDL.
 
     Args:
-        reference: The parsed reference.
+        reference: The reference, pinned to the resolved revision.
         revision_id: The resolved revision.
         projection: Its source projection (``source_format``).
         tenant_id: The caller's tenant.
@@ -409,11 +483,8 @@ def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any],
     """
     if str(projection.get("source_format") or "").lower() not in XML_SCHEMA_SOURCE_FORMATS:
         return None
-    pinned = SchemaReference(
-        kind=reference.kind, raw=reference.raw, artifact=reference.artifact, version=revision_id
-    )
     try:
-        return resolve_revision_model(pinned, tenant_id=tenant_id).xml_schema_text
+        return resolve_revision_model(reference, tenant_id=tenant_id).xml_schema_text
     except SchemaReferenceError:
         return None
 

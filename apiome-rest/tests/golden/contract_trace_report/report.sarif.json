@@ -1,0 +1,158 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "properties": {
+        "mode": "provider",
+        "profile": "balanced",
+        "spec": "project/shop/1.0.0",
+        "verdict": "failed",
+        "workflow": "checkout-flow",
+        "workflowRef": "project/checkout-flows/1.0.0"
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/checkout-flows/1.0.0#/workflows/0/steps/1/parameters/0/value"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "step addItem: Step `addItem`: path parameter `id` was sent as `8`, but the workflow passes `7`"
+          },
+          "partialFingerprints": {
+            "apiomeContractTrace/v1": "checkout-flow|addItem|workflow.dataflow.mismatch|/steps/2/request/path"
+          },
+          "properties": {
+            "exchangePointer": "/steps/2/request/path",
+            "specPointer": "/workflows/0/steps/1/parameters/0/value",
+            "step": "addItem"
+          },
+          "ruleId": "apiome-contract-check/workflow.dataflow.mismatch"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/checkout-flows/1.0.0#/workflows/0/steps/2/successCriteria/1"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "step checkout: Step `checkout`: `$.order` does not hold: $response.body does not match jsonpath '$.order'"
+          },
+          "partialFingerprints": {
+            "apiomeContractTrace/v1": "checkout-flow|checkout|workflow.criteria.failed|/steps/3/response"
+          },
+          "properties": {
+            "exchangePointer": "/steps/3/response",
+            "specPointer": "/workflows/0/steps/2/successCriteria/1",
+            "step": "checkout"
+          },
+          "ruleId": "apiome-contract-check/workflow.criteria.failed"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/checkout-flows/1.0.0#/workflows/0/steps/2/outputs/order"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "step checkout: Step `checkout`: output `order` cannot be read from the recorded exchange: $response.body#/order: JSON Pointer '/order': no member 'order'"
+          },
+          "partialFingerprints": {
+            "apiomeContractTrace/v1": "checkout-flow|checkout|workflow.outputs.unresolved|/steps/3/response"
+          },
+          "properties": {
+            "exchangePointer": "/steps/3/response",
+            "specPointer": "/workflows/0/steps/2/outputs/order",
+            "step": "checkout"
+          },
+          "ruleId": "apiome-contract-check/workflow.outputs.unresolved"
+        },
+        {
+          "level": "warning",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "project/checkout-flows/1.0.0#/workflows/0/steps"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "POST /checkout came after the workflow ended"
+          },
+          "partialFingerprints": {
+            "apiomeContractTrace/v1": "checkout-flow|None|workflow.order.extra-call|/steps/4"
+          },
+          "properties": {
+            "exchangePointer": "/steps/4",
+            "specPointer": "/workflows/0/steps",
+            "step": null
+          },
+          "ruleId": "apiome-contract-check/workflow.order.extra-call"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "apiome-contract-check",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "A request value the step takes from the inputs or an earlier step is not the value that was sent."
+              },
+              "id": "apiome-contract-check/workflow.dataflow.mismatch",
+              "shortDescription": {
+                "text": "apiome-contract-check/workflow.dataflow.mismatch"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A success criterion of the step does not hold for the recorded response."
+              },
+              "id": "apiome-contract-check/workflow.criteria.failed",
+              "shortDescription": {
+                "text": "apiome-contract-check/workflow.criteria.failed"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "An output the step declares cannot be read from the recorded exchange."
+              },
+              "id": "apiome-contract-check/workflow.outputs.unresolved",
+              "shortDescription": {
+                "text": "apiome-contract-check/workflow.outputs.unresolved"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "A call is no step of the workflow, or came after the workflow ended."
+              },
+              "id": "apiome-contract-check/workflow.order.extra-call",
+              "shortDescription": {
+                "text": "apiome-contract-check/workflow.order.extra-call"
+              }
+            }
+          ],
+          "version": "1"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

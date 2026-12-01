@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 27 operations."
+description: "REST endpoints tagged contracts: 28 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.734.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.735.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 27 operations
+Tag: `contracts` · 28 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -160,6 +160,65 @@ Request body for check exchanges against a version.
 | 404 | `contracts-check-reference-not-found`: the project, item or version is not visible. | — |
 | 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB) or `contracts-check-over-time-budget` (split the batch). | — |
 | 422 | `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations). | — |
+| 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
+
+## `POST /v1/tenants/{tenant_slug}/contracts/check-trace` {#check-contract-trace-v1-tenants-tenant-slug-contracts-check-trace-post}
+
+**Check a workflow trace**
+
+Check a recorded run of an Arazzo workflow — its calls, in order — against the stored workflow and the OpenAPI version its steps call, and store nothing.
+
+- **`workflow`** — the version that stores the workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`. **`workflow_id`** names the workflow; a trace document names its own.
+- **The trace** — exactly one of `trace` (an `apiome.contract.trace/v1` document) and `input` (raw text: trace JSON, or a HAR capture whose entries are the calls; `inputs` and `har_urls`, `har_methods`, `har_statuses` apply to a HAR). At most 5,000 calls.
+- **`spec`** — the OpenAPI version to check the steps against; left out, the one version the workflow's steps resolved to.
+- **Options** — `profile`, `mode`, `ignore` and `base_path`, as for `…/contracts/check`.
+
+Each call is mapped to a step (its `stepId`, or the operation it called among the steps that may come next) and checked: the operation (the same checks as `…/contracts/check`), the step's success criteria against the recorded response, the values passed between steps, and the declared outputs. The report has one entry per checked call, an `order` section (calls out of order, extra calls, steps no call reached) and a `summary`. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report with a step table.
+
+Requires `versions:view`; API keys need `contracts:check`.
+
+Operation id: `check_contract_trace_v1_tenants__tenant_slug__contracts_check_trace_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `accept` | header | string or null | no | Requested response content type (``Accept`` header). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for check a workflow trace.
+
+- `application/json` — object
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `workflow` | string | yes | The version that stores the Arazzo workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or `latest-published` (projects only). |
+| `workflow_id` | string or null | no | The workflow's `workflowId`. Required with a HAR; a trace document names its own. |
+| `trace` | object or null | no | An `apiome.contract.trace/v1` document. Exactly one of `trace` and `input`. |
+| `input` | string or null | no | Raw text to read the trace from: trace JSON, or a HAR capture (its entries in order). |
+| `inputs` | object or null | no | The workflow's inputs for a HAR; a trace document holds its own. |
+| `har_urls` | array of string or null | no | HAR only: keep entries whose URL matches a pattern (`*` globs). |
+| `har_methods` | array of string or null | no | HAR only: keep entries with these methods. |
+| `har_statuses` | array of string or null | no | HAR only: keep entries with these statuses (`201`, `2xx`). |
+| `spec` | string or null | no | The OpenAPI version the steps are checked against, as in `…/contracts/check`. Left out: the one version the workflow's steps resolved to. |
+| `profile` | enum `"strict"`, `"balanced"`, `"lenient"` | no | The strictness profile: what severity each rule code has. |
+| `mode` | enum `"provider"`, `"consumer"` | no | How responses are read: `provider` (must satisfy the schema) or `consumer` (fields relied on). |
+| `ignore` | array of object or null | no | Ignore rules: `code`, `pointer`, `operation`, a required `reason` and an optional `expires`. |
+| `base_path` | string or null | no | A base path to remove from every request path instead of the spec's servers (`/v2`). |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The trace report, in the format `Accept` asks for. | `application/json` object; `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
+| 400 | `contracts-check-reference-invalid`: a malformed `workflow` or `spec` reference. | — |
+| 404 | `contracts-check-reference-not-found` (the version is not visible) or `contracts-trace-workflow-not-found` (it stores no such workflow). | — |
+| 413 | `contracts-check-too-large` or `contracts-check-limit-exceeded` (over 5,000 calls). | — |
+| 422 | `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}` {#read-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-get}
@@ -381,7 +440,7 @@ Request body for reorder cases.
 
 **Edit, enable or disable a case**
 
-Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run skips it). An edited exchange is redacted again. Saved as a new revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.
+Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run skips it). A trace case changes `name`, `trace` (the whole document), `tags` or `enabled`. An edited exchange or trace is redacted again. Saved as a new revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.
 
 Operation id: `update_contract_case_v1_tenants__tenant_slug__contracts__contract_slug__cases__case_id__patch`
 
@@ -840,6 +899,7 @@ The body of ``PATCH …/cases/{case_id}``: only the fields sent change.
 | `protocol` | string or null | no | Protocol. |
 | `request` | object or null | no | Request. |
 | `response` | object or null | no | Response. |
+| `trace` | object or null | no | A trace case's whole `apiome.contract.trace/v1` document (trace cases only). |
 | `tags` | array of string or null | no | Associated tag labels. |
 | `enabled` | boolean or null | no | `false` disables the case: a run skips it. |
 | `message` | string or null | no | The revision's message. |
@@ -850,7 +910,7 @@ The body of ``POST …/contracts/{slug}/cases``: one or many cases.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`. |
+| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
 | `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages or a curl command. |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"` or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |
@@ -871,7 +931,7 @@ The body of ``POST …/contracts``.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`. |
+| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
 | `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages or a curl command. |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"` or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |

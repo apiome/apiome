@@ -12,7 +12,10 @@ into stored rows, and stored rows back into a report:
 * **The cases** (:func:`select_cases`): the revision's snapshot, exactly as it was saved, so a run
   names the cases it checked; an optional filter by case id or name; disabled cases are counted
   and not checked.
-* **Checking** (:func:`check_cases`): in chunks, so a large run can record progress. The same
+* **Checking** (:func:`check_cases`): in chunks, so a large run can record progress. An exchange case
+  goes through the check engine; a **trace case** (SCT-4.3) through the trace engine
+  (:func:`app.contract_trace_check.check_trace`) against the same version, with the stored Arazzo
+  workflow it names, and its entry keeps every step's result. The same
   revision against the same stamp with the same policy on the same day gives the same verdicts and
   findings: the engine is deterministic and the day (for ignore-rule expiry) is the run's.
 * **The report** (:func:`run_report`): rebuilt from the stored run and its cases — never recomputed —
@@ -40,9 +43,12 @@ from .contract_check_service import (
     load_spec,
     report_coverage,
 )
-from .contract_model import ContractInvalidError
+from .contract_model import KIND_EXCHANGE, KIND_TRACE, ContractInvalidError
 from .contract_run_store import fail_run, finish_run, record_run_cases, record_verdict_change
 from .contract_service import policy_reference
+from .contract_trace_check import check_trace
+from .contract_trace_report import trace_findings
+from .contract_trace_service import LoadedWorkflow, WorkflowLoader, load_workflow
 
 __all__ = [
     "CHUNK_SIZE",
@@ -53,6 +59,7 @@ __all__ = [
     "RunRefusedError",
     "build_policy",
     "check_cases",
+    "database_workflow_loader",
     "execute_run",
     "overall_verdict",
     "resolve_target",
@@ -105,7 +112,9 @@ class RunCase:
         index: Its 0-based position in the revision.
         case_id: The case's id when the run started (``None`` when it cannot be matched).
         name: The case's name.
-        exchange: The exchange the engine reads (name, expect and operation put back).
+        exchange: The exchange the engine reads (name, expect and operation put back) — or, for a
+            trace case, its trace document.
+        kind: ``exchange`` or ``trace``.
     """
 
     position: int
@@ -113,6 +122,7 @@ class RunCase:
     case_id: Optional[str]
     name: str
     exchange: Json
+    kind: str = KIND_EXCHANGE
 
 
 @dataclass(frozen=True)
@@ -127,6 +137,8 @@ class RunPlan:
         cases: The cases to check, in order.
         disabled: How many selected cases are disabled.
         today: The day ignore-rule expiry is judged on.
+        workflows: Reads the stored workflow a trace case names (:func:`database_workflow_loader`
+            when ``None``, which needs the database :func:`execute_run` is given).
     """
 
     spec: CheckSpec
@@ -136,6 +148,7 @@ class RunPlan:
     cases: Tuple[RunCase, ...]
     disabled: int
     today: date = field(default_factory=lambda: datetime.now(timezone.utc).date())
+    workflows: Optional[WorkflowLoader] = None
 
 
 # ----------------------------------------------------------------------------------- planning
@@ -222,8 +235,10 @@ def build_policy(contract: Mapping[str, Any], *, profile: Optional[str] = None) 
 
 
 def _snapshot_exchange(case: Mapping[str, Any]) -> Json:
-    """A revision snapshot case as one SCT-1.3 exchange (what the engine reads)."""
+    """A revision snapshot case as one SCT-1.3 exchange (what the engine reads), or its trace."""
     exchange = dict(case.get("exchange") or {})
+    if case.get("kind") == KIND_TRACE:
+        return exchange
     out: Json = {"name": case.get("name"), "protocol": exchange.get("protocol", "http")}
     if case.get("operation") is not None:
         out["operation"] = case["operation"]
@@ -287,6 +302,7 @@ def select_cases(
                 case_id=ids[index],
                 name=str(case.get("name") or f"Case {index + 1}"),
                 exchange=_snapshot_exchange(case),
+                kind=KIND_TRACE if case.get("kind") == KIND_TRACE else KIND_EXCHANGE,
             )
         )
     return cases, disabled
@@ -295,29 +311,124 @@ def select_cases(
 # ----------------------------------------------------------------------------------- checking
 
 
-def check_cases(plan: RunPlan, cases: Sequence[RunCase]) -> List[Json]:
+def database_workflow_loader(database: Any, tenant_id: str) -> WorkflowLoader:
+    """A workflow reader for a run's trace cases: the COA-1.5 reads, each workflow read once.
+
+    Args:
+        database: The database layer.
+        tenant_id: The run's tenant.
+
+    Returns:
+        ``(version reference, workflow id) -> LoadedWorkflow``; a refusal is a
+        :class:`~app.contract_check_service.CheckError` (and is remembered, so a run with many trace
+        cases of one missing workflow asks once).
+    """
+    cache: Dict[Tuple[str, str], Any] = {}
+
+    def load(ref: str, workflow_id: str) -> LoadedWorkflow:
+        key = (ref, workflow_id)
+        if key not in cache:
+            try:
+                cache[key] = load_workflow(ref, workflow_id, tenant_id=tenant_id, database=database)
+            except CheckError as exc:
+                cache[key] = exc
+        found = cache[key]
+        if isinstance(found, CheckError):
+            raise found
+        return found
+
+    return load
+
+
+def _workflow_ref(plan: RunPlan, trace: Mapping[str, Any]) -> str:
+    """Where a trace case's workflow is stored: the trace's ``workflow.revision``, else the run's version."""
+    revision = (trace.get("workflow") or {}).get("revision")
+    return str(revision) if revision else str(plan.target.get("spec_ref"))
+
+
+def _trace_entry(plan: RunPlan, case: RunCase, workflows: Optional[WorkflowLoader]) -> Json:
+    """Check one trace case and build its report entry.
+
+    Args:
+        plan: The run's plan.
+        case: The trace case.
+        workflows: Reads the stored workflow.
+
+    Returns:
+        ``{name, kind: "trace", verdict, workflow, summary, steps, order, findings}`` — ``findings``
+        every counting step and order finding in one list (``exchangePointer`` into the trace), so
+        a run's summary and exports read a trace case as they read an exchange. A workflow that
+        cannot be read makes the case ``unchecked`` with ``reason``.
+    """
+    trace = case.exchange
+    workflow_id = str((trace.get("workflow") or {}).get("id"))
+    ref = _workflow_ref(plan, trace)
+    entry: Json = {"name": case.name, "kind": KIND_TRACE, "workflow": {"id": workflow_id, "ref": ref}}
+    try:
+        if workflows is None:
+            raise CheckError(422, CODE_RUN_INVALID, "No workflow reader was given for this run's trace cases.")
+        loaded = workflows(ref, workflow_id)
+    except CheckError as exc:
+        entry.update(
+            {"verdict": "unchecked", "reason": exc.message, "steps": [], "order": {}, "findings": [], "summary": {}}
+        )
+        return entry
+    report = check_trace(
+        trace,
+        loaded.workflow,
+        plan.spec.document,
+        components=loaded.components,
+        policy=plan.policy,
+        mode=plan.policy_out["mode"],
+        today=plan.today,
+        xml_schema=plan.spec.xml_schema,
+    )
+    entry["workflow"]["revisionId"] = loaded.revision_id
+    entry.update(
+        {
+            "verdict": report["verdict"],
+            "summary": report["summary"],
+            "steps": report["steps"],
+            "order": report["order"],
+            "findings": trace_findings(report),
+        }
+    )
+    return entry
+
+
+def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[WorkflowLoader] = None) -> List[Json]:
     """Check some of a run's cases and return their stored rows.
+
+    Exchange cases are checked together by the check engine; each trace case by the trace engine.
 
     Args:
         plan: The run's plan.
         cases: The cases to check (a chunk).
+        workflows: Reads the workflow a trace case names (``plan.workflows`` when ``None``).
 
     Returns:
-        ``{position, case_id, name, verdict, operation, entry}`` per case; ``entry`` is the report
-        entry with ``index`` set to the case's position in the run and ``caseIndex`` to its
-        position in the revision.
+        ``{position, case_id, name, verdict, operation, entry}`` per case, in order; ``entry`` is the
+        report entry with ``index`` set to the case's position in the run and ``caseIndex`` to its
+        position in the revision. A trace case's ``operation`` is ``None``.
     """
     if not cases:
         return []
-    report = check_exchanges(
-        plan.spec,
-        [case.exchange for case in cases],
-        policy=plan.policy,
-        mode=plan.policy_out["mode"],
-        today=plan.today,
-    )
+    exchanges = [case for case in cases if case.kind != KIND_TRACE]
+    checked: Dict[int, Json] = {}
+    if exchanges:
+        report = check_exchanges(
+            plan.spec,
+            [case.exchange for case in exchanges],
+            policy=plan.policy,
+            mode=plan.policy_out["mode"],
+            today=plan.today,
+        )
+        for case, entry in zip(exchanges, report["exchanges"]):
+            checked[case.position] = entry
+    reader = workflows or plan.workflows
     rows: List[Json] = []
-    for case, entry in zip(cases, report["exchanges"]):
+    for case in cases:
+        entry = checked[case.position] if case.kind != KIND_TRACE else _trace_entry(plan, case, reader)
         entry = {**entry, "index": case.position, "caseIndex": case.index}
         if case.case_id:
             entry["caseId"] = case.case_id
@@ -348,7 +459,9 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
         entries: The report entries, in order.
 
     Returns:
-        ``exchanges``, ``byVerdict``, ``unresolved``, ``byOperation`` and ``byCode``.
+        ``exchanges``, ``byVerdict``, ``unresolved``, ``byOperation`` and ``byCode``. A trace case
+        counts in ``byVerdict`` and ``byCode`` (its steps' and order findings), not in
+        ``unresolved`` or ``byOperation``.
     """
     by_verdict = {name: 0 for name in VERDICTS}
     by_operation: Dict[Tuple[str, str], Json] = {}
@@ -358,9 +471,12 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
         verdict = str(entry.get("verdict"))
         by_verdict[verdict] = by_verdict.get(verdict, 0) + 1
         operation = (entry.get("resolution") or {}).get("operation")
-        if operation is None:
+        if entry.get("kind") == KIND_TRACE:
+            # A trace case calls many operations: its steps carry them, so it is in neither count.
+            operation = None
+        elif operation is None:
             unresolved += 1
-        else:
+        if operation is not None:
             key = (str(operation.get("path")), str(operation.get("method")))
             row = by_operation.setdefault(
                 key,
@@ -396,10 +512,28 @@ def _result(plan: RunPlan, entries: Sequence[Mapping[str, Any]]) -> Tuple[str, J
         counts[str(entry.get("verdict"))] = counts.get(str(entry.get("verdict")), 0) + 1
     counts["disabled"] = plan.disabled
     extra = {
-        "coverage": report_coverage(plan.spec.document, entries),
+        "coverage": report_coverage(plan.spec.document, coverage_entries(entries)),
         "expiredIgnores": [rule.to_dict() for rule in plan.policy.expired_rules(plan.today)],
     }
     return overall_verdict(counts), counts, extra
+
+
+def coverage_entries(entries: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:
+    """The entries coverage counts: every exchange case, and every step of a trace case that counts.
+
+    Args:
+        entries: A run's report entries.
+
+    Returns:
+        Entries with a ``resolution`` (a trace case's superseded attempts are left out).
+    """
+    out: List[Mapping[str, Any]] = []
+    for entry in entries:
+        if entry.get("kind") != KIND_TRACE:
+            out.append(entry)
+            continue
+        out.extend(step for step in entry.get("steps") or [] if not step.get("superseded"))
+    return out
 
 
 def execute_run(
@@ -425,10 +559,11 @@ def execute_run(
     """
     started = clock()
     entries: List[Json] = []
+    workflows = plan.workflows or database_workflow_loader(db, tenant_id)
     try:
         cases = list(plan.cases)
         for start in range(0, len(cases), max(1, chunk_size)):
-            rows = check_cases(plan, cases[start : start + chunk_size])
+            rows = check_cases(plan, cases[start : start + chunk_size], workflows=workflows)
             record_run_cases(db, tenant_id, run_id, rows)
             entries.extend(row["entry"] for row in rows)
         verdict, counts, extra = _result(plan, entries)

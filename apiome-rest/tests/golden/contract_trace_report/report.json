@@ -1,0 +1,289 @@
+{
+  "basePath": null,
+  "expiredIgnores": [],
+  "format": "apiome.contract.trace-report/v1",
+  "mode": "provider",
+  "order": {
+    "findings": [
+      {
+        "code": "workflow.order.extra-call",
+        "exchangePointer": "/steps/4",
+        "message": "POST /checkout came after the workflow ended",
+        "part": "order",
+        "severity": "warning",
+        "specPointer": "/workflows/0/steps"
+      }
+    ],
+    "missing": [],
+    "unchecked": [],
+    "unmapped": [
+      {
+        "exchange": 4,
+        "message": "POST /checkout came after the workflow ended",
+        "reason": "after-end"
+      }
+    ],
+    "unsupported": [],
+    "verdict": "passed"
+  },
+  "profile": "balanced",
+  "spec": {
+    "artifactSlug": "shop",
+    "kind": "project",
+    "ref": "project/shop/1.0.0",
+    "revisionId": "22222222-2222-4222-8222-222222222222",
+    "versionLabel": "1.0.0"
+  },
+  "steps": [
+    {
+      "attempt": 1,
+      "checks": {
+        "criteria": "failed",
+        "operation": "passed",
+        "outputs": "failed"
+      },
+      "criteria": [
+        {
+          "actual": "503 == 201",
+          "condition": "$statusCode == 201",
+          "expected": "$statusCode == 201",
+          "implicit": false,
+          "message": "expected $statusCode == 201, got 503 == 201",
+          "outcome": "failed",
+          "type": "simple"
+        }
+      ],
+      "exchange": 0,
+      "findings": [
+        {
+          "actual": "503 == 201",
+          "code": "workflow.criteria.failed",
+          "exchangePointer": "/response",
+          "expected": "$statusCode == 201",
+          "message": "Step `createCart`: `$statusCode == 201` does not hold: expected $statusCode == 201, got 503 == 201",
+          "part": "criteria",
+          "severity": "error",
+          "specPointer": "/workflows/0/steps/0/successCriteria/0",
+          "step": "createCart"
+        },
+        {
+          "code": "workflow.outputs.unresolved",
+          "exchangePointer": "/response",
+          "expected": "$response.body#/id",
+          "message": "Step `createCart`: output `cartId` cannot be read from the recorded exchange: $response.body#/id: JSON Pointer '/id': 'id' reads into a scalar",
+          "part": "outputs",
+          "severity": "error",
+          "specPointer": "/workflows/0/steps/0/outputs/cartId",
+          "step": "createCart"
+        }
+      ],
+      "outputs": [],
+      "resolution": {
+        "operation": {
+          "method": "POST",
+          "operationId": "createCart",
+          "path": "/carts",
+          "pointer": "/paths/~1carts/post"
+        },
+        "outcome": "matched",
+        "path": "/carts",
+        "pathParameters": {},
+        "reason": "POST /carts is POST /carts",
+        "source": "request"
+      },
+      "responseKey": "503",
+      "stepId": "createCart",
+      "superseded": true,
+      "unchecked": [],
+      "verdict": "failed"
+    },
+    {
+      "attempt": 2,
+      "checks": {
+        "criteria": "passed",
+        "operation": "passed",
+        "outputs": "passed"
+      },
+      "criteria": [
+        {
+          "actual": "201 == 201",
+          "condition": "$statusCode == 201",
+          "expected": "$statusCode == 201",
+          "implicit": false,
+          "outcome": "passed",
+          "type": "simple"
+        }
+      ],
+      "exchange": 1,
+      "findings": [],
+      "outputs": [
+        "cartId"
+      ],
+      "resolution": {
+        "operation": {
+          "method": "POST",
+          "operationId": "createCart",
+          "path": "/carts",
+          "pointer": "/paths/~1carts/post"
+        },
+        "outcome": "matched",
+        "path": "/carts",
+        "pathParameters": {},
+        "reason": "POST /carts is POST /carts",
+        "source": "request"
+      },
+      "responseKey": "201",
+      "stepId": "createCart",
+      "superseded": false,
+      "unchecked": [],
+      "verdict": "passed"
+    },
+    {
+      "attempt": 1,
+      "checks": {
+        "criteria": "passed",
+        "dataflow": "failed",
+        "operation": "passed"
+      },
+      "criteria": [
+        {
+          "actual": "201 >= 200 && 201 < 300",
+          "condition": "$statusCode >= 200 && $statusCode < 300",
+          "expected": "$statusCode >= 200 && $statusCode < 300",
+          "implicit": true,
+          "outcome": "passed",
+          "type": "simple"
+        }
+      ],
+      "exchange": 2,
+      "findings": [
+        {
+          "actual": "8",
+          "code": "workflow.dataflow.mismatch",
+          "exchangePointer": "/request/path",
+          "expected": "7",
+          "message": "Step `addItem`: path parameter `id` was sent as `8`, but the workflow passes `7`",
+          "part": "dataflow",
+          "severity": "error",
+          "specPointer": "/workflows/0/steps/1/parameters/0/value",
+          "step": "addItem"
+        }
+      ],
+      "outputs": [],
+      "resolution": {
+        "operation": {
+          "method": "POST",
+          "operationId": "addItem",
+          "path": "/carts/{id}/items",
+          "pointer": "/paths/~1carts~1{id}~1items/post"
+        },
+        "outcome": "matched",
+        "path": "/carts/8/items",
+        "pathParameters": {
+          "id": "8"
+        },
+        "reason": "POST /carts/8/items is POST /carts/{id}/items",
+        "source": "request"
+      },
+      "responseKey": "201",
+      "stepId": "addItem",
+      "superseded": false,
+      "unchecked": [],
+      "verdict": "failed"
+    },
+    {
+      "attempt": 1,
+      "checks": {
+        "criteria": "failed",
+        "dataflow": "passed",
+        "operation": "passed",
+        "outputs": "failed"
+      },
+      "criteria": [
+        {
+          "actual": "201 == 201",
+          "condition": "$statusCode == 201",
+          "expected": "$statusCode == 201",
+          "implicit": false,
+          "outcome": "passed",
+          "type": "simple"
+        },
+        {
+          "actual": "{}",
+          "condition": "$.order",
+          "context": "$response.body",
+          "expected": "jsonpath $.order on $response.body",
+          "implicit": false,
+          "message": "$response.body does not match jsonpath '$.order'",
+          "outcome": "failed",
+          "type": "jsonpath"
+        }
+      ],
+      "exchange": 3,
+      "findings": [
+        {
+          "actual": "{}",
+          "code": "workflow.criteria.failed",
+          "exchangePointer": "/response",
+          "expected": "jsonpath $.order on $response.body",
+          "message": "Step `checkout`: `$.order` does not hold: $response.body does not match jsonpath '$.order'",
+          "part": "criteria",
+          "severity": "error",
+          "specPointer": "/workflows/0/steps/2/successCriteria/1",
+          "step": "checkout"
+        },
+        {
+          "code": "workflow.outputs.unresolved",
+          "exchangePointer": "/response",
+          "expected": "$response.body#/order",
+          "message": "Step `checkout`: output `order` cannot be read from the recorded exchange: $response.body#/order: JSON Pointer '/order': no member 'order'",
+          "part": "outputs",
+          "severity": "error",
+          "specPointer": "/workflows/0/steps/2/outputs/order",
+          "step": "checkout"
+        }
+      ],
+      "outputs": [],
+      "resolution": {
+        "operation": {
+          "method": "POST",
+          "operationId": "checkout",
+          "path": "/checkout",
+          "pointer": "/paths/~1checkout/post"
+        },
+        "outcome": "matched",
+        "path": "/checkout",
+        "pathParameters": {},
+        "reason": "POST /checkout is POST /checkout",
+        "source": "request"
+      },
+      "responseKey": "201",
+      "stepId": "checkout",
+      "superseded": false,
+      "unchecked": [],
+      "verdict": "failed"
+    }
+  ],
+  "summary": {
+    "byCode": {
+      "workflow.criteria.failed": 1,
+      "workflow.dataflow.mismatch": 1,
+      "workflow.order.extra-call": 1,
+      "workflow.outputs.unresolved": 1
+    },
+    "byVerdict": {
+      "failed": 2,
+      "passed": 1,
+      "unchecked": 0
+    },
+    "exchanges": 5,
+    "steps": 3,
+    "superseded": 1
+  },
+  "verdict": "failed",
+  "workflow": {
+    "id": "checkout-flow",
+    "ref": "project/checkout-flows/1.0.0",
+    "revisionId": "33333333-3333-4333-8333-333333333333"
+  }
+}

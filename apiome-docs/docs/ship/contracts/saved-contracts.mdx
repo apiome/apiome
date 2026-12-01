@@ -53,6 +53,9 @@ A contract holds up to **500 cases**, in order. Each case is one
   operation the case is meant for;
 - **tags**, and whether the case is **enabled** — a disabled case is kept but not checked.
 
+A case can also be a **trace**: a recorded run of an Arazzo workflow, checked step by step
+(`kind: "trace"`). See [Trace cases in a saved contract](workflow-traces.mdx#trace-cases-in-a-saved-contract).
+
 A body holds at most **2 MiB**. Credentials and personal data are replaced in every exchange
 before it is stored, and each case lists which values were replaced — see
 [What is stored, and what never is](#what-is-stored-and-what-never-is).

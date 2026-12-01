@@ -34,13 +34,16 @@ from .contract_check_resolve import OperationIndex, resolve_exchange
 from .contract_check_service import CheckError, CheckSpec, load_spec
 from .contract_exchange import ExchangeParseError, normalize_exchange
 from .contract_model import (
+    KIND_TRACE,
     POLICY_EVERY_VERSION,
     POLICY_LATEST_PUBLISHED,
     ContractInvalidError,
     Redactor,
     pinned_version,
+    redact_trace,
 )
 from .contract_redaction import build_redactor
+from .contract_trace import parse_trace
 from .revision_deprecation import is_uuid_string
 
 __all__ = [
@@ -49,6 +52,7 @@ __all__ = [
     "BoundVersion",
     "CODE_PRECONDITION_FAILED",
     "CASE_EDITABLE",
+    "TRACE_CASE_EDITABLE",
     "add_cases",
     "build_case_redactor",
     "case_advice",
@@ -74,6 +78,8 @@ ADVICE_UNAVAILABLE = "unavailable"
 
 #: Fields of a case a ``PATCH`` may change (the exchange fields and the case keys).
 CASE_EDITABLE = frozenset({"name", "expect", "operation", "protocol", "request", "response", "tags", "enabled"})
+#: What ``PATCH …/cases/{case_id}`` may change on a trace case (SCT-4.3).
+TRACE_CASE_EDITABLE = frozenset({"name", "trace", "tags", "enabled"})
 
 Json = Dict[str, Any]
 ExecuteQuery = Callable[..., Any]
@@ -192,11 +198,18 @@ def _key(exchange: Mapping[str, Any]) -> str:
 
 
 def _canonical(case: Mapping[str, Any]) -> Optional[Json]:
-    """A stored case's exchange in the canonical form :func:`prepare_case` hands the redactor."""
+    """A stored case's exchange (or trace) in the canonical form :func:`prepare_case` hands the redactor."""
     try:
+        if case.get("kind") == KIND_TRACE:
+            return parse_trace(case.get("trace") or {})
         return normalize_exchange(case.get("exchange") or {})
     except ExchangeParseError:
         return None
+
+
+def _stored_payload(case: Mapping[str, Any]) -> Any:
+    """What a stored case's redaction pointers point into: its trace, or its exchange."""
+    return case.get("trace") if case.get("kind") == KIND_TRACE else case.get("exchange")
 
 
 def _at(data: Any, pointer: str) -> Tuple[bool, Any]:
@@ -229,6 +242,9 @@ def build_case_redactor(
     * an edited case keeps each stored pointer whose value is still the stored (replaced) value —
       a value restored from the spec is not recognisable as redacted on a second pass.
 
+    A trace case (SCT-4.3) is handed over whole: each of its steps is redacted
+    (:func:`app.contract_model.redact_trace`) and the pointers point into the trace.
+
     :func:`app.contract_model.prepare_cases` calls the redactor once per case, in order, so
     ``previous[i]`` is matched to the ``i``-th call.
 
@@ -259,10 +275,13 @@ def build_case_redactor(
         kept = stored.get(_key(exchange))
         if kept is not None:
             return json.loads(json.dumps(kept[0])), list(kept[1])
-        redacted, pointers = redact(exchange)
+        if "steps" in exchange and "workflow" in exchange:
+            redacted, pointers = redact_trace(redact, exchange)
+        else:
+            redacted, pointers = redact(exchange)
         before = previous[position] if position < len(previous) else None
         if before is not None:
-            old = before.get("exchange") or {}
+            old = _stored_payload(before) or {}
             for pointer in before.get("redactions") or []:
                 found_old, old_value = _at(old, pointer)
                 found_new, new_value = _at(redacted, pointer)
@@ -302,6 +321,9 @@ def case_advice(bound: BoundVersion, cases: Sequence[Mapping[str, Any]]) -> Json
         }
     entries: List[Json] = []
     for case in cases:
+        if case.get("kind") == KIND_TRACE:
+            entries.append(_trace_advice(index, case))
+            continue
         resolution = resolve_exchange(index, case.get("exchange") or {})
         entries.append(
             {
@@ -324,6 +346,32 @@ def case_advice(bound: BoundVersion, cases: Sequence[Mapping[str, Any]]) -> Json
     }
 
 
+def _trace_advice(index: OperationIndex, case: Mapping[str, Any]) -> Json:
+    """The advice of a trace case: whether every call lands on an operation of the bound version.
+
+    Which workflow step each call is, and whether it holds, is a run's work (SCT-4.2); a save only
+    says whether the calls can be placed at all.
+
+    Args:
+        index: The bound version's operation index.
+        case: The stored trace case.
+
+    Returns:
+        ``{id, position, name, resolved, outcome: "trace", reason, operation: None}``.
+    """
+    steps = list((case.get("trace") or {}).get("steps") or [])
+    landed = sum(1 for step in steps if resolve_exchange(index, step).resolved)
+    return {
+        "id": case.get("id"),
+        "position": case.get("position"),
+        "name": case.get("name"),
+        "resolved": landed == len(steps),
+        "outcome": "trace",
+        "reason": f"{landed} of {len(steps)} calls land on an operation of this version",
+        "operation": None,
+    }
+
+
 # ---------------------------------------------------------------------------- case list edits
 
 
@@ -334,8 +382,18 @@ def case_input(case: Mapping[str, Any]) -> Json:
         case: A case as :func:`app.contract_store.list_cases` reads it.
 
     Returns:
-        The exchange with ``id``, ``tags`` and ``enabled``.
+        The exchange with ``id``, ``tags`` and ``enabled`` — for a trace case, ``{kind, name,
+        trace, id, tags, enabled}``.
     """
+    if case.get("kind") == KIND_TRACE:
+        return {
+            "kind": KIND_TRACE,
+            "name": case.get("name"),
+            "trace": case.get("trace"),
+            "id": case["id"],
+            "tags": list(case.get("tags") or []),
+            "enabled": case.get("enabled", True),
+        }
     return {
         **dict(case.get("exchange") or {}),
         "id": case["id"],
@@ -393,7 +451,8 @@ def update_case(
     Args:
         current: The stored cases, in order.
         case_id: The case to change.
-        changes: Any of :data:`CASE_EDITABLE`; ``operation: null`` removes the hint.
+        changes: Any of :data:`CASE_EDITABLE` (of :data:`TRACE_CASE_EDITABLE` for a trace case);
+            ``operation: null`` removes the hint.
 
     Returns:
         ``(cases, previous)`` (see :func:`add_cases`).
@@ -402,12 +461,14 @@ def update_case(
         LookupError: Not a case of this contract.
         ContractInvalidError: A field that cannot be changed, or no change at all.
     """
-    unknown = sorted(set(changes) - CASE_EDITABLE)
-    if unknown:
-        raise ContractInvalidError(f"`{unknown[0]}` cannot be changed", location=unknown[0])
     if not changes:
         raise ContractInvalidError("name at least one field to change", location="body")
     at = _find(current, case_id)
+    editable = TRACE_CASE_EDITABLE if current[at].get("kind") == KIND_TRACE else CASE_EDITABLE
+    unknown = sorted(set(changes) - editable)
+    if unknown:
+        what = "a trace case" if editable is TRACE_CASE_EDITABLE else "an exchange case"
+        raise ContractInvalidError(f"`{unknown[0]}` cannot be changed on {what}", location=unknown[0])
     cases: List[Any] = [case_input(case) for case in current]
     edited = dict(cases[at])
     for key, value in changes.items():

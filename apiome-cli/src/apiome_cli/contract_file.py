@@ -21,9 +21,18 @@ reviewed in a pull request and be checked in CI. A file is YAML or JSON::
       - $file: cases/create-pet.http       # … or a `.json`, `.har` or `.http` file beside it
         expect: invalid
         tags: [negative]
+      - name: Checkout flow                # … or a trace of an Arazzo workflow run (SCT-4.3)
+        kind: trace
+        trace:
+          workflow: {id: checkout, revision: project/checkout-flows/1.0.0}
+          steps:
+            - {request: {method: POST, path: /carts}, response: {status: 201}}
 
 A directory of such files is a **suite**. ``$file`` paths are relative to the contract file and can
 never leave the suite directory.
+
+A trace case is always inline; its ``trace`` (an ``apiome.contract.trace/v1`` document) is checked
+for shape here and read in full by the server when the file is imported.
 
 This module is pure (no I/O, no YAML): it validates a parsed document (:func:`read_document`),
 resolves its cases into exchanges through a caller-supplied file reader (:func:`resolve_cases`),
@@ -55,6 +64,7 @@ __all__ = [
     "ContractFileError",
     "FILE_CASE_KEYS",
     "FILE_KEY",
+    "TRACE_CASE_KEYS",
     "FORMAT",
     "IGNORE_KEYS",
     "MODES",
@@ -103,6 +113,11 @@ CASE_KEYS = ("name", "expect", "operation", "tags", "enabled", "protocol", "requ
 
 #: Keys of a ``$file`` case, in canonical order.
 FILE_CASE_KEYS = (FILE_KEY, "name", "expect", "operation", "tags", "enabled")
+
+#: Keys of a trace case (``kind: trace``, SCT-4.3), in canonical order.
+TRACE_CASE_KEYS = ("name", "kind", "tags", "enabled", "trace")
+#: The ``kind`` of a trace case.
+TRACE_KIND = "trace"
 
 #: Keys of an ignore rule (the check request's own).
 IGNORE_KEYS = ("code", "pointer", "operation", "reason", "expires")
@@ -237,8 +252,18 @@ def _read_case(value: Any, index: int) -> Json:
     where = ("cases", index)
     if not isinstance(value, Mapping):
         raise ContractFileError("a case is an object", pointer=json_pointer(*where))
-    allowed = FILE_CASE_KEYS if FILE_KEY in value else CASE_KEYS
+    if "kind" in value and value["kind"] != TRACE_KIND:
+        raise ContractFileError("`kind` is `trace`, or left out for an exchange", pointer=json_pointer(*where, "kind"))
+    if value.get("kind") == TRACE_KIND:
+        allowed: Sequence[str] = TRACE_CASE_KEYS
+    else:
+        allowed = FILE_CASE_KEYS if FILE_KEY in value else CASE_KEYS
     _unknown(value, allowed, *where)
+    if value.get("kind") == TRACE_KIND and not isinstance(value.get("trace"), Mapping):
+        raise ContractFileError(
+            "a trace case holds a `trace` object (an apiome.contract.trace/v1 document)",
+            pointer=json_pointer(*where, "trace"),
+        )
     case = dict(value)
     if FILE_KEY in case and not isinstance(case[FILE_KEY], str):
         raise ContractFileError(
@@ -406,7 +431,8 @@ def resolve_cases(
             from (a ``$file`` case can stand for many), so a later error can name the file's pointer.
 
     Returns:
-        The cases in order: canonical exchanges with optional ``tags`` and ``enabled``.
+        The cases in order: canonical exchanges with optional ``tags`` and ``enabled``; a trace case
+        as it is written (the server reads its trace).
 
     Raises:
         ContractFileError: An exchange that is not valid, a reference that leaves the suite, is
@@ -415,6 +441,11 @@ def resolve_cases(
     out: List[Json] = []
     for index, case in enumerate(document.get("cases") or []):
         where = ("cases", index)
+        if case.get("kind") == TRACE_KIND:
+            out.append(dict(case))
+            if origins is not None:
+                origins.append(index)
+            continue
         if FILE_KEY not in case:
             exchange_in = {key: value for key, value in case.items() if key not in ("tags", "enabled")}
             try:
@@ -476,12 +507,42 @@ def _compact_exchange(exchange: Mapping[str, Any]) -> Json:
     return out
 
 
+def _compact_trace(trace: Mapping[str, Any]) -> Json:
+    """A stored trace with its defaults left out: no ``format``, empty ``inputs`` or headers, and
+    each step's ``protocol: http`` / ``expect: valid``."""
+    out: Json = {}
+    workflow = trace.get("workflow") or {}
+    out["workflow"] = workflow.get("id") if set(workflow) == {"id"} else dict(workflow)
+    if trace.get("inputs"):
+        out["inputs"] = dict(trace["inputs"])
+    steps: List[Json] = []
+    for step in trace.get("steps") or []:
+        entry: Json = {key: step[key] for key in ("stepId", "name", "operation") if key in step}
+        if step.get("expect", "valid") != "valid":
+            entry["expect"] = step["expect"]
+        if step.get("protocol", "http") != "http":
+            entry["protocol"] = step["protocol"]
+        entry.update(_compact_exchange(step))
+        steps.append(entry)
+    out["steps"] = steps
+    return out
+
+
 def _case_entry(case: Mapping[str, Any]) -> Json:
     """One stored case as a canonical inline case.
 
     Args:
-        case: ``{name, expect, operation, tags, enabled, exchange: {protocol, request, response}}``.
+        case: ``{name, expect, operation, tags, enabled, exchange: {protocol, request, response}}``,
+            or a trace case ``{kind: "trace", name, tags, enabled, trace}``.
     """
+    if case.get("kind") == TRACE_KIND:
+        trace_entry: Json = {"name": case["name"], "kind": TRACE_KIND}
+        if case.get("tags"):
+            trace_entry["tags"] = list(case["tags"])
+        if case.get("enabled", True) is not True:
+            trace_entry["enabled"] = False
+        trace_entry["trace"] = _compact_trace(case.get("trace") or {})
+        return trace_entry
     exchange = normalize_exchange(dict(case.get("exchange") or {}))
     entry: Json = {"name": case["name"]}
     if case.get("expect", "valid") != "valid":
@@ -533,9 +594,9 @@ def _file_stem(name: str) -> str:
 def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") -> Tuple[Json, Dict[str, str]]:
     """Move each inline case's exchange into a file of its own, for a zip.
 
-    The contract file keeps each case's ``name``, ``expect``, ``operation``, ``tags`` and
-    ``enabled``, plus a ``$file`` naming ``<directory>/NNN-<name>.json``: an exchange document
-    holding the case's request and response. :func:`resolve_cases` reads the pair back into the
+    A trace case stays inline. The contract file keeps each other case's ``name``, ``expect``,
+    ``operation``, ``tags`` and ``enabled``, plus a ``$file`` naming ``<directory>/NNN-<name>.json``:
+    an exchange document holding the case's request and response. :func:`resolve_cases` reads the pair back into the
     same case.
 
     Args:
@@ -550,7 +611,7 @@ def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") 
     cases: List[Json] = []
     width = max(3, len(str(len(document.get("cases") or []))))
     for index, case in enumerate(document.get("cases") or []):
-        if FILE_KEY in case:
+        if FILE_KEY in case or case.get("kind") == TRACE_KIND:
             cases.append(dict(case))
             continue
         path = f"{directory}/{index + 1:0{width}d}-{_file_stem(str(case.get('name') or ''))}.json"
