@@ -1,0 +1,82 @@
+{
+  "description": "Server base paths with variables are removed; the host is ignored unless asked.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {"title": "Acme", "version": "2"},
+    "servers": [
+      {"url": "https://{region}.acme.com/{version}", "variables": {"region": {"default": "eu", "enum": ["eu", "us"]}, "version": {"default": "v2", "enum": ["v1", "v2"]}}},
+      {"url": "https://staging.acme.dev/{basePath}", "variables": {"basePath": {"default": "beta"}}}
+    ],
+    "paths": {
+      "/pets/{petId}": {"get": {"operationId": "getPet"}},
+      "/v1/legacy": {"get": {"operationId": "legacy"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "the issue's example: enum variable in the path",
+      "exchange": {"request": {"method": "GET", "url": "https://api.acme.com/v2/pets/42"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "getPet", "method": "GET", "path": "/pets/{petId}", "pointer": "/paths/~1pets~1{petId}/get"}, "pathParameters": {"petId": "42"}, "server": "https://{region}.acme.com/{version}", "path": "/pets/42"}
+    },
+    {
+      "name": "another enum value",
+      "exchange": {"request": {"method": "GET", "url": "https://eu.acme.com/v1/pets/1"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "1"}}
+    },
+    {
+      "name": "a free-form path variable matches its default",
+      "exchange": {"request": {"method": "GET", "url": "https://staging.acme.dev/beta/pets/5"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "5"}, "server": "https://staging.acme.dev/{basePath}"}
+    },
+    {
+      "name": "a path without its base still resolves",
+      "exchange": {"request": {"method": "GET", "path": "/pets/3"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "3"}}
+    },
+    {
+      "name": "a value outside the enum is not removed",
+      "exchange": {"request": {"method": "GET", "url": "https://eu.acme.com/v9/pets/1"}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked"}
+    },
+    {
+      "name": "a declared path that starts like a base path stays reachable",
+      "exchange": {"request": {"method": "GET", "path": "/v1/legacy"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "legacy", "method": "GET", "path": "/v1/legacy", "pointer": "/paths/~1v1~1legacy/get"}}
+    },
+    {
+      "name": "the host is ignored by default",
+      "exchange": {"request": {"method": "GET", "url": "https://elsewhere.example.org/v2/pets/8"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "8"}}
+    },
+    {
+      "name": "match_host: a host variable within its enum",
+      "options": {"match_host": true},
+      "exchange": {"request": {"method": "GET", "url": "https://us.acme.com:8443/v2/pets/8"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "8"}}
+    },
+    {
+      "name": "match_host: an unknown host does not resolve",
+      "options": {"match_host": true},
+      "exchange": {"request": {"method": "GET", "url": "https://elsewhere.example.org/v2/pets/8"}},
+      "expect": {"outcome": "no-path"}
+    },
+    {
+      "name": "base_path override replaces the servers",
+      "options": {"base_path": "/gateway/pets-api"},
+      "exchange": {"request": {"method": "GET", "url": "https://gw.example.com/gateway/pets-api/pets/11"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "11"}, "path": "/pets/11"}
+    },
+    {
+      "name": "base_path override that the path does not start with",
+      "options": {"base_path": "/gateway"},
+      "exchange": {"request": {"method": "GET", "path": "/v2/pets/11"}},
+      "expect": {"outcome": "no-path", "reason": "/v2/pets/11 does not start with the base path /gateway"}
+    },
+    {
+      "name": "base_path stops at a segment boundary",
+      "options": {"base_path": "/v"},
+      "exchange": {"request": {"method": "GET", "path": "/v2/pets/11"}},
+      "expect": {"outcome": "no-path"}
+    }
+  ]
+}

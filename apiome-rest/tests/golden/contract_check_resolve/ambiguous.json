@@ -1,0 +1,47 @@
+{
+  "description": "Templates where neither is more concrete are ambiguous; the method can settle it; a hint always does.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {"title": "Ambiguous", "version": "1"},
+    "paths": {
+      "/{entity}/me": {"get": {"operationId": "entityMe"}},
+      "/books/{id}": {"get": {"operationId": "getBook"}, "delete": {"operationId": "deleteBook"}},
+      "/users/{userId}": {"get": {"operationId": "getUser"}},
+      "/users/{name}": {"get": {"operationId": "getUserByName"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "crossing templates tie",
+      "exchange": {"request": {"method": "GET", "path": "/books/me"}},
+      "expect": {
+        "outcome": "ambiguous",
+        "verdict": "unchecked",
+        "candidates": [
+          {"operationId": "getBook", "method": "GET", "path": "/books/{id}", "pointer": "/paths/~1books~1{id}/get"},
+          {"operationId": "entityMe", "method": "GET", "path": "/{entity}/me", "pointer": "/paths/~1{entity}~1me/get"}
+        ]
+      }
+    },
+    {
+      "name": "only one of the tied paths has the method",
+      "exchange": {"request": {"method": "DELETE", "path": "/books/me"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "deleteBook", "method": "DELETE", "path": "/books/{id}", "pointer": "/paths/~1books~1{id}/delete"}, "pathParameters": {"id": "me"}}
+    },
+    {
+      "name": "identical templates with different names tie",
+      "exchange": {"request": {"method": "GET", "path": "/users/ada"}},
+      "expect": {"outcome": "ambiguous"}
+    },
+    {
+      "name": "a hint settles the tie",
+      "exchange": {"operation": {"operationId": "getUserByName"}, "request": {"method": "GET", "path": "/users/ada"}},
+      "expect": {"outcome": "matched", "source": "hint", "operation": {"operationId": "getUserByName", "method": "GET", "path": "/users/{name}", "pointer": "/paths/~1users~1{name}/get"}, "pathParameters": {"name": "ada"}}
+    },
+    {
+      "name": "a method + path hint settles the tie",
+      "exchange": {"operation": {"method": "GET", "path": "/{entity}/me"}, "request": {"method": "GET", "path": "/books/me"}},
+      "expect": {"outcome": "matched", "source": "hint", "pathParameters": {"entity": "books"}}
+    }
+  ]
+}

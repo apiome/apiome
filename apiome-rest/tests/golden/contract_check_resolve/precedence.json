@@ -1,0 +1,72 @@
+{
+  "description": "Concrete segments before templated ones; mixed segments in between; path before method.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": {"title": "Pets", "version": "1"},
+    "paths": {
+      "/pets": {"get": {"operationId": "listPets"}, "post": {"operationId": "createPet"}},
+      "/pets/mine": {"get": {"operationId": "myPets"}},
+      "/pets/{petId}": {"get": {"operationId": "getPet"}, "delete": {"operationId": "deletePet"}},
+      "/pets/{petId}/photo": {"get": {"operationId": "getPhoto"}},
+      "/pets/{petId}/photo.{format}": {"get": {"operationId": "getPhotoAs"}},
+      "/": {"get": {"operationId": "root"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "literal beats a variable",
+      "exchange": {"request": {"method": "GET", "path": "/pets/mine"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "myPets", "method": "GET", "path": "/pets/mine", "pointer": "/paths/~1pets~1mine/get"}, "pathParameters": {}}
+    },
+    {
+      "name": "variable takes the rest",
+      "exchange": {"request": {"method": "GET", "path": "/pets/42"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "getPet", "method": "GET", "path": "/pets/{petId}", "pointer": "/paths/~1pets~1{petId}/get"}, "pathParameters": {"petId": "42"}}
+    },
+    {
+      "name": "path first, then method: the concrete path lacks DELETE",
+      "exchange": {"request": {"method": "DELETE", "path": "/pets/mine"}},
+      "expect": {"outcome": "no-method", "methods": ["GET"], "verdict": "unchecked"}
+    },
+    {
+      "name": "mixed segment beats a whole variable",
+      "exchange": {"request": {"method": "GET", "path": "/pets/7/photo.png"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "getPhotoAs", "method": "GET", "path": "/pets/{petId}/photo.{format}", "pointer": "/paths/~1pets~1{petId}~1photo.{format}/get"}, "pathParameters": {"petId": "7", "format": "png"}}
+    },
+    {
+      "name": "literal beats a mixed segment",
+      "exchange": {"request": {"method": "GET", "path": "/pets/7/photo"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "getPhoto", "method": "GET", "path": "/pets/{petId}/photo", "pointer": "/paths/~1pets~1{petId}~1photo/get"}}
+    },
+    {
+      "name": "no template fits",
+      "exchange": {"request": {"method": "GET", "path": "/owners/1"}},
+      "expect": {"outcome": "no-path", "verdict": "unchecked", "reason": "no path template fits /owners/1"}
+    },
+    {
+      "name": "a template with too few segments does not fit",
+      "exchange": {"request": {"method": "GET", "path": "/pets/1/photo/large"}},
+      "expect": {"outcome": "no-path"}
+    },
+    {
+      "name": "unknown method lists the methods",
+      "exchange": {"request": {"method": "PATCH", "path": "/pets"}},
+      "expect": {"outcome": "no-method", "methods": ["GET", "POST"], "reason": "/pets does not declare PATCH; it declares GET, POST"}
+    },
+    {
+      "name": "the root path",
+      "exchange": {"request": {"method": "GET", "path": "/"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "root", "method": "GET", "path": "/", "pointer": "/paths/~1/get"}}
+    },
+    {
+      "name": "query and fragment are ignored",
+      "exchange": {"request": {"method": "GET", "url": "https://api.example.com/pets/9?limit=3#top"}},
+      "expect": {"outcome": "matched", "pathParameters": {"petId": "9"}}
+    },
+    {
+      "name": "an empty segment never fills a variable",
+      "exchange": {"request": {"method": "GET", "path": "/pets//photo"}},
+      "expect": {"outcome": "no-path"}
+    }
+  ]
+}

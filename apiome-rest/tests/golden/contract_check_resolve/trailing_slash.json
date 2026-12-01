@@ -1,0 +1,35 @@
+{
+  "description": "A trailing slash is not significant unless the document declares both spellings.",
+  "spec": {
+    "openapi": "3.0.3",
+    "info": {"title": "Slashes", "version": "1"},
+    "paths": {
+      "/pets": {"get": {"operationId": "listPets"}},
+      "/stores": {"get": {"operationId": "listStores"}},
+      "/stores/": {"get": {"operationId": "listStoresSlash"}},
+      "/owners/": {"get": {"operationId": "listOwners"}}
+    }
+  },
+  "cases": [
+    {
+      "name": "a trailing slash on the request still fits",
+      "exchange": {"request": {"method": "GET", "path": "/pets/"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listPets", "method": "GET", "path": "/pets", "pointer": "/paths/~1pets/get"}}
+    },
+    {
+      "name": "a template's trailing slash is not required",
+      "exchange": {"request": {"method": "GET", "path": "/owners"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listOwners", "method": "GET", "path": "/owners/", "pointer": "/paths/~1owners~1/get"}}
+    },
+    {
+      "name": "both spellings declared: no slash picks the bare one",
+      "exchange": {"request": {"method": "GET", "path": "/stores"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listStores", "method": "GET", "path": "/stores", "pointer": "/paths/~1stores/get"}}
+    },
+    {
+      "name": "both spellings declared: a slash picks the slashed one",
+      "exchange": {"request": {"method": "GET", "path": "/stores/"}},
+      "expect": {"outcome": "matched", "operation": {"operationId": "listStoresSlash", "method": "GET", "path": "/stores/", "pointer": "/paths/~1stores~1/get"}}
+    }
+  ]
+}
