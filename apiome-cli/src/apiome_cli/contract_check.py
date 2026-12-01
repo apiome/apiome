@@ -33,7 +33,9 @@ from apiome_cli.contract_exchange_sources import SOURCES, detect_source, parse_e
 from apiome_cli.exit_codes import (
     EXIT_CONTRACT_FAILED,
     EXIT_CONTRACT_UNCHECKED,
+    EXIT_ERROR,
     EXIT_SUCCESS,
+    EXIT_USAGE,
 )
 
 __all__ = [
@@ -43,6 +45,7 @@ __all__ = [
     "CheckInput",
     "CheckInputError",
     "build_request_body",
+    "exit_code_for_refusal",
     "exit_code_for_report",
     "format_finding",
     "operation_hint",
@@ -50,6 +53,7 @@ __all__ = [
     "parse_ignore_rules",
     "read_body_exchange",
     "read_inputs",
+    "refusal_message",
     "render_report_text",
     "spec_reference",
 ]
@@ -521,3 +525,47 @@ def render_report_text(report: Mapping[str, Any]) -> str:
             f"expired {rule.get('expires')}): {rule.get('reason')}"
         )
     return "\n".join(lines) + "\n"
+
+
+def refusal_message(response: Any) -> str:
+    """One line (or a few) for a refused check: ``[code] message`` and where in the input.
+
+    The route answers ``{"detail": {"code", "message", …}}``; anything else falls back to the
+    status and the body text.
+
+    Args:
+        response: The non-2xx response (an ``httpx.Response``).
+
+    Returns:
+        The message for stderr.
+    """
+    try:
+        payload = response.json()
+    except ValueError:
+        payload = None
+    detail = payload.get("detail") if isinstance(payload, dict) else None
+    if isinstance(detail, dict):
+        line = f"HTTP {response.status_code} [{detail.get('code') or 'error'}] {detail.get('message') or ''}".rstrip()
+        where = [f"{key} {detail[key]}" for key in ("reason", "index", "line", "location") if detail.get(key) is not None]
+        return line + (f"\n  {', '.join(where)}" if where else "")
+    if isinstance(detail, str):
+        return f"HTTP {response.status_code}: {detail}"
+    return f"HTTP {response.status_code}: {response.text.strip() or response.reason_phrase}"
+
+
+#: HTTP statuses that mean "the check could not run" (exit 1) rather than "the request was wrong"
+#: (exit 2): a batch over the size or time budget, the rate limit, and any server error.
+_COULD_NOT_RUN = frozenset({413, 429})
+
+
+def exit_code_for_refusal(status: int) -> int:
+    """The exit code of a refused request.
+
+    Args:
+        status: The HTTP status.
+
+    Returns:
+        ``1`` when the check could not run (413, 429, 5xx), ``2`` for any other refusal (a bad
+        reference, an unreadable input, a rejected credential).
+    """
+    return EXIT_ERROR if status in _COULD_NOT_RUN or status >= 500 else EXIT_USAGE

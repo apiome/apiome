@@ -1,0 +1,114 @@
+---
+title: "Contracts in CI"
+description: Run your repository's contract files in a pipeline and fail the build.
+sidebar_position: 10
+tags: [contracts, testing, ci, github actions, gitlab, junit, markdown, pull request, exit codes, record]
+---
+
+Keep your [contract files](contract-files.mdx) next to the code that relies on them, and let the
+pipeline run them on every change. [`apiome contract test`](contracts-cli.mdx#run-a-suite-of-contracts)
+runs them all, prints one summary, writes a JUnit file for the test tab and fails the build when a
+contract fails.
+
+## Before you start
+
+1. **Put the contracts in the repository.** One file per contract, for example:
+
+   ```text
+   web-app/
+     src/…
+     contracts/
+       checkout.contract.yaml
+       pets.contract.yaml
+       cases/
+         create-pet.http
+   ```
+
+   Export a saved contract as a file from the [API](contract-files.mdx#export), or write one by hand.
+2. **Create an API key** with the **CI: contract tests** preset and store it as a secret of the
+   pipeline. It can check payloads and run saved contracts, and nothing else.
+3. **Install the CLI** in the pipeline — see [Install the CLI](../../reference/install-the-cli.md).
+
+## GitHub Actions
+
+```yaml title=".github/workflows/contracts.yml"
+name: Contracts
+on: [pull_request, push]
+
+jobs:
+  contracts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install the Apiome CLI
+        run: curl -fsSL https://get.apiome.dev | sh
+      - name: Run the contracts
+        env:
+          APIOME_API_KEY: ${{ secrets.APIOME_CONTRACTS_KEY }}
+          APIOME_TENANT_ID: acme
+        run: apiome contract test ./contracts --junit contract-tests.xml --format md > contract-tests.md
+      - name: Show the results
+        if: always()
+        run: cat contract-tests.md >> "$GITHUB_STEP_SUMMARY"
+```
+
+The step fails when a contract fails (exit `9`), so the pull request shows a red check. The Markdown
+lands in the job summary; post the same file as a pull-request comment if you want it there too.
+Upload `contract-tests.xml` with your usual test-report action to see one test per case.
+
+## GitLab CI
+
+```yaml title=".gitlab-ci.yml (a job)"
+contracts:
+  image: python:3.12
+  script:
+    - curl -fsSL https://get.apiome.dev | sh
+    - apiome contract test ./contracts --junit contract-tests.xml
+  artifacts:
+    when: always
+    reports:
+      junit: contract-tests.xml
+```
+
+`APIOME_API_KEY` and `APIOME_TENANT_ID` come from the project's CI/CD variables.
+
+## Check the pull request's draft
+
+A pull request that changes the API should be checked against its own draft, not the published
+version. Pass the draft's version with `--version`:
+
+```bash
+apiome contract test ./contracts --version 2.1.0-draft --junit contract-tests.xml
+```
+
+Every contract is checked against that version, whatever its `versionPolicy` says.
+
+## Keep the result in Apiome
+
+A local check stores nothing. To see the pipeline's runs in each contract's history, add
+`--record`:
+
+```bash
+apiome contract test ./contracts --record
+```
+
+Each file's saved contract — same project, same name — gets a run with the trigger **cli**, and the
+run's message names the commit and links the build. The CLI reads both from the CI's variables
+(GitHub Actions, GitLab, Jenkins, Buildkite, CircleCI, Bitbucket Pipelines and Azure Pipelines);
+`--commit` and `--build-url` set them by hand.
+
+Apiome runs the saved contract's own cases. When they are not the file's, the command warns that the
+run checks what is saved. To run the saved contracts and nothing else, use
+`apiome contract test --all --project petstore` instead of files.
+
+## When the build fails
+
+| Exit code | What happened | What to do |
+| --- | --- | --- |
+| `9` | A case failed. | Read **Failures** in the log: each line names the file, the case and the finding. |
+| `8` | A case could not be checked (only with `--fail-on-unchecked`). | Read why under the case: often a path no operation matches. |
+| `1` | A contract could not run: Apiome was unreachable, busy, or a saved contract's run did not finish in time. | Run the job again. The other contracts still ran. |
+| `2` | A usage problem: a contract file that cannot be read, an unknown version, a `--case` that matches nothing, or a rejected API key. | Fix the file or the command; the message names it. |
+
+See also [Contracts from the CLI](contracts-cli.mdx) for every option, and
+[Contract runs](contract-runs.mdx) for the history `--record` adds to.

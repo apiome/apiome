@@ -1,0 +1,25 @@
+---
+slug: contract-test-cli
+title: "Run your contracts in CI"
+description: "apiome contract test runs a folder of contract files or saved contracts as one suite."
+authors: [apiome]
+---
+
+`apiome contract test` runs everything your repository promises and fails the build with a report
+the pipeline can show. See [Contracts from the CLI](/ship/contracts/contracts-cli#run-a-suite-of-contracts)
+and [Contracts in CI](/ship/contracts/contracts-ci).
+
+{/* truncate */}
+
+- **A folder of contract files.** Every `*.contract.yaml` (or `.yml`, `.json`) is read with its
+  `$file` cases and checked against the version its policy names, or `--version`. Exchange cases and
+  trace cases alike; nothing is stored.
+- **One summary.** One block per contract, one line for the whole suite, and a **Failures** list in
+  which each failing case names its file, its case and its finding.
+- **Made for CI.** `--junit FILE` writes a JUnit file whose test names stay the same on every run,
+  `--format md` a pull-request comment, `--json` the full results. Choose cases with `--tag` and
+  `--case`. Exit `0` passed, `9` a case failed, `8` one was unchecked (with `--fail-on-unchecked`),
+  `1` a contract could not run, `2` a usage problem.
+- **Saved contracts too.** `--contract SLUG` or `--all --project P` runs saved contracts on Apiome
+  and waits for them; `--record` keeps a run of each file's saved contract, with the commit and the
+  build link, in its history.
