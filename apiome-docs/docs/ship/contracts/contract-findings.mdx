@@ -1,0 +1,150 @@
+---
+title: "Contract findings"
+description: Every rule a contract check reports, what it means and its default severity.
+sidebar_position: 4
+tags: [contracts, testing, openapi, findings, validation, parameters, security, request body]
+---
+
+Once an exchange has [found its operation](check-a-payload.mdx#how-the-operation-is-found), its
+request is checked against that operation part by part. Everything that does not fit is reported
+as a **finding**. This page lists every rule, what it means, and how each part of a request is
+read.
+
+The **Contracts** screen, the `POST …/contracts/check` route and the `apiome contract check`
+command that run checks are not yet available. Response rules, strictness profiles and ignore
+rules are added to this page as they arrive.
+
+## What a finding tells you
+
+| Field | What it holds |
+| --- | --- |
+| `code` | The rule that was broken, for example `request.query.undeclared`. Codes never change meaning, so a pipeline can rely on them. |
+| `severity` | `error`, `warning` or `info`. Only an `error` fails the exchange. |
+| `part` | The part of the request: `path`, `query`, `header`, `cookie`, `security` or `body`. |
+| `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id` or `/request/headers/2`. |
+| `specPointer` | Where in the spec the broken rule is written — for example `/components/schemas/Pet/properties/name/minLength`. For a Swagger 2.0 spec it points into the Swagger document you wrote. |
+| `expected` | What the spec asks for, shortened to 200 characters. |
+| `actual` | What was sent, shortened to 200 characters. Never shown for a credential. |
+| `keyword` | For schema findings, the JSON Schema keyword that failed (`type`, `required`, `pattern`, …). |
+| `message` | One sentence saying what is wrong. |
+
+Findings are listed in a fixed order (by where they are in the exchange, then by code), so the same
+exchange checked twice gives the same report.
+
+### Passed, failed and unchecked
+
+- **failed** — at least one finding is an `error`.
+- **passed** — something was checked and no finding is an `error`. Warnings do not fail an
+  exchange.
+- **unchecked** — nothing could be checked, for example because the exchange did not
+  [find its operation](check-a-payload.mdx#what-you-see).
+
+A part that cannot be read is listed as **unchecked**, with its reason, instead of being failed or
+passed. For example: a JSON body that does not parse, a multipart body without a boundary, an XML
+body, or a `label` path value without its leading `.`. The rest of the request is still checked.
+
+## Request rules
+
+| Code | Default severity | What it means |
+| --- | --- | --- |
+| `request.path.schema` | error | A path parameter does not satisfy its schema. |
+| `request.query.required` | error | A required query parameter is missing. |
+| `request.query.schema` | error | A query parameter does not satisfy its schema. |
+| `request.query.undeclared` | warning | The request sends a query parameter the operation does not declare. |
+| `request.query.reserved` | warning | A query value carries a reserved character (such as `:` or `/`) unencoded, and the parameter does not set `allowReserved`. |
+| `request.header.required` | error | A required header is missing. |
+| `request.header.schema` | error | A header does not satisfy its schema. |
+| `request.header.undeclared` | warning | The request sends a header the operation does not declare. Standard HTTP and browser headers do not count. |
+| `request.cookie.required` | error | A required cookie is missing. |
+| `request.cookie.schema` | error | A cookie does not satisfy its schema. |
+| `request.security.missing` | error | No credential the operation's security requires is present where the spec says it goes. |
+| `request.body.required` | error | The operation requires a request body and none was sent. |
+| `request.body.undeclared` | error | The request sends a body, but the operation declares no request body. |
+| `request.content-type.missing` | warning | The request sends a body without a `Content-Type`. |
+| `request.content-type.undeclared` | error | The request's `Content-Type` is not one the operation declares, directly or by a range. |
+| `request.body.schema` | error | The request body does not satisfy its schema. |
+| `request.body.read-only` | error | The request body sends a property the schema marks `readOnly`. |
+| `request.body.encoding` | error | A multipart part's `Content-Type` is not one its `encoding` allows. |
+
+## How parameters are read
+
+A parameter travels as text, so each value is first read the way its `style` and `explode` say,
+and then validated against its schema. Text becomes a number or a boolean only where the schema
+asks for one: `10` is the integer ten for `type: integer` and the string `"10"` for
+`type: string`.
+
+| Where | Styles read | Default |
+| --- | --- | --- |
+| Path | `simple` (`3,4,5`), `label` (`.3,4,5`, or `.3.4.5` exploded), `matrix` (`;id=3,4,5`, or `;id=3;id=4` exploded) | `simple` |
+| Query | `form` (`id=3&id=4`, or `id=3,4` with `explode: false`), `spaceDelimited` (`id=3%204`), `pipeDelimited` (`id=3\|4`), `deepObject` (`id[role]=admin`) | `form`, exploded |
+| Header | `simple` (`3,4`; objects as `a,1,b,2` or `a=1,b=2` exploded) | `simple` |
+| Cookie | `form` | `form`, exploded |
+
+- **Objects and arrays.** Each item is read by its own schema, so an array of integers is checked
+  item by item.
+- **Encoded delimiters stay inside their item.** `a%2Cb,c` is two items, `a,b` and `c`.
+- **Parameters with `content`** (for example a query parameter declared as `application/json`) are
+  parsed as that media type and validated against its schema. A value that does not parse is
+  unchecked.
+- **`allowReserved`.** Without it, characters such as `:`, `/`, `?`, `@` and `,` must be
+  percent-encoded in a query value. A style's own delimiter, such as the `,` of `id=3,4`, is
+  allowed. This is only checked when the query was recorded as part of the URL.
+- **Ignored header parameters.** OpenAPI ignores header parameters named `Accept`, `Content-Type`
+  and `Authorization`, and so does the check.
+- **Headers that are never "undeclared":** `Accept`, `Accept-Encoding`, `Accept-Language`,
+  `Authorization`, `Cache-Control`, `Connection`, `Content-Length`, `Content-Type`, `Cookie`,
+  `Host`, `Origin`, `Pragma`, `Referer` and `User-Agent`; the conditional and transport headers
+  (`If-None-Match`, `If-Match`, `Transfer-Encoding`, `Content-Encoding`, …); every `Sec-*` header a
+  browser adds; and any header a security scheme names.
+
+## Security
+
+The check looks at the operation's `security` (or the spec's, when the operation has none) and asks
+one question: **is a credential present where the scheme says it goes?** The value is never
+checked, stored or shown — only the scheme word of `Authorization` (`Bearer`, `Basic`) is read.
+
+| Scheme | Present when |
+| --- | --- |
+| `apiKey` | The named header, query parameter or cookie is in the request. |
+| `http` (`bearer`, `basic`, …) | `Authorization` starts with the scheme's name. |
+| `oauth2`, `openIdConnect` | `Authorization` starts with `Bearer`. |
+| `mutualTLS` | A recorded request cannot show it, so security is **unchecked**. |
+
+When `security` lists several alternatives, any one of them is enough; inside one alternative,
+every scheme must be present. An empty alternative (`{}`) or `security: []` means the credential is
+optional. The finding lists each alternative and where its credential goes, for example
+`bearerAuth (Authorization: Bearer …)`.
+
+## Request bodies
+
+1. **Is a body expected?** A missing body is a finding only when `requestBody.required` is `true`.
+   A body sent to an operation that declares no `requestBody` is a finding.
+2. **Which media type?** The `Content-Type` header (or the body's own `contentType`) picks the
+   entry of `content`, in this order: the exact type, then the most specific range that covers
+   it — `application/*+json` before `application/*` before `*/*`. So
+   `application/problem+json` is read by `application/*+json` when the spec declares it. A
+   `Content-Type` that nothing covers is a finding. A body with no `Content-Type` gets a warning,
+   and a JSON body is still checked against the spec's JSON entry.
+3. **The body itself:**
+   - **JSON** (`application/json` and any `+json` type) is validated against the schema. A body
+     that does not parse is unchecked.
+   - **`application/x-www-form-urlencoded`** is read field by field, each field by its schema and
+     its `encoding` (`style`, `explode`), then validated as an object.
+   - **`multipart/form-data`** is read part by part. A part's JSON is parsed when the part says
+     `application/json`; a file part is read as a string. A part whose `Content-Type` its
+     `encoding.contentType` does not allow is a finding.
+   - Other media types (XML, plain text, binary) are unchecked for now.
+4. **`readOnly` properties must not be sent.** Each one in the body is a finding, also through a
+   `$ref` or an `allOf`. A property that is both `required` and `readOnly` is not required in a
+   request.
+
+## Spec dialects
+
+- **OpenAPI 3.0** — `nullable: true` admits `null`; the boolean `exclusiveMinimum` and
+  `exclusiveMaximum` are honoured.
+- **OpenAPI 3.1** — full JSON Schema 2020-12: `const`, `prefixItems`, type arrays such as
+  `["string", "null"]`, and the numeric `exclusiveMinimum` / `exclusiveMaximum`.
+- **Swagger 2.0** — `in: body` and `in: formData` parameters, inline parameter types,
+  `collectionFormat` and `x-nullable` are all read. Every `specPointer` points into the Swagger
+  document: a body schema under `/definitions/…`, a form field at its `formData` parameter, a
+  `Content-Type` problem at `consumes`.

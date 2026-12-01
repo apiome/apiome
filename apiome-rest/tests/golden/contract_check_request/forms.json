@@ -1,0 +1,183 @@
+{
+  "description": "Form bodies: application/x-www-form-urlencoded and multipart/form-data, read field by field with encoding.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": { "title": "Forms", "version": "1.0.0" },
+    "paths": {
+      "/signup": {
+        "post": {
+          "operationId": "signup",
+          "requestBody": {
+            "required": true,
+            "content": {
+              "application/x-www-form-urlencoded": {
+                "schema": {
+                  "type": "object",
+                  "required": ["name"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "name": { "type": "string", "minLength": 2 },
+                    "age": { "type": "integer", "minimum": 0 },
+                    "tags": { "type": "array", "items": { "type": "string" } },
+                    "created": { "type": "string", "readOnly": true }
+                  }
+                },
+                "encoding": { "tags": { "style": "form", "explode": false } }
+              }
+            }
+          },
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/avatar": {
+        "post": {
+          "operationId": "avatar",
+          "requestBody": {
+            "content": {
+              "multipart/form-data": {
+                "schema": {
+                  "type": "object",
+                  "required": ["id", "file"],
+                  "properties": {
+                    "id": { "type": "integer" },
+                    "meta": { "type": "object", "required": ["w"], "properties": { "w": { "type": "integer" } } },
+                    "file": { "type": "string", "contentMediaType": "image/png" }
+                  }
+                },
+                "encoding": {
+                  "file": { "contentType": "image/png, image/jpeg" },
+                  "meta": { "contentType": "application/json" }
+                }
+              }
+            }
+          },
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "form fields that fit, with an encoding-driven array",
+      "rule": "request.body.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/signup",
+          "headers": [{ "name": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+          "body": { "contentType": "application/x-www-form-urlencoded", "text": "name=Ann+Lee&age=30&tags=a,b" }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "form fields that do not fit",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/signup",
+          "headers": [{ "name": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+          "body": { "contentType": "application/x-www-form-urlencoded", "text": "name=A&age=-1&extra=1" }
+        }
+      },
+      "codes": ["request.body.schema"],
+      "findings": [
+        {
+          "code": "request.body.schema",
+          "exchangePointer": "/request/body/text",
+          "specPointer": "/paths/~1signup/post/requestBody/content/application~1x-www-form-urlencoded/schema/properties/age/minimum",
+          "keyword": "minimum"
+        }
+      ]
+    },
+    {
+      "name": "a readOnly form field",
+      "rule": "request.body.read-only",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/signup",
+          "headers": [{ "name": "Content-Type", "value": "application/x-www-form-urlencoded" }],
+          "body": { "contentType": "application/x-www-form-urlencoded", "text": "name=Ann&created=today" }
+        }
+      },
+      "codes": ["request.body.read-only"]
+    },
+    {
+      "name": "multipart parts that fit their encoding and schema",
+      "rule": "request.body.encoding",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/avatar",
+          "headers": [{ "name": "Content-Type", "value": "multipart/form-data; boundary=XyZ" }],
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n7\r\n--XyZ\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n{\"w\":3}\r\n--XyZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.png\"\r\nContent-Type: image/png\r\n\r\nPNGDATA\r\n--XyZ--\r\n"
+          }
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "a multipart part whose Content-Type its encoding does not allow",
+      "rule": "request.body.encoding",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/avatar",
+          "headers": [{ "name": "Content-Type", "value": "multipart/form-data; boundary=XyZ" }],
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\n7\r\n--XyZ\r\nContent-Disposition: form-data; name=\"file\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhello\r\n--XyZ--\r\n"
+          }
+        }
+      },
+      "codes": ["request.body.encoding"],
+      "findings": [
+        {
+          "code": "request.body.encoding",
+          "exchangePointer": "/request/body/text",
+          "specPointer": "/paths/~1avatar/post/requestBody/content/multipart~1form-data/encoding/file/contentType",
+          "actual": "text/plain"
+        }
+      ]
+    },
+    {
+      "name": "multipart parts that break the schema",
+      "rule": "request.body.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/avatar",
+          "headers": [{ "name": "Content-Type", "value": "multipart/form-data; boundary=XyZ" }],
+          "body": {
+            "contentType": "multipart/form-data; boundary=XyZ",
+            "text": "--XyZ\r\nContent-Disposition: form-data; name=\"id\"\r\n\r\nseven\r\n--XyZ\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n{}\r\n--XyZ--\r\n"
+          }
+        }
+      },
+      "codes": ["request.body.schema"]
+    },
+    {
+      "name": "a multipart body without a boundary is unchecked",
+      "exchange": {
+        "request": {
+          "method": "POST",
+          "path": "/avatar",
+          "headers": [{ "name": "Content-Type", "value": "multipart/form-data" }],
+          "body": { "contentType": "multipart/form-data", "text": "id=7" }
+        }
+      },
+      "codes": [],
+      "unchecked": ["body"]
+    }
+  ]
+}

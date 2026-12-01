@@ -1,0 +1,691 @@
+{
+  "description": "Path, query, header and cookie parameters: required-ness, style / explode, content-typed parameters, allowReserved and undeclared names.",
+  "spec": {
+    "openapi": "3.1.0",
+    "info": { "title": "Parameters", "version": "1.0.0" },
+    "paths": {
+      "/items/{id}": {
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "integer" } }],
+        "get": { "operationId": "getItem", "responses": { "200": { "description": "ok" } } }
+      },
+      "/label/{tags}": {
+        "get": {
+          "operationId": "labelTags",
+          "parameters": [
+            {
+              "name": "tags",
+              "in": "path",
+              "required": true,
+              "style": "label",
+              "schema": { "type": "array", "items": { "type": "integer" } }
+            }
+          ],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/matrix/{point}": {
+        "get": {
+          "operationId": "matrixPoint",
+          "parameters": [
+            {
+              "name": "point",
+              "in": "path",
+              "required": true,
+              "style": "matrix",
+              "explode": true,
+              "schema": {
+                "type": "object",
+                "required": ["x", "y"],
+                "properties": { "x": { "type": "integer" }, "y": { "type": "integer" } }
+              }
+            }
+          ],
+          "responses": { "200": { "description": "ok" } }
+        }
+      },
+      "/search": {
+        "get": {
+          "operationId": "search",
+          "parameters": [
+            { "name": "q", "in": "query", "required": true, "schema": { "type": "string", "minLength": 2 } },
+            { "name": "limit", "in": "query", "schema": { "type": "integer", "maximum": 100 } },
+            {
+              "name": "ids",
+              "in": "query",
+              "explode": false,
+              "schema": { "type": "array", "items": { "type": "integer" } }
+            },
+            {
+              "name": "colors",
+              "in": "query",
+              "style": "spaceDelimited",
+              "schema": { "type": "array", "items": { "type": "string", "enum": ["red", "blue"] } }
+            },
+            {
+              "name": "sizes",
+              "in": "query",
+              "style": "pipeDelimited",
+              "schema": { "type": "array", "items": { "type": "integer" } }
+            },
+            {
+              "name": "filter",
+              "in": "query",
+              "style": "deepObject",
+              "explode": true,
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": { "status": { "type": "string", "enum": ["open", "closed"] } }
+              }
+            },
+            {
+              "name": "where",
+              "in": "query",
+              "content": {
+                "application/json": {
+                  "schema": { "type": "object", "required": ["age"], "properties": { "age": { "type": "integer" } } }
+                }
+              }
+            },
+            { "name": "redirect", "in": "query", "allowReserved": true, "schema": { "type": "string" } },
+            { "name": "next", "in": "query", "schema": { "type": "string" } },
+            {
+              "name": "X-Request-Id",
+              "in": "header",
+              "required": true,
+              "schema": { "type": "string", "pattern": "^[0-9a-f-]{36}$" }
+            },
+            { "name": "X-Count", "in": "header", "schema": { "type": "integer" } },
+            {
+              "name": "X-Pair",
+              "in": "header",
+              "explode": true,
+              "schema": { "type": "object", "properties": { "a": { "type": "integer" } } }
+            },
+            { "name": "Accept", "in": "header", "required": true, "schema": { "type": "string" } },
+            { "name": "session", "in": "cookie", "required": true, "schema": { "type": "string", "minLength": 8 } }
+          ],
+          "responses": { "200": { "description": "ok" } }
+        }
+      }
+    }
+  },
+  "cases": [
+    {
+      "name": "simple path integer",
+      "rule": "request.path.schema",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/items/42" } },
+      "codes": []
+    },
+    {
+      "name": "simple path not an integer",
+      "rule": "request.path.schema",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "path": "/items/abc" } },
+      "codes": ["request.path.schema"],
+      "findings": [
+        {
+          "code": "request.path.schema",
+          "exchangePointer": "/request/path",
+          "specPointer": "/paths/~1items~1{id}/parameters/0/schema/type"
+        }
+      ]
+    },
+    {
+      "name": "label array",
+      "rule": "request.path.schema",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/label/.1,2,3" } },
+      "codes": []
+    },
+    {
+      "name": "label array with a non-integer item",
+      "rule": "request.path.schema",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "path": "/label/.1,x" } },
+      "codes": ["request.path.schema"]
+    },
+    {
+      "name": "label value without its dot is unchecked",
+      "exchange": { "request": { "method": "GET", "path": "/label/1,2" } },
+      "codes": [],
+      "unchecked": ["path"]
+    },
+    {
+      "name": "exploded matrix object",
+      "rule": "request.path.schema",
+      "pass": true,
+      "exchange": { "request": { "method": "GET", "path": "/matrix/;x=1;y=2" } },
+      "codes": []
+    },
+    {
+      "name": "exploded matrix object missing a property",
+      "rule": "request.path.schema",
+      "pass": false,
+      "exchange": { "request": { "method": "GET", "path": "/matrix/;x=1" } },
+      "codes": ["request.path.schema"]
+    },
+    {
+      "name": "required query present",
+      "rule": "request.query.required",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "required query missing",
+      "rule": "request.query.required",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?limit=5",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.required"],
+      "findings": [
+        {
+          "code": "request.query.required",
+          "exchangePointer": "/request/url",
+          "specPointer": "/paths/~1search/get/parameters/0/required"
+        }
+      ]
+    },
+    {
+      "name": "query integer within its maximum",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&limit=10",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "query integer over its maximum",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&limit=500",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"],
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "specPointer": "/paths/~1search/get/parameters/1/schema/maximum",
+          "expected": 100,
+          "actual": 500
+        }
+      ]
+    },
+    {
+      "name": "form array, explode false",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&ids=1,2,3",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "form array, explode false, with a bad item",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&ids=1,x",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"]
+    },
+    {
+      "name": "spaceDelimited array",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&colors=red%20blue",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "spaceDelimited array with a value outside the enum",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&colors=red+green",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"]
+    },
+    {
+      "name": "pipeDelimited array",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/search",
+          "query": [
+            { "name": "q", "value": "cats" },
+            { "name": "sizes", "value": "1|2" }
+          ],
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "pipeDelimited array with a bad item, from query pairs",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "path": "/search",
+          "query": [
+            { "name": "q", "value": "cats" },
+            { "name": "sizes", "value": "1|big" }
+          ],
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"],
+      "findings": [{ "code": "request.query.schema", "exchangePointer": "/request/query/1" }]
+    },
+    {
+      "name": "deepObject",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&filter%5Bstatus%5D=open",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "deepObject with an undeclared property",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&filter%5Bowner%5D=me",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"]
+    },
+    {
+      "name": "content-typed (JSON) query parameter",
+      "rule": "request.query.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&where=%7B%22age%22%3A3%7D",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "content-typed (JSON) query parameter of the wrong shape",
+      "rule": "request.query.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&where=%7B%22age%22%3A%22old%22%7D",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.schema"],
+      "findings": [
+        {
+          "code": "request.query.schema",
+          "specPointer": "/paths/~1search/get/parameters/6/content/application~1json/schema/properties/age/type"
+        }
+      ]
+    },
+    {
+      "name": "content-typed query parameter that is not JSON is unchecked",
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&where=age%3D3",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": [],
+      "unchecked": ["query"]
+    },
+    {
+      "name": "only declared query parameters",
+      "rule": "request.query.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&limit=1",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "an undeclared query parameter",
+      "rule": "request.query.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&debug=1",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.undeclared"],
+      "findings": [
+        {
+          "code": "request.query.undeclared",
+          "severity": "warning",
+          "specPointer": "/paths/~1search/get/parameters",
+          "actual": "debug"
+        }
+      ]
+    },
+    {
+      "name": "reserved characters allowed by allowReserved, or encoded",
+      "rule": "request.query.reserved",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&redirect=https://example.com/a&next=https%3A%2F%2Fexample.com%2Fb",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "reserved characters unencoded without allowReserved",
+      "rule": "request.query.reserved",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats&next=https://example.com/b",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.query.reserved"],
+      "findings": [{ "code": "request.query.reserved", "severity": "warning", "specPointer": "/paths/~1search/get/parameters/8" }]
+    },
+    {
+      "name": "required header present (and a declared Accept parameter is ignored)",
+      "rule": "request.header.required",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "x-request-id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "required header missing",
+      "rule": "request.header.required",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [{ "name": "Cookie", "value": "session=abcdefgh12" }]
+        }
+      },
+      "codes": ["request.header.required"],
+      "findings": [
+        {
+          "code": "request.header.required",
+          "exchangePointer": "/request/headers",
+          "specPointer": "/paths/~1search/get/parameters/9/required"
+        }
+      ]
+    },
+    {
+      "name": "header values that fit their schemas",
+      "rule": "request.header.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "X-Count", "value": "3" },
+            { "name": "X-Pair", "value": "a=1" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "header values that do not",
+      "rule": "request.header.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "not-a-uuid" },
+            { "name": "X-Count", "value": "lots" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.header.schema"],
+      "findings": [
+        { "code": "request.header.schema", "exchangePointer": "/request/headers/0", "keyword": "pattern" },
+        { "code": "request.header.schema", "exchangePointer": "/request/headers/1", "keyword": "type" }
+      ]
+    },
+    {
+      "name": "standard and browser headers are not undeclared",
+      "rule": "request.header.undeclared",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "User-Agent", "value": "Mozilla/5.0" },
+            { "name": "Accept", "value": "application/json" },
+            { "name": "Sec-Fetch-Mode", "value": "cors" },
+            { "name": "If-None-Match", "value": "\"abc\"" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "an undeclared header",
+      "rule": "request.header.undeclared",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "X-Debug", "value": "1" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": ["request.header.undeclared"],
+      "findings": [{ "code": "request.header.undeclared", "exchangePointer": "/request/headers/1", "actual": "X-Debug" }]
+    },
+    {
+      "name": "required cookie present",
+      "rule": "request.cookie.required",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "theme=dark; session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "required cookie missing",
+      "rule": "request.cookie.required",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "theme=dark" }
+          ]
+        }
+      },
+      "codes": ["request.cookie.required"],
+      "findings": [{ "code": "request.cookie.required", "exchangePointer": "/request/headers/1" }]
+    },
+    {
+      "name": "cookie value that fits its schema",
+      "rule": "request.cookie.schema",
+      "pass": true,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abcdefgh12" }
+          ]
+        }
+      },
+      "codes": []
+    },
+    {
+      "name": "cookie value too short",
+      "rule": "request.cookie.schema",
+      "pass": false,
+      "exchange": {
+        "request": {
+          "method": "GET",
+          "url": "https://api.example.com/search?q=cats",
+          "headers": [
+            { "name": "X-Request-Id", "value": "0f8fad5b-d9cb-469f-a165-70867728950e" },
+            { "name": "Cookie", "value": "session=abc" }
+          ]
+        }
+      },
+      "codes": ["request.cookie.schema"],
+      "findings": [{ "code": "request.cookie.schema", "keyword": "minLength" }]
+    }
+  ]
+}
