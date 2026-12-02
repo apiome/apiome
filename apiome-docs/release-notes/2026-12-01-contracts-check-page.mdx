@@ -1,0 +1,39 @@
+---
+slug: contracts-check-page
+title: "Check a payload, in the browser"
+description: "Paste, type or upload a request and response and see whether it fits your spec."
+authors: [apiome]
+---
+
+**Contracts** has its first working screen: **click "Contracts"** in the **Ship** group of the
+rail, then **click the "Check" tab**. Give it a request, a response or both, and it tells you
+whether they fit an operation of a project version — without saving anything. See
+[Check a payload](/ship/contracts/check-a-payload#in-the-app).
+
+{/* truncate */}
+
+- **Against any version.** Choose the project and the version, drafts included. The operation is
+  detected from the request, or you pick it — which is how you check a body on its own.
+- **Three ways to give the payload.** **Request and response** is a form with JSON checked as you
+  type. **Paste** takes raw HTTP, a curl command or an exchange document and says what it detected.
+  **Upload** takes a HAR capture or exchange files, lists the entries, filters them by URL, method
+  or status, and checks the ones you tick — up to 5,000 at once.
+- **A result you can act on.** The verdict, the operation the exchange landed on, and the findings
+  grouped by part, each with **Spec expects** beside **You sent**. Body findings are also marked in
+  the body editor. When several operations fit, the result offers them and checks again with the
+  one you pick.
+- **Strictness and reading.** **Strict**, **Balanced** or **Lenient**, and the response read as a
+  **Provider** or as a **Consumer**.
+- **Ignore with a reason.** Leave one finding out of this check — at one place, in one operation or
+  everywhere. A reason is required.
+- **Save as a contract case.** Keep the checked exchange as a case of a saved contract of the
+  project. Credentials are replaced with a placeholder before it is stored.
+- **The same, from anywhere.** The check as an `apiome contract check` command, a `curl` of the REST
+  call and a GitHub Action step, following what you choose on the page.
+- **Your payload stays on the page.** The address keeps the project, version, operation, strictness
+  and reading; the payload is never in the address, the browser's storage or the command card, and
+  Apiome stores nothing from a check.
+
+The page calls `POST /v1/tenants/{tenant}/contracts/check`. Checking needs **Versions** → **View**;
+**Save as a contract case** needs **Contracts** → **Edit**. On the
+[Contracts overview](/ship/contracts/contracts-overview), **Check a payload** now opens this page.

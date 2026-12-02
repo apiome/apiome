@@ -3186,6 +3186,55 @@
       ]
     },
     {
+      "id": "contracts-check",
+      "route": "/ade/dashboard/contracts/check",
+      "waitFor": "[data-testid=\"ctk-payload\"]",
+      "data": "fixture:hive-a11y/contracts-check.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsCheck/ContractsCheckClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/PayloadPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/BodyEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-check.ts",
+        "apiome-ui/lib/contracts-check-payload.ts"
+      ]
+    },
+    {
+      "id": "contracts-check-result",
+      "route": "/ade/dashboard/contracts/check",
+      "waitFor": "[data-testid=\"ctk-tiles\"]",
+      "scrollTo": "[data-testid=\"ctk-finding\"]",
+      "data": "fixture:hive-a11y/contracts-check-result.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsCheck/ContractsCheckClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/PayloadPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/BodyEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-check.ts",
+        "apiome-ui/lib/contracts-check-payload.ts"
+      ]
+    },
+    {
+      "id": "contracts-check-har",
+      "route": "/ade/dashboard/contracts/check",
+      "waitFor": "[data-testid=\"ctk-entries\"]",
+      "data": "fixture:hive-a11y/contracts-check-har.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsCheck/ContractsCheckClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/PayloadPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/BodyEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-check.ts",
+        "apiome-ui/lib/contracts-check-payload.ts"
+      ]
+    },
+    {
       "id": "pact-overview",
       "route": "/ade/dashboard/pacts",
       "waitFor": "[data-testid=\"ctx-integrations-table\"]",
