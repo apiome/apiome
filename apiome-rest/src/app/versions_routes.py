@@ -23,6 +23,8 @@ from .auth import get_authenticated_user_id, validate_authentication
 from .branch_push_policy import effective_require_merge_path
 from .api_check_suite_gate import assess_check_suite_gate
 from .approval_publish_gate import assess_approval_gate
+from .contract_tests_publish_gate import AUDIT_ACTION as CONTRACT_TESTS_GATE_AUDIT_ACTION
+from .contract_tests_publish_gate import assess_contract_tests_gate, reference_runs
 from .pacts_publish_gate import AUDIT_ACTION as PACTS_GATE_AUDIT_ACTION
 from .pacts_publish_gate import assess_pacts_publish_gate
 from .maturity_publish_gate import AUDIT_ACTION as MATURITY_GATE_AUDIT_ACTION
@@ -106,6 +108,7 @@ from .mock_scenario_settings import (
 from .models import (
     BreakingPublishGuardrailOut,
     PactsPublishGateOut,
+    ContractTestsPublishGateOut,
     MockCapturePolicySpec,
     MockCaptureSummary,
     MockChaosSpec,
@@ -2322,7 +2325,21 @@ def publish_version(
         existing=existing,
         request=request,
         pacts_permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
+        contracts_permitted=has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW),
     )
+    contract_tests_gate = precheck.contract_tests_gate
+    if bool(request.skip_publish_checks):
+        # SCT-7.1 (#7412): a forced publish skips the prechecks, so what it goes past is judged here —
+        # before the publish, while the version is still the draft its contract runs checked.
+        forced_past = assess_contract_tests_gate(
+            database=db,
+            tenant_id=auth_data["tenant_id"],
+            project_id=project_id,
+            version=existing,
+            permitted=has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW),
+        )
+        reference_runs(db, auth_data["tenant_id"], forced_past.run_ids)
+        contract_tests_gate = forced_past.as_payload()
 
     version = db.publish_version(
         version_record_id,
@@ -2415,6 +2432,16 @@ def publish_version(
         version_record_id=version_record_id,
         existing=existing,
         maturity_gate=precheck.maturity_gate,
+        forced=bool(request.skip_publish_checks),
+        force_reason=request.force_publish_reason,
+        actor_id=user_id,
+    )
+
+    _audit_contract_tests_gate(
+        tenant_id=auth_data["tenant_id"],
+        project_id=project_id,
+        version_record_id=version_record_id,
+        contract_tests_gate=contract_tests_gate,
         forced=bool(request.skip_publish_checks),
         force_reason=request.force_publish_reason,
         actor_id=user_id,
@@ -2779,6 +2806,57 @@ def _audit_pacts_gate(
         )
 
 
+def _audit_contract_tests_gate(
+    *,
+    tenant_id: str,
+    project_id: str,
+    version_record_id: str,
+    contract_tests_gate: Optional[Dict[str, Any]],
+    forced: bool,
+    force_reason: Optional[str],
+    actor_id: Optional[str],
+) -> None:
+    """Record a publish that breaks saved contracts in the workflow audit trail (SCT-7.1, #7412).
+
+    Two publishes have something to record: one the gate *warned* about and let through, and one
+    *forced* past what would have warned or blocked. Every other status records nothing.
+
+    Args:
+        tenant_id: Tenant context.
+        project_id: Project of the published revision.
+        version_record_id: The published revision.
+        contract_tests_gate: The gate's payload, judged before the publish (forced ones included).
+        forced: Whether this publish set ``skipPublishChecks``.
+        force_reason: The recorded force-publish reason, when forced.
+        actor_id: The publishing user.
+
+    Returns:
+        None. Best-effort: an audit fault never fails a successful publish.
+    """
+    try:
+        if not contract_tests_gate or not contract_tests_gate.get("triggered"):
+            return
+        db.insert_workflow_audit(
+            tenant_id,
+            project_id,
+            version_record_id,
+            CONTRACT_TESTS_GATE_AUDIT_ACTION,
+            "success",
+            actor_id,
+            {
+                "action": "forced" if forced else "warned",
+                "reason": force_reason if forced else None,
+                "contractTestsPublishGate": contract_tests_gate,
+            },
+        )
+    except Exception:  # noqa: BLE001 - auditing must never fail a completed publish
+        logger.warning(
+            "Contract-tests gate audit failed for revision %s; the publish itself stands",
+            version_record_id,
+            exc_info=True,
+        )
+
+
 #: Workflow-audit action for every breaking publish the CTG-3.4 guardrail flagged.
 BREAKING_PUBLISH_GUARDRAIL_AUDIT_ACTION = "version.breaking_publish_guardrail"
 
@@ -2942,6 +3020,57 @@ def get_pacts_publish_gate(
         permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
     )
     return PactsPublishGateOut.model_validate(assessment.as_payload())
+
+
+@router.get(
+    "/{tenant_slug}/{project_id}/{version_record_id}/contract-tests-publish-gate",
+    response_model=ContractTestsPublishGateOut,
+    summary="Preflight the Contracts publish gate",
+)
+def get_contract_tests_publish_gate(
+    tenant_slug: str,
+    project_id: str,
+    version_record_id: str,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> ContractTestsPublishGateOut:
+    """
+    Preflight the Contracts publish gate for a revision (SCT-7.1, #7412).
+
+    What the publish dialog calls for its **Contracts** card: which saved contracts bound to the
+    project fail on this revision, each with its owner, run and first finding, and whether the
+    workspace's `gate_policy` (`…/contracts/settings`) warns or blocks. A bound contract without a
+    run that answers for the draft as it is has one queued and reads `checking`; asking again queues
+    nothing more. A caller without `contracts:view` gets `unavailable`, never a verdict.
+
+    Args:
+        tenant_slug: The tenant slug
+        project_id: The project ID
+        version_record_id: The version record ID
+        auth_data: Authentication data (injected by dependency)
+
+    Returns:
+        The gate assessment; `status` is `unavailable` (never an error) when the runs could not be
+        read.
+
+    Raises:
+        HTTPException: 404 when the revision does not exist in this project.
+    """
+    _ = tenant_slug
+    enforce_permission(db, auth_data, Resource.VERSIONS, Action.VIEW)
+    existing = db.get_version_core(version_record_id, auth_data["tenant_id"])
+    if not existing or str(existing.get("project_id")) != str(project_id):
+        raise HTTPException(
+            status_code=404,
+            detail=f"Version not found: {version_record_id}",
+        )
+    assessment = assess_contract_tests_gate(
+        database=db,
+        tenant_id=auth_data["tenant_id"],
+        project_id=project_id,
+        version=existing,
+        permitted=has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW),
+    )
+    return ContractTestsPublishGateOut.model_validate(assessment.as_payload())
 
 
 @router.get(

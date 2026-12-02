@@ -414,6 +414,14 @@ export const PRIMARY_READS: readonly PrimaryRead[] = [
     failed: { file: 'pacts-publish-gate-panel.test.tsx', title: 'says the check failed, with a retry that runs it again' },
   },
   {
+    id: 'D23c',
+    surface: 'Publish dialog → Contracts',
+    source: 'src/app/components/ade/dashboard/ContractTestsPublishGatePanel.tsx',
+    needle: 'fetchContractTestsPublishGate(',
+    pending: { file: 'contract-tests-publish-gate-panel.test.tsx', title: 'says what it is checking while the read is pending' },
+    failed: { file: 'contract-tests-publish-gate-panel.test.tsx', title: 'says the check failed, with a retry that runs it again' },
+  },
+  {
     id: 'D26',
     surface: 'Versions → Repository (binding)',
     source: 'src/app/components/ade/bindings/VersionBindingPanel.tsx',

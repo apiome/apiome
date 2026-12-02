@@ -360,6 +360,47 @@ const LINT_REPORT_BLOCKING = {
   guideName: 'Acme REST',
 };
 
+/** The Contracts gate of a project with no bound contract: no card (SCT-7.1). */
+const CONTRACT_TESTS_NONE = {
+  policy: 'warn',
+  status: 'no-contracts',
+  triggered: false,
+  blocked: false,
+  total: 0,
+  counts: {},
+  contracts: [],
+  reason: null,
+  message: 'No contract is bound to this version.',
+};
+
+/** Two of five bound contracts fail, under the `block` policy (the mockup's card). */
+const CONTRACT_TESTS_BLOCKED = {
+  ...CONTRACT_TESTS_NONE,
+  policy: 'block',
+  status: 'blocked',
+  triggered: true,
+  blocked: true,
+  total: 5,
+  counts: { failed: 2, checking: 0, 'not-run': 0, unchecked: 0, passed: 3 },
+  contracts: [
+    {
+      slug: 'mobile-checkout', name: 'Mobile checkout', owner: { slug: 'mobile', name: 'Mobile team' }, state: 'failed', run: 148,
+      finding: { case: 'Create a card payment', code: 'response.body.undeclared', message: 'receiptUrl is not declared on Payment.' },
+      uncheckedCases: 0, detail: null,
+    },
+    {
+      slug: 'partner-refunds', name: 'Partner refunds', owner: { slug: 'partners', name: 'Partner squad' }, state: 'failed', run: 149,
+      finding: { case: 'Refund a card payment', code: 'request.body.schema', message: 'method is required in the request.' },
+      uncheckedCases: 0, detail: null,
+    },
+    ...['Checkout flow', 'Ledger sync', 'Billing webhooks'].map((name, index) => ({
+      slug: name.toLowerCase().replace(' ', '-'), name, owner: null, state: 'passed', run: 20 + index,
+      finding: null, uncheckedCases: 0, detail: null,
+    })),
+  ],
+  message: '2 of 5 bound contracts fail on this version.',
+};
+
 const GUARDRAIL_QUIET = {
   policy: 'block',
   status: 'ok',
@@ -422,6 +463,7 @@ function installFetch(extra: Route[] = []) {
     },
     { test: /\/lint$/, reply: () => LINT_REPORT_BLOCKING },
     { test: /\/breaking-publish-guardrail$/, reply: () => ({ success: true, ...GUARDRAIL_QUIET }) },
+    { test: /\/contract-tests-publish-gate$/, reply: () => ({ success: true, ...CONTRACT_TESTS_NONE }) },
     { method: 'POST', test: /^\/api\/verification-policy\/evaluate$/, reply: () => ({ success: true, data: DECISION_PASSED }) },
     { method: 'PUT', test: /\/mock$/, reply: (url, init) => {
         const enabled = Boolean((JSON.parse(String(init?.body ?? '{}')) as { enabled?: boolean }).enabled);
@@ -1622,6 +1664,22 @@ describe('the dialogs', () => {
       expect(post?.body).not.toHaveProperty('skipPublishChecks');
     });
   });
+
+  it('publish: a blocking contract holds the button until a force reason is entered (SCT-7.1)', async () => {
+    installFetch([
+      { test: /\/lint$/, reply: () => ({ ...LINT_REPORT_BLOCKING, findings: [], severityCounts: { warning: 1 } }) },
+      { test: /\/contract-tests-publish-gate$/, reply: () => ({ success: true, ...CONTRACT_TESTS_BLOCKED }) },
+    ]);
+    await renderVersions();
+    fireEvent.click(screen.getByTestId(`versions-quick-publish-${HEAD_ID}`));
+    const dialog = await screen.findByTestId('publish-version-dialog');
+    await within(dialog).findByTestId('contract-tests-publish-gate-panel');
+    await waitFor(() => expect(within(dialog).getByTestId('publish-submit')).toBeDisabled());
+    expect(within(dialog).getByTestId('publish-blocked-note')).toHaveTextContent('Fix the failing contracts');
+    fireEvent.click(within(dialog).getByTestId('publish-force'));
+    fireEvent.change(await within(dialog).findByTestId('publish-force-reason'), { target: { value: 'Agreed with Mobile' } });
+    await waitFor(() => expect(within(dialog).getByTestId('publish-submit')).toBeEnabled());
+  });
 });
 
 // ---------------------------------------------------------------------------------------
@@ -1881,6 +1939,20 @@ describe('the browser fixtures', () => {
     fireEvent.click(within(publish).getByTestId('publish-force'));
     await within(publish).findByTestId('publish-force-reason');
     write('publish', publish.outerHTML);
+  });
+
+  it('renders the Publish dialog with a blocking Contracts card for the docs fixture (SCT-7.1)', async () => {
+    installFetch([
+      { test: /\/lint$/, reply: () => ({ ...LINT_REPORT_BLOCKING, score: 100, grade: 'A', findings: [], severityCounts: {} }) },
+      { test: /\/contract-tests-publish-gate$/, reply: () => ({ success: true, ...CONTRACT_TESTS_BLOCKED }) },
+      { test: /\/pacts-publish-gate$/, reply: () => ({ success: true, status: 'disabled', triggered: false, reasons: [] }) },
+    ]);
+    await renderVersions();
+    fireEvent.click(screen.getByTestId(`versions-quick-publish-${HEAD_ID}`));
+    const publish = await screen.findByTestId('publish-version-dialog');
+    await within(publish).findByTestId('contract-tests-publish-gate-panel');
+    await waitFor(() => expect(within(publish).getByTestId('verification-policy-panel')).toHaveTextContent('Passed'));
+    write('publish-contracts', publish.outerHTML);
   });
 
   /**

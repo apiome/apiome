@@ -19,7 +19,10 @@ Publishing enforces server-side **publish gates** — it will refuse a version t
   (see [The maturity level gate](#the-maturity-level-gate)),
 - when the workspace **requires an owner to publish**, the project has a confirmed
   [owner team](../workspace/teams.mdx#ownership) — otherwise publish is refused with reason
-  `no-owner` (the `422` carries `reason: "no-owner"` and an `ownerGate` object).
+  `no-owner` (the `422` carries `reason: "no-owner"` and an `ownerGate` object),
+- when the workspace's Contracts policy is **Block**, no saved contract bound to the project fails on
+  the version — otherwise publish is refused with a `contractTestsPublishGate` object (see
+  [Contracts when you publish](./contracts/contracts-gates.mdx)).
 
 You choose a **visibility** when publishing: `public` (anyone can browse it) or `private` (only
 in-scope API keys can reach it).
@@ -36,7 +39,8 @@ in-scope API keys can reach it).
    unacknowledged breaking change) and publish again. The **Owner team** card under **Publish
    gates** always says where the owner gate stands: **Off** (publishing does not require an owner),
    **Met** (it names the owner team) or **Blocked** — [assign or confirm an owner](../workspace/teams.mdx#confirm-or-assign-an-owner)
-   on the project, or force-publish with a reason.
+   on the project, or force-publish with a reason. The **Contracts** card lists the
+   [saved contracts this version would break](./contracts/contracts-gates.mdx), with their owners.
 4. Published versions are listed on [Published](./published.mdx) (`/ade/dashboard/published`).
 
 ## With the REST API

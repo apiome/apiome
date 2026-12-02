@@ -12,6 +12,7 @@ from .api_check_suite_gate import assess_check_suite_gate
 from .approval_publish_gate import assess_approval_gate
 from .breaking_publish_guardrail import assess_breaking_publish
 from .compatibility_engine import CompatibilityCheckEngine, openapi_for_revision
+from .contract_tests_publish_gate import assess_contract_tests_gate, reference_runs
 from .database import db
 from .maturity_publish_gate import assess_maturity_gate
 from .models import VersionPublishRequest
@@ -48,6 +49,7 @@ class PublishPrecheckOutcome:
         owner_gate: CDG-2.5 "require an owner to publish" verdict when assessed.
         maturity_gate: GVM-1.3 required-publish-level verdict when assessed.
         pacts_gate: PFX-7.3 pact verdict (``off`` / ``warn`` / ``block``) when assessed.
+        contract_tests_gate: SCT-7.1 saved-contracts verdict (``off`` / ``warn`` / ``block``) when assessed.
     """
 
     lint_error_count: Optional[int] = None
@@ -62,6 +64,7 @@ class PublishPrecheckOutcome:
     owner_gate: Optional[Dict[str, Any]] = None
     maturity_gate: Optional[Dict[str, Any]] = None
     pacts_gate: Optional[Dict[str, Any]] = None
+    contract_tests_gate: Optional[Dict[str, Any]] = None
 
 
 def enforce_publish_prechecks(
@@ -72,6 +75,7 @@ def enforce_publish_prechecks(
     existing: Dict[str, Any],
     request: VersionPublishRequest,
     pacts_permitted: bool = False,
+    contracts_permitted: bool = False,
 ) -> PublishPrecheckOutcome:
     """
     Ensure draft revisions satisfy publication gates unless ``skip_publish_checks`` is set.
@@ -95,6 +99,9 @@ def enforce_publish_prechecks(
     Since PFX-7.3 (#6963) the pacts gate runs right after the maturity gate: under the
     ``block`` policy a revision whose Pact can-i-deploy verdict is "not deployable" is refused;
     ``pacts_permitted`` (the caller's ``pacts:view``) lets it read the verdict at all.
+    Since SCT-7.1 (#7412) the contract tests gate follows it: under the ``block`` policy a revision
+    a bound saved contract fails on is refused; ``contracts_permitted`` is the caller's
+    ``contracts:view``.
     Since CDG-2.5 (#5964) the owner gate is applied last: with ``require_owner_to_publish`` on, a
     project with no confirmed owner team is refused with reason ``no-owner``.
 
@@ -287,6 +294,14 @@ def enforce_publish_prechecks(
         pacts_permitted=pacts_permitted,
     )
 
+    outcome = _with_contract_tests_gate(
+        outcome,
+        tenant_id=tenant_id,
+        project_id=project_id,
+        version=existing,
+        contracts_permitted=contracts_permitted,
+    )
+
     outcome = _with_approval_gate(
         outcome,
         tenant_id=tenant_id,
@@ -422,6 +437,56 @@ def _with_pacts_gate(
             },
         )
     return replace(outcome, pacts_gate=payload)
+
+
+def _with_contract_tests_gate(
+    outcome: PublishPrecheckOutcome,
+    *,
+    tenant_id: str,
+    project_id: str,
+    version: Dict[str, Any],
+    contracts_permitted: bool,
+) -> PublishPrecheckOutcome:
+    """Attach the SCT-7.1 verdict and refuse publish when failing contracts block.
+
+    Runs beside the pacts gate and never merges with it: the two areas are judged, refused and
+    audited apart.
+
+    Args:
+        outcome: The precheck outcome so far.
+        tenant_id: Tenant context.
+        project_id: Project of the revision being published.
+        version: The candidate revision row.
+        contracts_permitted: Whether the caller holds ``contracts:view``.
+
+    Returns:
+        ``outcome`` with ``contract_tests_gate`` set — always a payload, so a caller can tell
+        "checked and clean" from "not checked".
+
+    Raises:
+        HTTPException: 422 when the policy is ``block`` and a bound contract fails.
+    """
+    assessment = assess_contract_tests_gate(
+        database=db,
+        tenant_id=tenant_id,
+        project_id=project_id,
+        version=version,
+        permitted=contracts_permitted,
+    )
+    reference_runs(db, tenant_id, assessment.run_ids)
+    payload = assessment.as_payload()
+    if assessment.blocked:
+        raise HTTPException(
+            status_code=422,
+            detail={
+                "message": (
+                    f"{assessment.message()} Fix the specification, change the Contracts "
+                    "publish policy, or force-publish with a reason."
+                ),
+                "contractTestsPublishGate": payload,
+            },
+        )
+    return replace(outcome, contract_tests_gate=payload)
 
 
 def _with_approval_gate(

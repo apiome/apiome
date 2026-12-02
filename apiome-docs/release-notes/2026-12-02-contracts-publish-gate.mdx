@@ -1,0 +1,23 @@
+---
+slug: contracts-publish-gate
+title: "See which contracts a version would break"
+description: "The Publish dialog lists failing contracts, and can block on them."
+authors: [apiome]
+---
+
+The **Publish** dialog has a **Contracts** card. It lists the saved contracts the draft would break before
+you publish it. See [Contracts when you publish](/ship/contracts/contracts-gates).
+
+{/* truncate */}
+
+- **Who and why.** Each failing contract shows its owner team, its first finding and a link to the run.
+- **Always about this draft.** A contract without a run for the draft has one started; the card reads
+  **Checking** and updates on its own. Publishing does not wait for it.
+- **Warn or block.** **Contracts → Settings → When a version would break a contract** now takes effect:
+  **Say nothing**, **Warn** (the default) or **Block**.
+- **Past a block, with a reason.** Force publish works as before. The reason and the failing contracts are
+  written to the version's audit trail.
+- **No contracts, no card.** It sits beside the Pacts card and never merges with it.
+
+The REST API has `GET /v1/versions/{tenant}/{project}/{version}/contract-tests-publish-gate`. Also fixed: a
+run of only some cases no longer stops the automatic run of the whole contract.

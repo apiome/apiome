@@ -1,6 +1,6 @@
 ---
 title: "Versions"
-description: "REST endpoints tagged versions: 70 operations."
+description: "REST endpoints tagged versions: 71 operations."
 sidebar_position: 124
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.743.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.744.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `versions` · 70 operations
+Tag: `versions` · 71 operations
 
 ## `GET /v1/versions/{tenant_slug}/sunset-timeline` {#get-sunset-timeline-v1-versions-tenant-slug-sunset-timeline-get}
 
@@ -902,6 +902,50 @@ Operation id: `get_breaking_publish_guardrail_v1_versions__tenant_slug___project
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for get breaking publish guardrail. | `application/json` [`BreakingPublishGuardrailOut`](#schema-breakingpublishguardrailout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contract-tests-publish-gate` {#get-contract-tests-publish-gate-v1-versions-tenant-slug-project-id-version-record-id-contract-tests-publish-gate-get}
+
+**Preflight the Contracts publish gate**
+
+Preflight the Contracts publish gate for a revision (SCT-7.1, #7412).
+
+What the publish dialog calls for its **Contracts** card: which saved contracts bound to the
+project fail on this revision, each with its owner, run and first finding, and whether the
+workspace's `gate_policy` (`…/contracts/settings`) warns or blocks. A bound contract without a
+run that answers for the draft as it is has one queued and reads `checking`; asking again queues
+nothing more. A caller without `contracts:view` gets `unavailable`, never a verdict.
+
+Args:
+    tenant_slug: The tenant slug
+    project_id: The project ID
+    version_record_id: The version record ID
+    auth_data: Authentication data (injected by dependency)
+
+Returns:
+    The gate assessment; `status` is `unavailable` (never an error) when the runs could not be
+    read.
+
+Raises:
+    HTTPException: 404 when the revision does not exist in this project.
+
+Operation id: `get_contract_tests_publish_gate_v1_versions__tenant_slug___project_id___version_record_id__contract_tests_publish_gate_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_id` | path | string | yes | Project identifier that scopes the request. |
+| `version_record_id` | path | string | yes | Version row identifier (``versions.id`` UUID). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for preflight the contracts publish gate. | `application/json` [`ContractTestsPublishGateOut`](#schema-contracttestspublishgateout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contracts-publish-gate` {#get-contracts-publish-gate-deprecated-v1-versions-tenant-slug-project-id-version-record-id-contracts-publish-gate-get}
@@ -2663,6 +2707,24 @@ trail, so the dialog, the API error, and the audit row can never disagree.
 | `recommendedVersion` | string or null | no | Recommended Version. |
 | `detail` | string or null | no | Detail. |
 | `evaluatedUnder` | `EvaluatedUnderOut` or null | no | What the comparison was graded under: the project's compatibility mode, transitivity and Protobuf category, and the published revisions compared (XPC-4.5). |
+| `message` | string | yes | Message. |
+
+### `ContractTestsPublishGateOut` {#schema-contracttestspublishgateout}
+
+Contracts publish gate assessment for a candidate publish (SCT-7.1, #7412).
+
+Shared by the preflight endpoint, the blocked-publish 422 body and the audit trail.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `policy` | string | yes | The workspace's `gate_policy`: off \| warn \| block. |
+| `status` | string | yes | disabled \| no-contracts \| ok \| warning \| blocked \| checking \| unavailable. |
+| `triggered` | boolean | yes | A bound contract fails. |
+| `blocked` | boolean | yes | Publish is refused unless force-published. |
+| `total` | integer | yes | How many contracts include this version. |
+| `counts` | map of integer | no | Contracts per state. |
+| `contracts` | array of `ContractTestsGateContractOut` | no | At most 50, failing ones first. |
+| `reason` | string or null | no | Why `unavailable`: `contracts-forbidden` or `contracts-unreadable`. |
 | `message` | string | yes | Message. |
 
 ### `FreezeSchemaRequest` {#schema-freezeschemarequest}

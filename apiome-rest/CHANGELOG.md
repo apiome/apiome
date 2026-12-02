@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.923.0] - 2026-12-02
+
+### Added
+- **Contracts: the publish gate (SCT-7.1, #7412).** OpenAPI 1.744.0.
+  - `GET /v1/versions/{t}/{project}/{version}/contract-tests-publish-gate` answers which saved contracts bound to
+    the project fail on a draft: `status` (`disabled`, `no-contracts`, `ok`, `warning`, `blocked`, `checking`,
+    `unavailable`), `counts`, and up to 50 `contracts` with their owner, run and first finding. A bound contract
+    whose runs do not answer for the draft as it is has one run queued and reads `checking`. Needs
+    `versions:view`; without `contracts:view` it answers `unavailable`.
+  - Publishing reads the same verdict. Under the workspace's `gate_policy` `block`, a failing contract refuses the
+    publish with `422` and `detail.contractTestsPublishGate`; `checking` and `unavailable` never do. A publish the
+    gate warned about, or that was forced past it, is audited as `version.contract_tests_gate` with the reason. The
+    runs a publish was judged by are kept by run retention.
+  - The separate `contracts-publish-gate` path and `contractsPublishGate` key are still the deprecated aliases of
+    the pacts gate.
+
+### Fixed
+- **Contracts: a partial run no longer stands in for an automatic one.** A run of only some cases, or with another
+  profile, mode or ignore rules, made the automatic run of the same revision and version a `duplicate`.
+
 ## [1.922.0] - 2026-12-01
 
 ### Added

@@ -336,17 +336,28 @@ def mark_gate_referenced(db: Any, tenant_id: str, run_id: str) -> bool:
     return bool(rows)
 
 
-def pair_already_run(execute_query: Any, tenant_id: str, revision_id: str, spec_sha256: str) -> bool:
+def pair_already_run(
+    execute_query: Any,
+    tenant_id: str,
+    revision_id: str,
+    spec_sha256: str,
+    *,
+    policy: Mapping[str, Any],
+    case_count: int,
+) -> bool:
     """Whether a contract revision has already been run against a spec stamp (SCT-3.4).
 
     A run still checking counts; a run that ended in ``error`` does not, so a pair whose run was
-    cut short (its server restarted) can be run again.
+    cut short (its server restarted) can be run again. Neither does a run that answered another
+    question: one of only some cases, or with another profile, mode or ignore rules (SCT-7.1).
 
     Args:
         execute_query: ``db.execute_query``.
         tenant_id: The contract's tenant.
         revision_id: The contract revision.
         spec_sha256: The spec content stamp (SHA-256 of the rendered document).
+        policy: ``{profile, mode, ignore}`` the new run would use.
+        case_count: How many cases the new run would check (every enabled one).
 
     Returns:
         ``True`` when a run of that pair exists.
@@ -355,9 +366,18 @@ def pair_already_run(execute_query: Any, tenant_id: str, revision_id: str, spec_
         """
         SELECT 1 FROM apiome.contract_run
         WHERE revision_id = %s::uuid AND spec_sha256 = %s AND tenant_id = %s::uuid AND state <> 'error'
+          AND profile = %s AND mode = %s AND ignore_rules = %s::jsonb AND case_count = %s
         LIMIT 1
         """,
-        (revision_id, spec_sha256, tenant_id),
+        (
+            revision_id,
+            spec_sha256,
+            tenant_id,
+            policy["profile"],
+            policy["mode"],
+            json.dumps(list(policy.get("ignore") or [])),
+            int(case_count),
+        ),
     )
     return bool(rows)
 

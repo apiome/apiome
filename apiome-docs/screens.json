@@ -3370,6 +3370,17 @@
       ]
     },
     {
+      "id": "publish-contracts-card",
+      "route": "/ade/dashboard/versions",
+      "waitFor": "[data-testid=\"contract-tests-publish-gate-panel\"]",
+      "data": "fixture:hive-versions/publish-contracts.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/dashboard/ContractTestsPublishGatePanel.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/PublishGateCard.tsx",
+        "apiome-ui/src/app/components/ade/versions/PublishVersionDialog.tsx"
+      ]
+    },
+    {
       "id": "contract-case-editor",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
       "waitFor": "[data-testid=\"ctd-editor\"]",

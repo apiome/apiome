@@ -17,9 +17,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Handshake } from 'lucide-react';
 import { Alert } from '../../ui/Alert';
-import { Badge } from '../../ui/Badge';
-import { LoadingState } from '../../ui/LoadingState';
-import { ErrorBanner } from '../../ui/ErrorState';
 import type { StatusTone } from '../../ui/statusVocabulary';
 import {
   pactsGateIsVisible,
@@ -27,6 +24,7 @@ import {
   fetchPactsPublishGate,
   type PactsPublishGate,
 } from '@/app/utils/pacts-publish-gate';
+import { PublishGateCard } from './PublishGateCard';
 
 /** The vocabulary tone for each verdict. */
 const GATE_STATUS_TONE: Readonly<Record<string, StatusTone>> = {
@@ -92,32 +90,15 @@ export function PactsPublishGatePanel({
 
   if (!enabled) return null;
 
-  if (loading) {
-    return (
-      <div className="ver-gate" data-testid="pacts-publish-gate-loading">
-        <div className="ver-gate__head">
-          <h3 className="ver-gate__title">
-            <Handshake aria-hidden />
-            Pacts
-          </h3>
-        </div>
-        <LoadingState
-          className="ver-gate__loading"
-          minHeightClassName="min-h-0"
-          spinnerSize="sm"
-          message="Checking pacts…"
-        />
-      </div>
-    );
-  }
+  const frame = { title: 'Pacts', icon: Handshake, testId: 'pacts-publish-gate' } as const;
+
+  if (loading) return <PublishGateCard {...frame} loading="Checking pacts…" />;
 
   if (error) {
     return (
-      <ErrorBanner
-        title="Couldn't check pacts"
-        description={error}
-        onRetry={() => void load()}
-        data-testid="pacts-publish-gate-error"
+      <PublishGateCard
+        {...frame}
+        error={{ title: "Couldn't check pacts", description: error, onRetry: () => void load() }}
       />
     );
   }
@@ -130,19 +111,11 @@ export function PactsPublishGatePanel({
     : null;
 
   return (
-    <div
-      className={gate.status === 'pending' ? 'ver-gate' : 'ver-gate ver-gate--warn'}
-      data-testid="pacts-publish-gate-panel"
+    <PublishGateCard
+      {...frame}
+      status={{ label: pactsGateStatusLabel(gate.status), tone }}
+      warn={gate.status !== 'pending'}
     >
-      <div className="ver-gate__head">
-        <h3 className="ver-gate__title">
-          <Handshake aria-hidden />
-          Pacts
-        </h3>
-        <Badge variant={tone} data-testid="pacts-publish-gate-status">
-          {pactsGateStatusLabel(gate.status)}
-        </Badge>
-      </div>
       {target ? <p className="ver-gate__sub mono">{target}</p> : null}
 
       <Alert
@@ -165,6 +138,6 @@ export function PactsPublishGatePanel({
           ))}
         </ul>
       ) : null}
-    </div>
+    </PublishGateCard>
   );
 }

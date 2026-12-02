@@ -16,7 +16,7 @@
  * the same `on…Change` callbacks; the screen still derives `publishBlockedByGuideErrors`,
  * `publishBlockedByVerificationPolicy`, `publishBlockedByBreakingGuardrail` and
  * `publishForceReasonMissing` from what they report, and still disables the Publish button on
- * their union. This dialog receives those four booleans and draws them; it decides nothing.
+ * their union. This dialog receives those booleans and draws them; it decides nothing.
  *
  * ### The review panel (COL-2.4, #4520)
  *
@@ -24,7 +24,13 @@
  * round's tally, and a link to `/ade/reviews/{id}`. COL-2.3's approval gate is resolved by
  * apiome-rest at publish time and refuses with a `422`; this is what stops that refusal being the
  * first a publisher hears of a review. Like the change report, it reports and decides nothing —
- * the four blockers below are unchanged, and a review never disables the Publish button.
+ * the blockers below are unchanged, and a review never disables the Publish button.
+ *
+ * ### The Contracts card (SCT-7.1, #7412)
+ *
+ * Saved contracts this version would break, beside the Pacts card and never merged with it. Under the
+ * workspace's `block` policy a failing contract holds the Publish button like the gates above
+ * (`blockers.contractTests`); a run still being made does not.
  *
  * ### Force publish
  *
@@ -61,11 +67,13 @@ import {
 import { Textarea } from '@/app/components/ui/Textarea';
 import { PublishGuideViolationsPanel } from '@/app/components/ade/dashboard/PublishGuideViolationsPanel';
 import { PactsPublishGatePanel } from '@/app/components/ade/dashboard/PactsPublishGatePanel';
+import { ContractTestsPublishGatePanel } from '@/app/components/ade/dashboard/ContractTestsPublishGatePanel';
 import { BreakingPublishGuardrailPanel } from '@/app/components/ade/dashboard/BreakingPublishGuardrailPanel';
 import VerificationPolicyDecisionPanel from '@/app/components/ade/dashboard/VerificationPolicyDecisionPanel';
 import { ReviewStatusPanel } from '@/app/components/ade/reviews/ReviewStatusPanel';
 import { OwnerGatePanel } from '@/app/components/ade/owners/OwnerGatePanel';
 import type { ReviewStatusRow } from '@lib/review-status';
+import type { ContractTestsPublishGate } from '@/app/utils/contract-tests-publish-gate';
 import type { BreakingPublishGuardrail } from '@/app/utils/breaking-publish-guardrail';
 import type { VersionLintReport } from '@/app/utils/version-lint-report';
 import type { VerificationPolicyDecision } from '@/app/ade/dashboard/style-guides/verification-policy-api';
@@ -106,11 +114,13 @@ export interface PublishChangeReportProps {
   onRefreshPreview: () => void;
 }
 
-/** The four reasons the Publish button can be inert. */
+/** The reasons the Publish button can be inert. */
 export interface PublishBlockers {
   guideErrors: boolean;
   verificationPolicy: boolean;
   breakingGuardrail: boolean;
+  /** Failing contracts under the `block` policy (SCT-7.1). */
+  contractTests: boolean;
   forceReasonMissing: boolean;
 }
 
@@ -144,6 +154,8 @@ export interface PublishVersionDialogProps {
   onLintReportChange: (report: VersionLintReport | null) => void;
   onGuardrailChange: (guardrail: BreakingPublishGuardrail | null) => void;
   onDecisionChange: (decision: VerificationPolicyDecision | null) => void;
+  /** The Contracts card's answer (SCT-7.1). */
+  onContractTestsGateChange: (gate: ContractTestsPublishGate | null) => void;
   /** What is holding the Publish button, as the screen derived it. */
   blockers: PublishBlockers;
   /** The guardrail's recommended version, for the footer's blocked note. */
@@ -182,6 +194,7 @@ export default function PublishVersionDialog({
   onLintReportChange,
   onGuardrailChange,
   onDecisionChange,
+  onContractTestsGateChange,
   blockers,
   recommendedVersion,
   changeReportEnabled,
@@ -195,6 +208,7 @@ export default function PublishVersionDialog({
     blockers.guideErrors ||
     blockers.verificationPolicy ||
     blockers.breakingGuardrail ||
+    blockers.contractTests ||
     blockers.forceReasonMissing;
 
   /** The sentence under the footer's buttons while the button is inert. */
@@ -208,7 +222,9 @@ export default function PublishVersionDialog({
           } or enable force publish with a reason.`
         : blockers.verificationPolicy
           ? 'Resolve verification-policy gates or enable force publish with a reason.'
-          : null;
+          : blockers.contractTests
+            ? 'Fix the failing contracts or enable force publish with a reason.'
+            : null;
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -315,7 +331,7 @@ export default function PublishVersionDialog({
                     <Alert variant="warning" icon={<TriangleAlert aria-hidden />}>
                       Publish prechecks will be bypassed — missing class descriptions, OpenAPI build,
                       backward-compatibility gates, style-guide error violations, the breaking-change
-                      guardrail, and evidence-backed verification policy are not enforced. A reason is
+                      guardrail, evidence-backed verification policy, and failing contracts are not enforced. A reason is
                       required and recorded in the audit trail.
                     </Alert>
                     <FormField
@@ -378,6 +394,13 @@ export default function PublishVersionDialog({
                     versionSlug={version.version_id}
                     enabled={open}
                     onDecisionChange={onDecisionChange}
+                  />
+                  {/* SCT-7.1: saved contracts this version would break — its own card, beside Pacts. */}
+                  <ContractTestsPublishGatePanel
+                    projectId={version.project_id}
+                    versionId={version.id}
+                    enabled={open}
+                    onGateChange={onContractTestsGateChange}
                   />
                   {/* PFX-7.3: failing pacts — silent unless there is something to say. */}
                   <PactsPublishGatePanel

@@ -1,0 +1,112 @@
+---
+title: "Contracts when you publish"
+description: See which saved contracts a version would break before you publish it.
+sidebar_position: 11
+tags: [contracts, publish, gate, policy, force publish]
+---
+
+The best moment to learn that a version breaks a saved contract is before it is published. The
+**Publish** dialog has a **Contracts** card that says which contracts fail on the draft, who owns them,
+and why.
+
+<Screenshot id="publish-contracts-card" alt="The Publish dialog of a draft. Under Publish gates, the Contracts card reads Blocked, policy block, 2 of 5 bound contracts fail on this version, and lists Mobile checkout of the Mobile team with Run #148 and Partner refunds of the Partner squad with Run #149, each with its first finding. The Publish button is disabled." />
+
+## Read the card
+
+1. Open **Versions** and **click "Publish"** on a draft.
+2. Find **Contracts** under **Publish gates**.
+3. For each failing contract, read its owner team and first finding. **Click "Run #…"** to open the whole
+   run in a new tab.
+4. **Click "Other contracts"** to see the ones that do not fail.
+
+| The card reads | What it means | Can you publish? |
+| --- | --- | --- |
+| **Passed** | No bound contract fails. Cases that could not be checked are counted beside the contract. | Yes |
+| **Warning** | At least one contract fails and the policy is **Warn**. | Yes |
+| **Blocked** | At least one contract fails and the policy is **Block**. | Only with a reason |
+| **Checking** | A contract had no run for this draft, so one was started. The card updates on its own. | Yes — publishing does not wait |
+| **Not checked** | A contract could not be run, or the version could not be read. **Click "Retry"**. | Yes |
+
+There is **no card** when no contract is bound to the version, when the policy is **Say nothing**, or when
+your role cannot view **Contracts**.
+
+## Which contracts and which run
+
+A contract counts when it has an enabled case and its
+[version policy](saved-contracts.mdx#version-policy) includes the draft: **latest
+published**, **every version**, or **pinned** to this version.
+
+A run counts when it answers for the contract and the draft **as they are now**: the latest revision,
+every enabled case, the current strictness, reading and ignore rules, and the draft's current spec. A run
+of a few cases, or from before your last edit, does not count. Apiome keeps runs fresh
+[as a draft changes](saved-contracts.mdx#when-a-contract-runs); when one is missing, opening the
+dialog starts it.
+
+:::note
+Under **Block**, a publish that arrives while a run is still **Checking** goes ahead. Wait for the card to
+settle when it matters.
+:::
+
+## Choose what a failing contract does
+
+Set **When a version would break a contract** in
+[Contracts settings](contracts-settings.mdx#when-a-version-would-break-a-contract): **Say nothing**,
+**Warn** (the default) or **Block**. It applies to the whole workspace.
+
+## Publish past a block
+
+1. **Tick "Force publish (ignore validation errors)"**.
+2. Type a **Force publish reason**, for example `Agreed with the Mobile team`.
+3. **Click "Publish"**.
+
+Force publish skips every publish gate, not only this one. The version's audit trail gets a
+`version.contract_tests_gate` row with the reason and the failing contracts. Its `action` is `forced`; a
+publish that went ahead under **Warn** is recorded as `warned`.
+
+## From the API
+
+`GET /v1/versions/{tenant}/{project}/{version}/contract-tests-publish-gate` answers what the card shows,
+and starts a missing run. `{version}` is the version's record id. It needs **Versions: view**; without
+**Contracts: view** it answers `unavailable` and names no contract.
+
+```json
+{
+  "policy": "block",
+  "status": "blocked",
+  "triggered": true,
+  "blocked": true,
+  "total": 5,
+  "counts": { "failed": 2, "checking": 0, "not-run": 0, "unchecked": 0, "passed": 3 },
+  "contracts": [
+    {
+      "slug": "mobile-checkout",
+      "name": "Mobile checkout",
+      "owner": { "slug": "mobile", "name": "Mobile team" },
+      "state": "failed",
+      "run": 148,
+      "finding": {
+        "case": "Create a card payment",
+        "code": "response.body.undeclared",
+        "message": "receiptUrl is not declared on Payment."
+      },
+      "uncheckedCases": 0,
+      "detail": null
+    }
+  ],
+  "reason": null,
+  "message": "2 of 5 bound contracts fail on this version."
+}
+```
+
+`status` is `disabled`, `no-contracts`, `ok`, `warning`, `blocked`, `checking` or `unavailable`. At most 50
+contracts are listed, failing ones first; `counts` covers all of them.
+
+`POST …/publish` applies the same verdict. A blocked publish answers **422** with the same object in
+`detail.contractTestsPublishGate`; send `"skipPublishChecks": true` and a `forcePublishReason` to go past
+it. `apiome versions publish` meets the same gate and has no force option: use the dialog or the API.
+
+## Related
+
+- [Publish a version](../publish-a-version.md) — every publish gate.
+- [Contract runs](contract-runs.mdx) — how a verdict is reached.
+- [Contracts settings](contracts-settings.mdx) — the policy.
