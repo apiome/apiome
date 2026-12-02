@@ -663,6 +663,40 @@ describe('the declared-surface drawer', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/declared nothing yet/)).toBeInTheDocument();
   });
+
+  it('lists the saved contracts that name the consumer and what they declare (SCT-7.4)', async () => {
+    const surface = contract({ source: 'contract', source_metadata: { run: 7 } });
+    listResponse = {
+      ok: true,
+      rows: [
+        {
+          ...BILLING,
+          contract: null,
+          saved_contracts: [
+            { slug: 'billing-pets', name: 'Billing reads pets', surface },
+            { slug: 'waiting', name: 'Not run', surface: null },
+            { slug: null, name: null, surface },
+          ],
+        },
+      ],
+    };
+    const user = userEvent.setup();
+    await renderPage();
+    expect(screen.getByRole('table')).toHaveTextContent('from 2 saved contracts');
+    await user.click(screen.getByText('Billing Service'));
+
+    const dialog = await screen.findByRole('dialog');
+    const saved = within(dialog).getByTestId('drawer-saved-contracts');
+    expect(within(saved).getByRole('link', { name: 'Billing reads pets' })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/contracts/billing-pets',
+    );
+    expect(saved).toHaveTextContent('Run 7');
+    expect(saved).toHaveTextContent('No run has declared a surface yet');
+    expect(saved).toHaveTextContent('A contract you cannot view');
+    expect(within(dialog).getByText('Declared operations')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Import a Pact file or pick operations/)).not.toBeInTheDocument();
+  });
 });
 
 describe('owner teams (CDG-2.4)', () => {

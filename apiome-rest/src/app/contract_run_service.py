@@ -43,6 +43,7 @@ from .contract_check_service import (
     load_spec,
     report_coverage,
 )
+from .contract_consumer_sync import declare_run_surface
 from .contract_model import KIND_EXCHANGE, KIND_TRACE, ContractInvalidError
 from .contract_run_store import fail_run, finish_run, record_run_cases, record_run_completed, record_verdict_change
 from .contract_service import policy_reference
@@ -593,6 +594,11 @@ def execute_run(
             record(db, tenant_id, run_id)
         except Exception:  # noqa: BLE001 - the events are best-effort, the run is not
             log.exception("could not record an event of contract run %s", run_id)
+    # A contract that names a consumer also says what the consumer uses (SCT-7.4, #7415).
+    try:
+        declare_run_surface(db, tenant_id, run_id, plan.spec.document, plan.cases, entries)
+    except Exception:  # noqa: BLE001 - the registry follows the next run
+        log.exception("could not declare the consumer surface of contract run %s", run_id)
 
 
 def _close_failed(db: Any, tenant_id: str, run_id: str, exc: Exception, duration_ms: int) -> None:

@@ -672,6 +672,10 @@ Removing a field nobody declared reads breaks nobody, and is reported as
 a declared surface are listed as `no declared surface` and kept **out** of the "N of M"
 denominator, so the fraction never reads as reassurance about a service nobody has heard from.
 
+A saved contract (Contracts) that names the consumer is listed under it
+(`Contract: Pets (checkout-pets) — breaking, surface from run 7 on 1.4.0`), and each change names the
+contracts whose cases touch it. Without `contracts:view` their surfaces count unnamed.
+
 `--format json` carries the same thing under `consumers` (plus the touched handles on each
 change), and `--format md` gains a "Consumer impact" section. **The exit code is unchanged** — the
 gate still grades the whole specification, so a build never passes merely because no one has

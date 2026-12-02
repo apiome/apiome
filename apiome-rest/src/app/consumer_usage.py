@@ -25,7 +25,7 @@ from typing import Dict, List, Optional, Sequence
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from .consumer_contract import ConsumerSummary
+from .consumer_contract import ConsumerSummary, declared_records, merged_surface
 
 __all__ = [
     "ConsumerRef",
@@ -238,16 +238,17 @@ def project_consumer_usage(
     undeclared = 0
 
     for summary in summaries:
-        contract = summary.contract
-        if contract is None:
+        records = declared_records(summary)
+        if not records:
             undeclared += 1
             continue
-        if str(contract.version_id or "") != version_record_id:
+        surface = merged_surface([r for r in records if str(r.version_id or "") == version_record_id])
+        if surface is None:
             other_version += 1
             continue
         consumer = summary.consumer
         by_id[consumer.id] = ConsumerRef(id=consumer.id, slug=consumer.slug, name=consumer.name)
-        for operation in contract.surface.operations:
+        for operation in surface.operations:
             slot = operations.setdefault(
                 operation.pointer,
                 _OperationSlot(operation.method, operation.path, operation.operation_id),

@@ -30,6 +30,23 @@ export interface BreakingPublishChange {
   ruleId: string;
   pathGroup: string;
   summary: string;
+  /** Handles of the consumers it breaks (SCT-7.4); absent when they are not named to this viewer. */
+  consumers?: string[];
+  /** Handles of the saved contracts whose cases touch what it breaks (SCT-7.4). */
+  contracts?: string[];
+}
+
+/**
+ * Who one breaking change breaks, in one line (SCT-7.4).
+ *
+ * @param change The change.
+ * @returns `"Breaks checkout, mobile · contract checkout-pets"`, or an empty string when nobody is named.
+ */
+export function breakingChangeConsumers(change: BreakingPublishChange): string {
+  const { consumers = [], contracts = [] } = change;
+  if (consumers.length === 0) return '';
+  const named = contracts.length > 0 ? ` · contract ${contracts.join(', ')}` : '';
+  return `Breaks ${consumers.join(', ')}${named}`;
 }
 
 export interface BreakingPublishGuardrail {

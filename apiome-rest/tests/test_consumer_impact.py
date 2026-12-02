@@ -14,6 +14,7 @@ from app.consumer_contract import (
     ConsumerContractSurface,
     ConsumerRecord,
     ConsumerSummary,
+    SavedContractUse,
 )
 from app.consumer_impact import (
     CONSUMER_IMPACT_SCHEMA_VERSION,
@@ -824,3 +825,105 @@ def test_broker_backing_reads_tenant_scoped_pacticipants(monkeypatch):
     assert backing["consumer-billing"].from_pact is True
     assert backing["consumer-billing"].consumer_version == "2.0.0"
     assert service.broker_backing_for("tenant-1", []) == {}
+
+
+# -------------------------------------------------------------------------------------------
+# Saved contracts (SCT-7.4, #7415)
+# -------------------------------------------------------------------------------------------
+
+
+def _saved(
+    summary: ConsumerSummary,
+    slug: Optional[str],
+    operations: Optional[List[ConsumerContractOperation]],
+    *,
+    run: int = 7,
+) -> ConsumerSummary:
+    """The same consumer with one more saved contract naming it; ``operations=None`` has not run yet."""
+    surface = None
+    if operations is not None:
+        surface = ConsumerContractRecord(
+            id=f"surface-{slug}",
+            consumer_id=summary.consumer.id,
+            revision=2,
+            source="contract",
+            version_id="base-rev",
+            version_label="1.0.0",
+            surface=ConsumerContractSurface(operations=operations),
+            source_metadata={"run": run, "verdict": "passed"},
+        )
+    use = SavedContractUse(slug=slug, name=slug and slug.title(), surface=surface)
+    return summary.model_copy(update={"saved_contracts": [*summary.saved_contracts, use]})
+
+
+def _pets_operation(*names: str) -> ConsumerContractOperation:
+    return _operation(
+        "get", "/pets", PETS_GET, [_field(name, pointer=f"{PETS_200_SCHEMA}/properties/{name}") for name in names]
+    )
+
+
+def _name_removed() -> ClassifiedChange:
+    return ClassifiedChange(
+        rule_id="response_property_removed",
+        severity="breaking",
+        pointer=f"{PETS_200_SCHEMA}/properties/name",
+        change_kind="removed",
+        message="name removed",
+    )
+
+
+def test_a_consumer_only_saved_contracts_describe_is_declared_and_its_contract_is_named() -> None:
+    summary = _saved(_summary("checkout", None), "checkout-pets", [_pets_operation("name")])
+    report = analyze_consumer_impact(_diff(_name_removed()), [summary])
+    (verdict,) = report.consumers
+    assert verdict.declared and verdict.verdict == "breaking" and verdict.contract_id is None
+    assert (verdict.operations_declared, verdict.fields_declared) == (1, 1)
+    (impact,) = verdict.impacts
+    assert impact.contracts == ["checkout-pets"]
+    (saved,) = verdict.model_dump(by_alias=True)["savedContracts"]
+    assert saved == {
+        "slug": "checkout-pets",
+        "name": "Checkout-Pets",
+        "run": 7,
+        "versionLabel": "1.0.0",
+        "verdict": "breaking",
+    }
+    text = render_consumer_impact_markdown(report)
+    assert "Contract: Checkout-Pets (`checkout-pets`) — breaking, surface from run 7 on 1.0.0" in text
+    assert "/properties/name` — contract `checkout-pets`" in text
+
+
+def test_the_same_field_from_several_surfaces_is_one_impact() -> None:
+    summary = _saved(_summary("checkout", [_pets_operation("name")]), "a", [_pets_operation("name")])
+    summary = _saved(summary, "b", [_pets_operation("id")])
+    (verdict,) = analyze_consumer_impact(_diff(_name_removed()), [summary]).consumers
+    (impact,) = verdict.impacts
+    assert impact.contracts == ["a"] and verdict.counts["total"] == 1
+    assert [(s.slug, s.verdict) for s in verdict.saved_contracts] == [("a", "breaking"), ("b", "unaffected")]
+    assert verdict.contract_id == "contract-checkout" and verdict.fields_declared == 2
+
+
+def test_a_whole_operation_claim_survives_a_narrower_contract() -> None:
+    """The consumer declared the whole operation; a contract that reads one field must not narrow it."""
+    summary = _saved(_summary("checkout", [_operation("get", "/pets", PETS_GET)]), "a", [_pets_operation("id")])
+    (verdict,) = analyze_consumer_impact(_diff(_name_removed()), [summary]).consumers
+    (impact,) = verdict.impacts
+    assert (impact.match, impact.contracts) == (MATCH_OPERATION, [])
+    assert verdict.verdict == "breaking" and verdict.saved_contracts[0].verdict == "unaffected"
+
+
+def test_a_field_match_wins_over_another_surfaces_operation_match() -> None:
+    summary = _saved(_summary("checkout", [_operation("get", "/pets", PETS_GET)]), "a", [_pets_operation("name")])
+    (verdict,) = analyze_consumer_impact(_diff(_name_removed()), [summary]).consumers
+    assert [(i.match, i.contracts) for i in verdict.impacts] == [(MATCH_FIELD, ["a"])]
+
+
+def test_a_contract_without_a_run_declares_nothing_and_a_hidden_one_is_not_named() -> None:
+    (verdict,) = analyze_consumer_impact(
+        _diff(_name_removed()), [_saved(_summary("checkout", None), "a", None)]
+    ).consumers
+    assert verdict.verdict == "undeclared" and verdict.saved_contracts == []
+    hidden = _saved(_summary("checkout", None), None, [_pets_operation("name")])
+    report = analyze_consumer_impact(_diff(_name_removed()), [hidden])
+    assert report.breaking_consumers == ["checkout"] and report.consumers[0].impacts[0].contracts == []
+    assert "Contract: a contract you cannot view — breaking" in render_consumer_impact_markdown(report)

@@ -51,6 +51,7 @@ __all__ = [
     "CONTRACT_SOURCES",
     "FIELD_LOCATIONS",
     "SOURCE_AGENT",
+    "SOURCE_CONTRACT",
     "SOURCE_MANUAL",
     "SOURCE_PACT",
     "UNRESOLVED_REASONS",
@@ -63,6 +64,7 @@ __all__ = [
     "ConsumerRecord",
     "ConsumerSummary",
     "ConsumerValidationError",
+    "SavedContractUse",
     "SelectedField",
     "SelectedOperation",
     "SurfaceSelection",
@@ -71,7 +73,9 @@ __all__ = [
     "contract_pointers",
     "contract_record_from_row",
     "count_fields",
+    "declared_records",
     "is_http_method",
+    "merged_surface",
     "normalize_method",
     "slugify_consumer_name",
     "sort_operations",
@@ -105,7 +109,9 @@ SOURCE_PACT = "pact"
 SOURCE_MANUAL = "manual"
 #: Derived from an agent's keys' toolsets (CDG-5.2, V297): the operations the agent may call.
 SOURCE_AGENT = "agent"
-CONTRACT_SOURCES = (SOURCE_PACT, SOURCE_MANUAL, SOURCE_AGENT)
+#: Declared by a run of a saved contract that names the consumer (SCT-7.4, V476).
+SOURCE_CONTRACT = "contract"
+CONTRACT_SOURCES = (SOURCE_PACT, SOURCE_MANUAL, SOURCE_AGENT, SOURCE_CONTRACT)
 
 #: Where a declared field lives in the exchange.
 FIELD_LOCATIONS = ("response", "request", "parameter")
@@ -445,7 +451,7 @@ class ConsumerContractRecord(BaseModel):
         consumer_id: The consumer this revision belongs to.
         revision: Per-consumer counter, from 1.
         is_current: Whether this is the consumer's current revision.
-        source: ``pact``, ``manual`` or ``agent`` (CDG-5.2).
+        source: ``pact``, ``manual``, ``agent`` (CDG-5.2) or ``contract`` (SCT-7.4).
         version_id: The specification revision the pointers were resolved against.
         version_label: That revision's version label, snapshotted.
         surface: The declared surface.
@@ -458,6 +464,7 @@ class ConsumerContractRecord(BaseModel):
         note: Free text explaining the revision.
         actor_label: Who declared it, at the time.
         created_at: When it was declared (ISO-8601).
+        saved_contract_id: The saved contract whose run declared it, for source ``contract``.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -479,6 +486,30 @@ class ConsumerContractRecord(BaseModel):
     note: Optional[str] = None
     actor_label: Optional[str] = None
     created_at: Optional[str] = None
+    saved_contract_id: Optional[str] = Field(
+        default=None,
+        description="The saved contract whose run declared this revision; set exactly when `source` is `contract`.",
+    )
+
+
+class SavedContractUse(BaseModel):
+    """A saved contract that names a consumer, with the surface its runs declared (SCT-7.4, #7415).
+
+    Attributes:
+        slug: The contract's handle, or ``None`` when the reader may not see contracts.
+        name: The contract's name, or ``None`` when the reader may not see contracts.
+        surface: The current revision it declares for the consumer, or ``None`` before a run declared
+            one.
+    """
+
+    model_config = ConfigDict(extra="forbid")
+
+    slug: Optional[str] = Field(default=None, description="Contract handle; null without `contracts:view`.")
+    name: Optional[str] = Field(default=None, description="Contract name; null without `contracts:view`.")
+    surface: Optional[ConsumerContractRecord] = Field(
+        default=None,
+        description="The surface its runs declared (source `contract`), or null before a run declared one.",
+    )
 
 
 class ConsumerRecord(BaseModel):
@@ -542,7 +573,8 @@ class ConsumerSummary(BaseModel):
 
     Attributes:
         consumer: The consumer.
-        contract: Its current contract revision, or ``None`` when it has declared nothing yet.
+        contract: The revision it last declared or published itself, or ``None``.
+        saved_contracts: The live saved contracts that name it, each with the surface it declares.
         owner: Its owner team, or ``None``.
     """
 
@@ -550,6 +582,13 @@ class ConsumerSummary(BaseModel):
 
     consumer: ConsumerRecord
     contract: Optional[ConsumerContractRecord] = None
+    saved_contracts: List[SavedContractUse] = Field(
+        default_factory=list,
+        description=(
+            "The saved contracts (Contracts) that name this consumer, each with the surface its runs "
+            "declared. They add to `contract`, never replace it."
+        ),
+    )
     owner: Optional[EntityOwnerRef] = Field(
         default=None,
         description=(
@@ -581,6 +620,50 @@ def count_fields(surface: ConsumerContractSurface) -> int:
         The sum of every operation's field count.
     """
     return sum(len(operation.fields) for operation in surface.operations)
+
+
+def declared_records(summary: ConsumerSummary) -> List[ConsumerContractRecord]:
+    """Every current revision that says what a consumer uses.
+
+    Args:
+        summary: The consumer's row.
+
+    Returns:
+        What it declared or published itself, then each saved contract's surface; empty when nothing
+        says what it uses.
+    """
+    own = [summary.contract] if summary.contract is not None else []
+    return own + [use.surface for use in summary.saved_contracts if use.surface is not None]
+
+
+def merged_surface(records: Sequence[ConsumerContractRecord]) -> Optional[ConsumerContractSurface]:
+    """Several declared surfaces as one: every operation once, with the fields any of them declares.
+
+    For counting and listing. Change analysis reads each surface on its own, because one that declares
+    an operation without fields claims the whole operation.
+
+    Args:
+        records: The revisions (:func:`declared_records`).
+
+    Returns:
+        The union, or ``None`` when there are no revisions.
+    """
+    if not records:
+        return None
+    if len(records) == 1:
+        return records[0].surface
+    operations: Dict[str, ConsumerContractOperation] = {}
+    seen: Dict[str, set] = {}
+    for record in records:
+        for operation in record.surface.operations:
+            target = operations.setdefault(operation.pointer, operation.model_copy(update={"fields": []}))
+            known = seen.setdefault(operation.pointer, set())
+            for field in operation.fields:
+                key = (field.location, field.status, field.pointer)
+                if key not in known:
+                    known.add(key)
+                    target.fields.append(field)
+    return ConsumerContractSurface(operations=sort_operations(list(operations.values())))
 
 
 def contract_pointers(surface: ConsumerContractSurface) -> List[str]:
@@ -719,6 +802,7 @@ def contract_record_from_row(row: Dict[str, Any]) -> ConsumerContractRecord:
         note=row.get("note"),
         actor_label=row.get("actor_label"),
         created_at=_iso(row.get("created_at")),
+        saved_contract_id=row.get("saved_contract_id"),
     )
 
 

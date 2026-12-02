@@ -194,6 +194,33 @@ def _broker_phrase(broker: dict[str, Any]) -> str:
     return text
 
 
+def _saved_contract_phrase(contract: dict[str, Any]) -> str:
+    """Name a saved contract that declares part of a consumer's surface (SCT-7.4, #7415).
+
+    Args:
+        contract: One entry of a verdict's ``savedContracts``.
+
+    Returns:
+        E.g. ``Pets for checkout (checkout-pets) — breaking, surface from run 7 on 1.4.0``.
+    """
+    slug = contract.get("slug")
+    text = f"{contract.get('name') or slug} ({slug})" if slug else "a contract you cannot view"
+    text += f" — {contract.get('verdict') or '?'}"
+    if contract.get("run") is not None:
+        text += f", surface from run {contract['run']}"
+        if contract.get("versionLabel"):
+            text += f" on {contract['versionLabel']}"
+    return text
+
+
+def _impact_contracts(impact: dict[str, Any]) -> str:
+    """The suffix naming the saved contracts an impact comes from, or an empty string."""
+    slugs = [str(slug) for slug in impact.get("contracts") or []]
+    if not slugs:
+        return ""
+    return f" — contract{'s' if len(slugs) > 1 else ''} {', '.join(slugs)}"
+
+
 def format_consumer_impact_text(impact: dict[str, Any]) -> list[str]:
     """Render the consumer-impact block of the text report.
 
@@ -223,12 +250,15 @@ def format_consumer_impact_text(impact: dict[str, Any]) -> list[str]:
         broker = verdict.get("broker")
         if isinstance(broker, dict) and broker.get("pacticipant"):
             lines.append(f"    Pact Broker: {_broker_phrase(broker)}")
+        for contract in verdict.get("savedContracts") or []:
+            if isinstance(contract, dict):
+                lines.append(f"    Contract: {_saved_contract_phrase(contract)}")
         for row in verdict.get("impacts") or []:
             if not isinstance(row, dict):
                 continue
             lines.append(
                 f"    [{row.get('severity') or ''}] {_impact_target(row)} "
-                f"({row.get('ruleId') or '?'})"
+                f"({row.get('ruleId') or '?'}){_impact_contracts(row)}"
             )
         if verdict.get("truncated"):
             lines.append("    …list truncated.")

@@ -69,7 +69,7 @@ export interface ConsumerContract {
   consumer_id: string;
   revision: number;
   is_current: boolean;
-  source: 'pact' | 'manual';
+  source: 'pact' | 'manual' | 'agent' | 'contract';
   version_id: string | null;
   version_label: string | null;
   surface: ContractSurface;
@@ -82,6 +82,16 @@ export interface ConsumerContract {
   note: string | null;
   actor_label: string | null;
   created_at: string | null;
+}
+
+/** A saved contract (Contracts) that names a consumer, with the surface its runs declared (SCT-7.4). */
+export interface SavedContractUse {
+  /** The contract's handle; `null` when the viewer may not see contracts. */
+  slug: string | null;
+  /** The contract's name; `null` when the viewer may not see contracts. */
+  name: string | null;
+  /** What its runs declared, or `null` before a run declared anything. */
+  surface: ConsumerContract | null;
 }
 
 /** A registered consumer. */
@@ -117,6 +127,8 @@ export interface RuntimeSummary {
 export interface ConsumerSummary {
   consumer: Consumer;
   contract: ConsumerContract | null;
+  /** The saved contracts that name it; they add to `contract`, never replace it (SCT-7.4). */
+  saved_contracts?: SavedContractUse[];
   /** The consumer's owner team, in its wire shape (CDG-2.2/2.4); `consumer.owner` is free text. */
   owner?: unknown;
   /** Declared versus observed (RDG-1.8); `null` when the usage index could not be read. */
@@ -154,6 +166,72 @@ export interface AvailableSurface {
   operations: AvailableOperation[];
   count: number;
   truncated: boolean;
+}
+
+// ---------------------------------------------------------------------------------------
+// What a consumer uses, from every source
+// ---------------------------------------------------------------------------------------
+
+/** A declared surface, whichever revisions it came from. */
+export interface DeclaredSurface {
+  operations: ContractOperation[];
+  operation_count: number;
+  field_count: number;
+  unresolved: UnresolvedInteraction[];
+  unresolved_count: number;
+}
+
+/**
+ * Everything that says what a consumer uses, as one surface (SCT-7.4).
+ *
+ * The revision the consumer declared or published itself comes first; each saved contract then adds the
+ * operations and fields its runs declared.
+ *
+ * @param summary The row.
+ * @returns The union, or `null` when nothing says what the consumer uses.
+ */
+export function declaredSurface(summary: ConsumerSummary): DeclaredSurface | null {
+  const saved = (summary.saved_contracts ?? []).flatMap((use) => (use.surface ? [use.surface] : []));
+  const own = summary.contract;
+  if (saved.length === 0) {
+    return own ? { ...own, operations: own.surface.operations } : null;
+  }
+  const revisions = own ? [own, ...saved] : saved;
+  const operations = new Map<string, ContractOperation>();
+  for (const operation of revisions.flatMap((revision) => revision.surface.operations)) {
+    const known = operations.get(operation.pointer);
+    const fields = new Map([...(known?.fields ?? []), ...operation.fields].map((field) => [fieldKey(field), field]));
+    operations.set(operation.pointer, { ...(known ?? operation), fields: [...fields.values()] });
+  }
+  const merged = [...operations.values()];
+  const unresolved = new Map(
+    revisions.flatMap((revision) => revision.unresolved).map((entry) => [`${entry.reason} ${entry.message}`, entry]),
+  );
+  return {
+    operations: merged,
+    operation_count: merged.length,
+    field_count: merged.reduce((total, operation) => total + operation.fields.length, 0),
+    unresolved: [...unresolved.values()],
+    unresolved_count: unresolved.size,
+  };
+}
+
+/**
+ * What a saved contract's surface came from, in one line.
+ *
+ * @param use The saved contract.
+ * @returns `"Run 7 · against 1.4.0 · 2 operations · 5 fields"`, or that no run declared one yet.
+ */
+export function savedContractLine(use: SavedContractUse): string {
+  if (!use.surface) return 'No run has declared a surface yet';
+  const run = use.surface.source_metadata.run;
+  return [
+    typeof run === 'number' ? `Run ${run}` : null,
+    use.surface.version_label ? `against ${use.surface.version_label}` : null,
+    contractSummaryLine(use.surface),
+  ]
+    .filter(Boolean)
+    .join(' · ');
 }
 
 // ---------------------------------------------------------------------------------------
@@ -195,7 +273,7 @@ export const CONSUMER_STATUS_TONE: Readonly<Record<ConsumerStatus, 'ok' | 'warn'
  *   declares no operations at all, otherwise `declared`.
  */
 export function consumerStatus(summary: ConsumerSummary): ConsumerStatus {
-  const contract = summary.contract;
+  const contract = declaredSurface(summary);
   if (!contract) return 'none';
   if (contract.unresolved_count > 0 || contract.operation_count === 0) return 'partial';
   return 'declared';
@@ -223,7 +301,9 @@ function plural(count: number, noun: string): string {
  * @returns `"Nothing declared yet"`, or `"4 operations · 12 fields"` with the unresolved tally
  *   appended when there is one — a row that hides "3 unresolved" reads as complete coverage.
  */
-export function contractSummaryLine(contract: ConsumerContract | null): string {
+export function contractSummaryLine(
+  contract: Pick<ConsumerContract, 'operation_count' | 'field_count' | 'unresolved_count'> | null,
+): string {
   if (!contract) return 'Nothing declared yet';
   const parts = [plural(contract.operation_count, 'operation')];
   if (contract.field_count > 0) parts.push(plural(contract.field_count, 'field'));
@@ -231,6 +311,27 @@ export function contractSummaryLine(contract: ConsumerContract | null): string {
     parts.push(`${contract.unresolved_count} unresolved`);
   }
   return parts.join(' · ');
+}
+
+/** How each kind of revision got here. */
+const SOURCE_PHRASE: Readonly<Record<ConsumerContract['source'], string>> = {
+  pact: 'imported from Pact',
+  manual: 'declared in the picker',
+  agent: "derived from an agent's toolsets",
+  contract: 'declared by a contract run',
+};
+
+/**
+ * How a row's surface is provenanced, in one line.
+ *
+ * @param summary The row.
+ * @returns The consumer's own revision, and how many saved contracts add to it.
+ */
+export function surfaceProvenanceLine(summary: ConsumerSummary): string {
+  const saved = (summary.saved_contracts ?? []).filter((use) => use.surface).length;
+  return [contractProvenanceLine(summary.contract), saved > 0 ? `from ${plural(saved, 'saved contract')}` : '']
+    .filter(Boolean)
+    .join(' · ');
 }
 
 /**
@@ -242,7 +343,7 @@ export function contractSummaryLine(contract: ConsumerContract | null): string {
 export function contractProvenanceLine(contract: ConsumerContract | null): string {
   if (!contract) return '';
   const parts = [`Revision ${contract.revision}`];
-  parts.push(contract.source === 'pact' ? 'imported from Pact' : 'declared in the picker');
+  parts.push(SOURCE_PHRASE[contract.source] ?? SOURCE_PHRASE.manual);
   if (contract.version_label) parts.push(`against ${contract.version_label}`);
   return parts.join(' · ');
 }
@@ -317,7 +418,7 @@ export function searchConsumers(
       row.consumer.name,
       row.consumer.owner ?? '',
       row.consumer.description ?? '',
-      ...(row.contract?.surface.operations ?? []).map(
+      ...(declaredSurface(row)?.operations ?? []).map(
         (operation) => `${operation.method} ${operation.path}`,
       ),
     ]
@@ -388,7 +489,7 @@ export function sortConsumers(
       case 'owner':
         return (row.consumer.owner ?? '').toLowerCase();
       case 'surface':
-        return row.contract?.operation_count ?? -1;
+        return declaredSurface(row)?.operation_count ?? -1;
       case 'updated':
         return row.contract?.created_at ?? row.consumer.created_at ?? '';
       case 'consumer':

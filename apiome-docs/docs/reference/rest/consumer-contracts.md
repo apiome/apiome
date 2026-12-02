@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.747.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `consumer-contracts` · 20 operations
 
@@ -246,7 +246,7 @@ Request body for register a consumer.
 
 **Read one consumer and its current contract**
 
-Read a consumer by its handle or its id, together with the full surface of its current contract revision.
+Read a consumer by its handle or its id, together with the full surface of its current contract revision and the saved contracts (Contracts) that name it.
 
 Requires `consumer_contracts:view`.
 
@@ -764,7 +764,7 @@ Attributes:
     consumer_id: The consumer this revision belongs to.
     revision: Per-consumer counter, from 1.
     is_current: Whether this is the consumer's current revision.
-    source: ``pact``, ``manual`` or ``agent`` (CDG-5.2).
+    source: ``pact``, ``manual``, ``agent`` (CDG-5.2) or ``contract`` (SCT-7.4).
     version_id: The specification revision the pointers were resolved against.
     version_label: That revision's version label, snapshotted.
     surface: The declared surface.
@@ -777,6 +777,7 @@ Attributes:
     note: Free text explaining the revision.
     actor_label: Who declared it, at the time.
     created_at: When it was declared (ISO-8601).
+    saved_contract_id: The saved contract whose run declared it, for source ``contract``.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
@@ -797,6 +798,7 @@ Attributes:
 | `note` | string or null | no | Note. |
 | `actor_label` | string or null | no | Actor Label. |
 | `created_at` | string or null | no | Creation timestamp (ISO 8601). |
+| `saved_contract_id` | string or null | no | The saved contract whose run declared this revision; set exactly when `source` is `contract`. |
 
 ### `ConsumerDetailResponse` {#schema-consumerdetailresponse}
 
@@ -805,7 +807,8 @@ One consumer with its current contract, when it has declared one.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `consumer` | [`ConsumerRecord`](#schema-consumerrecord) | yes | Consumer. |
-| `contract` | [`ConsumerContractRecord`](#schema-consumercontractrecord) or null | no | The current contract revision, or null when none is declared. |
+| `contract` | [`ConsumerContractRecord`](#schema-consumercontractrecord) or null | no | The revision the consumer last declared or published itself, or null when there is none. |
+| `saved_contracts` | array of `SavedContractUse` | no | The saved contracts (Contracts) that name this consumer, each with the surface its runs declared (SCT-7.4). Handles and names are null without `contracts:view`. |
 
 ### `ConsumerInput` {#schema-consumerinput}
 

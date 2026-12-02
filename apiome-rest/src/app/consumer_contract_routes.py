@@ -48,6 +48,7 @@ from .consumer_contract import (
     ConsumerRecord,
     ConsumerSummary,
     ConsumerValidationError,
+    SavedContractUse,
     SurfaceSelection,
     UnresolvedInteraction,
     slugify_consumer_name,
@@ -65,6 +66,7 @@ from .consumer_contract_store import (
     resolve_project,
     resolve_version,
     retire_consumer,
+    saved_contracts_of,
     update_consumer,
 )
 from .consumer_surface import SpecIndex, resolve_selection
@@ -119,7 +121,15 @@ class ConsumerDetailResponse(BaseModel):
 
     consumer: ConsumerRecord
     contract: Optional[ConsumerContractRecord] = Field(
-        default=None, description="The current contract revision, or null when none is declared."
+        default=None,
+        description="The revision the consumer last declared or published itself, or null when there is none.",
+    )
+    saved_contracts: List[SavedContractUse] = Field(
+        default_factory=list,
+        description=(
+            "The saved contracts (Contracts) that name this consumer, each with the surface its runs "
+            "declared (SCT-7.4). Handles and names are null without `contracts:view`."
+        ),
     )
 
 
@@ -358,7 +368,12 @@ def list_project_consumers(
     try:
         project = resolve_project(tenant_id, project_ref)
         rows = list_consumer_summaries(
-            tenant_id, str(project["id"]), team=team, limit=limit + 1, cursor=after
+            tenant_id,
+            str(project["id"]),
+            team=team,
+            limit=limit + 1,
+            cursor=after,
+            name_contracts=_contracts_visible(auth_data),
         )
         page = page_of(rows, limit, lambda summary: CONSUMERS_ORDER.cursor_of(summary.consumer))
     except ConsumerValidationError as exc:
@@ -434,7 +449,7 @@ def register_consumer(
     summary="Read one consumer and its current contract",
     description=(
         "Read a consumer by its handle or its id, together with the full surface of its current "
-        "contract revision.\n\n"
+        "contract revision and the saved contracts (Contracts) that name it.\n\n"
         "Requires `consumer_contracts:view`."
     ),
 )
@@ -472,7 +487,11 @@ def read_consumer(
         contract: Optional[ConsumerContractRecord] = current_contract(tenant_id, consumer.id)
     except ConsumerValidationError:
         contract = None
-    return ConsumerDetailResponse(consumer=consumer, contract=contract)
+    return ConsumerDetailResponse(
+        consumer=consumer,
+        contract=contract,
+        saved_contracts=saved_contracts_of(tenant_id, consumer, name_contracts=_contracts_visible(auth_data)),
+    )
 
 
 @router.patch(
@@ -871,6 +890,21 @@ def _consumers_visible(auth_data: Dict[str, Any]) -> bool:
     """
     try:
         return bool(has_permission(db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW))
+    except Exception:  # noqa: BLE001 - an unreadable grant hides the names; it never fails a read
+        return False
+
+
+def _contracts_visible(auth_data: Dict[str, Any]) -> bool:
+    """Whether the caller may read saved contracts' handles and names — never raises.
+
+    Args:
+        auth_data: The authenticated principal.
+
+    Returns:
+        True when the caller holds ``contracts:view``.
+    """
+    try:
+        return bool(has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW))
     except Exception:  # noqa: BLE001 - an unreadable grant hides the names; it never fails a read
         return False
 

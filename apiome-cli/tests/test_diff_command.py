@@ -662,3 +662,24 @@ def test_consumer_impact_text_names_the_pact_broker_origin():
     bound_only = {**verdict, "broker": {"pacticipant": "billing-service", "fromPact": False}}
     plain = format_consumer_impact_text({**_CONSUMER_IMPACT, "consumers": [bound_only]})
     assert "    Pact Broker: pacticipant billing-service" in plain
+
+
+def test_consumer_impact_text_names_the_saved_contracts():
+    """SCT-7.4 (#7415): a verdict names the saved contracts behind it, and each impact its own."""
+    from apiome_cli.output_diff import format_consumer_impact_text
+
+    base = _CONSUMER_IMPACT["consumers"][0]
+    impact = {**base["impacts"][0], "contracts": ["checkout-pets"]}
+    verdict = {
+        **base,
+        "impacts": [impact, {**impact, "contracts": ["a", "b"]}, {**impact, "contracts": []}],
+        "savedContracts": [
+            {"slug": "checkout-pets", "name": "Pets", "run": 7, "versionLabel": "1.4.0", "verdict": "breaking"},
+            {"slug": None, "name": None, "run": None, "versionLabel": None, "verdict": "unaffected"},
+        ],
+    }
+    lines = format_consumer_impact_text({**_CONSUMER_IMPACT, "consumers": [verdict]})
+    assert "    Contract: Pets (checkout-pets) — breaking, surface from run 7 on 1.4.0" in lines
+    assert "    Contract: a contract you cannot view — unaffected" in lines
+    assert sum(line.endswith(" — contract checkout-pets") for line in lines) == 1
+    assert sum(line.endswith(" — contracts a, b") for line in lines) == 1

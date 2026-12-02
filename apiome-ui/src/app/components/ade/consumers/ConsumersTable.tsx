@@ -19,9 +19,10 @@ import {
   CONSUMER_STATUS_LABEL,
   CONSUMER_STATUS_TONE,
   consumerStatus,
-  contractProvenanceLine,
   contractSummaryLine,
+  declaredSurface,
   operationLabel,
+  surfaceProvenanceLine,
   type ConsumerSummary,
 } from './consumersModel';
 
@@ -94,13 +95,14 @@ export interface ConsumersTableProps {
  * @returns The preview, or the reason there is nothing to preview.
  */
 function SurfaceCell({ row }: { row: ConsumerSummary }) {
-  const operations = row.contract?.surface.operations ?? [];
+  const surface = declaredSurface(row);
+  const operations = surface?.operations ?? [];
   const shown = operations.slice(0, PREVIEW_OPERATIONS);
   const remaining = operations.length - shown.length;
 
   return (
     <div className="cns-surface">
-      <span className="cns-surface__line">{contractSummaryLine(row.contract)}</span>
+      <span className="cns-surface__line">{contractSummaryLine(surface)}</span>
       {shown.length > 0 && (
         <span className="cns-surface__ops">
           {shown.map((operation) => (
@@ -197,14 +199,13 @@ export default function ConsumersTable({
         skeletonWidth: '6rem',
         cell: (row) => {
           const status = consumerStatus(row);
+          const provenance = surfaceProvenanceLine(row);
           return (
             <div className="cns-status">
               <Badge variant={CONSUMER_STATUS_TONE[status]} dot>
                 {CONSUMER_STATUS_LABEL[status]}
               </Badge>
-              {row.contract && (
-                <span className="cns-status__meta">{contractProvenanceLine(row.contract)}</span>
-              )}
+              {provenance && <span className="cns-status__meta">{provenance}</span>}
             </div>
           );
         },

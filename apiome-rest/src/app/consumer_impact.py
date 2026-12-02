@@ -56,7 +56,7 @@ that consumer. Declaring fields — which the Pact importer and the UI picker bo
 from __future__ import annotations
 
 from dataclasses import dataclass
-from typing import Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, List, Mapping, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -65,11 +65,15 @@ from .consumer_contract import (
     ConsumerContractField,
     ConsumerContractOperation,
     ConsumerSummary,
+    declared_records,
+    merged_surface,
 )
 
 __all__ = [
     "ConsumerBroker",
+    "ConsumerSavedContract",
     "describe_broker",
+    "describe_saved_contract",
     "CONSUMER_IMPACT_SCHEMA_VERSION",
     "DOCUMENT_WIDE_PREFIXES",
     "MAX_IMPACTS_PER_CONSUMER",
@@ -236,6 +240,9 @@ class ConsumerChangeImpact(BaseModel):
         field_path: Dotted data path or parameter name, for a field match.
         field_location: ``response`` / ``request`` / ``parameter``, for a field match.
         field_status: Response status the field was declared at, for a response field.
+        contracts: Handles of the saved contracts whose cases declare this operation or field
+            (SCT-7.4); empty when only the consumer itself declared it, for a document-wide match, and
+            for a reader who may not see contracts.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -253,6 +260,7 @@ class ConsumerChangeImpact(BaseModel):
     field_path: Optional[str] = Field(default=None, serialization_alias="fieldPath")
     field_location: Optional[str] = Field(default=None, serialization_alias="fieldLocation")
     field_status: Optional[str] = Field(default=None, serialization_alias="fieldStatus")
+    contracts: List[str] = Field(default_factory=list)
 
 
 class ConsumerBroker(BaseModel):
@@ -275,6 +283,27 @@ class ConsumerBroker(BaseModel):
     from_pact: bool = Field(default=False, serialization_alias="fromPact")
     consumer_version: Optional[str] = Field(default=None, serialization_alias="consumerVersion")
     pact_sha: Optional[str] = Field(default=None, serialization_alias="pactSha")
+
+
+class ConsumerSavedContract(BaseModel):
+    """A saved contract that declares part of a consumer's surface (SCT-7.4, #7415).
+
+    Attributes:
+        slug: The contract's handle, or ``None`` when the reader may not see contracts.
+        name: Its name, or ``None`` when the reader may not see contracts.
+        run: The run that declared the surface, when known.
+        version_label: The specification version that run checked.
+        verdict: What the change set does to this contract's surface: ``breaking`` / ``non-breaking`` /
+            ``docs-only`` / ``unaffected``.
+    """
+
+    model_config = ConfigDict(extra="forbid", populate_by_name=True)
+
+    slug: Optional[str] = None
+    name: Optional[str] = None
+    run: Optional[int] = None
+    version_label: Optional[str] = Field(default=None, serialization_alias="versionLabel")
+    verdict: str
 
 
 class ConsumerVerdict(BaseModel):
@@ -302,6 +331,9 @@ class ConsumerVerdict(BaseModel):
         truncated: True when ``impacts`` was cut at :data:`MAX_IMPACTS_PER_CONSUMER`.
         broker: The Pact Broker pacticipant behind this consumer, or ``None`` for a consumer that
             is registered by hand and has no pacticipant bound (PFX-7.4).
+        saved_contracts: The saved contracts whose runs declare part of this consumer's surface, each
+            with its own verdict (SCT-7.4). ``contract_id`` and its siblings describe the surface the
+            consumer declared or published itself, and are empty when only saved contracts declare one.
     """
 
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
@@ -330,6 +362,9 @@ class ConsumerVerdict(BaseModel):
     impacts: List[ConsumerChangeImpact] = Field(default_factory=list)
     truncated: bool = False
     broker: Optional[ConsumerBroker] = None
+    saved_contracts: List[ConsumerSavedContract] = Field(
+        default_factory=list, serialization_alias="savedContracts"
+    )
 
 
 class ChangeAttribution(BaseModel):
@@ -661,6 +696,112 @@ def _summarize(
     return base
 
 
+#: One surface's matches: change position → impacts.
+_Matches = Dict[int, List[ConsumerChangeImpact]]
+
+
+def _match_surface(
+    changes: Sequence[ClassifiedChange],
+    change_segments: Sequence[Tuple[str, ...]],
+    document_wide: Sequence[bool],
+    operations: Sequence[ConsumerContractOperation],
+) -> _Matches:
+    """Every change that touches one declared surface.
+
+    Args:
+        changes: The classified changes.
+        change_segments: Each change's pointer, pre-split.
+        document_wide: Whether each change reaches every caller.
+        operations: The surface's operations.
+
+    Returns:
+        Change position → its impacts on this surface; a change that touches nothing is absent.
+    """
+    matches: _Matches = {}
+    index = _SurfaceIndex(operations)
+    for position, change in enumerate(changes):
+        if document_wide[position]:
+            matches[position] = [_document_impact(change)]
+            continue
+
+        segments = change_segments[position]
+        fields_by_operation: Dict[int, List[ConsumerContractField]] = {}
+        operation_hits: List[int] = []
+        seen_fields: set[int] = set()
+
+        for entry in index.candidates(segments):
+            if entry.field is None:
+                if entry.operation_index not in operation_hits:
+                    operation_hits.append(entry.operation_index)
+                continue
+            if id(entry.field) in seen_fields:
+                continue
+            if not _segments_overlap(segments, entry.segments):
+                continue
+            seen_fields.add(id(entry.field))
+            fields_by_operation.setdefault(entry.operation_index, []).append(entry.field)
+
+        found: List[ConsumerChangeImpact] = []
+        for operation_index, fields in fields_by_operation.items():
+            operation = operations[operation_index]
+            found.extend(_field_impact(change, operation, field) for field in fields)
+        for operation_index in operation_hits:
+            if operation_index in fields_by_operation:
+                # A field match is the more specific statement; do not count it twice.
+                continue
+            operation = operations[operation_index]
+            if not _operation_wide_match(
+                segments, operation, index.operation_segments[operation_index]
+            ):
+                continue
+            found.append(_operation_impact(change, operation))
+
+        if found:
+            matches[position] = found
+    return matches
+
+
+def _union_matches(surfaces: Sequence[Tuple[Optional[str], _Matches]]) -> _Matches:
+    """One consumer's matches over every surface that says what it uses (SCT-7.4).
+
+    The same operation or field declared by several surfaces is one impact naming every saved contract
+    that declares it. An operation match is dropped when another surface has a field match for the same
+    change on that operation: the field is the more specific statement.
+
+    Args:
+        surfaces: ``(saved contract handle or None, its matches)`` per surface.
+
+    Returns:
+        Change position → the distinct impacts.
+    """
+    union: Dict[int, Dict[Tuple[Any, ...], ConsumerChangeImpact]] = {}
+    for slug, matches in surfaces:
+        for position, impacts in matches.items():
+            rows = union.setdefault(position, {})
+            for impact in impacts:
+                key = (
+                    impact.match,
+                    impact.method,
+                    impact.path,
+                    impact.declared_pointer,
+                    impact.field_path,
+                    impact.field_location,
+                    impact.field_status,
+                )
+                row = rows.setdefault(key, impact)
+                if slug and impact.match != MATCH_DOCUMENT and slug not in row.contracts:
+                    row.contracts.append(slug)
+    out: _Matches = {}
+    for position, rows in union.items():
+        with_fields = {(i.method, i.path) for i in rows.values() if i.match == MATCH_FIELD}
+        out[position] = [
+            impact
+            for impact in rows.values()
+            if impact.match != MATCH_OPERATION or (impact.method, impact.path) not in with_fields
+        ]
+    return out
+
+
 def analyze_consumer_impact(
     diff: ClassifiedDiff,
     summaries: Sequence[ConsumerSummary],
@@ -673,9 +814,10 @@ def analyze_consumer_impact(
 
     Args:
         diff: The CTG-1.1 classification of the base→head pair.
-        summaries: Every live consumer in the project with its current contract, as returned by
-            :func:`~app.consumer_contract_store.list_consumer_summaries`. A consumer without a
-            contract is kept and reported ``undeclared`` rather than dropped.
+        summaries: Every live consumer in the project with its current contract and the saved
+            contracts naming it, as returned by
+            :func:`~app.consumer_contract_store.list_consumer_summaries`. A consumer no surface
+            describes is kept and reported ``undeclared`` rather than dropped.
         base_version_id: Revision id of the diff's base side, when known. Used only to tell a
             consumer whether its surface was resolved against that same revision.
         max_impacts_per_consumer: Cap on enumerated impacts per consumer. Counts and
@@ -700,59 +842,38 @@ def analyze_consumer_impact(
     for summary in summaries:
         consumer = summary.consumer
         contract = summary.contract
-        surface = contract.surface if contract else None
-        operations = list(surface.operations) if surface else []
-        declared = contract is not None
+        records = declared_records(summary)
+        declared = bool(records)
+        # For the counts; each surface is matched on its own, as it was declared.
+        surface = merged_surface(records)
+        operations = surface.operations if surface else []
 
-        impacts: List[ConsumerChangeImpact] = []
-        matched: Dict[Tuple[str, str, str], ClassifiedChange] = {}
-        touched_operations: set[str] = set()
+        surfaces: List[Tuple[Optional[str], _Matches]] = []
+        saved_contracts: List[ConsumerSavedContract] = []
+        if contract is not None:
+            surfaces.append(
+                (None, _match_surface(changes, change_segments, document_wide, contract.surface.operations))
+            )
+        for use in summary.saved_contracts:
+            if use.surface is None:
+                continue
+            found = _match_surface(changes, change_segments, document_wide, use.surface.surface.operations)
+            surfaces.append((use.slug, found))
+            run = use.surface.source_metadata.get("run")
+            saved_contracts.append(
+                ConsumerSavedContract(
+                    slug=use.slug,
+                    name=use.name,
+                    run=run if isinstance(run, int) else None,
+                    version_label=use.surface.version_label,
+                    verdict=_verdict_for((changes[p].severity for p in found), declared=True),
+                )
+            )
 
-        if declared:
-            index = _SurfaceIndex(operations)
-            for position, change in enumerate(changes):
-                if document_wide[position]:
-                    impacts.append(_document_impact(change))
-                    matched[_change_key(change)] = change
-                    continue
-
-                segments = change_segments[position]
-                fields_by_operation: Dict[int, List[ConsumerContractField]] = {}
-                operation_hits: List[int] = []
-                seen_fields: set[int] = set()
-
-                for entry in index.candidates(segments):
-                    if entry.field is None:
-                        if entry.operation_index not in operation_hits:
-                            operation_hits.append(entry.operation_index)
-                        continue
-                    if id(entry.field) in seen_fields:
-                        continue
-                    if not _segments_overlap(segments, entry.segments):
-                        continue
-                    seen_fields.add(id(entry.field))
-                    fields_by_operation.setdefault(entry.operation_index, []).append(entry.field)
-
-                found: List[ConsumerChangeImpact] = []
-                for operation_index, fields in fields_by_operation.items():
-                    operation = operations[operation_index]
-                    found.extend(_field_impact(change, operation, field) for field in fields)
-                    touched_operations.add(operation.pointer)
-                for operation_index in operation_hits:
-                    if operation_index in fields_by_operation:
-                        # A field match is the more specific statement; do not count it twice.
-                        continue
-                    operation = operations[operation_index]
-                    if not _operation_wide_match(
-                        segments, operation, index.operation_segments[operation_index]
-                    ):
-                        continue
-                    found.append(_operation_impact(change, operation))
-                    touched_operations.add(operation.pointer)
-
-                if found:
-                    impacts.extend(found)
-                    matched[_change_key(change)] = change
+        matches = _union_matches(surfaces)
+        impacts: List[ConsumerChangeImpact] = [i for p in sorted(matches) for i in matches[p]]
+        matched = {_change_key(changes[position]): changes[position] for position in sorted(matches)}
+        touched_operations = {(i.method, i.path) for i in impacts if i.match != MATCH_DOCUMENT}
 
         for key in matched:
             attributed.setdefault(key, []).append(consumer.slug)
@@ -785,6 +906,7 @@ def analyze_consumer_impact(
                 impacts=impacts[:max_impacts_per_consumer],
                 truncated=truncated,
                 broker=(brokers or {}).get(consumer.id),
+                saved_contracts=saved_contracts,
             )
         )
 
@@ -886,6 +1008,32 @@ def describe_broker(broker: ConsumerBroker) -> str:
     return text
 
 
+def describe_saved_contract(contract: ConsumerSavedContract) -> str:
+    """One phrase naming a saved contract and what the change set does to it, as the CLI prints it.
+
+    Args:
+        contract: The verdict's saved contract.
+
+    Returns:
+        E.g. ``Pets for checkout (`checkout-pets`) — breaking, surface from run 7 on 1.4.0``.
+    """
+    text = f"{contract.name} (`{contract.slug}`)" if contract.slug else "a contract you cannot view"
+    text += f" — {contract.verdict}"
+    if contract.run is not None:
+        text += f", surface from run {contract.run}"
+        if contract.version_label:
+            text += f" on {contract.version_label}"
+    return text
+
+
+def _impact_contracts(impact: ConsumerChangeImpact) -> str:
+    """The suffix naming the saved contracts an impact comes from, or an empty string."""
+    if not impact.contracts:
+        return ""
+    noun = "contract" if len(impact.contracts) == 1 else "contracts"
+    return f" — {noun} " + ", ".join(f"`{slug}`" for slug in impact.contracts)
+
+
 def render_consumer_impact_markdown(report: ConsumerImpactReport) -> str:
     """Render a consumer impact report as stable markdown.
 
@@ -918,6 +1066,9 @@ def render_consumer_impact_markdown(report: ConsumerImpactReport) -> str:
         if verdict.broker is not None:
             lines.append(f"Pact Broker: {describe_broker(verdict.broker)}")
             lines.append("")
+        for saved in verdict.saved_contracts:
+            lines.append(f"Contract: {describe_saved_contract(saved)}")
+            lines.append("")
         if not verdict.declared:
             lines.append(
                 "This consumer is registered but has declared no surface, so no verdict can be "
@@ -939,7 +1090,7 @@ def render_consumer_impact_markdown(report: ConsumerImpactReport) -> str:
         for impact in verdict.impacts:
             lines.append(
                 f"- **[{impact.severity}]** {_impact_target(impact)} "
-                f"(`{impact.rule_id}`) — `{impact.pointer}`"
+                f"(`{impact.rule_id}`) — `{impact.pointer}`{_impact_contracts(impact)}"
             )
         if verdict.truncated:
             lines.append(
