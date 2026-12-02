@@ -179,7 +179,10 @@ describe('Contracts landing', () => {
     const { container } = open();
     const empty = await screen.findByTestId('ctl-empty');
     expect(empty).toHaveTextContent('No contracts yet');
-    expect(within(empty).getByRole('button', { name: /Check a payload/ })).toBeInTheDocument();
+    expect(within(empty).getByRole('link', { name: /Check a payload/ })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/check',
+    );
     await screen.findByTestId('ctl-new');
     expect(screen.queryByRole('group', { name: 'Contract status' })).toBeNull();
     expect(screen.queryByLabelText('Contracts summary')).toBeNull();
@@ -269,13 +272,23 @@ describe('Contracts landing', () => {
     expect(replace).toHaveBeenLastCalledWith('/ade/dashboard/contracts');
   });
 
+  it('opens the Check page from the header and the ways in', async () => {
+    open();
+    expect(await screen.findByTestId('ctl-check')).toHaveAttribute('href', '/ade/dashboard/contracts/check');
+    expect(screen.getByTestId('ctl-way-check')).toHaveAttribute('href', '/ade/dashboard/contracts/check');
+    expect(within(screen.getByTestId('contracts-tabs')).getByRole('link', { name: /Check/ })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/check',
+    );
+  });
+
   it('opens the command of an action with no screen yet', async () => {
     open();
-    fireEvent.click(await screen.findByTestId('ctl-check'));
+    fireEvent.click(await screen.findByTestId('ctl-way-trace'));
     const dialog = await screen.findByTestId('ctl-command-dialog');
-    expect(dialog).toHaveTextContent('Check a payload');
+    expect(dialog).toHaveTextContent('Check a workflow trace');
     expect(within(dialog).getByTestId('command-block-code')).toHaveTextContent(
-      'apiome contract check exchange.json --project <project> --version <version>',
+      'apiome contract trace checkout.har --project <project> --version <version> --workflow <workflow>',
     );
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
     await waitFor(() => expect(screen.queryByTestId('ctl-command-dialog')).toBeNull());

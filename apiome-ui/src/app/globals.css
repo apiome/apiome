@@ -47316,6 +47316,482 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ==========================================================================
+ * Check a payload — SCT-6.2 (#7404).
+ * Authority: docs/mockups/contract-testing/check.html. The page frame, cards,
+ * step numbers, fields and drop zone reuse the .ppub form classes above; these
+ * draw what is the Check page's own: the three-column Against row, the request
+ * and response columns, the body editor, the windowed entry tables, the result
+ * tiles and the findings. Tokens only.
+ * ========================================================================== */
+
+.ctk-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 900px) {
+  .ctk-grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ctk-mono {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.ctk-caps {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ctk-side {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ctk-side__legend {
+  padding: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.ctk-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-line__method,
+.ctk-line__status {
+  flex: none;
+  inline-size: 6.5rem;
+}
+
+.ctk-headers {
+  min-block-size: 3.5rem;
+}
+
+.ctk-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.ctk-editor__frame {
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-canvas);
+}
+
+/* The editor as a plain text box: what a fixture render draws, where Monaco does not load. */
+.ctk-editor__plain {
+  display: block;
+  inline-size: 100%;
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  resize: vertical;
+}
+
+.ctk-editor__lint,
+.ctk-editor__marks {
+  margin: 0;
+  font-size: var(--fs-xs);
+}
+
+.ctk-editor__lint {
+  color: var(--warn-fg);
+}
+
+.ctk-editor__marks {
+  color: var(--danger-fg);
+}
+
+.ctk-detected {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.ctk-upload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ctk-drop--over {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ctk-options {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4);
+}
+
+/* Why a disabled action is disabled, beside it. */
+.ctk-why {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.ctk-why--end {
+  margin-inline-start: auto;
+  text-align: end;
+}
+
+.ctk-why--start {
+  margin-inline-end: auto;
+}
+
+/* --- the entry list and the batch list (windowed) ------------------------- */
+
+.ctk-entries {
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--bg-surface);
+}
+
+.ctk-entries__bar,
+.ctk-entries__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+}
+
+.ctk-entries__foot {
+  justify-content: space-between;
+  border-block-start: 1px solid var(--border);
+}
+
+.ctk-entries__name {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ctk-entries__check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-entries__none {
+  margin: 0;
+  padding: var(--space-4) var(--space-3);
+  border-block-start: 1px solid var(--border);
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.ctk-filter {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+}
+
+.ctk-filter__glyph {
+  position: absolute;
+  inset-inline-start: var(--space-2);
+  inline-size: var(--fs-sm);
+  block-size: var(--fs-sm);
+  color: var(--fg-muted);
+  pointer-events: none;
+}
+
+.ctk-filter__input {
+  inline-size: 17rem;
+  max-inline-size: 100%;
+  min-block-size: 2rem;
+  padding-inline: calc(var(--space-2) * 2 + var(--fs-sm)) var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-canvas);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.ctk-filter__input:focus-visible,
+.ctk-rows:focus-visible,
+.ctk-rows__open:focus-visible,
+.ctk-link:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.ctk-rows {
+  max-block-size: 20rem;
+  overflow: auto;
+  border-block-start: 1px solid var(--border);
+}
+
+.ppub-card > .ctk-rows {
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+}
+
+.ctk-rows__table {
+  inline-size: 100%;
+  border-collapse: collapse;
+  font-size: var(--fs-sm);
+}
+
+.ctk-rows__table th {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 1;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  text-align: start;
+}
+
+.ctk-rows__table td {
+  block-size: 2.25rem;
+  padding: 0 var(--space-3);
+  border-block-start: 1px solid var(--border);
+  color: var(--fg);
+  white-space: nowrap;
+}
+
+.ctk-rows__table td.ctk-rows__spacer {
+  padding: 0;
+  border: 0;
+}
+
+.ctk-rows__table tr[aria-current='true'] td {
+  background: var(--accent-soft);
+}
+
+.ctk-rows__tick {
+  inline-size: 2.5rem;
+}
+
+.ctk-rows__call {
+  max-inline-size: 0;
+  inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.ctk-rows__target {
+  margin-inline-start: var(--space-2);
+}
+
+.ctk-rows__num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ctk-rows__open {
+  padding: 0;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: none;
+  cursor: pointer;
+}
+
+/* --- the result ------------------------------------------------------------ */
+
+.ctk-entry,
+.ctk-group,
+.ctk-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ctk-result-title {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-operation {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.ctk-link {
+  color: var(--accent-fg);
+  font-size: var(--fs-sm);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ctk-tiles {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.ctk-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+}
+
+.ctk-tile__value {
+  color: var(--fg);
+  font-size: var(--fs-xl);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.ctk-tile__skeleton {
+  inline-size: 2rem;
+  block-size: var(--fs-xl);
+}
+
+.ctk-passed,
+.ctk-unresolved__title {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.ctk-unresolved {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--warn-soft);
+}
+
+.ctk-unresolved__title {
+  font-weight: 600;
+}
+
+.ctk-candidates,
+.ctk-finding__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-findings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ctk-finding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+
+.ctk-finding--ignored {
+  background: var(--bg-inset);
+}
+
+.ctk-finding__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-finding__message {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ctk-code {
+  padding: 0 var(--space-1);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.ctk-finding__where {
+  margin: 0;
+  color: var(--fg-muted);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+}
+
+.ctk-compare {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+@media (max-width: 640px) {
+  .ctk-compare,
+  .ctk-tiles {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ctk-pre {
+  margin: var(--space-1) 0 0;
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-inset);
+  color: var(--fg);
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.ctk-pre--spec {
+  box-shadow: inset 3px 0 0 var(--border-strong);
+}
+
+.ctk-pre--sent {
+  box-shadow: inset 3px 0 0 var(--danger-fg);
+}
+
+/* ==========================================================================
  * The same, from anywhere — CommandBlock (PFX-8.2, #7299).
  * Authority: docs/mockups/pacts/*.html (.ct-cli). A card of pills, the
  * command in an inset well, notes, and what the command cannot carry.

@@ -23,11 +23,13 @@
  * **Run now**; **Check a payload** stays (it stores nothing). Anything in the address that cannot
  * be used is said under the toolbar, never dropped.
  *
- * Until the Check, Contracts, Runs and Workflows screens ship (SCT-6.2–6.6), each action opens its
- * `apiome contract` command instead of a page.
+ * **Check a payload** opens its page (SCT-6.2, #7404). Until the Contracts, Runs and Workflows
+ * screens ship (SCT-6.3–6.6), each other action opens its `apiome contract` command instead of a
+ * page.
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { FileUp, Plus, ScanSearch, Search, Workflow } from 'lucide-react';
 import {
@@ -187,9 +189,11 @@ export default function ContractsOverviewClient({ query }: { query: OverviewQuer
           ],
         }}
         primaryAction={
-          <Button onClick={() => setCommand(wayCommand('check'))} data-testid="ctl-check">
-            <ScanSearch aria-hidden />
-            Check a payload
+          <Button asChild data-testid="ctl-check">
+            <Link href={WAY.check.route ?? CONTRACTS_CRUMBS[1].href}>
+              <ScanSearch aria-hidden />
+              Check a payload
+            </Link>
           </Button>
         }
       />
@@ -289,9 +293,11 @@ export default function ContractsOverviewClient({ query }: { query: OverviewQuer
                 title="No contracts yet"
                 description="Check a payload, or start a contract."
                 action={
-                  <Button onClick={() => setCommand(wayCommand('check'))} data-testid="ctl-empty-check">
-                    <ScanSearch aria-hidden />
-                    Check a payload
+                  <Button asChild data-testid="ctl-empty-check">
+                    <Link href={WAY.check.route ?? CONTRACTS_CRUMBS[1].href}>
+                      <ScanSearch aria-hidden />
+                      Check a payload
+                    </Link>
                   </Button>
                 }
                 data-testid="ctl-empty"

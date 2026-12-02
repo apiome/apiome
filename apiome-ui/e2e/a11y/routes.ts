@@ -398,6 +398,18 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // SCT-6.2 (#7404): Check a payload — the form filled in, a failed result (findings grouped by
+    // part, the spec beside what was sent) and the Upload tab listing a HAR capture's entries,
+    // dumped by `tests/contracts-check-ui.test.tsx`.
+    id: 'contracts-check',
+    mockup: 'contract-testing/check.html',
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['contracts-check.html', 'contracts-check-result.html', 'contracts-check-har.html'],
+    },
+  },
+  {
     // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',

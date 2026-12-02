@@ -113,7 +113,7 @@ export const CONTRACT_TESTING_TABS: readonly ContractTestingTab[] = [
     label: 'Check',
     href: `${CONTRACTS_ROUTE}/check`,
     description: 'Check a payload against an operation of a spec',
-    shipped: false,
+    shipped: true,
   },
   {
     id: 'contracts',
@@ -590,8 +590,9 @@ export const TRACE_COMMAND =
 export const LIST_COMMAND = 'apiome contract list';
 
 /**
- * "Start something", grouped by who is asking (the mockup's three cards). Until SCT-6.2–6.6 ship
- * their screens, each entry opens its `apiome contract` command.
+ * "Start something", grouped by who is asking (the mockup's three cards). **Check a payload** opens
+ * its page (SCT-6.2); until SCT-6.3–6.6 ship their screens, each other entry opens its
+ * `apiome contract` command.
  */
 export const WAYS_IN: readonly WayInGroup[] = [
   {
@@ -602,7 +603,7 @@ export const WAYS_IN: readonly WayInGroup[] = [
         id: 'check',
         title: 'Check a payload',
         description: 'A request, a response, curl or a HAR. Nothing is saved.',
-        command: CHECK_COMMAND,
+        route: `${CONTRACTS_ROUTE}/check`,
       },
       {
         id: 'trace',

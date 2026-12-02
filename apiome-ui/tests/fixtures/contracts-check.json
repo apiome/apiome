@@ -1,0 +1,216 @@
+{
+  "projects": [
+    { "id": "11111111-1111-4111-8111-111111111111", "slug": "payments-api", "name": "Payments API" },
+    { "id": "22222222-2222-4222-8222-222222222222", "slug": "ledger-api", "name": "Ledger API" }
+  ],
+  "versions": [
+    { "id": "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa", "versionId": "3.1.0", "published": false },
+    { "id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb", "versionId": "3.0.2", "published": true }
+  ],
+  "document": {
+    "openapi": "3.1.0",
+    "info": { "title": "Payments API", "version": "3.1.0" },
+    "servers": [{ "url": "https://api.acme.dev/v3" }],
+    "paths": {
+      "/payments": {
+        "post": {
+          "operationId": "createPayment",
+          "parameters": [{ "name": "Idempotency-Key", "in": "header", "required": true, "schema": { "type": "string" } }],
+          "responses": {
+            "201": {
+              "description": "Created",
+              "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Payment" } } }
+            }
+          }
+        }
+      },
+      "/payments/{paymentId}": {
+        "get": { "operationId": "getPayment", "responses": { "200": { "description": "The payment" } } }
+      },
+      "/payments/{paymentId}/refunds": {
+        "post": { "responses": { "201": { "description": "Refunded" } } }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Payment": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "id": { "type": "string" },
+            "status": { "type": "string" },
+            "amount": { "type": "integer", "minimum": 1 }
+          }
+        }
+      }
+    }
+  },
+  "form": {
+    "method": "POST",
+    "url": "https://api.acme.dev/v3/payments",
+    "requestHeaders": "Content-Type: application/json",
+    "requestBody": "{\n  \"amount\": 1250,\n  \"currency\": \"EUR\",\n  \"customerId\": \"cus_42\"\n}",
+    "status": "201",
+    "responseHeaders": "Content-Type: application/json\nLocation: /v3/payments/pay_9f31",
+    "responseBody": "{\n  \"id\": \"pay_9f31\",\n  \"status\": \"pending\",\n  \"amount\": \"1250\",\n  \"receiptUrl\": \"https://r.acme.dev/9f31\"\n}"
+  },
+  "failed": {
+    "format": "apiome.contract.check-report/v1",
+    "spec": { "ref": "project/payments-api/3.1.0", "kind": "project", "artifactSlug": "payments-api", "versionLabel": "3.1.0" },
+    "profile": "balanced",
+    "mode": "provider",
+    "verdict": "failed",
+    "summary": { "exchanges": 1, "byVerdict": { "passed": 0, "failed": 1, "unchecked": 0 } },
+    "exchanges": [
+      {
+        "index": 0,
+        "request": { "method": "POST", "target": "https://api.acme.dev/v3/payments" },
+        "resolution": {
+          "outcome": "matched",
+          "reason": "POST /payments is POST /payments",
+          "source": "request",
+          "operation": { "operationId": "createPayment", "method": "POST", "path": "/payments", "pointer": "/paths/~1payments/post" }
+        },
+        "verdict": "failed",
+        "expect": "valid",
+        "profile": "balanced",
+        "findings": [
+          {
+            "code": "request.header.missing",
+            "severity": "warning",
+            "part": "header",
+            "exchangePointer": "/request/headers",
+            "specPointer": "/paths/~1payments/post/parameters/0",
+            "message": "the request does not send the required header 'Idempotency-Key'"
+          },
+          {
+            "code": "response.body.schema",
+            "severity": "error",
+            "part": "body",
+            "exchangePointer": "/response/body/json/amount",
+            "specPointer": "/components/schemas/Payment/properties/amount/type",
+            "message": "the response body at /amount does not satisfy its schema (type): '1250' is not of type 'integer'",
+            "expected": "integer",
+            "actual": "1250",
+            "keyword": "type"
+          },
+          {
+            "code": "response.body.undeclared-property",
+            "severity": "error",
+            "part": "body",
+            "exchangePointer": "/response/body/json/receiptUrl",
+            "specPointer": "/components/schemas/Payment/additionalProperties",
+            "message": "the response body sends 'receiptUrl', which Payment does not declare",
+            "actual": "https://r.acme.dev/9f31"
+          }
+        ],
+        "unchecked": [],
+        "expiredIgnores": [],
+        "responseKey": "201"
+      }
+    ]
+  },
+  "passed": {
+    "format": "apiome.contract.check-report/v1",
+    "spec": { "ref": "project/payments-api/3.1.0", "versionLabel": "3.1.0" },
+    "verdict": "passed",
+    "exchanges": [
+      {
+        "index": 0,
+        "request": { "method": "GET", "target": "https://api.acme.dev/v3/payments/pay_9f31" },
+        "resolution": {
+          "outcome": "matched",
+          "reason": "GET /payments/pay_9f31 is GET /payments/{paymentId}",
+          "source": "request",
+          "operation": { "operationId": "getPayment", "method": "GET", "path": "/payments/{paymentId}" }
+        },
+        "verdict": "passed",
+        "expect": "valid",
+        "findings": [],
+        "unchecked": []
+      }
+    ]
+  },
+  "unchecked": {
+    "format": "apiome.contract.check-report/v1",
+    "spec": { "ref": "project/payments-api/3.1.0", "versionLabel": "3.1.0" },
+    "verdict": "unchecked",
+    "exchanges": [
+      {
+        "index": 0,
+        "request": { "method": "POST", "target": "https://api.acme.dev/v3/payments" },
+        "resolution": {
+          "outcome": "matched",
+          "reason": "POST /payments is POST /payments",
+          "source": "request",
+          "operation": { "operationId": "createPayment", "method": "POST", "path": "/payments" }
+        },
+        "verdict": "unchecked",
+        "expect": "valid",
+        "findings": [],
+        "unchecked": [
+          {
+            "part": "body",
+            "exchangePointer": "/request/body",
+            "reason": "the request body is application/xml, which this check does not read yet"
+          }
+        ]
+      }
+    ]
+  },
+  "ambiguous": {
+    "format": "apiome.contract.check-report/v1",
+    "spec": { "ref": "project/payments-api/3.1.0", "versionLabel": "3.1.0" },
+    "verdict": "unchecked",
+    "exchanges": [
+      {
+        "index": 0,
+        "request": { "method": "GET", "target": "https://api.acme.dev/v3/payments/latest" },
+        "resolution": {
+          "outcome": "ambiguous",
+          "reason": "GET /payments/latest fits more than one operation",
+          "source": "request",
+          "verdict": "unchecked",
+          "candidates": [
+            { "operationId": "getPayment", "method": "GET", "path": "/payments/{paymentId}" },
+            { "operationId": "getLatestPayment", "method": "GET", "path": "/payments/latest" }
+          ]
+        },
+        "verdict": "unchecked",
+        "expect": "valid",
+        "findings": [],
+        "unchecked": [],
+        "reason": "GET /payments/latest fits more than one operation"
+      }
+    ]
+  },
+  "noMethod": {
+    "format": "apiome.contract.check-report/v1",
+    "spec": { "ref": "project/payments-api/3.1.0", "versionLabel": "3.1.0" },
+    "verdict": "unchecked",
+    "exchanges": [
+      {
+        "index": 0,
+        "request": { "method": "DELETE", "target": "https://api.acme.dev/v3/payments" },
+        "resolution": {
+          "outcome": "no-method",
+          "reason": "/payments has no DELETE operation",
+          "source": "request",
+          "verdict": "unchecked",
+          "methods": ["POST"]
+        },
+        "verdict": "unchecked",
+        "expect": "valid",
+        "findings": [],
+        "unchecked": []
+      }
+    ]
+  },
+  "contracts": {
+    "items": [
+      { "id": "c1", "slug": "mobile-checkout", "name": "Mobile checkout" },
+      { "id": "c2", "slug": "partner-refunds", "name": "Partner refunds" }
+    ],
+    "next_cursor": null
+  }
+}
