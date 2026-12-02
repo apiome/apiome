@@ -141,7 +141,7 @@ export const CONTRACT_TESTING_TABS: readonly ContractTestingTab[] = [
     label: 'Settings',
     href: `${CONTRACTS_ROUTE}/settings`,
     description: 'Workspace defaults for checks and runs',
-    shipped: false,
+    shipped: true,
   },
 ];
 

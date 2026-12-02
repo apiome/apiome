@@ -24,6 +24,7 @@ from starlette.concurrency import run_in_threadpool
 
 from .auth import validate_authentication
 from .contract_check_report import negotiate_format
+from .contract_settings_service import with_workspace_ignore
 from .contract_check_service import CheckError, build_policy
 from .contract_trace_report import render_trace_report
 from .contract_trace_service import TraceCheckRequestBody, check_trace_request, parse_trace_check_request
@@ -86,7 +87,7 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
     steps = 0
     try:
         body: TraceCheckRequestBody = parse_trace_check_request(body_bytes)
-        policy = build_policy(body)
+        policy = with_workspace_ignore(build_policy(body), db.execute_query, str(tenant_id))
         report, steps = check_trace_request(body, tenant_id=str(tenant_id), database=db, policy=policy)
     except CheckError as exc:
         count_contract_check(_KIND, "too-large" if exc.status_code == 413 else "invalid", steps)

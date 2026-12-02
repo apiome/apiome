@@ -51838,3 +51838,117 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------------------------------------------------------------------------------------------
+   Contracts settings (SCT-6.8, #7410). `.cts` the page, `.cts-main` its stacked cards, `.cts-choices`
+   the two radio columns of Defaults, `.cts-keep` the retention fields, `.cts-rules` / `.cts-rule` the
+   ignore list, `.cts-add` the inline rule form, `.cts-note` the read-only note, `.cts-save` Save with
+   the reason beside it. Tokens only.
+   --------------------------------------------------------------------------------------------- */
+.cts,
+.cts-main,
+.cts-skeleton {
+  display: grid;
+  gap: var(--space-4);
+  min-inline-size: 0;
+}
+
+.cts-skeleton__card {
+  block-size: 8rem;
+  border-radius: var(--r-md);
+}
+
+.cts-note {
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.cts-save {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+
+.cts-choices {
+  display: grid;
+  gap: var(--space-4);
+  grid-template-columns: minmax(0, 1fr);
+}
+
+@media (min-width: 48rem) {
+  .cts-choices {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.cts-sub {
+  margin: 0 0 var(--space-2);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.cts-keep {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-3) var(--space-5);
+}
+
+.cts-keep__field {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.cts-keep__field input {
+  inline-size: 7rem;
+}
+
+.cts-rules {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cts-rule {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+}
+
+.cts-add {
+  display: grid;
+  gap: var(--space-3);
+  grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
+  padding: var(--space-3);
+  border: 1px dashed var(--border);
+  border-radius: var(--r-md);
+}
+
+.cts-add__field {
+  display: grid;
+  gap: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.cts-add__field--wide,
+.cts-add__actions {
+  grid-column: 1 / -1;
+}

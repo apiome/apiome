@@ -47,7 +47,7 @@ describe('the tab row', () => {
   });
 
   it('draws only the screens that exist', () => {
-    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check', 'contracts', 'runs', 'workflows']);
+    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check', 'contracts', 'runs', 'workflows', 'settings']);
     expect(shippedTabs(CONTRACT_TESTING_TABS.map((tab) => ({ ...tab, shipped: true })))).toHaveLength(6);
   });
 

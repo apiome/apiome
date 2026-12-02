@@ -56,6 +56,7 @@ from .contract_service import (
     resolve_team_id,
     update_case,
 )
+from .contract_settings_service import workspace_defaults
 from .contract_store import (
     ContractConflictError,
     ContractNotFoundError,
@@ -321,8 +322,12 @@ class ContractCreateBody(_CaseSource):
     project: str = Field(description=_SETTINGS_DOC["project"], examples=["petstore"])
     description: Optional[str] = Field(default=None, description=_SETTINGS_DOC["description"])
     version_policy: str = Field(default=POLICY_LATEST_PUBLISHED, description=_SETTINGS_DOC["version_policy"])
-    profile: str = Field(default="balanced", description=_SETTINGS_DOC["profile"])
-    mode: str = Field(default="provider", description=_SETTINGS_DOC["mode"])
+    profile: Optional[str] = Field(
+        default=None, description=_SETTINGS_DOC["profile"] + " Left out: the workspace's default (SCT-6.8)."
+    )
+    mode: Optional[str] = Field(
+        default=None, description=_SETTINGS_DOC["mode"] + " Left out: the workspace's default (SCT-6.8)."
+    )
     ignore: List[Dict[str, Any]] = Field(default_factory=list, description=_SETTINGS_DOC["ignore"])
     owner_team: Optional[str] = Field(default=None, description=_SETTINGS_DOC["owner_team"])
     consumer: Optional[str] = Field(default=None, description=_SETTINGS_DOC["consumer"])
@@ -735,12 +740,13 @@ def create_saved_contract(
             tenant_id,
             body.model_dump(include={"project", "owner_team", "consumer", "ignore", "labels"}, exclude_none=True),
         )
+        defaults = workspace_defaults(db.execute_query, tenant_id)
         fields = ContractFields(
             name=body.name,
             description=body.description,
             version_policy=body.version_policy,
-            profile=body.profile,
-            mode=body.mode,
+            profile=body.profile or defaults["profile"],
+            mode=body.mode or defaults["mode"],
             **values,
         )
         cases = _new_cases(body)

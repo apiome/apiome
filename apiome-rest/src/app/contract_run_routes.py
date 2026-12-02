@@ -46,6 +46,7 @@ from .contract_automation import policy_target_key
 from .contract_check_report import negotiate_format, render_report
 from .contract_check_service import CheckError
 from .contract_model import ContractInvalidError, pinned_version
+from .contract_settings_service import workspace_ignore_rules
 from .contract_run_service import (
     RunPlan,
     RunRefusedError,
@@ -558,7 +559,9 @@ def start_contract_run(
         cases, disabled = select_cases(
             revision["cases"], list_cases(db.execute_query, tenant_id, contract["id"]), body.cases
         )
-        policy, policy_out = build_policy(contract, profile=body.profile)
+        policy, policy_out = build_policy(
+            contract, profile=body.profile, workspace_ignore=workspace_ignore_rules(db.execute_query, tenant_id)
+        )
         spec, target = resolve_target(contract, tenant_id, db, version=body.version)
     except RunRefusedError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc

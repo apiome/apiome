@@ -37,6 +37,7 @@ from typing import Any, Dict, List, Mapping, Optional
 from .consumer_contract_store import ConsumerActor
 from .contract_check_service import CheckError
 from .contract_model import POLICY_EVERY_VERSION, POLICY_LATEST_PUBLISHED, ContractInvalidError
+from .contract_settings_service import workspace_ignore_rules
 from .contract_run_service import (
     RunPlan,
     RunRefusedError,
@@ -435,7 +436,9 @@ def process_queue_item(database: Any, row: Mapping[str, Any]) -> str:
         if not cases:
             _close(database, row, OUTCOME_SKIPPED, reason=SKIP_NO_CASES)
             return OUTCOME_SKIPPED
-        policy, policy_out = build_policy(contract)
+        policy, policy_out = build_policy(
+            contract, workspace_ignore=workspace_ignore_rules(database.execute_query, tenant_id)
+        )
         spec, target = resolve_target(contract, tenant_id, database, version=row["version_id"])
     except (RunRefusedError, CheckError, ContractInvalidError, LookupError) as exc:
         _close(database, row, OUTCOME_ERROR, reason=str(exc))

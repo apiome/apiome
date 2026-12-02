@@ -58,6 +58,14 @@ BODY: Dict[str, Any] = {
 
 
 @pytest.fixture(autouse=True)
+def _no_workspace_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests have no database: the workspace has no Contracts settings (SCT-6.8)."""
+    monkeypatch.setattr(
+        "app.contract_settings_service._fetch_row", lambda *_args, **_kwargs: None
+    )
+
+
+@pytest.fixture(autouse=True)
 def authenticated() -> Iterator[None]:
     """Every request is the test principal; counts and budgets start empty."""
     app.dependency_overrides[validate_authentication] = lambda: _AUTH

@@ -35,6 +35,7 @@ from .contract_check_service import CheckError
 from .contract_exchange import ExchangeParseError
 from .contract_exchange_har import HarFilters
 from .contract_model import ContractInvalidError
+from .contract_settings_service import workspace_ignore_rules
 from .contract_run_service import RunRefusedError, build_policy
 from .contract_seed import (
     Harvest,
@@ -366,7 +367,9 @@ def _trace_review(
     named = (trace.get("workflow") or {}) if trace else {"id": workflow_id}
     ref = str(named.get("revision") or bound.reference)
     loaded = load_workflow(ref, str(named.get("id")), tenant_id=tenant_id, database=db)
-    policy, stored_policy = build_policy(contract)
+    policy, stored_policy = build_policy(
+        contract, workspace_ignore=workspace_ignore_rules(db.execute_query, tenant_id)
+    )
     return review_trace_candidates(
         harvest,
         workflow=loaded,
@@ -433,7 +436,9 @@ def _run(
             )
             candidates = len(review["candidates"])
         else:
-            policy, stored_policy = build_policy(contract)
+            policy, stored_policy = build_policy(
+                contract, workspace_ignore=workspace_ignore_rules(db.execute_query, tenant_id)
+            )
             harvest = _harvest(
                 source, body, auth_data, tenant_id, contract, bound, filters=filters, session_id=session_id
             )

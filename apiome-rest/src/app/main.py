@@ -200,6 +200,7 @@ from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
 from .contract_run_routes import router as contract_run_router
 from .contract_run_routes import workspace_router as contract_workspace_run_router
+from .contract_settings_routes import router as contract_settings_router
 from .contract_exchange_routes import router as contract_exchange_router
 from .contract_file_routes import router as contract_file_router
 from .contract_seed_routes import router as contract_seed_router
@@ -504,6 +505,9 @@ app.include_router(contract_trace_router)
 # contract_workspace_run_router: GET /v1/tenants/{t}/contracts/runs — every run of the workspace (SCT-6.5, #7407).
 # Mounted before contract_router so the literal `runs` is never read as a contract handle.
 app.include_router(contract_workspace_run_router)
+# contract_settings_router: GET|PUT /v1/tenants/{t}/contracts/settings — the Contracts settings (SCT-6.8, #7410).
+# Mounted before contract_router for the same reason: `settings` is a reserved handle.
+app.include_router(contract_settings_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).

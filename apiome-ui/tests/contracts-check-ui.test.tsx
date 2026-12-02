@@ -213,6 +213,42 @@ describe('Check a payload: the page', () => {
     expect(replace).toHaveBeenLastCalledWith('/ade/dashboard/contracts/check?project=payments-api&version=3.1.0');
   });
 
+  it('starts from the workspace defaults when the address names no strictness or reading (SCT-6.8)', async () => {
+    answers['/api/contracts/settings'] = () => ({
+      status: 200,
+      body: {
+        success: true,
+        default_profile: 'strict',
+        default_mode: 'consumer',
+        run_keep_count: 200,
+        run_keep_days: 180,
+        ignore: [],
+        agent_run_start: false,
+        gate_policy: 'warn',
+        configured: true,
+        can_edit: false,
+        updated_at: null,
+      },
+    });
+    open({});
+    await waitFor(() => expect(screen.getByTestId('ctk-profile-strict')).toHaveAttribute('data-state', 'on'));
+    expect(screen.getByTestId('ctk-mode-consumer')).toHaveAttribute('data-state', 'on');
+  });
+
+  it('keeps the strictness and reading an address names over the defaults (SCT-6.8)', async () => {
+    window.history.pushState({}, '', '/ade/dashboard/contracts/check?profile=lenient&mode=provider');
+    try {
+      answers['/api/contracts/settings'] = () => {
+        throw new Error('the defaults are not needed when the address names both');
+      };
+      open({ profile: 'lenient', mode: 'provider' });
+      await waitFor(() => expect(screen.getByTestId('ctk-profile-lenient')).toHaveAttribute('data-state', 'on'));
+      expect(screen.getByTestId('ctk-mode-provider')).toHaveAttribute('data-state', 'on');
+    } finally {
+      window.history.pushState({}, '', '/');
+    }
+  });
+
   it('says what in the address it could not use', async () => {
     open({ project: 'gone', profile: 'harsh' });
     const notices = await screen.findByTestId('ctk-notices');

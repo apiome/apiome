@@ -418,7 +418,8 @@ unreadable input is refused with the same code as the API (for example
 workspace.
 
 **Starting runs is off by default.** A run is stored in a contract's history, so `contract_run_start`
-works only when the workspace has switched **Agents may start runs** on in **Contracts → Settings**.
+works only when the workspace has switched **Agents can start contract runs** on in
+[**Contracts → Settings**](contracts-settings.mdx#agents).
 While it is off the tool is refused with `mcp-contract-agent-action-off`, and each refusal is written
 to the [access audit](../../govern/access-audit.mdx) as `contracts.agent.refused`. A run an agent
 starts is audited as `contracts.run.create` like any other, and its message says an agent started it.

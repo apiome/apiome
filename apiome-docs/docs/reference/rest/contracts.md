@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 30 operations."
+description: "REST endpoints tagged contracts: 32 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.742.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.743.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 30 operations
+Tag: `contracts` · 32 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -280,6 +280,62 @@ Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts
 | --- | --- | --- |
 | 200 | Successful response for read a project's contract count and latest verdicts. | `application/json` [`ContractProjectVerdictsOut`](#schema-contractprojectverdictsout) |
 | 404 | `contracts-project-not-found`: no project or Catalog item with this slug. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/settings` {#read-contract-settings-v1-tenants-tenant-slug-contracts-settings-get}
+
+**Read the Contracts settings**
+
+The workspace's Contracts settings: the strictness profile and reading mode a new contract and the Check page start with, the run retention (`run_keep_count` runs per contract and `run_keep_days` days; the newest finished run per version is always kept), the workspace-wide `ignore` rules every contract run and check applies after its own, `agent_run_start` (whether an MCP agent may start a run) and `gate_policy` (`off`, `warn` or `block`: what the Publish dialog does with failing bound contracts). `configured: false` shows the defaults of a workspace that never saved settings. `can_edit` says whether the caller may change them (`contracts:delete`).
+
+Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_settings_v1_tenants__tenant_slug__contracts_settings_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read the contracts settings. | `application/json` [`WorkspaceContractSettings`](#schema-workspacecontractsettings) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/contracts/settings` {#save-contract-settings-v1-tenants-tenant-slug-contracts-settings-put}
+
+**Save the Contracts settings**
+
+Replace every setting. Each ignore rule needs a `reason` and at least one of `code`, `pointer` or `operation`; an `expires` date is optional and an expired rule stops ignoring. A rule the check engine refuses is `422 contracts-settings-invalid` naming the rule. Retention takes effect at the next sweep; the defaults apply to contracts and checks created from now on. The change is audited as `contracts.settings.update` with the names of the settings that changed.
+
+Requires `contracts:delete` (the Contracts admin permission); API keys need full access.
+
+Operation id: `save_contract_settings_v1_tenants__tenant_slug__contracts_settings_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for save the contracts settings.
+
+- `application/json` — [`ContractSettingsBody`](#schema-contractsettingsbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for save the contracts settings. | `application/json` [`WorkspaceContractSettings`](#schema-workspacecontractsettings) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}` {#read-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-get}
@@ -1009,8 +1065,8 @@ The body of ``POST …/contracts``.
 | `project` | string | yes | The bound project: its id or slug. |
 | `description` | string or null | no | Free text (at most 5,000 characters). |
 | `version_policy` | string | no | `pinned:<version label or revision id>`, `latest-published` (default) or `every-version`. |
-| `profile` | string | no | `strict`, `balanced` (default) or `lenient`. |
-| `mode` | string | no | `provider` (default) or `consumer`. |
+| `profile` | string or null | no | `strict`, `balanced` (default) or `lenient`. Left out: the workspace's default (SCT-6.8). |
+| `mode` | string or null | no | `provider` (default) or `consumer`. Left out: the workspace's default (SCT-6.8). |
 | `ignore` | array of object | no | Ignore rules, as a check takes them (`code`, `pointer`, `operation`, `reason`, `expires`). |
 | `owner_team` | string or null | no | The owner team: its id or slug. |
 | `consumer` | string or null | no | A consumer of the registry: its id. |
@@ -1202,6 +1258,20 @@ A contract's run schedule and how its last tick went.
 | `created_at` | string (date-time) or null | no | Creation timestamp (ISO 8601). |
 | `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
 
+### `ContractSettingsBody` {#schema-contractsettingsbody}
+
+The body of ``PUT …/contracts/settings``: every setting (the call replaces them all).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `default_profile` | enum `"strict"`, `"balanced"`, `"lenient"` | yes | Strictness a new contract and the Check page start with. |
+| `default_mode` | enum `"provider"`, `"consumer"` | yes | How responses are read (`provider` or `consumer`) by default. |
+| `run_keep_count` | integer | yes | Keep each contract's newest N runs. |
+| `run_keep_days` | integer | yes | Also keep every run younger than D days. |
+| `ignore` | array of object | yes | Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD). |
+| `agent_run_start` | boolean | yes | Whether an MCP-connected agent may start a contract run. |
+| `gate_policy` | enum `"off"`, `"warn"`, `"block"` | yes | The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason). |
+
 ### `ContractStatusOut` {#schema-contractstatusout}
 
 The contract's latest verdict per version-policy target, for badges and gates.
@@ -1257,3 +1327,20 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `WorkspaceContractSettings` {#schema-workspacecontractsettings}
+
+The workspace's settings, as ``GET`` and ``PUT`` answer.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `default_profile` | enum `"strict"`, `"balanced"`, `"lenient"` | yes | Strictness a new contract and the Check page start with. |
+| `default_mode` | enum `"provider"`, `"consumer"` | yes | How responses are read (`provider` or `consumer`) by default. |
+| `run_keep_count` | integer | yes | Keep each contract's newest N runs. |
+| `run_keep_days` | integer | yes | Also keep every run younger than D days. |
+| `ignore` | array of object | yes | Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD). |
+| `agent_run_start` | boolean | yes | Whether an MCP-connected agent may start a contract run. |
+| `gate_policy` | enum `"off"`, `"warn"`, `"block"` | yes | The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason). |
+| `configured` | boolean | yes | `false` while the workspace has never saved settings (these are defaults). |
+| `can_edit` | boolean | yes | Whether the caller may change them (`contracts:delete`). |
+| `updated_at` | string (date-time) or null | no | When they were last saved. |

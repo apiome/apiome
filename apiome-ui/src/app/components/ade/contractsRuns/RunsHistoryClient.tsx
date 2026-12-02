@@ -45,6 +45,8 @@ import {
   type RunsQuery,
   type WorkspaceRun,
 } from '@lib/contracts-runs';
+import { retentionText, type ContractsSettings } from '@lib/contracts-settings';
+import { fetchSettings } from '../contractsSettings/settingsApi';
 import { failed, fetchContractChoices, fetchProjects, fetchRunDetail, fetchWorkspaceRuns, type ContractChoice, type ProjectChoice } from './runsApi';
 
 /** How often a running row is read again. */
@@ -73,6 +75,7 @@ export function RunsHistoryClient({ query, now = () => new Date() }: RunsHistory
   const [contracts, setContracts] = React.useState<ContractChoice[]>([]);
   const [projects, setProjects] = React.useState<ProjectChoice[]>([]);
   const [version, setVersion] = React.useState(query.version);
+  const [retention, setRetention] = React.useState<ContractsSettings | null>(null);
   const alive = React.useRef(true);
   React.useEffect(
     () => () => {
@@ -117,6 +120,7 @@ export function RunsHistoryClient({ query, now = () => new Date() }: RunsHistory
   React.useEffect(() => {
     void fetchContractChoices().then((answer) => alive.current && !failed(answer) && setContracts(answer));
     void fetchProjects().then((answer) => alive.current && !failed(answer) && setProjects(answer));
+    void fetchSettings().then((answer) => alive.current && !failed(answer) && setRetention(answer));
   }, []);
 
   // Read each running row again until it ends.
@@ -353,7 +357,7 @@ export function RunsHistoryClient({ query, now = () => new Date() }: RunsHistory
               <div className="ctx-table-foot">
                 <span className="ppx__meta" data-testid="crs-count">
                   {runs.length === 1 ? '1 run' : `${runs.length} runs`}
-                  {state.cursor || next ? ' on this page' : ''} · kept for 180 days or the last 200 per contract
+                  {state.cursor || next ? ' on this page' : ''} · {retentionText(retention)}
                 </span>
                 <div className="ctx-pager">
                   <Button
