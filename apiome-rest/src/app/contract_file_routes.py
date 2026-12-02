@@ -19,9 +19,10 @@ audited as ``contracts.contract.update`` with ``change: file-import``.
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Union
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from pydantic import BaseModel, Field
 
 from .auth import validate_authentication
 from .consumer_contract_store import actor_from_auth
@@ -35,14 +36,16 @@ from .contract_file_service import (
     error_pointer,
     export_contract,
     match_previous,
+    plan_import,
     read_upload,
     settings_changes,
 )
-from .contract_model import ContractInvalidError, ContractTooLargeError
+from .contract_model import ContractInvalidError, ContractTooLargeError, cases_hash, check_slug, prepare_cases
 from .contract_routes import (
     _ERRORS,
     _IF_MATCH,
     _SLUG_PATH,
+    ContractOut,
     ContractWriteOut,
     _entropy,
     _http_error,
@@ -54,7 +57,14 @@ from .contract_routes import (
     _tenant_id,
 )
 from .contract_service import build_case_redactor, case_advice, load_bound_version, parse_if_match
-from .contract_store import ContractConflictError, import_contract, list_cases, read_contract
+from .contract_store import (
+    ContractConflictError,
+    ContractNotFoundError,
+    case_snapshots,
+    import_contract,
+    list_cases,
+    read_contract,
+)
 from .contracts_audit import record_contract_audit
 from .database import db
 from .permissions import Action, Resource, enforce_permission
@@ -74,6 +84,45 @@ SCHEMA_MEDIA_TYPE = "application/schema+json"
 CACHE_CONTROL = "public, max-age=3600"
 
 _FILE_NAMES = {"yaml": "{slug}.contract.yaml", "json": "{slug}.contract.json", "zip": "{slug}.contract.zip"}
+
+
+class ContractFileSettingChange(BaseModel):
+    """One setting a file would change (SCT-6.3 dry run)."""
+
+    key: str = Field(description="The file's key, e.g. `versionPolicy`.")
+    saved: Any = Field(default=None, description="The saved contract's value, as an export writes it.")
+    file: Any = Field(default=None, description="The file's value.")
+
+
+class ContractFileCaseChange(BaseModel):
+    """One case a file would add, change or remove (SCT-6.3 dry run)."""
+
+    change: Literal["added", "changed", "removed"]
+    name: str = Field(description="The case's name (`#n` for an unnamed case).")
+
+
+class ContractFilePlanOut(BaseModel):
+    """What importing a file would do (`dry_run=true`): nothing is saved."""
+
+    dry_run: Literal[True] = True
+    outcome: Literal["create", "change", "no-change"] = Field(
+        description="`create` when no live contract has the handle; `no-change` when importing changes nothing."
+    )
+    contract: Optional[ContractOut] = Field(default=None, description="The live contract, when there is one.")
+    settings: List[ContractFileSettingChange] = Field(default_factory=list)
+    cases: List[ContractFileCaseChange] = Field(
+        default_factory=list, description="Added and changed cases in file order, then removed ones."
+    )
+    reordered: bool = Field(default=False, description="The cases both have are in a different order.")
+    case_count: int = Field(description="The file's case count.")
+    revision_created: bool = Field(description="Whether importing would add a revision.")
+    create: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "For `create`: the `POST /contracts` body that creates the contract (no cases); import the file "
+            "into it afterwards. Creating needs `contracts:create`."
+        ),
+    )
 
 
 async def read_upload_body(request: Request) -> bytes:
@@ -179,6 +228,70 @@ def export_contract_file(
     return response
 
 
+def _dry_run(tenant_id: str, slug: str, upload: Any, expected: Optional[str]) -> Dict[str, Any]:
+    """What importing ``upload`` into ``slug`` would do — SCT-6.3 (#7405). Writes nothing.
+
+    The file goes through the import's own reading: its settings are resolved (an unknown project or
+    team is refused), its cases matched with the stored ones by name, validated and redacted against
+    the version the file binds. A handle no live contract has plans a ``create``.
+
+    Args:
+        tenant_id: The caller's tenant.
+        slug: The handle in the URL.
+        upload: The read upload (:func:`app.contract_file_service.read_upload`).
+        expected: The ``If-Match`` revision hash, or ``None``.
+
+    Returns:
+        The plan (:class:`ContractFilePlanOut`).
+
+    Raises:
+        ContractInvalidError: A setting or case the import would refuse (or a handle that cannot be
+            created).
+        HTTPException: 412 when ``expected`` is not the contract's revision hash.
+    """
+    try:
+        contract: Optional[Dict[str, Any]] = read_contract(db.execute_query, tenant_id, slug=slug)
+    except ContractNotFoundError:
+        contract = None
+    if contract is None:
+        if expected is not None:
+            raise _precondition_failed(None)
+        check_slug(slug)
+        changes = settings_changes(db.execute_query, tenant_id, upload.document, {})
+        bound = load_bound_version(
+            _project_stub(tenant_id, changes["project_id"], changes["version_policy"]), tenant_id, db
+        )
+        redact = build_case_redactor(bound, entropy_detection=_entropy(tenant_id), previous=[None] * len(upload.cases))
+        prepared = prepare_cases(list(upload.cases), redact=redact)
+        return plan_import(slug=slug, document=upload.document, changes=changes, prepared=prepared, contract=None)
+    head = contract["revision"]["content_hash"]
+    if expected is not None and expected != head:
+        raise _precondition_failed(head)
+    changes = settings_changes(db.execute_query, tenant_id, upload.document, contract)
+    current = list_cases(db.execute_query, tenant_id, contract["id"])
+    cases, previous = match_previous(current, upload.cases)
+    rebound = (changes["project_id"], changes["version_policy"]) != (
+        (contract.get("project") or {}).get("id"),
+        contract.get("version_policy"),
+    )
+    binding = _project_stub(tenant_id, changes["project_id"], changes["version_policy"]) if rebound else contract
+    bound = load_bound_version(binding, tenant_id, db)
+    redact = build_case_redactor(bound, entropy_detection=_entropy(tenant_id), previous=previous)
+    prepared = prepare_cases(cases, redact=redact)
+    plan = plan_import(
+        slug=slug,
+        document=upload.document,
+        changes=changes,
+        prepared=prepared,
+        contract=contract,
+        current=current,
+        previous=previous,
+        snapshots=case_snapshots(db.execute_query, tenant_id, contract["id"]),
+        content_hash=cases_hash(prepared),
+    )
+    return {**plan, "contract": _out(contract)}
+
+
 @router.put(
     "/{tenant_slug}/contracts/{contract_slug}/file",
     summary="Import a contract file",
@@ -194,9 +307,13 @@ def export_contract_file(
         "`If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, "
         "a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases "
         "is `413`.\n\n"
+        "`dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings "
+        "and cases it would change, whether it would add a revision, and — when no live contract has the handle — "
+        "`outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as "
+        "for the import, so a file the import would refuse is refused the same way.\n\n"
         "Requires `contracts:edit`; API keys need `contracts:write`."
     ),
-    response_model=ContractWriteOut,
+    response_model=Union[ContractWriteOut, ContractFilePlanOut],
     openapi_extra={
         "requestBody": {
             "required": True,
@@ -222,6 +339,7 @@ def import_contract_file(
         default=None, max_length=64, description="The commit the file comes from (its SHA); named in the message."
     ),
     message: Optional[str] = Query(default=None, max_length=900, description="The revision's message."),
+    dry_run: bool = Query(default=False, description="Save nothing; answer what the import would do."),
     if_match: Optional[str] = _IF_MATCH,
     body: bytes = Depends(read_upload_body),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -234,12 +352,13 @@ def import_contract_file(
         contract_slug: The handle of the live contract to import into.
         commit: The commit SHA the file comes from.
         message: The revision's message.
+        dry_run: Answer the plan (:func:`app.contract_file_service.plan_import`) and save nothing.
         if_match: The revision hash the caller read.
         body: The upload.
         auth_data: The authenticated principal.
 
     Returns:
-        ``{contract, cases, advice, revision_created}``.
+        ``{contract, cases, advice, revision_created}``, or the plan for ``dry_run``.
 
     Raises:
         HTTPException: 404, 409, 412, 413 or 422.
@@ -253,6 +372,8 @@ def import_contract_file(
         upload = read_upload(body)
         origins = upload.origins
         expected = parse_if_match(if_match)
+        if dry_run:
+            return _dry_run(tenant_id, contract_slug, upload, expected)
         contract = read_contract(db.execute_query, tenant_id, slug=contract_slug)
         head = contract["revision"]["content_hash"]
         if expected is not None and expected != head:

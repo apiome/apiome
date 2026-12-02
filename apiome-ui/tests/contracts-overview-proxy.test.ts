@@ -59,7 +59,7 @@ describe('/api/contracts', () => {
   });
 
   it.each([
-    ['an unknown parameter', '?state=deleted'],
+    ['an unknown parameter', '?sort=name'],
     ['a repeated parameter', '?q=a&q=b'],
     ['an empty parameter', '?q='],
     ['an unknown verdict', '?verdict=red'],

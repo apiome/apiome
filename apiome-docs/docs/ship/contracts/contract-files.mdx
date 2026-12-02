@@ -229,7 +229,8 @@ curl -X PUT "$APIOME_URL/v1/tenants/acme/contracts/checkout/file?commit=$GITHUB_
   --data-binary @contracts/checkout.contract.yaml
 ```
 
-The contract must exist — create it first with `POST /contracts`. Then the file states the whole
+The contract must exist — create it first with `POST /contracts`, or ask a
+[dry run](#see-what-an-import-would-do) for the body that creates it. Then the file states the whole
 contract:
 
 - **Settings** replace the stored ones. A key the file leaves out is cleared (`description`,
@@ -247,6 +248,47 @@ Every exchange is redacted before it is stored and resolved against the version 
 the answer holds the `contract`, its `cases`, the `advice` and `revision_created`, as every case write
 does. An import that changes nothing is not written to the audit trail; one that does is recorded
 as `contracts.contract.update` with `change: file-import`.
+
+### See what an import would do
+
+Add `dry_run=true` to read and check the file exactly as the import would, and save nothing. The
+answer says what importing it would do:
+
+```bash
+curl -X PUT "$APIOME_URL/v1/tenants/acme/contracts/checkout/file?dry_run=true" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/yaml" \
+  --data-binary @contracts/checkout.contract.yaml
+```
+
+```json
+{
+  "dry_run": true,
+  "outcome": "change",
+  "settings": [{ "key": "profile", "saved": "balanced", "file": "strict" }],
+  "cases": [
+    { "change": "changed", "name": "Rex" },
+    { "change": "added", "name": "Add pet" }
+  ],
+  "reordered": false,
+  "case_count": 3,
+  "revision_created": true,
+  "create": null
+}
+```
+
+- `outcome` is `change`, `no-change`, or `create` when no live contract has the handle.
+- `settings` lists each setting the file changes by its key in the file, with the saved value and
+  the file's.
+- `cases` lists the cases added and changed in file order, then the ones removed, by name;
+  `reordered` says the cases both have are in another order. `revision_created` says whether the
+  import would add a revision.
+- For `create`, `create` holds the `POST /contracts` body that creates the contract. Create it, then
+  import the file. Creating needs **Contracts** → **Create**.
+
+A file the import would refuse is refused the same way, with the same `pointer`. **Import contract
+files** on the [Contracts screen](saved-contracts.mdx#import-contract-files) shows this answer for
+each file before anything is saved.
 
 ### Errors
 

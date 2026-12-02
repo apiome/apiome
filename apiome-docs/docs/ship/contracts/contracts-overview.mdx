@@ -64,14 +64,14 @@ the search box and shows every contract instead.
 **Check a payload** opens the [Check a payload](check-a-payload.mdx#in-the-app) page, from the page
 header and from **Start something**.
 
-Until the **Contracts**, **Runs** and **Workflows** screens are added, each other action on this
-page opens a dialog with the [`apiome contract` command](contracts-cli.mdx) that does it, ready to
-copy:
+**New contract** (page header, **Start something**) and **Import contract files** (**⋯** menu,
+**Start something**) open their dialogs on the [**Contracts** tab](saved-contracts.mdx#on-the-contracts-screen).
+
+Until the **Runs** and **Workflows** screens are added, each other action on this page opens a
+dialog with the [`apiome contract` command](contracts-cli.mdx) that does it, ready to copy:
 
 | Action | Where | Command |
 | --- | --- | --- |
-| **New contract** | Page header, **Start something** | `apiome contract push` with a [contract file](contract-files.mdx) |
-| **Import contract files** | **⋯** menu, **Start something** | `apiome contract push ./contracts` |
 | **Check a workflow trace** | **⋯** menu, **Start something** | `apiome contract trace` — see [Workflow traces](workflow-traces.mdx) |
 | **Test contracts in CI** | **Start something** | `apiome contract test` — see [Contracts in CI](contracts-ci.mdx) |
 | **Run history** | **Start something** | `apiome contract runs list` — see [Contract runs](contract-runs.mdx) |
@@ -81,9 +81,10 @@ or **Download as a file**.
 
 ## Tabs
 
-The tab row under the title holds one tab per screen of the area. Today it holds **Overview**
-and **Check**; **Contracts**, **Runs**, **Workflows** and **Settings** are added as their screens
-ship.
+The tab row under the title holds one tab per screen of the area. Today it holds **Overview**,
+**Check** and **Contracts** (every saved contract — see
+[Saved contracts](saved-contracts.mdx#on-the-contracts-screen)); **Runs**, **Workflows** and
+**Settings** are added as their screens ship.
 
 ## A new workspace
 

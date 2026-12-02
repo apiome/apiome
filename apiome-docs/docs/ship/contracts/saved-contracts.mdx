@@ -2,20 +2,135 @@
 title: "Saved contracts"
 description: What a saved contract holds, its cases, revisions and project binding.
 sidebar_position: 5
-tags: [contracts, testing, cases, revisions, version policy, schedule, examples, HAR, mock capture, reference]
+tags: [contracts, testing, cases, revisions, version policy, schedule, examples, HAR, mock capture, import, reference]
 ---
 
 A [check](check-a-payload.mdx) answers once and keeps nothing. A **saved contract** keeps the
 exchanges you rely on, gives them a name, and says which project — and which versions of it — they
 must keep holding against, so the same check can run again whenever the spec changes.
 
-You save and edit contracts [from the API](#from-the-api) or
+You list, create and import contracts [on the **Contracts** screen](#on-the-contracts-screen),
+[from the API](#from-the-api) or
 [from the CLI](contracts-cli.mdx#list-and-read-saved-contracts), keep them in a repository as
 [contract files](contract-files.mdx), and run them as [Contract runs](contract-runs.mdx) describes.
 You rarely have to write the first cases by hand:
 [start from examples, a recording or the mock](#start-from-examples-a-recording-or-the-mock).
-Saving one from the **Contracts** screen is not yet available.
 To check a recorded run of an Arazzo workflow rather than single calls, see [Workflow traces](workflow-traces.mdx).
+
+## On the Contracts screen
+
+To see every saved contract, **click "Contracts"** in the **Ship** group of the left rail, then
+**click the "Contracts" tab**. The page is **All contracts**.
+
+<Screenshot id="contracts-list" alt="All contracts: the Contracts tab row, Import contract files and New contract in the header, a toolbar with search, project and owner filters, the verdict chips and Deleted, and a bulk bar reading 2 selected with Run against, Label, Download files and Delete above a table of five contracts with their handle, project, the versions they are checked against, cases, last run, verdict, owner and labels." />
+
+Each row shows the contract's name over its handle, its **Project** (**Project deleted** when the
+project is gone — the contract is kept), the versions it is **Checked against**, its **Cases**, its
+**Last run**, the **Verdict** of that run, its **Owner** and its **Labels**.
+
+### Find a contract
+
+- Type in **Search contracts…** and press **Enter** to match part of a handle, name or description.
+- Choose a project in **All projects**, or a team in **Any owner**.
+- Choose a verdict: **Failing**, **Unchecked**, **Never run** or **Passing**. **All** shows every
+  contract.
+- **Click a label** in a row to list only the contracts with that label. **Click the "label: …"
+  chip** to show every label again.
+- **Click "Deleted"** to list the deleted contracts instead.
+
+The address keeps what you chose, so you can share or bookmark the view. When nothing matches,
+**click "Clear filters"**. The list shows 25 contracts at a time; **click "Next"** for more.
+
+### Act on several contracts
+
+Tick the box at the start of each row you want, or the box in the header for every row on the
+page. A bar opens above the table:
+
+| Button | What it does |
+| --- | --- |
+| **Run against…** | Runs each chosen contract. Leave **Version** empty to use each contract's own [version policy](#version-policy), or type a version such as `3.1.0` (drafts included) to run them all against it. |
+| **Label** | **Add a label** to every chosen contract, or **Remove a label** from them. |
+| **Download files** | Downloads each contract as a [contract file](contract-files.mdx), `<handle>.contract.yaml`. |
+| **Delete** | Asks first, then deletes the chosen contracts. They stop running and move to the Deleted view. |
+
+If one contract refuses an action, the dialog names it and says why; the others still go through.
+**Click "Clear selection"** to close the bar.
+
+### Create a contract
+
+1. **Click "New contract"** in the page header. The dialog also opens at
+   `/ade/dashboard/contracts/contracts/new`.
+2. Type a **Name**, such as `Mobile checkout`. The **Handle** follows it (`mobile-checkout`);
+   **click "Change"** to type your own. `check`, `check-trace` and `settings` are reserved.
+3. Choose the **Project** the cases are checked against.
+4. Under **Check it against**, choose one:
+   - **The version I pick** — then choose the version (drafts are marked *draft*).
+   - **The latest published version** — moves forward when a version is published.
+   - **Every version, drafts included** — a run finds a break before the version is published.
+5. Choose the **Strictness**, how to **Read responses as** (**Provider** or **Consumer**), and an
+   **Owner team** if a team owns the contract. When the project has registered consumers, you can
+   also pick the **Consumer** whose calls these are.
+6. Choose the **First cases**:
+   - **Start empty** — add cases later with **Save as a contract case** on the
+     [Check a payload](check-a-payload.mdx#in-the-app) page.
+   - **Paste** — raw HTTP, a curl command or an [exchange](exchange-format.mdx). The box says what it
+     detected.
+   - **Upload** — a HAR capture or exchange files. Every entry becomes a case.
+   - **The spec's examples**, **Review a HAR** or **The mock** — the contract is created with no
+     cases, then the [review dialog](#the-review-dialog) opens so you keep only the cases you want.
+7. **Click "Create contract"**. The button stays disabled, with the reason beside it, until the form
+   is complete.
+
+<Screenshot id="contracts-new" alt="The New contract dialog: Name Mobile checkout with the handle mobile-checkout, Project Payments API, Check it against with The version I pick chosen and version 3.0.2, Strictness Strict, Read responses as Provider, Owner team Mobile team, Consumer iOS app, and First cases with Paste chosen among Start empty, Upload, The spec's examples, Review a HAR and The mock." />
+
+A contract holds at most 500 cases. A note above the table says how many cases were created and
+how many [match no operation](#advice-what-each-case-resolves-to) yet.
+
+### Import contract files
+
+**Import contract files** brings in contracts kept in a repository as
+[contract files](contract-files.mdx), and shows what each file would do before anything is saved.
+
+1. **Click "Import contract files"** in the page header. The dialog also opens at
+   `/ade/dashboard/contracts/contracts?import=1`.
+2. Drop `.contract.yaml` files (or `.yml`, `.json`), or a `.contract.zip` — a contract file with the
+   files its `$file` cases name, as the [export](contract-files.mdx#export) writes it with
+   `format=zip`. The file's name gives the contract's handle: `checkout.contract.yaml` is the
+   contract `checkout`.
+3. Read **What happens** for each file:
+   - **Creates** — no contract has the handle yet; it is created with the file's cases.
+   - **Changes** — what changes, such as *1 setting changed, 2 cases added, 1 edited — new
+     revision*, with each changed setting below.
+   - **No change** — the file says what is already saved.
+   - **Refused** — the file cannot be imported. The reason starts with the place in the file, such
+     as `/cases/3/expect`. Refused files are skipped.
+4. Type a **Revision message** if you want one.
+5. **Click "Import N contracts"**. Only the files that create or change something are written. When
+   nothing would change, the dialog says **Nothing to change.** and **Import** stays disabled.
+
+<Screenshot id="contracts-import" alt="The Import contract files dialog listing four files: checkout.contract.yaml Changes 1 setting changed, 1 case added, 1 edited — new revision, with profile: balanced → strict below; fraud-checks.contract.yaml Creates 1 case; same.contract.yaml No change; broken.contract.yaml Refused /cases/0/expect; and notes.txt Refused as not a contract file. Below are the Revision message Sync from mobile-app and the matching apiome contract push command." />
+
+If someone changes a contract between the check and **Import**, that file is refused rather than
+overwritten; drop it again to see the new changes.
+
+### Restore a deleted contract
+
+1. **Click "Deleted"** in the toolbar. The table lists the deleted contracts, with when and by whom
+   each was deleted.
+2. **Click "Restore"** on the contract's row. It comes back with its cases, revisions and runs.
+
+If a live contract has taken the handle since, the restore is refused.
+
+### Who can do what
+
+- Anyone who can view contracts (**Contracts** → **View**) sees the list, its filters and the
+  Deleted view, and no tick boxes.
+- **New contract** and **Run against…** need **Contracts** → **Create**. A file that would create a
+  contract is refused for a role without it.
+- **Import contract files** and **Label** need **Contracts** → **Edit**.
+- **Delete** and **Restore** need **Contracts** → **Delete**.
+- **Download files** needs only **Contracts** → **View**, and shows in the bar for roles that can
+  tick rows.
 
 ## What a contract holds
 
@@ -370,7 +485,8 @@ The **Contracts** screens open the same review as a dialog from a contract's **A
    case shows its first finding and starts unticked. **Change source** goes back without saving.
 4. Select **Add cases**.
 
-The dialog arrives with the Contracts screens, which are not yet available.
+**New contract** opens it when you choose **The spec's examples**, **Review a HAR** or **The mock**
+as the first cases. A contract's own **Add cases** arrives with the contract's page.
 
 <Screenshot id="contract-from-source" alt="The Add cases from what you already have dialog for the Checkout flow contract, showing the review of a HAR file: Source: HAR file with a Change source button; 5 candidate cases from 10 HAR entries, 4 passed and 1 failed; what was skipped (1 unreadable entry, 2 on no operation, 2 duplicates); and a table of candidates with a tick box, the case name, its operation and its verdict. Four passed cases are ticked; the failed DELETE case is unticked and says the request carries none of the credentials the operation requires. Cancel and Add 4 cases are below."/>
 
@@ -486,7 +602,8 @@ saves a new [revision](#revisions) and answers its new `ETag`; `message` is the 
 `GET /contracts` answers `items` and `next_cursor`. Filter with `q` (part of the handle, name or
 description), `project` and `owner` (a slug or id), `label`, and `verdict` (the newest finished
 [run](contract-runs.mdx)'s; `never-run` for a contract with none). `limit` is at most 100; pass `next_cursor`
-as `cursor` for the next page. `state=deleted` lists the deleted contracts instead.
+as `cursor` for the next page. `state=deleted` lists the deleted contracts instead. The
+[Contracts screen](#on-the-contracts-screen) reads the same list.
 
 `GET /contracts/{contract}/revisions` pages the same way with `limit` (at most 200) and
 `before` (the `next_before` of the previous page).

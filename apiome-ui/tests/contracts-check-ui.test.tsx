@@ -675,7 +675,10 @@ describe('Check a payload: ignoring and saving', () => {
     fireEvent.click(screen.getByTestId('ctk-save'));
     let dialog = await screen.findByTestId('ctk-save-dialog');
     await waitFor(() => expect(within(dialog).getByTestId('ctk-save-why')).toHaveTextContent('This project has no contract yet.'));
-    expect(within(dialog).getByTestId('ctk-save-none')).toHaveTextContent('apiome contract push ./contracts');
+    expect(within(within(dialog).getByTestId('ctk-save-none')).getByRole('link', { name: 'Create a contract' })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/contracts/new?project=payments-api',
+    );
     expect(within(dialog).getByTestId('ctk-save-confirm')).toBeDisabled();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     await waitFor(() => expect(screen.queryByTestId('ctk-save-dialog')).toBeNull());

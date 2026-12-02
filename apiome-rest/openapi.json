@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.738.0",
+    "version": "1.739.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -35234,7 +35234,7 @@
           "contracts"
         ],
         "summary": "Import a contract file",
-        "description": "Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision \u2014 none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange is redacted before it is stored and resolved against the bound version (`advice`).\n\n`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.\n\nRequires `contracts:edit`; API keys need `contracts:write`.",
+        "description": "Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision \u2014 none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange is redacted before it is stored and resolved against the bound version (`advice`).\n\n`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.\n\n`dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings and cases it would change, whether it would add a revision, and \u2014 when no live contract has the handle \u2014 `outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as for the import, so a file the import would refuse is refused the same way.\n\nRequires `contracts:edit`; API keys need `contracts:write`.",
         "operationId": "import_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_put",
         "parameters": [
           {
@@ -35305,6 +35305,18 @@
             "description": "The revision's message."
           },
           {
+            "name": "dry_run",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Save nothing; answer what the import would do.",
+              "default": false,
+              "title": "Dry Run"
+            },
+            "description": "Save nothing; answer what the import would do."
+          },
+          {
             "name": "If-Match",
             "in": "header",
             "required": false,
@@ -35371,8 +35383,16 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/ContractWriteOut",
-                  "description": "Response payload for importacontractfileresponse200."
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/ContractWriteOut"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ContractFilePlanOut"
+                    }
+                  ],
+                  "title": "Response Import Contract File V1 Tenants  Tenant Slug  Contracts  Contract Slug  File Put",
+                  "description": "Response Import Contract File V1 Tenants  Tenant Slug  Contracts  Contract Slug  File Put schema."
                 }
               }
             }
@@ -195254,6 +195274,153 @@
         ],
         "title": "ContractCaseRequest",
         "description": "The request a case sends, complete enough to execute against a chosen target."
+      },
+      "ContractFileCaseChange": {
+        "properties": {
+          "change": {
+            "type": "string",
+            "enum": [
+              "added",
+              "changed",
+              "removed"
+            ],
+            "title": "Change",
+            "description": "Change.",
+            "example": "added"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The case's name (`#n` for an unnamed case).",
+            "example": "Pet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "change",
+          "name"
+        ],
+        "title": "ContractFileCaseChange",
+        "description": "One case a file would add, change or remove (SCT-6.3 dry run)."
+      },
+      "ContractFilePlanOut": {
+        "properties": {
+          "dry_run": {
+            "type": "boolean",
+            "const": true,
+            "title": "Dry Run",
+            "default": true,
+            "description": "Dry Run.",
+            "example": true
+          },
+          "outcome": {
+            "type": "string",
+            "enum": [
+              "create",
+              "change",
+              "no-change"
+            ],
+            "title": "Outcome",
+            "description": "`create` when no live contract has the handle; `no-change` when importing changes nothing.",
+            "example": "create"
+          },
+          "contract": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ContractOut"
+              },
+              {
+                "type": "null",
+                "description": "Response payload for contract file plan."
+              }
+            ],
+            "description": "The live contract, when there is one."
+          },
+          "settings": {
+            "items": {
+              "$ref": "#/components/schemas/ContractFileSettingChange"
+            },
+            "type": "array",
+            "title": "Settings",
+            "description": "Settings.",
+            "maxItems": 1000
+          },
+          "cases": {
+            "items": {
+              "$ref": "#/components/schemas/ContractFileCaseChange"
+            },
+            "type": "array",
+            "title": "Cases",
+            "description": "Added and changed cases in file order, then removed ones.",
+            "maxItems": 1000
+          },
+          "reordered": {
+            "type": "boolean",
+            "title": "Reordered",
+            "description": "The cases both have are in a different order.",
+            "default": false,
+            "example": false
+          },
+          "case_count": {
+            "type": "integer",
+            "title": "Case Count",
+            "description": "The file's case count.",
+            "example": 1
+          },
+          "revision_created": {
+            "type": "boolean",
+            "title": "Revision Created",
+            "description": "Whether importing would add a revision.",
+            "example": false
+          },
+          "create": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object",
+                "description": "Response payload for contract file plan."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for contract file plan."
+              }
+            ],
+            "title": "Create",
+            "description": "For `create`: the `POST /contracts` body that creates the contract (no cases); import the file into it afterwards. Creating needs `contracts:create`."
+          }
+        },
+        "type": "object",
+        "required": [
+          "outcome",
+          "case_count",
+          "revision_created"
+        ],
+        "title": "ContractFilePlanOut",
+        "description": "What importing a file would do (`dry_run=true`): nothing is saved."
+      },
+      "ContractFileSettingChange": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key",
+            "description": "The file's key, e.g. `versionPolicy`.",
+            "example": "example"
+          },
+          "saved": {
+            "title": "Saved",
+            "description": "The saved contract's value, as an export writes it."
+          },
+          "file": {
+            "title": "File",
+            "description": "The file's value."
+          }
+        },
+        "type": "object",
+        "required": [
+          "key"
+        ],
+        "title": "ContractFileSettingChange",
+        "description": "One setting a file would change (SCT-6.3 dry run)."
       },
       "ContractGraphqlRequest": {
         "properties": {

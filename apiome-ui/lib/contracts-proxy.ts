@@ -29,7 +29,7 @@ export const CONTRACTS_UNAVAILABLE = 'Contracts are unavailable (apiome-rest not
 
 /** One REST call as the signed-in user: the status and parsed body, or `null` when unreachable. */
 export type RestCall = (
-  method: 'GET' | 'POST' | 'PATCH',
+  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
   headers?: Record<string, string>,
@@ -146,7 +146,7 @@ export function pickSaveRequest(raw: unknown): { ok: true; request: SaveRequest 
  *
  * @param status - REST's status.
  * @param body - REST's body (`detail` is a message or `{ code, message, … }`).
- * @returns `{ success: false, error, code? }` with the status.
+ * @returns `{ success: false, error, code?, pointer? }` with the status.
  */
 export function refusal(status: number, body: unknown): ProxyAnswer {
   const detail = (body as { detail?: unknown } | null)?.detail;
@@ -159,7 +159,13 @@ export function refusal(status: number, body: unknown): ProxyAnswer {
         : `The request was refused (${status}).`;
   return {
     status: status >= 400 ? status : 502,
-    body: { success: false, error: message, ...(typeof doc.code === 'string' ? { code: doc.code } : {}) },
+    body: {
+      success: false,
+      error: message,
+      ...(typeof doc.code === 'string' ? { code: doc.code } : {}),
+      // A contract file's refusal names the JSON Pointer of the problem in the file (SCT-3.5).
+      ...(typeof doc.pointer === 'string' && doc.pointer ? { pointer: doc.pointer } : {}),
+    },
   };
 }
 

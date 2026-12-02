@@ -14,6 +14,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import {
   Alert,
   Button,
@@ -41,7 +42,8 @@ import {
   type ReportEntry,
 } from '@lib/contracts-check';
 import type { Json } from '@lib/contracts-check-payload';
-import { PUSH_COMMAND, type ContractRow } from '@lib/contracts-overview';
+import type { ContractRow } from '@lib/contracts-overview';
+import { NEW_CONTRACT_ROUTE } from '@lib/contracts-list';
 import { failed, fetchProjectContracts, saveCase } from './checkApi';
 
 /** The finding an ignore is asked for, with its exchange's operation. */
@@ -254,7 +256,10 @@ export function SaveCaseDialog({
               </select>
               {contracts?.length === 0 ? (
                 <p className="ppub-hint" data-testid="ctk-save-none">
-                  Create one from contract files first: <code className="ctk-code">{PUSH_COMMAND}</code>
+                  <Link className="ctl-explainer__link" href={`${NEW_CONTRACT_ROUTE}?project=${encodeURIComponent(request?.project ?? '')}`}>
+                    Create a contract
+                  </Link>{' '}
+                  for this project first, then check the payload again.
                 </p>
               ) : null}
             </div>

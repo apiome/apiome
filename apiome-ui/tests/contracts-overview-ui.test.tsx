@@ -293,8 +293,17 @@ describe('Contracts landing', () => {
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
     await waitFor(() => expect(screen.queryByTestId('ctl-command-dialog')).toBeNull());
 
-    fireEvent.click(screen.getByTestId('ctl-way-import'));
-    expect(await screen.findByTestId('ctl-command-dialog')).toHaveTextContent('apiome contract push ./contracts');
+  });
+
+  it('opens New contract and Import contract files on the Contracts list', async () => {
+    open();
+    expect(await screen.findByTestId('ctl-new')).toHaveAttribute('href', '/ade/dashboard/contracts/contracts/new');
+    expect(screen.getByTestId('ctl-way-new')).toHaveAttribute('href', '/ade/dashboard/contracts/contracts/new');
+    expect(screen.getByTestId('ctl-way-import')).toHaveAttribute('href', '/ade/dashboard/contracts/contracts?import=1');
+    expect(within(screen.getByTestId('contracts-tabs')).getByRole('link', { name: /Contracts/ })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/contracts',
+    );
   });
 
   it('opens a row action’s command from the row menu', async () => {

@@ -3235,6 +3235,51 @@
       ]
     },
     {
+      "id": "contracts-list",
+      "route": "/ade/dashboard/contracts/contracts",
+      "waitFor": "[data-testid=\"ctc-bulk\"]",
+      "data": "fixture:hive-a11y/contracts-list.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsList/ContractsListClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ListTables.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/NewContractDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ImportContractsDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/BulkDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-list.ts"
+      ]
+    },
+    {
+      "id": "contracts-new",
+      "route": "/ade/dashboard/contracts/contracts/new",
+      "waitFor": "[data-testid=\"ctc-new-dialog\"]",
+      "data": "fixture:hive-a11y/contracts-new.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsList/ContractsListClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ListTables.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/NewContractDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ImportContractsDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/BulkDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-list.ts"
+      ]
+    },
+    {
+      "id": "contracts-import",
+      "route": "/ade/dashboard/contracts/contracts?import=1",
+      "waitFor": "[data-testid=\"ctc-import-dialog\"]",
+      "data": "fixture:hive-a11y/contracts-import.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsList/ContractsListClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ListTables.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/NewContractDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/ImportContractsDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsList/BulkDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-list.ts"
+      ]
+    },
+    {
       "id": "pact-overview",
       "route": "/ade/dashboard/pacts",
       "waitFor": "[data-testid=\"ctx-integrations-table\"]",

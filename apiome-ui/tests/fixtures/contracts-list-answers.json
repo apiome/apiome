@@ -1,0 +1,856 @@
+{
+  "create": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "GET https://api.example.com/pets/1",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 0,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "GET https://api.example.com/pets/1",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "url": "https://api.example.com/pets/1"
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "GET https://api.example.com/pets/1",
+          "operation": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "ignore": [],
+        "labels": [
+          "web"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Checkout flow",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 1,
+          "content_hash": "751a819e15797194ecbc28ab4d87a13f23d190cde9763c31c8e8853522399ee4",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 1
+        },
+        "slug": "checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 201
+  },
+  "create-from-plan": {
+    "body": {
+      "advice": {
+        "cases": [],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 0,
+        "version": null
+      },
+      "cases": [],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000004",
+        "ignore": [],
+        "labels": [],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Fraud checks",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 0,
+          "content_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 1
+        },
+        "slug": "fraud-checks",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 201
+  },
+  "delete": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": "2026-12-01T10:00:00Z",
+      "deleted_by_label": "ada@example.com",
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "ignore": [],
+      "labels": [
+        "partner"
+      ],
+      "latest_run": null,
+      "latest_verdict": "never-run",
+      "mode": "provider",
+      "name": "Fraud checks",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 1,
+        "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 2
+      },
+      "slug": "fraud-checks",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "import-change": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Rex",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000006",
+            "name": "Owners",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 1,
+            "reason": "no path template fits /owners/1",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000007",
+            "name": "Add pet",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 2,
+            "reason": "no path template fits /pets",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "project/petstore/latest-published",
+        "status": "resolved",
+        "unresolved": 2,
+        "version": {
+          "revision_id": null,
+          "version_label": "1.0.0"
+        }
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Rex",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "headers": [],
+              "status": 404
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "exchange",
+          "name": "Rex",
+          "operation": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Owners",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/owners/1"
+            },
+            "response": {
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000006",
+          "kind": "exchange",
+          "name": "Owners",
+          "operation": null,
+          "position": 1,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "invalid",
+            "name": "Add pet",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/pets"
+            }
+          },
+          "expect": "invalid",
+          "id": "00000000-0000-4000-8000-000000000007",
+          "kind": "exchange",
+          "name": "Add pet",
+          "operation": null,
+          "position": 2,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "ignore": [],
+        "labels": [
+          "web"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Checkout flow",
+        "owner_team": null,
+        "profile": "strict",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 3,
+          "content_hash": "47acf5f7d7a9725073325b18bec26ba725a09336604ae231836c0e628638b056",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 3
+        },
+        "slug": "checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "import-create": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000008",
+            "name": "Score",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/3 is GET /pets/{id}",
+            "resolved": true
+          }
+        ],
+        "reason": null,
+        "reference": "project/petstore/latest-published",
+        "status": "resolved",
+        "unresolved": 0,
+        "version": {
+          "revision_id": null,
+          "version_label": "1.0.0"
+        }
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Score",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/3"
+            },
+            "response": {
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000008",
+          "kind": "exchange",
+          "name": "Score",
+          "operation": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000004",
+        "ignore": [],
+        "labels": [],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Fraud checks",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 1,
+          "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 2
+        },
+        "slug": "fraud-checks",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "label": {
+    "body": {
+      "advice": null,
+      "cases": null,
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000004",
+        "ignore": [],
+        "labels": [
+          "partner"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Fraud checks",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 1,
+          "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 2
+        },
+        "slug": "fraud-checks",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": false
+    },
+    "status": 200
+  },
+  "list": {
+    "body": {
+      "items": [
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000002",
+          "ignore": [],
+          "labels": [
+            "web"
+          ],
+          "latest_run": {
+            "finished_at": "2026-12-01T10:00:00Z",
+            "number": 1,
+            "verdict": "failed"
+          },
+          "latest_verdict": "failed",
+          "mode": "provider",
+          "name": "Checkout flow",
+          "owner_team": null,
+          "profile": "strict",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 3,
+            "content_hash": "47acf5f7d7a9725073325b18bec26ba725a09336604ae231836c0e628638b056",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 3
+          },
+          "slug": "checkout",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        },
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000004",
+          "ignore": [],
+          "labels": [
+            "partner"
+          ],
+          "latest_run": null,
+          "latest_verdict": "never-run",
+          "mode": "provider",
+          "name": "Fraud checks",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 1,
+            "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 2
+          },
+          "slug": "fraud-checks",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "list-deleted": {
+    "body": {
+      "items": [
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": "2026-12-01T10:00:00Z",
+          "deleted_by_label": "ada@example.com",
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000004",
+          "ignore": [],
+          "labels": [
+            "partner"
+          ],
+          "latest_run": null,
+          "latest_verdict": "never-run",
+          "mode": "provider",
+          "name": "Fraud checks",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 1,
+            "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 2
+          },
+          "slug": "fraud-checks",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "plan-change": {
+    "body": {
+      "case_count": 3,
+      "cases": [
+        {
+          "change": "changed",
+          "name": "Rex"
+        },
+        {
+          "change": "added",
+          "name": "Add pet"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "ignore": [],
+        "labels": [
+          "web"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Checkout flow",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 2,
+          "content_hash": "e7ee875388b1887e430d3c9e24ae20018cf85ba0699085d6fa54c4daff3502ee",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 2
+        },
+        "slug": "checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "create": null,
+      "dry_run": true,
+      "outcome": "change",
+      "reordered": false,
+      "revision_created": true,
+      "settings": [
+        {
+          "file": "strict",
+          "key": "profile",
+          "saved": "balanced"
+        }
+      ]
+    },
+    "status": 200
+  },
+  "plan-create": {
+    "body": {
+      "case_count": 1,
+      "cases": [
+        {
+          "change": "added",
+          "name": "Score"
+        }
+      ],
+      "contract": null,
+      "create": {
+        "mode": "provider",
+        "name": "Fraud checks",
+        "profile": "balanced",
+        "project": "00000000-0000-4000-8000-000000000003",
+        "slug": "fraud-checks",
+        "version_policy": "latest-published"
+      },
+      "dry_run": true,
+      "outcome": "create",
+      "reordered": false,
+      "revision_created": true,
+      "settings": []
+    },
+    "status": 200
+  },
+  "plan-no-change": {
+    "body": {
+      "case_count": 2,
+      "cases": [],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "ignore": [],
+        "labels": [
+          "web"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Checkout flow",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 2,
+          "content_hash": "e7ee875388b1887e430d3c9e24ae20018cf85ba0699085d6fa54c4daff3502ee",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 2
+        },
+        "slug": "checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "create": null,
+      "dry_run": true,
+      "outcome": "no-change",
+      "reordered": false,
+      "revision_created": false,
+      "settings": []
+    },
+    "status": 200
+  },
+  "plan-refused": {
+    "body": {
+      "detail": {
+        "code": "contracts-file-invalid",
+        "message": "`expect` is `valid` or `invalid`",
+        "pointer": "/cases/0/expect"
+      },
+      "error": {
+        "message": "Request failed",
+        "request_id": "0",
+        "status": 422,
+        "type": "http_error"
+      },
+      "request_id": "0"
+    },
+    "status": 422
+  },
+  "restore": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "ignore": [],
+      "labels": [
+        "partner"
+      ],
+      "latest_run": null,
+      "latest_verdict": "never-run",
+      "mode": "provider",
+      "name": "Fraud checks",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 1,
+        "content_hash": "ac4047c78a9648db3f4c44ce5cd7a30b2906978cf65a0bf019834d8aa7d2a93b",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 2
+      },
+      "slug": "fraud-checks",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "run": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 3,
+      "cases_done": 3,
+      "counts": {
+        "disabled": 0,
+        "failed": 1,
+        "passed": 0,
+        "unchecked": 2
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 1,
+      "policy_target": "version:00000000-0000-4000-8000-000000000009",
+      "profile": "strict",
+      "revision_number": 3,
+      "spec_ref": "project/petstore/1.0.0",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000009",
+      "version_label": "1.0.0"
+    },
+    "status": 201
+  }
+}

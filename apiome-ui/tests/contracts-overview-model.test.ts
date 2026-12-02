@@ -47,7 +47,7 @@ describe('the tab row', () => {
   });
 
   it('draws only the screens that exist', () => {
-    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check']);
+    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check', 'contracts']);
     expect(shippedTabs(CONTRACT_TESTING_TABS.map((tab) => ({ ...tab, shipped: true })))).toHaveLength(6);
   });
 
@@ -108,7 +108,8 @@ describe('the list proxy’s checks', () => {
   });
 
   it('refuses an unknown, repeated, empty or out-of-range parameter, naming it', () => {
-    expect(problem('state=deleted')).toMatch(/^Unsupported parameter state/);
+    expect(problem('sort=name')).toMatch(/^Unsupported parameter sort/);
+    expect(problem('state=archived')).toBe('The state parameter must be live or deleted.');
     expect(problem('q=a&q=b')).toBe('The q parameter is given more than once.');
     expect(problem('q=')).toBe('The q parameter is empty.');
     expect(problem('q=%20')).toBe('The q parameter is empty.');
@@ -262,6 +263,14 @@ describe('the ways in and the row menu', () => {
       expect(way.route ?? way.command).toBeTruthy();
       if (way.command) expect(way.command.startsWith('apiome contract ')).toBe(true);
     }
+  });
+
+  it('opens New contract and Import contract files on the Contracts list (SCT-6.3)', () => {
+    const ways = Object.fromEntries(WAYS_IN.flatMap((group) => group.ways).map((way) => [way.id, way]));
+    expect(ways.new.route).toBe('/ade/dashboard/contracts/contracts/new');
+    expect(ways.import.route).toBe('/ade/dashboard/contracts/contracts?import=1');
+    expect(ways.new.command).toBeUndefined();
+    expect(ways.import.command).toBeUndefined();
   });
 
   it('names one command per row action, the run marked as a write', () => {
