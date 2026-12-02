@@ -30,7 +30,6 @@ import {
   newContractProblem,
   pickCreateBody,
   pickImportQuery,
-  pickLabelsBody,
   pickRunBody,
   pushFileCommand,
   readListQuery,
@@ -44,7 +43,9 @@ import {
   type ListRow,
   type NewContractForm,
 } from '../lib/contracts-list';
-import { createContract, deleteContract, restoreContract, setLabels, startRun } from '../lib/contracts-list-proxy';
+import { createContract, deleteContract, restoreContract, startRun } from '../lib/contracts-list-proxy';
+import { pickSettingsBody } from '../lib/contracts-detail';
+import { updateSettings } from '../lib/contracts-detail-proxy';
 import { listQueryProblem } from '../lib/contracts-overview';
 import { refusal, type RestCall } from '../lib/contracts-proxy';
 
@@ -327,11 +328,12 @@ describe('the BFF checks', () => {
     expect(pickCreateBody(plan('plan-create').create)).toMatchObject({ ok: true });
   });
 
-  it('lets the list change only labels, and run with an optional version', () => {
-    expect(pickLabelsBody({ labels: [' web ', 'partner'] })).toEqual({ ok: true, value: { labels: ['web', 'partner'] } });
-    expect(pickLabelsBody({ labels: ['web'], name: 'x' })).toEqual({ ok: false, error: 'name is not a field this request changes.' });
-    expect(pickLabelsBody({ labels: [''] })).toMatchObject({ ok: false });
-    expect(pickLabelsBody({ labels: Array.from({ length: 51 }, (_, i) => `l${i}`) })).toEqual({
+  it('lets the list change labels, and run with an optional version', () => {
+    // The Label action sends `labels` alone, through the contract's settings check (SCT-6.4).
+    expect(pickSettingsBody({ labels: ['web', 'partner'] })).toEqual({ ok: true, value: { labels: ['web', 'partner'] } });
+    expect(pickSettingsBody({ labels: ['web'], slug: 'x' })).toEqual({ ok: false, error: 'slug is not a setting of a contract.' });
+    expect(pickSettingsBody({ labels: [''] })).toMatchObject({ ok: false });
+    expect(pickSettingsBody({ labels: Array.from({ length: 51 }, (_, i) => `l${i}`) })).toEqual({
       ok: false,
       error: 'A contract carries at most 50 labels.',
     });
@@ -373,7 +375,7 @@ describe('the BFF writes, replaying recorded answers', () => {
     expect(replayed.asked[0]).toEqual({ method: 'POST', path: 'contracts/checkout/runs', body: { version: '1.0.0' } });
 
     replayed = replay(recorded.label);
-    expect((await setLabels(replayed.call, 'fraud-checks', ['partner'])).body).toMatchObject({
+    expect((await updateSettings(replayed.call, 'fraud-checks', { labels: ['partner'] })).body).toMatchObject({
       success: true,
       contract: { labels: ['partner'] },
     });

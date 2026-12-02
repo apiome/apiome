@@ -312,6 +312,9 @@ describe('Contracts landing', () => {
     fireEvent.pointerDown(trigger, { button: 0, ctrlKey: false });
     fireEvent.keyDown(trigger, { key: 'Enter' });
     const run = await screen.findByTestId('ctl-row-run');
+    // Show the contract has its page (SCT-6.4): the row is a link, like the contract's name.
+    expect(screen.getByTestId('ctl-row-show')).toHaveAttribute('href', '/ade/dashboard/contracts/contracts/mobile-checkout');
+    expect(screen.getByTestId('ctl-open-mobile-checkout')).toHaveAttribute('href', '/ade/dashboard/contracts/contracts/mobile-checkout');
     fireEvent.click(run);
     expect(await screen.findByTestId('ctl-command-dialog')).toHaveTextContent(
       'apiome contract test --contract mobile-checkout',

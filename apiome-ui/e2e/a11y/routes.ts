@@ -422,6 +422,18 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // SCT-6.4 (#7406): one contract — the Cases tab under the facts line and verdict tiles, the
+    // case editor drawer open on a case, and the Revisions tab with a case diff, dumped by
+    // `tests/contracts-detail-ui.test.tsx`.
+    id: 'contract-detail',
+    mockup: 'contract-testing/contract.html',
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['contract-detail.html', 'contract-case-editor.html', 'contract-revisions.html'],
+    },
+  },
+  {
     // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',

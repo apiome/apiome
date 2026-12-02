@@ -3280,6 +3280,54 @@
       ]
     },
     {
+      "id": "contract-detail",
+      "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
+      "waitFor": "[data-testid=\"ctd-table\"]",
+      "data": "fixture:hive-a11y/contract-detail.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CasesTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CaseEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/HistoryTabs.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/SettingsTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/DetailDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-detail.ts"
+      ]
+    },
+    {
+      "id": "contract-case-editor",
+      "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
+      "waitFor": "[data-testid=\"ctd-editor\"]",
+      "data": "fixture:hive-a11y/contract-case-editor.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CasesTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CaseEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/HistoryTabs.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/SettingsTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/DetailDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-detail.ts"
+      ]
+    },
+    {
+      "id": "contract-revisions",
+      "route": "/ade/dashboard/contracts/contracts/mobile-checkout?tab=revisions",
+      "waitFor": "[data-testid=\"ctd-diff-lines\"]",
+      "data": "fixture:hive-a11y/contract-revisions.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CasesTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/CaseEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/HistoryTabs.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/SettingsTab.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/DetailDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-detail.ts"
+      ]
+    },
+    {
       "id": "pact-overview",
       "route": "/ade/dashboard/pacts",
       "waitFor": "[data-testid=\"ctx-integrations-table\"]",

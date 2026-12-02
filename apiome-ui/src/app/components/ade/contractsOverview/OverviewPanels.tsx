@@ -25,6 +25,7 @@ import {
   DialogTitle,
   SkeletonTableRows,
 } from '@/app/components/ui';
+import { contractRoute } from '@lib/contracts-detail';
 import {
   CHECK_COMMAND,
   LIST_COMMAND,
@@ -119,18 +120,24 @@ function RowMenu({
       </DropdownMenu.Trigger>
       <DropdownMenu.Portal>
         <DropdownMenu.Content className="tnt-menu" sideOffset={4} align="end">
-          {items.map((item) => (
-            <DropdownMenu.Item
-              key={item.id}
-              className="tnt-menu__item"
-              data-testid={`ctl-row-${item.id}`}
-              onSelect={() =>
-                onCommand({ title: `${item.label}: ${row.name}`, description: item.description, command: item.command })
-              }
-            >
-              {item.label}
-            </DropdownMenu.Item>
-          ))}
+          {items.map((item) =>
+            item.route ? (
+              <DropdownMenu.Item key={item.id} asChild className="tnt-menu__item" data-testid={`ctl-row-${item.id}`}>
+                <Link href={item.route}>{item.label}</Link>
+              </DropdownMenu.Item>
+            ) : (
+              <DropdownMenu.Item
+                key={item.id}
+                className="tnt-menu__item"
+                data-testid={`ctl-row-${item.id}`}
+                onSelect={() =>
+                  onCommand({ title: `${item.label}: ${row.name}`, description: item.description, command: item.command })
+                }
+              >
+                {item.label}
+              </DropdownMenu.Item>
+            ),
+          )}
         </DropdownMenu.Content>
       </DropdownMenu.Portal>
     </DropdownMenu.Root>
@@ -180,7 +187,9 @@ export function ContractsTable({
               return (
                 <tr key={row.id} data-testid={`ctl-row-${row.slug}`}>
                   <th scope="row" className="ctl-contract-cell">
-                    <b className="ctl-contract__name">{row.name}</b>
+                    <Link className="ctl-contract__name ctl-contract__link" href={contractRoute(row.slug)} data-testid={`ctl-open-${row.slug}`}>
+                      {row.name}
+                    </Link>
                     <span className="ppx__muted ctl-contract__sub">{contractSubline(row)}</span>
                   </th>
                   <td>

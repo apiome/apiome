@@ -10,6 +10,7 @@ exchanges you rely on, gives them a name, and says which project — and which v
 must keep holding against, so the same check can run again whenever the spec changes.
 
 You list, create and import contracts [on the **Contracts** screen](#on-the-contracts-screen),
+edit one [on its own page](#a-contracts-page),
 [from the API](#from-the-api) or
 [from the CLI](contracts-cli.mdx#list-and-read-saved-contracts), keep them in a repository as
 [contract files](contract-files.mdx), and run them as [Contract runs](contract-runs.mdx) describes.
@@ -24,7 +25,8 @@ To see every saved contract, **click "Contracts"** in the **Ship** group of the 
 
 <Screenshot id="contracts-list" alt="All contracts: the Contracts tab row, Import contract files and New contract in the header, a toolbar with search, project and owner filters, the verdict chips and Deleted, and a bulk bar reading 2 selected with Run against, Label, Download files and Delete above a table of five contracts with their handle, project, the versions they are checked against, cases, last run, verdict, owner and labels." />
 
-Each row shows the contract's name over its handle, its **Project** (**Project deleted** when the
+**Click a contract's name** to open [its page](#a-contracts-page). Each row shows the contract's
+name over its handle, its **Project** (**Project deleted** when the
 project is gone — the contract is kept), the versions it is **Checked against**, its **Cases**, its
 **Last run**, the **Verdict** of that run, its **Owner** and its **Labels**.
 
@@ -71,8 +73,9 @@ If one contract refuses an action, the dialog names it and says why; the others 
    **Owner team** if a team owns the contract. When the project has registered consumers, you can
    also pick the **Consumer** whose calls these are.
 6. Choose the **First cases**:
-   - **Start empty** — add cases later with **Save as a contract case** on the
-     [Check a payload](check-a-payload.mdx#in-the-app) page.
+   - **Start empty** — add cases later with **Add a case** on [the contract's page](#the-cases-tab),
+     or with **Save as a contract case** on the [Check a payload](check-a-payload.mdx#in-the-app)
+     page.
    - **Paste** — raw HTTP, a curl command or an [exchange](exchange-format.mdx). The box says what it
      detected.
    - **Upload** — a HAR capture or exchange files. Every entry becomes a case.
@@ -131,6 +134,203 @@ If a live contract has taken the handle since, the restore is refused.
 - **Delete** and **Restore** need **Contracts** → **Delete**.
 - **Download files** needs only **Contracts** → **View**, and shows in the bar for roles that can
   tick rows.
+
+## A contract's page
+
+To open a contract, **click its name** on the **Contracts** tab or on the
+[Contracts overview](contracts-overview.mdx). The address is
+`/ade/dashboard/contracts/contracts/<handle>`.
+
+<Screenshot id="contract-detail" alt="The page of the contract Mobile checkout: Add a case, a More actions menu and Run now in the header; a line reading Pets, Every version, drafts included, Balanced · provider reading, Owner Mobile team and Revision r3; two tiles for versions 2.0.0 and 1.0.0, each Failed 1 / 4 with 2 of 4 passed; the tabs Cases 5, Runs, Revisions and Settings; and the Cases table with a search box, the chips All, Failing, Unchecked and Disabled, and five cases with their operation, expectation, last verdict on 2.0.0 and switch — Read a pet Failed · 1 error, Reject an id that is not a number expecting Invalid and Passed · rejected as expected, Wallet top-up Unchecked with No operation in 2.0.0 and Pick the operation, and Remove a pet Disabled." />
+
+The line under the title says the contract's project, the versions it is checked against, its
+strictness and reading, its **Owner** and **Consumer** when it has them, and its latest
+**Revision**. Under it, one tile per version the [version policy](#version-policy) covers shows
+that version's newest finished run: the verdict, how many cases passed and when. A contract that
+has not run yet says so.
+
+The page has four tabs: **Cases**, **Runs**, **Revisions** and **Settings**. The address keeps the
+open tab (`?tab=revisions`), so you can share or bookmark it.
+
+### Run the contract
+
+**Click "Run now"** in the page header. Every enabled case is checked against the version the
+contract's policy names, as [Contract runs](contract-runs.mdx) describes. While a large contract is
+being checked the button reads **Running… 6 / 14**. When the run ends, a notice says its number,
+version and verdict, and the tiles and the **Last verdict** column show the new run.
+
+To check a version the policy does not name:
+
+1. **Click "More actions"** (**⋯**) in the page header, then **click "Run against another
+   version…"**.
+2. Type the **Version**, such as `3.1.0` (drafts included).
+3. **Click "Run"**.
+
+**Run now** is disabled, with the reason in its tooltip, when the contract has no cases (**Add a
+case first.**), when every case is disabled, and when the contract's project was deleted.
+
+### The Cases tab
+
+The table lists the contract's cases in the order a run checks them:
+
+| Column | What it shows |
+| --- | --- |
+| **Case** | The case's name over its tags. **Click the name** to [edit the case](#edit-a-case). |
+| **Operation** | The operation the case resolves to in the checked version, or the request's own method and path when it resolves to none. |
+| **Expect** | **Valid** when the spec must accept the payload, **Invalid** when it must reject it. |
+| **Last verdict** | The case's verdict in the contract's newest run, with the version in the heading: **Passed**, **Passed · rejected as expected**, **Failed · 2 errors**, **Unchecked**, **Disabled**, or **Not run yet** for a case added since. |
+| **On** | A switch. A run skips a case that is switched off. |
+
+A case that matches no operation of the checked version is **Unchecked**. Under its operation an
+amber line says why — such as *No operation in 2.0.0: no path template fits /wallet/top-ups* —
+with **Pick the operation**, which opens the case with the cursor in its **Operation** box.
+
+When the cases changed after the newest run, a note above the table names the revision that run
+checked. **Click "Run now"** for verdicts of the cases as they are.
+
+To find a case, type in **Search cases…** (part of a name, a tag, a path or an operation), or
+choose **Failing**, **Unchecked** or **Disabled**. The table shows 25 cases at a time.
+
+| To | Do this |
+| --- | --- |
+| Add a case | **Click "Add a case"** in the page header, fill in the [case editor](#edit-a-case) and **click "Save case"**. The case is added at the end. |
+| Add several cases | **Click "More actions"** (**⋯**), then **"Add cases from a source…"**. The [review dialog](#the-review-dialog) opens. |
+| Switch a case off or on | **Click its switch** in the **On** column. |
+| Copy a case | **Click "⋯"** on its row, then **"Duplicate"**. The copy is added at the end, named *… (copy)*. |
+| Reorder the cases | Drag a row by the handle at its start, or **click "⋯"** on a row, then **"Move up"** or **"Move down"**. Clear the search and the filter first: a row can only be moved while every case is listed. |
+| Delete a case | **Click "⋯"** on its row, then **"Delete case"**, and confirm. Earlier revisions keep the case. |
+
+Each of these saves a new [revision](#revisions).
+
+### Edit a case
+
+1. On the **Cases** tab, **click the case's name**. The case opens in a panel at the side.
+2. Change what you need:
+   - **Name** — up to 200 characters.
+   - **Operation** — leave it empty to detect the operation from the request. To pick it by hand,
+     type an operationId or a method and path such as `GET /pets/{id}`; the box lists the
+     operations of the version the policy names.
+   - **Expect** — **Valid** or **Invalid**.
+   - **Tags** — separated by commas.
+   - **Request** and **Response** — the same form as on the
+     [Check a payload](check-a-payload.mdx#in-the-app) page: method, URL, headers and body.
+3. **Click "Save case"**. The button stays disabled, with the reason beside it, until something
+   changed and the case can be saved.
+
+<Screenshot id="contract-case-editor" alt="The case editor open beside the Cases table for the case Read a pet, Case 1 of 5, last verdict on 2.0.0 Failed · 1 error: Name changed to Read one pet, an empty Operation box, Expect with Valid chosen, Tags pets, the Request with GET /pets/1 and an Authorization header holding a placeholder, the Response with status 200 and a JSON body, a list headed Redacted before it was stored naming /request/headers/0/value, and Duplicate, Cancel and Save case at the bottom." />
+
+Only what you changed is saved. Renaming a case, or changing its tags, does not send its request
+and response again. When you do change them, they are
+[redacted](#what-is-stored-and-what-never-is) again before they are stored.
+
+**Redacted before it was stored** lists the places in the case whose values were replaced by
+placeholders. A placeholder still counts as present when the case is checked.
+
+A request or response the form cannot hold exactly — a binary body, for example — and a
+[workflow trace](workflow-traces.mdx) are shown as they are stored and cannot be edited here. Edit
+them in the [contract file](contract-files.mdx). Their name, expectation and tags can still be
+changed.
+
+**Duplicate**, at the bottom of the panel, copies the case as the row's **⋯** menu does.
+
+### When someone else saved first
+
+Every change to the cases is saved against the revision you were looking at. If someone else saved
+the contract's cases in the meantime, your change is **not saved** and nothing of theirs is
+overwritten. A banner above the tabs says who saved, which revision they saved and which change of
+yours was not saved.
+
+1. **Click "Show their change"** to open the **Revisions** tab on their revision.
+2. **Click "Reload"** to read their cases.
+3. Apply your change again.
+
+An open case editor keeps what you typed: close it, reload, open the case and type it again.
+
+### The Runs tab
+
+**Runs** lists the contract's ten newest runs: the run's number, the **Version** it checked, the
+**Revision** of the cases it checked, who or what started it, its **Verdict** and when it ended.
+For every run, and for a run's findings case by case, see [Contract runs](contract-runs.mdx).
+
+### The Revisions tab
+
+**Revisions** lists every [revision](#revisions) of the cases, newest first: its number, what
+changed, who saved it and when. The newest revision is open beside the table. **Click another
+revision's number** to see what that one changed.
+
+<Screenshot id="contract-revisions" alt="The Revisions tab of the contract Mobile checkout: a table of three revisions, r3 Disabled Remove a pet, r2 Added Remove a pet and r1 First cases, each by ada@example.com, with r3 chosen; beside it a panel headed r2 → r3 reading 1 edited and a diff of the case Remove a pet with the line enabled: true removed and the line enabled: false added." />
+
+The panel compares the revision with the one before it. A line starting with `-` is what a case
+was; a line starting with `+` is what it is now. An added or removed case is listed whole, and a
+new order is shown as the two orders.
+
+**Change** is the revision's message. The app writes one for each change it saves, such as
+*Disabled “Remove a pet”*; a [push from the CLI](contracts-cli.mdx) or an
+[import](#import-contract-files) carries its own.
+
+### The Settings tab
+
+| Field | What it sets |
+| --- | --- |
+| **Name** | The contract's display name. Its handle never changes. |
+| **Check it against** | The [version policy](#version-policy): **The version I pick** (then choose the version), **The latest published version** or **Every version, drafts included**. |
+| **Strictness** | **Balanced**, **Strict** or **Lenient**. |
+| **Read responses as** | **Provider** or **Consumer**. |
+| **Owner team** | The team that owns the contract, or **No owner**. |
+| **Consumer** | A registered consumer of the project whose calls these are, or **No consumer**. |
+| **Labels** | Free-form labels, separated by commas. |
+| **Description** | The line under the contract's name. |
+
+**Click "Save changes"** to save. Only the settings you changed are saved, and the button stays
+disabled — **No changes to save.** — until you change one. Changing a setting does not add a
+revision.
+
+#### Ignore rules
+
+An ignore rule accepts a kind of [finding](contract-findings.mdx) for a stated reason. Ignored
+findings stay in reports, marked *ignored*.
+
+1. On the **Settings** tab, **click "Add a rule"**.
+2. Type the **Rule code** a finding shows, such as `response.header.undeclared`. Leave it empty to
+   ignore every finding of one operation or one place.
+3. Choose **Where**: **Everywhere**, **In one operation** (then type the operation, such as
+   `GET /payments/{paymentId}`) or **At one place** (then type a JSON Pointer into the exchange,
+   such as `/response/headers/*`).
+4. Type the **Reason**. Every rule needs one.
+5. Optionally choose a **Last day**. After that day the rule stops ignoring.
+6. **Click "Add rule"**, then **click "Save changes"**.
+
+A rule reads as *response.body.undeclared on GET /pets/\{id\} — “The gateway wraps the body” ·
+until 31 Dec 2099*. A rule whose last day has passed turns amber and reads **expired 20 Nov 2026,
+findings count again**. To remove a rule, **click the ✕** at its end, then **click "Save
+changes"**.
+
+#### Delete the contract
+
+1. On the **Settings** tab, **click "Delete contract"** (or **"More actions"** → **"Delete
+   contract"** in the page header).
+2. **Click "Delete contract"** in the dialog.
+
+The contract stops running and the page returns to **All contracts**. Its cases, revisions and runs
+are kept: [restore it](#restore-a-deleted-contract) from the Deleted view.
+
+### Download the contract
+
+**Click "More actions"** (**⋯**), then **"Download as a file"**, to save the contract as a
+[contract file](contract-files.mdx), `<handle>.contract.yaml`.
+
+### Who can do what on a contract's page
+
+- Anyone who can view contracts (**Contracts** → **View**) sees the page and its four tabs, can
+  open a case to read it and can download the contract. The **Settings** tab says **You can view
+  this contract. Ask a workspace admin to edit it.**
+- Adding, editing, copying, reordering, switching and deleting cases, and changing **Settings**,
+  need **Contracts** → **Edit**.
+- **Run now** and **Run against another version…** need **Contracts** → **Create**.
+- **Delete contract** needs **Contracts** → **Delete**.
+
+The same actions are at the bottom of the page as `apiome contract` commands and REST calls, under
+**The same, from anywhere**.
 
 ## What a contract holds
 

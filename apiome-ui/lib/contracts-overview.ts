@@ -659,6 +659,8 @@ export interface RowCommand {
   label: string;
   description: string;
   command: string;
+  /** The screen that does it, once it ships: the row opens it instead of the command. */
+  route?: string;
   /** Changes something, so a read-only role does not see it. */
   writes: boolean;
 }
@@ -667,7 +669,7 @@ export interface RowCommand {
  * The ⋯ menu of one contract's row.
  *
  * @param slug - The contract's handle.
- * @returns The actions, in the mockup's order (Show first, as the detail page is SCT-6.4).
+ * @returns The actions, in the mockup's order. **Show the contract** opens its page (SCT-6.4).
  */
 export function rowCommands(slug: string): RowCommand[] {
   return [
@@ -676,6 +678,7 @@ export function rowCommands(slug: string): RowCommand[] {
       label: 'Show the contract',
       description: 'Its settings, cases and latest verdicts.',
       command: `apiome contract show ${slug}`,
+      route: `${CONTRACTS_ROUTE}/contracts/${encodeURIComponent(slug)}`,
       writes: false,
     },
     {

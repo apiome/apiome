@@ -1,0 +1,2206 @@
+{
+  "case-add": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read a pet",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Read a pet with a text id",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 1,
+            "reason": "GET /pets/2 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reject an id that is not a number",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 2,
+            "reason": "GET /pets/rex is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Wallet top-up",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 3,
+            "reason": "no path template fits /wallet/top-ups",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Remove a pet",
+            "operation": null,
+            "outcome": "no-method",
+            "position": 4,
+            "reason": "/pets/{id} does not declare DELETE; it declares GET",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 2,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Remove a pet",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "exchange",
+          "name": "Remove a pet",
+          "operation": null,
+          "position": 4,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "31a2d0782c5d704b89d13450ee4812fe044a524c8404b6368e403c9c4e72d573",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 2
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 201
+  },
+  "case-delete": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Read a pet with a text id",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/2 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read one pet",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 1,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reject an id that is not a number",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 2,
+            "reason": "GET /pets/rex is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Wallet top-up",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 3,
+            "reason": "no path template fits /wallet/top-ups",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 1,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read a pet with a text id",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/2"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": "two"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "exchange",
+          "name": "Read a pet with a text id",
+          "operation": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read one pet",
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "Read one pet",
+          "operation": null,
+          "position": 1,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "invalid",
+            "name": "Reject an id that is not a number",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/rex"
+            }
+          },
+          "expect": "invalid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "exchange",
+          "name": "Reject an id that is not a number",
+          "operation": null,
+          "position": 2,
+          "redactions": [],
+          "tags": [
+            "negative"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Wallet top-up",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/wallet/top-ups"
+            },
+            "response": {
+              "headers": [],
+              "status": 201
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "kind": "exchange",
+          "name": "Wallet top-up",
+          "operation": null,
+          "position": 3,
+          "redactions": [],
+          "tags": [
+            "wallet"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 2,
+          "verdict": "failed"
+        },
+        "latest_verdict": "failed",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 4,
+          "content_hash": "90b69e807983dba542a09199354ecb63dfd2bffbf3b5c3a351d619727e95f97a",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 6
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "case-disable": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read a pet",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Read a pet with a text id",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 1,
+            "reason": "GET /pets/2 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reject an id that is not a number",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 2,
+            "reason": "GET /pets/rex is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Wallet top-up",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 3,
+            "reason": "no path template fits /wallet/top-ups",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Remove a pet",
+            "operation": null,
+            "outcome": "no-method",
+            "position": 4,
+            "reason": "/pets/{id} does not declare DELETE; it declares GET",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 2,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": false,
+          "exchange": {
+            "expect": "valid",
+            "name": "Remove a pet",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "exchange",
+          "name": "Remove a pet",
+          "operation": null,
+          "position": 4,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "557f3270ccd87251e3331893363124b2ef287d34107ed45ee6b8a1922858fbb9",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 3
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "case-update": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read one pet",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Read a pet with a text id",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 1,
+            "reason": "GET /pets/2 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reject an id that is not a number",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 2,
+            "reason": "GET /pets/rex is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Wallet top-up",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 3,
+            "reason": "no path template fits /wallet/top-ups",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Remove a pet",
+            "operation": null,
+            "outcome": "no-method",
+            "position": 4,
+            "reason": "/pets/{id} does not declare DELETE; it declares GET",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 2,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read one pet",
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "Read one pet",
+          "operation": null,
+          "position": 0,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 2,
+          "verdict": "failed"
+        },
+        "latest_verdict": "failed",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "dc00a664b8a878f41f568b0d0da11ce18f415368000698b28b5c6d4e2c08c02c",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 4
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "cases": {
+    "body": {
+      "items": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read a pet",
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "Read a pet",
+          "operation": null,
+          "position": 0,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets",
+            "happy-path"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read a pet with a text id",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/2"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": "two"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "exchange",
+          "name": "Read a pet with a text id",
+          "operation": null,
+          "position": 1,
+          "redactions": [],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "invalid",
+            "name": "Reject an id that is not a number",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/rex"
+            }
+          },
+          "expect": "invalid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "exchange",
+          "name": "Reject an id that is not a number",
+          "operation": null,
+          "position": 2,
+          "redactions": [],
+          "tags": [
+            "negative"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Wallet top-up",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/wallet/top-ups"
+            },
+            "response": {
+              "headers": [],
+              "status": 201
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "kind": "exchange",
+          "name": "Wallet top-up",
+          "operation": null,
+          "position": 3,
+          "redactions": [],
+          "tags": [
+            "wallet"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": false,
+          "exchange": {
+            "expect": "valid",
+            "name": "Remove a pet",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "exchange",
+          "name": "Remove a pet",
+          "operation": null,
+          "position": 4,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "revision": {
+        "case_count": 5,
+        "content_hash": "557f3270ccd87251e3331893363124b2ef287d34107ed45ee6b8a1922858fbb9",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 3
+      }
+    },
+    "status": 200
+  },
+  "conflict": {
+    "body": {
+      "detail": {
+        "code": "contracts-contract-precondition-failed",
+        "current_hash": "dc00a664b8a878f41f568b0d0da11ce18f415368000698b28b5c6d4e2c08c02c",
+        "message": "The contract's cases changed since they were read; read them again and retry."
+      },
+      "error": {
+        "message": "Request failed",
+        "request_id": "0",
+        "status": 412,
+        "type": "http_error"
+      },
+      "request_id": "0"
+    },
+    "status": 412
+  },
+  "contract": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": "The pet calls the mobile app makes at checkout.",
+      "id": "00000000-0000-4000-8000-000000000006",
+      "ignore": [
+        {
+          "code": "response.body.undeclared",
+          "expires": "2099-12-31",
+          "operation": "GET /pets/{id}",
+          "reason": "The gateway wraps the body"
+        },
+        {
+          "code": "request.query.undeclared",
+          "expires": "2026-11-20",
+          "reason": "analytics param"
+        }
+      ],
+      "labels": [
+        "mobile"
+      ],
+      "latest_run": {
+        "finished_at": "2026-12-01T10:00:00Z",
+        "number": 2,
+        "verdict": "failed"
+      },
+      "latest_verdict": "failed",
+      "mode": "provider",
+      "name": "Mobile checkout",
+      "owner_team": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000007",
+        "name": "Mobile team",
+        "slug": "mobile"
+      },
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000008",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 5,
+        "content_hash": "557f3270ccd87251e3331893363124b2ef287d34107ed45ee6b8a1922858fbb9",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 3
+      },
+      "slug": "mobile-checkout",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "every-version"
+    },
+    "status": 200
+  },
+  "not-found": {
+    "body": {
+      "detail": {
+        "code": "contracts-contract-not-found",
+        "message": "No contract 'no-such-contract' in this workspace."
+      },
+      "error": {
+        "message": "Request failed",
+        "request_id": "0",
+        "status": 404,
+        "type": "http_error"
+      },
+      "request_id": "0"
+    },
+    "status": 404
+  },
+  "reorder": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Read a pet with a text id",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /pets/2 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read one pet",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 1,
+            "reason": "GET /pets/1 is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "Reject an id that is not a number",
+            "operation": {
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}",
+              "pointer": "/paths/~1pets~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 2,
+            "reason": "GET /pets/rex is GET /pets/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "Wallet top-up",
+            "operation": null,
+            "outcome": "no-path",
+            "position": 3,
+            "reason": "no path template fits /wallet/top-ups",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Remove a pet",
+            "operation": null,
+            "outcome": "no-method",
+            "position": 4,
+            "reason": "/pets/{id} does not declare DELETE; it declares GET",
+            "resolved": false
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 2,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read a pet with a text id",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/2"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": "two"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "exchange",
+          "name": "Read a pet with a text id",
+          "operation": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read one pet",
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "Read one pet",
+          "operation": null,
+          "position": 1,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "invalid",
+            "name": "Reject an id that is not a number",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/rex"
+            }
+          },
+          "expect": "invalid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "exchange",
+          "name": "Reject an id that is not a number",
+          "operation": null,
+          "position": 2,
+          "redactions": [],
+          "tags": [
+            "negative"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Wallet top-up",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/wallet/top-ups"
+            },
+            "response": {
+              "headers": [],
+              "status": 201
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "kind": "exchange",
+          "name": "Wallet top-up",
+          "operation": null,
+          "position": 3,
+          "redactions": [],
+          "tags": [
+            "wallet"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": false,
+          "exchange": {
+            "expect": "valid",
+            "name": "Remove a pet",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "exchange",
+          "name": "Remove a pet",
+          "operation": null,
+          "position": 4,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 2,
+          "verdict": "failed"
+        },
+        "latest_verdict": "failed",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "a108f579a7a0ca57b507e43367c1a2e31e7e345764d728cdff887cc73a702c93",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 5
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "revision-2": {
+    "body": {
+      "author_label": "ada@example.com",
+      "case_count": 5,
+      "cases": [
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "name": "Read a pet",
+          "operation": null,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets",
+            "happy-path"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/2"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": "two"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "name": "Read a pet with a text id",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "pets"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/rex"
+            }
+          },
+          "expect": "invalid",
+          "name": "Reject an id that is not a number",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "negative"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/wallet/top-ups"
+            },
+            "response": {
+              "headers": [],
+              "status": 201
+            }
+          },
+          "expect": "valid",
+          "name": "Wallet top-up",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "wallet"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "name": "Remove a pet",
+          "operation": null,
+          "redactions": [],
+          "tags": []
+        }
+      ],
+      "content_hash": "31a2d0782c5d704b89d13450ee4812fe044a524c8404b6368e403c9c4e72d573",
+      "created_at": "2026-12-01T10:00:00Z",
+      "message": "Added \u201cRemove a pet\u201d",
+      "number": 2
+    },
+    "status": 200
+  },
+  "revision-3": {
+    "body": {
+      "author_label": "ada@example.com",
+      "case_count": 5,
+      "cases": [
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [
+                {
+                  "name": "Authorization",
+                  "value": "Bearer redacted-token"
+                }
+              ],
+              "method": "GET",
+              "path": "/pets/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "name": "Rex"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "name": "Read a pet",
+          "operation": null,
+          "redactions": [
+            "/request/headers/0/value"
+          ],
+          "tags": [
+            "pets",
+            "happy-path"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/2"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": "two"
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "name": "Read a pet with a text id",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "pets"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/pets/rex"
+            }
+          },
+          "expect": "invalid",
+          "name": "Reject an id that is not a number",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "negative"
+          ]
+        },
+        {
+          "enabled": true,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "path": "/wallet/top-ups"
+            },
+            "response": {
+              "headers": [],
+              "status": 201
+            }
+          },
+          "expect": "valid",
+          "name": "Wallet top-up",
+          "operation": null,
+          "redactions": [],
+          "tags": [
+            "wallet"
+          ]
+        },
+        {
+          "enabled": false,
+          "exchange": {
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "DELETE",
+              "path": "/pets/1"
+            }
+          },
+          "expect": "valid",
+          "name": "Remove a pet",
+          "operation": null,
+          "redactions": [],
+          "tags": []
+        }
+      ],
+      "content_hash": "557f3270ccd87251e3331893363124b2ef287d34107ed45ee6b8a1922858fbb9",
+      "created_at": "2026-12-01T10:00:00Z",
+      "message": "Disabled \u201cRemove a pet\u201d",
+      "number": 3
+    },
+    "status": 200
+  },
+  "revisions": {
+    "body": {
+      "items": [
+        {
+          "author_label": "ada@example.com",
+          "case_count": 5,
+          "content_hash": "557f3270ccd87251e3331893363124b2ef287d34107ed45ee6b8a1922858fbb9",
+          "created_at": "2026-12-01T10:00:00Z",
+          "message": "Disabled \u201cRemove a pet\u201d",
+          "number": 3
+        },
+        {
+          "author_label": "ada@example.com",
+          "case_count": 5,
+          "content_hash": "31a2d0782c5d704b89d13450ee4812fe044a524c8404b6368e403c9c4e72d573",
+          "created_at": "2026-12-01T10:00:00Z",
+          "message": "Added \u201cRemove a pet\u201d",
+          "number": 2
+        },
+        {
+          "author_label": "ada@example.com",
+          "case_count": 4,
+          "content_hash": "30bbb0546930ed02d6312e22cc0c844ae4a05d467e9f9dc36c6eb0a6a7f91c85",
+          "created_at": "2026-12-01T10:00:00Z",
+          "message": "First cases",
+          "number": 1
+        }
+      ],
+      "next_before": null
+    },
+    "status": 200
+  },
+  "run": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 4,
+      "cases_done": 4,
+      "counts": {
+        "disabled": 1,
+        "failed": 1,
+        "passed": 2,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 2,
+      "policy_target": "version:00000000-0000-4000-8000-000000000009",
+      "profile": "balanced",
+      "revision_number": 3,
+      "spec_ref": "project/petstore/2.0.0",
+      "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000009",
+      "version_label": "2.0.0"
+    },
+    "status": 201
+  },
+  "run-report": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Mobile checkout",
+          "slug": "mobile-checkout"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 3,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000001",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": 1,
+                "code": "response.body.schema",
+                "exchangePointer": "/response/body/json/id",
+                "expected": "string",
+                "keyword": "type",
+                "message": "the response body at /id does not satisfy its schema (type): 1 is not of type 'string'",
+                "part": "body",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema/properties/id/type"
+              }
+            ],
+            "index": 0,
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000002",
+            "caseIndex": 1,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 1,
+            "name": "Read a pet with a text id",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/2"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/2",
+              "pathParameters": {
+                "id": "2"
+              },
+              "reason": "GET /pets/2 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000003",
+            "caseIndex": 2,
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "rex",
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path",
+                "expected": "integer",
+                "keyword": "type",
+                "message": "path parameter 'id' does not satisfy its schema (type): 'rex' is not of type 'integer'",
+                "part": "path",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/parameters/0/schema/type"
+              }
+            ],
+            "index": 2,
+            "name": "Reject an id that is not a number",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: request.path.schema.",
+            "rejectedBy": [
+              {
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path"
+              }
+            ],
+            "request": {
+              "method": "GET",
+              "target": "/pets/rex"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/rex",
+              "pathParameters": {
+                "id": "rex"
+              },
+              "reason": "GET /pets/rex is GET /pets/{id}",
+              "source": "request"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000004",
+            "caseIndex": 3,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 3,
+            "name": "Wallet top-up",
+            "profile": "balanced",
+            "reason": "no path template fits /wallet/top-ups",
+            "request": {
+              "method": "POST",
+              "target": "/wallet/top-ups"
+            },
+            "resolution": {
+              "outcome": "no-path",
+              "path": "/wallet/top-ups",
+              "reason": "no path template fits /wallet/top-ups",
+              "source": "request",
+              "verdict": "unchecked"
+            },
+            "unchecked": [],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param",
+            "rule": 1
+          }
+        ],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 1,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "number": 2,
+          "revision": 3,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/2.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000009",
+          "sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "versionLabel": "2.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "request.path.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "response.body.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 2,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "exchanges": 4,
+          "unresolved": 1
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 1,
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 2,
+        "policy_target": "version:00000000-0000-4000-8000-000000000009",
+        "profile": "balanced",
+        "revision_number": 3,
+        "spec_ref": "project/petstore/2.0.0",
+        "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000009",
+        "version_label": "2.0.0"
+      }
+    },
+    "status": 200
+  },
+  "runs": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 1,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000009",
+          "profile": "balanced",
+          "revision_number": 3,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000009",
+          "version_label": "2.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 1,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000010",
+          "profile": "balanced",
+          "revision_number": 3,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000010",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_before": null
+    },
+    "status": 200
+  },
+  "settings": {
+    "body": {
+      "advice": null,
+      "cases": null,
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": null,
+        "latest_verdict": "never-run",
+        "mode": "provider",
+        "name": "Mobile checkout",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 4,
+          "content_hash": "30bbb0546930ed02d6312e22cc0c844ae4a05d467e9f9dc36c6eb0a6a7f91c85",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 1
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": false
+    },
+    "status": 200
+  },
+  "settings-name": {
+    "body": {
+      "advice": null,
+      "cases": null,
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": "The pet calls the mobile app makes at checkout.",
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [
+          {
+            "code": "response.body.undeclared",
+            "expires": "2099-12-31",
+            "operation": "GET /pets/{id}",
+            "reason": "The gateway wraps the body"
+          },
+          {
+            "code": "request.query.undeclared",
+            "expires": "2026-11-20",
+            "reason": "analytics param"
+          }
+        ],
+        "labels": [
+          "mobile"
+        ],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 2,
+          "verdict": "failed"
+        },
+        "latest_verdict": "failed",
+        "mode": "provider",
+        "name": "Mobile checkout v2",
+        "owner_team": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Mobile team",
+          "slug": "mobile"
+        },
+        "profile": "strict",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000008",
+          "name": "Pets",
+          "slug": "petstore"
+        },
+        "revision": {
+          "case_count": 4,
+          "content_hash": "90b69e807983dba542a09199354ecb63dfd2bffbf3b5c3a351d619727e95f97a",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 6
+        },
+        "slug": "mobile-checkout",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "every-version"
+      },
+      "revision_created": false
+    },
+    "status": 200
+  },
+  "settings-refused": {
+    "body": {
+      "detail": {
+        "code": "contracts-contract-invalid",
+        "location": "ignore",
+        "message": "ignore[0].reason is required: say why these findings are accepted"
+      },
+      "error": {
+        "message": "Request failed",
+        "request_id": "0",
+        "status": 422,
+        "type": "http_error"
+      },
+      "request_id": "0"
+    },
+    "status": 422
+  },
+  "status": {
+    "body": {
+      "contract": "mobile-checkout",
+      "targets": [
+        {
+          "run": {
+            "actor_label": "ada@example.com",
+            "case_count": 4,
+            "cases_done": 4,
+            "counts": {
+              "disabled": 1,
+              "failed": 1,
+              "passed": 2,
+              "unchecked": 1
+            },
+            "duration_ms": 12,
+            "error": null,
+            "finished_at": "2026-12-01T10:00:00Z",
+            "gate_referenced_at": null,
+            "message": null,
+            "mode": "provider",
+            "number": 2,
+            "policy_target": "version:00000000-0000-4000-8000-000000000009",
+            "profile": "balanced",
+            "revision_number": 3,
+            "spec_ref": "project/petstore/2.0.0",
+            "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+            "started_at": "2026-12-01T10:00:00Z",
+            "state": "complete",
+            "trigger": "manual",
+            "verdict": "failed",
+            "version_id": "00000000-0000-4000-8000-000000000009",
+            "version_label": "2.0.0"
+          },
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000009",
+          "version_label": "2.0.0"
+        },
+        {
+          "run": {
+            "actor_label": "ada@example.com",
+            "case_count": 4,
+            "cases_done": 4,
+            "counts": {
+              "disabled": 1,
+              "failed": 1,
+              "passed": 2,
+              "unchecked": 1
+            },
+            "duration_ms": 12,
+            "error": null,
+            "finished_at": "2026-12-01T10:00:00Z",
+            "gate_referenced_at": null,
+            "message": null,
+            "mode": "provider",
+            "number": 1,
+            "policy_target": "version:00000000-0000-4000-8000-000000000010",
+            "profile": "balanced",
+            "revision_number": 3,
+            "spec_ref": "project/petstore/1.0.0",
+            "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+            "started_at": "2026-12-01T10:00:00Z",
+            "state": "complete",
+            "trigger": "manual",
+            "verdict": "failed",
+            "version_id": "00000000-0000-4000-8000-000000000010",
+            "version_label": "1.0.0"
+          },
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000010",
+          "version_label": "1.0.0"
+        }
+      ],
+      "verdict": "failed",
+      "version_policy": "every-version"
+    },
+    "status": 200
+  }
+}

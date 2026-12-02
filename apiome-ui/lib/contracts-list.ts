@@ -740,25 +740,6 @@ export function pickCreateBody(raw: unknown): Picked<Json> {
 }
 
 /**
- * Read the body of `PATCH /api/contracts/{slug}`: the list only changes labels.
- *
- * @param raw - The parsed JSON (`{ labels }`).
- * @returns The body to send, or why it is refused.
- */
-export function pickLabelsBody(raw: unknown): Picked<{ labels: string[] }> {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'The request must be a JSON object.' };
-  const doc = raw as Json;
-  const extra = Object.keys(doc).find((key) => key !== 'labels');
-  if (extra) return { ok: false, error: `${extra} is not a field this request changes.` };
-  const labels = doc.labels;
-  if (!Array.isArray(labels) || !labels.every((item) => typeof item === 'string' && item.trim() && item.length <= MAX_LABEL_LENGTH)) {
-    return { ok: false, error: `labels must be a list of labels of at most ${MAX_LABEL_LENGTH} characters.` };
-  }
-  if (labels.length > MAX_LABELS) return { ok: false, error: `A contract carries at most ${MAX_LABELS} labels.` };
-  return { ok: true, value: { labels: labels.map((item) => (item as string).trim()) } };
-}
-
-/**
  * Read the body of `POST /api/contracts/{slug}/runs`: an optional version.
  *
  * @param raw - The parsed JSON (`{ version? }`), or nothing.

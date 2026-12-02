@@ -47315,6 +47315,284 @@ tr[data-selected="true"] > td:first-child {
   outline-offset: 2px;
 }
 
+/* A contract's name, in the landing's and the list's tables, opens its page (SCT-6.4, #7406). */
+.ctl-contract__link {
+  text-decoration: none;
+}
+
+.ctl-contract__link:hover {
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ctl-contract__link:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
+ * One contract: detail and case editor — SCT-6.4 (#7406).
+ * Authority: docs/mockups/contract-testing/contract.html. The tables, toolbar,
+ * chips and pager reuse the .ctx / .ppx landing classes, the form fields and
+ * cards reuse .ppub, and the case editor's form is the Check page's (.ctk).
+ * These draw what is the page's own: the facts line, the verdict tiles, the
+ * case rows, the revision diff, the ignore rules and the editor's extras.
+ * Tokens only.
+ * ========================================================================== */
+
+.ctd-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.ctd-fact + .ctd-fact::before {
+  content: '·';
+  margin-inline-end: var(--space-3);
+  color: var(--fg-subtle);
+}
+
+.ctd-fact b {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.ctd-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: var(--space-3);
+}
+
+.ctd-tile {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.ctd-tile__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.ctd-tile__detail {
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.ctd-tile__skeleton {
+  block-size: 4rem;
+  border-radius: var(--r-md);
+}
+
+.ctd-never {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+/* ---- Cases ---------------------------------------------------------------- */
+
+.ctd-grip-cell {
+  inline-size: 1.75rem;
+  padding-inline-end: 0;
+}
+
+.ctd-grip {
+  inline-size: var(--icon-dense);
+  block-size: var(--icon-dense);
+  color: var(--fg-subtle);
+  cursor: grab;
+}
+
+.ctd-row--off .ctc-link.ctd-case-name,
+.ctd-row--off .ctd-operation {
+  color: var(--fg-muted);
+}
+
+.ctd-row--drop > * {
+  box-shadow: inset 0 2px 0 0 var(--accent);
+}
+
+/* The name is a button that opens the editor: it reads as the row's title, underlined on hover.
+   Two classes, so it wins over .ctc-link whatever the order of the sections. */
+.ctc-link.ctd-case-name {
+  font-weight: 600;
+  text-align: start;
+  text-decoration: none;
+}
+
+.ctc-link.ctd-case-name:hover {
+  text-decoration: underline;
+}
+
+.ctd-operation {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctd-unresolved {
+  display: block;
+  margin-block-start: var(--space-1);
+  color: var(--warn-fg);
+  font-size: var(--fs-xs);
+}
+
+/* ---- Revisions ------------------------------------------------------------ */
+
+.ctd-split {
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  gap: var(--space-4);
+  align-items: start;
+}
+
+@media (max-width: 64rem) {
+  .ctd-split {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.ctd-diff {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ctd-diff__summary {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.ctd-diff__code {
+  max-block-size: 28rem;
+  margin: 0;
+  overflow: auto;
+}
+
+.ctd-diff__line--add {
+  color: var(--ok-fg);
+}
+
+.ctd-diff__line--del {
+  color: var(--danger-fg);
+}
+
+.ctd-split tr[aria-selected='true'] > * {
+  background: var(--bg-subtle);
+}
+
+/* ---- Settings ------------------------------------------------------------- */
+
+.ctd-settings {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ctd-fieldset {
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.ctd-rules {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ctd-rule {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+  font-size: var(--fs-sm);
+}
+
+.ctd-rule--expired {
+  background: var(--warn-soft);
+}
+
+.ctd-rule-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+.ctd-danger {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ctd-danger__title {
+  margin: 0;
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ctd-save {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+/* ---- The case editor ------------------------------------------------------ */
+
+.ctd-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ctd-editor__stored {
+  max-block-size: 24rem;
+  overflow: auto;
+}
+
+.ctd-editor__duplicate {
+  margin-inline-end: auto;
+}
+
+.ctd-redactions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+}
+
+.ctd-redactions__list {
+  margin: 0;
+  padding: 0;
+  font-size: var(--fs-xs);
+  list-style: none;
+}
+
 /* ==========================================================================
  * All contracts, New contract, Import contract files — SCT-6.3 (#7405).
  * Authority: docs/mockups/contract-testing/contracts.html. The table, toolbar,
