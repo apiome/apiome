@@ -1340,7 +1340,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: "Run your repository's contract files in a pipeline and fail the build.",
     page: 'apiome-docs/docs/ship/contracts/contracts-ci.mdx',
     section: 'reference',
-    keywords: ['pipeline', 'GitHub Actions', 'GitLab', 'JUnit', 'pull request', 'comment', 'draft', 'record', 'exit code', 'build', 'apiome contract test'],
+    keywords: ['pipeline', 'GitHub Actions', 'GitLab', 'JUnit', 'pull request', 'comment', 'draft', 'record', 'exit code', 'build', 'apiome contract test', 'contract-action', 'sticky comment', 'Bitbucket', 'Jenkins', 'Azure Pipelines', 'profile'],
   },
   {
     id: 'workflow-traces',

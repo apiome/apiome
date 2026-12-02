@@ -294,7 +294,7 @@ apiome contract suite [OPTIONS]
 
 Run a suite of contracts: contract files checked locally, or saved contracts run on the server.
 
-With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and checked against the version its policy names (or --version); nothing is stored unless --record. With --contract SLUG or --all --project P, each saved contract is run on the server (a stored run, trigger cli) and the command waits for it.
+With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and checked against the version its policy names (or --version), with its own profile (or --profile); nothing is stored unless --record. With --contract SLUG or --all --project P, each saved contract is run on the server (a stored run, trigger cli) and the command waits for it.
 
 Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names stay the same across runs.
 
@@ -318,6 +318,7 @@ apiome contract test [OPTIONS] [PATH]...
 | `--all` | flag |  |  | Run every saved contract of --project on the server. |
 | `--project` | text |  |  | The project whose saved contracts --all runs. |
 | `--version` | text |  |  | Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published'). |
+| `--profile` | text |  |  | Check with this strictness instead of each contract's own: strict, balanced, lenient. |
 | `--tag` | text (repeatable) |  |  | Check only cases with this tag. Repeatable (any matches). |
 | `--case` | text (repeatable) |  |  | Check only the case with this name. Repeatable. |
 | `--junit` | path |  |  | Also write the results as a JUnit XML file. |

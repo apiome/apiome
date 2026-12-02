@@ -104,6 +104,7 @@ class SuiteOptions:
 
     Attributes:
         version: ``--version`` (overrides each contract's policy), or ``None``.
+        profile: ``--profile`` (overrides each contract's strictness), or ``None``.
         tags: ``--tag`` values.
         names: ``--case`` values.
         commit: The commit stored runs are tagged with, or ``None``.
@@ -116,6 +117,7 @@ class SuiteOptions:
     """
 
     version: str | None = None
+    profile: str | None = None
     tags: Sequence[str] = ()
     names: Sequence[str] = ()
     commit: str | None = None
@@ -255,7 +257,7 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
             body = build_request_body(
                 spec=spec,
                 exchanges=exchange_batch(exchanges),
-                profile=document["profile"],
+                profile=options.profile or document["profile"],
                 mode=document["mode"],
                 ignore=document.get("ignore"),
                 base_path=None,
@@ -268,7 +270,7 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
                 cases.append(case_from_entry(entry, position=case.position, name=case.name))
         for case in traces:
             body = trace_body(
-                case.case, spec=spec, profile=document["profile"], mode=document["mode"], ignore=document.get("ignore")
+                case.case, spec=spec, profile=options.profile or document["profile"], mode=document["mode"], ignore=document.get("ignore")
             )
             report = _post_json(client, api_paths.contract_check_trace(tenant), body).json()
             result.version_label = result.version_label or (report.get("spec") or {}).get("versionLabel")
@@ -299,14 +301,20 @@ def _no_files(path: str) -> bytes:
     raise KeyError(path)
 
 
-def _drift(client: Any, tenant: str, slug: str, item: SuiteFile) -> str | None:
-    """Why the saved contract is not the file (cases or version policy), or ``None``."""
+def _drift(client: Any, tenant: str, slug: str, item: SuiteFile, *, profile: str | None = None) -> str | None:
+    """Why the saved contract is not the file (cases or version policy), or ``None``.
+
+    ``profile`` is ``--profile``: the run uses it whatever either side says, so a profile that
+    differs is not reported then.
+    """
     saved = read_document(_get_json(client, f"{api_paths.saved_contract_file(tenant, slug)}?format=json"))
     saved_cases = resolve_cases(saved, read_file=_no_files)
     differences = []
     if _canonical(saved_cases) != _canonical(item.contract.cases):
         differences.append("cases")
     for key in ("versionPolicy", "profile", "mode"):
+        if key == "profile" and profile:
+            continue
         if saved.get(key) != item.contract.document.get(key):
             differences.append(key)
     if not differences:
@@ -324,7 +332,7 @@ def record_contract_file(
 
     The saved contract is the one bound to the file's ``project`` with the file's ``name``. The
     run checks the same version the file was checked against when ``--version`` was given (else
-    the saved policy's), only the selected cases when ``--tag`` / ``--case`` were given, and
+    the saved policy's), with the same strictness when ``--profile`` was given, only the selected cases when ``--tag`` / ``--case`` were given, and
     carries the commit and build URL in its message. The outcome goes to ``result.recorded``.
 
     Args:
@@ -349,13 +357,15 @@ def record_contract_file(
             }
             return
         slug = str(matches[0]["slug"])
-        warning = _drift(client, tenant, slug, item)
+        warning = _drift(client, tenant, slug, item, profile=options.profile)
         body: dict[str, Any] = {
             "trigger": "cli",
             "message": record_message(commit=options.commit, build_url=options.build_url, source=item.label),
         }
         if options.version:
             body["version"] = options.version
+        if options.profile:
+            body["profile"] = options.profile
         if options.tags or options.names:
             body["cases"] = [case.name for case in result.cases if case.verdict != "disabled"]
         run = _post_json(client, api_paths.saved_contract_runs(tenant, slug), body).json()
@@ -463,6 +473,8 @@ def run_saved_contract(client: Any, tenant: str, slug: str, options: SuiteOption
             body["message"] = message
         if options.version:
             body["version"] = options.version
+        if options.profile:
+            body["profile"] = options.profile
         case_ids = _saved_case_ids(client, tenant, slug, options)
         if case_ids is not None:
             if not case_ids:

@@ -1,0 +1,44 @@
+# Apiome contract tests for GitLab CI (SCT-5.5 / #7400).
+#
+# Copy the job into your .gitlab-ci.yml. Merge requests and the default branch run every contract
+# file under contracts/ against your workspace; a failing contract fails the job, the merge request
+# shows one test per case, and contract-tests.md keeps the Markdown report.
+#
+# Required CI/CD variables (Settings -> CI/CD -> Variables, "Masked" + "Protected"):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+stages:
+  - test
+
+variables:
+  CONTRACTS_DIR: contracts
+  APIOME_BASE_URL: https://api.apiome.dev
+  APIOME_LOAD_DOTENV: "0"
+
+contract-test:
+  stage: test
+  image:
+    # The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+    name: ghcr.io/apiome/diff-action:latest
+    # The image entrypoint is the GitHub Action wrapper; GitLab needs a shell.
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
+  script:
+    - 'test -n "$APIOME_API_KEY" || { echo "APIOME_API_KEY is not set - add it as a masked CI/CD variable" >&2; exit 2; }'
+    - 'test -n "$APIOME_TENANT_ID" || { echo "APIOME_TENANT_ID is not set - add it as a CI/CD variable" >&2; exit 2; }'
+    - 'apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?'
+    - 'cat contract-tests.md'
+    - 'exit ${gate:-0}'
+  artifacts:
+    when: always
+    expire_in: 1 week
+    paths:
+      - contract-tests.md
+    reports:
+      junit: contract-tests.xml

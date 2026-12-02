@@ -1,0 +1,36 @@
+openapi: 3.1.0
+info:
+  title: Contract Action Fixture
+  version: 1.0.0
+  description: The API the contract-action workflow checks its fixture contracts against (SCT-5.5).
+paths:
+  /pets/{petId}:
+    get:
+      operationId: getPet
+      summary: Get one pet
+      parameters:
+        - name: petId
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: The pet.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Pet'
+components:
+  schemas:
+    Pet:
+      type: object
+      description: A pet in the store.
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          description: The pet's id.
+        name:
+          type: string
+          description: The pet's name.

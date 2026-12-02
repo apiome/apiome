@@ -1,0 +1,172 @@
+name: contract-action
+
+# The contract-action GitHub Action (SCT-5.5, #7400): its shell tests, the CI-recipe smoke matrix
+# for the GitLab / Bitbucket / Jenkins / Azure Pipelines contract-test pipelines (each job run
+# against a stub CLI, and the Contracts in CI guide checked to embed each recipe byte for byte),
+# and the action itself run against a fixture stack — a passing suite must pass, and a failing
+# contract must fail the step with the failing case in the comment text.
+
+on:
+  # `push` is for `main` only; pull requests run through `pull_request` (no duplicate runs).
+  push:
+    branches: [ main ]
+    paths:
+      - "contract-action/**"
+      # contract-action reuses diff-action's sticky comment and recipe parser, and pact-action's
+      # input helpers.
+      - "diff-action/sticky_comment.sh"
+      - "diff-action/tests/recipe_lib.sh"
+      - "pact-action/lib.sh"
+      - "apiome-cli/src/apiome_cli/contract_*.py"
+      - "apiome-cli/src/apiome_cli/commands/contract.py"
+      - "apiome-docs/docs/ship/contracts/contracts-ci.mdx"
+      - ".github/workflows/contract-action.yml"
+  pull_request:
+    paths:
+      - "contract-action/**"
+      - "diff-action/sticky_comment.sh"
+      - "diff-action/tests/recipe_lib.sh"
+      - "pact-action/lib.sh"
+      - "apiome-cli/src/apiome_cli/contract_*.py"
+      - "apiome-cli/src/apiome_cli/commands/contract.py"
+      - "apiome-docs/docs/ship/contracts/contracts-ci.mdx"
+      - ".github/workflows/contract-action.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: contract-action-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shell-tests:
+    name: Action shell tests
+    runs-on: self-hosted
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Lint shell scripts
+        run: |
+          cd contract-action
+          bash -n entrypoint.sh install_cli.sh lib.sh tests/*.sh tests/stack/*.sh
+
+      - name: Run contract-action tests
+        run: bash contract-action/tests/run.sh
+
+  recipes:
+    name: Contract recipe smoke (${{ matrix.recipe }})
+    runs-on: self-hosted
+    strategy:
+      fail-fast: false
+      matrix:
+        recipe: [gitlab, bitbucket, jenkins, azure]
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Execute the ${{ matrix.recipe }} recipe against a stub CLI
+        run: bash contract-action/tests/test_ci_recipes.sh --recipe ${{ matrix.recipe }}
+
+  fixture-stack:
+    name: Run the action against a fixture stack
+    runs-on: self-hosted
+    timeout-minutes: 45
+    needs: shell-tests
+    env:
+      # One compose project per run, so a dev stack (or another run) on the shared runner is untouched.
+      COMPOSE_PROJECT_NAME: contract-action-${{ github.run_id }}
+      STACK_LOG_DIR: ${{ github.workspace }}/contract-action-stack-logs
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      # uv-managed Python: setup-python's Ubuntu 26.04 builds need an x86-64-v3 CPU the
+      # self-hosted runner does not have (see golden-path.yml).
+      - name: Install uv
+        uses: astral-sh/setup-uv@v10.3.3
+        with:
+          enable-cache: true
+          python-version: "3.12"
+
+      - name: Set up Python
+        run: uv python install
+
+      # The CLI from this checkout, so the action runs the apiome contract test it ships with.
+      - name: Install the Apiome CLI from source
+        working-directory: apiome-cli
+        run: |
+          uv sync --frozen
+          echo "$PWD/.venv/bin" >> "$GITHUB_PATH"
+
+      # The runner is shared with local dev, so the compose defaults (8000 / 5432 / 9000 / 9001) may be taken.
+      - name: Pick free host ports
+        run: |
+          set -euo pipefail
+          read -r rest pg minio console < <(uv run --no-project python -c 'import socket
+          socks = [socket.socket() for _ in range(4)]
+          for s in socks: s.bind(("127.0.0.1", 0))
+          print(*[s.getsockname()[1] for s in socks])')
+          {
+            echo "APIOME_REST_HTTP_PORT=$rest"
+            echo "POSTGRES_PUBLISH_PORT=$pg"
+            echo "MINIO_API_PUBLISH_PORT=$minio"
+            echo "MINIO_CONSOLE_PUBLISH_PORT=$console"
+          } >> "$GITHUB_ENV"
+
+      - name: Bring up the fixture stack and import its API
+        run: bash contract-action/tests/stack/stack.sh up
+
+      - name: Passing suite
+        id: passing
+        uses: ./contract-action
+        with:
+          path: contract-action/tests/stack/passing
+          api-key: ${{ env.FIXTURE_API_KEY }}
+          tenant: ${{ env.FIXTURE_TENANT }}
+          base-url: ${{ env.APIOME_BASE_URL }}
+          junit: contract-tests-passing.xml
+          artifact-name: contract-tests-passing
+          # The fixture checks the comment text (comment-path) instead of posting on every pull request.
+          comment: "false"
+          install: "false"
+
+      - name: Failing suite (must fail)
+        id: failing
+        continue-on-error: true
+        uses: ./contract-action
+        with:
+          path: contract-action/tests/stack/failing
+          api-key: ${{ env.FIXTURE_API_KEY }}
+          tenant: ${{ env.FIXTURE_TENANT }}
+          base-url: ${{ env.APIOME_BASE_URL }}
+          junit: contract-tests-failing.xml
+          artifact-name: contract-tests-failing
+          comment: "false"
+          install: "false"
+
+      - name: Check the outcomes
+        if: always()
+        env:
+          PASS_OUTCOME: ${{ steps.passing.outcome }}
+          PASS_CODE: ${{ steps.passing.outputs.exit-code }}
+          PASS_VERDICT: ${{ steps.passing.outputs.verdict }}
+          PASS_JUNIT: ${{ steps.passing.outputs.junit-path }}
+          FAIL_OUTCOME: ${{ steps.failing.outcome }}
+          FAIL_CODE: ${{ steps.failing.outputs.exit-code }}
+          FAIL_VERDICT: ${{ steps.failing.outputs.verdict }}
+          FAIL_JUNIT: ${{ steps.failing.outputs.junit-path }}
+          FAIL_COMMENT: ${{ steps.failing.outputs.comment-path }}
+        run: bash contract-action/tests/stack/check_outcomes.sh
+
+      - name: Tear down
+        if: always()
+        run: bash contract-action/tests/stack/stack.sh down
+
+      - name: Upload the stack logs on failure
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: contract-action-stack-logs
+          path: contract-action-stack-logs/
+          if-no-files-found: ignore
+        continue-on-error: true

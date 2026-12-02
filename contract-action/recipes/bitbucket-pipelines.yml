@@ -1,0 +1,40 @@
+# Apiome contract tests for Bitbucket Pipelines (SCT-5.5 / #7400).
+#
+# Copy the step into your bitbucket-pipelines.yml. Pull requests and main run every contract file
+# under contracts/ against your workspace; a failing contract fails the step, the Tests tab shows
+# one test per case (Bitbucket reads test-results/), and contract-tests.md keeps the Markdown report.
+#
+# Required repository variables (Repository settings -> Repository variables, check "Secured"):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+# The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+image: ghcr.io/apiome/diff-action:latest
+
+definitions:
+  steps:
+    - step: &contract-test
+        name: Contract tests
+        script:
+          - 'export CONTRACTS_DIR="${CONTRACTS_DIR:-contracts}"'
+          - 'export APIOME_BASE_URL="${APIOME_BASE_URL:-https://api.apiome.dev}"'
+          - 'export APIOME_LOAD_DOTENV=0'
+          - 'test -n "$APIOME_API_KEY" || { echo "APIOME_API_KEY is not set - add it as a secured repository variable" >&2; exit 2; }'
+          - 'test -n "$APIOME_TENANT_ID" || { echo "APIOME_TENANT_ID is not set - add it as a repository variable" >&2; exit 2; }'
+          - 'mkdir -p test-results'
+          - 'apiome contract test "$CONTRACTS_DIR" --junit test-results/contract-tests.xml --format md > contract-tests.md || gate=$?'
+          - 'cat contract-tests.md'
+          - 'exit ${gate:-0}'
+        artifacts:
+          - contract-tests.md
+
+pipelines:
+  pull-requests:
+    '**':
+      - step: *contract-test
+  branches:
+    main:
+      - step: *contract-test
