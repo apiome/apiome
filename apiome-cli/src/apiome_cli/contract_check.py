@@ -23,6 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from apiome_cli.contract_exchange import (
+    PROTOCOL_MESSAGE,
     ExchangeParseError,
     build_document,
     exchange_from_body,
@@ -291,7 +292,8 @@ def read_inputs(
         raise CheckInputError("--har-filter applies to HAR captures, and no input is one.")
     if operation:
         for exchange in result.exchanges:
-            exchange.setdefault("operation", dict(operation))
+            if exchange.get("protocol") != PROTOCOL_MESSAGE:  # a message names its channel, not an operation
+                exchange.setdefault("operation", dict(operation))
     try:
         build_document(result.exchanges)
     except ExchangeParseError as exc:

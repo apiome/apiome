@@ -233,7 +233,7 @@ class StoredCase:
         if self.operation is not None:
             out["operation"] = self.operation
         out["expect"] = self.expect
-        for side in ("request", "response"):
+        for side in ("request", "response", "message"):
             if side in self.exchange:
                 out[side] = self.exchange[side]
         return out
@@ -376,7 +376,10 @@ def validate_fields(fields: ContractFields) -> ContractFields:
 
 
 def _default_name(exchange: Mapping[str, Any], index: int) -> str:
-    """A case name when none was given: ``GET /pets/1``, else ``Case 4``."""
+    """A case name when none was given: ``GET /pets/1``, ``MESSAGE orders.created``, else ``Case 4``."""
+    message = exchange.get("message")
+    if isinstance(message, Mapping) and (message.get("channel") or message.get("messageId")):
+        return f"MESSAGE {message.get('channel') or message.get('messageId')}"[:_MAX_NAME]
     request = exchange.get("request")
     if isinstance(request, Mapping) and request.get("method"):
         target = request.get("path") or request.get("url") or ""
@@ -390,8 +393,9 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
 
     Args:
         raw: An SCT-1.3 exchange (``name``, ``protocol``, ``operation``, ``expect``, ``request``,
-            ``response``) plus the case keys ``tags`` and ``enabled``, and ``id`` to keep an existing
-            case's id — or a trace case, ``{kind: "trace", trace, name, tags, enabled, id}``.
+            ``response`` — or ``message`` for an event message, SCT-8.1) plus the case keys ``tags``
+            and ``enabled``, and ``id`` to keep an existing case's id — or a trace case,
+            ``{kind: "trace", trace, name, tags, enabled, id}``.
         redact: The SCT-3.7 redactor every stored exchange goes through.
         index: The case's position, for messages and the default name.
 
@@ -426,7 +430,9 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
     name = stored.get("name") or _default_name(stored, index)
     return StoredCase(
         name=str(_text(name, f"{where}.name", limit=_MAX_NAME, required=True)),
-        exchange={key: value for key, value in stored.items() if key in ("protocol", "request", "response")},
+        exchange={
+            key: value for key, value in stored.items() if key in ("protocol", "request", "response", "message")
+        },
         expect=stored["expect"],
         operation=stored.get("operation"),
         tags=tags,

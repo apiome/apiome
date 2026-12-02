@@ -411,7 +411,7 @@ def check_exchanges(
     source: Optional[str] = typer.Option(
         None,
         "--from",
-        help=f"How to read the files: {', '.join(SOURCES)}. Detected per file when left out.",
+        help=f"How to read the files: {', '.join(SOURCES)}. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document.",
     ),
     operation: Optional[str] = typer.Option(
         None,

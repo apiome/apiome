@@ -542,6 +542,38 @@ class _ContractRedactor:
             redactions.append(Redaction(pointer, hit.rule, hit.reason))
         return redactions
 
+    def _redact_message(self, exchange: Mapping[str, Any]) -> RedactionResult:
+        """Redact an event message (``protocol: message``, SCT-8.1): its headers and its payload.
+
+        A message's headers and payload are scanned by the rules a request's headers and body
+        are: they are redacted as a request holding them, then put back, with each redaction's
+        pointer rewritten into the message (``/message/headers/0/value``,
+        ``/message/payload/json/…``). A replaced value is a placeholder, or a value of the same
+        JSON type: a message resolves to no HTTP operation, so the spec gives no example.
+
+        Args:
+            exchange: A canonical message exchange.
+
+        Returns:
+            The redacted copy and its redaction list.
+
+        Raises:
+            ContractRedactionError: Something credential-shaped survived (nothing may be stored).
+        """
+        message = dict(exchange.get("message") or {})
+        stand_in: Json = {"request": {"headers": copy.deepcopy(message.get("headers") or [])}}
+        if isinstance(message.get("payload"), Mapping):
+            stand_in["request"]["body"] = copy.deepcopy(dict(message["payload"]))
+        result = self(stand_in)
+        redacted = copy.deepcopy(dict(exchange))
+        redacted["message"]["headers"] = result.exchange["request"]["headers"]
+        if "body" in result.exchange["request"]:
+            redacted["message"]["payload"] = result.exchange["request"]["body"]
+        redactions = tuple(
+            Redaction(_message_pointer(item.pointer), item.rule, item.reason) for item in result.redactions
+        )
+        return RedactionResult(exchange=redacted, redactions=redactions)
+
     def __call__(self, exchange: Json) -> RedactionResult:
         """Redact one canonical exchange.
 
@@ -554,6 +586,8 @@ class _ContractRedactor:
         Raises:
             ContractRedactionError: Something credential-shaped survived (nothing may be stored).
         """
+        if exchange.get("protocol") == "message":
+            return self._redact_message(exchange)
         redacted = copy.deepcopy(dict(exchange))
         redactions = self.apply(redacted, self.scan(redacted))
         replaced = [redaction.pointer for redaction in redactions]
@@ -615,6 +649,13 @@ def _replace_json(body: Json, tokens: List[str], make: Callable[[Any, List[Any]]
         path.append(key)
     last: Any = int(tokens[-1]) if isinstance(parent, list) else tokens[-1]
     parent[last] = make(parent[last], [*path, last])
+
+
+def _message_pointer(pointer: str) -> str:
+    """A pointer into the request-shaped stand-in of a message, as a pointer into the message."""
+    if pointer.startswith("/request/body"):
+        return "/message/payload" + pointer[len("/request/body") :]
+    return "/message" + pointer[len("/request") :]
 
 
 def _pointer_order(exchange: Mapping[str, Any]) -> List[str]:

@@ -1,0 +1,27 @@
+---
+slug: contracts-event-messages
+title: "Check event messages against AsyncAPI"
+description: "Kafka, AMQP and WebSocket messages are checked against a version's AsyncAPI channels."
+authors: [apiome]
+---
+
+A contract check now reads event messages as well as HTTP calls. Give it a message — a channel or
+topic, headers, a key and a payload — and it is checked against the AsyncAPI document of the version
+you choose. See [Event messages and AsyncAPI](/ship/contracts/contracts-other-protocols).
+
+{/* truncate */}
+
+- **Found by channel, name, correlation id or payload.** The channel is matched by id or by address
+  template, so `orders.eu.created` is `orders.{region}.created`. When a channel carries several
+  messages, `messageId`, the correlation id or the payload itself tells them apart.
+- **JSON Schema, Avro and Protobuf payloads.** Avro payloads are read as JSON or in the binary
+  encoding, with or without a schema-registry prefix. Protobuf payloads are read as proto3 JSON or
+  in the wire format.
+- **Headers, key and correlation id.** Headers are checked against the message's `headers` schema,
+  the record key against the Kafka binding's key schema, and the correlation id where the message
+  declares it. Eight new `message.*` rules, each with a severity in every strictness profile.
+- **Unresolved is Unchecked.** A message that fits no single message of the version is never passed
+  and never failed. The result says why, and lists the messages it could be.
+- **Everywhere a check runs.** Paste or upload messages on **Contracts → Check**, run
+  `apiome contract check messages.json --from message`, or send `source: message` to
+  `POST …/contracts/check`. A message can be saved as a contract case and runs like any other.

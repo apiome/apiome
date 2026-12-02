@@ -211,6 +211,13 @@ curl 'https://shop.example.com/api/pets' \
   paste the content into the command instead. So is an option Apiome does not know, and more than
   one URL.
 
+### Event messages
+
+An exchange with `protocol: message` holds a `message` — a channel, a key, headers and a payload —
+instead of a request and a response, and is checked against the version's AsyncAPI channels. Write
+messages plainly (`{"channel": "orders.eu.created", "payload": {...}}`) and they are read into such
+exchanges; the source is `message`. See [Event messages and AsyncAPI](contracts-other-protocols.mdx).
+
 ### A body on its own
 
 A JSON file with just a request or response body says nothing about where it was sent, so you name

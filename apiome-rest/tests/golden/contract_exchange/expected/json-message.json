@@ -1,0 +1,42 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "Order created",
+      "protocol": "message",
+      "expect": "valid",
+      "message": {
+        "channel": "orders.eu.created",
+        "messageId": "OrderCreated",
+        "key": "42",
+        "correlationId": "c-7781",
+        "headers": [
+          {
+            "name": "correlation-id",
+            "value": "c-7781"
+          }
+        ],
+        "payload": {
+          "contentType": "application/json",
+          "json": {
+            "orderId": 42,
+            "status": "new"
+          }
+        }
+      }
+    },
+    {
+      "protocol": "http",
+      "expect": "valid",
+      "request": {
+        "method": "GET",
+        "path": "/orders/42",
+        "headers": []
+      },
+      "response": {
+        "status": 200,
+        "headers": []
+      }
+    }
+  ]
+}

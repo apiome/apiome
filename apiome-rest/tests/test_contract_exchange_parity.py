@@ -23,6 +23,7 @@ MODULES = (
     "contract_exchange_http.py",
     "contract_exchange_curl.py",
     "contract_exchange_sources.py",
+    "contract_exchange_message.py",
     "contract_file.py",
     "workflow_run_trace.py",
 )

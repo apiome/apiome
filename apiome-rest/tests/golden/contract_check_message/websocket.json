@@ -1,0 +1,414 @@
+{
+  "fixture": "websocket",
+  "asyncapi": "3.0.0",
+  "verdict": "failed",
+  "byVerdict": {
+    "passed": 10,
+    "failed": 9,
+    "unchecked": 3
+  },
+  "coverage": {
+    "total": 3,
+    "touched": 3
+  },
+  "messages": [
+    {
+      "name": "JSON Schema payload that fits",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "Matched message 'OrderCreated' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "JSON Schema payload with a wrong type and an unknown enum value",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "Matched message 'OrderCreated' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json/orderId",
+          "specPointer": "/components/schemas/Order/properties/orderId/type",
+          "message": "the payload at /orderId does not satisfy its schema (type): '42' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "42",
+          "keyword": "type"
+        },
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json/status",
+          "specPointer": "/components/schemas/Order/properties/status/enum",
+          "message": "the payload at /status does not satisfy its schema (enum): 'gone' is not one of ['new', 'paid']",
+          "expected": [
+            "new",
+            "paid"
+          ],
+          "actual": "gone",
+          "keyword": "enum"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Headers that do not fit, and a content type the message does not declare",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "Matched message 'OrderCreated' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.correlation-id.missing",
+          "severity": "warning",
+          "part": "header",
+          "exchangePointer": "/message/headers",
+          "specPointer": "/components/messages/OrderCreated/correlationId",
+          "message": "the message carries no correlation id at $message.header#/correlation-id, where 'OrderCreated' declares it",
+          "expected": "$message.header#/correlation-id"
+        },
+        {
+          "code": "message.header.required",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/message/headers",
+          "specPointer": "/components/messages/OrderCreated/headers/required",
+          "message": "the message leaves out header 'correlation-id', which 'OrderCreated' requires",
+          "expected": [
+            "correlation-id"
+          ]
+        },
+        {
+          "code": "message.header.schema",
+          "severity": "error",
+          "part": "header",
+          "exchangePointer": "/message/headers/0/value",
+          "specPointer": "/components/messages/OrderCreated/headers/properties/retries/type",
+          "message": "header 'retries' does not satisfy its schema (type): 'many' is not of type 'integer'",
+          "expected": "integer",
+          "actual": "many",
+          "keyword": "type"
+        },
+        {
+          "code": "message.header.undeclared",
+          "severity": "warning",
+          "part": "header",
+          "exchangePointer": "/message/headers/1",
+          "specPointer": "/components/messages/OrderCreated/headers",
+          "message": "the message carries header 'x-extra', which 'OrderCreated' does not declare",
+          "actual": "x-extra"
+        },
+        {
+          "code": "message.content-type.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/contentType",
+          "specPointer": "/components/messages/OrderCreated/contentType",
+          "message": "the message's content type 'text/plain' is not the one 'OrderCreated' declares",
+          "expected": "application/json",
+          "actual": "text/plain"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A negative case the spec rejects",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "The spec rejects this negative case, as expected: message.payload.schema.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json",
+          "specPointer": "/components/schemas/Order/required",
+          "message": "the payload does not satisfy its schema (required): 'status' is a required property",
+          "expected": [
+            "orderId",
+            "status"
+          ],
+          "actual": {
+            "orderId": 42
+          },
+          "keyword": "required"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "No payload where one is declared",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "Matched message 'OrderCreated' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.missing",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message",
+          "specPointer": "/components/schemas/Order",
+          "message": "the message has no payload, but 'OrderCreated' declares one"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Avro payload that fits",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Avro payload with a union written in Avro's JSON encoding",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Avro payload with a wrong type, an unknown symbol, a missing field and an undeclared one",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json",
+          "specPointer": "/components/messages/OrderShipped/payload/schema/fields",
+          "message": "the payload leaves out 'parcels', which the record requires",
+          "expected": [
+            "parcels"
+          ],
+          "keyword": "required"
+        },
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json/carrier",
+          "specPointer": "/components/messages/OrderShipped/payload/schema/fields/1/type/symbols",
+          "message": "the payload at /carrier is not one of the enum's symbols",
+          "expected": [
+            "DHL",
+            "UPS"
+          ],
+          "actual": "FEDEX",
+          "keyword": "enum"
+        },
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json/extra",
+          "specPointer": "/components/messages/OrderShipped/payload/schema/fields",
+          "message": "the payload at /extra is a field the record 'com.example.orders.OrderShipped' does not declare",
+          "keyword": "additionalProperties"
+        },
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json/orderId",
+          "specPointer": "/components/messages/OrderShipped/payload/schema/fields/0/type",
+          "message": "the payload at /orderId is a JSON string, not an Avro long",
+          "expected": "long",
+          "actual": "42",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Avro binary payload that fits",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Avro binary payload behind a schema-registry prefix",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Avro binary payload that is cut short",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/base64",
+          "specPointer": "/components/messages/OrderShipped/payload/schema",
+          "message": "the payload is not the Avro binary encoding of its schema (EOFError: Expected 5 bytes, read 0)",
+          "keyword": "encoding"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf payload that fits (proto3 JSON)",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf payload with a field the message type does not declare",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json",
+          "specPointer": "/components/messages/OrderCancelled/payload/schema",
+          "message": "the payload does not fit 'orders.v1.OrderCancelled' in the proto3 JSON mapping (Message type \"orders.v1.OrderCancelled\" has no field named \"why\" at \"OrderCancelled\".\n Available Fields(except extensions): \"['orderId', 'reason', 'itemIds']\")",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf payload with a value of the wrong type",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/json",
+          "specPointer": "/components/messages/OrderCancelled/payload/schema",
+          "message": "the payload does not fit 'orders.v1.OrderCancelled' in the proto3 JSON mapping (Failed to parse orderId field: invalid literal for int() with base 10: 'forty-two'.)",
+          "keyword": "type"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf binary payload that fits",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf binary payload with an unknown field",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/base64",
+          "specPointer": "/components/messages/OrderCancelled/payload/schema",
+          "message": "the payload carries fields 'orders.v1.OrderCancelled' does not declare",
+          "keyword": "additionalProperties"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Protobuf binary payload that does not parse",
+      "verdict": "failed",
+      "outcome": "matched",
+      "message": "OrderCancelled",
+      "reason": "Matched message 'OrderCancelled' on channel 'orderStream' by its messageId.",
+      "findings": [
+        {
+          "code": "message.payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/message/payload/base64",
+          "specPointer": "/components/messages/OrderCancelled/payload/schema",
+          "message": "the payload is not the wire encoding of 'orders.v1.OrderCancelled' (Error parsing message with type 'orders.v1.OrderCancelled')",
+          "keyword": "encoding"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A channel the spec does not declare",
+      "verdict": "unchecked",
+      "outcome": "no-channel",
+      "message": null,
+      "reason": "No channel of the spec has the id or an address matching 'payments/refunded'.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A message the channel does not declare",
+      "verdict": "unchecked",
+      "outcome": "no-message",
+      "message": null,
+      "reason": "Channel '/orders/acct-9' declares no message called 'OrderArchived'; it declares 'OrderCreated' on 'orderStream', 'OrderShipped' on 'orderStream', 'OrderCancelled' on 'orderStream'.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A frame told apart by its payload among three payload languages",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderShipped",
+      "reason": "Matched message 'OrderShipped' on channel 'orderStream' by its payload, which fits this message only.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A frame told apart by its correlation id header",
+      "verdict": "passed",
+      "outcome": "matched",
+      "message": "OrderCreated",
+      "reason": "Matched message 'OrderCreated' on channel 'orderStream' by its correlation id.",
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A frame that fits no message of the channel",
+      "verdict": "unchecked",
+      "outcome": "ambiguous",
+      "message": null,
+      "reason": "3 messages could be this one ('OrderCreated' on 'orderStream', 'OrderShipped' on 'orderStream', 'OrderCancelled' on 'orderStream'), and neither the correlation id nor the payload tells them apart; name one with `messageId`.",
+      "findings": [],
+      "unchecked": []
+    }
+  ]
+}

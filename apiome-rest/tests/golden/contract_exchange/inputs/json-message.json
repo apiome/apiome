@@ -1,0 +1,21 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "message",
+      "name": "Order created",
+      "message": {
+        "channel": "orders.eu.created",
+        "messageId": "OrderCreated",
+        "key": "42",
+        "correlationId": "c-7781",
+        "headers": [{"name": "correlation-id", "value": "c-7781"}],
+        "payload": {"contentType": "application/json", "json": {"orderId": 42, "status": "new"}}
+      }
+    },
+    {
+      "request": {"method": "GET", "path": "/orders/42"},
+      "response": {"status": 200}
+    }
+  ]
+}

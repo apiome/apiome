@@ -3258,6 +3258,24 @@
       ]
     },
     {
+      "id": "contracts-check-message",
+      "route": "/ade/dashboard/contracts/check",
+      "waitFor": "[data-testid=\"ctk-tiles\"]",
+      "scrollTo": "[data-testid=\"ctk-finding\"]",
+      "data": "fixture:hive-a11y/contracts-check-message.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsCheck/ContractsCheckClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/PayloadPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/BodyEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-check.ts",
+        "apiome-ui/lib/contracts-check-payload.ts",
+        "apiome-ui/lib/contracts-check-report.ts"
+      ]
+    },
+    {
       "id": "contracts-workflow-trace",
       "route": "/ade/dashboard/contracts/workflows",
       "waitFor": "[data-testid=\"ctt-source\"]",

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.748.0
+  version: 1.749.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -21598,40 +21598,50 @@ paths:
       tags:
       - contracts
       summary: Check exchanges against a version
-      description: 'Check recorded HTTP exchanges — requests, responses or both —
-        against one version of a spec, and store nothing.
-
-
+      description: 'Check recorded HTTP exchanges — requests, responses or both — and event
+        messages against one version of a spec, and store nothing.
+      
+      
         - **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}`
-        is a version label (drafts included), a revision id, `latest` (the newest
-        revision) or `latest-published` (a project''s newest published revision).
-
+        is a version label (drafts included), a revision id, `latest` (the newest revision)
+        or `latest-published` (a project''s newest published revision).
+      
         - **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7):
-        `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive,
-        root?}` with a base64 zip or tar of a spec split across files. It is normalized
-        in memory by the import''s normalizer, checked as a version would be, and
-        never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`,
+        `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}`
+        with a base64 zip or tar of a spec split across files. It is normalized in memory
+        by the import''s normalizer, checked as a version would be, and never stored; at
+        most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`,
         `422 contracts-check-spec-document-invalid`.
-
-        - **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1`
-        document, one exchange or an array) and `input` (raw text: exchange JSON,
-        a HAR capture, HTTP messages or a curl command; `source` says which, detected
-        otherwise). At most 5,000 exchanges, 2 MiB per body.
-
+      
+        - **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document,
+        one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP
+        messages, a curl command or event messages; `source` says which, detected otherwise).
+        At most 5,000 exchanges, 2 MiB per body.
+      
+        - **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a
+        `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`)
+        instead of a request and response, and is checked against the version''s AsyncAPI
+        document: it is resolved to a channel (by id or address template) and one of its
+        messages (by `messageId`, correlation id or payload), then its content type, headers,
+        Kafka key, correlation id and payload — JSON Schema, Avro or Protobuf — are checked
+        (`message.*` codes). `source: message` reads messages written plainly: one, an array
+        or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType,
+        payload | payloadBase64}`. A message that lands on no single message of the version
+        is `unchecked`.
+      
         - **Options** — `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider`
         or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`,
-        a required `reason`, an optional `expires`) and `base_path` (replaces the
-        spec''s servers).
-
-
+        a required `reason`, an optional `expires`) and `base_path` (replaces the spec''s
+        servers).
+      
+      
         The report has one entry per exchange (verdict `passed`, `failed` or `unchecked`,
-        the resolved operation and the findings), a `summary` (counts by verdict,
-        by operation and by code), `coverage` (every operation of the version and
-        how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`,
-        `text/markdown` or `application/sarif+json` renders the same report in that
-        format.
-
-
+        the resolved operation and the findings), a `summary` (counts by verdict, by operation
+        and by code), `coverage` (every operation and message of the version and how many
+        exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`,
+        `text/markdown` or `application/sarif+json` renders the same report in that format.
+      
+      
         A batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`)
         — never answered in part. Requires `versions:view`; API keys need `contracts:check`.'
       operationId: check_contract_exchanges_v1_tenants__tenant_slug__contracts_check_post
@@ -21714,11 +21724,11 @@ paths:
             (a `spec_document` over its limit) or `contracts-check-over-time-budget`
             (split the batch).'
         '422':
-          description: '`contracts-check-spec-document-invalid` (a `spec_document`
-            that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`,
-            `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`),
-            `contracts-check-policy-invalid` or `contracts-check-spec-unreadable`
-            (the version has no HTTP operations).'
+          description: '`contracts-check-spec-document-invalid` (a `spec_document` that is not
+            OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable`
+            (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or
+            `contracts-check-spec-unreadable` (the version has no HTTP operations and no AsyncAPI
+            channels).'
         '429':
           description: '`contracts-check-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -21814,8 +21824,8 @@ paths:
                     description: Request body for checkexchangesagainstaversionrequest.
                   - type: 'null'
                     description: Request body for checkexchangesagainstaversionrequest.
-                  description: 'Raw text to read the exchanges from: exchange JSON,
-                    a HAR capture, HTTP messages or a curl command.'
+                  description: 'Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP
+                    messages, a curl command or event messages (`message`).'
                   title: Input
                 source:
                   anyOf:
@@ -21824,6 +21834,7 @@ paths:
                     - har
                     - http
                     - curl
+                    - message
                     type: string
                     description: Request body for checkexchangesagainstaversionrequest.
                   - type: 'null'
@@ -239364,6 +239375,17 @@ components:
             description: Request body for contract case update.
           title: Response
           description: Response.
+        event:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Event
+          description: A message case's whole `message` object — channel, messageId, key,
+            correlationId, headers, payload (message cases only; named `event` because `message`
+            is the revision's message).
         trace:
           anyOf:
           - additionalProperties: true
@@ -239372,8 +239394,8 @@ components:
           - type: 'null'
             description: Request body for contract case update.
           title: Trace
-          description: A trace case's whole `apiome.contract.trace/v1` document (trace
-            cases only).
+          description: A trace case's whole `apiome.contract.trace/v1` document (trace cases
+            only).
         tags:
           anyOf:
           - items:
@@ -239427,8 +239449,8 @@ components:
           - type: 'null'
             description: Request body for contract cases add.
           title: Input
-          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP
-            messages or a curl command.'
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages,
+            a curl command or event messages (`message`).'
         source:
           anyOf:
           - type: string
@@ -239437,6 +239459,7 @@ components:
             - har
             - http
             - curl
+            - message
             description: Request body for contract cases add.
           - type: 'null'
             description: Request body for contract cases add.
@@ -239508,7 +239531,8 @@ components:
           - type: 'null'
             description: Request body for contract create.
           title: Input
-          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages or a curl command.'
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages,
+            a curl command or event messages (`message`).'
         source:
           anyOf:
           - type: string
@@ -239517,6 +239541,7 @@ components:
             - har
             - http
             - curl
+            - message
             description: Request body for contract create.
           - type: 'null'
             description: Request body for contract create.

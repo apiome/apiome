@@ -293,9 +293,12 @@ class _CaseSource(BaseModel):
     )
     input: Optional[str] = Field(
         default=None,
-        description="Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages or a curl command.",
+        description=(
+            "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command or event "
+            "messages (`message`)."
+        ),
     )
-    source: Optional[Literal["json", "har", "http", "curl"]] = Field(
+    source: Optional[Literal["json", "har", "http", "curl", "message"]] = Field(
         default=None, description="How to read `input`; detected when left out."
     )
     message: Optional[str] = Field(default=None, max_length=1000, description="The revision's message.")
@@ -372,6 +375,13 @@ class ContractCaseUpdateBody(BaseModel):
     protocol: Optional[str] = None
     request: Optional[Dict[str, Any]] = None
     response: Optional[Dict[str, Any]] = None
+    event: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "A message case's whole `message` object — channel, messageId, key, correlationId, headers, payload "
+            "(message cases only; named `event` because `message` is the revision's message)."
+        ),
+    )
     trace: Optional[Dict[str, Any]] = Field(
         default=None, description="A trace case's whole `apiome.contract.trace/v1` document (trace cases only)."
     )

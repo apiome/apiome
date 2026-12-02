@@ -11,7 +11,7 @@ A **document** is ``{"format": "apiome.contract.exchange/v1", "exchanges": [...]
 
     {
       "name": "Get one pet",                       # optional
-      "protocol": "http",                          # "http" (the only protocol in MVP)
+      "protocol": "http",                          # "http" (the default) or "message" (SCT-8.1)
       "operation": {"operationId": "getPet"},      # optional hint, or {"method", "path"} (a template)
       "expect": "valid",                           # "valid" | "invalid" (a negative case)
       "request": {                                 # optional
@@ -22,6 +22,26 @@ A **document** is ``{"format": "apiome.contract.exchange/v1", "exchanges": [...]
       },
       "response": {"status": 200, "headers": [...], "body": {...}}  # optional
     }
+
+An exchange with ``"protocol": "message"`` (SCT-8.1) is an event message instead of an HTTP call.
+It has a ``message`` and no ``request``, ``response`` or ``operation``::
+
+    {
+      "name": "Order created",
+      "protocol": "message",
+      "expect": "valid",
+      "message": {
+        "channel": "orders/42/created",            # the address or topic it travelled on, or a channel id
+        "messageId": "OrderCreated",               # optional: the message's name in the spec
+        "key": "42",                               # optional: the record key (Kafka)
+        "correlationId": "c-7781",                 # optional
+        "headers": [{"name": "trace-id", "value": "abc"}],
+        "payload": {"contentType": "application/json", "json": {...}}   # or "text" / "base64"
+      }
+    }
+
+A message needs a ``channel``, a ``messageId`` or both. Its header names are free text (a transport
+header is not an HTTP token), and its ``payload`` is a body like any other.
 
 Rules every parser keeps:
 
@@ -58,6 +78,8 @@ __all__ = [
     "MAX_BODY_BYTES",
     "MAX_EXCHANGES",
     "PROTOCOLS",
+    "PROTOCOL_HTTP",
+    "PROTOCOL_MESSAGE",
     "body_bytes",
     "build_document",
     "dump_document",
@@ -79,8 +101,14 @@ MAX_BODY_BYTES = 2 * 1024 * 1024
 #: The most exchanges one document may hold.
 MAX_EXCHANGES = 5000
 
-#: Protocols an exchange may name (MVP: HTTP only).
-PROTOCOLS = ("http",)
+#: The protocol of an HTTP call (the default).
+PROTOCOL_HTTP = "http"
+
+#: The protocol of an event message, checked against an AsyncAPI channel and message (SCT-8.1).
+PROTOCOL_MESSAGE = "message"
+
+#: Protocols an exchange may name.
+PROTOCOLS = (PROTOCOL_HTTP, PROTOCOL_MESSAGE)
 
 #: What a case expects of the spec: ``valid`` (the payload fits) or ``invalid`` (it is rejected).
 EXPECTATIONS = ("valid", "invalid")
@@ -88,7 +116,8 @@ EXPECTATIONS = ("valid", "invalid")
 #: The side a body-only input belongs to.
 DIRECTIONS = ("request", "response")
 
-_EXCHANGE_KEYS = ("name", "protocol", "operation", "expect", "request", "response")
+_EXCHANGE_KEYS = ("name", "protocol", "operation", "expect", "request", "response", "message")
+_MESSAGE_KEYS = ("channel", "messageId", "key", "correlationId", "headers", "payload")
 _REQUEST_KEYS = ("method", "url", "path", "query", "headers", "body")
 _RESPONSE_KEYS = ("status", "headers", "body")
 _BODY_FORMS = ("json", "text", "base64")
@@ -395,11 +424,52 @@ def _response(value: Any, *, where: str, index: Optional[int]) -> Json:
     return response
 
 
+def _message(value: Any, *, where: str, index: Optional[int]) -> Json:
+    """A message: channel and / or messageId, key, correlation id, headers, payload."""
+    if not isinstance(value, Mapping):
+        raise _fail("must be an object", where=where, index=index)
+    unknown = sorted(set(value) - set(_MESSAGE_KEYS))
+    if unknown:
+        raise _fail(f"unknown field `{unknown[0]}`", where=where, index=index)
+    if "channel" not in value and "messageId" not in value:
+        raise _fail("a message needs a `channel`, a `messageId` or both", where=where, index=index)
+    message: Json = {}
+    for key in ("channel", "messageId", "key", "correlationId"):
+        if key in value:
+            message[key] = _string(value[key], where=f"{where}.{key}", index=index, required=True)
+    message["headers"] = _pairs(value.get("headers", []), where=f"{where}.headers", index=index)
+    if "payload" in value:
+        message["payload"] = _normalize_body(value["payload"], where=f"{where}.payload", index=index)
+    return message
+
+
+def _normalize_message_exchange(value: Mapping[str, Any], *, where: str, index: Optional[int]) -> Json:
+    """Validate an exchange whose ``protocol`` is ``message`` (see :func:`normalize_exchange`)."""
+    for key in ("operation", "request", "response"):
+        if key in value:
+            raise _fail(
+                f"a message exchange has no `{key}`; describe the message in `message`", where=where, index=index
+            )
+    if "message" not in value:
+        raise _fail("a message exchange needs a `message`", where=where, index=index)
+    exchange: Json = {}
+    if "name" in value:
+        exchange["name"] = _string(value["name"], where=f"{where}.name", index=index, required=True)
+    exchange["protocol"] = PROTOCOL_MESSAGE
+    expect = value.get("expect", "valid")
+    if expect not in EXPECTATIONS:
+        raise _fail("`expect` must be `valid` or `invalid`", where=f"{where}.expect", index=index)
+    exchange["expect"] = expect
+    exchange["message"] = _message(value["message"], where=f"{where}.message", index=index)
+    return exchange
+
+
 def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[int] = None) -> Json:
     """Validate one exchange and return it in canonical form.
 
     Canonical form: keys in a fixed order, ``protocol`` and ``expect`` filled with their defaults,
-    ``headers`` always present (possibly empty), methods upper-cased, nothing else changed.
+    ``headers`` always present (possibly empty), methods upper-cased, nothing else changed. A
+    ``protocol: message`` exchange holds a ``message`` instead of a request and a response.
 
     Args:
         value: The exchange as read from JSON or built by a parser.
@@ -417,6 +487,10 @@ def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[i
     unknown = sorted(set(value) - set(_EXCHANGE_KEYS))
     if unknown:
         raise _fail(f"unknown field `{unknown[0]}`", where=where, index=index)
+    if value.get("protocol") == PROTOCOL_MESSAGE:
+        return _normalize_message_exchange(value, where=where, index=index)
+    if "message" in value:
+        raise _fail("`message` needs `protocol: message`", where=where, index=index)
     if "request" not in value and "response" not in value:
         raise _fail("an exchange needs a `request`, a `response` or both", where=where, index=index)
     exchange: Json = {}
