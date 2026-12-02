@@ -1279,6 +1279,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['breaking', 'changelog', 'diff', 'fail-on', 'github action', 'pact', 'deploy gate', 'drift'],
   },
   {
+    id: 'contracts-overview',
+    title: 'Contracts overview',
+    summary: 'The landing of saved contracts: what needs attention, every contract, and ways in.',
+    page: 'apiome-docs/docs/ship/contracts/contracts-overview.mdx',
+    section: 'reference',
+    keywords: ['landing', 'status strip', 'failing', 'never run', 'unchecked', 'verdict', 'tab row', 'start something', 'version policy', 'owner'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

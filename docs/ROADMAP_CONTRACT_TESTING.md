@@ -488,7 +488,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-6.1 · [#7403](https://github.com/apiome/apiome/issues/7403) | Rail item, landing page and tab row | **Contracts** in the Ship group, a landing with what needs attention, and the area's tabs. | contracts, ui, mvp | N | Y | M | apiome-ui (`lib/platform-nav.ts`, `/ade/dashboard/contracts`, `components/ade/contracts*`) |
 | SCT-6.2 · [#7404](https://github.com/apiome/apiome/issues/7404) | Check a payload page | Paste, upload or build an exchange, pick the operation, read the findings beside the spec. | contracts, ui, mvp | Y | Y | L | apiome-ui (`/ade/dashboard/contracts/check`) |
 | SCT-6.3 · [#7405](https://github.com/apiome/apiome/issues/7405) | Contracts list and new contract | List, search and create contracts; import contract files. | contracts, ui, mvp | Y | Y | M | apiome-ui (`/ade/dashboard/contracts/contracts`, `/new`) |
 | SCT-6.4 · [#7406](https://github.com/apiome/apiome/issues/7406) | Contract detail and case editor | One contract: its cases, their verdicts, the editor for a case, revisions and settings. | contracts, ui, mvp | Y | Y | L | apiome-ui (`/ade/dashboard/contracts/contracts/[slug]`) |
@@ -500,7 +499,8 @@ erDiagram
 
 #### Detailed issue descriptions
 
-**SCT-6.1 · #7403 Rail item, landing page and tab row**
+**✅ SCT-6.1 · #7403 Rail item, landing page and tab row — Complete**
+- **Shipped:** rail item `contracts` (`clipboard-check`) above Pacts; `/ade/dashboard/contracts` (`components/ade/contractsOverview/`, `lib/contracts-overview.ts`) reads `GET /api/contracts` (validated list pass-through) and `GET /api/contracts?summary=1` (the list paged into counts, at most 1,000). `CONTRACT_TESTING_TABS` holds all six tabs with a `shipped` flag; only shipped ones are drawn, so SCT-6.2–6.8 each set their tab's flag. Until those screens land, every way in and row action opens its `apiome contract` command. The explainer's link label lives in `src/app/utils/docsLinks.ts` (`AREA_EXPLAINER_DOC`) because the naming gate refuses it in a Contracts file.
 - **Problem:** The feature needs a home that is visibly not Pacts.
 - **Solution/Scope:** Rail item **Contracts** (id `contracts`, route `/ade/dashboard/contracts`, its own icon — not the Pacts handshake) directly above **Pacts** in Ship. Landing per `docs/mockups/contract-testing/overview.html`: status strip (failing, never run, cases that resolve to no operation), facts line, table of contracts (project, policy, last run, verdict, owner) with search and filter chips kept in the address, **Start something** (check a payload, new contract, import contract files, the CLI command), first-run state that explains Contracts in two sentences and links **Contracts and Pacts: which one**. Tab row `ContractTestingTabs`: Overview · Check · Contracts · Runs · Workflows · Settings. BFF proxy routes validate parameters before REST, as the Pacts ones do. Not feature-flagged (see Open questions).
 - **Acceptance Criteria:** Unit and component tests; a11y fixture dump; the Pacts area is unchanged and both rail items highlight only on their own routes; the naming gate (SCT-1.1) passes; first-row and page-header gates pass.

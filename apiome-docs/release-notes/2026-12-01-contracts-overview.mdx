@@ -1,0 +1,31 @@
+---
+slug: contracts-overview
+title: "Contracts has a home in the app"
+description: "A rail item, a landing page and a tab row for saved contracts."
+authors: [apiome]
+---
+
+**Contracts** now has its own place in the app: **click "Contracts"** in the **Ship** group of the
+rail. See [Contracts overview](/ship/contracts/contracts-overview).
+
+{/* truncate */}
+
+- **What needs you.** One status strip counts the **failing** contracts, the contracts **with cases
+  that match no operation** and the contracts **never run**, opens the worst one and names them.
+  **List them** filters the table.
+- **Every contract in one table.** Each saved contract with its cases, project, the versions it is
+  checked against, its last run, its verdict and its owner. Search it, filter it with **All**,
+  **Failing**, **Unchecked**, **Never run** or **Passing**, and page through it; the search, filter
+  and page stay in the address.
+- **A facts line** with the number of contracts, cases, passing contracts and projects.
+- **Start something.** The ways in — check a payload, check a workflow trace, a new contract,
+  import contract files, test contracts in CI, run history — each opening the `apiome contract`
+  command that does it, ready to copy, until their screens arrive. Each row's **⋯** menu does the
+  same for showing, running, listing the runs of and downloading a contract.
+- **The same, from anywhere.** The same reads and checks as `apiome contract` commands, a GitHub
+  Action step and the REST call.
+- **A first-run explainer.** A new workspace is told what a contract is in two sentences, with a
+  link to the page that says which of Apiome's two testing areas to use.
+
+The page reads `GET /v1/tenants/{tenant}/contracts` and needs **Contracts** → **View**. The rail
+item is not behind a feature flag.

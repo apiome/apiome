@@ -3162,6 +3162,30 @@
       ]
     },
     {
+      "id": "contracts-overview",
+      "route": "/ade/dashboard/contracts",
+      "waitFor": "[data-testid=\"ctl-contracts-table\"]",
+      "data": "fixture:hive-a11y/contracts-overview.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractsOverviewClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/OverviewPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-overview.ts"
+      ]
+    },
+    {
+      "id": "contracts-overview-empty",
+      "route": "/ade/dashboard/contracts",
+      "waitFor": "[data-testid=\"ctl-empty\"]",
+      "data": "fixture:hive-a11y/contracts-overview-empty.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractsOverviewClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/OverviewPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-overview.ts"
+      ]
+    },
+    {
       "id": "pact-overview",
       "route": "/ade/dashboard/pacts",
       "waitFor": "[data-testid=\"ctx-integrations-table\"]",

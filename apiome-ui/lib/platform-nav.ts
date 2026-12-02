@@ -345,6 +345,17 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
         match: 'subtree',
       },
       {
+        // SCT-6.1 (#7403): the Contracts area — saved requests and responses checked against a
+        // project's spec. Directly above Pacts, with its own icon; `/ade/dashboard/contracts` is the
+        // area's landing and every screen of the area sits below it.
+        id: 'contracts',
+        label: 'Contracts',
+        href: `${DASHBOARD_HREF}/contracts`,
+        icon: 'clipboard-check',
+        requiresTenant: true,
+        match: 'subtree',
+      },
+      {
         // PFX-EPIC-5: the Pacts area — the Pact Broker's pacticipants (PFX-5.1) and, below
         // `/pacts`, its other screens. `/ade/dashboard/pacts` is the area's landing (PFX-8.1, #7298).
         id: 'pacts',
