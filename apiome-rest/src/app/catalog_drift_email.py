@@ -36,6 +36,7 @@ __all__ = [
     "email_event",
     "event_message",
     "owner_emails",
+    "user_emails",
 ]
 
 
@@ -189,7 +190,20 @@ def owner_emails(db: Any, tenant_id: str, item_id: str, *, exclude: Iterable[Opt
     from .owner_routing import owner_recipients
 
     owner = owner_recipients(db, tenant_id, "catalog_item", item_id, exclude=exclude)
-    if owner is None or not owner.user_ids:
+    return user_emails(db, owner.user_ids) if owner else []
+
+
+def user_emails(db: Any, user_ids: Sequence[str]) -> List[str]:
+    """The addresses of enabled, undeleted users, in the order given.
+
+    Args:
+        db: Database handle.
+        user_ids: The users.
+
+    Returns:
+        Their addresses; a user without one is left out.
+    """
+    if not user_ids:
         return []
     rows = db.execute_query(
         """
@@ -197,10 +211,10 @@ def owner_emails(db: Any, tenant_id: str, item_id: str, *, exclude: Iterable[Opt
         WHERE id = ANY(%s::uuid[]) AND deleted_at IS NULL AND enabled IS NOT FALSE
           AND email IS NOT NULL AND email <> ''
         """,
-        (list(owner.user_ids),),
+        (list(user_ids),),
     )
     by_id = {str(row["id"]): str(row["email"]) for row in rows}
-    return [by_id[user_id] for user_id in owner.user_ids if user_id in by_id]
+    return [by_id[user_id] for user_id in user_ids if user_id in by_id]
 
 
 # ---------------------------------------------------------------------------------------

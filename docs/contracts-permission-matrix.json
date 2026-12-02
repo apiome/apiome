@@ -306,6 +306,16 @@
       "audit": null
     },
     {
+      "id": "badge.read",
+      "label": "Read where a contract's README badge is",
+      "issue": 7414,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/{contract}/badge",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null
+    },
+    {
       "id": "schedule.read",
       "label": "Read a contract's run schedule",
       "issue": 7388,

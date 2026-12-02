@@ -46,7 +46,7 @@ class UnownedFinding(BaseModel):
     entity_kind: str = Field(
         description=(
             "The owner kind: `project`, `catalog_item`, `mcp_endpoint`, `consumer`, `connector`, `agent`, `model`, "
-            "`gateway_config`, `component` or `pacticipant`."
+            "`gateway_config`, `component`, `pacticipant` or `contract`."
         )
     )
     entity_id: str

@@ -1,6 +1,6 @@
 ---
 title: "Browse"
-description: "REST endpoints tagged browse: 17 operations."
+description: "REST endpoints tagged browse: 19 operations."
 sidebar_position: 12
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.745.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `browse` · 17 operations
+Tag: `browse` · 19 operations
 
 ## `GET /v1/browse/tenants` {#list-public-browse-tenants-v1-browse-tenants-get}
 
@@ -164,6 +164,60 @@ Operation id: `get_public_browse_project_changelog_markdown_v1_browse_tenants__t
 | 200 | The project changelog as Markdown, one block per published version, newest first. | `text/markdown` string |
 | 304 | Not modified (``If-None-Match`` matched the ETag). | — |
 | 404 | Tenant or project not found, or the project has no public published version. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/contract-badges/{contract_slug}/badge.svg` {#contract-badge-svg-v1-browse-tenants-tenant-slug-projects-project-slug-contract-badges-contract-slug-badge-svg-get}
+
+**SVG badge of a contract**
+
+``contract: <handle> | passed / failed / unchecked / unknown``, against the latest published version.
+
+Operation id: `contract_badge_svg_v1_browse_tenants__tenant_slug__projects__project_slug__contract_badges__contract_slug__badge_svg_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
+| `contract_slug` | path | string | yes | Path parameter identifying the contract slug segment. |
+| `token` | query | string or null | no | The contract's badge token; needed unless its project is public. |
+| `If-None-Match` | header | string or null | no | ETag from a prior response; returns 304 when unchanged. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for svg badge of a contract. | `image/svg+xml` any |
+| 304 | Unchanged. | — |
+| 404 | No such contract, or it is private and the token is missing or wrong. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/contract-badges/{contract_slug}/shields.json` {#contract-badge-shields-v1-browse-tenants-tenant-slug-projects-project-slug-contract-badges-contract-slug-shields-json-get}
+
+**shields.io endpoint of a contract**
+
+The shields.io endpoint document of a contract's badge.
+
+Operation id: `contract_badge_shields_v1_browse_tenants__tenant_slug__projects__project_slug__contract_badges__contract_slug__shields_json_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
+| `contract_slug` | path | string | yes | Path parameter identifying the contract slug segment. |
+| `token` | query | string or null | no | The contract's badge token; needed unless its project is public. |
+| `If-None-Match` | header | string or null | no | ETag from a prior response; returns 304 when unchanged. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for shields.io endpoint of a contract. | `application/json` any |
+| 304 | Unchanged. | — |
+| 404 | No such contract, or it is private and the token is missing or wrong. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/pact-badges` {#project-pact-status-v1-browse-tenants-tenant-slug-projects-project-slug-pact-badges-get}

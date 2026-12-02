@@ -2,12 +2,13 @@
 title: "Contracts when you publish"
 description: See which saved contracts a version would break before you publish it.
 sidebar_position: 11
-tags: [contracts, publish, gate, policy, force publish, check suite, deploy gate, ci]
+tags: [contracts, publish, gate, policy, force publish, check suite, deploy gate, ci, notifications, webhooks, badge]
 ---
 
 The best moment to learn that a version breaks a saved contract is before it is published. The
 **Publish** dialog has a **Contracts** card that says which contracts fail on the draft, who owns them,
-and why. Pipelines get the same answer as the [`contract-tests` signal](#in-the-check-suite-and-the-deploy-gate).
+and why. Pipelines get the same answer as the [`contract-tests` signal](#in-the-check-suite-and-the-deploy-gate),
+and the contract's owner [hears when its verdict changes](#who-is-told).
 
 <Screenshot id="publish-contracts-card" alt="The Publish dialog of a draft. Under Publish gates, the Contracts card reads Blocked, policy block, 2 of 5 bound contracts fail on this version, and lists Mobile checkout of the Mobile team with Run #148 and Partner refunds of the Partner squad with Run #149, each with its first finding. The Publish button is disabled." />
 
@@ -201,6 +202,99 @@ the check suite shows the verdict and the counts without the contracts' names. T
 
 Other signals have similar names. See
 [Contract signals side by side](../contract-testing-and-ci-gates.mdx#contract-signals-side-by-side).
+
+## Who is told
+
+When a run's verdict differs from the previous run's for the same
+[policy target](saved-contracts.mdx#when-the-verdict-changes) — `passed` → `failed`, or back — Apiome tells
+the team that owns the contract. A run whose verdict did not change notifies nobody.
+
+The first of these that exists is told:
+
+1. The contract's **owner team**.
+2. The confirmed [owner](../../workspace/teams.mdx#ownership) of its **consumer**.
+3. The confirmed owner of its **project**.
+4. Nobody owns it: the change goes to the **Unowned findings** report
+   (`GET /v1/tenants/{tenant}/unowned-findings`), and to the workspace's
+   [catch-all team](../../workspace/teams.mdx#ownership-policy) when there is one.
+
+| Channel | What arrives |
+| --- | --- |
+| **Notifications** | One row per member, of the type **Verification drift**: *Mobile checkout now fails on Payments API 2.0.0 (2 failing cases; it passed before)*. **Click it** to open the run. |
+| **The team's chat channel** | The same sentence, once. |
+| **Email** | The version, the first 10 failing cases and a link to the run, to each member of the owner team. Only when the server [can send mail](../../admin/operating-apiome.mdx); an unowned contract is emailed to nobody. |
+
+- The person who started the run is not told about it.
+- Every change is told, however soon after the last one.
+- A contract's **first** run for a target has nothing to differ from. An **every version** contract starts a
+  new target with each version, so use the [card](#read-the-card) or the
+  [signal](#in-the-check-suite-and-the-deploy-gate) to catch a new version it fails on.
+
+Notifications leave within seconds of the run.
+
+### Webhooks
+
+Every active [push-webhook subscription](../../reference/rest/webhooks.md) of the workspace receives two
+events. They are signed, retried and dead-lettered like any other.
+
+| `X-Apiome-Event` | Sent when |
+| --- | --- |
+| `contract.run.completed` | A run finishes with a verdict, whatever started it. A run that ended in an error sends nothing. |
+| `contract.verdict.changed` | The verdict differs from the previous run's for the same target. The body adds `previous`. |
+
+```json
+{
+  "event": "contract.verdict.changed",
+  "eventId": "5f0c3f0e-5c5e-4f0e-9d0a-0d8f8f6f2b11",
+  "occurredAt": "2026-12-02T09:30:00+00:00",
+  "contract": { "id": "8f7a…", "slug": "mobile-checkout", "name": "Mobile checkout" },
+  "project": { "id": "0b1c…", "slug": "payments-api", "name": "Payments API" },
+  "version": { "id": "c2d3…", "label": "2.0.0" },
+  "run": {
+    "number": 148,
+    "revision": 3,
+    "trigger": "publish",
+    "verdict": "failed",
+    "counts": { "passed": 12, "failed": 2, "unchecked": 0, "disabled": 0 },
+    "policyTarget": "latest-published",
+    "specSha256": "ab12…"
+  },
+  "failingCases": [{ "name": "Create a card payment", "code": "response.body.undeclared" }],
+  "link": "https://app.example.com/ade/dashboard/contracts/runs/mobile-checkout/148",
+  "previous": { "run": 147, "verdict": "passed", "versionLabel": "1.9.0" }
+}
+```
+
+`failingCases` names at most 10 cases; `run.counts` covers all of them. No request, response or credential is
+sent. An event can arrive twice after a server restart: drop one whose `eventId` you have seen.
+
+## Put a badge in a README
+
+A contract's badge says its verdict against the project's **latest published version**: **passed**,
+**failed**, **unchecked**, or **unknown** when no run of every case, with the contract's own strictness and
+reading, has checked that version.
+
+1. Ask for the badge's addresses. It needs **Contracts: view**, or an API key with `contracts:read`:
+
+   ```bash
+   curl "$APIOME/v1/tenants/acme/contracts/mobile-checkout/badge" \
+     -H "Authorization: Bearer $APIOME_TOKEN"
+   ```
+
+2. Paste `markdown` into the README. For [shields.io](https://shields.io/badges/endpoint-badge), give it
+   `shields_url`.
+
+| The contract's project | Who can read the badge |
+| --- | --- |
+| **Public**: it has a published, public version | Anyone with the URL. The verdict is against the latest *public* version. |
+| **Private** | Only a URL with the contract's `token`, which the answer above includes. |
+
+Without its token a private contract's badge answers the same `404` as a contract that does not exist, so a
+badge URL never tells what you have. The token opens that one badge and nothing else. Treat the URL as
+shared with everyone who can read the README: the token cannot be changed on its own. It stops working when
+the contract is deleted or the server's `BETTER_AUTH_SECRET` changes.
+
+A badge is cached for five minutes, so it can lag a new run by that long.
 
 ## Related
 

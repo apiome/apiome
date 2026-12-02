@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.745.0",
+    "version": "1.746.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -1977,6 +1977,232 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for sendapactcommitstatusagainresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/browse/tenants/{tenant_slug}/projects/{project_slug}/contract-badges/{contract_slug}/badge.svg": {
+      "get": {
+        "tags": [
+          "browse"
+        ],
+        "summary": "SVG badge of a contract",
+        "description": "``contract: <handle> | passed / failed / unchecked / unknown``, against the latest published version.",
+        "operationId": "contract_badge_svg_v1_browse_tenants__tenant_slug__projects__project_slug__contract_badges__contract_slug__badge_svg_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "project_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Slug",
+              "description": "Project Slug schema."
+            },
+            "description": "URL-safe project slug within the tenant."
+          },
+          {
+            "name": "contract_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contract Slug",
+              "description": "Contract Slug schema."
+            },
+            "description": "Path parameter identifying the contract slug segment."
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128,
+                  "description": "Svgbadgeofacontracttoken schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Svgbadgeofacontracttoken schema."
+                }
+              ],
+              "description": "The contract's badge token; needed unless its project is public.",
+              "title": "Token"
+            },
+            "description": "The contract's badge token; needed unless its project is public."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Svgbadgeofacontract If None Match schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Svgbadgeofacontract If None Match schema."
+                }
+              ],
+              "title": "If-None-Match",
+              "description": "If-None-Match schema."
+            },
+            "description": "ETag from a prior response; returns 304 when unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for svg badge of a contract.",
+            "content": {
+              "image/svg+xml": {}
+            }
+          },
+          "404": {
+            "description": "No such contract, or it is private and the token is missing or wrong."
+          },
+          "304": {
+            "description": "Unchanged."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for svgbadgeofacontractresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/browse/tenants/{tenant_slug}/projects/{project_slug}/contract-badges/{contract_slug}/shields.json": {
+      "get": {
+        "tags": [
+          "browse"
+        ],
+        "summary": "shields.io endpoint of a contract",
+        "description": "The shields.io endpoint document of a contract's badge.",
+        "operationId": "contract_badge_shields_v1_browse_tenants__tenant_slug__projects__project_slug__contract_badges__contract_slug__shields_json_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "project_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Project Slug",
+              "description": "Project Slug schema."
+            },
+            "description": "URL-safe project slug within the tenant."
+          },
+          {
+            "name": "contract_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Contract Slug",
+              "description": "Contract Slug schema."
+            },
+            "description": "Path parameter identifying the contract slug segment."
+          },
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 128,
+                  "description": "Shieldsioendpointofacontracttoken schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Shieldsioendpointofacontracttoken schema."
+                }
+              ],
+              "description": "The contract's badge token; needed unless its project is public.",
+              "title": "Token"
+            },
+            "description": "The contract's badge token; needed unless its project is public."
+          },
+          {
+            "name": "If-None-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Shieldsioendpointofacontract If None Match schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Shieldsioendpointofacontract If None Match schema."
+                }
+              ],
+              "title": "If-None-Match",
+              "description": "If-None-Match schema."
+            },
+            "description": "ETag from a prior response; returns 304 when unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for shields.io endpoint of a contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "description": "Response payload for shieldsioendpointofacontractresponse200."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such contract, or it is private and the token is missing or wrong."
+          },
+          "304": {
+            "description": "Unchanged."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for shieldsioendpointofacontractresponse422."
                 }
               }
             }
@@ -35655,6 +35881,110 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for delete contract scheduleresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/contracts/{contract_slug}/badge": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "A contract's README badge",
+        "description": "The badge's addresses and what it says now. A contract bound to a public project has a public badge. Otherwise the URLs carry a token that opens this badge and nothing else. Requires `contracts:view`; API keys need `contracts:read`.",
+        "operationId": "read_contract_badge_v1_tenants__tenant_slug__contracts__contract_slug__badge_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "contract_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The contract's handle.",
+              "examples": [
+                "checkout-flow"
+              ],
+              "title": "Contract Slug"
+            },
+            "description": "The contract's handle."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Acontracts Readmebadgeauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Acontracts Readmebadgeauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Acontracts Readmebadge Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Acontracts Readmebadge Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for a contract's readme badge.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ContractBadgeOut",
+                  "description": "Response payload for acontracts readmebadgeresponse200."
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such contract, or its project was deleted."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for acontracts readmebadgeresponse422."
                 }
               }
             }
@@ -128874,6 +129204,7 @@
           "webhooks"
         ],
         "summary": "Create Push Webhook Subscription",
+        "description": "Subscribe an HTTPS URL to the workspace's events.\n\nEvery active subscription receives every event; ``X-Apiome-Event`` names it and\n``X-Apiome-Signature`` signs the body. Contracts send ``contract.run.completed`` for each run\nthat finishes with a verdict, and ``contract.verdict.changed`` when it differs from the previous\nrun's for the same policy target (#7414). Their ``eventId`` is the same on a repeat.",
         "operationId": "create_push_webhook_subscription_v1_push_webhook_subscriptions__tenant_slug__post",
         "parameters": [
           {
@@ -195829,6 +196160,56 @@
         ],
         "title": "ConsumptionVia",
         "description": "One hop on the parent chain that reaches a nested class (DUW-1.4)."
+      },
+      "ContractBadgeOut": {
+        "properties": {
+          "public": {
+            "type": "boolean",
+            "title": "Public",
+            "description": "Whether anyone can read the badge; otherwise its URLs carry a token.",
+            "example": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked",
+              "unknown"
+            ],
+            "title": "Status",
+            "description": "The verdict against the latest published version; `unknown` without a whole run against it.",
+            "example": "passed"
+          },
+          "svg_url": {
+            "type": "string",
+            "title": "Svg Url",
+            "description": "The SVG image.",
+            "example": "https://example.com/resource"
+          },
+          "shields_url": {
+            "type": "string",
+            "title": "Shields Url",
+            "description": "The shields.io endpoint document.",
+            "example": "https://example.com/resource"
+          },
+          "markdown": {
+            "type": "string",
+            "title": "Markdown",
+            "description": "The image as a README embeds it.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "public",
+          "status",
+          "svg_url",
+          "shields_url",
+          "markdown"
+        ],
+        "title": "ContractBadgeOut",
+        "description": "Where a contract's badge is and what it says."
       },
       "ContractCase": {
         "properties": {
@@ -291177,7 +291558,7 @@
           "entity_kind": {
             "type": "string",
             "title": "Entity Kind",
-            "description": "The owner kind: `project`, `catalog_item`, `mcp_endpoint`, `consumer`, `connector`, `agent`, `model`, `gateway_config`, `component` or `pacticipant`.",
+            "description": "The owner kind: `project`, `catalog_item`, `mcp_endpoint`, `consumer`, `connector`, `agent`, `model`, `gateway_config`, `component`, `pacticipant` or `contract`.",
             "example": "example"
           },
           "entity_id": {

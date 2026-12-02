@@ -126,7 +126,7 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Readonly<Record<NotificationType, s
     'When somebody signs in through single sign-on and cannot join because every member seat is in use.',
   owner_finding: 'When something your team owns gets a new error-level lint finding.',
   owner_breaking_change: 'When a refresh brings a breaking change to something your team owns.',
-  owner_verification_drift: 'When verification finds drift on something your team owns.',
+  owner_verification_drift: 'When verification finds drift, or a contract verdict changes, on something your team owns.',
   owner_gate_blocked: 'When the deploy gate fails for a project your team owns.',
   owner_trust_drift: 'When an MCP endpoint your team owns drifts from its trust baseline.',
   owner_shadow_api: 'When a connector your team owns finds APIs the catalog does not describe.',

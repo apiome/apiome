@@ -54,6 +54,7 @@ from .revision_deprecation import is_uuid_string
 
 __all__ = [
     "FINDING_TYPES",
+    "KIND_CONTRACT",
     "OUTCOME_CATCH_ALL",
     "OUTCOME_ROUTED",
     "OUTCOME_SKIPPED",
@@ -78,8 +79,10 @@ __all__ = [
     "project_id_for_version_ref",
     "owner_recipients",
     "route_owner_finding",
+    "route_contract_finding",
     "route_mcp_endpoint_problem",
     "route_owner_finding_safely",
+    "team_recipients",
 ]
 
 _logger = logging.getLogger(__name__)
@@ -96,6 +99,9 @@ OUTCOME_UNOWNED = "unowned"
 OUTCOME_SKIPPED = "skipped"
 #: No owner; recorded as unowned and delivered to the tenant's catch-all team (CDG-2.5).
 OUTCOME_CATCH_ALL = "catch_all"
+
+#: A saved contract (SCT-7.3): routed with an owner the producer resolved, never an owner-table kind.
+KIND_CONTRACT = "contract"
 
 #: Kinds stored on a ``projects`` row; a caller may name either and the row decides.
 _PROJECT_KINDS = ("project", "catalog_item")
@@ -142,6 +148,9 @@ class OwnerFinding:
         actor_id: Whoever caused it; never notified about their own action.
         already_notified: Users the producer already notified (a requester), not notified twice.
         version_id: The revision the finding is about, for the inbox row's version column.
+        throttled: Whether the team hears about this entity and type at most once per window. A
+            producer that only reports *changes* turns it off: dropping one would leave the team
+            believing the previous state.
     """
 
     tenant_id: str
@@ -156,6 +165,7 @@ class OwnerFinding:
     actor_id: Optional[str] = None
     already_notified: Sequence[str] = ()
     version_id: Optional[str] = None
+    throttled: bool = True
 
 
 @dataclass(frozen=True)
@@ -296,7 +306,40 @@ def owner_recipients(
     )
     if not rows:
         return None
-    row = rows[0]
+    return _recipients_of(rows[0], exclude)
+
+
+def team_recipients(
+    db: Any, tenant_id: str, team_id: str, *, exclude: Iterable[Optional[str]] = ()
+) -> Optional[OwnerRecipients]:
+    """A team and who on it should be told, for an owner that is named directly.
+
+    Args:
+        db: Database handle.
+        tenant_id: The tenant.
+        team_id: The team.
+        exclude: Ids not to notify.
+
+    Returns:
+        The team and its members, or ``None`` when the tenant has no such live team.
+    """
+    rows = db.execute_query(
+        """
+        SELECT t.id::text AS team_id, t.slug, t.name, t.chat_url,
+               COALESCE(array_agg(m.user_id::text ORDER BY (m.role = 'lead') DESC, m.created_at)
+                        FILTER (WHERE m.user_id IS NOT NULL), ARRAY[]::text[]) AS members
+        FROM apiome.teams t
+        LEFT JOIN apiome.team_members m ON m.team_id = t.id
+        WHERE t.tenant_id = %s::uuid AND t.id = %s::uuid AND t.deleted_at IS NULL
+        GROUP BY t.id, t.slug, t.name, t.chat_url
+        """,
+        (tenant_id, team_id),
+    )
+    return _recipients_of(rows[0], exclude) if rows else None
+
+
+def _recipients_of(row: Mapping[str, Any], exclude: Iterable[Optional[str]]) -> OwnerRecipients:
+    """An :class:`OwnerRecipients` from a team row with its ``members``."""
     team = OwnerTeam(
         id=str(row["team_id"]), slug=row["slug"], name=row["name"], chat_url=row.get("chat_url")
     )
@@ -370,11 +413,7 @@ def catch_all_recipients(
     )
     if not rows:
         return None
-    row = rows[0]
-    team = OwnerTeam(
-        id=str(row["team_id"]), slug=row["slug"], name=row["name"], chat_url=row.get("chat_url")
-    )
-    return OwnerRecipients(team=team, user_ids=recipients(row.get("members") or [], exclude=exclude))
+    return _recipients_of(rows[0], exclude)
 
 
 def _delivery_plan(
@@ -410,20 +449,8 @@ def _delivery_plan(
     return drafts, (_chat_body(finding, team, payload) if team.chat_url else None)
 
 
-def _deliver(
-    db: Any,
-    cursor: Any,
-    finding: OwnerFinding,
-    kind: str,
-    team: OwnerTeam,
-    drafts: list[NotificationDraft],
-    chat_body: Optional[Dict[str, Any]],
-) -> Optional[tuple[int, Optional[str]]]:
-    """Claim the throttle slot, then write the inbox rows and queue the chat post, on ``cursor``.
-
-    Returns:
-        ``(inbox rows written, chat delivery id)``, or ``None`` when the throttle held.
-    """
+def _claim_throttle(cursor: Any, finding: OwnerFinding, kind: str, team: OwnerTeam) -> bool:
+    """Claim the (team, entity, finding type) slot of this window; ``False`` when it is taken."""
     cursor.execute(
         """
         INSERT INTO apiome.owner_notification_throttle
@@ -446,7 +473,24 @@ def _deliver(
          THROTTLE_WINDOW_SECONDS, THROTTLE_WINDOW_SECONDS),
     )
     claimed = cursor.fetchone()
-    if not claimed or not claimed["claimed"]:
+    return bool(claimed and claimed["claimed"])
+
+
+def _deliver(
+    db: Any,
+    cursor: Any,
+    finding: OwnerFinding,
+    kind: str,
+    team: OwnerTeam,
+    drafts: list[NotificationDraft],
+    chat_body: Optional[Dict[str, Any]],
+) -> Optional[tuple[int, Optional[str]]]:
+    """Claim the throttle slot, then write the inbox rows and queue the chat post, on ``cursor``.
+
+    Returns:
+        ``(inbox rows written, chat delivery id)``, or ``None`` when the throttle held.
+    """
+    if finding.throttled and not _claim_throttle(cursor, finding, kind, team):
         return None
     written = db._insert_notifications(cursor, tenant_id=finding.tenant_id, notify=lambda _produced: drafts)
     delivery_id = None
@@ -529,7 +573,34 @@ def route_owner_finding(db: Any, finding: OwnerFinding) -> RoutingOutcome:
     # Resolve everything before the transaction opens (notification_store's rule).
     exclude = [finding.actor_id, *finding.already_notified]
     owner = owner_recipients(db, finding.tenant_id, kind, finding.entity_id, exclude=exclude)
+    return _route(db, finding, kind, owner)
+
+
+def route_contract_finding(
+    db: Any, finding: OwnerFinding, owner: Optional[OwnerRecipients]
+) -> RoutingOutcome:
+    """Route a finding about a saved contract to an owner the caller resolved (SCT-7.3, #7414).
+
+    A contract's owner is a column of the contract, with fallbacks (:mod:`app.contract_events`), not
+    an ``entity_owners`` row, so :func:`route_owner_finding` cannot look it up. Everything else —
+    inbox rows, chat post, Unowned findings, catch-all team — is the same. A failure raises: the
+    caller reads an outbox and tries again.
+
+    Args:
+        db: Database handle.
+        finding: The finding; its entity is the contract.
+        owner: The team to tell, or ``None`` when nobody owns the contract.
+
+    Returns:
+        What happened.
+    """
+    return _route(db, finding, KIND_CONTRACT, owner)
+
+
+def _route(db: Any, finding: OwnerFinding, kind: str, owner: Optional[OwnerRecipients]) -> RoutingOutcome:
+    """Deliver a finding to its owner team, or record it as unowned (and tell the catch-all team)."""
     if owner is None:
+        exclude = [finding.actor_id, *finding.already_notified]
         return _record_unowned(
             db, finding, kind, catch_all_recipients(db, finding.tenant_id, exclude=exclude)
         )

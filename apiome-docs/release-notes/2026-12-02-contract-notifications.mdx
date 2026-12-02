@@ -1,0 +1,23 @@
+---
+slug: contract-notifications
+title: "Contract owners hear when a verdict changes"
+description: "Owner notifications, two webhooks and a README badge for saved contracts."
+authors: [apiome]
+---
+
+A saved contract that starts to fail now reaches the team that owns it. See
+[Who is told](/ship/contracts/contracts-gates#who-is-told).
+
+{/* truncate */}
+
+- **Owner notifications.** When a contract's verdict changes, its owner team gets a notification, a chat
+  message and, when the server can send mail, an email with the version, the failing cases and a link to the
+  run. Without an owner team it goes to the owner of its consumer, then of its project, then to
+  **Unowned findings**. A verdict that did not change notifies nobody.
+- **Webhooks.** Push-webhook subscriptions receive `contract.run.completed` and `contract.verdict.changed`.
+  Existing subscriptions start to receive them too.
+- **A README badge.** It shows the verdict against the latest published version. A private contract's badge
+  needs the token in its URL. See
+  [Put a badge in a README](/ship/contracts/contracts-gates#put-a-badge-in-a-readme).
+
+Verdicts that changed before this upgrade are not announced.

@@ -124,7 +124,7 @@ When something goes wrong on a project, catalog item, MCP endpoint or connector 
 | --- | --- | --- |
 | **Lint findings** | a lint gate finds new error-level findings | *3 new error-level lint findings* |
 | **Breaking changes** | a refresh introduces a breaking change | *A refresh of acme/payments introduced 2 breaking changes* |
-| **Verification drift** | a verification schedule finds drift, a [Pact verification fails](../ship/pact-broker/verification-console.mdx#who-is-told-about-a-failure), or a [re-publish request](../ship/pact-broker/stale-pacts.mdx#who-is-told) opens or expires | *Nightly prod check found drift (2 operations)* |
+| **Verification drift** | a verification schedule finds drift, a [saved contract's verdict changes](../ship/contracts/contracts-gates.mdx#who-is-told), a [Pact verification fails](../ship/pact-broker/verification-console.mdx#who-is-told-about-a-failure), or a [re-publish request](../ship/pact-broker/stale-pacts.mdx#who-is-told) opens or expires | *Nightly prod check found drift (2 operations)* |
 | **Blocked deploy gates** | the deploy gate fails | *Deploy gate failed for orders-service 1.9.0: …* |
 | **MCP trust drift** | an MCP endpoint drifts from its trust baseline | *Tools drifted from its trust baseline (…)* |
 | **Shadow APIs** | a connector finds APIs the catalog does not describe | *2 new shadow APIs on Prod Kong* |
@@ -140,7 +140,8 @@ shadow-API report.
   something you did yourself, and a member already notified by the event (as its requester, say) is
   not notified twice.
 - **Once an hour at most.** The same kind of finding on the same entity reaches a team at most once
-  an hour, so a gate checked in a loop does not flood anyone.
+  an hour, so a gate checked in a loop does not flood anyone. A saved contract's changed verdict is
+  always told.
 - **Nothing is dropped.** A finding on an entity with no confirmed owner goes to the **Unowned
   findings** report — `GET /v1/tenants/{tenant}/unowned-findings` (needs `teams:view`) — with how
   many times it happened. Give the entity an owner and the next one reaches the team.
@@ -160,8 +161,9 @@ is deleted: turn the type back on and its history returns. With every type off, 
 <Screenshot id="preferences-notifications" alt="The Preferences pane's Notifications tab with Publishes switched off, over the notifications page" />
 
 The switches are kept in this browser, so they apply on this device only — each owner finding type
-has its own switch too. They do not change what your team's chat channel receives. Email digests
-and personal chat delivery are not available yet.
+has its own switch too. They do not change what your team's chat channel receives. The
+team that owns a [saved contract](../ship/contracts/contracts-gates.mdx#who-is-told) is also emailed when its
+verdict changes. Email digests and personal chat delivery are not available yet.
 
 ## With the API
 
