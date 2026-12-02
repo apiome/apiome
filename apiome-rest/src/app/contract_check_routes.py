@@ -25,6 +25,7 @@ from starlette.concurrency import run_in_threadpool
 from .auth import validate_authentication
 from .config import settings
 from .contract_check_report import negotiate_format, render_report
+from .contract_settings_service import with_workspace_ignore
 from .contract_check_service import (
     CheckError,
     CheckRequestBody,
@@ -92,7 +93,7 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
     exchanges = 0
     try:
         body: CheckRequestBody = parse_check_request(body_bytes)
-        policy = build_policy(body)
+        policy = with_workspace_ignore(build_policy(body), db.execute_query, str(tenant_id))
         items = read_exchanges(body)
         exchanges = len(items)
         spec = (

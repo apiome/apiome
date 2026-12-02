@@ -1335,6 +1335,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['verdict', 'history', 'evidence', 'spec stamp', 'sha256', 'revision', 'trigger', 'status', 'badge', 'gate', 'job', 'progress', 'cases_done', 'JUnit', 'SARIF', 'Markdown', 'export', 'retention', '200', '180 days', 'pruned', 'latest verdict', 'runs page', 'run page', 'run history', 'every run', 'compare with the previous run', 'verdict changed', 'run again', 'download', 'worst first', 'failed run', 'unchecked'],
   },
   {
+    id: 'contracts-settings',
+    title: 'Contracts settings',
+    summary: 'Set the defaults, run history, ignore rules, agents and publish gate Contracts use.',
+    page: 'apiome-docs/docs/ship/contracts/contracts-settings.mdx',
+    section: 'reference',
+    keywords: ['defaults', 'strictness', 'profile', 'reading', 'retention', 'run history', 'keep runs', 'ignore everywhere', 'ignore rule', 'expiry', 'publish gate', 'warn', 'block', 'agents', 'contract_run_start', 'contracts.settings.update', 'contracts/settings', 'contracts:delete', 'read-only'],
+  },
+  {
     id: 'contracts-cli',
     title: 'Contracts from the CLI',
     summary: 'Check payloads, run contract suites and manage saved contracts with apiome contract.',

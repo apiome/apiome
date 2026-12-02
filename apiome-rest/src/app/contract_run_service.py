@@ -212,12 +212,18 @@ def resolve_target(
     return spec, target
 
 
-def build_policy(contract: Mapping[str, Any], *, profile: Optional[str] = None) -> Tuple[CheckPolicy, Json]:
-    """The engine policy of a run: the contract's ignore rules with its (or the run's) profile.
+def build_policy(
+    contract: Mapping[str, Any],
+    *,
+    profile: Optional[str] = None,
+    workspace_ignore: Optional[List[Json]] = None,
+) -> Tuple[CheckPolicy, Json]:
+    """The engine policy of a run: the contract's ignore rules, then the workspace's, with its (or the run's) profile.
 
     Args:
         contract: The contract.
         profile: A profile override.
+        workspace_ignore: The workspace-wide ignore rules (SCT-6.8), applied after the contract's own.
 
     Returns:
         ``(policy, stored)``: ``stored`` is ``{profile, mode, ignore}``.
@@ -226,7 +232,7 @@ def build_policy(contract: Mapping[str, Any], *, profile: Optional[str] = None) 
         RunRefusedError: 422 for an unknown profile or ignore rules the engine refuses.
     """
     chosen = profile or contract.get("profile") or "balanced"
-    ignore = list(contract.get("ignore") or [])
+    ignore = list(contract.get("ignore") or []) + list(workspace_ignore or [])
     try:
         policy = CheckPolicy(profile=chosen, ignore=parse_ignore_rules(ignore))
     except PolicyError as exc:

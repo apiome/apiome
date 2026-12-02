@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.922.0] - 2026-12-01
+
+### Added
+- **Contracts: the workspace settings (SCT-6.8, #7410).** OpenAPI 1.743.0. apiome-db V474.
+  - `GET|PUT /v1/tenants/{t}/contracts/settings` read and replace the workspace's `default_profile` and
+    `default_mode` (what a new contract and the Check page start with), the run retention (`run_keep_count`,
+    `run_keep_days`), the workspace-wide `ignore` rules, `agent_run_start` (SCT-5.6) and `gate_policy`
+    (`off`, `warn` or `block`, for SCT-7.1). `configured: false` shows the defaults; `can_edit` follows
+    `contracts:delete`. A rule without a `reason`, or one the check engine refuses, is
+    `422 contracts-settings-invalid` naming the field.
+  - Saving needs `contracts:delete` and a full-access key; reading needs `contracts:view` (`contracts:read`).
+    The save is audited as `contracts.settings.update` with the names of the settings that changed.
+  - `POST …/contracts` without `profile` or `mode` now takes the workspace's defaults (it was `balanced` and
+    `provider`). Every contract run, seeding review and stateless check applies the workspace's ignore rules
+    after the contract's own; a run's stored policy lists them.
+
 ## [1.921.0] - 2026-12-01
 
 ### Added

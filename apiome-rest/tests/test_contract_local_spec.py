@@ -63,6 +63,12 @@ _AUTH = {"tenant_id": _TENANT, "user_id": "u1", "auth_method": "api_key"}
 FIXTURES = load_fixtures()
 
 
+@pytest.fixture(autouse=True)
+def _no_workspace_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests have no database: the workspace has no Contracts settings (SCT-6.8)."""
+    monkeypatch.setattr("app.contract_settings_service._fetch_row", lambda *_args, **_kwargs: None)
+
+
 def _doc(spec: Any, name: str = "openapi.json") -> LocalDocument:
     """A one-file ``spec_document`` holding ``spec`` as JSON."""
     return LocalDocument(name=name, content=json.dumps(spec))

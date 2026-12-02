@@ -249,7 +249,8 @@ A run still checking answers **409** (`contracts-run-not-finished`) to an export
 ## How long runs are kept
 
 Each contract keeps its newest **200** runs and every run younger than **180 days**; older runs are
-removed a few at a time in the background. Two kinds of run are never removed:
+removed a few at a time in the background. Change the numbers in
+[Contracts settings](contracts-settings.mdx#run-history). Two kinds of run are never removed:
 
 - the newest finished run of the contract against each version;
 - a run a gate relied on.

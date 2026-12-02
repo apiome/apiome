@@ -29,7 +29,7 @@ export const CONTRACTS_UNAVAILABLE = 'Contracts are unavailable (apiome-rest not
 
 /** One REST call as the signed-in user: the status and parsed body, or `null` when unreachable. */
 export type RestCall = (
-  method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
   path: string,
   body?: unknown,
   headers?: Record<string, string>,

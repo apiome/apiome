@@ -3359,6 +3359,17 @@
       ]
     },
     {
+      "id": "contracts-settings",
+      "route": "/ade/dashboard/contracts/settings",
+      "waitFor": "[data-testid=\"cts-defaults\"]",
+      "data": "fixture:hive-a11y/contracts-settings.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsSettings/ContractsSettingsClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-settings.ts"
+      ]
+    },
+    {
       "id": "contract-case-editor",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
       "waitFor": "[data-testid=\"ctd-editor\"]",

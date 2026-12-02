@@ -488,7 +488,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-6.8 · [#7410](https://github.com/apiome/apiome/issues/7410) | Contracts settings | Workspace defaults: profile, reading mode, retention, ignore rules, agents. | contracts, ui, rest, v2 | Y | N | S | apiome-ui (`/ade/dashboard/contracts/settings`), apiome-rest |
 | SCT-6.9 · [#7411](https://github.com/apiome/apiome/issues/7411) | UI ↔ CLI parity ledger for Contracts | Every `apiome contract` command has a screen and every screen that writes has a command, enforced in CI. | contracts, ui, cli, testing, mvp | Y | Y | S | docs/contract-parity-ledger.json, apiome-ui/tests, apiome-cli |
 
 #### Detailed issue descriptions
@@ -556,7 +555,8 @@ erDiagram
 - **Technical Stack:** Next.js.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx` § Where to start from; `build/versions.mdx`, `ship/mock-try-out.mdx`. Screenshots: `versions-spec-viewer` refreshed if it changes. Reference: n/a. Release notes: Release note.
 
-**SCT-6.8 · #7410 Contracts settings**
+**✅ SCT-6.8 · #7410 Contracts settings — Complete**
+- **Shipped:** (apiome-ui 0.766.0; apiome-rest 1.922.0, OpenAPI 1.743.0; apiome-db V474.) **REST:** `GET|PUT /v1/tenants/{t}/contracts/settings` (`app/contract_settings_{service,routes}.py`, mounted before the contract routes; matrix rows `settings.read` / `settings.update`; `PUT` needs `contracts:delete` and a full-access key, audited as `contracts.settings.update` with the names of the settings that changed). V474 adds `default_profile`, `default_mode`, `ignore_rules` and `gate_policy` (off / warn / block, default warn) to `contract_settings`, beside the retention (V469) and the agents switch (V472). A `PUT` replaces every setting; a rule the engine refuses is `422 contracts-settings-invalid`. **Applied:** `POST …/contracts` without `profile` / `mode` takes the workspace defaults; the workspace's ignore rules are added after a contract's own in every run, seeding review and stateless check (`build_policy(…, workspace_ignore=)`, `with_workspace_ignore`), and a run's stored policy lists them; retention is read by the sweep as before. **UI:** `/ade/dashboard/contracts/settings` (`components/ade/contractsSettings/`, `lib/contracts-settings.ts`, `/api/contracts/settings`); the Settings tab is drawn; the Check page and the New contract dialog start from the defaults when the address or the person has not chosen; the Runs page states the saved retention. **My choices (not asked):** an ignore rule's expiry is optional (the mockup shows “no expiry”; the issue text says reason and expiry required); the gate policy is stored and shown but nothing enforces it until SCT-7.1.
 - **Problem:** Defaults repeated on every contract drift apart.
 - **Solution/Scope:** REST `GET|PUT /v1/tenants/{t}/contracts/settings` and the page per `settings.html`: default profile and reading mode for new contracts and for the Check page, run retention (count and days), workspace-wide ignore rules (reason and expiry required), the agents switch of SCT-5.6, and the publish-gate policy of SCT-7.1 (off / warn / block). Read-only without `contracts:delete` (the Contracts admin permission), with the reason shown.
 - **Acceptance Criteria:** Route and component tests; audit event on change; read-only state.

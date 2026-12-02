@@ -384,6 +384,28 @@ describe('the Runs page', () => {
     writeA11yFixture('contract-runs', liveMarkup(container.firstElementChild!));
   });
 
+  it('says how long runs are kept from the workspace settings (SCT-6.8)', async () => {
+    answers['/api/contracts/settings'] = () => ({
+      status: 200,
+      body: {
+        success: true,
+        default_profile: 'balanced',
+        default_mode: 'provider',
+        run_keep_count: 50,
+        run_keep_days: 30,
+        ignore: [],
+        agent_run_start: false,
+        gate_policy: 'warn',
+        configured: true,
+        can_edit: true,
+        updated_at: null,
+      },
+    });
+    as(EDITOR);
+    render(<RunsHistoryClient query={readRunsQuery({})} now={NOW} />);
+    await waitFor(() => expect(screen.getByTestId('crs-count')).toHaveTextContent('kept for 30 days or the last 50 per contract'));
+  });
+
   it('keeps every filter in the address', async () => {
     openRuns({ contract: 'mobile-checkout', verdict: 'failed' });
     await screen.findByTestId('crs-table');

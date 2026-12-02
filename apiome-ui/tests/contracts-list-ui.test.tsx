@@ -345,6 +345,29 @@ describe('New contract', () => {
     return dialog;
   }
 
+  it('starts from the workspace’s strictness and reading (SCT-6.8)', async () => {
+    answers['GET /api/contracts/settings'] = () => ({
+      status: 200,
+      body: {
+        success: true,
+        default_profile: 'lenient',
+        default_mode: 'consumer',
+        run_keep_count: 200,
+        run_keep_days: 180,
+        ignore: [],
+        agent_run_start: false,
+        gate_policy: 'warn',
+        configured: true,
+        can_edit: false,
+        updated_at: null,
+      },
+    });
+    open({}, 'new');
+    const dialog = await screen.findByTestId('ctc-new-dialog');
+    await waitFor(() => expect(within(dialog).getByTestId('ctc-new-profile')).toHaveValue('lenient'));
+    expect(within(dialog).getByTestId('ctc-new-mode')).toHaveValue('consumer');
+  });
+
   it('opens from /new, follows the name with the handle, and creates the contract', async () => {
     answers['POST /api/contracts'] = () => bff('create');
     open({}, 'new');

@@ -58,6 +58,7 @@ import {
   type TeamChoice,
   type VersionChoice,
 } from './listApi';
+import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
 
 /** What the dialog hands back once the contract exists. */
 export interface NewContractResult {
@@ -141,6 +142,16 @@ export function NewContractDialog({
     let live = true;
     void fetchProjects().then((answer) => {
       if (live) setProjects(failed(answer) ? answer.failure : answer);
+    });
+    // The workspace's defaults (Contracts settings, SCT-6.8) fill the strictness and reading, unless the
+    // person has already chosen another by the time they arrive.
+    void fetchSettings().then((answer) => {
+      if (!live || settingsFailed(answer)) return;
+      setForm((current) => ({
+        ...current,
+        profile: current.profile === 'balanced' ? answer.default_profile : current.profile,
+        mode: current.mode === 'provider' ? answer.default_mode : current.mode,
+      }));
     });
     return () => {
       live = false;

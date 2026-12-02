@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.742.0",
+    "version": "1.743.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -32766,6 +32766,190 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for readaprojectscontractcountandlatestverdiresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/contracts/settings": {
+      "get": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Read the Contracts settings",
+        "description": "The workspace's Contracts settings: the strictness profile and reading mode a new contract and the Check page start with, the run retention (`run_keep_count` runs per contract and `run_keep_days` days; the newest finished run per version is always kept), the workspace-wide `ignore` rules every contract run and check applies after its own, `agent_run_start` (whether an MCP agent may start a run) and `gate_policy` (`off`, `warn` or `block`: what the Publish dialog does with failing bound contracts). `configured: false` shows the defaults of a workspace that never saved settings. `can_edit` says whether the caller may change them (`contracts:delete`).\n\nRequires `contracts:view`; API keys need `contracts:read`.",
+        "operationId": "read_contract_settings_v1_tenants__tenant_slug__contracts_settings_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readthe Contractssettingsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthe Contractssettingsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readthe Contractssettings Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readthe Contractssettings Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read the contracts settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceContractSettings",
+                  "description": "Response payload for readthe contractssettingsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readthe contractssettingsresponse422."
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "contracts"
+        ],
+        "summary": "Save the Contracts settings",
+        "description": "Replace every setting. Each ignore rule needs a `reason` and at least one of `code`, `pointer` or `operation`; an `expires` date is optional and an expired rule stops ignoring. A rule the check engine refuses is `422 contracts-settings-invalid` naming the rule. Retention takes effect at the next sweep; the defaults apply to contracts and checks created from now on. The change is audited as `contracts.settings.update` with the names of the settings that changed.\n\nRequires `contracts:delete` (the Contracts admin permission); API keys need full access.",
+        "operationId": "save_contract_settings_v1_tenants__tenant_slug__contracts_settings_put",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Savethe Contractssettingsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Savethe Contractssettingsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Savethe Contractssettings Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Savethe Contractssettings Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ContractSettingsBody",
+                "description": "Request body for savethe contractssettingsrequest."
+              }
+            }
+          },
+          "description": "Request body for save the contracts settings."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for save the contracts settings.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkspaceContractSettings",
+                  "description": "Response payload for savethe contractssettingsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for savethe contractssettingsresponse422."
                 }
               }
             }
@@ -302686,6 +302870,116 @@
         "title": "WorkflowAuditPaginationOut",
         "description": "Offset and/or cursor pagination metadata."
       },
+      "WorkspaceContractSettings": {
+        "properties": {
+          "default_profile": {
+            "type": "string",
+            "enum": [
+              "strict",
+              "balanced",
+              "lenient"
+            ],
+            "title": "Default Profile",
+            "description": "Strictness a new contract and the Check page start with.",
+            "example": "strict"
+          },
+          "default_mode": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer"
+            ],
+            "title": "Default Mode",
+            "description": "How responses are read (`provider` or `consumer`) by default.",
+            "example": "provider"
+          },
+          "run_keep_count": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Run Keep Count",
+            "description": "Keep each contract's newest N runs.",
+            "example": 1
+          },
+          "run_keep_days": {
+            "type": "integer",
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Run Keep Days",
+            "description": "Also keep every run younger than D days.",
+            "example": 1
+          },
+          "ignore": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ignore",
+            "description": "Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD)."
+          },
+          "agent_run_start": {
+            "type": "boolean",
+            "title": "Agent Run Start",
+            "description": "Whether an MCP-connected agent may start a contract run.",
+            "example": false
+          },
+          "gate_policy": {
+            "type": "string",
+            "enum": [
+              "off",
+              "warn",
+              "block"
+            ],
+            "title": "Gate Policy",
+            "description": "The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason).",
+            "example": "off"
+          },
+          "configured": {
+            "type": "boolean",
+            "title": "Configured",
+            "description": "`false` while the workspace has never saved settings (these are defaults).",
+            "example": false
+          },
+          "can_edit": {
+            "type": "boolean",
+            "title": "Can Edit",
+            "description": "Whether the caller may change them (`contracts:delete`).",
+            "example": false
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Workspace Contract Settings schema."
+              },
+              {
+                "type": "null",
+                "description": "Workspace Contract Settings schema."
+              }
+            ],
+            "title": "Updated At",
+            "description": "When they were last saved."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "default_profile",
+          "default_mode",
+          "run_keep_count",
+          "run_keep_days",
+          "ignore",
+          "agent_run_start",
+          "gate_policy",
+          "configured",
+          "can_edit"
+        ],
+        "title": "WorkspaceContractSettings",
+        "description": "The workspace's settings, as ``GET`` and ``PUT`` answer."
+      },
       "WorkspaceCustomActionCreate": {
         "properties": {
           "name": {
@@ -316278,18 +316572,32 @@
             "example": "1.0.0"
           },
           "profile": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for contract create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for contract create."
+              }
+            ],
             "title": "Profile",
-            "description": "`strict`, `balanced` (default) or `lenient`.",
-            "default": "balanced",
-            "example": "example"
+            "description": "`strict`, `balanced` (default) or `lenient`. Left out: the workspace's default (SCT-6.8)."
           },
           "mode": {
-            "type": "string",
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Request body for contract create."
+              },
+              {
+                "type": "null",
+                "description": "Request body for contract create."
+              }
+            ],
             "title": "Mode",
-            "description": "`provider` (default) or `consumer`.",
-            "default": "provider",
-            "example": "example"
+            "description": "`provider` (default) or `consumer`. Left out: the workspace's default (SCT-6.8)."
           },
           "ignore": {
             "items": {
@@ -316348,6 +316656,87 @@
         ],
         "title": "ContractCreateBody",
         "description": "The body of ``POST \u2026/contracts``."
+      },
+      "ContractSettingsBody": {
+        "properties": {
+          "default_profile": {
+            "type": "string",
+            "enum": [
+              "strict",
+              "balanced",
+              "lenient"
+            ],
+            "title": "Default Profile",
+            "description": "Strictness a new contract and the Check page start with.",
+            "example": "strict"
+          },
+          "default_mode": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer"
+            ],
+            "title": "Default Mode",
+            "description": "How responses are read (`provider` or `consumer`) by default.",
+            "example": "provider"
+          },
+          "run_keep_count": {
+            "type": "integer",
+            "maximum": 10000.0,
+            "minimum": 1.0,
+            "title": "Run Keep Count",
+            "description": "Keep each contract's newest N runs.",
+            "example": 1
+          },
+          "run_keep_days": {
+            "type": "integer",
+            "maximum": 3650.0,
+            "minimum": 1.0,
+            "title": "Run Keep Days",
+            "description": "Also keep every run younger than D days.",
+            "example": 1
+          },
+          "ignore": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "maxItems": 100,
+            "title": "Ignore",
+            "description": "Workspace-wide ignore rules, as a check takes them: `code`, `pointer`, `operation` (at least one), a required `reason` and an optional `expires` (YYYY-MM-DD)."
+          },
+          "agent_run_start": {
+            "type": "boolean",
+            "title": "Agent Run Start",
+            "description": "Whether an MCP-connected agent may start a contract run.",
+            "example": false
+          },
+          "gate_policy": {
+            "type": "string",
+            "enum": [
+              "off",
+              "warn",
+              "block"
+            ],
+            "title": "Gate Policy",
+            "description": "The Publish dialog's Contracts card: `off`, `warn` (default) or `block` (publishing needs a reason).",
+            "example": "off"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "default_profile",
+          "default_mode",
+          "run_keep_count",
+          "run_keep_days",
+          "ignore",
+          "agent_run_start",
+          "gate_policy"
+        ],
+        "title": "ContractSettingsBody",
+        "description": "The body of ``PUT \u2026/contracts/settings``: every setting (the call replaces them all)."
       },
       "ContractOut": {
         "properties": {

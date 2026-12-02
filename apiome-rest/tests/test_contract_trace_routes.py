@@ -68,6 +68,14 @@ GOLDEN = Path(__file__).resolve().parent / "golden" / "contract_trace_report"
 UPDATE = os.environ.get("UPDATE_CONTRACT_TRACE_GOLDENS") == "1"
 
 
+@pytest.fixture(autouse=True)
+def _no_workspace_settings(monkeypatch: pytest.MonkeyPatch) -> None:
+    """These tests have no database: the workspace has no Contracts settings (SCT-6.8)."""
+    monkeypatch.setattr(
+        "app.contract_settings_service._fetch_row", lambda *_args, **_kwargs: None
+    )
+
+
 def _workflow():
     """The checkout workflow, its steps resolved into the shop version."""
     workflow = flow()

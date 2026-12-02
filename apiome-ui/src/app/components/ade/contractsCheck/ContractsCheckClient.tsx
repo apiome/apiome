@@ -97,6 +97,7 @@ import { exchangeForm } from '@lib/contracts-detail';
 import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
+import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
 import { IgnoreDialog, SaveCaseDialog, type IgnoreRequest, type SaveRequest } from './CheckDialogs';
 import { AgainstCard, FormSource, PasteSource, UploadSource } from './PayloadPanels';
 import { ResultCard, firstToShow, type ResultState } from './ResultCard';
@@ -148,6 +149,22 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const [mode, setMode] = React.useState<Mode>(query.mode);
   const [source, setSource] = React.useState<SourceTab>(query.source);
   const [notices, setNotices] = React.useState<string[]>(query.problems);
+
+  // The workspace's defaults (Contracts settings, SCT-6.8) fill the strictness and reading the address
+  // leaves out; an address that names them keeps them.
+  React.useEffect(() => {
+    const named = new URLSearchParams(window.location.search);
+    if (named.has('profile') && named.has('mode')) return undefined;
+    let live = true;
+    void fetchSettings().then((answer) => {
+      if (!live || settingsFailed(answer)) return;
+      if (!named.has('profile')) setProfile(answer.default_profile);
+      if (!named.has('mode')) setMode(answer.default_mode);
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
 
   const address = checkRoute({ project, version, operation, profile, mode, source });
   const lastAddress = React.useRef(checkRoute({ ...query, from: undefined }));

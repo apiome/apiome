@@ -1,0 +1,120 @@
+---
+title: "Contracts settings"
+description: Set the defaults, run history, ignore rules, agents and publish gate Contracts use.
+sidebar_position: 5.5
+tags: [contracts, settings, defaults, retention, ignore rules, agents, publish gate, reference]
+---
+
+Some choices repeat on every contract: how strict a check is, how long runs are kept, which findings
+you accept. **Contracts settings** keep them once for the workspace, so they do not drift apart from
+one contract to the next.
+
+**Click "Settings"** in the **Contracts** tab row.
+
+<Screenshot id="contracts-settings" alt="The Settings tab of Contracts: Defaults with Strictness set to Balanced and Read responses as set to Provider; Run history keeping the last 200 runs per contract and at most 180 days; Ignore everywhere listing the rule request.header.undeclared on GET /pets, added by the gateway; and When a version would break a contract set to Warn. Save changes is in the header, disabled." />
+
+## What you can set
+
+### Defaults
+
+**Strictness** and **Read responses as** are what the **Check** tab starts with, and what a new contract
+takes when you do not choose. A contract can change its own on its **Settings** tab. Changing the
+defaults never changes a contract that already exists.
+
+| Strictness | What it does |
+| --- | --- |
+| **Strict** | Undeclared parameters and fields are errors. |
+| **Balanced** | Undeclared parameters are warnings. |
+| **Lenient** | Only shape and required fields fail. |
+
+| Read responses as | What it means |
+| --- | --- |
+| **Provider** | The response must satisfy the schema. |
+| **Consumer** | The response lists what you rely on; missing optional fields are fine. |
+
+See [Strictness profiles](contract-findings.mdx#strictness-profiles).
+
+### Run history
+
+**Keep the last** *N* **runs per contract** and **And at most** *D* **days**: a run is removed only when
+it is older than both. The latest run of a contract against each version is always kept, and so is a
+run a publish gate relied on. The defaults are 200 runs and 180 days. You can keep 1 to 10,000 runs and
+1 to 3,650 days. See [How long runs are kept](contract-runs.mdx#how-long-runs-are-kept).
+
+The **Runs** tab shows the numbers you set under its table.
+
+### Ignore everywhere
+
+Findings that every contract and every check skips, such as a header a gateway adds. Each rule needs a
+**reason**, and at least one of a **code**, an **operation** or a **pointer**. A rule may have an
+**expiry date**: after it, the rule no longer skips anything, and the check says so.
+
+1. **Click "Add a rule".**
+2. Fill in at least one of **Rule code** (for example `request.header.undeclared`), **Operation**
+   (`GET /pets`) and **Pointer** (`/request/headers/*`).
+3. Type the **Reason** — it is shown on every finding the rule skips.
+4. Optionally type **Expires** as `YYYY-MM-DD`.
+5. **Click "Add rule"**, then **click "Save changes"**.
+
+To remove a rule, **click "Remove"** beside it and save. A rule you add is not in force until you save.
+
+Workspace rules apply after a contract's own ignore rules, in every contract run, every review of
+cases from a source, and every check from the **Check** tab, the CLI and the API. A skipped finding is
+still listed, marked with the rule's reason.
+
+### When a version would break a contract
+
+What the **Publish** dialog does with failing contracts bound to the project:
+
+| Choice | What happens |
+| --- | --- |
+| **Say nothing** | No Contracts card in Publish. |
+| **Warn** | The card is shown; publishing is allowed. This is the default. |
+| **Block** | Publishing needs a reason, which is audited. |
+
+### Agents
+
+**Agents can start contract runs** lets an AI agent connected through Apiome's MCP server start a run
+of a saved contract. It is off by default. Checks and reads are always allowed with the right key. See
+[Agents and MCP](check-a-payload.mdx#from-an-ai-agent).
+
+## Save
+
+**Save changes** is disabled until you change something, and says why next to it — **No changes to
+save.**, or **Every ignore rule needs a reason.**, or what is out of range. After you save, the page
+shows what was stored. Every change is written to the
+[access audit](../../govern/access-audit.mdx) as `contracts.settings.update`, with the names of the
+settings that changed and never the rules' text.
+
+## Who can change them
+
+Anyone who can open **Contracts** can read the settings. Changing them needs **delete** on
+**Contracts**, the Contracts admin permission. Without it, every control is read-only and the page says
+**You can view these settings. Ask a workspace admin to change them.**
+
+## From the API
+
+No `apiome contract` command writes workspace settings. Use the page or REST.
+
+| Request | What it does | Needs | Key scope |
+| --- | --- | --- | --- |
+| `GET /v1/tenants/{tenant}/contracts/settings` | Read the settings. `configured: false` shows the defaults of a workspace that never saved any. | Contracts: view | `contracts:read` |
+| `PUT /v1/tenants/{tenant}/contracts/settings` | Replace every setting. | Contracts: delete | full access only |
+
+```json
+{
+  "default_profile": "balanced",
+  "default_mode": "provider",
+  "run_keep_count": 200,
+  "run_keep_days": 180,
+  "ignore": [
+    { "code": "request.header.undeclared", "operation": "GET /pets", "reason": "Added by the gateway.", "expires": "2027-06-30" }
+  ],
+  "agent_run_start": false,
+  "gate_policy": "warn"
+}
+```
+
+A rule the check engine refuses — no reason, no selector, a code that matches nothing, a bad date —
+answers **422** with `contracts-settings-invalid` and names the rule. See the
+[REST reference](../../reference/rest/contracts.md) for every field.

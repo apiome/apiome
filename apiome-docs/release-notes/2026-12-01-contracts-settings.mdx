@@ -1,0 +1,22 @@
+---
+slug: contracts-settings
+title: "Set Contracts defaults once"
+description: "Keep strictness, run history, ignore rules, agents and the publish gate in one place."
+authors: [apiome]
+---
+
+Choices that repeat on every contract now live in **Contracts → Settings**. See
+[Contracts settings](/ship/contracts/contracts-settings).
+
+{/* truncate */}
+
+- **Defaults.** The strictness and reading a new contract and the **Check** tab start with.
+- **Run history.** How many runs per contract and how many days are kept. The **Runs** tab shows your numbers.
+- **Ignore everywhere.** Findings every contract and check skips. Each rule has a reason and an optional expiry.
+- **Agents.** Whether an AI agent may start a contract run. It is off until you switch it on.
+- **Publish gate.** Say nothing, warn or block when a version would break a contract. The choice is saved
+  now; the Publish dialog starts using it in a later release.
+- **Read-only without the admin permission.** Changes are written to the access audit.
+
+The REST API has `GET` and `PUT /v1/tenants/{tenant}/contracts/settings`. A new contract created
+without a `profile` or `mode` takes the workspace's defaults.
