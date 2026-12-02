@@ -23,6 +23,8 @@ export const SITE_EQUIVALENTS = Object.freeze([
   ['mock-action/', 'reference/ci/mock-action.md'],
   ['pact-action/recipes/', 'ship/pact-broker/ci-pact.mdx'],
   ['pact-action/', 'reference/ci/pact-action.md'],
+  ['contract-action/recipes/', 'ship/contracts/contracts-ci.mdx'],
+  ['contract-action/', 'reference/ci/contract-action.md'],
   ['docs/GOLDEN_PATH.md', 'getting-started/index.mdx'],
 ]);
 

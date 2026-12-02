@@ -24,6 +24,8 @@ describe('rewriteLink', () => {
     assert.equal(rewriteLink('recipes/.gitlab-ci.yml', 'diff-action/README.md'), 'ci-gitlab-bitbucket.md');
     assert.equal(rewriteLink('recipes/.gitlab-ci.yml', 'pact-action/README.md'), '../../ship/pact-broker/ci-pact.mdx');
     assert.equal(rewriteLink('action.yml', 'pact-action/README.md'), 'pact-action.md');
+    assert.equal(rewriteLink('recipes/Jenkinsfile', 'contract-action/README.md'), '../../ship/contracts/contracts-ci.mdx');
+    assert.equal(rewriteLink('action.yml', 'contract-action/README.md'), 'contract-action.md');
     assert.equal(rewriteLink('../apiome-cli/README.md', 'diff-action/README.md'), '../cli/index.mdx');
     assert.equal(rewriteLink('../apiome-cli/README.md#classified-diff-ci-gate', 'diff-action/README.md'), '../cli/diff.md');
   });

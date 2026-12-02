@@ -1,0 +1,24 @@
+---
+slug: contract-action
+title: "Contract tests on every pull request"
+description: "A GitHub Action and CI recipes run contract files and comment on pull requests."
+authors: [apiome]
+---
+
+The new `apiome/apiome/contract-action` GitHub Action runs your repository's contract files on every
+pull request and fails the check when one fails. See [Contracts in CI](/ship/contracts/contracts-ci).
+
+{/* truncate */}
+
+- **One comment per pull request.** The comment shows a table of contracts and a **Failures** list
+  that names each failing file, case and finding. Every push updates the same comment.
+- **A JUnit file**, uploaded pass or fail, with one test per case. The job summary shows the same
+  text as the comment.
+- **Inputs for the pull request.** `version` checks the branch's draft, `profile` sets the
+  strictness, `fail-on-unchecked` fails on a case that could not be checked, and `record` keeps the
+  runs in each contract's history. `contracts` or `project` runs saved contracts instead of files.
+- **`apiome contract test --profile`.** The CLI option behind the `profile` input checks every
+  contract with one strictness, whatever its own profile says.
+- **GitLab CI, Bitbucket Pipelines, Jenkins and Azure Pipelines** get ready-made jobs that run the
+  same command in the Apiome CLI image and show one test per case. See the
+  [contract-action reference](/reference/ci/contract-action).

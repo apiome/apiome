@@ -1,0 +1,161 @@
+name: Apiome Contracts
+description: >
+  Run the repository's contract files (or saved contracts) against your Apiome workspace with
+  apiome contract test on every pull request — a JUnit file, a job summary and one sticky PR
+  comment that lists the failing cases.
+author: Apiome
+
+branding:
+  icon: check-square
+  color: blue
+
+inputs:
+  path:
+    description: >
+      Contract files (*.contract.yaml|yml|json) or folders of them, one per line, relative to
+      the repository. Empty uses contracts. Leave it empty with contracts or project.
+    required: false
+    default: ""
+  contracts:
+    description: >
+      Saved contracts to run on the server instead of files, by handle, one per line. Each run
+      is stored (trigger cli) with the commit and a link to this run.
+    required: false
+    default: ""
+  project:
+    description: Run every saved contract of this project on the server instead of files.
+    required: false
+    default: ""
+  version:
+    description: >
+      Check this version instead of the one each contract's policy names — a label (drafts
+      included), a revision id, latest or latest-published. Empty uses each contract's policy.
+    required: false
+    default: ""
+  profile:
+    description: strict, balanced or lenient instead of each contract's own profile. Empty uses each contract's.
+    required: false
+    default: ""
+  fail-on-unchecked:
+    description: When true, a case that could not be checked fails the step (exit 8) when none failed.
+    required: false
+    default: "false"
+  record:
+    description: >
+      When true, also store a run (trigger cli) of each file's saved contract — same project,
+      same name — so the pipeline's results appear in the contract's history.
+    required: false
+    default: "false"
+  api-key:
+    description: >
+      An Apiome API key with the "CI: contract tests" preset. Prefer a repository secret. Empty
+      reads APIOME_API_KEY.
+    required: false
+    default: ""
+  tenant:
+    description: Your workspace's slug or id. Empty reads APIOME_TENANT_ID.
+    required: false
+    default: ""
+  base-url:
+    description: Apiome REST base URL. Empty reads APIOME_BASE_URL, else https://api.apiome.dev.
+    required: false
+    default: ""
+  junit:
+    description: Where to write the JUnit file, relative to the workspace.
+    required: false
+    default: apiome-contract-tests.xml
+  upload-junit:
+    description: When true (default), upload the JUnit file as a workflow artifact, pass or fail.
+    required: false
+    default: "true"
+  artifact-name:
+    description: The JUnit artifact's name. Give each step its own when a job runs the action twice.
+    required: false
+    default: contract-tests
+  comment:
+    description: >
+      When true (default), upsert one sticky comment on the pull request with the result.
+      Outside a pull request nothing is posted.
+    required: false
+    default: "true"
+  comment-id:
+    description: >
+      Tells sticky comments apart when one pull request runs several suites (a monorepo with
+      several consumers). Empty keeps one comment per pull request.
+    required: false
+    default: ""
+  github-token:
+    description: Token used to create or update the sticky PR comment.
+    required: false
+    default: ${{ github.token }}
+  install:
+    description: >
+      When true (default), install the Apiome CLI unless an apiome command is already on PATH.
+      Set false when an earlier step installs it.
+    required: false
+    default: "true"
+  cli-version:
+    description: Git tag, branch or commit of the CLI to install. Pin a tag in real pipelines.
+    required: false
+    default: main
+
+outputs:
+  exit-code:
+    description: >
+      Exit code of apiome contract test — 0 passed, 9 a case failed, 8 a case was unchecked
+      (with fail-on-unchecked), 1 a contract could not run, 2 a usage or credential problem.
+    value: ${{ steps.contract.outputs.exit-code }}
+  verdict:
+    description: passed, failed, unchecked or error — the exit code in a word.
+    value: ${{ steps.contract.outputs.verdict }}
+  report-path:
+    description: Path to the command's Markdown output inside the workspace.
+    value: ${{ steps.contract.outputs.report-path }}
+  comment-path:
+    description: Path to the job summary / PR comment text inside the workspace.
+    value: ${{ steps.contract.outputs.comment-path }}
+  junit-path:
+    description: Path to the JUnit file (empty when the command stopped before writing it).
+    value: ${{ steps.contract.outputs.junit-path }}
+
+runs:
+  using: composite
+  steps:
+    - name: Install the Apiome CLI
+      if: inputs.install == 'true'
+      shell: bash
+      run: bash "${GITHUB_ACTION_PATH}/install_cli.sh"
+      env:
+        APIOME_VERSION: ${{ inputs.cli-version }}
+
+    - name: apiome contract test
+      id: contract
+      shell: bash
+      run: bash "${GITHUB_ACTION_PATH}/entrypoint.sh"
+      env:
+        INPUT_PATH: ${{ inputs.path }}
+        INPUT_CONTRACTS: ${{ inputs.contracts }}
+        INPUT_PROJECT: ${{ inputs.project }}
+        INPUT_VERSION: ${{ inputs.version }}
+        INPUT_PROFILE: ${{ inputs.profile }}
+        INPUT_FAIL_ON_UNCHECKED: ${{ inputs.fail-on-unchecked }}
+        INPUT_RECORD: ${{ inputs.record }}
+        INPUT_JUNIT: ${{ inputs.junit }}
+        INPUT_API_KEY: ${{ inputs.api-key }}
+        INPUT_TENANT: ${{ inputs.tenant }}
+        INPUT_BASE_URL: ${{ inputs.base-url }}
+        INPUT_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        INPUT_COMMENT: ${{ inputs.comment }}
+        INPUT_COMMENT_ID: ${{ inputs.comment-id }}
+        INPUT_GITHUB_TOKEN: ${{ inputs.github-token }}
+        PR_NUMBER: ${{ github.event.pull_request.number }}
+        BUILD_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+    # A failed contract fails the step above; the JUnit file is uploaded either way.
+    - name: Upload the JUnit file
+      if: always() && inputs.upload-junit == 'true' && steps.contract.outputs.junit-path != ''
+      uses: actions/upload-artifact@v7
+      with:
+        name: ${{ inputs.artifact-name }}
+        path: ${{ steps.contract.outputs.junit-path }}
+        if-no-files-found: ignore

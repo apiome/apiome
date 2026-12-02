@@ -1,0 +1,17 @@
+format: apiome.contract/v1
+name: Pets
+description: What the fixture consumer relies on (contract-action workflow, SCT-5.5).
+project: contract-action-fixture
+versionPolicy: pinned:1.0.0
+cases:
+  - name: Get one pet
+    request:
+      method: GET
+      path: /pets/1
+    response:
+      status: 200
+      body:
+        contentType: application/json
+        json:
+          id: 1
+          name: Rex

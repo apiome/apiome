@@ -1,0 +1,58 @@
+# Apiome contract tests for Azure Pipelines (SCT-5.5 / #7400).
+#
+# Copy the job into your azure-pipelines.yml. Pull requests and main run every contract file under
+# contracts/ against your workspace; a failing contract fails the job, the Tests tab shows one test
+# per case, and the Markdown report is attached to the run's summary. For a GitHub or Bitbucket
+# repository the `pr:` trigger below starts the pull-request run; for Azure Repos add this pipeline
+# as a build validation on the branch policy.
+#
+# Required pipeline variables (Pipelines -> Edit -> Variables):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset - keep it secret
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# Secret variables are not environment variables until a step maps them, so the step does.
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: ['*']
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  CONTRACTS_DIR: contracts
+  APIOME_BASE_URL: https://api.apiome.dev
+  APIOME_LOAD_DOTENV: "0"
+
+jobs:
+  - job: ContractTests
+    displayName: Contract tests
+    # The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+    container: ghcr.io/apiome/diff-action:latest
+    steps:
+      - script: |
+          set -uo pipefail
+          for v in APIOME_API_KEY APIOME_TENANT_ID; do
+            case "$(printenv "$v")" in ''|'$('*) echo "$v is not set - add it as a pipeline variable" >&2; exit 2 ;; esac
+          done
+          apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?
+          cat contract-tests.md
+          echo "##vso[task.uploadsummary]$PWD/contract-tests.md"
+          exit ${gate:-0}
+        displayName: Run the contracts
+        env:
+          APIOME_API_KEY: $(APIOME_API_KEY)
+          APIOME_TENANT_ID: $(APIOME_TENANT_ID)
+      - task: PublishTestResults@2
+        displayName: Publish the contract tests
+        condition: always()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: contract-tests.xml
+          testRunTitle: Contract tests

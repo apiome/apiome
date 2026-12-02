@@ -2,7 +2,7 @@
 title: "Contracts in CI"
 description: Run your repository's contract files in a pipeline and fail the build.
 sidebar_position: 10
-tags: [contracts, testing, ci, github actions, gitlab, junit, markdown, pull request, exit codes, record]
+tags: [contracts, testing, ci, github actions, gitlab, bitbucket, jenkins, azure pipelines, junit, markdown, pull request, exit codes, record]
 ---
 
 Keep your [contract files](contract-files.mdx) next to the code that relies on them, and let the
@@ -28,49 +28,293 @@ contract fails.
 2. **Create an API key** with the **CI: contract tests** preset and store it as a secret of the
    pipeline. It can check payloads and run saved contracts, and nothing else.
 3. **Install the CLI** in the pipeline — see [Install the CLI](../../reference/install-the-cli.md).
+   The GitHub Action installs it for you, and the other pipelines below run in an image that has it.
 
 ## GitHub Actions
 
+The [contract action](../../reference/ci/contract-action.md) runs the contracts, uploads the JUnit
+file, writes the job summary and keeps **one comment** on the pull request with the result:
+
 ```yaml title=".github/workflows/contracts.yml"
 name: Contracts
-on: [pull_request, push]
-
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  pull-requests: write
 jobs:
   contracts:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Install the Apiome CLI
-        run: curl -fsSL https://get.apiome.dev | sh
-      - name: Run the contracts
-        env:
-          APIOME_API_KEY: ${{ secrets.APIOME_CONTRACTS_KEY }}
-          APIOME_TENANT_ID: acme
-        run: apiome contract test ./contracts --junit contract-tests.xml --format md > contract-tests.md
-      - name: Show the results
-        if: always()
-        run: cat contract-tests.md >> "$GITHUB_STEP_SUMMARY"
+      - uses: apiome/apiome/contract-action@main
+        with:
+          path: contracts
+          api-key: ${{ secrets.APIOME_CONTRACTS_KEY }}
+          tenant: acme
 ```
 
-The step fails when a contract fails (exit `9`), so the pull request shows a red check. The Markdown
-lands in the job summary; post the same file as a pull-request comment if you want it there too.
-Upload `contract-tests.xml` with your usual test-report action to see one test per case.
+The step fails when a contract fails (exit `9`), so the pull request shows a red check. The comment
+shows a table of contracts and a **Failures** list. Each line names the file, the case and the
+finding, for example:
 
-## GitLab CI
+```text
+- contracts/pets.contract.yaml › #2 get one pet › response.body.schema: expected integer but got "two" at /response/body/json/id
+```
 
-```yaml title=".gitlab-ci.yml (a job)"
-contracts:
-  image: python:3.12
+Every push updates the same comment. The JUnit file is uploaded as the `contract-tests` artifact,
+pass or fail.
+
+### Choose what runs
+
+| Input | What it does |
+| --- | --- |
+| `path` | Contract files or folders, one per line. Default: `contracts`. |
+| `contracts` | Run these saved contracts on the server instead, by handle, one per line. |
+| `project` | Run every saved contract of this project on the server instead. |
+| `version` | Check this version instead of each contract's policy. See [Check the pull request's draft](#check-the-pull-requests-draft). |
+| `profile` | `strict`, `balanced` or `lenient` instead of each contract's own profile. |
+| `fail-on-unchecked` | `true` fails the step (exit `8`) when a case could not be checked. |
+| `record` | `true` stores a run of each file's saved contract. See [Keep the result in Apiome](#keep-the-result-in-apiome). |
+
+A monorepo that runs several suites gives each step its own `comment-id` and `artifact-name`, so
+each keeps its own comment and its own JUnit file. Every input and output is on the
+[contract action](../../reference/ci/contract-action.md) page.
+
+## GitLab, Bitbucket, Jenkins and Azure Pipelines
+
+These pipelines run the same command in the `ghcr.io/apiome/diff-action` image, which carries the
+CLI. Copy the job into your pipeline and add `APIOME_API_KEY` (secret) and `APIOME_TENANT_ID` as
+variables. Each pipeline shows one test per case and keeps the Markdown report as
+`contract-tests.md`. They are run against a stub CLI on every change to this repository, so they
+stay correct.
+
+### GitLab CI
+
+{/* recipe:contract-gitlab */}
+```yaml title=".gitlab-ci.yml"
+# Apiome contract tests for GitLab CI (SCT-5.5 / #7400).
+#
+# Copy the job into your .gitlab-ci.yml. Merge requests and the default branch run every contract
+# file under contracts/ against your workspace; a failing contract fails the job, the merge request
+# shows one test per case, and contract-tests.md keeps the Markdown report.
+#
+# Required CI/CD variables (Settings -> CI/CD -> Variables, "Masked" + "Protected"):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+stages:
+  - test
+
+variables:
+  CONTRACTS_DIR: contracts
+  APIOME_BASE_URL: https://api.apiome.dev
+  APIOME_LOAD_DOTENV: "0"
+
+contract-test:
+  stage: test
+  image:
+    # The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+    name: ghcr.io/apiome/diff-action:latest
+    # The image entrypoint is the GitHub Action wrapper; GitLab needs a shell.
+    entrypoint: [""]
+  rules:
+    - if: $CI_PIPELINE_SOURCE == "merge_request_event"
+    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH
   script:
-    - curl -fsSL https://get.apiome.dev | sh
-    - apiome contract test ./contracts --junit contract-tests.xml
+    - 'test -n "$APIOME_API_KEY" || { echo "APIOME_API_KEY is not set - add it as a masked CI/CD variable" >&2; exit 2; }'
+    - 'test -n "$APIOME_TENANT_ID" || { echo "APIOME_TENANT_ID is not set - add it as a CI/CD variable" >&2; exit 2; }'
+    - 'apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?'
+    - 'cat contract-tests.md'
+    - 'exit ${gate:-0}'
   artifacts:
     when: always
+    expire_in: 1 week
+    paths:
+      - contract-tests.md
     reports:
       junit: contract-tests.xml
 ```
 
-`APIOME_API_KEY` and `APIOME_TENANT_ID` come from the project's CI/CD variables.
+### Bitbucket Pipelines
+
+Bitbucket reads test reports from `test-results/`, so the JUnit file goes there.
+
+{/* recipe:contract-bitbucket */}
+```yaml title="bitbucket-pipelines.yml"
+# Apiome contract tests for Bitbucket Pipelines (SCT-5.5 / #7400).
+#
+# Copy the step into your bitbucket-pipelines.yml. Pull requests and main run every contract file
+# under contracts/ against your workspace; a failing contract fails the step, the Tests tab shows
+# one test per case (Bitbucket reads test-results/), and contract-tests.md keeps the Markdown report.
+#
+# Required repository variables (Repository settings -> Repository variables, check "Secured"):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+# The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+image: ghcr.io/apiome/diff-action:latest
+
+definitions:
+  steps:
+    - step: &contract-test
+        name: Contract tests
+        script:
+          - 'export CONTRACTS_DIR="${CONTRACTS_DIR:-contracts}"'
+          - 'export APIOME_BASE_URL="${APIOME_BASE_URL:-https://api.apiome.dev}"'
+          - 'export APIOME_LOAD_DOTENV=0'
+          - 'test -n "$APIOME_API_KEY" || { echo "APIOME_API_KEY is not set - add it as a secured repository variable" >&2; exit 2; }'
+          - 'test -n "$APIOME_TENANT_ID" || { echo "APIOME_TENANT_ID is not set - add it as a repository variable" >&2; exit 2; }'
+          - 'mkdir -p test-results'
+          - 'apiome contract test "$CONTRACTS_DIR" --junit test-results/contract-tests.xml --format md > contract-tests.md || gate=$?'
+          - 'cat contract-tests.md'
+          - 'exit ${gate:-0}'
+        artifacts:
+          - contract-tests.md
+
+pipelines:
+  pull-requests:
+    '**':
+      - step: *contract-test
+  branches:
+    main:
+      - step: *contract-test
+```
+
+### Jenkins
+
+The stage runs in the image (the **Docker Pipeline** plugin) and reads the key from a **Secret
+text** credential with the id `apiome-contracts-key`. Change `APIOME_TENANT_ID` to your workspace's
+slug.
+
+{/* recipe:contract-jenkins */}
+```groovy title="Jenkinsfile"
+// Apiome contract tests for Jenkins (SCT-5.5 / #7400).
+//
+// Copy the stage into your Jenkinsfile (a Multibranch Pipeline job). Every build runs the contract
+// files under contracts/ against your workspace; a failing contract fails the build, the test
+// report shows one test per case, and contract-tests.md is archived with the build.
+//
+// Set up once:
+//   * a "Secret text" credential with id apiome-contracts-key holding an Apiome API key with the
+//     "CI: contract tests" preset;
+//   * APIOME_TENANT_ID below, changed to your workspace's slug;
+//   * the Docker Pipeline plugin, so the stage runs in the image that carries the Apiome CLI.
+//
+// apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+// 1 a contract could not run, 2 a usage or credential problem. Commands sit in single-quoted
+// strings, so the shell, not Groovy, reads the variables and the key never lands in the Groovy log.
+
+pipeline {
+  agent {
+    docker {
+      // Pin a version tag or digest - `latest` drifts. The entrypoint is the GitHub Action wrapper.
+      image 'ghcr.io/apiome/diff-action:latest'
+      args '--entrypoint='
+    }
+  }
+  options {
+    timestamps()
+    disableConcurrentBuilds(abortPrevious: true)
+  }
+  environment {
+    APIOME_API_KEY = credentials('apiome-contracts-key')
+    APIOME_TENANT_ID = '<workspace>'
+    APIOME_BASE_URL = 'https://api.apiome.dev'
+    CONTRACTS_DIR = 'contracts'
+    APIOME_LOAD_DOTENV = '0'
+  }
+  stages {
+    stage('Contract tests') {
+      steps {
+        sh 'for v in APIOME_API_KEY APIOME_TENANT_ID; do test -n "$(printenv "$v")" || { echo "$v is not set - see the setup notes at the top of this file" >&2; exit 2; }; done'
+        sh 'apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?; cat contract-tests.md; exit ${gate:-0}'
+      }
+      post {
+        always {
+          junit testResults: 'contract-tests.xml', allowEmptyResults: true
+          archiveArtifacts artifacts: 'contract-tests.md', allowEmptyArchive: true
+        }
+      }
+    }
+  }
+}
+```
+
+### Azure Pipelines
+
+The job runs in the image. A secret variable is not in a step's environment until the step maps
+it, so the step maps `APIOME_API_KEY`.
+
+{/* recipe:contract-azure */}
+```yaml title="azure-pipelines.yml"
+# Apiome contract tests for Azure Pipelines (SCT-5.5 / #7400).
+#
+# Copy the job into your azure-pipelines.yml. Pull requests and main run every contract file under
+# contracts/ against your workspace; a failing contract fails the job, the Tests tab shows one test
+# per case, and the Markdown report is attached to the run's summary. For a GitHub or Bitbucket
+# repository the `pr:` trigger below starts the pull-request run; for Azure Repos add this pipeline
+# as a build validation on the branch policy.
+#
+# Required pipeline variables (Pipelines -> Edit -> Variables):
+#   APIOME_API_KEY    Apiome API key with the "CI: contract tests" preset - keep it secret
+#   APIOME_TENANT_ID  your workspace's slug
+#
+# Secret variables are not environment variables until a step maps them, so the step does.
+# apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+# 1 a contract could not run, 2 a usage or credential problem.
+
+trigger:
+  branches:
+    include: [main]
+
+pr:
+  branches:
+    include: ['*']
+
+pool:
+  vmImage: ubuntu-latest
+
+variables:
+  CONTRACTS_DIR: contracts
+  APIOME_BASE_URL: https://api.apiome.dev
+  APIOME_LOAD_DOTENV: "0"
+
+jobs:
+  - job: ContractTests
+    displayName: Contract tests
+    # The image carries the Apiome CLI. Pin a version tag or digest - `latest` drifts.
+    container: ghcr.io/apiome/diff-action:latest
+    steps:
+      - script: |
+          set -uo pipefail
+          for v in APIOME_API_KEY APIOME_TENANT_ID; do
+            case "$(printenv "$v")" in ''|'$('*) echo "$v is not set - add it as a pipeline variable" >&2; exit 2 ;; esac
+          done
+          apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?
+          cat contract-tests.md
+          echo "##vso[task.uploadsummary]$PWD/contract-tests.md"
+          exit ${gate:-0}
+        displayName: Run the contracts
+        env:
+          APIOME_API_KEY: $(APIOME_API_KEY)
+          APIOME_TENANT_ID: $(APIOME_TENANT_ID)
+      - task: PublishTestResults@2
+        displayName: Publish the contract tests
+        condition: always()
+        inputs:
+          testResultsFormat: JUnit
+          testResultsFiles: contract-tests.xml
+          testRunTitle: Contract tests
+```
 
 ## Check the pull request's draft
 
@@ -81,7 +325,11 @@ version. Pass the draft's version with `--version`:
 apiome contract test ./contracts --version 2.1.0-draft --junit contract-tests.xml
 ```
 
-Every contract is checked against that version, whatever its `versionPolicy` says.
+Every contract is checked against that version, whatever its `versionPolicy` says. In the GitHub
+Action, set `version: 2.1.0-draft`.
+
+`--profile strict` (the action's `profile` input) does the same for strictness: every contract is
+checked with that profile, whatever its own `profile` says.
 
 ## Keep the result in Apiome
 
@@ -91,6 +339,8 @@ A local check stores nothing. To see the pipeline's runs in each contract's hist
 ```bash
 apiome contract test ./contracts --record
 ```
+
+In the GitHub Action, set `record: true`.
 
 Each file's saved contract — same project, same name — gets a run with the trigger **cli**, and the
 run's message names the commit and links the build. The CLI reads both from the CI's variables

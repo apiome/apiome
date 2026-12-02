@@ -652,6 +652,11 @@ def test_contracts(
         "--version",
         help="Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published').",
     ),
+    profile: str | None = typer.Option(
+        None,
+        "--profile",
+        help=f"Check with this strictness instead of each contract's own: {', '.join(PROFILES)}.",
+    ),
     tag: list[str] | None = typer.Option(None, "--tag", help="Check only cases with this tag. Repeatable (any matches)."),
     case: list[str] | None = typer.Option(None, "--case", help="Check only the case with this name. Repeatable."),
     junit: Path | None = typer.Option(None, "--junit", help="Also write the results as a JUnit XML file."),
@@ -680,9 +685,10 @@ def test_contracts(
     """Run a suite of contracts: contract files checked locally, or saved contracts run on the server.
 
     With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and
-    checked against the version its policy names (or --version); nothing is stored unless
-    --record. With --contract SLUG or --all --project P, each saved contract is run on the server
-    (a stored run, trigger cli) and the command waits for it.
+    checked against the version its policy names (or --version), with its own profile (or
+    --profile); nothing is stored unless --record. With --contract SLUG or --all --project P,
+    each saved contract is run on the server (a stored run, trigger cli) and the command waits
+    for it.
 
     Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names
     stay the same across runs.
@@ -706,6 +712,8 @@ def test_contracts(
         _test_usage("--record stores a run of a contract file's saved contract; a saved contract's run is stored already.")
     if version is not None and not version.strip():
         _test_usage("--version must not be empty.")
+    if profile is not None and profile not in PROFILES:
+        _test_usage(f"--profile must be one of {', '.join(PROFILES)}.")
 
     suite_files = []
     if not saved_mode:
@@ -720,6 +728,7 @@ def test_contracts(
     needs_ci = record or saved_mode
     options = SuiteOptions(
         version=version.strip() if version else None,
+        profile=profile,
         tags=tuple(tag or ()),
         names=tuple(case or ()),
         commit=(commit or detect_commit(os.environ)) if needs_ci else None,

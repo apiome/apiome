@@ -563,6 +563,7 @@ apiome contract check ./captures/*.json --project payments-api --version 1.0.0 -
 # Run a suite of contract files (SCT-5.2): one summary, JUnit for CI, exit 9 when a case fails
 apiome contract test ./contracts --junit ./artifacts/contract-tests.xml
 apiome contract test ./contracts --version 2.1.0-draft --format md > contract-tests.md
+apiome contract test ./contracts --profile strict    # every contract checked strictly, whatever its own profile
 apiome contract test ./contracts --record            # also store a cli run of each file's saved contract
 apiome contract test --all --project payments-api    # run the saved contracts on the server
 

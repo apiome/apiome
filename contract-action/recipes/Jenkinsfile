@@ -1,0 +1,50 @@
+// Apiome contract tests for Jenkins (SCT-5.5 / #7400).
+//
+// Copy the stage into your Jenkinsfile (a Multibranch Pipeline job). Every build runs the contract
+// files under contracts/ against your workspace; a failing contract fails the build, the test
+// report shows one test per case, and contract-tests.md is archived with the build.
+//
+// Set up once:
+//   * a "Secret text" credential with id apiome-contracts-key holding an Apiome API key with the
+//     "CI: contract tests" preset;
+//   * APIOME_TENANT_ID below, changed to your workspace's slug;
+//   * the Docker Pipeline plugin, so the stage runs in the image that carries the Apiome CLI.
+//
+// apiome contract test exits 0 passed, 9 a case failed, 8 unchecked (with --fail-on-unchecked),
+// 1 a contract could not run, 2 a usage or credential problem. Commands sit in single-quoted
+// strings, so the shell, not Groovy, reads the variables and the key never lands in the Groovy log.
+
+pipeline {
+  agent {
+    docker {
+      // Pin a version tag or digest - `latest` drifts. The entrypoint is the GitHub Action wrapper.
+      image 'ghcr.io/apiome/diff-action:latest'
+      args '--entrypoint='
+    }
+  }
+  options {
+    timestamps()
+    disableConcurrentBuilds(abortPrevious: true)
+  }
+  environment {
+    APIOME_API_KEY = credentials('apiome-contracts-key')
+    APIOME_TENANT_ID = '<workspace>'
+    APIOME_BASE_URL = 'https://api.apiome.dev'
+    CONTRACTS_DIR = 'contracts'
+    APIOME_LOAD_DOTENV = '0'
+  }
+  stages {
+    stage('Contract tests') {
+      steps {
+        sh 'for v in APIOME_API_KEY APIOME_TENANT_ID; do test -n "$(printenv "$v")" || { echo "$v is not set - see the setup notes at the top of this file" >&2; exit 2; }; done'
+        sh 'apiome contract test "$CONTRACTS_DIR" --junit contract-tests.xml --format md > contract-tests.md || gate=$?; cat contract-tests.md; exit ${gate:-0}'
+      }
+      post {
+        always {
+          junit testResults: 'contract-tests.xml', allowEmptyResults: true
+          archiveArtifacts artifacts: 'contract-tests.md', allowEmptyArchive: true
+        }
+      }
+    }
+  }
+}

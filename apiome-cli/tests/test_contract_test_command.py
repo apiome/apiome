@@ -5,7 +5,7 @@ the stored runs:
 
 * every contract file of a suite is read locally (``$file`` cases included) and checked with one
   ``POST …/contracts/check`` per file (and one ``…/check-trace`` per trace case), against the
-  version its policy names or ``--version``;
+  version its policy names or ``--version``, with its own profile or ``--profile`` (SCT-5.5);
 * ``--tag`` / ``--case`` choose cases, disabled cases are counted, not sent;
 * one summary for the suite; a failing case names its file, its case and its finding;
 * ``--junit`` writes test names that are the same on every run;
@@ -215,6 +215,28 @@ def test_version_overrides_every_policy(httpx_mock: Any) -> None:
     assert _sent(httpx_mock, _CHECK)[0]["spec"] == "project/petstore/2.1.0-draft"
 
 
+def test_profile_overrides_every_contracts_own(httpx_mock: Any) -> None:
+    """``--profile`` (SCT-5.5) replaces each file's ``profile`` in what is sent, like ``--version``."""
+    httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST", is_reusable=True)
+    _contract(Path("s/a.contract.yaml"), "A", [_case("one")], extra="profile: lenient\n")
+    _contract(Path("s/b.contract.yaml"), "B", [_case("one")])
+
+    result = runner.invoke(app, ["contract", "test", "s", "--profile", "strict"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert [body["profile"] for body in _sent(httpx_mock, _CHECK)] == ["strict", "strict"]
+
+
+def test_without_profile_each_contract_keeps_its_own(httpx_mock: Any) -> None:
+    httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST", is_reusable=True)
+    _contract(Path("s/a.contract.yaml"), "A", [_case("one")], extra="profile: lenient\n")
+
+    result = runner.invoke(app, ["contract", "test", "s"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert _sent(httpx_mock, _CHECK)[0]["profile"] == "lenient"
+
+
 def test_a_failing_case_names_file_case_and_finding_and_exits_9(httpx_mock: Any) -> None:
     httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST", is_reusable=True)
     suite = _suite(Path("contracts"), contracts=2, cases=3, failing=("case-1-02",))
@@ -407,6 +429,7 @@ def test_no_contract_files_is_a_usage_error() -> None:
         ["--contract", "pets", "--record"],
         ["s", "--json", "--format", "md"],
         ["s", "--format", "html"],
+        ["s", "--profile", "loose"],
     ],
 )
 def test_option_conflicts_are_usage_errors(args: list[str]) -> None:
@@ -491,6 +514,41 @@ def test_a_refused_record_fails_an_otherwise_passing_suite(httpx_mock: Any) -> N
     assert "recording failed: HTTP 404 [contracts-run-version-not-found]" in result.output
 
 
+def test_record_sends_profile_and_ignores_a_profile_drift(httpx_mock: Any) -> None:
+    """With ``--profile`` the stored run uses it, so a saved profile that differs is no drift."""
+    httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST")
+    httpx_mock.add_response(
+        url=f"{_BASE}?project=petstore&q=A&limit=100", json={"items": [{"slug": "a", "name": "A"}]}
+    )
+    case = {"name": "one", "request": {"method": "GET", "path": "/pets/1"}, "response": {"status": 200}}
+    httpx_mock.add_response(url=f"{_BASE}/a/file?format=json", json=_saved_file([case]))
+    httpx_mock.add_response(url=f"{_BASE}/a/runs", method="POST", status_code=201, json=_run(5))
+    _contract(Path("s/a.contract.yaml"), "A", [_case("one")], extra="profile: lenient\n")
+
+    result = runner.invoke(app, ["contract", "test", "s", "--record", "--profile", "strict", "--commit", "abc"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert _sent(httpx_mock, f"{_BASE}/a/runs")[0]["profile"] == "strict"
+    assert "differ" not in result.output
+
+
+def test_record_without_profile_reports_a_profile_drift(httpx_mock: Any) -> None:
+    httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST")
+    httpx_mock.add_response(
+        url=f"{_BASE}?project=petstore&q=A&limit=100", json={"items": [{"slug": "a", "name": "A"}]}
+    )
+    case = {"name": "one", "request": {"method": "GET", "path": "/pets/1"}, "response": {"status": 200}}
+    httpx_mock.add_response(url=f"{_BASE}/a/file?format=json", json=_saved_file([case]))
+    httpx_mock.add_response(url=f"{_BASE}/a/runs", method="POST", status_code=201, json=_run(5))
+    _contract(Path("s/a.contract.yaml"), "A", [_case("one")], extra="profile: lenient\n")
+
+    result = runner.invoke(app, ["contract", "test", "s", "--record", "--commit", "abc"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "profile" not in _sent(httpx_mock, f"{_BASE}/a/runs")[0]
+    assert "the saved contract's profile differ" in result.output
+
+
 # ---------------------------------------------------------------------------------------- saved
 
 
@@ -523,6 +581,16 @@ def test_a_saved_contract_runs_on_the_server_and_is_waited_for(httpx_mock: Any) 
     assert "pets — Pets against project/petstore/latest-published (version 1.0.0), run #4: failed" in result.output
     assert "pets › #2 two › response.body.schema" in result.output
     assert 'classname="pets" name="#2 two"' in Path("o.xml").read_text()
+
+
+def test_profile_is_sent_with_a_saved_contracts_run(httpx_mock: Any) -> None:
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs", method="POST", status_code=201, json=_run(2))
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs/2", json=_detail(_run(2), {"name": "one", "verdict": "passed"}))
+
+    result = runner.invoke(app, ["contract", "test", "--contract", "pets", "--profile", "lenient", "--commit", "abc"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert _sent(httpx_mock, f"{_BASE}/pets/runs")[0]["profile"] == "lenient"
 
 
 def test_all_runs_every_saved_contract_of_the_project(httpx_mock: Any) -> None:

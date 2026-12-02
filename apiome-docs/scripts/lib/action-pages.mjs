@@ -1,7 +1,7 @@
 /**
  * The CI action pages — DOCS-1.11 (#5628).
  *
- * `diff-action/README.md`, `mock-action/README.md` and `pact-action/README.md` (PFX-4.3) stay where GitHub expects an action's
+ * `diff-action/README.md`, `mock-action/README.md`, `pact-action/README.md` (PFX-4.3) and `contract-action/README.md` (SCT-5.5) stay where GitHub expects an action's
  * README; the docs site shows the same text under Reference → CI. This module turns a README
  * into its page: front matter added, the `# Title` line moved into it, and every relative link
  * rewritten — to the docs page when it points into `apiome-docs/docs/` or at a file the site
@@ -47,6 +47,13 @@ export const ACTION_PAGES = Object.freeze([
     title: 'pact-action (GitHub Action)',
     description: 'Inputs, outputs and behaviour of the apiome/pact-action publish, can-i-deploy and record-deployment steps.',
     position: 5,
+  },
+  {
+    readme: 'contract-action/README.md',
+    page: 'contract-action.md',
+    title: 'contract-action (GitHub Action)',
+    description: 'Inputs, outputs and behaviour of the apiome/contract-action contract test step.',
+    position: 6,
   },
 ]);
 
