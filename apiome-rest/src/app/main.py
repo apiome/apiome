@@ -198,6 +198,8 @@ from .public_types_routes import router as public_types_router
 from .contract_check_routes import router as contract_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
+from .contract_badge_routes import public_router as contract_public_badge_router
+from .contract_badge_routes import router as contract_badge_router
 from .contract_run_routes import router as contract_run_router
 from .contract_run_routes import workspace_router as contract_workspace_run_router
 from .contract_settings_routes import router as contract_settings_router
@@ -512,6 +514,8 @@ app.include_router(contract_settings_router)
 app.include_router(contract_router)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).
 app.include_router(contract_run_router)
+# contract_badge_router: where a saved contract's README badge is (SCT-7.3, #7414).
+app.include_router(contract_badge_router)
 # contract_file_router: export / import a contract as an apiome.contract/v1 file (SCT-3.5, #7389).
 app.include_router(contract_file_router)
 # contract_seed_router: candidate cases from examples, a HAR, a mock capture or a Try-it call (SCT-3.6, #7390).
@@ -665,6 +669,7 @@ app.include_router(pact_broker_environment_router)
 app.include_router(pact_broker_matrix_router)
 app.include_router(pact_broker_webhook_router)
 app.include_router(pact_badge_router)  # PFX-1.10 (#6923): public pact badges
+app.include_router(contract_public_badge_router)  # SCT-7.3 (#7414): README badges of saved contracts
 app.include_router(pact_broker_cleanup_router)  # PFX-1.11 (#6924): labels and deletes
 app.include_router(provider_contract_router)  # PFX-2.1 (#6925): provider contracts
 app.include_router(provider_contract_check_router)  # PFX-8.6 (#7303): check a provider contract before publishing
@@ -1367,7 +1372,8 @@ async def startup_event():
         due contract schedule and each changed draft (debounced), then checks up to
         ``APIOME_CONTRACTS_AUTOMATION_BATCH_SIZE`` queued runs — including those the publish route
         queued — on a worker thread. Queue rows are claimed with ``SKIP LOCKED``, so replicas share
-        the work without running a row twice.
+        the work without running a row twice. Each tick then sends what finished runs raised: owner
+        notifications, email and push webhooks (SCT-7.3, #7414).
         """
         from .config import settings
 
@@ -1381,8 +1387,11 @@ async def startup_event():
                 def _run_contracts() -> dict:
                     with sweep_tick(sweep_db) as thread_db:
                         from .contract_automation import process_contract_automation_sweep
+                        from .contract_events import process_contract_events
 
-                        return process_contract_automation_sweep(thread_db)
+                        counts = process_contract_automation_sweep(thread_db)
+                        # SCT-7.3 (#7414): tell owners and webhooks, also about runs started by hand.
+                        return {**counts, "events": process_contract_events(thread_db)}
 
                 await asyncio.to_thread(_run_contracts)
             except asyncio.CancelledError:

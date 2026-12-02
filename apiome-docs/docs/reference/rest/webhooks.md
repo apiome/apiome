@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.745.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `webhooks` · 6 operations
 
@@ -44,6 +44,13 @@ Operation id: `list_push_webhook_subscriptions_v1_push_webhook_subscriptions__te
 ## `POST /v1/push-webhook-subscriptions/{tenant_slug}` {#create-push-webhook-subscription-v1-push-webhook-subscriptions-tenant-slug-post}
 
 **Create Push Webhook Subscription**
+
+Subscribe an HTTPS URL to the workspace's events.
+
+Every active subscription receives every event; ``X-Apiome-Event`` names it and
+``X-Apiome-Signature`` signs the body. Contracts send ``contract.run.completed`` for each run
+that finishes with a verdict, and ``contract.verdict.changed`` when it differs from the previous
+run's for the same policy target (#7414). Their ``eventId`` is the same on a repeat.
 
 Operation id: `create_push_webhook_subscription_v1_push_webhook_subscriptions__tenant_slug__post`
 

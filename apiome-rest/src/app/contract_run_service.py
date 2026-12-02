@@ -44,7 +44,7 @@ from .contract_check_service import (
     report_coverage,
 )
 from .contract_model import KIND_EXCHANGE, KIND_TRACE, ContractInvalidError
-from .contract_run_store import fail_run, finish_run, record_run_cases, record_verdict_change
+from .contract_run_store import fail_run, finish_run, record_run_cases, record_run_completed, record_verdict_change
 from .contract_service import policy_reference
 from .contract_trace_check import check_trace
 from .contract_trace_report import trace_findings
@@ -585,12 +585,14 @@ def execute_run(
     except Exception as exc:  # noqa: BLE001 - a run that cannot finish is closed, never left running
         _close_failed(db, tenant_id, run_id, exc, int((clock() - started) * 1000))
         return
-    # SCT-3.4 (#7388): a verdict that differs from the previous one for the same policy target raises
-    # `contract.verdict.changed`. The run is already stored; a fault here never undoes it.
-    try:
-        record_verdict_change(db, tenant_id, run_id)
-    except Exception:  # noqa: BLE001 - the event is best-effort, the run is not
-        log.exception("could not record a verdict change for contract run %s", run_id)
+    # Every finished run raises `contract.run.completed` (SCT-7.3, #7414), and a verdict that differs
+    # from the previous one for the same policy target `contract.verdict.changed` (SCT-3.4, #7388).
+    # The run is already stored; a fault here never undoes it, nor one event the other.
+    for record in (record_run_completed, record_verdict_change):
+        try:
+            record(db, tenant_id, run_id)
+        except Exception:  # noqa: BLE001 - the events are best-effort, the run is not
+            log.exception("could not record an event of contract run %s", run_id)
 
 
 def _close_failed(db: Any, tenant_id: str, run_id: str, exc: Exception, duration_ms: int) -> None:

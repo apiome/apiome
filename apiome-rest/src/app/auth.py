@@ -296,7 +296,11 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # contracts:read — saved contracts and what hangs off them, and the area's settings.
     ("GET", re.compile(_CONTRACTS_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
-    ("GET", re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|schedule|file)/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    (
+        "GET",
+        re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|schedule|file|badge)/?$"),
+        API_KEY_SCOPE_CONTRACTS_READ,
+    ),
     ("GET", re.compile(_CONTRACTS_PATH + r"/runs/by-version/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACTS_PATH + r"/settings/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/(revisions|runs)/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),

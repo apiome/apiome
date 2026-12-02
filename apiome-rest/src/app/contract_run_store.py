@@ -45,6 +45,7 @@ __all__ = [
     "read_run",
     "read_run_case",
     "record_run_cases",
+    "record_run_completed",
     "record_verdict_change",
     "run_settings",
     "start_run",
@@ -64,6 +65,8 @@ RUN_ERROR = "error"
 
 #: The ``contract_event`` type raised when a run's verdict differs from the previous one (SCT-3.4).
 VERDICT_CHANGED = "contract.verdict.changed"
+#: The ``contract_event`` type raised by every run that finishes with a verdict (SCT-7.3).
+RUN_COMPLETED = "contract.run.completed"
 
 _RUN_COLUMNS = """
     r.id::text AS id, r.number, r.contract_id::text AS contract_id, r.revision_id::text AS revision_id,
@@ -380,6 +383,40 @@ def pair_already_run(
         ),
     )
     return bool(rows)
+
+
+_RUN_COMPLETED_SQL = """
+INSERT INTO apiome.contract_event (tenant_id, contract_id, run_id, event_type, payload)
+SELECT tenant_id, contract_id, id, %s, jsonb_build_object(
+           'policy_target', policy_target,
+           'verdict', verdict,
+           'run', number,
+           'revision', revision_number,
+           'trigger', trigger,
+           'version_id', version_id::text,
+           'version_label', version_label,
+           'spec_sha256', btrim(spec_sha256),
+           'counts', counts
+       )
+FROM apiome.contract_run
+WHERE id = %s::uuid AND tenant_id = %s::uuid AND state = 'complete'
+RETURNING id::text AS id
+"""
+
+
+def record_run_completed(db: Any, tenant_id: str, run_id: str) -> Optional[str]:
+    """Raise ``contract.run.completed`` for a run that finished with a verdict (SCT-7.3, #7414).
+
+    Args:
+        db: The database.
+        tenant_id: The run's tenant.
+        run_id: The run that just finished.
+
+    Returns:
+        The event's id, or ``None`` when the run is not ``complete`` (it ended in ``error``).
+    """
+    rows = db.execute_query(_RUN_COMPLETED_SQL, (RUN_COMPLETED, run_id, tenant_id))
+    return str(rows[0]["id"]) if rows else None
 
 
 _VERDICT_CHANGE_SQL = """

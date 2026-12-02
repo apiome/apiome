@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.925.0] - 2026-12-02
+
+### Added
+- **Contracts: notifications, webhooks and badges (SCT-7.3, #7414).** OpenAPI 1.746.0. apiome-db V475.
+  - A changed verdict (`contract.verdict.changed`) is told to the contract's owner team — else the confirmed owner
+    of its consumer, else of its project, else it is recorded in Unowned findings under the new entity kind
+    `contract`. Members get an `owner_verification_drift` notification and, when the server can send mail, an email;
+    the team's chat channel gets one post. Not throttled; an unchanged verdict notifies nobody.
+  - Push-webhook subscriptions receive `contract.run.completed` (every run that finishes with a verdict) and
+    `contract.verdict.changed`. **Existing subscriptions receive them too.** Delivery is at least once; `eventId`
+    identifies a repeat. Events raised before V475 are not announced.
+  - `GET /v1/tenants/{t}/contracts/{slug}/badge` (`contracts:view`, `contracts:read`) answers the README badge's
+    addresses. `GET /v1/browse/tenants/{t}/projects/{p}/contract-badges/{slug}/badge.svg|shields.json` serve it
+    without credentials: to anyone for a public project, with the contract's `token` otherwise. Cached for 5
+    minutes with an `ETag`; every refusal is the same `404`.
+
 ## [1.924.0] - 2026-12-02
 
 ### Added

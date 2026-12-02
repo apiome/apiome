@@ -486,7 +486,8 @@ Each run records the **policy target** it answers for: `latest-published` (or `p
 for a run of the version the policy names, and `version:<id>` for an `every-version` contract, a
 draft or a run against another version. When a run's verdict differs from the previous finished
 run's for the same target — `passed` → `failed`, or back — Apiome records a
-**`contract.verdict.changed`** event with both verdicts, both run numbers and the version. A
+**`contract.verdict.changed`** event with both verdicts, both run numbers and the version, and
+[tells the contract's owner](contracts-gates.mdx#who-is-told). A
 contract's first run for a target has nothing to differ from and raises no event.
 
 ### Run on a schedule

@@ -149,7 +149,8 @@ def test_a_breaking_publish_gives_a_failed_run_and_a_verdict_change(auto: Dict[s
 
     env["cursor"].execute(
         """SELECT e.event_type, e.payload, c.slug FROM apiome.contract_event e
-           JOIN apiome.contract c ON c.id = e.contract_id WHERE e.tenant_id = %s""",
+           JOIN apiome.contract c ON c.id = e.contract_id
+           WHERE e.tenant_id = %s AND e.event_type <> 'contract.run.completed'""",
         (env["tenant"]["tenant"],),
     )
     events = [dict(row) for row in env["cursor"].fetchall()]

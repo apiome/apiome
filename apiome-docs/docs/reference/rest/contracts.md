@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 32 operations."
+description: "REST endpoints tagged contracts: 33 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.745.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 32 operations
+Tag: `contracts` · 33 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -415,6 +415,31 @@ Operation id: `delete_saved_contract_v1_tenants__tenant_slug__contracts__contrac
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for delete a contract. | `application/json` [`ContractOut`](#schema-contractout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/badge` {#read-contract-badge-v1-tenants-tenant-slug-contracts-contract-slug-badge-get}
+
+**A contract's README badge**
+
+The badge's addresses and what it says now. A contract bound to a public project has a public badge. Otherwise the URLs carry a token that opens this badge and nothing else. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_contract_badge_v1_tenants__tenant_slug__contracts__contract_slug__badge_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract_slug` | path | string | yes | The contract's handle. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for a contract's readme badge. | `application/json` [`ContractBadgeOut`](#schema-contractbadgeout) |
+| 404 | No such contract, or its project was deleted. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases` {#list-contract-cases-v1-tenants-tenant-slug-contracts-contract-slug-cases-get}
@@ -1002,6 +1027,18 @@ The review of ``POST …/cases/from``.
 | `summary` | `CasesFromSummary` | yes | Short summary suitable for navigation and reference docs. |
 | `candidates` | array of `CasesFromCandidate` | yes | Candidates. |
 | `notes` | array of string | no | Notes. |
+
+### `ContractBadgeOut` {#schema-contractbadgeout}
+
+Where a contract's badge is and what it says.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `public` | boolean | yes | Whether anyone can read the badge; otherwise its URLs carry a token. |
+| `status` | enum `"passed"`, `"failed"`, `"unchecked"`, `"unknown"` | yes | The verdict against the latest published version; `unknown` without a whole run against it. |
+| `svg_url` | string | yes | The SVG image. |
+| `shields_url` | string | yes | The shields.io endpoint document. |
+| `markdown` | string | yes | The image as a README embeds it. |
 
 ### `ContractCaseList` {#schema-contractcaselist}
 

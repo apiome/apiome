@@ -199,6 +199,13 @@ def create_push_webhook_subscription(
     body: PushWebhookSubscriptionCreateRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> PushWebhookSubscriptionResponse:
+    """Subscribe an HTTPS URL to the workspace's events.
+
+    Every active subscription receives every event; ``X-Apiome-Event`` names it and
+    ``X-Apiome-Signature`` signs the body. Contracts send ``contract.run.completed`` for each run
+    that finishes with a verdict, and ``contract.verdict.changed`` when it differs from the previous
+    run's for the same policy target (#7414). Their ``eventId`` is the same on a repeat.
+    """
     enforce_permission(db, auth_data, Resource.API_KEYS, Action.CREATE)
     _ = tenant_slug
     tenant_id = auth_data["tenant_id"]

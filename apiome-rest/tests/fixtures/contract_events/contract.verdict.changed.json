@@ -1,0 +1,49 @@
+{
+  "event": "contract.verdict.changed",
+  "eventId": "00000000-0000-4000-8000-0000000000e1",
+  "occurredAt": "2026-12-02T09:30:00+00:00",
+  "contract": {
+    "id": "00000000-0000-4000-8000-0000000000c1",
+    "slug": "mobile-checkout",
+    "name": "Mobile checkout"
+  },
+  "project": {
+    "id": "00000000-0000-4000-8000-0000000000a1",
+    "slug": "payments-api",
+    "name": "Payments API"
+  },
+  "version": {
+    "id": "00000000-0000-4000-8000-0000000000b2",
+    "label": "2.0.0"
+  },
+  "run": {
+    "number": 148,
+    "revision": 3,
+    "trigger": "publish",
+    "verdict": "failed",
+    "counts": {
+      "passed": 12,
+      "failed": 2,
+      "unchecked": 0,
+      "disabled": 1
+    },
+    "policyTarget": "latest-published",
+    "specSha256": "abababababababababababababababababababababababababababababababab"
+  },
+  "failingCases": [
+    {
+      "name": "Create a card payment",
+      "code": "response.body.undeclared"
+    },
+    {
+      "name": "Refund twice",
+      "code": null
+    }
+  ],
+  "link": "https://app.example.com/ade/dashboard/contracts/runs/mobile-checkout/148",
+  "previous": {
+    "run": 147,
+    "verdict": "passed",
+    "versionLabel": "1.9.0"
+  }
+}
