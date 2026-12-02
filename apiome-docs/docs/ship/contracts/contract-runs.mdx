@@ -18,7 +18,7 @@ Read runs on the **Runs** tab of **Contracts**, from a terminal with
 newest first — runs started on a contract's page, by `apiome contract test` in CI, and by the
 contract itself.
 
-<Screenshot id="contract-runs" alt="The Runs tab of Contracts: Run a contract in the header; a toolbar with All contracts, All projects, Any version, Any trigger and Last 30 days, and the chips All, Failed, Unchecked, Passed, Running and Could not run; and a table of five runs with their run number, contract and project, version, trigger, verdict, cases, duration and when — Big checkout #1 Running 0 / 3, Mobile checkout #2 Failed 2 / 4, Partner refunds #1 started by CLI and Passed, 1 unchecked, Pets smoke #1 Passed and Mobile checkout #1 Failed." />
+<Screenshot id="contract-runs" alt="The Runs tab of Contracts: Run a contract in the header; a toolbar with All contracts, All projects, Any version, Any trigger and Last 30 days, and the chips All, Failed, Unchecked, Passed, Running and Could not run; and a table of six runs with their run number, contract and project, version, trigger, verdict, cases, duration and when — Refund flow, Merchant reporting and Mobile checkout, each against 2.0.0 and 1.0.0, all Passed except Mobile checkout #2, which Failed with 1 of 3 cases passed." />
 
 Each row shows:
 
@@ -58,7 +58,7 @@ the contract's page or in the notice after **Run now**. The page explains the ru
 did not write the contract. Its address names the contract and the run:
 `/ade/dashboard/contracts/runs/mobile-checkout/2`.
 
-<Screenshot id="contract-run" alt="The page of run #2 of the contract Mobile checkout: Compare with the previous run, a More actions menu and Run again in the header; a red banner reading Failed — 1 of 4 cases do not fit 2.0.0 and The most common error is response.body.schema (1); a line reading Version 2.0.0, Spec stamp, Contract r1, Started by Manual, Checked Balanced · provider, Took 12 ms and Started 2026-12-01 10:00 UTC; tiles Passed 2, Failed 1, Unchecked 1 and Disabled 0; the cases worst first — Read a pet Failed 1 error, Wallet top-up Unchecked no operation, Read a pet with a text id Passed and Reject an id that is not a number Passed rejected as expected; and beside them Read a pet opened, with GET /pets/{id}, its error and the spec's expectation beside what the case has." />
+<Screenshot id="contract-run" alt="The page of run #2 of the contract Mobile checkout: Compare with the previous run, a More actions menu and Run again in the header; a red banner reading Failed — 2 of 3 cases do not fit 2.0.0, with the most common error request.body.schema and that the previous run, against 1.0.0, passed; a line reading Version 2.0.0, Spec stamp, Contract r2, Started by Manual, Checked Balanced · provider, how long it took and when; tiles Passed 1, Failed 2, Unchecked 0 and Disabled 0; the cases worst first — Take a payment and Show a captured payment each Failed with 1 error, and A payment without an amount is refused Passed, rejected as expected; and beside them Take a payment opened, with POST /payments, the error that the request body leaves out merchantId, and what the spec expects." />
 
 - **The banner** says the verdict in words: how many cases do not fit the version, the most common
   error, and — when it differs — how the previous run went. A run with unchecked cases says which

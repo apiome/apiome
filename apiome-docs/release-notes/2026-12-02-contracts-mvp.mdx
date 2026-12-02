@@ -1,0 +1,32 @@
+---
+slug: contracts-mvp
+title: "Contracts: check your payloads against your spec"
+description: "Check, save and run the calls you rely on, from the app, CLI and CI."
+authors: [apiome]
+---
+
+**Contracts** takes the requests and responses you already have and tells you whether they fit your
+OpenAPI spec or your Arazzo workflow, finding by finding. Start at the
+[Contracts overview](/ship/contracts/contracts-overview).
+
+{/* truncate */}
+
+- **Check a payload** without saving anything: type or paste a request and response, a curl command
+  or a HAR capture, and see which operation it matched and what the spec expected beside what you
+  sent. See [Check a payload](/ship/contracts/check-a-payload).
+- **Keep the calls you rely on** as a contract with a version policy, run it against any version,
+  and read each run's history and evidence. See [Saved contracts](/ship/contracts/saved-contracts)
+  and [Contract runs](/ship/contracts/contract-runs).
+- **Check a sequence of calls** against an Arazzo workflow, step by step. See
+  [Workflow traces](/ship/contracts/workflow-traces).
+- **Work from a terminal or a pipeline** with `apiome contract`, contract files kept beside your
+  code, and a GitHub Action. See [Contracts from the CLI](/ship/contracts/contracts-cli) and
+  [Contracts in CI](/ship/contracts/contracts-ci).
+- **Hear about a break before you publish.** The **Publish** dialog, the check suite, the deploy
+  gate and the owner team are told when a version would break a contract. See
+  [Contracts when you publish](/ship/contracts/contracts-gates).
+
+New in this release: a Payments demo seed that gives a development stack three contracts and their
+runs (see [Try it with demo data](/ship/contracts/contracts-overview#try-it-with-demo-data)), and a
+fix for the run page and **Contracts → Settings**, which stayed on their loading placeholders when
+apiome-ui ran in development mode.

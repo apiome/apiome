@@ -1,0 +1,59 @@
+# yaml-language-server: $schema=https://api.apiome.dev/v1/contracts/file-schema
+format: apiome.contract/v1
+name: Mobile checkout
+description: What the mobile app sends and reads when a customer pays.
+project: payments-api
+versionPolicy: latest-published
+profile: balanced
+mode: provider
+owner: mobile
+labels:
+- checkout
+- mobile
+cases:
+- name: Take a payment
+  request:
+    method: POST
+    path: /payments
+    body:
+      contentType: application/json
+      json:
+        amount: 1999
+        currency: EUR
+        reference: order-1042
+  response:
+    status: 201
+    body:
+      contentType: application/json
+      json:
+        id: pay_1042
+        amount: 1999
+        currency: EUR
+        reference: order-1042
+        status: authorised
+- name: Show a captured payment
+  request:
+    method: GET
+    path: /payments/pay_1042
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: pay_1042
+        amount: 1999
+        currency: EUR
+        reference: order-1042
+        status: captured
+- name: A payment without an amount is refused
+  expect: invalid
+  tags:
+  - negative
+  request:
+    method: POST
+    path: /payments
+    body:
+      contentType: application/json
+      json:
+        currency: EUR
+        reference: order-1043

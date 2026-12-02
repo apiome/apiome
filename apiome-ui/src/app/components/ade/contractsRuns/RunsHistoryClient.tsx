@@ -77,12 +77,13 @@ export function RunsHistoryClient({ query, now = () => new Date() }: RunsHistory
   const [version, setVersion] = React.useState(query.version);
   const [retention, setRetention] = React.useState<ContractsSettings | null>(null);
   const alive = React.useRef(true);
-  React.useEffect(
-    () => () => {
+  React.useEffect(() => {
+    // Set on every mount: Strict Mode runs the cleanup once and mounts again.
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const state = React.useMemo(
     () => ({

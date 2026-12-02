@@ -1,0 +1,44 @@
+arazzo: 1.0.1
+info:
+  title: Payment Flows
+  version: 1.0.0
+  description: The sequences of calls the payment clients make.
+sourceDescriptions:
+  - name: payments
+    url: ./payments.openapi.yaml
+    type: openapi
+workflows:
+  - workflowId: refund-a-payment
+    summary: Find a payment, refund it and read the refund.
+    inputs:
+      type: object
+      required: [paymentId]
+      properties:
+        paymentId: { type: string }
+    steps:
+      - stepId: findPayment
+        operationId: getPayment
+        parameters:
+          - { name: paymentId, in: path, value: $inputs.paymentId }
+        successCriteria:
+          - condition: $statusCode == 200
+        outputs:
+          paymentId: $response.body#/id
+          amount: $response.body#/amount
+      - stepId: startRefund
+        operationId: createRefund
+        requestBody:
+          contentType: application/json
+          payload:
+            paymentId: $steps.findPayment.outputs.paymentId
+            amount: $steps.findPayment.outputs.amount
+        successCriteria:
+          - condition: $statusCode == 201
+        outputs:
+          refundId: $response.body#/id
+      - stepId: readRefund
+        operationId: getRefund
+        parameters:
+          - { name: refundId, in: path, value: $steps.startRefund.outputs.refundId }
+        successCriteria:
+          - condition: $statusCode == 200

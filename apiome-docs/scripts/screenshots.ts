@@ -22,7 +22,7 @@
  *   yarn docs:screenshots -- --id catalog         # one entry (repeat or comma-separate --id)
  *   yarn docs:screenshots -- --route /ade/dashboard/catalog
  *   yarn docs:screenshots -- --start-ui           # start an apiome-ui dev server for the run
- *   yarn docs:screenshots -- --start-ui --boot    # …and bring the golden-path stack up first
+ *   yarn docs:screenshots -- --start-ui --boot    # …and bring up and seed the golden-path stack first
  *   yarn docs:screenshots -- --fixtures-only      # ignore the stack even when it is up
  *
  * Environment:
@@ -131,9 +131,10 @@ async function stackIsUp(): Promise<boolean> {
 }
 
 /**
- * Bring the golden-path stack up and leave it running (`scripts/golden_path/run.sh --keep`).
+ * Bring the golden-path stack up and leave it running (`scripts/golden_path/run.sh --keep`), then
+ * add the demo data the live Contracts screens show (`scripts/demo/contracts-payments/seed.py`).
  *
- * @throws Error when the script fails.
+ * @throws Error when either script fails.
  */
 function bootStack(): void {
   console.log('==> Booting the golden-path stack (scripts/golden_path/run.sh --keep)');
@@ -142,6 +143,16 @@ function bootStack(): void {
     stdio: 'inherit',
   });
   if (result.status !== 0) throw new Error('scripts/golden_path/run.sh failed');
+
+  console.log('==> Seeding the Contracts demo data (scripts/demo/contracts-payments/seed.py)');
+  const rest = (process.env.APIOME_REST_URL ?? 'http://localhost:8000').replace(/\/+$/, '');
+  // apiome-cli's environment has the seed's two libraries (httpx, PyYAML), as the golden path does.
+  const seeded = spawnSync(
+    'uv',
+    ['run', '--project', 'apiome-cli', 'python', 'scripts/demo/contracts-payments/seed.py', '--rest', rest],
+    {cwd: REPO_ROOT, stdio: 'inherit'},
+  );
+  if (seeded.status !== 0) throw new Error('scripts/demo/contracts-payments/seed.py failed');
 }
 
 /**
@@ -200,7 +211,10 @@ async function signIn(browser: Browser, baseURL: string): Promise<Awaited<Return
   const context = await browser.newContext({baseURL});
   const page = await context.newPage();
   await page.goto('/login');
-  await page.getByRole('button', {name: 'or use your email'}).click();
+  // The email form is collapsed behind this button only when the stack offers another way to sign in.
+  const expand = page.getByRole('button', {name: 'or use your email'});
+  await expand.or(page.locator('#email:visible')).first().waitFor();
+  if (await expand.isVisible()) await expand.click();
   await page.locator('#email').fill(process.env.DOCS_USER_EMAIL ?? 'ada@example.com');
   await page.locator('#password').fill(process.env.DOCS_USER_PASSWORD ?? 'apiome-dev');
   await page.locator('#credentials-form').getByRole('button', {name: /Sign In/}).click();

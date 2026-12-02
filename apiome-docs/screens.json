@@ -3187,7 +3187,8 @@
       "id": "contracts-overview",
       "route": "/ade/dashboard/contracts",
       "waitFor": "[data-testid=\"ctl-contracts-table\"]",
-      "data": "fixture:hive-a11y/contracts-overview.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contracts-overview.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsOverview/ContractsOverviewClient.tsx",
         "apiome-ui/src/app/components/ade/contractsOverview/OverviewPanels.tsx",
@@ -3334,7 +3335,8 @@
       "id": "contract-detail",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
       "waitFor": "[data-testid=\"ctd-table\"]",
-      "data": "fixture:hive-a11y/contract-detail.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contract-detail.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
         "apiome-ui/src/app/components/ade/contractsDetail/CasesTab.tsx",
@@ -3350,7 +3352,8 @@
       "id": "contract-run",
       "route": "/ade/dashboard/contracts/runs/mobile-checkout/2",
       "waitFor": "[data-testid=\"crn-case-result\"]",
-      "data": "fixture:hive-a11y/contract-run.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contract-run.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsRuns/RunClient.tsx",
         "apiome-ui/src/app/components/ade/contractsRuns/RunAgainDialog.tsx",
@@ -3363,7 +3366,8 @@
       "id": "contract-runs",
       "route": "/ade/dashboard/contracts/runs",
       "waitFor": "[data-testid=\"crs-table\"]",
-      "data": "fixture:hive-a11y/contract-runs.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contract-runs.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsRuns/RunsHistoryClient.tsx",
         "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
@@ -3374,7 +3378,8 @@
       "id": "contracts-settings",
       "route": "/ade/dashboard/contracts/settings",
       "waitFor": "[data-testid=\"cts-defaults\"]",
-      "data": "fixture:hive-a11y/contracts-settings.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contracts-settings.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsSettings/ContractsSettingsClient.tsx",
         "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
@@ -3412,7 +3417,8 @@
       "id": "contract-revisions",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout?tab=revisions",
       "waitFor": "[data-testid=\"ctd-diff-lines\"]",
-      "data": "fixture:hive-a11y/contract-revisions.html",
+      "data": "golden-path",
+      "fallback": "fixture:hive-a11y/contract-revisions.html",
       "sources": [
         "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
         "apiome-ui/src/app/components/ade/contractsDetail/CasesTab.tsx",

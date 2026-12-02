@@ -1,0 +1,132 @@
+openapi: 3.0.3
+info:
+  title: Payments API
+  version: 2.0.0
+  description: Take a payment, read it back and refund it.
+servers:
+  - url: https://api.payments.example
+paths:
+  /payments:
+    get:
+      operationId: listPayments
+      summary: List payments
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100 }
+      responses:
+        "200":
+          description: The newest payments.
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Payment" }
+    post:
+      operationId: createPayment
+      summary: Take a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewPayment" }
+      responses:
+        "201":
+          description: The payment was taken.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+        "400":
+          description: The request was refused.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Problem" }
+  /payments/{paymentId}:
+    get:
+      operationId: getPayment
+      summary: Read a payment
+      parameters:
+        - name: paymentId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The payment.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Payment" }
+  /refunds:
+    post:
+      operationId: createRefund
+      summary: Refund a payment
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NewRefund" }
+      responses:
+        "201":
+          description: The refund was started.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+  /refunds/{refundId}:
+    get:
+      operationId: getRefund
+      summary: Read a refund
+      parameters:
+        - name: refundId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        "200":
+          description: The refund.
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Refund" }
+components:
+  schemas:
+    NewPayment:
+      type: object
+      description: What a payment is taken from.
+      required: [amount, currency, reference, merchantId]
+      properties:
+        amount: { type: integer, minimum: 1, description: Minor units. }
+        currency: { type: string, enum: [EUR, GBP, USD] }
+        reference: { type: string, maxLength: 64 }
+        merchantId: { type: string }
+    Payment:
+      type: object
+      description: A payment and where it stands.
+      required: [id, amount, currency, reference, status]
+      properties:
+        id: { type: string }
+        amount: { type: integer }
+        currency: { type: string }
+        reference: { type: string }
+        status: { type: string, enum: [authorised, settled, refunded] }
+    NewRefund:
+      type: object
+      description: Which payment to refund, and how much of it.
+      required: [paymentId, amount]
+      properties:
+        paymentId: { type: string }
+        amount: { type: integer, minimum: 1 }
+    Refund:
+      type: object
+      description: A refund of a payment.
+      required: [id, paymentId, amount, status]
+      properties:
+        id: { type: string }
+        paymentId: { type: string }
+        amount: { type: integer }
+        status: { type: string, enum: [pending, paid] }
+    Problem:
+      type: object
+      description: Why a request was refused.
+      required: [title]
+      properties:
+        title: { type: string }
+        detail: { type: string }

@@ -142,7 +142,7 @@ To open a contract, **click its name** on the **Contracts** tab or on the
 [Contracts overview](contracts-overview.mdx). The address is
 `/ade/dashboard/contracts/contracts/<handle>`.
 
-<Screenshot id="contract-detail" alt="The page of the contract Mobile checkout: Add a case, a More actions menu and Run now in the header; a line reading Pets, Every version, drafts included, Balanced · provider reading, Owner Mobile team and Revision r3; two tiles for versions 2.0.0 and 1.0.0, each Failed 1 / 4 with 2 of 4 passed; the tabs Cases 5, Runs, Revisions and Settings; and the Cases table with a search box, the chips All, Failing, Unchecked and Disabled, and five cases with their operation, expectation, last verdict on 2.0.0 and switch — Read a pet Failed · 1 error, Reject an id that is not a number expecting Invalid and Passed · rejected as expected, Wallet top-up Unchecked with No operation in 2.0.0 and Pick the operation, and Remove a pet Disabled." />
+<Screenshot id="contract-detail" alt="The page of the contract Mobile checkout: Add a case, a More actions menu and Run now in the header; a line reading Payments API, Latest published version, Balanced · provider reading, Owner Mobile and Revision r2; one tile for version 1.0.0 reading Passed, 3 of 3 passed, with a link to run #1; the tabs Cases 3, Runs, Revisions and Settings; and the Cases table with a search box, the chips All, Failing, Unchecked and Disabled, and three cases with their operation, expectation, last verdict on 2.0.0 and switch — Take a payment Failed · 1 error, Show a captured payment Failed · 1 error, and A payment without an amount is refused expecting Invalid and Passed · rejected as expected." />
 
 The line under the title says the contract's project, the versions it is checked against, its
 strictness and reading, its **Owner** and **Consumer** when it has them, and its latest
@@ -262,7 +262,7 @@ only this contract.
 changed, who saved it and when. The newest revision is open beside the table. **Click another
 revision's number** to see what that one changed.
 
-<Screenshot id="contract-revisions" alt="The Revisions tab of the contract Mobile checkout: a table of three revisions, r3 Disabled Remove a pet, r2 Added Remove a pet and r1 First cases, each by ada@example.com, with r3 chosen; beside it a panel headed r2 → r3 reading 1 edited and a diff of the case Remove a pet with the line enabled: true removed and the line enabled: false added." />
+<Screenshot id="contract-revisions" alt="The Revisions tab of the contract Mobile checkout: a table of two revisions, r2 Imported from a contract file and r1 Saved 2 cases, with r2 chosen; beside it a panel headed r1 → r2 reading 1 added and a diff adding the case A payment without an amount is refused." />
 
 The panel compares the revision with the one before it. A line starting with `-` is what a case
 was; a line starting with `+` is what it is now. An added or removed case is listed whole, and a
@@ -683,7 +683,8 @@ body. It comes back as one candidate, redacted and checked, ready to save.
 
 ### The review dialog
 
-The **Contracts** screens open the same review as a dialog from a contract's **Add cases**:
+The app shows the same review as a dialog. On [a contract's page](#a-contracts-page), **click "Add cases from a
+source…"** in the **⋯** menu of the header:
 
 1. Choose the **Source**. A **HAR file** takes the file and its filters, a **Mock capture** the
    capture session.
@@ -693,8 +694,8 @@ The **Contracts** screens open the same review as a dialog from a contract's **A
    case shows its first finding and starts unticked. **Change source** goes back without saving.
 4. Select **Add cases**.
 
-**New contract** opens it when you choose **The spec's examples**, **Review a HAR** or **The mock**
-as the first cases. A contract's own **Add cases** arrives with the contract's page.
+**New contract** opens it too, when you choose **The spec's examples**, **Review a HAR** or
+**The mock** as the first cases.
 
 <Screenshot id="contract-from-source" alt="The Add cases from what you already have dialog for the Checkout flow contract, showing the review of a HAR file: Source: HAR file with a Change source button; 5 candidate cases from 10 HAR entries, 4 passed and 1 failed; what was skipped (1 unreadable entry, 2 on no operation, 2 duplicates); and a table of candidates with a tick box, the case name, its operation and its verdict. Four passed cases are ticked; the failed DELETE case is unticked and says the request carries none of the credentials the operation requires. Cancel and Add 4 cases are below."/>
 

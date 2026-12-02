@@ -72,6 +72,17 @@ describe('a Contracts page', () => {
     assert.equal(check('ship/contracts/check.mdx', 'Unlike the Pact Broker.').length, 1);
   });
 
+  it('may link to the explainer, but not name pacts beside the link', () => {
+    assert.deepEqual(
+      check('ship/contracts/overview.mdx', 'See [Contracts and Pacts: which one](contracts-vs-pacts.mdx#use-pacts-when).'),
+      [],
+    );
+    assert.equal(
+      check('ship/contracts/overview.mdx', 'Pacts differ: see [which one](./contracts-vs-pacts.mdx).').length,
+      1,
+    );
+  });
+
   it('may link to the Pacts area, and does not trip on words like impact', () => {
     assert.deepEqual(
       check(
