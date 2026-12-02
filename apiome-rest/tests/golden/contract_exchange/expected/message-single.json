@@ -1,0 +1,17 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "message",
+      "expect": "valid",
+      "message": {
+        "channel": "orders.cancelled",
+        "headers": [],
+        "payload": {
+          "contentType": "text/plain",
+          "text": "cancelled by the customer"
+        }
+      }
+    }
+  ]
+}

@@ -456,7 +456,8 @@ export function buildExchange(
  * @returns The exchanges, or `null` when the value is none of the three.
  */
 export function exchangesOf(value: unknown): Json[] | null {
-  const looksLikeExchange = (item: unknown): item is Json => isObject(item) && (isObject(item.request) || isObject(item.response));
+  const looksLikeExchange = (item: unknown): item is Json =>
+    isObject(item) && (isObject(item.request) || isObject(item.response) || (item.protocol === 'message' && isObject(item.message)));
   if (isObject(value) && Array.isArray(value.exchanges)) {
     return value.exchanges.length > 0 && value.exchanges.every(looksLikeExchange) ? (value.exchanges as Json[]) : null;
   }
@@ -473,13 +474,112 @@ export function exchangesOf(value: unknown): Json[] | null {
  */
 export function withOperation(exchanges: readonly Json[], operation: OperationHint | null): Json[] {
   if (!operation) return [...exchanges];
-  return exchanges.map((exchange) => (isObject(exchange.operation) ? exchange : { ...exchange, operation }));
+  // A message names its channel, not an operation: the hint is for HTTP exchanges only.
+  return exchanges.map((exchange) => (isObject(exchange.operation) || isMessageExchange(exchange) ? exchange : { ...exchange, operation }));
+}
+
+// --- event messages (SCT-8.1) ---------------------------------------------------------------------------
+
+/**
+ * Whether an exchange is an event message (`protocol: message`), checked against the version's
+ * AsyncAPI document rather than an HTTP operation.
+ *
+ * @param exchange - Any exchange.
+ * @returns `true` for a message exchange.
+ */
+export function isMessageExchange(exchange: unknown): boolean {
+  return isObject(exchange) && exchange.protocol === 'message';
+}
+
+/** The keys a message has when written plainly (apiome-rest's `message` source). */
+const MESSAGE_KEYS = ['name', 'expect', 'channel', 'topic', 'messageId', 'key', 'correlationId', 'headers', 'contentType', 'payload', 'payloadBase64'];
+
+/** Keys that say a JSON object is something else: an exchange, a document or a HAR capture. */
+const NOT_A_MESSAGE = ['format', 'exchanges', 'protocol', 'request', 'response', 'message', 'operation', 'log'];
+
+/** Whether a JSON value reads as one message written plainly: a channel or message id, and no exchange keys. */
+function looksLikeMessage(value: unknown): value is Json {
+  return isObject(value) && ('channel' in value || 'topic' in value || 'messageId' in value) && !NOT_A_MESSAGE.some((key) => key in value);
+}
+
+/** One plainly written message as a canonical `protocol: message` exchange, or what is wrong with it. */
+function messageExchange(value: Json): Json | string {
+  const unknown = Object.keys(value)
+    .filter((key) => !MESSAGE_KEYS.includes(key))
+    .sort()[0];
+  if (unknown) return `unknown field “${unknown}”`;
+  if ('topic' in value && 'channel' in value) return 'give “channel” or “topic”, not both: they name the same thing';
+  if ('payload' in value && 'payloadBase64' in value) return 'give “payload” or “payloadBase64”, not both';
+  const message: Json = {};
+  if ('channel' in value || 'topic' in value) message.channel = value.channel ?? value.topic;
+  for (const key of ['messageId', 'key', 'correlationId']) if (key in value) message[key] = value[key];
+  for (const key of ['channel', 'messageId', 'key', 'correlationId']) {
+    if (key in message && typeof message[key] !== 'string') return `“${key}” must be text`;
+  }
+  if (isObject(value.headers)) {
+    const pairs: Pair[] = [];
+    for (const [name, item] of Object.entries(value.headers)) {
+      if (typeof item !== 'string' && typeof item !== 'number' && typeof item !== 'boolean') {
+        return `the header “${name}” must be a string, a number or a boolean`;
+      }
+      pairs.push({ name, value: typeof item === 'string' ? item : JSON.stringify(item) });
+    }
+    message.headers = pairs;
+  } else if (Array.isArray(value.headers)) message.headers = value.headers;
+  else if ('headers' in value) return '“headers” must be a map of header names to values, or a list of {name, value} pairs';
+  else message.headers = [];
+
+  const body: Json = {};
+  if ('contentType' in value) body.contentType = value.contentType;
+  if ('payloadBase64' in value) message.payload = { ...body, base64: value.payloadBase64 };
+  else if ('payload' in value) {
+    const payload = value.payload;
+    let parsed: { json: unknown } | null = null;
+    if (typeof payload === 'string' && typeof body.contentType === 'string' && isJsonMediaType(body.contentType)) {
+      try {
+        parsed = { json: JSON.parse(payload) as unknown };
+      } catch {
+        // Declared JSON but not JSON: kept as text, so the check can say so.
+      }
+    }
+    message.payload = typeof payload === 'string' && !parsed ? { ...body, text: payload } : { ...body, json: parsed ? parsed.json : payload };
+  } else if ('contentType' in value) return '“contentType” describes a payload, and the message has none';
+
+  return {
+    ...(typeof value.name === 'string' && value.name ? { name: value.name } : {}),
+    protocol: 'message',
+    expect: value.expect === 'invalid' ? 'invalid' : 'valid',
+    message,
+  };
+}
+
+/**
+ * The event messages a parsed JSON value holds when they are written plainly — one message, an
+ * array, or `{"messages": [...]}` of `{channel, messageId, key, correlationId, headers, contentType,
+ * payload | payloadBase64}` — as canonical `protocol: message` exchanges. It reads them the way
+ * apiome-rest's `message` source does, so a check from the page and one from the CLI send the same.
+ *
+ * @param value - Parsed JSON.
+ * @returns The exchanges; a sentence naming what is wrong with a message; or `null` when the value
+ *   is not messages at all.
+ */
+export function messagesOf(value: unknown): Json[] | string | null {
+  const items =
+    isObject(value) && Object.keys(value).length === 1 && Array.isArray(value.messages) ? value.messages : Array.isArray(value) ? value : [value];
+  if (items.length === 0 || !items.every(looksLikeMessage)) return null;
+  const exchanges: Json[] = [];
+  for (const [index, item] of items.entries()) {
+    const read = messageExchange(item);
+    if (typeof read === 'string') return items.length > 1 ? `Message ${index + 1}: ${read}.` : `This message cannot be read: ${read}.`;
+    exchanges.push(read);
+  }
+  return exchanges;
 }
 
 // --- Paste ---------------------------------------------------------------------------------------------
 
 /** What a pasted text is. */
-export type PasteSource = 'json' | 'har' | 'http' | 'curl';
+export type PasteSource = 'json' | 'har' | 'http' | 'curl' | 'message';
 
 /** How each source reads in the **Detected** badge. */
 export const PASTE_LABEL: Record<PasteSource, string> = {
@@ -487,6 +587,7 @@ export const PASTE_LABEL: Record<PasteSource, string> = {
   har: 'HAR',
   http: 'raw HTTP',
   curl: 'curl',
+  message: 'event messages',
 };
 
 /** What the Paste tab holds, read. */
@@ -547,17 +648,23 @@ export function readPaste(text: string): PasteReading {
         note: '',
       };
     }
-    const exchanges = exchangesOf(JSON.parse(text) as unknown);
+    const parsed = JSON.parse(text) as unknown;
+    const messages = messagesOf(parsed);
+    if (typeof messages === 'string') return { source: 'message', exchanges: null, problem: messages, note: '' };
+    const exchanges = messages ?? exchangesOf(parsed);
     if (!exchanges) {
       return {
         source,
         exchanges: null,
-        problem: 'This JSON is not an exchange: it needs a “request”, a “response” or an “exchanges” list.',
+        problem: 'This JSON is not an exchange: it needs a “request”, a “response” or an “exchanges” list — or, for an event message, a “channel”.',
         note: 'To check a body on its own, use Request and response and pick the operation.',
       };
     }
     if (exchanges.length > MAX_EXCHANGES) {
       return { source, exchanges: null, problem: `A check takes at most ${count(MAX_EXCHANGES, 'exchange')}.`, note: '' };
+    }
+    if (messages) {
+      return { source: 'message', exchanges, problem: null, note: `${count(exchanges.length, 'message')}, checked against the version’s AsyncAPI channels.` };
     }
     return { source, exchanges, problem: null, note: `${count(exchanges.length, 'exchange')}.` };
   }
@@ -616,6 +723,11 @@ export interface Upload {
 
 /** How an exchange reads as a row. */
 function exchangeEntry(exchange: Json, index: number): UploadEntry {
+  if (isMessageExchange(exchange)) {
+    const message = isObject(exchange.message) ? exchange.message : {};
+    const target = [message.channel, message.messageId, exchange.name].find((item): item is string => typeof item === 'string' && item !== '');
+    return { index, method: 'MESSAGE', target: target ?? 'A message', status: null };
+  }
   const request = isObject(exchange.request) ? exchange.request : null;
   const response = isObject(exchange.response) ? exchange.response : null;
   const target =
@@ -687,9 +799,14 @@ export function readUpload(files: readonly UploadedFile[]): { upload: Upload | n
 
   const items: Json[] = [];
   for (const file of parsed) {
-    const exchanges = exchangesOf(file.value);
+    const messages = messagesOf(file.value);
+    if (typeof messages === 'string') return { upload: null, problem: `${file.name}: ${messages}` };
+    const exchanges = messages ?? exchangesOf(file.value);
     if (!exchanges) {
-      return { upload: null, problem: `${file.name} is not a HAR capture or an exchange file (it has no “request”, “response” or “exchanges”).` };
+      return {
+        upload: null,
+        problem: `${file.name} is not a HAR capture, an exchange file or event messages (it has no “request”, “response”, “exchanges” or “channel”).`,
+      };
     }
     items.push(...exchanges);
   }

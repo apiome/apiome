@@ -1,0 +1,26 @@
+{
+  "messages": [
+    {
+      "name": "Order created",
+      "channel": "orders.eu.created",
+      "key": "42",
+      "headers": {"correlation-id": "c-7781", "retries": 2},
+      "contentType": "application/json",
+      "payload": {"orderId": 42, "status": "new"}
+    },
+    {
+      "name": "Order shipped (Avro binary)",
+      "channel": "orders.shipped",
+      "messageId": "OrderShipped",
+      "payloadBase64": "VAICCjFaOTk5AvABAA=="
+    },
+    {
+      "name": "A payload the spec rejects",
+      "expect": "invalid",
+      "channel": "orders.eu.created",
+      "correlationId": "c-7783",
+      "headers": [{"name": "correlation-id", "value": "c-7783"}],
+      "payload": {"orderId": 42}
+    }
+  ]
+}

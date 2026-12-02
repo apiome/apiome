@@ -312,7 +312,7 @@ describe('Upload', () => {
     );
     expect(readUpload([{ name: 'empty.har', text: '{"log": {"entries": []}}' }]).problem).toBe('empty.har has no entries.');
     expect(readUpload([{ name: 'a.har', text: har(1) }, { name: 'b.har', text: har(1) }]).problem).toContain('one HAR capture at a time');
-    expect(readUpload([{ name: 'spec.json', text: '{"openapi": "3.1.0"}' }]).problem).toContain('spec.json is not a HAR capture or an exchange file');
+    expect(readUpload([{ name: 'spec.json', text: '{"openapi": "3.1.0"}' }]).problem).toContain('spec.json is not a HAR capture, an exchange file or event messages');
     expect(readUpload([{ name: 'big.json', text: `"${'x'.repeat(20 * 1024 * 1024)}"` }]).problem).toContain('larger than 20 MiB');
   });
 });

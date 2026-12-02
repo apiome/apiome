@@ -13,6 +13,86 @@
   ],
   "rules": [
     {
+      "code": "message.content-type.undeclared",
+      "part": "body",
+      "summary": "The message's content type is not the one the message (or the document's default) declares.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "message.correlation-id.missing",
+      "part": "header",
+      "summary": "The message carries no value where its correlation id is declared.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "message.header.required",
+      "part": "header",
+      "summary": "A header the message requires is missing.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "message.header.schema",
+      "part": "header",
+      "summary": "A message header does not satisfy its schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "message.header.undeclared",
+      "part": "header",
+      "summary": "The message carries a header its headers schema does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "message.key.schema",
+      "part": "key",
+      "summary": "The message key does not satisfy the Kafka binding's schema.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "message.payload.missing",
+      "part": "body",
+      "summary": "The message declares a payload and none was sent.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "message.payload.schema",
+      "part": "body",
+      "summary": "The payload does not satisfy its schema (JSON Schema, Avro or Protobuf).",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
       "code": "request.body.encoding",
       "part": "body",
       "summary": "A multipart part's Content-Type is not one its encoding allows.",

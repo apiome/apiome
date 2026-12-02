@@ -30,7 +30,8 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .contract_check_resolve import OperationIndex, resolve_exchange
+from .contract_check_message import OUTCOME_NO_CHANNEL, MessageChecker, is_message_exchange
+from .contract_check_resolve import OperationIndex, Resolution, resolve_exchange
 from .contract_check_service import CheckError, CheckSpec, load_spec
 from .contract_exchange import ExchangeParseError, normalize_exchange
 from .contract_model import (
@@ -77,7 +78,9 @@ ADVICE_RESOLVED = "resolved"
 ADVICE_UNAVAILABLE = "unavailable"
 
 #: Fields of a case a ``PATCH`` may change (the exchange fields and the case keys).
-CASE_EDITABLE = frozenset({"name", "expect", "operation", "protocol", "request", "response", "tags", "enabled"})
+CASE_EDITABLE = frozenset(
+    {"name", "expect", "operation", "protocol", "request", "response", "event", "tags", "enabled"}
+)
 #: What ``PATCH …/cases/{case_id}`` may change on a trace case (SCT-4.3).
 TRACE_CASE_EDITABLE = frozenset({"name", "trace", "tags", "enabled"})
 
@@ -107,6 +110,7 @@ class BoundVersion:
     problem: Optional[str] = None
     spec: Optional[CheckSpec] = field(default=None, compare=False, repr=False)
     _index: List[OperationIndex] = field(default_factory=list, compare=False, repr=False)
+    _messages: List[Optional[MessageChecker]] = field(default_factory=list, compare=False, repr=False)
 
     def index(self) -> Optional[OperationIndex]:
         """The document's operation index, built once (``None`` without a document)."""
@@ -115,6 +119,28 @@ class BoundVersion:
         if not self._index:
             self._index.append(OperationIndex.from_document(self.document))
         return self._index[0]
+
+    def resolve(self, exchange: Mapping[str, Any]) -> Resolution:
+        """Where a stored exchange lands in the version: an operation, or — for an event message
+        (SCT-8.1) — a message of its AsyncAPI document, which is read on the first message case.
+
+        Args:
+            exchange: The stored exchange.
+
+        Returns:
+            The resolution.
+        """
+        if not is_message_exchange(exchange):
+            return resolve_exchange(self.index() or OperationIndex(), exchange)
+        if not self._messages:
+            asyncapi = self.spec.asyncapi_document() if self.spec is not None else None
+            self._messages.append(MessageChecker(asyncapi) if asyncapi is not None else None)
+        if self._messages[0] is None:
+            return Resolution(
+                OUTCOME_NO_CHANNEL,
+                "This version declares no AsyncAPI channels, so a message cannot be checked against it.",
+            )
+        return self._messages[0].resolve(exchange)
 
 
 # ----------------------------------------------------------------------------- the bound version
@@ -324,7 +350,7 @@ def case_advice(bound: BoundVersion, cases: Sequence[Mapping[str, Any]]) -> Json
         if case.get("kind") == KIND_TRACE:
             entries.append(_trace_advice(index, case))
             continue
-        resolution = resolve_exchange(index, case.get("exchange") or {})
+        resolution = bound.resolve(case.get("exchange") or {})
         entries.append(
             {
                 "id": case.get("id"),
@@ -478,6 +504,8 @@ def update_case(
             edited.pop("response", None)
         elif key == "request" and value is None:
             edited.pop("request", None)
+        elif key == "event":
+            edited["message"] = value  # The route's name for a message case's `message` (SCT-8.1).
         else:
             edited[key] = value
     cases[at] = edited

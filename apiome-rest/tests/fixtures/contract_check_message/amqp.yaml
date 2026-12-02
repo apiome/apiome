@@ -1,0 +1,262 @@
+description: >-
+  AsyncAPI 2.6 on AMQP. Channels are routing keys with publish / subscribe operations; the Avro
+  and Protobuf messages name their language with the message's own schemaFormat, and one routing
+  key carries a oneOf of two messages.
+spec:
+  asyncapi: 2.6.0
+  info:
+    title: Orders events (AMQP)
+    version: 1.0.0
+  defaultContentType: application/json
+  servers:
+    production:
+      url: amqp://rabbit.example.com:5672
+      protocol: amqp
+  channels:
+    orders/{orderId}/created:
+      parameters:
+        orderId:
+          schema:
+            type: integer
+      bindings:
+        amqp:
+          is: routingKey
+          exchange:
+            name: orders
+            type: topic
+            durable: true
+      subscribe:
+        operationId: publishOrderCreated
+        message:
+          $ref: '#/components/messages/OrderCreated'
+    orders/shipped:
+      subscribe:
+        operationId: publishOrderShipped
+        message:
+          $ref: '#/components/messages/OrderShipped'
+    orders/cancelled:
+      publish:
+        operationId: receiveOrderCancelled
+        message:
+          $ref: '#/components/messages/OrderCancelled'
+    orders/updates:
+      subscribe:
+        operationId: publishOrderUpdates
+        message:
+          oneOf:
+            - $ref: '#/components/messages/OrderPaid'
+            - $ref: '#/components/messages/OrderRefunded'
+  components:
+    messages:
+      OrderCreated:
+        name: OrderCreated
+        messageId: orderCreated
+        contentType: application/json
+        correlationId:
+          location: $message.header#/correlation-id
+        headers:
+          type: object
+          required: [correlation-id]
+          properties:
+            correlation-id:
+              type: string
+              minLength: 4
+            retries:
+              type: integer
+              minimum: 0
+        bindings:
+          amqp:
+            contentEncoding: gzip
+            messageType: order.created
+        payload:
+          $ref: '#/components/schemas/Order'
+      OrderShipped:
+        name: OrderShipped
+        schemaFormat: application/vnd.apache.avro+yaml;version=1.9.0
+        contentType: application/vnd.apache.avro+json
+        payload:
+          type: record
+          name: OrderShipped
+          namespace: com.example.orders
+          fields:
+            - name: orderId
+              type: long
+            - name: carrier
+              type:
+                type: enum
+                name: Carrier
+                symbols: [DHL, UPS]
+            - name: trackingCode
+              type: ['null', string]
+              default: null
+            - name: parcels
+              type:
+                type: array
+                items:
+                  type: record
+                  name: Parcel
+                  fields:
+                    - name: weightGrams
+                      type: int
+      OrderCancelled:
+        name: OrderCancelled
+        schemaFormat: application/vnd.google.protobuf;version=3
+        contentType: application/x-protobuf
+        payload: |
+          syntax = "proto3";
+          package orders.v1;
+          message OrderCancelled {
+            int64 order_id = 1;
+            string reason = 2;
+            repeated string item_ids = 3;
+          }
+      OrderPaid:
+        name: OrderPaid
+        payload:
+          type: object
+          required: [orderId, amount]
+          additionalProperties: false
+          properties:
+            orderId:
+              type: integer
+            amount:
+              type: number
+      OrderRefunded:
+        name: OrderRefunded
+        payload:
+          type: object
+          required: [orderId, refundId]
+          additionalProperties: false
+          properties:
+            orderId:
+              type: integer
+            refundId:
+              type: string
+    schemas:
+      Order:
+        type: object
+        required: [orderId, status]
+        properties:
+          orderId:
+            type: integer
+          status:
+            type: string
+            enum: [new, paid]
+          note:
+            type: string
+messages:
+  # ---- JSON Schema payload ------------------------------------------------------------------
+  - name: JSON Schema payload that fits
+    verdict: passed
+    channel: orders/42/created
+    key: '42'
+    headers: {correlation-id: c-7781, retries: 2}
+    contentType: application/json
+    payload: {orderId: 42, status: new}
+  - name: JSON Schema payload with a wrong type and an unknown enum value
+    verdict: failed
+    channel: orders/42/created
+    headers: {correlation-id: c-7782}
+    payload: {orderId: '42', status: gone}
+  - name: Headers that do not fit, and a content type the message does not declare
+    verdict: failed
+    channel: orders/42/created
+    headers: {retries: many, x-extra: '1'}
+    contentType: text/plain
+    payload: {orderId: 42, status: paid}
+  - name: A negative case the spec rejects
+    verdict: passed
+    expect: invalid
+    channel: orders/42/created
+    headers: {correlation-id: c-7783}
+    payload: {orderId: 42}
+  - name: No payload where one is declared
+    verdict: failed
+    channel: orders/42/created
+    headers: {correlation-id: c-7784}
+  # ---- Avro payload -------------------------------------------------------------------------
+  - name: Avro payload that fits
+    verdict: passed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payload: {orderId: 42, carrier: DHL, parcels: [{weightGrams: 120}]}
+  - name: Avro payload with a union written in Avro's JSON encoding
+    verdict: passed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payload: {orderId: 42, carrier: UPS, trackingCode: {string: 1Z999}, parcels: []}
+  - name: Avro payload with a wrong type, an unknown symbol, a missing field and an undeclared one
+    verdict: failed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payload: {orderId: '42', carrier: FEDEX, extra: 1}
+  - name: Avro binary payload that fits
+    verdict: passed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payloadBase64: VAICCjFaOTk5AvABAA==
+  - name: Avro binary payload behind a schema-registry prefix
+    verdict: passed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payloadBase64: AAAAAAdUAgIKMVo5OTkC8AEA
+  - name: Avro binary payload that is cut short
+    verdict: failed
+    channel: orders/shipped
+    messageId: OrderShipped
+    payloadBase64: VAICCg==
+  # ---- Protobuf payload ---------------------------------------------------------------------
+  - name: Protobuf payload that fits (proto3 JSON)
+    verdict: passed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payload: {orderId: '42', reason: late, itemIds: [a, b]}
+  - name: Protobuf payload with a field the message type does not declare
+    verdict: failed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payload: {orderId: 42, why: late}
+  - name: Protobuf payload with a value of the wrong type
+    verdict: failed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payload: {orderId: forty-two}
+  - name: Protobuf binary payload that fits
+    verdict: passed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payloadBase64: CCoSBGxhdGUaAWEaAWI=
+  - name: Protobuf binary payload with an unknown field
+    verdict: failed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payloadBase64: CCoSBGxhdGUaAWEaAWJIAQ==
+  - name: Protobuf binary payload that does not parse
+    verdict: failed
+    channel: orders/cancelled
+    messageId: OrderCancelled
+    payloadBase64: Cv//
+  # ---- Unresolved: always unchecked ---------------------------------------------------------
+  - name: A channel the spec does not declare
+    verdict: unchecked
+    channel: payments/refunded
+    payload: {orderId: 42}
+  - name: A message the channel does not declare
+    verdict: unchecked
+    channel: orders/42/created
+    messageId: OrderArchived
+    payload: {orderId: 42}
+  # ---- AMQP: a oneOf of messages on one routing key ------------------------------------------
+  - name: One branch of a oneOf of messages, told apart by the payload
+    verdict: passed
+    channel: orders/updates
+    payload: {orderId: 1, refundId: r-1}
+  - name: A message found by its AsyncAPI 2 messageId, without a channel
+    verdict: passed
+    messageId: orderCreated
+    headers: {correlation-id: c-7786}
+    payload: {orderId: 7, status: paid}
+  - name: A payload that fits no branch of the oneOf
+    verdict: unchecked
+    channel: orders/updates
+    payload: {orderId: 1}

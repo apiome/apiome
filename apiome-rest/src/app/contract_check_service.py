@@ -14,7 +14,10 @@ SCT-EPIC-2 together and stores nothing:
    included) is what every exchange is checked against.
 3. **The check** (:func:`check_exchanges`): each exchange is resolved to an operation (SCT-2.1),
    its request and response checked (SCT-2.2 / 2.3), and the profile and ignore rules applied
-   (SCT-2.4). The whole batch is checked within ``contracts_check_time_budget_seconds`` or refused
+   (SCT-2.4). An exchange with ``protocol: message`` (SCT-8.1) is resolved to a channel and a
+   message of the revision's AsyncAPI document instead and checked by
+   :mod:`app.contract_check_message`; that document is read only when a batch holds a message.
+   The whole batch is checked within ``contracts_check_time_budget_seconds`` or refused
    — never answered in part.
 4. **The report**: one entry per exchange (verdict, resolution, findings), a summary (counts by
    verdict, by operation and by code), ``coverage`` (every operation of the version and how many
@@ -31,7 +34,7 @@ import json
 import time
 from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
-from typing import Any, Dict, List, Literal, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, List, Literal, Mapping, Optional, Sequence, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, ValidationError, model_validator
 
@@ -44,9 +47,17 @@ from .contract_check_findings import (
     VERDICT_UNCHECKED,
     VERDICTS,
 )
+from .contract_check_message import (
+    METHOD_MESSAGE,
+    OUTCOME_NO_CHANNEL,
+    MessageChecker,
+    is_asyncapi_document,
+    is_message_exchange,
+)
+from .contract_check_payload_formats import ProtoCompiler
 from .contract_check_policy import CheckPolicy, PolicyError, judge_exchange, parse_ignore_rules
 from .contract_check_request import RequestChecker
-from .contract_check_resolve import OperationIndex, resolve_exchanges
+from .contract_check_resolve import OperationIndex, Resolution, resolve_exchanges
 from .contract_check_response import PROVIDER, ResponseChecker
 from .contract_credentials import mask_target
 from .contract_exchange import ExchangeParseError, parse_exchange_json
@@ -169,10 +180,11 @@ class CheckRequestBody(BaseModel):
     input: Optional[str] = Field(
         default=None,
         description=(
-            "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages or a curl command."
+            "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command "
+            "or event messages (`message`)."
         ),
     )
-    source: Optional[Literal["json", "har", "http", "curl"]] = Field(
+    source: Optional[Literal["json", "har", "http", "curl", "message"]] = Field(
         default=None, description="How to read `input`; detected when left out. Only with `input`."
     )
     profile: Literal["strict", "balanced", "lenient"] = Field(
@@ -301,12 +313,35 @@ class CheckSpec:
             ``published`` and the document's ``sha256``.
         xml_schema: The revision's XML Schema when its source is one (XSD, or a WSDL carrying
             one); XML bodies are validated against it (SCT-2.6).
+        asyncapi: The revision's AsyncAPI document, which ``protocol: message`` exchanges are
+            checked against (SCT-8.1) — when it is already known.
+        asyncapi_loader: Reads that document on first use, so a batch without messages never
+            pays for it. Returns ``None`` when the revision has no channels.
     """
 
     ref: str
     document: Mapping[str, Any]
     coordinates: Dict[str, Any] = field(default_factory=dict)
     xml_schema: Optional[str] = None
+    asyncapi: Optional[Mapping[str, Any]] = None
+    asyncapi_loader: Optional[Callable[[], Optional[Mapping[str, Any]]]] = field(
+        default=None, compare=False, repr=False
+    )
+    _asyncapi_loaded: List[Optional[Mapping[str, Any]]] = field(default_factory=list, compare=False, repr=False)
+
+    def asyncapi_document(self) -> Optional[Mapping[str, Any]]:
+        """The revision's AsyncAPI document, read once.
+
+        Returns:
+            The document, or ``None`` when the revision declares no channels.
+        """
+        if self.asyncapi is not None:
+            return self.asyncapi
+        if self.asyncapi_loader is None:
+            return None
+        if not self._asyncapi_loaded:
+            self._asyncapi_loaded.append(self.asyncapi_loader())
+        return self._asyncapi_loaded[0]
 
 
 def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str, database: Any) -> str:
@@ -359,8 +394,8 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
     Raises:
         CheckError: 400 ``contracts-check-reference-invalid`` for a malformed, ``registry`` or
             type-qualified reference; 404 ``contracts-check-reference-not-found`` when it names
-            nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has no
-            HTTP operations to check against.
+            nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has
+            neither HTTP operations nor AsyncAPI channels to check against.
     """
     reference, artifact, revision_id = resolve_reference_revision(ref, tenant_id=tenant_id, database=database)
     return spec_for_revision(
@@ -430,7 +465,7 @@ def spec_for_revision(
     label: Optional[str] = None,
     version: Optional[str] = None,
 ) -> CheckSpec:
-    """The OpenAPI document of one revision, as a check reads it.
+    """The OpenAPI document of one revision, as a check reads it (and its AsyncAPI document, on demand).
 
     Args:
         ref: The reference to report (as sent, or built for an inferred version).
@@ -447,7 +482,8 @@ def spec_for_revision(
 
     Raises:
         CheckError: 404 when the revision is not the artifact's; 422
-            ``contracts-check-spec-unreadable`` when it declares no HTTP operations.
+            ``contracts-check-spec-unreadable`` when it declares no HTTP operations and no
+            AsyncAPI channels.
     """
     projection = database.get_version_source_projection(revision_id, tenant_id)
     if projection is None or str(projection.get("id")) != str(artifact["id"]):
@@ -456,14 +492,27 @@ def spec_for_revision(
             CODE_REFERENCE_NOT_FOUND,
             f"Version {version or revision_id!r} was not found for {label or kind}.",
         )
+    pinned = SchemaReference(
+        kind=kind, raw=ref, artifact=str(artifact.get("slug") or artifact["id"]), version=revision_id
+    )
+    asyncapi: Optional[Mapping[str, Any]] = None
+
+    def load_asyncapi() -> Optional[Mapping[str, Any]]:
+        return revision_asyncapi(pinned, tenant_id=tenant_id)
+
     rendered = rendered_document(revision_id, KIND_OPENAPI_MEMBERS, tenant_id=tenant_id, database=database)
     document = rendered.json() if rendered is not None else None
     if not isinstance(document, Mapping) or not isinstance(document.get("paths"), Mapping) or not document["paths"]:
-        raise CheckError(
-            422,
-            CODE_SPEC_UNREADABLE,
-            "This version declares no HTTP operations, so there is nothing to check an exchange against.",
-        )
+        # No HTTP operations: the version can still be checked when it declares channels (SCT-8.1).
+        asyncapi = load_asyncapi()
+        if asyncapi is None:
+            raise CheckError(
+                422,
+                CODE_SPEC_UNREADABLE,
+                "This version declares no HTTP operations and no AsyncAPI channels, so there is nothing to "
+                "check an exchange against.",
+            )
+        document = document if isinstance(document, Mapping) else {}
     coordinates = {
         "kind": kind,
         "artifactId": str(artifact["id"]),
@@ -472,11 +521,59 @@ def spec_for_revision(
         "versionLabel": projection.get("version_label"),
         "sha256": rendered.sha256 if rendered is not None else None,
     }
-    pinned = SchemaReference(
-        kind=kind, raw=ref, artifact=str(artifact.get("slug") or artifact["id"]), version=revision_id
-    )
     xml_schema = _xml_schema(pinned, revision_id, projection, tenant_id=tenant_id)
-    return CheckSpec(ref=ref, document=document, coordinates=coordinates, xml_schema=xml_schema)
+    return CheckSpec(
+        ref=ref,
+        document=document,
+        coordinates=coordinates,
+        xml_schema=xml_schema,
+        asyncapi=asyncapi,
+        asyncapi_loader=load_asyncapi,
+    )
+
+
+def asyncapi_of_model(api: Any) -> Optional[Dict[str, Any]]:
+    """The AsyncAPI document of a canonical model, or ``None`` when it declares no channels.
+
+    The document the version was imported from is used when it is AsyncAPI, so a finding's spec
+    pointer points into what the user wrote. A version imported from another event format is
+    written as AsyncAPI by the emitter.
+
+    Args:
+        api: The revision's canonical model.
+
+    Returns:
+        The AsyncAPI 2.x or 3.x document, or ``None``.
+    """
+    raw = getattr(api, "raw", None)
+    if is_asyncapi_document(raw):
+        return dict(raw)
+    if not getattr(api, "channels", None):
+        return None
+    from .asyncapi_emitter import AsyncApiEmitter  # noqa: PLC0415 - only for versions with channels
+
+    try:
+        document = AsyncApiEmitter().emit(api).document
+    except Exception:  # noqa: BLE001 - a model the emitter refuses has no AsyncAPI form
+        return None
+    return dict(document) if is_asyncapi_document(document) else None
+
+
+def revision_asyncapi(reference: Any, *, tenant_id: str) -> Optional[Dict[str, Any]]:
+    """The AsyncAPI document of a revision, or ``None`` when it has none.
+
+    Args:
+        reference: The reference, pinned to the resolved revision.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The document (see :func:`asyncapi_of_model`), or ``None`` when the revision's model cannot
+        be rebuilt or declares no channels.
+    """
+    try:
+        return asyncapi_of_model(resolve_revision_model(reference, tenant_id=tenant_id).api)
+    except SchemaReferenceError:
+        return None
 
 
 def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any], *, tenant_id: str) -> Optional[str]:
@@ -505,9 +602,11 @@ def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any],
 # =============================================================================================
 
 
-def _operation_key(operation: Mapping[str, Any]) -> Tuple[str, str]:
-    """The sort key of an operation dict: path template, then method."""
-    return (str(operation.get("path")), str(operation.get("method")))
+def _operation_key(operation: Mapping[str, Any]) -> Tuple[str, str, str]:
+    """The sort key of an operation dict: path template, then method — then, for the messages of
+    one channel (which share both), the message's key."""
+    message = str(operation.get("message") or "") if operation.get("protocol") == "message" else ""
+    return (str(operation.get("path")), str(operation.get("method")), message)
 
 
 def _overall(counts: Mapping[str, int]) -> str:
@@ -529,7 +628,7 @@ def _summary(entries: Sequence[Mapping[str, Any]], verdicts: Sequence[Any]) -> D
         and ``byCode`` (sorted by code; ``count``, ``errors`` that count, ``ignored``).
     """
     by_verdict = {name: 0 for name in VERDICTS}
-    by_operation: Dict[Tuple[str, str], Dict[str, Any]] = {}
+    by_operation: Dict[Tuple[str, str, str], Dict[str, Any]] = {}
     by_code: Dict[str, Dict[str, Any]] = {}
     unresolved = 0
     for entry, verdict in zip(entries, verdicts):
@@ -565,21 +664,33 @@ def _summary(entries: Sequence[Mapping[str, Any]], verdicts: Sequence[Any]) -> D
     }
 
 
-def _coverage(index: OperationIndex, entries: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
-    """Which operations of the version the exchanges reached.
+def _coverage(
+    index: OperationIndex,
+    entries: Sequence[Mapping[str, Any]],
+    messages: Optional[MessageChecker] = None,
+) -> Dict[str, Any]:
+    """Which operations — and, when messages were checked, which messages — the exchanges reached.
 
     Args:
         index: The version's operation index.
         entries: The per-exchange report entries.
+        messages: The version's message checker, when the batch held ``protocol: message``
+            exchanges and the version has an AsyncAPI document; its messages are then listed
+            after the operations (``method: MESSAGE``, ``path`` the channel's address).
 
     Returns:
         ``total`` operations, ``touched`` operations, ``ratio`` (0–1, 4 decimals) and
         ``operations``: every operation with its ``exchanges`` count (0 = not reached).
     """
     reached: Dict[Tuple[str, str], int] = {}
+    reached_messages: Dict[str, int] = {}
     for entry in entries:
         operation = entry["resolution"].get("operation")
-        if operation is not None:
+        if operation is None:
+            continue
+        if operation.get("protocol") == "message":
+            reached_messages[operation["pointer"]] = reached_messages.get(operation["pointer"], 0) + 1
+        else:
             key = (operation["path"], operation["method"].lower())
             reached[key] = reached.get(key, 0) + 1
     operations: List[Dict[str, Any]] = []
@@ -592,6 +703,8 @@ def _coverage(index: OperationIndex, entries: Sequence[Mapping[str, Any]]) -> Di
                 "exchanges": reached.get((ref.path, ref.method), 0),
             }
         )
+    for message in messages.messages() if messages is not None else []:
+        operations.append({**message.to_dict(), "exchanges": reached_messages.get(message.pointer, 0)})
     total = len(operations)
     touched = sum(1 for operation in operations if operation["exchanges"])
     return {
@@ -602,7 +715,11 @@ def _coverage(index: OperationIndex, entries: Sequence[Mapping[str, Any]]) -> Di
     }
 
 
-def report_coverage(document: Mapping[str, Any], entries: Sequence[Mapping[str, Any]]) -> Dict[str, Any]:
+def report_coverage(
+    document: Mapping[str, Any],
+    entries: Sequence[Mapping[str, Any]],
+    asyncapi: Optional[Mapping[str, Any]] = None,
+) -> Dict[str, Any]:
     """Which operations of a document a set of report entries reached (see :func:`_coverage`).
 
     Used by a contract run (SCT-3.3), which checks its cases in chunks and builds the coverage of
@@ -611,11 +728,13 @@ def report_coverage(document: Mapping[str, Any], entries: Sequence[Mapping[str, 
     Args:
         document: The version's OpenAPI document.
         entries: The report entries of every exchange checked.
+        asyncapi: The version's AsyncAPI document, when the run checked messages (SCT-8.1).
 
     Returns:
         ``total``, ``touched``, ``ratio`` and ``operations``.
     """
-    return _coverage(OperationIndex.from_document(document), entries)
+    messages = MessageChecker(asyncapi) if asyncapi is not None else None
+    return _coverage(OperationIndex.from_document(document), entries, messages)
 
 
 def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: Any, response_key: Any) -> Dict[str, Any]:
@@ -629,14 +748,23 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
         response_key: The response object its status selected, or ``None``.
 
     Returns:
-        ``index``, ``name`` (when given), ``request`` (method and target, for reading the report),
-        ``resolution``, then the verdict's fields and ``responseKey`` when set.
+        ``index``, ``name`` (when given), ``request`` (method and target, for reading the report —
+        ``MESSAGE`` and the channel for a message, with ``protocol: "message"``), ``resolution``,
+        then the verdict's fields and ``responseKey`` when set.
     """
     request = exchange.get("request") or {}
     entry: Dict[str, Any] = {"index": index}
     if exchange.get("name"):
         entry["name"] = exchange["name"]
-    if request:
+    if is_message_exchange(exchange):
+        # A message is shown where a request's method and target are: MESSAGE and its channel.
+        message = exchange.get("message") or {}
+        entry["protocol"] = "message"
+        entry["request"] = {
+            "method": METHOD_MESSAGE.upper(),
+            "target": message.get("channel") or message.get("messageId"),
+        }
+    elif request:
         # The target is echoed with its credential query values masked (SCT-3.7).
         target = mask_target(request.get("url") or request.get("path"))
         entry["request"] = {"method": request.get("method"), "target": target}
@@ -658,6 +786,7 @@ def check_exchanges(
     today: Optional[date] = None,
     clock: Any = time.monotonic,
     xml_validator: Optional[XmlSchemaValidator] = None,
+    proto_compiler: Optional[ProtoCompiler] = None,
 ) -> Dict[str, Any]:
     """Check a batch of exchanges against a spec and build the report.
 
@@ -671,6 +800,8 @@ def check_exchanges(
         today: The day of the check, for ignore-rule expiry (default: today in UTC).
         clock: A monotonic clock (seconds), for tests.
         xml_validator: Runs XML Schema validation (tests inject a fake; default ``xmllint``).
+        proto_compiler: Compiles a Protobuf message payload's ``.proto`` schema (tests inject a
+            fake; default ``buf``).
 
     Returns:
         The report: ``format``, ``spec`` (reference and coordinates), ``profile``, ``mode``,
@@ -687,11 +818,19 @@ def check_exchanges(
     index = OperationIndex.from_document(spec.document)
     requests = RequestChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
     responses = ResponseChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
-    resolutions = resolve_exchanges(index, exchanges, base_path=base_path)
+    http_resolutions = iter(
+        resolve_exchanges(
+            index, [exchange for exchange in exchanges if not is_message_exchange(exchange)], base_path=base_path
+        )
+    )
+    # The AsyncAPI document is read only when the batch holds a message (SCT-8.1).
+    has_messages = any(is_message_exchange(exchange) for exchange in exchanges)
+    asyncapi = spec.asyncapi_document() if has_messages else None
+    messages = MessageChecker(asyncapi, proto_compiler=proto_compiler) if asyncapi is not None else None
 
     entries: List[Dict[str, Any]] = []
     verdicts: List[Any] = []
-    for position, (exchange, resolution) in enumerate(zip(exchanges, resolutions)):
+    for position, exchange in enumerate(exchanges):
         if time_budget_seconds is not None and clock() - started > time_budget_seconds:
             raise CheckError(
                 413,
@@ -704,7 +843,19 @@ def check_exchanges(
             )
         checks: List[Any] = []
         response_key = None
-        if resolution.resolved:
+        if is_message_exchange(exchange):
+            if messages is None:
+                resolution = Resolution(
+                    OUTCOME_NO_CHANNEL,
+                    "This version declares no AsyncAPI channels, so a message cannot be checked against it.",
+                )
+            else:
+                resolution = messages.resolve(exchange, mode=mode)
+                if resolution.resolved:
+                    checks.append(messages.check(exchange, resolution, mode=mode))
+        else:
+            resolution = next(http_resolutions)
+        if resolution.resolved and not is_message_exchange(exchange):
             if exchange.get("request"):
                 checks.append(requests.check(exchange, resolution))
             if exchange.get("response"):
@@ -724,7 +875,7 @@ def check_exchanges(
         "basePath": base_path,
         "verdict": _overall(summary["byVerdict"]),
         "summary": summary,
-        "coverage": _coverage(index, entries),
+        "coverage": _coverage(index, entries, messages),
         "expiredIgnores": [rule.to_dict() for rule in active.expired_rules(day)],
         "exchanges": entries,
     }

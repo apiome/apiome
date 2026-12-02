@@ -1,0 +1,8 @@
+{
+  "error": {
+    "code": "INPUT_MALFORMED",
+    "message": "messages[1]: unknown field `partition`",
+    "index": 1,
+    "location": "messages[1]"
+  }
+}

@@ -1,0 +1,1 @@
+[{"channel": "orders.eu.created", "payload": {"orderId": 42}}, {"channel": "orders.shipped", "partition": 3}]

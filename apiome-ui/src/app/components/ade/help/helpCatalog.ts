@@ -1375,6 +1375,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['Arazzo', 'steps', 'stepId', 'success criteria', 'data flow', 'order', 'check-trace', 'HAR', 'apiome.contract.trace/v1', 'workflows tab', 'check a workflow trace', 'step rail', 'which call is which step', 'mapping', 'unmapped call', 'missing step', 'fix a step', 'workflow inputs', 'data passed between steps', 'trace case'],
   },
   {
+    id: 'contracts-other-protocols',
+    title: 'Event messages and AsyncAPI',
+    summary: 'Check Kafka, AMQP and WebSocket messages against the channels of an AsyncAPI version.',
+    page: 'apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx',
+    section: 'reference',
+    keywords: ['protocol message', 'channel', 'topic', 'queue', 'routing key', 'record key', 'correlation id', 'headers', 'payload', 'payloadBase64', 'avro', 'protobuf', 'proto3', 'json schema', 'schema registry', 'oneOf', 'messageId', 'no-channel', 'no-message', 'ambiguous', 'unchecked', '--from message', 'detected: event messages', 'bindings', 'consumer reading', 'provider reading'],
+  },
+  {
     id: 'contract-files',
     title: 'Contract files',
     summary: 'Keep a saved contract in a repository as a YAML or JSON file.',

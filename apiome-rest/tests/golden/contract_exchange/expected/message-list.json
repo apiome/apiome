@@ -1,0 +1,64 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "Order created",
+      "protocol": "message",
+      "expect": "valid",
+      "message": {
+        "channel": "orders.eu.created",
+        "key": "42",
+        "headers": [
+          {
+            "name": "correlation-id",
+            "value": "c-7781"
+          },
+          {
+            "name": "retries",
+            "value": "2"
+          }
+        ],
+        "payload": {
+          "contentType": "application/json",
+          "json": {
+            "orderId": 42,
+            "status": "new"
+          }
+        }
+      }
+    },
+    {
+      "name": "Order shipped (Avro binary)",
+      "protocol": "message",
+      "expect": "valid",
+      "message": {
+        "channel": "orders.shipped",
+        "messageId": "OrderShipped",
+        "headers": [],
+        "payload": {
+          "base64": "VAICCjFaOTk5AvABAA=="
+        }
+      }
+    },
+    {
+      "name": "A payload the spec rejects",
+      "protocol": "message",
+      "expect": "invalid",
+      "message": {
+        "channel": "orders.eu.created",
+        "correlationId": "c-7783",
+        "headers": [
+          {
+            "name": "correlation-id",
+            "value": "c-7783"
+          }
+        ],
+        "payload": {
+          "json": {
+            "orderId": 42
+          }
+        }
+      }
+    }
+  ]
+}

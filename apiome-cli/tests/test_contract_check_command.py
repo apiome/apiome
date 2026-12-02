@@ -107,6 +107,8 @@ def _check_golden(name: str, actual: str) -> None:
         ("http-request.http", "http"),
         ("http-sequence.http", "http"),
         ("curl-json.sh", "curl"),
+        ("message-list.json", "message"),
+        ("message-single.json", "message"),
     ],
 )
 def test_each_source_is_read_and_sent_as_one_document(httpx_mock: Any, input_name: str, source: str) -> None:
@@ -134,6 +136,42 @@ def test_from_names_the_source(httpx_mock: Any) -> None:
     assert "json-document.json" in result.stderr
     assert "FORMAT_MISMATCH" in result.stderr
     assert httpx_mock.get_requests() == []
+
+
+def test_from_message_reads_event_messages(httpx_mock: Any) -> None:
+    """SCT-8.1: ``--from message`` sends ``protocol: message`` exchanges, and the table names each
+    message the way the report does — ``MESSAGE <channel>``."""
+    report = _report("message")
+    httpx_mock.add_response(url=_URL, method="POST", json=report)
+
+    result = runner.invoke(app, [*_BASE, "--from", "message", str(_INPUTS / "message-list.json")])
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    exchanges = _sent(httpx_mock)["exchanges"]["exchanges"]
+    assert [exchange["protocol"] for exchange in exchanges] == ["message", "message", "message"]
+    assert exchanges[0]["message"]["headers"][1] == {"name": "retries", "value": "2"}
+    assert "request" not in exchanges[0] and "response" not in exchanges[0]
+    _check_golden("message.txt", result.stdout)
+
+
+def test_from_message_refuses_a_file_that_is_not_messages(httpx_mock: Any) -> None:
+    """A file with a field no message has is refused before anything is sent, naming the message."""
+    result = runner.invoke(app, [*_BASE, "--from", "message", str(_INPUTS / "err-message-field.json")])
+
+    assert result.exit_code == EXIT_USAGE
+    assert "messages[1]" in result.stderr and "partition" in result.stderr
+    assert not httpx_mock.get_requests()
+
+
+def test_operation_is_not_set_on_a_message(httpx_mock: Any) -> None:
+    """``--operation`` hints HTTP exchanges; a message names its channel and has no operation."""
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("passed"))
+
+    result = runner.invoke(app, [*_BASE, str(_INPUTS / "json-message.json"), "--operation", "getOrder"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    message, http = _sent(httpx_mock)["exchanges"]["exchanges"]
+    assert "operation" not in message and http["operation"] == {"operationId": "getOrder"}
 
 
 def test_several_files_and_stdin_make_one_batch(httpx_mock: Any) -> None:

@@ -6,6 +6,31 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.928.0] - 2026-12-02
+
+### Added
+- **Event messages checked against AsyncAPI (SCT-8.1, #7418).** OpenAPI 1.749.0. No migration.
+  - An `apiome.contract.exchange/v1` exchange may be `protocol: message`: a `message`
+    (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and
+    response. `POST /v1/tenants/{tenant}/contracts/check` checks it against the version's AsyncAPI
+    document (2.x or 3.x) — the imported document, or the one the version's channels render to.
+  - Resolution: the channel by id or address template, then the message by `messageId` (its key,
+    `name`, `messageId` or `title`), by the correlation id at its declared `correlationId.location`,
+    or by the one message whose payload schema the payload fits. A message that lands on no single
+    message is `unchecked` (`no-channel`, `no-message`, `ambiguous`) — never passed, never failed.
+  - Checks: content type, headers (read as text, so `"2"` satisfies `type: integer`), the Kafka
+    binding's key schema, the correlation id, and the payload — JSON Schema, Avro (JSON or binary,
+    with or without a schema-registry prefix) and Protobuf (proto3 JSON or wire format; the `.proto`
+    is compiled with `buf`). Eight new `message.*` rule codes with a severity in every profile.
+    A payload whose schema language is not one of the three, or cannot be compiled, is `unchecked`.
+  - `source: message` (and its detection) reads messages written plainly — one, an array or
+    `{messages: [...]}` — on `contracts/check` and wherever contract cases are read from `input`.
+  - Contract cases may be messages: stored, redacted (headers and payload), written to contract
+    files, run and reported like any case; `PATCH …/cases/{case_id}` takes the message in `event`.
+    The report's coverage lists the version's messages beside its operations.
+  - A version with AsyncAPI channels and no HTTP operations is no longer refused with
+    `contracts-check-spec-unreadable`.
+
 ## [1.927.0] - 2026-12-02
 
 ### Added

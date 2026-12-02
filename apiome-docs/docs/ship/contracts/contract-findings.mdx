@@ -122,6 +122,24 @@ the workflow step it is about, and its `specPointer` points into the Arazzo docu
 | `workflow.order.out-of-order` | A call is a step of the workflow, but not one that may come next. |
 | `workflow.order.extra-call` | A call is no step of the workflow, or came after the workflow ended. |
 
+## Message rules
+
+A check of an [event message](contracts-other-protocols.mdx) against the version's AsyncAPI document
+reports these rules. Their `exchangePointer` points into the exchange's `message` — a header at
+`/message/headers/0/value`, the key at `/message/key`, a field of the payload at
+`/message/payload/json/orderId` — and their `specPointer` into the AsyncAPI document.
+
+| Code | What it means |
+| --- | --- |
+| `message.content-type.undeclared` | The message's content type is not the one the message — or the document's `defaultContentType` — declares. |
+| `message.header.required` | A header the message's `headers` schema requires was not sent. *Provider only.* |
+| `message.header.schema` | A header does not satisfy its schema. A header travels as text, so `"2"` satisfies `type: integer`. |
+| `message.header.undeclared` | A header was sent that the message's `headers` schema does not declare. |
+| `message.key.schema` | The record key does not satisfy the key schema of the message's Kafka binding. |
+| `message.correlation-id.missing` | The message declares a `correlationId` location and the message carries nothing there. |
+| `message.payload.missing` | The message declares a payload and none was sent. |
+| `message.payload.schema` | The payload does not satisfy its schema: JSON Schema, Avro or Protobuf. |
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
@@ -146,6 +164,14 @@ its `part`, its summary and its severity per profile. A code never changes meani
 
 | Code | Strict | Balanced (default) | Lenient |
 | --- | --- | --- | --- |
+| `message.content-type.undeclared` | error | error | warning |
+| `message.correlation-id.missing` | error | warning | info |
+| `message.header.required` | error | error | warning |
+| `message.header.schema` | error | error | warning |
+| `message.header.undeclared` | error | warning | info |
+| `message.key.schema` | error | error | warning |
+| `message.payload.missing` | error | error | error |
+| `message.payload.schema` | error | error | error |
 | `request.body.encoding` | error | error | warning |
 | `request.body.read-only` | error | error | warning |
 | `request.body.required` | error | error | error |

@@ -27,6 +27,7 @@ import {
   resolutionText,
   resultTiles,
   shownValue,
+  sideOf,
   specFragment,
   type CheckReport,
   type Finding,
@@ -131,7 +132,10 @@ function FindingBlock({
   onIgnore: (() => void) | null;
   onStopIgnoring: (() => void) | null;
 }) {
-  const fragment = specFragment(document, finding.specPointer) ?? ('expected' in finding ? shownValue(finding.expected) : null);
+  // A message's finding points into the version's AsyncAPI document, which this page does not hold:
+  // the OpenAPI document must not answer for it.
+  const pointsAtMessage = sideOf(finding.exchangePointer) === 'message';
+  const fragment = (pointsAtMessage ? null : specFragment(document, finding.specPointer)) ?? ('expected' in finding ? shownValue(finding.expected) : null);
   const sent = 'actual' in finding ? shownValue(finding.actual) : null;
   return (
     <li className={finding.ignored ? 'ctk-finding ctk-finding--ignored' : 'ctk-finding'} data-testid="ctk-finding">
@@ -223,9 +227,17 @@ export function EntryResult({ entry, props }: { entry: ReportEntry; props: Entry
       {!resolved ? (
         <div className="ctk-unresolved" data-testid="ctk-unresolved">
           <p className="ctk-unresolved__title">
-            No operation was checked: {resolution.reason || entry.reason || 'the request matches no operation of this version'}.
+            {entry.message ? 'No message was checked' : 'No operation was checked'}:{' '}
+            {resolution.reason || entry.reason || (entry.message ? 'it matches no message of this version' : 'the request matches no operation of this version')}
+            {/[.!?]$/.test(resolution.reason || entry.reason || '') ? '' : '.'}
           </p>
-          {resolution.candidates.length > 0 && !props.onPickOperation ? (
+          {entry.message ? (
+            resolution.candidates.length > 0 ? (
+              <p className="ppub-hint" data-testid="ctk-message-candidates">
+                It could be {resolution.candidates.map((candidate) => candidate.operationId ?? candidate.path).join(', ')}. Add “messageId” to the message to name one.
+              </p>
+            ) : null
+          ) : resolution.candidates.length > 0 && !props.onPickOperation ? (
             <p className="ppub-hint">
               More than one operation fits: {resolution.candidates.map((candidate) => `${candidate.method} ${candidate.path}`).join(', ')}.
             </p>
@@ -251,7 +263,8 @@ export function EntryResult({ entry, props }: { entry: ReportEntry; props: Entry
         </div>
       ) : entry.verdict === 'passed' && tiles.errors === 0 && groups.length === 0 ? (
         <p className="ctk-passed" data-testid="ctk-passed">
-          Every part of the exchange fits {operation ? <code className="ctk-code">{operationName(operation)}</code> : 'its operation'}.
+          Every part of the {entry.message ? 'message' : 'exchange'} fits{' '}
+          {operation ? <code className="ctk-code">{operationName(operation)}</code> : entry.message ? 'its message' : 'its operation'}.
         </p>
       ) : entry.reason ? (
         <p className="ppub-hint" data-testid="ctk-reason">
@@ -395,7 +408,7 @@ export function ResultCard(props: ResultCardProps) {
                   {item.target ?? item.name ?? `Exchange ${item.index + 1}`}
                 </span>
               </td>
-              <td className="ctk-mono">{item.resolution.operation ? operationName(item.resolution.operation) : 'No operation'}</td>
+              <td className="ctk-mono">{item.resolution.operation ? operationName(item.resolution.operation) : item.message ? 'No message' : 'No operation'}</td>
             </tr>
           )}
         />

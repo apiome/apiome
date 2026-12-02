@@ -129,7 +129,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 
 
 #: Every rule code a check can report. The request rules are SCT-2.2's; SCT-2.3 adds the
-#: response rules and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: response rules, SCT-8.1 the ``message.*`` rules of an event message
+#: (:mod:`app.contract_check_message`) and SCT-4.2 the ``workflow.*`` rules of a trace check
 #: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
@@ -241,6 +242,34 @@ RULES: Dict[str, Rule] = _rules(
         "The response body carries a property the schema marks writeOnly.",
     ),
     Rule(
+        "message.content-type.undeclared",
+        "body",
+        SEVERITY_ERROR,
+        "The message's content type is not the one the message (or the document's default) declares.",
+    ),
+    Rule("message.header.required", "header", SEVERITY_ERROR, "A header the message requires is missing."),
+    Rule("message.header.schema", "header", SEVERITY_ERROR, "A message header does not satisfy its schema."),
+    Rule(
+        "message.header.undeclared",
+        "header",
+        SEVERITY_WARNING,
+        "The message carries a header its headers schema does not declare.",
+    ),
+    Rule("message.key.schema", "key", SEVERITY_ERROR, "The message key does not satisfy the Kafka binding's schema."),
+    Rule(
+        "message.correlation-id.missing",
+        "header",
+        SEVERITY_WARNING,
+        "The message carries no value where its correlation id is declared.",
+    ),
+    Rule("message.payload.missing", "body", SEVERITY_ERROR, "The message declares a payload and none was sent."),
+    Rule(
+        "message.payload.schema",
+        "body",
+        SEVERITY_ERROR,
+        "The payload does not satisfy its schema (JSON Schema, Avro or Protobuf).",
+    ),
+    Rule(
         "workflow.step.operation",
         "step",
         SEVERITY_ERROR,
@@ -316,6 +345,14 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "response.content-type.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "response.body.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "response.body.write-only": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "message.content-type.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "message.header.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "message.header.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "message.header.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "message.key.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "message.correlation-id.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "message.payload.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "message.payload.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},

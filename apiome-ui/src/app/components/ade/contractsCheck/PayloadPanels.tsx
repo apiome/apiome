@@ -299,7 +299,7 @@ export function PasteSource({ text, reading, onChange }: { text: string; reading
   return (
     <div className="ppub-field" data-testid="ctk-paste">
       <label className="ppub-field__label" htmlFor="ctk-paste-box">
-        Raw HTTP, a curl command or an exchange document
+        Raw HTTP, a curl command, an exchange document or event messages
       </label>
       <Textarea
         id="ctk-paste-box"
@@ -314,7 +314,7 @@ export function PasteSource({ text, reading, onChange }: { text: string; reading
       <div className="ctk-detected" id="ctk-paste-note" data-testid="ctk-paste-note">
         {reading.source ? <Badge variant="outline">Detected: {PASTE_LABEL[reading.source]}</Badge> : null}
         <span className={reading.problem && text.trim() ? 'ppub-hint ppub-hint--danger' : 'ppub-hint'}>
-          {text.trim() ? [reading.problem, reading.note].filter(Boolean).join(' ') : 'What you paste is detected: raw HTTP, curl, exchange JSON or a HAR capture.'}
+          {text.trim() ? [reading.problem, reading.note].filter(Boolean).join(' ') : 'What you paste is detected: raw HTTP, curl, exchange JSON, a HAR capture or event messages.'}
         </span>
       </div>
     </div>

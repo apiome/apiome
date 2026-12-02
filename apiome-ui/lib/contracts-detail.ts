@@ -434,6 +434,9 @@ export function caseOperation(item: ContractCase, resolved: OperationRef | Json 
   };
   const hit = from(resolved) ?? from(item.operation);
   if (hit) return hit;
+  // An event message (SCT-8.1) names its channel and, maybe, its message.
+  const message = item.exchange?.protocol === 'message' && isObject(item.exchange.message) ? item.exchange.message : null;
+  if (message) return { method: 'MESSAGE', path: text(message.channel) ?? '', operationId: text(message.messageId) };
   const request = isObject(item.exchange?.request) ? item.exchange.request : null;
   const path = request ? requestPath(request) : null;
   return request && path ? { method: text(request.method)?.toUpperCase() ?? null, path, operationId: null } : null;

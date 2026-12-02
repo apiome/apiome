@@ -1,0 +1,20 @@
+Contract check against project/orders/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 Order created
+    MESSAGE orders.eu.created → MESSAGE orders.{region}.created (OrderCreated)
+
+[passed] #2 Order shipped (Avro binary)
+    MESSAGE orders.shipped → MESSAGE orders.shipped (OrderShipped)
+
+[failed] #3 Order created, wrong status
+    MESSAGE orders.eu.created → MESSAGE orders.{region}.created (OrderCreated)
+    error  message.payload.schema  expected integer but got "42" at /message/payload/json/orderId
+    error  message.payload.schema  expected enum ['new', 'paid'] but got "gone" at /message/payload/json/status
+
+[unchecked] #4 Unknown topic
+    MESSAGE payments.refunded → unresolved (no-channel)
+    No channel of the spec has the id or an address matching 'payments.refunded'.
+
+Summary: 2 passed · 1 failed · 1 unchecked
+Coverage: 2 of 5 operations (40%)
