@@ -18,6 +18,14 @@ from apiome_mcp.agent_usage_sweep import start_agent_usage_sweep, stop_agent_usa
 from apiome_mcp.audit_writer import running_audit_writer
 from apiome_mcp.capability_middleware import CapabilityCallGateMiddleware
 from apiome_mcp.catalog_key_gate import McpKeyRequiredMiddleware
+from apiome_mcp.contract_tools import (
+    build_contract_check_response,
+    build_contract_get_response,
+    build_contract_list_response,
+    build_contract_run_get_response,
+    build_contract_run_start_response,
+    build_contract_trace_check_response,
+)
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY, create_async_pool, get_db_pool, ping_pool
 from apiome_mcp.export_tools import build_export_targets_response, build_version_export_response
 from apiome_mcp.http_credential_middleware import StashHttpBearerInToolContextMiddleware
@@ -604,4 +612,188 @@ async def pact_record_deployment(
         version=version,
         environment=environment,
         application_instance=application_instance,
+    )
+
+
+# SCT-5.6 (#7401): the workspace's Contracts. The checks need what a check over REST needs
+# (versions:view), the reads contracts:view, starting a run contracts:create plus the workspace's agents
+# switch (Contracts -> Settings; off by default). Contracts are workspace-wide: a project-limited key is
+# refused. The acting identity is the person who created the key.
+_CONTRACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
+
+
+@mcp.tool(
+    name="contract_check",
+    description=(
+        "Prove a request or response fits an Apiome spec before suggesting it: check recorded HTTP exchanges "
+        "against one version of a spec and get a verdict (passed / failed / unchecked) with findings. Stores "
+        "nothing. spec is 'project/{slug}/{version}' or 'catalog/{item}/{version}' ({version}: a label, a revision "
+        "id, 'latest' or 'latest-published'). Give exactly one of exchange (an apiome.contract.exchange/v1 "
+        "document, one exchange {request: {method, url|path, headers?, body?}, response?: {status, headers?, "
+        "body?}} or a list, at most 5000) and input (raw text: exchange JSON, a HAR capture, HTTP messages or a "
+        "curl command; source json|har|http|curl says which). profile strict|balanced|lenient; mode "
+        "provider|consumer; ignore [{code?, pointer?, operation?, reason, expires?}]; base_path. Answers verdict, "
+        "summary and at most max_entries (1-100, default 25) entries, failures first, with entriesTotal / "
+        "entriesTruncated, and coverage (operations no exchange reached). Requires an MCP API key without a "
+        "project limit whose owner can view the spec's project; checks are rate-limited per workspace."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_check(
+    spec: str,
+    exchange: dict[str, Any] | list[Any] | None = None,
+    input: str | None = None,
+    source: str | None = None,
+    profile: str | None = None,
+    mode: str | None = None,
+    ignore: list[Any] | None = None,
+    base_path: str | None = None,
+    max_entries: int | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_check_response(
+        auth_ctx=auth,
+        spec=spec,
+        exchange=exchange,
+        input=input,
+        source=source,
+        profile=profile,
+        mode=mode,
+        ignore=ignore,
+        base_path=base_path,
+        max_entries=max_entries,
+    )
+
+
+@mcp.tool(
+    name="contract_trace_check",
+    description=(
+        "Check a recorded run of an Arazzo workflow, step by step, against the spec: each step's request and "
+        "response, the order, and what flows between steps. Stores nothing. workflow is the version that stores "
+        "the Arazzo document ('project/{slug}/{version}' or 'catalog/{item}/{version}'). Give exactly one of "
+        "trace (an apiome.contract.trace/v1 document) and input (raw text: trace JSON, or a HAR capture - then "
+        "also workflow_id and optionally inputs). spec names the OpenAPI version the steps are checked against "
+        "(default: the one the steps resolved to). profile, mode, ignore, base_path as contract_check. Answers "
+        "verdict, summary, at most max_entries (1-100, default 25) steps with the failures first, order, "
+        "entriesTotal / entriesTruncated. Requires an MCP API key without a project limit whose owner can view "
+        "the project."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_trace_check(
+    workflow: str,
+    trace: dict[str, Any] | None = None,
+    input: str | None = None,
+    workflow_id: str | None = None,
+    inputs: dict[str, Any] | None = None,
+    spec: str | None = None,
+    profile: str | None = None,
+    mode: str | None = None,
+    ignore: list[Any] | None = None,
+    base_path: str | None = None,
+    max_entries: int | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_trace_check_response(
+        auth_ctx=auth,
+        workflow=workflow,
+        trace=trace,
+        input=input,
+        workflow_id=workflow_id,
+        inputs=inputs,
+        spec=spec,
+        profile=profile,
+        mode=mode,
+        ignore=ignore,
+        base_path=base_path,
+        max_entries=max_entries,
+    )
+
+
+@mcp.tool(
+    name="contract_list",
+    description=(
+        "List the workspace's saved contracts (named sets of recorded exchanges kept to check a spec): slug "
+        "(the handle other contract tools take), name, project, version policy, profile, mode, labels and "
+        "latest_verdict (passed / failed / unchecked / never-run). Optional filters: q (a substring of the "
+        "handle, name or description), project (id or slug), label, verdict. limit 1-100 (default 25); pass "
+        "next_cursor as cursor for the next page. Requires an MCP API key without a project limit whose owner "
+        "has contracts:view."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_list(
+    q: str | None = None,
+    project: str | None = None,
+    label: str | None = None,
+    verdict: str | None = None,
+    limit: int | None = None,
+    cursor: str | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_list_response(
+        auth_ctx=auth, q=q, project=project, label=label, verdict=verdict, limit=limit, cursor=cursor
+    )
+
+
+@mcp.tool(
+    name="contract_get",
+    description=(
+        "Read one saved contract by its handle (slug): its project binding, version policy, profile, mode, "
+        "ignore rules, labels, latest revision and latest run, plus cases - a summary of each case "
+        "(id, position, kind exchange|trace, name, expect, operation, tags, enabled) and never its recorded "
+        "payload. Requires an MCP API key without a project limit whose owner has contracts:view."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_get(
+    contract: str,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_get_response(auth_ctx=auth, contract=contract)
+
+
+@mcp.tool(
+    name="contract_run_get",
+    description=(
+        "Read one run of a saved contract by contract handle and run number: the run (state running|complete|"
+        "error, verdict, revision and version checked, counts) and its stored report - never re-checked. "
+        "report is null while the run is still running (ask again shortly). At most max_entries (1-100, default "
+        "25) case entries, failures first, with entriesTotal / entriesTruncated. A run removed by the "
+        "workspace's retention rule is refused saying so. Requires an MCP API key without a project limit whose "
+        "owner has contracts:view."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_run_get(
+    contract: str,
+    run: int,
+    max_entries: int | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_run_get_response(auth_ctx=auth, contract=contract, run=run, max_entries=max_entries)
+
+
+@mcp.tool(
+    name="contract_run_start",
+    description=(
+        "WRITE: start a run of a saved contract - check every enabled case of its current revision against the "
+        "version its policy names (or version) and store the run. profile overrides the contract's for this run; "
+        "cases limits it to the case ids or names given. Answers the run: number, state (complete, or running "
+        "for a large contract - read it with contract_run_get), verdict and counts. Requires an MCP API key "
+        "whose owner has contracts:create. The workspace must allow agents to start runs (Contracts -> "
+        "Settings; off by default): otherwise it is refused (mcp-contract-agent-action-off) and the refusal is "
+        "audited."
+    ),
+    annotations=ToolAnnotations(readOnlyHint=False, destructiveHint=False, idempotentHint=False, openWorldHint=False),
+)
+async def contract_run_start(
+    contract: str,
+    version: str | None = None,
+    profile: str | None = None,
+    cases: list[str] | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_run_start_response(
+        auth_ctx=auth, contract=contract, version=version, profile=profile, cases=cases
     )

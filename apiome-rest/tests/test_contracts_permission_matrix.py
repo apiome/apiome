@@ -167,7 +167,8 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
 
 def test_every_audit_action_is_written_by_a_row() -> None:
     """An action no route writes is a filter nobody can hit."""
-    assert {row["audit"] for row in ROWS if row["audit"]} == set(AUDIT_ACTIONS)
+    refusals = {tool["refusalAudit"] for tool in MATRIX["mcpTools"]["tools"] if tool.get("refusalAudit")}
+    assert {row["audit"] for row in ROWS if row["audit"]} | refusals == set(AUDIT_ACTIONS)
 
 
 def test_the_checks_are_limited_counted_and_not_audited() -> None:

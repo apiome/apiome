@@ -404,7 +404,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-5.6 · [#7401](https://github.com/apiome/apiome/issues/7401) | MCP tools for contract checks | Let an agent check a payload, list contracts and read a run. | contracts, mcp, mcp-server, v2 | Y | N | S | apiome-mcp, apiome-rest (`mcp_*_routes`) |
 | SCT-5.7 · [#7402](https://github.com/apiome/apiome/issues/7402) | Offline checks against a local spec file | `apiome contract check --spec openapi.yaml` without a published version. | contracts, cli, rest, v2 | Y | N | M | apiome-rest, apiome-cli |
 
 #### Detailed issue descriptions
@@ -454,7 +453,8 @@ erDiagram
 - **Technical Stack:** Bash, GitHub Actions, Docker.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-ci.mdx`, `reference/ci/contract-action.md` (generated). Screenshots: n/a. Reference: Action page regenerated (`yarn workspace apiome-docs sync:action-pages`). Release notes: Release note + What's new line.
 
-**SCT-5.6 · #7401 MCP tools for contract checks**
+**✅ SCT-5.6 · #7401 MCP tools for contract checks — Complete**
+- **Shipped:** (apiome-mcp 0.21.0, apiome-rest 1.916.0, OpenAPI 1.737.0, apiome-db V472.) `apiome-mcp/src/apiome_mcp/contract_tools.py` registers `contract_check`, `contract_trace_check`, `contract_list`, `contract_get`, `contract_run_get` and `contract_run_start` (toolset `contract` in `app/mcp_tool_registry.py`) over `app/mcp_contract_routes.py` (`POST /v1/internal/mcp/contracts/{check,check-trace,list,get,run-get,run-start}`, internal token). Each route acts as the key's owner (`mcp-contract-key-unknown` / `-has-no-owner`) and calls the REST handler, so permissions (`versions:view` checks, `contracts:view` reads, `contracts:create` run), codes, the check budget and body limit are the public routes'. Reports are bounded (`max_entries` 25 / 100, failures first, `entriesTotal` / `entriesTruncated`; coverage lists unreached operations only); `contract_get` summarises cases without payloads. **The switch:** V472 `contract_settings.agent_run_start` (default off, also with no row); `contract_run_start` is refused `403 mcp-contract-agent-action-off` and audited as the new `contracts.agent.refused` (target `contracts/agent`); a started run is a `manual` run audited `contracts.run.create` with a message saying an agent started it (no `agent` trigger: the vocabulary is unchanged). `docs/contracts-permission-matrix.json` `mcpTools` rows + `tests/test_contracts_mcp_matrix.py` (every tool mirrors a REST row, is registered, never says *pact*). **For SCT-6.8 (#7410):** `GET|PUT …/contracts/settings` must read and write `agent_run_start` (the Agents switch, audited as `contracts.settings.update` with `fields`); until it ships the switch can only be set in the database.
 - **Problem:** Agents write client code against Apiome specs; they should be able to prove a request they built fits the operation before suggesting it.
 - **Solution/Scope:** Tools `contract_check` (exchange + spec reference → verdict and findings), `contract_trace_check`, `contract_list`, `contract_get`, `contract_run_get`; `contract_run_start` only when the workspace allows agents to start runs (a switch on Contracts ▸ Settings, off by default, modelled on the Pacts agent switches). Read tools need `contracts:read`, checks `contracts:check`. Tool descriptions never say *pact*.
 - **Acceptance Criteria:** Tool tests and regenerated MCP reference; governance matrix rows; the switch is honoured and audited.

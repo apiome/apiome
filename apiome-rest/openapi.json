@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.736.0",
+    "version": "1.737.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -22302,6 +22302,426 @@
           },
           "422": {
             "description": "`pact-deployment-invalid`: a malformed application instance."
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/check": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_check: check exchanges against a version",
+        "description": "Check exchanges against a version of a spec; nothing is stored.\n\nArgs:\n    body: The key and the check request.\n\nReturns:\n    The check report, its entries bounded.\n\nRaises:\n    HTTPException: 403 for the key; otherwise the refusals of ``POST \u2026/contracts/check``.",
+        "operationId": "check_v1_internal_mcp_contracts_check_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contractcheckcheckexchangesagainstaversi Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contractcheckcheckexchangesagainstaversi Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractCheckRequest",
+                "description": "Request body for contractcheckcheckexchangesagainstaversirequest."
+              }
+            }
+          },
+          "description": "Request body for contract_check: check exchanges against a version."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for contract_check: check exchanges against a version.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Check V1 Internal Mcp Contracts Check Post",
+                  "description": "Response Check V1 Internal Mcp Contracts Check Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contractcheckcheckexchangesagainstaversiresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/check-trace": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_trace_check: check a workflow trace",
+        "description": "Check an Arazzo workflow trace step by step; nothing is stored.\n\nArgs:\n    body: The key and the trace-check request.\n\nReturns:\n    The trace report, its steps bounded.\n\nRaises:\n    HTTPException: 403 for the key; otherwise the refusals of ``POST \u2026/contracts/check-trace``.",
+        "operationId": "check_trace_v1_internal_mcp_contracts_check_trace_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contracttracecheckcheckaworkflowtrace Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contracttracecheckcheckaworkflowtrace Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractTraceRequest",
+                "description": "Request body for contracttracecheckcheckaworkflowtracerequest."
+              }
+            }
+          },
+          "description": "Request body for contract_trace_check: check a workflow trace."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for contract_trace_check: check a workflow trace.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Check Trace V1 Internal Mcp Contracts Check Trace Post",
+                  "description": "Response Check Trace V1 Internal Mcp Contracts Check Trace Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contracttracecheckcheckaworkflowtraceresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/list": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_list: list saved contracts",
+        "description": "One page of saved contracts, by handle.\n\nArgs:\n    body: The key, filters and page.\n\nReturns:\n    ``{items, next_cursor}``.",
+        "operationId": "list_contracts_v1_internal_mcp_contracts_list_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contractlistlistsavedcontracts Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contractlistlistsavedcontracts Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractListRequest",
+                "description": "Request body for contractlistlistsavedcontractsrequest."
+              }
+            }
+          },
+          "description": "Request body for contract_list: list saved contracts."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for contract_list: list saved contracts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response List Contracts V1 Internal Mcp Contracts List Post",
+                  "description": "Response List Contracts V1 Internal Mcp Contracts List Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contractlistlistsavedcontractsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/get": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_get: read one contract",
+        "description": "One contract and a payload-free summary of its cases.\n\nA case holds a recorded request and response, so the summary names each case and says what it expects \u2014\nnever the payload.\n\nArgs:\n    body: The key and the contract's handle.\n\nReturns:\n    The contract, plus ``cases`` (``id``, ``position``, ``kind``, ``name``, ``expect``, ``operation``,\n    ``tags``, ``enabled``).",
+        "operationId": "get_contract_v1_internal_mcp_contracts_get_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contractgetreadonecontract Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contractgetreadonecontract Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractGetRequest",
+                "description": "Request body for contractgetreadonecontractrequest."
+              }
+            }
+          },
+          "description": "Request body for contract_get: read one contract."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for contract_get: read one contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Contract V1 Internal Mcp Contracts Get Post",
+                  "description": "Response Get Contract V1 Internal Mcp Contracts Get Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contractgetreadonecontractresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/run-get": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_run_get: read one run",
+        "description": "One run and its report, as stored (never re-checked).\n\nArgs:\n    body: The key, the contract's handle and the run number.\n\nReturns:\n    ``{run, report}``; ``report`` is ``null`` while the run is still checking, and its case list is bounded.",
+        "operationId": "get_run_v1_internal_mcp_contracts_run_get_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contractrungetreadonerun Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contractrungetreadonerun Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractRunGetRequest",
+                "description": "Request body for contractrungetreadonerunrequest."
+              }
+            }
+          },
+          "description": "Request body for contract_run_get: read one run."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for contract_run_get: read one run.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Run V1 Internal Mcp Contracts Run Get Post",
+                  "description": "Response Get Run V1 Internal Mcp Contracts Run Get Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contractrungetreadonerunresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/internal/mcp/contracts/run-start": {
+      "post": {
+        "tags": [
+          "internal-mcp-contracts"
+        ],
+        "summary": "contract_run_start: start a run of a saved contract",
+        "description": "Start a run of a saved contract \u2014 only when the workspace lets agents.\n\nArgs:\n    body: The key, the contract's handle and the run's overrides.\n\nReturns:\n    The run (``state: running`` for a large contract: read it again with ``contract_run_get``).\n\nRaises:\n    HTTPException: 403 ``mcp-contract-agent-action-off`` (audited); otherwise the refusals of\n        ``POST \u2026/runs``.",
+        "operationId": "start_run_v1_internal_mcp_contracts_run_start_post",
+        "parameters": [
+          {
+            "name": "X-Internal-Service-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Contractrunstartstartarunofasavedcontrac Xinternal Service Toke schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Contractrunstartstartarunofasavedcontrac Xinternal Service Toke schema."
+                }
+              ],
+              "title": "X-Internal-Service-Token",
+              "description": "X-Internal-Service-Token schema."
+            },
+            "description": "Header parameter: X Internal Service Token."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/McpContractRunStartRequest",
+                "description": "Request body for contractrunstartstartarunofasavedcontracrequest."
+              }
+            }
+          },
+          "description": "Request body for contract_run_start: start a run of a saved contract."
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response for contract_run_start: start a run of a saved contract.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Start Run V1 Internal Mcp Contracts Run Start Post",
+                  "description": "Response Start Run V1 Internal Mcp Contracts Run Start Post schema."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for contractrunstartstartarunofasavedcontracresponse422."
+                }
+              }
+            }
           }
         }
       }
@@ -226278,6 +226698,368 @@
         ],
         "title": "McpConformanceRulesResponse",
         "description": "The conformance rule catalog and the profiles that select from it (CLX-3.1, #4855).\n\nEvery rule cites the MCP specification version it derives from and a resolvable source\nreference, so a finding is always traceable to a normative statement rather than an opinion."
+      },
+      "McpContractCheckRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "check": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Check",
+            "description": "The body of `POST \u2026/contracts/check` (`spec`, `exchanges` or `input`, `profile`, \u2026)."
+          },
+          "maxEntries": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Maxentries",
+            "description": "Entries returned.",
+            "default": 25,
+            "example": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId",
+          "check"
+        ],
+        "title": "McpContractCheckRequest",
+        "description": "``contract_check``: the check request, as ``POST \u2026/contracts/check`` reads it."
+      },
+      "McpContractGetRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "contract": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contract",
+            "description": "The contract's handle.",
+            "example": "example"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId",
+          "contract"
+        ],
+        "title": "McpContractGetRequest",
+        "description": "``contract_get``: one contract by handle."
+      },
+      "McpContractListRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "q": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Request body for mcp contract list."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract list."
+              }
+            ],
+            "title": "Q",
+            "description": "A substring of handle, name or description."
+          },
+          "project": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Request body for mcp contract list."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract list."
+              }
+            ],
+            "title": "Project",
+            "description": "Only contracts of this project."
+          },
+          "label": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "description": "Request body for mcp contract list."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract list."
+              }
+            ],
+            "title": "Label",
+            "description": "Only contracts carrying this label."
+          },
+          "verdict": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "passed",
+                  "failed",
+                  "unchecked",
+                  "never-run"
+                ],
+                "description": "Request body for mcp contract list."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract list."
+              }
+            ],
+            "title": "Verdict",
+            "description": "Only contracts whose latest run has this verdict."
+          },
+          "limit": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Limit",
+            "description": "Contracts per page.",
+            "default": 25,
+            "example": 50
+          },
+          "cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for mcp contract list."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract list."
+              }
+            ],
+            "title": "Cursor",
+            "description": "`next_cursor` of the previous page."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId"
+        ],
+        "title": "McpContractListRequest",
+        "description": "``contract_list``: optional filters and a page."
+      },
+      "McpContractRunGetRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "contract": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contract",
+            "description": "The contract's handle.",
+            "example": "example"
+          },
+          "run": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Run",
+            "description": "The run's number.",
+            "example": 1
+          },
+          "maxEntries": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Maxentries",
+            "description": "Cases returned.",
+            "default": 25,
+            "example": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId",
+          "contract",
+          "run"
+        ],
+        "title": "McpContractRunGetRequest",
+        "description": "``contract_run_get``: one run of a contract."
+      },
+      "McpContractRunStartRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "contract": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Contract",
+            "description": "The contract's handle.",
+            "example": "example"
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "minLength": 1,
+                "description": "Request body for mcp contract run start."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract run start."
+              }
+            ],
+            "title": "Version",
+            "description": "Check this version."
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "strict",
+                  "balanced",
+                  "lenient"
+                ],
+                "description": "Request body for mcp contract run start."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract run start."
+              }
+            ],
+            "title": "Profile",
+            "description": "Override the contract's profile for this run."
+          },
+          "cases": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "maxItems": 500,
+                "description": "Request body for mcp contract run start."
+              },
+              {
+                "type": "null",
+                "description": "Request body for mcp contract run start."
+              }
+            ],
+            "title": "Cases",
+            "description": "Only these cases (ids or names)."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId",
+          "contract"
+        ],
+        "title": "McpContractRunStartRequest",
+        "description": "``contract_run_start``: start a run of a saved contract."
+      },
+      "McpContractTraceRequest": {
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "title": "Tenantid",
+            "description": "The MCP key's tenant (trusted: internal route).",
+            "example": "example"
+          },
+          "keyId": {
+            "type": "string",
+            "title": "Keyid",
+            "description": "The MCP key; its owner's role is applied.",
+            "example": "example"
+          },
+          "check": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Check",
+            "description": "The body of `POST \u2026/contracts/check-trace`."
+          },
+          "maxEntries": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Maxentries",
+            "description": "Steps returned.",
+            "default": 25,
+            "example": 1
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tenantId",
+          "keyId",
+          "check"
+        ],
+        "title": "McpContractTraceRequest",
+        "description": "``contract_trace_check``: the request of ``POST \u2026/contracts/check-trace``."
       },
       "McpCredentialDeleteResponse": {
         "properties": {

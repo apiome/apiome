@@ -259,6 +259,39 @@ Each finding reads *expected … but got … at …*. `--json` prints the report
 `--fail-on-unchecked`, so a pipeline can gate on it. Every option, CI recipes and the exit codes
 are on [Contracts from the CLI](contracts-cli.mdx).
 
+## From an AI agent
+
+An agent that writes client code against your spec can prove a request fits the operation before it
+suggests it. Connect it to Apiome's MCP endpoint with an **MCP API key** (see [Connect an MCP
+host](../../getting-started/connect-an-mcp-host.mdx)) and it gets these tools:
+
+| Tool | What it does |
+| --- | --- |
+| `contract_check` | Checks one or more exchanges (`exchange`, or raw `input` such as a HAR or a curl command) against `spec`, for example `project/petstore/1.0.0`. Stores nothing. |
+| `contract_trace_check` | Checks a recorded run of an Arazzo workflow, step by step. Stores nothing. |
+| `contract_list`, `contract_get` | List the workspace's saved contracts, and read one with a summary of its cases — never a case's recorded request or response. |
+| `contract_run_get` | Reads one run of a saved contract and its report. |
+| `contract_run_start` | Starts a run of a saved contract. Off unless the workspace allows it — see below. |
+
+The answer is the same report as the API's, cut to what an agent can read: the verdict and summary
+always count every exchange, and at most `max_entries` entries (25 by default, 100 at most) come
+back, failures first, with `entriesTotal` and `entriesTruncated` saying what was left out. A
+`coverage` section lists only the operations no exchange reached. An unknown spec reference or an
+unreadable input is refused with the same code as the API (for example
+`contracts-check-reference-not-found`).
+
+**Who the agent acts as.** The key acts as the person who created it. Checks need **view** on
+**Versions**, the reads need **view** on **Contracts**, and starting a run needs **create** on
+**Contracts**. The key must not be limited to projects, because contracts belong to the whole
+workspace.
+
+**Starting runs is off by default.** A run is stored in a contract's history, so `contract_run_start`
+works only when the workspace has switched **Agents may start runs** on in **Contracts → Settings**.
+While it is off the tool is refused with `mcp-contract-agent-action-off`, and each refusal is written
+to the [access audit](../../govern/access-audit.mdx) as `contracts.agent.refused`. A run an agent
+starts is audited as `contracts.run.create` like any other, and its message says an agent started it.
+Checking and reading are never affected by the switch.
+
 ## From the API
 
 `POST /v1/tenants/{tenant}/contracts/check` checks up to 5,000 exchanges against one version and
