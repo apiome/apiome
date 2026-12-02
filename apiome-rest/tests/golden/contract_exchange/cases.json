@@ -37,6 +37,10 @@
     {"id": "graphql-calls", "source": "graphql", "input": "graphql-calls.json"},
     {"id": "graphql-single", "source": "graphql", "input": "graphql-single.json"},
     {"id": "json-graphql", "source": "json", "input": "json-graphql.json"},
-    {"id": "err-graphql-field", "source": "graphql", "input": "err-graphql-field.json"}
+    {"id": "err-graphql-field", "source": "graphql", "input": "err-graphql-field.json"},
+    {"id": "grpc-calls", "source": "grpc", "input": "grpc-calls.json"},
+    {"id": "grpc-single", "source": "grpc", "input": "grpc-single.json"},
+    {"id": "json-grpc", "source": "json", "input": "json-grpc.json"},
+    {"id": "err-grpc-field", "source": "grpc", "input": "err-grpc-field.json"}
   ]
 }

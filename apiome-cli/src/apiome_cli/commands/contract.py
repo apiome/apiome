@@ -411,7 +411,7 @@ def check_exchanges(
     source: Optional[str] = typer.Option(
         None,
         "--from",
-        help=f"How to read the files: {', '.join(SOURCES)}. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document; `graphql` reads GraphQL calls, checked against its GraphQL schema.",
+        help=f"How to read the files: {', '.join(SOURCES)}. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document; `graphql` reads GraphQL calls, checked against its GraphQL schema; `grpc` reads gRPC calls, checked against its protobuf descriptors.",
     ),
     operation: Optional[str] = typer.Option(
         None,

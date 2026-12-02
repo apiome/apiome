@@ -54,7 +54,7 @@ import re
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .contract_exchange import FORMAT as EXCHANGE_FORMAT
-from .contract_exchange import ExchangeParseError, normalize_exchange, parse_exchange_json
+from .contract_exchange import PROTOCOL_GRPC, ExchangeParseError, normalize_exchange, parse_exchange_json
 from .contract_exchange_har import parse_har
 from .contract_exchange_http import parse_http_messages
 
@@ -546,7 +546,8 @@ def _case_entry(case: Mapping[str, Any]) -> Json:
             trace_entry["enabled"] = False
         trace_entry["trace"] = _compact_trace(case.get("trace") or {})
         return trace_entry
-    exchange = normalize_exchange(dict(case.get("exchange") or {}))
+    hint = {"operation": case["operation"]} if case.get("operation") else {}
+    exchange = normalize_exchange({**(case.get("exchange") or {}), **hint})
     entry: Json = {"name": case["name"]}
     if case.get("expect", "valid") != "valid":
         entry["expect"] = case["expect"]
@@ -621,13 +622,16 @@ def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") 
         exchange: Json = {}
         if case.get("protocol"):
             exchange["protocol"] = case["protocol"]
+        # A gRPC call (SCT-8.3) is no exchange without the method it names, so the file keeps it.
+        own_keys = ("operation",) if case.get("protocol") == PROTOCOL_GRPC else ()
+        exchange.update({key: case[key] for key in own_keys if key in case})
         for side in ("request", "response", "message"):
             if side in case:
                 exchange[side] = case[side]
         files[path] = dump_json({"format": EXCHANGE_FORMAT, "exchanges": [exchange]})
         entry: Json = {FILE_KEY: path}
         for key in FILE_CASE_KEYS[1:]:
-            if key in case:
+            if key in case and key not in own_keys:
                 entry[key] = case[key]
         cases.append(entry)
     out = {key: value for key, value in document.items() if key != "cases"}

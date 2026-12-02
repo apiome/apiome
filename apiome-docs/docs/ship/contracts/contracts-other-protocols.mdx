@@ -1,15 +1,16 @@
 ---
-title: "Event messages and GraphQL"
-description: Check event messages against AsyncAPI channels and GraphQL calls against a schema.
+title: "Event messages, GraphQL and gRPC"
+description: Check event messages, GraphQL calls and gRPC calls against the version's own schema.
 sidebar_position: 8.5
-tags: [contracts, testing, graphql, asyncapi, events, messages, kafka, amqp, websocket, avro, protobuf, channels, reference]
+tags: [contracts, testing, graphql, grpc, asyncapi, events, messages, kafka, amqp, websocket, avro, protobuf, channels, reference]
 ---
 
 import Screenshot from '@site/src/components/Screenshot';
 
-A contract check reads two more kinds of exchange than plain HTTP calls: **event messages**, checked
-against the AsyncAPI document of a version, and [**GraphQL calls**](#graphql-calls), checked against
-its GraphQL schema. This page starts with messages.
+A contract check reads three more kinds of exchange than plain HTTP calls: **event messages**, checked
+against the AsyncAPI document of a version, [**GraphQL calls**](#graphql-calls), checked against its
+GraphQL schema, and [**gRPC calls**](#grpc-calls), checked against its protobuf descriptors. This page
+starts with messages.
 
 Not every call is a request and a response. A service that publishes `order.created` to a topic makes
 a promise too: about the headers it sends, the key it partitions on and the shape of the payload.
@@ -498,9 +499,217 @@ of token — then the whole document is replaced.
 - Deprecated input fields sent through a variable.
 - A subscription's stream: one recorded event is checked like an answer.
 
+## gRPC calls
+
+Protobuf is forgiving on the wire. A field that was renumbered or given another type still decodes —
+into the wrong place, or into nothing — and a consumer that relies on it finds out in production. A
+check reads a unary gRPC call against the **protobuf descriptors** of a version: the request you send
+and the reply that came back.
+
+The version needs an imported protobuf source: `.proto` files, a compiled descriptor set or a server's
+reflection. See [Import any format](../../bring-in/import-any-format.mdx).
+
+### What a gRPC call is
+
+Write a call plainly: the service, the method, and the messages.
+
+```json title="calls.json"
+[
+  {
+    "name": "One order",
+    "service": "acme.orders.v1.Orders",
+    "method": "GetOrder",
+    "metadata": { "x-tenant": "acme" },
+    "request": { "orderId": "42" },
+    "reply": { "id": "42", "totalCents": "1250" }
+  },
+  {
+    "name": "The same order, as bytes",
+    "service": "acme.orders.v1.Orders",
+    "method": "GetOrder",
+    "requestBase64": "CgI0Mg==",
+    "replyBase64": "CgI0Mg=="
+  }
+]
+```
+
+One call and an array of calls both read.
+
+| Field | What it holds |
+| --- | --- |
+| `service` | **Required.** The service with its package. The short name is enough when one service has it. |
+| `method` | **Required.** The method's name. |
+| `request`, `reply` | A message in the **proto3 JSON mapping**: `orderId` or `order_id`, enums by name, 64-bit numbers as text, bytes as base64. |
+| `requestBase64`, `replyBase64` | Instead of these: the message's **wire bytes**, base64-encoded. The 5-byte prefix of a gRPC frame may be there. |
+| `metadata`, `replyMetadata` | A map of names to values, or a list of `{name, value}` pairs. |
+| `status` | The gRPC status, by name or number (`NOT_FOUND`, `5`). `OK` when a reply is given without one. |
+| `name`, `expect` | A name for the report, and `invalid` for a [negative case](contract-findings.mdx#negative-cases). |
+
+A call needs a request, a reply or a `status`.
+
+Inside an [exchange document](exchange-format.mdx) a gRPC call has `protocol: grpc`. Its `operation`
+names the service and the method, `headers` are the metadata, and a body is the message as `json` or
+`base64`:
+
+```json
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "grpc",
+      "name": "One order",
+      "operation": { "service": "acme.orders.v1.Orders", "method": "GetOrder" },
+      "request": {
+        "headers": [{ "name": "x-tenant", "value": "acme" }],
+        "body": { "json": { "orderId": "42" } }
+      },
+      "response": { "status": "OK", "body": { "base64": "CgI0Mg==" } }
+    }
+  ]
+}
+```
+
+A gRPC request has no `method`, `url`, `path` or `query`, and the response's `status` is a gRPC status,
+not an HTTP one.
+
+### What is checked in a gRPC call
+
+| Part | The rule |
+| --- | --- |
+| Encoding | The bytes decode as the method's message type. |
+| Unknown fields | Every field name or number is one the type declares. |
+| Reserved fields | No field uses a name or number the type reserves: that field was removed. |
+| Types | Every value fits its field's type. In bytes, every field has the wire type its declaration asks for. |
+| Required fields | proto2 `required` fields, and `LEGACY_REQUIRED` fields of an Editions file, are set. |
+| Required by convention | Fields and oneofs that [Protovalidate](https://protovalidate.com) marks `required` are set. An error under **strict**, a warning under **balanced**, a note under **lenient**. |
+| Oneofs | At most one member is set. |
+| Enums | An enum number is one the enum declares. An error under **strict**, a warning under **balanced**. |
+| Reply | A call that ends with `OK` has a reply message. |
+
+The rule codes start with `grpc.` and are listed under [gRPC rules](contract-findings.mdx#grpc-rules).
+In JSON a finding points at the value (`/response/body/json/lines/0/quantity`). Bytes have no places to
+point at, so the finding points at the body and its message says where the problem is. Descriptors have
+no JSON Pointers, so `specPointer` is a path through their parts:
+`/messages/acme.orders.v1.Order/fields/total_cents`.
+
+**Which encoding to give.** JSON names its fields, so a renumbered field does not show there. Bytes
+carry numbers, so a renamed field does not show there. Bytes also hide a type change that keeps the
+wire type, such as `int32` to `int64` or `string` to `bytes`. Give the bytes when you have them, and
+JSON when your client speaks JSON.
+
+**Read the response as** works as for HTTP. In the **Consumer** reading, a missing reply and a required
+field the reply leaves out are not findings. The request is always checked in full.
+
+### When a gRPC call is unchecked
+
+| Outcome | What happened | What to do |
+| --- | --- | --- |
+| `no-descriptors` | The version is not protobuf, or its descriptors cannot be built. The reason says which. | Check against the protobuf version, or fix the source and import it again. |
+| `no-service` | No service has that name. The reason lists the ones there are. | Fix the name. |
+| `no-method` | The service has no such method. | Fix the name, or check an older version: the method may be gone. |
+| `ambiguous` | Several packages declare a service of that short name. | Give the service with its package. |
+| `unsupported` | The method streams. One request and one reply cannot express a stream. | Check the messages in unary methods only. |
+
+Some parts of a checked call can stay unchecked, and the result lists them:
+
+- **metadata**, because descriptors declare none;
+- a compressed frame, and a message that was not recorded;
+- the reply message of a call that did not end with `OK`;
+- a `google.protobuf.Any` of a type the descriptors do not declare, and unknown extensions.
+
+### gRPC calls from the CLI
+
+The source is detected; name it with `--from grpc` when you want to be explicit:
+
+```bash
+apiome contract check calls.json --from grpc --project shop --version 1.0.0
+```
+
+```text
+Contract check against project/shop/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 One order
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    unchecked  metadata  protobuf descriptors declare no metadata, so it was not checked at /request/headers
+
+[failed] #2 The same order, as bytes
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    error      grpc.field.type  expected int64 but got "length-delimited" at /response/body/base64
+    unchecked  metadata         protobuf descriptors declare no metadata, so it was not checked at /response/headers
+
+[passed] #3 No such order
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    error  grpc.field.type  expected string but got 404 at /request/body/json/orderId
+    The spec rejects this negative case, as expected: grpc.field.type.
+
+Summary: 2 passed · 1 failed · 0 unchecked
+Coverage: 1 of 3 operations (33%)
+```
+
+`--operation` is not set on a gRPC call, and `--spec FILE` reads OpenAPI and Swagger only.
+
+### gRPC calls in the app
+
+On **Contracts → Check**, open **Paste** or **Upload** and give an exchange document whose exchanges
+have `protocol: grpc`, then click **Check**. The plain form above is for the CLI and the API. A gRPC
+case of a saved contract is read-only in the case editor; change it from the **Check** tab or in the
+[contract file](contract-files.mdx).
+
+### gRPC calls from the API
+
+Send calls to [`POST /v1/tenants/{tenant}/contracts/check`](/reference/rest/contracts): `input` with
+`source: "grpc"` takes calls written plainly, `exchanges` takes an exchange document.
+
+In the report a call has `"protocol": "grpc"`, and its resolved `operation` is the method:
+
+```json
+{
+  "operationId": "acme.orders.v1.Orders.GetOrder",
+  "method": "GRPC",
+  "path": "/acme.orders.v1.Orders/GetOrder",
+  "pointer": "/services/acme.orders.v1.Orders/methods/GetOrder",
+  "protocol": "grpc",
+  "service": "acme.orders.v1.Orders",
+  "rpc": "GetOrder"
+}
+```
+
+An ignore rule's `operation` takes `acme.orders.v1.Orders.GetOrder` or
+`GRPC /acme.orders.v1.Orders/GetOrder`. The report's `coverage` lists the unary methods beside the
+operations.
+
+### gRPC calls in a saved contract
+
+```yaml title="orders.contract.yaml"
+format: apiome.contract/v1
+name: Orders
+project: shop
+cases:
+  - name: One order
+    protocol: grpc
+    operation: { service: acme.orders.v1.Orders, method: GetOrder }
+    request:
+      body:
+        json: { orderId: "42" }
+    response:
+      status: OK
+      body:
+        json: { id: "42" }
+```
+
+When a case is saved, credentials in its metadata and its JSON messages are replaced with a
+placeholder, as for an HTTP case. **Bytes are stored as they are**: no rule can read them, so save a
+message that holds secrets as JSON.
+
+### What is not checked in a gRPC call
+
+- Streaming methods, metadata, and whether the status is one the method should return.
+- Protovalidate rules other than `required`.
+
 ## Related
 
 - [Check a payload](check-a-payload.mdx) — the same page for HTTP requests and responses.
 - [Contract findings](contract-findings.mdx) — every rule code, the profiles and ignore rules.
 - [The exchange format](exchange-format.mdx) — the document a message is part of.
-- [Import any format](../../bring-in/import-any-format.mdx) — bring an AsyncAPI document in.
+- [Import any format](../../bring-in/import-any-format.mdx) — bring an AsyncAPI document, a GraphQL schema or `.proto` files in.

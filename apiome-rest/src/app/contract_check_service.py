@@ -17,8 +17,9 @@ SCT-EPIC-2 together and stores nothing:
    (SCT-2.4). An exchange with ``protocol: message`` (SCT-8.1) is resolved to a channel and a
    message of the revision's AsyncAPI document instead and checked by
    :mod:`app.contract_check_message`; one with ``protocol: graphql`` (SCT-8.2) is checked against
-   the revision's GraphQL schema by :mod:`app.contract_check_graphql`. Each of the two is read only
-   when a batch needs it.
+   the revision's GraphQL schema by :mod:`app.contract_check_graphql`; one with ``protocol: grpc``
+   (SCT-8.3) against its protobuf descriptors by :mod:`app.contract_check_grpc`. Each of the three is
+   read only when a batch needs it.
    The whole batch is checked within ``contracts_check_time_budget_seconds`` or refused
    — never answered in part.
 4. **The report**: one entry per exchange (verdict, resolution, findings), a summary (counts by
@@ -56,6 +57,15 @@ from .contract_check_graphql import (
     graphql_checker,
     is_graphql_exchange,
 )
+from .contract_check_grpc import (
+    GRPC_SOURCE_FORMATS,
+    OUTCOME_NO_DESCRIPTORS,
+    GrpcChecker,
+    GrpcSource,
+    grpc_checker,
+    grpc_source_of_model,
+    is_grpc_exchange,
+)
 from .contract_check_message import (
     METHOD_MESSAGE,
     OUTCOME_NO_CHANNEL,
@@ -69,7 +79,7 @@ from .contract_check_request import RequestChecker
 from .contract_check_resolve import OperationIndex, Resolution, resolve_exchanges
 from .contract_check_response import PROVIDER, ResponseChecker
 from .contract_credentials import mask_target
-from .contract_exchange import ExchangeParseError, parse_exchange_json
+from .contract_exchange import PROTOCOL_GRPC, PROTOCOL_HTTP, ExchangeParseError, parse_exchange_json
 from .contract_exchange_sources import parse_exchange_input
 from .contract_local_document import LocalDocument
 from .export_source import ExportSourceError, resolve_revision_id
@@ -190,10 +200,10 @@ class CheckRequestBody(BaseModel):
         default=None,
         description=(
             "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl "
-            "command, event messages (`message`) or GraphQL calls (`graphql`)."
+            "command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`)."
         ),
     )
-    source: Optional[Literal["json", "har", "http", "curl", "message", "graphql"]] = Field(
+    source: Optional[Literal["json", "har", "http", "curl", "message", "graphql", "grpc"]] = Field(
         default=None, description="How to read `input`; detected when left out. Only with `input`."
     )
     profile: Literal["strict", "balanced", "lenient"] = Field(
@@ -329,6 +339,9 @@ class CheckSpec:
         graphql: The revision's GraphQL schema as SDL, which ``protocol: graphql`` exchanges are
             checked against (SCT-8.2) — when it is already known.
         graphql_loader: Reads that schema on first use; ``None`` when the revision has none.
+        grpc: The revision's protobuf descriptors, which ``protocol: grpc`` exchanges are checked
+            against (SCT-8.3) — when they are already known.
+        grpc_loader: Reads them on first use; ``None`` when the revision is not protobuf.
     """
 
     ref: str
@@ -343,6 +356,9 @@ class CheckSpec:
     graphql: Optional[str] = None
     graphql_loader: Optional[Callable[[], Optional[str]]] = field(default=None, compare=False, repr=False)
     _graphql_loaded: List[Optional[str]] = field(default_factory=list, compare=False, repr=False)
+    grpc: Optional[GrpcSource] = field(default=None, compare=False, repr=False)
+    grpc_loader: Optional[Callable[[], Optional[GrpcSource]]] = field(default=None, compare=False, repr=False)
+    _grpc_loaded: List[Optional[GrpcSource]] = field(default_factory=list, compare=False, repr=False)
 
     def asyncapi_document(self) -> Optional[Mapping[str, Any]]:
         """The revision's AsyncAPI document, read once.
@@ -371,6 +387,20 @@ class CheckSpec:
         if not self._graphql_loaded:
             self._graphql_loaded.append(self.graphql_loader())
         return self._graphql_loaded[0]
+
+    def grpc_source(self) -> Optional[GrpcSource]:
+        """The revision's protobuf descriptors, read once.
+
+        Returns:
+            The descriptors (or why there are none), or ``None`` when the revision is not protobuf.
+        """
+        if self.grpc is not None:
+            return self.grpc
+        if self.grpc_loader is None:
+            return None
+        if not self._grpc_loaded:
+            self._grpc_loaded.append(self.grpc_loader())
+        return self._grpc_loaded[0]
 
 
 def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str, database: Any) -> str:
@@ -424,7 +454,8 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
         CheckError: 400 ``contracts-check-reference-invalid`` for a malformed, ``registry`` or
             type-qualified reference; 404 ``contracts-check-reference-not-found`` when it names
             nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has
-            no HTTP operations, AsyncAPI channels or GraphQL schema to check against.
+            no HTTP operations, AsyncAPI channels or GraphQL schema to check against, and is not
+            protobuf.
     """
     reference, artifact, revision_id = resolve_reference_revision(ref, tenant_id=tenant_id, database=database)
     return spec_for_revision(
@@ -494,7 +525,7 @@ def spec_for_revision(
     label: Optional[str] = None,
     version: Optional[str] = None,
 ) -> CheckSpec:
-    """The OpenAPI document of one revision, as a check reads it (its AsyncAPI document and GraphQL schema on demand).
+    """The OpenAPI document of one revision, as a check reads it (what other protocols are checked against on demand).
 
     Args:
         ref: The reference to report (as sent, or built for an inferred version).
@@ -512,7 +543,7 @@ def spec_for_revision(
     Raises:
         CheckError: 404 when the revision is not the artifact's; 422
             ``contracts-check-spec-unreadable`` when it declares no HTTP operations, no AsyncAPI
-            channels and no GraphQL schema.
+            channels and no GraphQL schema, and is not protobuf.
     """
     projection = database.get_version_source_projection(revision_id, tenant_id)
     if projection is None or str(projection.get("id")) != str(artifact["id"]):
@@ -534,19 +565,25 @@ def spec_for_revision(
     def load_graphql() -> Optional[str]:
         return revision_graphql(pinned, tenant_id=tenant_id)
 
+    protobuf = str(projection.get("source_format") or "").lower() in GRPC_SOURCE_FORMATS
+
+    def load_grpc() -> Optional[GrpcSource]:
+        return revision_grpc(pinned, tenant_id=tenant_id) if protobuf else None
+
     rendered = rendered_document(revision_id, KIND_OPENAPI_MEMBERS, tenant_id=tenant_id, database=database)
     document = rendered.json() if rendered is not None else None
     if not isinstance(document, Mapping) or not isinstance(document.get("paths"), Mapping) or not document["paths"]:
         # No HTTP operations: the version can still be checked when it declares channels (SCT-8.1) or
-        # a GraphQL schema (SCT-8.2).
-        graphql = load_graphql()
-        asyncapi = load_asyncapi() if graphql is None else None
-        if asyncapi is None and graphql is None:
+        # a GraphQL schema (SCT-8.2), or is protobuf (SCT-8.3: its descriptors are read on the first call,
+        # and calls are unchecked when they cannot be built).
+        graphql = None if protobuf else load_graphql()
+        asyncapi = load_asyncapi() if graphql is None and not protobuf else None
+        if asyncapi is None and graphql is None and not protobuf:
             raise CheckError(
                 422,
                 CODE_SPEC_UNREADABLE,
-                "This version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, so there "
-                "is nothing to check an exchange against.",
+                "This version declares no HTTP operations, no AsyncAPI channels, no GraphQL schema and no "
+                "gRPC service, so there is nothing to check an exchange against.",
             )
         document = document if isinstance(document, Mapping) else {}
     coordinates = {
@@ -567,6 +604,7 @@ def spec_for_revision(
         asyncapi_loader=load_asyncapi,
         graphql=graphql,
         graphql_loader=load_graphql,
+        grpc_loader=load_grpc,
     )
 
 
@@ -645,6 +683,24 @@ def revision_graphql(reference: Any, *, tenant_id: str) -> Optional[str]:
         return None
 
 
+def revision_grpc(reference: Any, *, tenant_id: str) -> GrpcSource:
+    """The protobuf descriptors of a protobuf revision.
+
+    Args:
+        reference: The reference, pinned to the resolved revision.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The descriptors (see :func:`app.contract_check_grpc.grpc_source_of_model`); a source with a
+        ``reason`` when the revision's ``.proto`` files cannot be compiled.
+    """
+    try:
+        source = grpc_source_of_model(resolve_revision_model(reference, tenant_id=tenant_id).api)
+    except SchemaReferenceError as exc:
+        return GrpcSource(reason=f"its protobuf descriptors cannot be built ({str(exc).rstrip('.')})")
+    return source or GrpcSource(reason="its source carries no compiled descriptors")
+
+
 def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any], *, tenant_id: str) -> Optional[str]:
     """The revision's XML Schema text, when its source is an XSD or a WSDL.
 
@@ -672,8 +728,8 @@ def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any],
 
 
 def _is_http(exchange: Mapping[str, Any]) -> bool:
-    """Whether an exchange is an HTTP call: no event message and no GraphQL call."""
-    return not is_message_exchange(exchange) and not is_graphql_exchange(exchange)
+    """Whether an exchange is an HTTP call: no event message, no GraphQL call and no gRPC call."""
+    return exchange.get("protocol", PROTOCOL_HTTP) == PROTOCOL_HTTP
 
 
 def _operation_key(operation: Mapping[str, Any]) -> Tuple[str, str, str]:
@@ -743,6 +799,7 @@ def _coverage(
     entries: Sequence[Mapping[str, Any]],
     messages: Optional[MessageChecker] = None,
     graphql: Optional[GraphqlChecker] = None,
+    grpc: Optional[GrpcChecker] = None,
 ) -> Dict[str, Any]:
     """Which operations — and, when messages were checked, which messages — the exchanges reached.
 
@@ -755,6 +812,8 @@ def _coverage(
         graphql: The version's GraphQL checker, when the batch held ``protocol: graphql`` exchanges
             and the version has a schema; its root fields are then listed too. A call that selects
             several counts for each.
+        grpc: The version's gRPC checker, when the batch held ``protocol: grpc`` exchanges and the
+            version has descriptors; its unary methods are then listed too.
 
     Returns:
         ``total`` operations, ``touched`` operations, ``ratio`` (0–1, 4 decimals) and
@@ -790,6 +849,8 @@ def _coverage(
     for root_field in graphql.root_fields() if graphql is not None else []:
         reached_by = reached_fields.get(str(root_field.operation_id), 0)
         operations.append({**root_field.to_dict(), "exchanges": reached_by})
+    for rpc in grpc.methods() if grpc is not None else []:
+        operations.append({**rpc.to_dict(), "exchanges": reached.get((rpc.path, rpc.method), 0)})
     total = len(operations)
     touched = sum(1 for operation in operations if operation["exchanges"])
     return {
@@ -805,6 +866,7 @@ def report_coverage(
     entries: Sequence[Mapping[str, Any]],
     asyncapi: Optional[Mapping[str, Any]] = None,
     graphql: Optional[str] = None,
+    grpc: Optional[GrpcSource] = None,
 ) -> Dict[str, Any]:
     """Which operations of a document a set of report entries reached (see :func:`_coverage`).
 
@@ -816,12 +878,14 @@ def report_coverage(
         entries: The report entries of every exchange checked.
         asyncapi: The version's AsyncAPI document, when the run checked messages (SCT-8.1).
         graphql: The version's GraphQL schema (SDL), when the run checked GraphQL calls (SCT-8.2).
+        grpc: The version's protobuf descriptors, when the run checked gRPC calls (SCT-8.3).
 
     Returns:
         ``total``, ``touched``, ``ratio`` and ``operations``.
     """
     messages = MessageChecker(asyncapi) if asyncapi is not None else None
-    return _coverage(OperationIndex.from_document(document), entries, messages, graphql_checker(graphql))
+    index = OperationIndex.from_document(document)
+    return _coverage(index, entries, messages, graphql_checker(graphql), grpc_checker(grpc)[0])
 
 
 def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: Any, response_key: Any) -> Dict[str, Any]:
@@ -837,7 +901,8 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
     Returns:
         ``index``, ``name`` (when given), ``request`` (method and target, for reading the report —
         ``MESSAGE`` and the channel for a message, with ``protocol: "message"``; a GraphQL call has
-        ``protocol: "graphql"``), ``resolution``,
+        ``protocol: "graphql"``, and a gRPC call ``GRPC`` and its procedure path with
+        ``protocol: "grpc"``), ``resolution``,
         then the verdict's fields and ``responseKey`` when set.
     """
     request = exchange.get("request") or {}
@@ -852,6 +917,10 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
             "method": METHOD_MESSAGE.upper(),
             "target": message.get("channel") or message.get("messageId"),
         }
+    elif is_grpc_exchange(exchange):
+        called = exchange.get("operation") or {}
+        entry["protocol"] = PROTOCOL_GRPC
+        entry["request"] = {"method": "GRPC", "target": f"/{called.get('service')}/{called.get('method')}"}
     elif request:
         if is_graphql_exchange(exchange):
             entry["protocol"] = "graphql"
@@ -920,6 +989,10 @@ def check_exchanges(
     has_graphql = any(is_graphql_exchange(exchange) for exchange in exchanges)
     graphql = graphql_checker(spec.graphql_sdl()) if has_graphql else None
 
+    # And the protobuf descriptors, for a gRPC call (SCT-8.3).
+    has_grpc = any(is_grpc_exchange(exchange) for exchange in exchanges)
+    grpc, no_grpc = grpc_checker(spec.grpc_source()) if has_grpc else (None, "")
+
     entries: List[Dict[str, Any]] = []
     verdicts: List[Any] = []
     for position, exchange in enumerate(exchanges):
@@ -952,6 +1025,13 @@ def check_exchanges(
                 resolution = graphql.resolve(exchange)
                 if resolution.resolved:
                     checks.append(graphql.check(exchange, resolution, mode=mode))
+        elif is_grpc_exchange(exchange):
+            if grpc is None:
+                resolution = Resolution(OUTCOME_NO_DESCRIPTORS, no_grpc)
+            else:
+                resolution = grpc.resolve(exchange)
+                if resolution.resolved:
+                    checks.append(grpc.check(exchange, resolution, mode=mode))
         else:
             resolution = next(http_resolutions)
         if resolution.resolved and _is_http(exchange):
@@ -974,7 +1054,7 @@ def check_exchanges(
         "basePath": base_path,
         "verdict": _overall(summary["byVerdict"]),
         "summary": summary,
-        "coverage": _coverage(index, entries, messages, graphql),
+        "coverage": _coverage(index, entries, messages, graphql, grpc),
         "expiredIgnores": [rule.to_dict() for rule in active.expired_rules(day)],
         "exchanges": entries,
     }

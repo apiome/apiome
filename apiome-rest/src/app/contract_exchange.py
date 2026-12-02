@@ -11,7 +11,7 @@ A **document** is ``{"format": "apiome.contract.exchange/v1", "exchanges": [...]
 
     {
       "name": "Get one pet",                       # optional
-      "protocol": "http",                          # "http" (the default), "message" or "graphql"
+      "protocol": "http",                          # "http" (the default), "message", "graphql" or "grpc"
       "operation": {"operationId": "getPet"},      # optional hint, or {"method", "path"} (a template)
       "expect": "valid",                           # "valid" | "invalid" (a negative case)
       "request": {                                 # optional
@@ -55,6 +55,21 @@ response the ``data`` and ``errors`` — and is checked against the version's Gr
 It needs a ``request`` (a response is read against what its document selects), has no ``operation``
 hint, and a request with no ``method``, ``url`` and ``path`` is a ``POST``.
 
+An exchange with ``"protocol": "grpc"`` (SCT-8.3) is a unary gRPC call, checked against the version's
+protobuf descriptors. Its ``operation`` names the service and the method, ``headers`` are the call's
+metadata, a body is the message — ``json`` in the proto3 JSON mapping, or the wire bytes as
+``base64`` — and the response's ``status`` is a gRPC status::
+
+    {
+      "name": "One order",
+      "protocol": "grpc",
+      "operation": {"service": "acme.orders.v1.Orders", "method": "GetOrder"},
+      "request": {"headers": [], "body": {"json": {"orderId": "42"}}},
+      "response": {"status": "OK", "headers": [], "body": {"base64": "CgI0Mg=="}}
+    }
+
+Its request has no ``method``, ``url``, ``path`` or ``query``; a status number is written as its name.
+
 A message needs a ``channel``, a ``messageId`` or both. Its header names are free text (a transport
 header is not an HTTP token), and its ``payload`` is a body like any other.
 
@@ -90,10 +105,12 @@ __all__ = [
     "EXPECTATIONS",
     "ExchangeParseError",
     "FORMAT",
+    "GRPC_STATUSES",
     "MAX_BODY_BYTES",
     "MAX_EXCHANGES",
     "PROTOCOLS",
     "PROTOCOL_GRAPHQL",
+    "PROTOCOL_GRPC",
     "PROTOCOL_HTTP",
     "PROTOCOL_MESSAGE",
     "body_bytes",
@@ -126,8 +143,32 @@ PROTOCOL_MESSAGE = "message"
 #: The protocol of a GraphQL call over HTTP, checked against a GraphQL schema (SCT-8.2).
 PROTOCOL_GRAPHQL = "graphql"
 
+#: The protocol of a unary gRPC call, checked against protobuf descriptors (SCT-8.3).
+PROTOCOL_GRPC = "grpc"
+
 #: Protocols an exchange may name.
-PROTOCOLS = (PROTOCOL_HTTP, PROTOCOL_MESSAGE, PROTOCOL_GRAPHQL)
+PROTOCOLS = (PROTOCOL_HTTP, PROTOCOL_MESSAGE, PROTOCOL_GRAPHQL, PROTOCOL_GRPC)
+
+#: The gRPC status names, each at the position of its number (``GRPC_STATUSES[5]`` is ``NOT_FOUND``).
+GRPC_STATUSES = (
+    "OK",
+    "CANCELLED",
+    "UNKNOWN",
+    "INVALID_ARGUMENT",
+    "DEADLINE_EXCEEDED",
+    "NOT_FOUND",
+    "ALREADY_EXISTS",
+    "PERMISSION_DENIED",
+    "RESOURCE_EXHAUSTED",
+    "FAILED_PRECONDITION",
+    "ABORTED",
+    "OUT_OF_RANGE",
+    "UNIMPLEMENTED",
+    "INTERNAL",
+    "UNAVAILABLE",
+    "DATA_LOSS",
+    "UNAUTHENTICATED",
+)
 
 #: What a case expects of the spec: ``valid`` (the payload fits) or ``invalid`` (it is rejected).
 EXPECTATIONS = ("valid", "invalid")
@@ -139,6 +180,7 @@ _EXCHANGE_KEYS = ("name", "protocol", "operation", "expect", "request", "respons
 _MESSAGE_KEYS = ("channel", "messageId", "key", "correlationId", "headers", "payload")
 _REQUEST_KEYS = ("method", "url", "path", "query", "headers", "body")
 _RESPONSE_KEYS = ("status", "headers", "body")
+_GRPC_REQUEST_KEYS = ("headers", "body")
 _BODY_FORMS = ("json", "text", "base64")
 _TOKEN_CHARS = frozenset("!#$%&'*+-.^_`|~0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz")
 
@@ -501,13 +543,66 @@ def _graphql_sides(value: Mapping[str, Any], *, where: str, index: Optional[int]
     return value
 
 
+def _grpc_status(value: Any, *, where: str, index: Optional[int]) -> str:
+    """A gRPC status, by name or by number, as its name."""
+    if isinstance(value, int) and not isinstance(value, bool) and 0 <= value < len(GRPC_STATUSES):
+        return GRPC_STATUSES[value]
+    if isinstance(value, str) and value in GRPC_STATUSES:
+        return value
+    raise _fail("`status` must be a gRPC status: a name such as `NOT_FOUND`, or 0-16", where=where, index=index)
+
+
+def _grpc_side(value: Any, keys: Sequence[str], *, where: str, index: Optional[int]) -> Json:
+    """One side of a gRPC call: the status (a response's), the metadata and the message."""
+    if not isinstance(value, Mapping):
+        raise _fail("must be an object", where=where, index=index)
+    unknown = sorted(set(value) - set(keys))
+    if unknown:
+        raise _fail(f"unknown field `{unknown[0]}` on a gRPC call", where=where, index=index)
+    side: Json = {}
+    if "status" in keys:
+        side["status"] = _grpc_status(value.get("status"), where=f"{where}.status", index=index)
+    side["headers"] = _header_pairs(value.get("headers", []), where=f"{where}.headers", index=index)
+    if "body" in value:
+        side["body"] = _normalize_body(value["body"], where=f"{where}.body", index=index)
+    return side
+
+
+def _normalize_grpc_exchange(value: Mapping[str, Any], *, where: str, index: Optional[int]) -> Json:
+    """Validate an exchange whose ``protocol`` is ``grpc`` (see :func:`normalize_exchange`)."""
+    if "message" in value:
+        raise _fail("`message` needs `protocol: message`", where=where, index=index)
+    if "request" not in value and "response" not in value:
+        raise _fail("an exchange needs a `request`, a `response` or both", where=where, index=index)
+    operation = value.get("operation")
+    if not isinstance(operation, Mapping) or set(operation) != {"service", "method"}:
+        raise _fail("a grpc exchange needs an `operation` of {service, method}", where=where, index=index)
+    exchange: Json = {}
+    if "name" in value:
+        exchange["name"] = _string(value["name"], where=f"{where}.name", index=index, required=True)
+    exchange["protocol"] = PROTOCOL_GRPC
+    exchange["operation"] = {
+        key: _string(operation[key], where=f"{where}.operation.{key}", index=index, required=True)
+        for key in ("service", "method")
+    }
+    expect = value.get("expect", "valid")
+    if expect not in EXPECTATIONS:
+        raise _fail("`expect` must be `valid` or `invalid`", where=f"{where}.expect", index=index)
+    exchange["expect"] = expect
+    for side, keys in (("request", _GRPC_REQUEST_KEYS), ("response", _RESPONSE_KEYS)):
+        if side in value:
+            exchange[side] = _grpc_side(value[side], keys, where=f"{where}.{side}", index=index)
+    return exchange
+
+
 def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[int] = None) -> Json:
     """Validate one exchange and return it in canonical form.
 
     Canonical form: keys in a fixed order, ``protocol`` and ``expect`` filled with their defaults,
     ``headers`` always present (possibly empty), methods upper-cased, nothing else changed. A
     ``protocol: message`` exchange holds a ``message`` instead of a request and a response; a
-    ``protocol: graphql`` request that names no method, URL or path gets ``POST``.
+    ``protocol: graphql`` request that names no method, URL or path gets ``POST``; a
+    ``protocol: grpc`` response's ``status`` is written as its name.
 
     Args:
         value: The exchange as read from JSON or built by a parser.
@@ -527,6 +622,8 @@ def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[i
         raise _fail(f"unknown field `{unknown[0]}`", where=where, index=index)
     if value.get("protocol") == PROTOCOL_MESSAGE:
         return _normalize_message_exchange(value, where=where, index=index)
+    if value.get("protocol") == PROTOCOL_GRPC:
+        return _normalize_grpc_exchange(value, where=where, index=index)
     if "message" in value:
         raise _fail("`message` needs `protocol: message`", where=where, index=index)
     if value.get("protocol") == PROTOCOL_GRAPHQL:

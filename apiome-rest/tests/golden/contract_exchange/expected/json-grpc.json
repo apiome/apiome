@@ -1,0 +1,17 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "grpc",
+      "operation": {
+        "service": "acme.orders.v1.Orders",
+        "method": "GetOrder"
+      },
+      "expect": "valid",
+      "response": {
+        "status": "NOT_FOUND",
+        "headers": []
+      }
+    }
+  ]
+}

@@ -533,7 +533,7 @@ def test_a_message_exchange_is_normalized() -> None:
         ({"protocol": "message", "message": {"channel": "c", "headers": {"a": "b"}}}, "list of {name, value} pairs"),
         ({"protocol": "message", "message": {"channel": "c", "payload": {"json": 1, "text": "x"}}}, "exactly one of"),
         ({"message": {"channel": "c"}, "request": {"method": "GET", "path": "/"}}, "needs `protocol: message`"),
-        ({"protocol": "grpc", "request": {"method": "GET", "path": "/"}}, "one of http, message"),
+        ({"protocol": "soap", "request": {"method": "GET", "path": "/"}}, "one of http, message"),
     ],
 )
 def test_a_malformed_message_exchange_is_refused_naming_the_field(exchange: Dict[str, Any], fragment: str) -> None:

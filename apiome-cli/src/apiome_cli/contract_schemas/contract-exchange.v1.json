@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://api.apiome.dev/v1/contracts/exchange-schema",
   "title": "apiome.contract.exchange/v1",
-  "description": "A document of exchanges for a contract check: HTTP exchanges (a request, a response or both), event messages (`protocol: message`) and GraphQL calls (`protocol: graphql`). Bodies are stored decoded; headers are ordered name/value pairs so repeats survive.",
+  "description": "A document of exchanges for a contract check: HTTP exchanges (a request, a response or both), event messages (`protocol: message`), GraphQL calls (`protocol: graphql`) and gRPC calls (`protocol: grpc`). Bodies are stored decoded; headers are ordered name/value pairs so repeats survive.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "exchanges"],
@@ -26,9 +26,9 @@
       "properties": {
         "name": { "type": "string", "minLength": 1, "description": "A label for the exchange." },
         "protocol": {
-          "enum": ["http", "message", "graphql"],
+          "enum": ["http", "message", "graphql", "grpc"],
           "default": "http",
-          "description": "`http` (the default), `message` for an event message checked against an AsyncAPI channel, or `graphql` for a GraphQL call over HTTP checked against a GraphQL schema."
+          "description": "`http` (the default), `message` for an event message checked against an AsyncAPI channel, `graphql` for a GraphQL call over HTTP checked against a GraphQL schema, or `grpc` for a unary gRPC call checked against protobuf descriptors."
         },
         "operation": { "$ref": "#/$defs/operation" },
         "expect": {
@@ -36,8 +36,8 @@
           "default": "valid",
           "description": "`invalid` asserts that the spec rejects this payload (a negative case)."
         },
-        "request": { "$ref": "#/$defs/request" },
-        "response": { "$ref": "#/$defs/response" },
+        "request": { "description": "The request: an HTTP request, or a gRPC call's metadata and message." },
+        "response": { "description": "The response: an HTTP response, or a gRPC call's status, metadata and message." },
         "message": { "$ref": "#/$defs/message" }
       },
       "if": { "required": ["protocol"], "properties": { "protocol": { "const": "message" } } },
@@ -50,15 +50,34 @@
         "anyOf": [{ "required": ["request"] }, { "required": ["response"] }],
         "if": {
           "required": ["protocol"],
-          "properties": { "protocol": { "const": "graphql" } }
+          "properties": { "protocol": { "const": "grpc" } }
         },
-        "then": { "required": ["request"], "not": { "required": ["operation"] } },
+        "then": {
+          "required": ["operation"],
+          "properties": {
+            "operation": { "required": ["service"] },
+            "request": { "$ref": "#/$defs/grpcRequest" },
+            "response": { "$ref": "#/$defs/grpcResponse" }
+          }
+        },
         "else": {
-          "if": {
-            "required": ["request"],
-            "properties": { "request": { "not": { "required": ["method"] } } }
+          "properties": {
+            "operation": { "not": { "required": ["service"] } },
+            "request": { "$ref": "#/$defs/request" },
+            "response": { "$ref": "#/$defs/response" }
           },
-          "then": { "required": ["operation"] }
+          "if": {
+            "required": ["protocol"],
+            "properties": { "protocol": { "const": "graphql" } }
+          },
+          "then": { "required": ["request"], "not": { "required": ["operation"] } },
+          "else": {
+            "if": {
+              "required": ["request"],
+              "properties": { "request": { "not": { "required": ["method"] } } }
+            },
+            "then": { "required": ["operation"] }
+          }
         }
       }
     },
@@ -92,7 +111,7 @@
       "anyOf": [{ "required": ["channel"] }, { "required": ["messageId"] }]
     },
     "operation": {
-      "description": "Which operation the exchange belongs to: an operationId, or a method and a path template.",
+      "description": "Which operation the exchange belongs to: an operationId, or a method and a path template; for a gRPC call, the service and the method.",
       "oneOf": [
         {
           "type": "object",
@@ -107,6 +126,15 @@
           "properties": {
             "method": { "$ref": "#/$defs/method" },
             "path": { "type": "string", "pattern": "^/", "description": "A path template such as /pets/{petId}." }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["service", "method"],
+          "properties": {
+            "service": { "type": "string", "minLength": 1, "description": "The fully-qualified service, such as acme.orders.v1.Orders." },
+            "method": { "type": "string", "minLength": 1, "description": "The method's name, such as GetOrder." }
           }
         }
       ]
@@ -170,6 +198,34 @@
       "properties": {
         "status": { "type": "integer", "minimum": 100, "maximum": 599 },
         "headers": { "$ref": "#/$defs/headers" },
+        "body": { "$ref": "#/$defs/body" }
+      }
+    },
+    "grpcRequest": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The request side of a gRPC call: its metadata and its message (`json` in the proto3 JSON mapping, or the wire bytes as `base64`).",
+      "properties": {
+        "headers": { "$ref": "#/$defs/headers", "description": "The call's metadata." },
+        "body": { "$ref": "#/$defs/body" }
+      }
+    },
+    "grpcResponse": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["status"],
+      "description": "The reply of a gRPC call: its status, its metadata (trailers included) and its message.",
+      "properties": {
+        "status": {
+          "description": "The gRPC status, by name or by number (0 is OK).",
+          "enum": [
+            "OK", "CANCELLED", "UNKNOWN", "INVALID_ARGUMENT", "DEADLINE_EXCEEDED", "NOT_FOUND", "ALREADY_EXISTS",
+            "PERMISSION_DENIED", "RESOURCE_EXHAUSTED", "FAILED_PRECONDITION", "ABORTED", "OUT_OF_RANGE", "UNIMPLEMENTED",
+            "INTERNAL", "UNAVAILABLE", "DATA_LOSS", "UNAUTHENTICATED",
+            0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16
+          ]
+        },
+        "headers": { "$ref": "#/$defs/headers", "description": "The reply's metadata." },
         "body": { "$ref": "#/$defs/body" }
       }
     }

@@ -173,6 +173,96 @@
       }
     },
     {
+      "code": "grpc.enum.undeclared",
+      "part": "message",
+      "summary": "An enum field holds a number its enum does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "grpc.field.expected",
+      "part": "message",
+      "summary": "A field or oneof required by convention (Protovalidate `required`) is not set.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "grpc.field.required",
+      "part": "message",
+      "summary": "A field the language requires is left out (proto2 `required`, Editions `LEGACY_REQUIRED`).",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "grpc.field.reserved",
+      "part": "message",
+      "summary": "The message carries a field name or number its type reserves: the field was removed.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "grpc.field.type",
+      "part": "message",
+      "summary": "A value does not fit its field's type, or a field was sent with another wire type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "grpc.field.unknown",
+      "part": "message",
+      "summary": "The message carries a field name or number its type does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "grpc.message.encoding",
+      "part": "message",
+      "summary": "The bytes are not the wire encoding of the message type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "grpc.message.missing",
+      "part": "message",
+      "summary": "A call that ends with `OK` has no reply message.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "grpc.oneof.multiple",
+      "part": "message",
+      "summary": "Two members of one `oneof` are set.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
       "code": "message.content-type.undeclared",
       "part": "body",
       "summary": "The message's content type is not the one the message (or the document's default) declares.",

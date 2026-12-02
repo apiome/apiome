@@ -1,0 +1,84 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "One order",
+      "protocol": "grpc",
+      "operation": {
+        "service": "acme.orders.v1.Orders",
+        "method": "GetOrder"
+      },
+      "expect": "valid",
+      "request": {
+        "headers": [
+          {
+            "name": "x-tenant",
+            "value": "acme"
+          }
+        ],
+        "body": {
+          "json": {
+            "orderId": "42"
+          }
+        }
+      },
+      "response": {
+        "status": "OK",
+        "headers": [],
+        "body": {
+          "json": {
+            "id": "42"
+          }
+        }
+      }
+    },
+    {
+      "name": "The same order, as bytes",
+      "protocol": "grpc",
+      "operation": {
+        "service": "acme.orders.v1.Orders",
+        "method": "GetOrder"
+      },
+      "expect": "valid",
+      "request": {
+        "headers": [],
+        "body": {
+          "base64": "CgI0Mg=="
+        }
+      },
+      "response": {
+        "status": "OK",
+        "headers": [
+          {
+            "name": "x-cache",
+            "value": "hit"
+          }
+        ],
+        "body": {
+          "base64": "CgI0Mg=="
+        }
+      }
+    },
+    {
+      "name": "No such order",
+      "protocol": "grpc",
+      "operation": {
+        "service": "acme.orders.v1.Orders",
+        "method": "GetOrder"
+      },
+      "expect": "invalid",
+      "request": {
+        "headers": [],
+        "body": {
+          "json": {
+            "orderId": 404
+          }
+        }
+      },
+      "response": {
+        "status": "NOT_FOUND",
+        "headers": []
+      }
+    }
+  ]
+}

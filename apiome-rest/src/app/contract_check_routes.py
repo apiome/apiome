@@ -121,8 +121,8 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
     "/{tenant_slug}/contracts/check",
     summary="Check exchanges against a version",
     description=(
-        "Check recorded HTTP exchanges — requests, responses or both — event messages and GraphQL calls "
-        "against one version of a spec, and store nothing.\n\n"
+        "Check recorded HTTP exchanges — requests, responses or both — event messages, GraphQL calls "
+        "and gRPC calls against one version of a spec, and store nothing.\n\n"
         "- **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version "
         "label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a "
         "project's newest published revision).\n"
@@ -133,8 +133,8 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         "`413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n"
         "- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one "
         "exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl "
-        "command, event messages or GraphQL calls; `source` says which, detected otherwise). At most 5,000 "
-        "exchanges, 2 MiB per body.\n"
+        "command, event messages, GraphQL calls or gRPC calls; `source` says which, detected otherwise). At "
+        "most 5,000 exchanges, 2 MiB per body.\n"
         "- **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a `message` (`channel`, "
         "`messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is "
         "checked against the version's AsyncAPI document: it is resolved to a channel (by id or address "
@@ -150,12 +150,19 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         "(`graphql.*` codes). `source: graphql` reads calls written plainly: one or an array of `{query, "
         "variables, operationName, response, status}`. A version without a GraphQL schema, or a request without "
         "a readable document, leaves the call `unchecked`.\n"
+        "- **gRPC calls** (SCT-8.3) — an exchange with `protocol: grpc` names its `operation` as `{service, "
+        "method}`, and its `request` and `response` carry `headers` (the metadata), a `body` (the message as "
+        "proto3 JSON, or its wire bytes as `base64`) and, on the response, a gRPC `status`. Both messages are "
+        "checked against the version's protobuf descriptors (`grpc.*` codes). `source: grpc` reads calls written "
+        "plainly: one or an array of `{service, method, request, reply, status}`. A streaming method is "
+        "`unsupported`, and descriptors that cannot be built leave the call `unchecked`.\n"
         "- **Options** — `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` "
         "reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an "
         "optional `expires`) and `base_path` (replaces the spec's servers).\n\n"
         "The report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved "
         "operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` "
-        "(every operation, message and root field of the version and how many exchanges reached it) and the expired "
+        "(every operation, message, root field and unary method of the version and how many exchanges reached "
+        "it) and the expired "
         "ignore rules. "
         "`Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report "
         "in that format.\n\n"
@@ -196,7 +203,7 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
                 "cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with "
                 "`reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or "
                 "`contracts-check-spec-unreadable` (the version has no HTTP operations, no AsyncAPI "
-                "channels and no GraphQL schema)."
+                "channels and no GraphQL schema, and is not protobuf)."
             )
         },
         429: {"description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."},

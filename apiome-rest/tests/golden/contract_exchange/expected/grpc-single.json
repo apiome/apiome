@@ -1,0 +1,22 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "grpc",
+      "operation": {
+        "service": "acme.orders.v1.Orders",
+        "method": "GetOrder"
+      },
+      "expect": "valid",
+      "response": {
+        "status": "OK",
+        "headers": [],
+        "body": {
+          "json": {
+            "id": "42"
+          }
+        }
+      }
+    }
+  ]
+}

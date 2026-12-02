@@ -377,10 +377,13 @@ def validate_fields(fields: ContractFields) -> ContractFields:
 
 def _default_name(exchange: Mapping[str, Any], index: int) -> str:
     """A case name when none was given: ``GET /pets/1``, ``MESSAGE orders.created``,
-    ``GRAPHQL GetUser`` (the operation name), else ``Case 4``."""
+    ``GRAPHQL GetUser`` (the operation name), ``GRPC Orders/GetOrder``, else ``Case 4``."""
     message = exchange.get("message")
     if isinstance(message, Mapping) and (message.get("channel") or message.get("messageId")):
         return f"MESSAGE {message.get('channel') or message.get('messageId')}"[:_MAX_NAME]
+    if exchange.get("protocol") == "grpc":
+        called = exchange.get("operation") or {}
+        return f"GRPC {str(called.get('service')).rsplit('.', 1)[-1]}/{called.get('method')}"[:_MAX_NAME]
     request = exchange.get("request")
     if exchange.get("protocol") == "graphql" and isinstance(request, Mapping):
         body = (request.get("body") or {}).get("json")

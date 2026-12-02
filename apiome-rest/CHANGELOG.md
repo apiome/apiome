@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.930.0] - 2026-12-02
+
+### Added
+- **gRPC calls checked against protobuf descriptors (SCT-8.3, #7420).** OpenAPI 1.751.0. No migration.
+  - An `apiome.contract.exchange/v1` exchange may be `protocol: grpc`: an `operation` of `{service,
+    method}`, and a `request` and `response` holding metadata (`headers`), a message (`body`: proto3 JSON,
+    or wire bytes as `base64`) and a gRPC `status`. `POST /v1/tenants/{tenant}/contracts/check` checks both
+    messages against the descriptors the version was imported from.
+  - Checks: encoding, unknown and reserved fields, value and wire types, proto2 / `LEGACY_REQUIRED`
+    fields, Protovalidate `required` fields and oneofs (severity by profile), oneofs and enum numbers.
+    Nine new `grpc.*` rule codes with a severity in every profile.
+  - `source: grpc` (and its detection) reads calls written plainly: one or an array of `{service, method,
+    metadata, request | requestBase64, reply | replyBase64, status}`.
+  - Streaming methods are `unsupported`; `no-descriptors` (not protobuf, or descriptors that cannot be
+    built), `no-service` and `no-method` leave the call `unchecked`; metadata is an unchecked part.
+  - gRPC cases are stored, redacted, written to contract files, run and counted: coverage lists the unary
+    methods. A protobuf version is no longer refused with `contracts-check-spec-unreadable`.
+
 ## [1.929.0] - 2026-12-02
 
 ### Added

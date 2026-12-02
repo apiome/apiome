@@ -1,0 +1,5 @@
+{
+  "protocol": "grpc",
+  "operation": {"service": "acme.orders.v1.Orders", "method": "GetOrder"},
+  "response": {"status": 5}
+}

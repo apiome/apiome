@@ -71,6 +71,7 @@ from .contract_credentials import (
     query_pairs,
     rewrite_target,
 )
+from .contract_exchange import PROTOCOL_GRPC
 from .contract_model import ContractInvalidError, Redactor
 from .intake_secret_scrub import scrub_document_text
 from .mock_capture import (
@@ -297,8 +298,8 @@ class _ContractRedactor:
 
     def _operation(self, exchange: Mapping[str, Any]) -> Optional[Tuple[str, str]]:
         """``(method, path template)`` of the operation the exchange resolves to, if any."""
-        if self.index is None:
-            return None
+        if self.index is None or exchange.get("protocol") == PROTOCOL_GRPC:
+            return None  # A gRPC call (SCT-8.3) is on no HTTP operation: replaced values are placeholders.
         resolution = resolve_exchange(self.index, exchange)
         if not resolution.resolved or resolution.operation is None:
             return None

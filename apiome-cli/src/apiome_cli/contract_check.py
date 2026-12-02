@@ -292,7 +292,7 @@ def read_inputs(
         raise CheckInputError("--har-filter applies to HAR captures, and no input is one.")
     if operation:
         for exchange in result.exchanges:
-            # A message names its channel and a GraphQL document its fields: the hint is for HTTP calls.
+            # A message names its channel, a GraphQL document its fields, a gRPC call its method: the hint is for HTTP.
             if exchange.get("protocol", PROTOCOL_HTTP) == PROTOCOL_HTTP:
                 exchange.setdefault("operation", dict(operation))
     try:

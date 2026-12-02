@@ -111,6 +111,8 @@ def _check_golden(name: str, actual: str) -> None:
         ("message-single.json", "message"),
         ("graphql-calls.json", "graphql"),
         ("graphql-single.json", "graphql"),
+        ("grpc-calls.json", "grpc"),
+        ("grpc-single.json", "grpc"),
     ],
 )
 def test_each_source_is_read_and_sent_as_one_document(httpx_mock: Any, input_name: str, source: str) -> None:
@@ -171,6 +173,23 @@ def test_from_graphql_reads_graphql_calls(httpx_mock: Any) -> None:
     assert exchanges[2]["response"]["status"] == 400
     assert not any("operation" in exchange for exchange in exchanges)
     _check_golden("graphql.txt", result.stdout)
+
+
+def test_from_grpc_reads_grpc_calls(httpx_mock: Any) -> None:
+    """SCT-8.3: ``--from grpc`` sends ``protocol: grpc`` exchanges, ``--operation`` never replaces the
+    method a call names, and the table names each call by its procedure path."""
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("grpc"))
+
+    arguments = [*_BASE, "--from", "grpc", "--operation", "getOrder", str(_INPUTS / "grpc-calls.json")]
+    result = runner.invoke(app, arguments)
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    exchanges = _sent(httpx_mock)["exchanges"]["exchanges"]
+    assert [exchange["protocol"] for exchange in exchanges] == ["grpc", "grpc", "grpc"]
+    assert all(exchange["operation"]["method"] == "GetOrder" for exchange in exchanges)
+    assert exchanges[1]["response"]["body"] == {"base64": "CgI0Mg=="}
+    assert exchanges[2]["response"]["status"] == "NOT_FOUND"
+    _check_golden("grpc.txt", result.stdout)
 
 
 def test_from_message_refuses_a_file_that_is_not_messages(httpx_mock: Any) -> None:

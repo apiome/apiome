@@ -1,0 +1,24 @@
+---
+slug: contracts-grpc-calls
+title: "Check gRPC calls against your descriptors"
+description: "A unary gRPC call's request and reply are checked against a version's protobuf descriptors."
+authors: [apiome]
+---
+
+A contract check now reads unary gRPC calls. Give it the service, the method and the messages, and they
+are checked against the protobuf descriptors of the version you choose — before a renumbered field
+reaches production. See [gRPC calls](/ship/contracts/contracts-other-protocols#grpc-calls).
+
+{/* truncate */}
+
+- **Both encodings.** A message is proto3 JSON, or its wire bytes as base64 (with or without a gRPC frame
+  prefix).
+- **What is found.** Unknown and reserved fields, values and wire types that do not fit, required fields
+  left out, two members of one `oneof`, and enum numbers nobody declares. Fields Protovalidate marks
+  `required` are an error, a warning or a note, depending on the strictness profile.
+- **Nine new `grpc.*` rules**, each with a severity in every profile.
+- **Unchecked is said, not guessed.** Streaming methods are `unsupported`, and descriptors that cannot be
+  built leave the call **Unchecked**, with the reason.
+- **Everywhere a check runs.** Run `apiome contract check calls.json --from grpc`, send `source: grpc` to
+  `POST …/contracts/check`, or give an exchange document with `protocol: grpc`. A call can be a case of a
+  saved contract and runs like any other.

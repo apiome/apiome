@@ -1376,11 +1376,11 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   },
   {
     id: 'contracts-other-protocols',
-    title: 'Event messages and GraphQL',
-    summary: 'Check event messages against AsyncAPI channels and GraphQL calls against a schema.',
+    title: 'Event messages, GraphQL and gRPC',
+    summary: 'Check event messages, GraphQL calls and gRPC calls against the version’s own schema.',
     page: 'apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx',
     section: 'reference',
-    keywords: ['protocol message', 'channel', 'topic', 'queue', 'routing key', 'record key', 'correlation id', 'headers', 'payload', 'payloadBase64', 'avro', 'protobuf', 'proto3', 'json schema', 'schema registry', 'oneOf', 'messageId', 'no-channel', 'no-message', 'ambiguous', 'unchecked', '--from message', 'asyncapi', 'protocol graphql', 'query', 'mutation', 'variables', 'operationName', 'selection set', 'partial data', 'no-schema', 'no-document', 'persisted query', '--from graphql', 'detected: event messages', 'bindings', 'consumer reading', 'provider reading'],
+    keywords: ['protocol message', 'channel', 'topic', 'queue', 'routing key', 'record key', 'correlation id', 'headers', 'payload', 'payloadBase64', 'avro', 'protobuf', 'proto3', 'json schema', 'schema registry', 'oneOf', 'messageId', 'no-channel', 'no-message', 'ambiguous', 'unchecked', '--from message', 'asyncapi', 'protocol graphql', 'query', 'mutation', 'variables', 'operationName', 'selection set', 'partial data', 'no-schema', 'no-document', 'persisted query', '--from graphql', 'protocol grpc', 'unary', 'descriptors', 'wire bytes', 'reserved field', 'protovalidate', 'streaming', 'unsupported', 'no-descriptors', 'no-service', '--from grpc', 'detected: event messages', 'bindings', 'consumer reading', 'provider reading'],
   },
   {
     id: 'contract-files',

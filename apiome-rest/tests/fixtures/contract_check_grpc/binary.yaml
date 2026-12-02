@@ -1,0 +1,70 @@
+description: The same kinds of calls with their messages in the wire format, base64-encoded.
+calls:
+  - name: A call that fits
+    verdict: passed
+    method: GetOrder
+    # order 42, every field set
+    requestBase64: "CgI0Mg=="
+    replyBase64: "CgI0MhACGgcKA0EtMRACIOIJMgYIoNi/2AY6BwoDQS0xEANCCQgBEgUKA0EtMWIDcGRmggEFSU5WLTc="
+  - name: Messages in gRPC frames
+    verdict: passed
+    method: GetOrder
+    # the same call, each message behind a 5-byte frame prefix
+    requestBase64: "AAAAAAQKAjQy"
+    replyBase64: "AAAAADsKAjQyEAIaBwoDQS0xEAIg4gkyBgig2L/YBjoHCgNBLTEQA0IJCAESBQoDQS0xYgNwZGaCAQVJTlYtNw=="
+  - name: Bytes that are no message
+    verdict: failed
+    method: GetOrder
+    # three 0xff bytes
+    replyBase64: "////"
+  - name: A renumbered field
+    verdict: failed
+    method: GetOrder
+    # order 42, and field 36 = "abc"
+    replyBase64: "CgI0MqICA2FiYw=="
+  - name: A removed field, by its reserved number
+    verdict: failed
+    method: GetOrder
+    # order 42, and field 5 = 12
+    replyBase64: "CgI0MigM"
+  - name: A retyped field
+    verdict: failed
+    method: GetOrder
+    # order 42, and field 4 (int64) sent as the string "12.5"
+    replyBase64: "CgI0MiIEMTIuNQ=="
+  - name: A problem inside a map and a list
+    verdict: failed
+    method: GetOrder
+    # lines[0] and by_row[7] each with field 3 = 1
+    replyBase64: "GgcKA0EtMRgBQgkIBxIFCgFCGAE="
+  - name: A field the language requires is left out
+    verdict: failed
+    method: GetOrder
+    # an empty message
+    requestBase64: ""
+  - name: Required by convention is a warning under the balanced profile
+    verdict: passed
+    method: PlaceOrder
+    # an order with one line, no sku and no buyer
+    requestBase64: "CgQaAhAB"
+  - name: Enum numbers nobody declares
+    verdict: passed
+    method: GetOrder
+    # status (open enum) = 9, channel (closed enum) = 5
+    replyBase64: "EAloBQ=="
+  - name: An extension the descriptors do not declare
+    verdict: passed
+    method: GetOrder
+    # order 42, and field 100 = 1
+    replyBase64: "CgI0MqAGAQ=="
+  - name: An Any of a declared type
+    verdict: failed
+    method: GetOrder
+    # an Any holding an empty GetOrderRequest
+    replyBase64: "cjQKMnR5cGUuZ29vZ2xlYXBpcy5jb20vYWNtZS5vcmRlcnMudjEuR2V0T3JkZXJSZXF1ZXN0"
+  - name: An error with no reply message
+    verdict: passed
+    method: GetOrder
+    # order id 42
+    requestBase64: "CgI0Mg=="
+    status: NOT_FOUND

@@ -1,0 +1,71 @@
+// The service every gRPC contract check fixture calls — SCT-8.3 (#7420).
+// orders.binpb is this file compiled: see contract_check_grpc_fixtures.py.
+edition = "2023";
+
+package acme.orders.v1;
+
+import "buf/validate/validate.proto";
+import "google/protobuf/any.proto";
+import "google/protobuf/timestamp.proto";
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  STATUS_NEW = 1;
+  STATUS_SHIPPED = 2;
+}
+
+enum Channel {
+  option features.enum_type = CLOSED;
+  CHANNEL_WEB = 0;
+  CHANNEL_STORE = 1;
+}
+
+message Line {
+  string sku = 1 [(buf.validate.field).required = true];
+  int32 quantity = 2;
+}
+
+message Order {
+  reserved 5, 9 to 11;
+  reserved old_total;
+  extensions 100 to 199;
+
+  string id = 1;
+  Status status = 2;
+  repeated Line lines = 3;
+  int64 total_cents = 4;
+  google.protobuf.Timestamp placed_at = 6;
+  map<string, int32> stock = 7;
+  map<int32, Line> by_row = 8;
+  bytes receipt = 12;
+  Channel channel = 13;
+  google.protobuf.Any detail = 14;
+  oneof payment {
+    string card_token = 15;
+    string invoice = 16;
+  }
+  repeated Status history = 17;
+  Order parent = 18;
+}
+
+message GetOrderRequest {
+  string order_id = 1 [features.field_presence = LEGACY_REQUIRED];
+}
+
+message PlaceOrderRequest {
+  Order order = 1 [(buf.validate.field).required = true];
+  oneof buyer {
+    option (buf.validate.oneof).required = true;
+    string customer_id = 2;
+    string guest_email = 3;
+  }
+}
+
+service Orders {
+  rpc GetOrder(GetOrderRequest) returns (Order);
+  rpc PlaceOrder(PlaceOrderRequest) returns (Order);
+  rpc WhenPlaced(GetOrderRequest) returns (google.protobuf.Timestamp);
+  rpc WatchOrders(GetOrderRequest) returns (stream Order);
+  rpc UploadOrders(stream Order) returns (Order);
+  rpc SyncOrders(stream Order) returns (stream Order);
+}

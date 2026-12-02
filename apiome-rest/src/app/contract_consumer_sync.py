@@ -286,7 +286,7 @@ def surface_of_run(
         if exchange.get("expect") == "invalid":
             continue
         if exchange.get("protocol", "http") != "http":
-            continue  # Event messages (SCT-8.1) and GraphQL calls (SCT-8.2) are no part of the HTTP surface declared.
+            continue  # Event messages and GraphQL and gRPC calls (SCT-8.1 – 8.3) are no HTTP surface.
         request, response = exchange.get("request") or {}, exchange.get("response") or {}
         resolved = (entry.get("resolution") or {}).get("operation")
         operation = (
