@@ -1,0 +1,19 @@
+---
+slug: contract-trace-cli
+title: "Check a workflow trace from the terminal"
+description: "apiome contract trace checks a recorded Arazzo workflow run, step by step."
+authors: [apiome]
+---
+
+`apiome contract trace` checks a recorded run of an Arazzo workflow — a trace file or a HAR — with one
+command. See [Contracts from the CLI](/ship/contracts/contracts-cli#check-a-workflow-trace).
+
+{/* truncate */}
+
+- **A step table.** One row per call: the step, its operation, how many criteria held, the data-flow
+  verdict and the step's verdict. Retried calls are marked superseded.
+- **Same options as `contract check`.** `--profile`, `--mode`, `--ignore`, `--format junit|md|sarif`,
+  `--json` and `--fail-on-unchecked`, with the same exit codes (`9` failed, `8` unchecked).
+- **JUnit with one test per step**, so a pipeline shows which step broke.
+- **Check, don't run.** `apiome contract trace` only checks a recording; `apiome arazzo run` executes a
+  workflow, and `--save-trace` writes the file this command checks.

@@ -338,6 +338,19 @@ criterion changed. The report says `"recorded": "status"`.
 
 ## Check a trace from the API
 
+### Check from the CLI
+
+`apiome contract trace` checks a trace file or a HAR from a terminal and exits `9` when a step fails:
+
+```bash
+apiome contract trace checkout.trace.json \
+  --project checkout-flows --version 1.0.0 --workflow checkout-flow --format junit --out trace.xml
+```
+
+It prints a step table and takes the options of the API below. Its JUnit file has one test per step.
+See [Check a workflow trace](contracts-cli.mdx#check-a-workflow-trace). It only *checks* a recording;
+`apiome arazzo run` *executes* a workflow.
+
 `POST /v1/tenants/{tenant}/contracts/check-trace` checks one trace and stores nothing.
 
 ```bash

@@ -1,8 +1,8 @@
 ---
 title: "Contracts from the CLI"
-description: Check payloads, run contract suites and manage saved contracts with apiome contract.
+description: Check payloads and workflow traces, run contract suites and manage saved contracts with apiome contract.
 sidebar_position: 9
-tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record, push, pull, runs, delete, restore]
+tags: [contracts, testing, cli, trace, arazzo, workflow, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record, push, pull, runs, delete, restore]
 ---
 
 `apiome contract` brings Contracts to a terminal and a pipeline:
@@ -10,14 +10,13 @@ tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exi
 | Command | What it does |
 | --- | --- |
 | [`apiome contract check`](#check-a-payload) | Checks recorded requests and responses against a project version. Stores nothing. |
+| [`apiome contract trace`](#check-a-workflow-trace) | Checks a recorded run of an [Arazzo workflow](workflow-traces.mdx) — a trace file or a HAR — step by step. Stores nothing. |
 | [`apiome contract test`](#run-a-suite-of-contracts) | Runs a folder of [contract files](contract-files.mdx), or saved contracts, as one suite with JUnit and exit codes for CI. |
 | [`apiome contract list`, `show`](#list-and-read-saved-contracts) | Lists [saved contracts](saved-contracts.mdx) and shows one with its cases and latest verdicts. |
 | [`apiome contract push`, `pull`](#push-and-pull-contract-files) | Saves contract files to the workspace, and downloads saved contracts as files. |
 | [`apiome contract runs`](#read-run-history) | Lists a contract's [runs](contract-runs.mdx) and shows one, as text, JUnit or Markdown. |
 | [`apiome contract delete`, `restore`](#delete-and-restore) | Deletes a saved contract, and brings it back. |
 | `apiome contract suite` | Compiles a version's executable contract suite (see the [CLI reference](../../reference/cli/contract.md#contract-suite)). |
-
-Checking a single workflow trace from the terminal is not yet available.
 
 Before you start, [install the CLI](../../reference/install-the-cli.md) and
 [sign it in](../../reference/sign-in-the-cli.mdx). In a pipeline, use an API key with the
@@ -169,6 +168,68 @@ same file the API gives for that `Accept` header.
 
 All codes are listed in [Exit codes](../../reference/cli/exit-codes.md); every option is in the
 [`apiome contract` reference](../../reference/cli/contract.md#contract-check).
+
+## Check a workflow trace
+
+`apiome contract trace` checks a **recording** of an [Arazzo workflow](workflow-traces.mdx) run: each
+call is mapped to a step of the stored workflow and checked — the operation, the step's success
+criteria, the values passed between steps, and the order. Nothing is stored.
+
+```bash
+apiome contract trace checkout.trace.json \
+  --project checkout-flows --version 1.0.0 --workflow checkout-flow
+```
+
+`--project` and `--version` (or `--catalog`) name the version that **stores the workflow**. The steps
+are checked against the one OpenAPI version they call; when they call several, name it with
+`--spec project/shop/2.0.0`.
+
+> `apiome contract trace` only **checks** what was recorded. [`apiome arazzo run`](../../reference/cli/arazzo.md)
+> **executes** a workflow against a target, and its `--save-trace FILE` writes the trace this command checks.
+
+### What you give it
+
+| Input | How |
+| --- | --- |
+| A [trace file](workflow-traces.mdx#the-trace-file) | `apiome contract trace checkout.trace.json …`. It names its own workflow; `--workflow` is only needed to confirm it. |
+| A HAR capture | `apiome contract trace capture.har --workflow checkout-flow …`. `--inputs inputs.json` gives the workflow's inputs; `--har-filter url=*/api/*` (also `method=`, `status=2xx`) keeps only matching entries. |
+| Standard input | `-` as the file. |
+
+`--from trace|har` names the kind of file; without it, a JSON file with a `log` member is read as a HAR
+and any other as a trace. `--profile`, `--mode`, `--ignore CODE[:reason]`, `--base-path`,
+`--format junit|md|sarif`, `--out`, `--json` and `--fail-on-unchecked` work as for
+[`apiome contract check`](#check-a-payload).
+
+### What you see
+
+One row per recorded call, with the step, its operation, how many of its criteria held, the data-flow
+verdict and the step's verdict; a call retried by the workflow's `onFailure` is marked *superseded*.
+Findings follow, then one summary line.
+
+```text
+Trace check of workflow checkout-flow (project/checkout-flows/1.0.0): failed
+Steps checked against project/shop/1.0.0 (version 1.0.0)
+Profile balanced · provider reading
+
+  Call  Step                    Operation               Criteria    Data flow  Verdict
+  #1    createCart              POST /carts             failed 0/1  —          superseded
+  #2    createCart (attempt 2)  POST /carts             passed 1/1  —          passed
+  #3    addItem                 POST /carts/{id}/items  passed 1/1  failed     failed
+  #4    checkout                POST /checkout          failed 1/2  passed     failed
+
+Findings:
+  addItem   workflow.dataflow.mismatch   Step `addItem`: path parameter `id` was sent as `8`, but the workflow passes `7` at /request/path
+  checkout  workflow.criteria.failed     Step `checkout`: `$.order` does not hold: $response.body does not match jsonpath '$.order' at /response
+  order     workflow.order.extra-call    POST /checkout came after the workflow ended at /steps/4
+
+Summary: 5 calls · 1 passed · 2 failed · 0 unchecked · 1 superseded by a retry
+```
+
+`--format junit --out trace.xml` writes **one test per checked call** (named `#3 addItem`) plus one for
+the order and completeness check, so a pipeline shows which step broke.
+
+Exit codes are those of [`apiome contract check`](#exit-codes): `0` passed, `9` a step failed, `8`
+something was unchecked (with `--fail-on-unchecked`), `1` the check could not run, `2` a usage problem.
 
 ## Run a suite of contracts
 
