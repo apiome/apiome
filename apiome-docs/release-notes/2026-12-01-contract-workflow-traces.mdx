@@ -1,0 +1,23 @@
+---
+slug: contract-workflow-traces
+title: "Check a workflow trace in the browser"
+description: "See whether recorded calls follow an Arazzo workflow, step by step."
+authors: [apiome]
+---
+
+The **Contracts** area has a **Workflows** tab. Give it a HAR or a trace, and it says which call was
+which step of a stored Arazzo workflow and how each step went. See
+[Workflow traces](/ship/contracts/workflow-traces#in-the-app).
+
+{/* truncate */}
+
+- **Pick a workflow, add a trace.** Choose the project, version and workflow, then upload or paste. A
+  HAR can be narrowed with a filter and given the workflow's inputs.
+- **Fix the mapping by hand.** Every call shows its step and how it was found. Pick another step and the
+  trace is checked again.
+- **A verdict per step.** The step rail opens on the first failure: the operation check, each success
+  criterion with expected and actual, and the values passed between steps. Credentials are never shown.
+- **Unsupported steps say so.** A step that calls another workflow is named and left out of the verdict.
+- **Keep it.** **Save as a contract case** stores the whole trace, and it runs with the contract.
+
+The trace report of the REST API now lists every value passed between steps in `steps[].dataflow`.

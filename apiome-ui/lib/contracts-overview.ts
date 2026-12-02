@@ -134,7 +134,7 @@ export const CONTRACT_TESTING_TABS: readonly ContractTestingTab[] = [
     label: 'Workflows',
     href: `${CONTRACTS_ROUTE}/workflows`,
     description: 'Check a recorded trace against an Arazzo workflow',
-    shipped: false,
+    shipped: true,
   },
   {
     id: 'settings',
@@ -593,8 +593,8 @@ export const LIST_COMMAND = 'apiome contract list';
 /**
  * "Start something", grouped by who is asking (the mockup's three cards). **Check a payload** opens
  * its page (SCT-6.2); **New contract** and **Import contract files** open their dialogs on the
- * Contracts list (SCT-6.3); **Run history** opens the Runs page (SCT-6.5); until SCT-6.6 ships its
- * screen, **Check a workflow trace** opens its `apiome contract` command.
+ * Contracts list (SCT-6.3); **Run history** opens the Runs page (SCT-6.5); **Check a workflow trace**
+ * opens its page (SCT-6.6). **Test contracts in CI** is a command.
  */
 export const WAYS_IN: readonly WayInGroup[] = [
   {
@@ -611,7 +611,7 @@ export const WAYS_IN: readonly WayInGroup[] = [
         id: 'trace',
         title: 'Check a workflow trace',
         description: 'A recorded sequence of calls against an Arazzo workflow.',
-        command: TRACE_COMMAND,
+        route: `${CONTRACTS_ROUTE}/workflows`,
       },
     ],
   },

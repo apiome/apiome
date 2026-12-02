@@ -1,0 +1,2116 @@
+{
+  "criterion": {
+    "body": {
+      "basePath": null,
+      "expiredIgnores": [],
+      "format": "apiome.contract.trace-report/v1",
+      "mode": "provider",
+      "order": {
+        "findings": [],
+        "missing": [],
+        "unchecked": [
+          {
+            "exchangePointer": "/steps",
+            "part": "step",
+            "reason": "Step `sendReceipt` runs another workflow, which a trace check does not follow",
+            "specPointer": "/workflows/0/steps/3"
+          }
+        ],
+        "unmapped": [],
+        "unsupported": [
+          {
+            "index": 3,
+            "reason": "calls-workflow",
+            "stepId": "sendReceipt"
+          }
+        ],
+        "verdict": "passed"
+      },
+      "profile": "balanced",
+      "spec": {
+        "artifactSlug": "shop",
+        "kind": "project",
+        "ref": "project/shop/1.0.0",
+        "revisionId": "22222222-2222-4222-8222-222222222222",
+        "versionLabel": "1.0.0"
+      },
+      "steps": [
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 0,
+          "findings": [],
+          "outputs": [
+            "cartId"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "createCart",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 >= 200 && 201 < 300",
+              "condition": "$statusCode >= 200 && $statusCode < 300",
+              "expected": "$statusCode >= 200 && $statusCode < 300",
+              "implicit": true,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": "7",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "target": "path parameter id"
+            },
+            {
+              "actual": "t-1",
+              "exchangePointer": "/request/headers/0/value",
+              "expected": "t-1",
+              "expression": "$inputs.traceId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/1/value",
+              "target": "header parameter X-Trace"
+            },
+            {
+              "actual": "A-1",
+              "exchangePointer": "/request/body/json/sku",
+              "expected": "A-1",
+              "expression": "$inputs.sku",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/sku",
+              "target": "body value /sku"
+            },
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cart",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/cart",
+              "target": "body value /cart"
+            }
+          ],
+          "exchange": 1,
+          "findings": [],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "addItem",
+              "path": "/carts/{id}/items",
+              "pointer": "/paths/~1carts~1{id}~1items/post"
+            },
+            "outcome": "matched",
+            "path": "/carts/7/items",
+            "pathParameters": {
+              "id": "7"
+            },
+            "reason": "POST /carts/7/items is POST /carts/{id}/items",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "addItem",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "failed",
+            "dataflow": "passed",
+            "operation": "passed",
+            "outputs": "failed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            },
+            {
+              "actual": "{}",
+              "condition": "$.order",
+              "context": "$response.body",
+              "expected": "jsonpath $.order on $response.body",
+              "implicit": false,
+              "message": "$response.body does not match jsonpath '$.order'",
+              "outcome": "failed",
+              "type": "jsonpath"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cartId",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/2/requestBody/replacements/0/value",
+              "target": "body value /cartId"
+            }
+          ],
+          "exchange": 2,
+          "findings": [
+            {
+              "actual": "{}",
+              "code": "workflow.criteria.failed",
+              "exchangePointer": "/response",
+              "expected": "jsonpath $.order on $response.body",
+              "message": "Step `checkout`: `$.order` does not hold: $response.body does not match jsonpath '$.order'",
+              "part": "criteria",
+              "severity": "error",
+              "specPointer": "/workflows/0/steps/2/successCriteria/1",
+              "step": "checkout"
+            },
+            {
+              "code": "workflow.outputs.unresolved",
+              "exchangePointer": "/response",
+              "expected": "$response.body#/order",
+              "message": "Step `checkout`: output `order` cannot be read from the recorded exchange: $response.body#/order: JSON Pointer '/order': no member 'order'",
+              "part": "outputs",
+              "severity": "error",
+              "specPointer": "/workflows/0/steps/2/outputs/order",
+              "step": "checkout"
+            }
+          ],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "checkout",
+              "path": "/checkout",
+              "pointer": "/paths/~1checkout/post"
+            },
+            "outcome": "matched",
+            "path": "/checkout",
+            "pathParameters": {},
+            "reason": "POST /checkout is POST /checkout",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "checkout",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "failed"
+        }
+      ],
+      "summary": {
+        "byCode": {
+          "workflow.criteria.failed": 1,
+          "workflow.outputs.unresolved": 1
+        },
+        "byVerdict": {
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 0
+        },
+        "exchanges": 3,
+        "steps": 3,
+        "superseded": 0
+      },
+      "verdict": "failed",
+      "workflow": {
+        "id": "checkout-flow",
+        "ref": "project/checkout-flows/1.0.0",
+        "revisionId": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    "status": 200,
+    "trace": {
+      "format": "apiome.contract.trace/v1",
+      "inputs": {
+        "sku": "A-1",
+        "traceId": "t-1"
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "id": 7,
+                "total": 0
+              }
+            },
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cart": 7,
+                "sku": "A-1"
+              }
+            },
+            "headers": [
+              {
+                "name": "X-Trace",
+                "value": "t-1"
+              }
+            ],
+            "method": "POST",
+            "path": "/carts/7/items",
+            "query": [
+              {
+                "name": "currency",
+                "value": "EUR"
+              }
+            ]
+          },
+          "response": {
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cartId": 7
+              }
+            },
+            "method": "POST",
+            "path": "/checkout"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {}
+            },
+            "status": 201
+          }
+        }
+      ],
+      "workflow": "checkout-flow"
+    }
+  },
+  "dataflow": {
+    "body": {
+      "basePath": null,
+      "expiredIgnores": [],
+      "format": "apiome.contract.trace-report/v1",
+      "mode": "provider",
+      "order": {
+        "findings": [],
+        "missing": [],
+        "unchecked": [
+          {
+            "exchangePointer": "/steps",
+            "part": "step",
+            "reason": "Step `sendReceipt` runs another workflow, which a trace check does not follow",
+            "specPointer": "/workflows/0/steps/3"
+          }
+        ],
+        "unmapped": [],
+        "unsupported": [
+          {
+            "index": 3,
+            "reason": "calls-workflow",
+            "stepId": "sendReceipt"
+          }
+        ],
+        "verdict": "passed"
+      },
+      "profile": "balanced",
+      "spec": {
+        "artifactSlug": "shop",
+        "kind": "project",
+        "ref": "project/shop/1.0.0",
+        "revisionId": "22222222-2222-4222-8222-222222222222",
+        "versionLabel": "1.0.0"
+      },
+      "steps": [
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 0,
+          "findings": [],
+          "outputs": [
+            "cartId"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "createCart",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "failed",
+            "operation": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 >= 200 && 201 < 300",
+              "condition": "$statusCode >= 200 && $statusCode < 300",
+              "expected": "$statusCode >= 200 && $statusCode < 300",
+              "implicit": true,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": "8",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "failed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "target": "path parameter id"
+            },
+            {
+              "actual": "t-1",
+              "exchangePointer": "/request/headers/0/value",
+              "expected": "t-1",
+              "expression": "$inputs.traceId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/1/value",
+              "target": "header parameter X-Trace"
+            },
+            {
+              "actual": "A-1",
+              "exchangePointer": "/request/body/json/sku",
+              "expected": "A-1",
+              "expression": "$inputs.sku",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/sku",
+              "target": "body value /sku"
+            },
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cart",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/cart",
+              "target": "body value /cart"
+            }
+          ],
+          "exchange": 1,
+          "findings": [
+            {
+              "actual": "8",
+              "code": "workflow.dataflow.mismatch",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "message": "Step `addItem`: path parameter `id` was sent as `8`, but the workflow passes `7`",
+              "part": "dataflow",
+              "severity": "error",
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "step": "addItem"
+            }
+          ],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "addItem",
+              "path": "/carts/{id}/items",
+              "pointer": "/paths/~1carts~1{id}~1items/post"
+            },
+            "outcome": "matched",
+            "path": "/carts/8/items",
+            "pathParameters": {
+              "id": "8"
+            },
+            "reason": "POST /carts/8/items is POST /carts/{id}/items",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "addItem",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "failed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            },
+            {
+              "actual": "{\"order\":\"o-1\"}",
+              "condition": "$.order",
+              "context": "$response.body",
+              "expected": "jsonpath $.order on $response.body",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "jsonpath"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cartId",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/2/requestBody/replacements/0/value",
+              "target": "body value /cartId"
+            }
+          ],
+          "exchange": 2,
+          "findings": [],
+          "outputs": [
+            "order"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "checkout",
+              "path": "/checkout",
+              "pointer": "/paths/~1checkout/post"
+            },
+            "outcome": "matched",
+            "path": "/checkout",
+            "pathParameters": {},
+            "reason": "POST /checkout is POST /checkout",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "checkout",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        }
+      ],
+      "summary": {
+        "byCode": {
+          "workflow.dataflow.mismatch": 1
+        },
+        "byVerdict": {
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 0
+        },
+        "exchanges": 3,
+        "steps": 3,
+        "superseded": 0
+      },
+      "verdict": "failed",
+      "workflow": {
+        "id": "checkout-flow",
+        "ref": "project/checkout-flows/1.0.0",
+        "revisionId": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    "status": 200,
+    "trace": {
+      "format": "apiome.contract.trace/v1",
+      "inputs": {
+        "sku": "A-1",
+        "traceId": "t-1"
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "id": 7,
+                "total": 0
+              }
+            },
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cart": 7,
+                "sku": "A-1"
+              }
+            },
+            "headers": [
+              {
+                "name": "X-Trace",
+                "value": "t-1"
+              }
+            ],
+            "method": "POST",
+            "path": "/carts/8/items",
+            "query": [
+              {
+                "name": "currency",
+                "value": "EUR"
+              }
+            ]
+          },
+          "response": {
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cartId": 7
+              }
+            },
+            "method": "POST",
+            "path": "/checkout"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "order": "o-1"
+              }
+            },
+            "status": 201
+          }
+        }
+      ],
+      "workflow": "checkout-flow"
+    }
+  },
+  "har": {
+    "capture": {
+      "log": {
+        "entries": [
+          {
+            "request": {
+              "headers": [
+                {
+                  "name": ":method",
+                  "value": "POST"
+                },
+                {
+                  "name": "Content-Type",
+                  "value": "application/json"
+                }
+              ],
+              "method": "post",
+              "postData": {
+                "mimeType": "application/json",
+                "text": "{\"sku\":\"A-1\",\"é\":1}"
+              },
+              "url": "https://shop.example.com/carts?ref=a%20b"
+            },
+            "response": {
+              "content": {
+                "mimeType": "application/json",
+                "text": "{\"id\":7}"
+              },
+              "headers": [],
+              "status": 201
+            }
+          },
+          {
+            "request": {
+              "headers": [],
+              "method": "POST",
+              "postData": {
+                "mimeType": "application/x-www-form-urlencoded",
+                "params": [
+                  {
+                    "name": "a b",
+                    "value": "1&2~*"
+                  },
+                  {
+                    "name": "c",
+                    "value": "é(x)!'"
+                  }
+                ]
+              },
+              "url": "https://shop.example.com/form"
+            },
+            "response": {
+              "content": {
+                "encoding": "base64",
+                "mimeType": "application/json",
+                "text": "eyJvayI6dHJ1ZX0="
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          {
+            "request": {
+              "headers": [
+                {
+                  "name": "X-N",
+                  "value": 5
+                }
+              ],
+              "method": "POST",
+              "postData": {
+                "mimeType": "multipart/form-data; boundary=xyz",
+                "params": [
+                  {
+                    "contentType": "text/plain",
+                    "fileName": "a.txt",
+                    "name": "f",
+                    "value": "hi"
+                  }
+                ]
+              },
+              "url": "https://shop.example.com/upload"
+            },
+            "response": {
+              "content": {
+                "encoding": "base64",
+                "mimeType": "image/png",
+                "text": "iVBORwD/"
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          {
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "postData": {
+                "mimeType": "x-unknown",
+                "text": ""
+              },
+              "url": "https://shop.example.com/broken"
+            },
+            "response": {
+              "content": {
+                "mimeType": "application/json",
+                "text": "{not json"
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          {
+            "request": {
+              "headers": [],
+              "method": "PUT",
+              "postData": {
+                "mimeType": "x-unknown",
+                "text": "plain"
+              },
+              "url": "https://shop.example.com/raw"
+            },
+            "response": {
+              "content": {},
+              "headers": [],
+              "status": 0
+            }
+          }
+        ],
+        "version": "1.2"
+      }
+    },
+    "steps": [
+      {
+        "expect": "valid",
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "sku": "A-1",
+              "é": 1
+            }
+          },
+          "headers": [
+            {
+              "name": "Content-Type",
+              "value": "application/json"
+            }
+          ],
+          "method": "POST",
+          "url": "https://shop.example.com/carts?ref=a%20b"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 7
+            }
+          },
+          "headers": [],
+          "status": 201
+        }
+      },
+      {
+        "expect": "valid",
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "application/x-www-form-urlencoded",
+            "text": "a+b=1%262~%2A&c=%C3%A9%28x%29%21%27"
+          },
+          "headers": [],
+          "method": "POST",
+          "url": "https://shop.example.com/form"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "ok": true
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      {
+        "expect": "valid",
+        "protocol": "http",
+        "request": {
+          "body": {
+            "contentType": "multipart/form-data; boundary=xyz",
+            "text": "--xyz\r\nContent-Disposition: form-data; name=\"f\"; filename=\"a.txt\"\r\nContent-Type: text/plain\r\n\r\nhi\r\n--xyz--\r\n"
+          },
+          "headers": [
+            {
+              "name": "X-N",
+              "value": "5"
+            }
+          ],
+          "method": "POST",
+          "url": "https://shop.example.com/upload"
+        },
+        "response": {
+          "body": {
+            "base64": "iVBORwD/",
+            "contentType": "image/png"
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      {
+        "expect": "valid",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "url": "https://shop.example.com/broken"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "text": "{not json"
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      {
+        "expect": "valid",
+        "protocol": "http",
+        "request": {
+          "body": {
+            "text": "plain"
+          },
+          "headers": [],
+          "method": "PUT",
+          "url": "https://shop.example.com/raw"
+        }
+      }
+    ]
+  },
+  "mapped": {
+    "body": {
+      "basePath": null,
+      "expiredIgnores": [],
+      "format": "apiome.contract.trace-report/v1",
+      "mode": "provider",
+      "order": {
+        "findings": [],
+        "missing": [],
+        "unchecked": [
+          {
+            "exchangePointer": "/steps",
+            "part": "step",
+            "reason": "Step `sendReceipt` runs another workflow, which a trace check does not follow",
+            "specPointer": "/workflows/0/steps/3"
+          }
+        ],
+        "unmapped": [],
+        "unsupported": [
+          {
+            "index": 3,
+            "reason": "calls-workflow",
+            "stepId": "sendReceipt"
+          }
+        ],
+        "verdict": "passed"
+      },
+      "profile": "balanced",
+      "spec": {
+        "artifactSlug": "shop",
+        "kind": "project",
+        "ref": "project/shop/1.0.0",
+        "revisionId": "22222222-2222-4222-8222-222222222222",
+        "versionLabel": "1.0.0"
+      },
+      "steps": [
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 0,
+          "findings": [],
+          "outputs": [
+            "cartId"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "createCart",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 >= 200 && 201 < 300",
+              "condition": "$statusCode >= 200 && $statusCode < 300",
+              "expected": "$statusCode >= 200 && $statusCode < 300",
+              "implicit": true,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": "7",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "target": "path parameter id"
+            },
+            {
+              "actual": "t-1",
+              "exchangePointer": "/request/headers/0/value",
+              "expected": "t-1",
+              "expression": "$inputs.traceId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/1/value",
+              "target": "header parameter X-Trace"
+            },
+            {
+              "actual": "A-1",
+              "exchangePointer": "/request/body/json/sku",
+              "expected": "A-1",
+              "expression": "$inputs.sku",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/sku",
+              "target": "body value /sku"
+            },
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cart",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/cart",
+              "target": "body value /cart"
+            }
+          ],
+          "exchange": 1,
+          "findings": [],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "addItem",
+              "path": "/carts/{id}/items",
+              "pointer": "/paths/~1carts~1{id}~1items/post"
+            },
+            "outcome": "matched",
+            "path": "/carts/7/items",
+            "pathParameters": {
+              "id": "7"
+            },
+            "reason": "POST /carts/7/items is POST /carts/{id}/items",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "addItem",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            },
+            {
+              "actual": "{\"order\":\"o-1\"}",
+              "condition": "$.order",
+              "context": "$response.body",
+              "expected": "jsonpath $.order on $response.body",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "jsonpath"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cartId",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/2/requestBody/replacements/0/value",
+              "target": "body value /cartId"
+            }
+          ],
+          "exchange": 2,
+          "findings": [],
+          "outputs": [
+            "order"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "checkout",
+              "path": "/checkout",
+              "pointer": "/paths/~1checkout/post"
+            },
+            "outcome": "matched",
+            "path": "/checkout",
+            "pathParameters": {},
+            "reason": "POST /checkout is POST /checkout",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "checkout",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        }
+      ],
+      "summary": {
+        "byCode": {},
+        "byVerdict": {
+          "failed": 0,
+          "passed": 3,
+          "unchecked": 0
+        },
+        "exchanges": 3,
+        "steps": 3,
+        "superseded": 0
+      },
+      "verdict": "passed",
+      "workflow": {
+        "id": "checkout-flow",
+        "ref": "project/checkout-flows/1.0.0",
+        "revisionId": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    "status": 200,
+    "trace": {
+      "format": "apiome.contract.trace/v1",
+      "inputs": {
+        "sku": "A-1",
+        "traceId": "t-1"
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "id": 7,
+                "total": 0
+              }
+            },
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cart": 7,
+                "sku": "A-1"
+              }
+            },
+            "headers": [
+              {
+                "name": "X-Trace",
+                "value": "t-1"
+              }
+            ],
+            "method": "POST",
+            "path": "/carts/7/items",
+            "query": [
+              {
+                "name": "currency",
+                "value": "EUR"
+              }
+            ]
+          },
+          "response": {
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cartId": 7
+              }
+            },
+            "method": "POST",
+            "path": "/checkout"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "order": "o-1"
+              }
+            },
+            "status": 201
+          }
+        }
+      ],
+      "workflow": "checkout-flow"
+    }
+  },
+  "retried": {
+    "body": {
+      "basePath": null,
+      "expiredIgnores": [],
+      "format": "apiome.contract.trace-report/v1",
+      "mode": "provider",
+      "order": {
+        "findings": [],
+        "missing": [],
+        "unchecked": [
+          {
+            "exchangePointer": "/steps",
+            "part": "step",
+            "reason": "Step `sendReceipt` runs another workflow, which a trace check does not follow",
+            "specPointer": "/workflows/0/steps/3"
+          }
+        ],
+        "unmapped": [],
+        "unsupported": [
+          {
+            "index": 3,
+            "reason": "calls-workflow",
+            "stepId": "sendReceipt"
+          }
+        ],
+        "verdict": "passed"
+      },
+      "profile": "balanced",
+      "spec": {
+        "artifactSlug": "shop",
+        "kind": "project",
+        "ref": "project/shop/1.0.0",
+        "revisionId": "22222222-2222-4222-8222-222222222222",
+        "versionLabel": "1.0.0"
+      },
+      "steps": [
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "failed",
+            "operation": "passed",
+            "outputs": "failed"
+          },
+          "criteria": [
+            {
+              "actual": "503 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "message": "expected $statusCode == 201, got 503 == 201",
+              "outcome": "failed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 0,
+          "findings": [
+            {
+              "actual": "503 == 201",
+              "code": "workflow.criteria.failed",
+              "exchangePointer": "/response",
+              "expected": "$statusCode == 201",
+              "message": "Step `createCart`: `$statusCode == 201` does not hold: expected $statusCode == 201, got 503 == 201",
+              "part": "criteria",
+              "severity": "error",
+              "specPointer": "/workflows/0/steps/0/successCriteria/0",
+              "step": "createCart"
+            },
+            {
+              "code": "workflow.outputs.unresolved",
+              "exchangePointer": "/response",
+              "expected": "$response.body#/id",
+              "message": "Step `createCart`: output `cartId` cannot be read from the recorded exchange: $response.body#/id: JSON Pointer '/id': 'id' reads into a scalar",
+              "part": "outputs",
+              "severity": "error",
+              "specPointer": "/workflows/0/steps/0/outputs/cartId",
+              "step": "createCart"
+            }
+          ],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "503",
+          "stepId": "createCart",
+          "superseded": true,
+          "unchecked": [],
+          "verdict": "failed"
+        },
+        {
+          "attempt": 2,
+          "checks": {
+            "criteria": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 1,
+          "findings": [],
+          "outputs": [
+            "cartId"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "createCart",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 >= 200 && 201 < 300",
+              "condition": "$statusCode >= 200 && $statusCode < 300",
+              "expected": "$statusCode >= 200 && $statusCode < 300",
+              "implicit": true,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": "7",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "target": "path parameter id"
+            },
+            {
+              "actual": "t-1",
+              "exchangePointer": "/request/headers/0/value",
+              "expected": "t-1",
+              "expression": "$inputs.traceId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/1/value",
+              "target": "header parameter X-Trace"
+            },
+            {
+              "actual": "A-1",
+              "exchangePointer": "/request/body/json/sku",
+              "expected": "A-1",
+              "expression": "$inputs.sku",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/sku",
+              "target": "body value /sku"
+            },
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cart",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/cart",
+              "target": "body value /cart"
+            }
+          ],
+          "exchange": 2,
+          "findings": [],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "addItem",
+              "path": "/carts/{id}/items",
+              "pointer": "/paths/~1carts~1{id}~1items/post"
+            },
+            "outcome": "matched",
+            "path": "/carts/7/items",
+            "pathParameters": {
+              "id": "7"
+            },
+            "reason": "POST /carts/7/items is POST /carts/{id}/items",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "addItem",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            },
+            {
+              "actual": "{\"order\":\"o-1\"}",
+              "condition": "$.order",
+              "context": "$response.body",
+              "expected": "jsonpath $.order on $response.body",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "jsonpath"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cartId",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/2/requestBody/replacements/0/value",
+              "target": "body value /cartId"
+            }
+          ],
+          "exchange": 3,
+          "findings": [],
+          "outputs": [
+            "order"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "checkout",
+              "path": "/checkout",
+              "pointer": "/paths/~1checkout/post"
+            },
+            "outcome": "matched",
+            "path": "/checkout",
+            "pathParameters": {},
+            "reason": "POST /checkout is POST /checkout",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "checkout",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        }
+      ],
+      "summary": {
+        "byCode": {},
+        "byVerdict": {
+          "failed": 0,
+          "passed": 3,
+          "unchecked": 0
+        },
+        "exchanges": 4,
+        "steps": 3,
+        "superseded": 1
+      },
+      "verdict": "passed",
+      "workflow": {
+        "id": "checkout-flow",
+        "ref": "project/checkout-flows/1.0.0",
+        "revisionId": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    "status": 200,
+    "trace": {
+      "format": "apiome.contract.trace/v1",
+      "inputs": {
+        "sku": "A-1",
+        "traceId": "t-1"
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "status": 503
+          }
+        },
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "id": 7,
+                "total": 0
+              }
+            },
+            "status": 201
+          },
+          "stepId": "createCart"
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cart": 7,
+                "sku": "A-1"
+              }
+            },
+            "headers": [
+              {
+                "name": "X-Trace",
+                "value": "t-1"
+              }
+            ],
+            "method": "POST",
+            "path": "/carts/7/items",
+            "query": [
+              {
+                "name": "currency",
+                "value": "EUR"
+              }
+            ]
+          },
+          "response": {
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cartId": 7
+              }
+            },
+            "method": "POST",
+            "path": "/checkout"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "order": "o-1"
+              }
+            },
+            "status": 201
+          }
+        }
+      ],
+      "workflow": "checkout-flow"
+    }
+  },
+  "spec-required": {
+    "body": {
+      "detail": {
+        "code": "contracts-trace-spec-required",
+        "location": "spec",
+        "message": "Name the OpenAPI version to check the trace against with `spec`, or send it as `spec_document`: none of the workflow's steps resolved to an operation of a version in this workspace."
+      }
+    },
+    "status": 422
+  },
+  "unmapped": {
+    "body": {
+      "basePath": null,
+      "expiredIgnores": [],
+      "format": "apiome.contract.trace-report/v1",
+      "mode": "provider",
+      "order": {
+        "findings": [
+          {
+            "code": "workflow.step.missing",
+            "exchangePointer": "/steps",
+            "message": "No call of the trace reached step `checkout`",
+            "part": "step",
+            "severity": "error",
+            "specPointer": "/workflows/0/steps/2",
+            "step": "checkout"
+          }
+        ],
+        "missing": [
+          {
+            "index": 2,
+            "reason": "not-called",
+            "stepId": "checkout"
+          }
+        ],
+        "unchecked": [
+          {
+            "exchangePointer": "/steps/1",
+            "part": "order",
+            "reason": "The call lands on no operation: no path template fits /health",
+            "specPointer": "/workflows/0/steps"
+          },
+          {
+            "exchangePointer": "/steps",
+            "part": "step",
+            "reason": "Step `sendReceipt` runs another workflow, which a trace check does not follow",
+            "specPointer": "/workflows/0/steps/3"
+          }
+        ],
+        "unmapped": [
+          {
+            "exchange": 1,
+            "message": "The call lands on no operation: no path template fits /health",
+            "reason": "unresolved-operation"
+          }
+        ],
+        "unsupported": [
+          {
+            "index": 3,
+            "reason": "calls-workflow",
+            "stepId": "sendReceipt"
+          }
+        ],
+        "verdict": "failed"
+      },
+      "profile": "balanced",
+      "spec": {
+        "artifactSlug": "shop",
+        "kind": "project",
+        "ref": "project/shop/1.0.0",
+        "revisionId": "22222222-2222-4222-8222-222222222222",
+        "versionLabel": "1.0.0"
+      },
+      "steps": [
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "operation": "passed",
+            "outputs": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 == 201",
+              "condition": "$statusCode == 201",
+              "expected": "$statusCode == 201",
+              "implicit": false,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [],
+          "exchange": 0,
+          "findings": [],
+          "outputs": [
+            "cartId"
+          ],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "createCart",
+              "path": "/carts",
+              "pointer": "/paths/~1carts/post"
+            },
+            "outcome": "matched",
+            "path": "/carts",
+            "pathParameters": {},
+            "reason": "POST /carts is POST /carts",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "createCart",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        },
+        {
+          "attempt": 1,
+          "checks": {
+            "criteria": "passed",
+            "dataflow": "passed",
+            "operation": "passed"
+          },
+          "criteria": [
+            {
+              "actual": "201 >= 200 && 201 < 300",
+              "condition": "$statusCode >= 200 && $statusCode < 300",
+              "expected": "$statusCode >= 200 && $statusCode < 300",
+              "implicit": true,
+              "outcome": "passed",
+              "type": "simple"
+            }
+          ],
+          "dataflow": [
+            {
+              "actual": "7",
+              "exchangePointer": "/request/path",
+              "expected": "7",
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/0/value",
+              "target": "path parameter id"
+            },
+            {
+              "actual": "t-1",
+              "exchangePointer": "/request/headers/0/value",
+              "expected": "t-1",
+              "expression": "$inputs.traceId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/parameters/1/value",
+              "target": "header parameter X-Trace"
+            },
+            {
+              "actual": "A-1",
+              "exchangePointer": "/request/body/json/sku",
+              "expected": "A-1",
+              "expression": "$inputs.sku",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/sku",
+              "target": "body value /sku"
+            },
+            {
+              "actual": 7,
+              "exchangePointer": "/request/body/json/cart",
+              "expected": 7,
+              "expression": "$steps.createCart.outputs.cartId",
+              "outcome": "passed",
+              "sent": true,
+              "specPointer": "/workflows/0/steps/1/requestBody/payload/cart",
+              "target": "body value /cart"
+            }
+          ],
+          "exchange": 2,
+          "findings": [],
+          "outputs": [],
+          "resolution": {
+            "operation": {
+              "method": "POST",
+              "operationId": "addItem",
+              "path": "/carts/{id}/items",
+              "pointer": "/paths/~1carts~1{id}~1items/post"
+            },
+            "outcome": "matched",
+            "path": "/carts/7/items",
+            "pathParameters": {
+              "id": "7"
+            },
+            "reason": "POST /carts/7/items is POST /carts/{id}/items",
+            "source": "request"
+          },
+          "responseKey": "201",
+          "stepId": "addItem",
+          "superseded": false,
+          "unchecked": [],
+          "verdict": "passed"
+        }
+      ],
+      "summary": {
+        "byCode": {
+          "workflow.step.missing": 1
+        },
+        "byVerdict": {
+          "failed": 0,
+          "passed": 2,
+          "unchecked": 0
+        },
+        "exchanges": 3,
+        "steps": 2,
+        "superseded": 0
+      },
+      "verdict": "failed",
+      "workflow": {
+        "id": "checkout-flow",
+        "ref": "project/checkout-flows/1.0.0",
+        "revisionId": "33333333-3333-4333-8333-333333333333"
+      }
+    },
+    "status": 200,
+    "trace": {
+      "format": "apiome.contract.trace/v1",
+      "inputs": {
+        "sku": "A-1",
+        "traceId": "t-1"
+      },
+      "steps": [
+        {
+          "request": {
+            "method": "POST",
+            "path": "/carts"
+          },
+          "response": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "id": 7,
+                "total": 0
+              }
+            },
+            "status": 201
+          }
+        },
+        {
+          "request": {
+            "method": "GET",
+            "path": "/health"
+          },
+          "response": {
+            "status": 200
+          }
+        },
+        {
+          "request": {
+            "body": {
+              "contentType": "application/json",
+              "json": {
+                "cart": 7,
+                "sku": "A-1"
+              }
+            },
+            "headers": [
+              {
+                "name": "X-Trace",
+                "value": "t-1"
+              }
+            ],
+            "method": "POST",
+            "path": "/carts/7/items",
+            "query": [
+              {
+                "name": "currency",
+                "value": "EUR"
+              }
+            ]
+          },
+          "response": {
+            "status": 201
+          }
+        }
+      ],
+      "workflow": "checkout-flow"
+    }
+  },
+  "workflows": {
+    "body": {
+      "project_id": "p-flows",
+      "sources": [],
+      "version_id": "33333333-3333-4333-8333-333333333333",
+      "workflows": [
+        {
+          "depends_on": [],
+          "description": null,
+          "failure_actions": [],
+          "inputs": {},
+          "ordinal": 0,
+          "outputs": {},
+          "sources": [],
+          "step_resolution": {
+            "not_applicable": 1,
+            "resolved": 3
+          },
+          "steps": [
+            {
+              "depends_on": [],
+              "description": null,
+              "on_failure": [],
+              "on_success": [],
+              "operation": {
+                "description": null,
+                "method": "POST",
+                "operation_id": "createCart",
+                "path": "/carts",
+                "path_id": "path-0",
+                "path_operation_id": "op-0",
+                "project_id": "p-shop",
+                "project_name": "Shop",
+                "project_publishable": true,
+                "summary": null,
+                "version_id": "22222222-2222-4222-8222-222222222222",
+                "version_label": "1.0.0"
+              },
+              "operation_id": "createCart",
+              "operation_ref": null,
+              "order_index": 0,
+              "outputs": {
+                "cartId": "$response.body#/id"
+              },
+              "parameters": [],
+              "request_body": null,
+              "resolution_reason": null,
+              "resolution_status": "resolved",
+              "source_names": [],
+              "step_id": "createCart",
+              "success_criteria": [
+                {
+                  "condition": "$statusCode == 201"
+                }
+              ],
+              "target_kind": "operation",
+              "target_workflow_id": null
+            },
+            {
+              "depends_on": [],
+              "description": null,
+              "on_failure": [],
+              "on_success": [],
+              "operation": {
+                "description": null,
+                "method": "POST",
+                "operation_id": "addItem",
+                "path": "/carts/{id}/items",
+                "path_id": "path-1",
+                "path_operation_id": "op-1",
+                "project_id": "p-shop",
+                "project_name": "Shop",
+                "project_publishable": true,
+                "summary": null,
+                "version_id": "22222222-2222-4222-8222-222222222222",
+                "version_label": "1.0.0"
+              },
+              "operation_id": "addItem",
+              "operation_ref": null,
+              "order_index": 1,
+              "outputs": {},
+              "parameters": [
+                {
+                  "in": "path",
+                  "name": "id",
+                  "value": "$steps.createCart.outputs.cartId"
+                },
+                {
+                  "in": "header",
+                  "name": "X-Trace",
+                  "value": "$inputs.traceId"
+                },
+                {
+                  "in": "query",
+                  "name": "currency",
+                  "value": "EUR"
+                }
+              ],
+              "request_body": {
+                "contentType": "application/json",
+                "payload": {
+                  "cart": "$steps.createCart.outputs.cartId",
+                  "sku": "$inputs.sku"
+                }
+              },
+              "resolution_reason": null,
+              "resolution_status": "resolved",
+              "source_names": [],
+              "step_id": "addItem",
+              "success_criteria": [],
+              "target_kind": "operation",
+              "target_workflow_id": null
+            },
+            {
+              "depends_on": [],
+              "description": null,
+              "on_failure": [],
+              "on_success": [],
+              "operation": {
+                "description": null,
+                "method": "POST",
+                "operation_id": "checkout",
+                "path": "/checkout",
+                "path_id": "path-2",
+                "path_operation_id": "op-2",
+                "project_id": "p-shop",
+                "project_name": "Shop",
+                "project_publishable": true,
+                "summary": null,
+                "version_id": "22222222-2222-4222-8222-222222222222",
+                "version_label": "1.0.0"
+              },
+              "operation_id": "checkout",
+              "operation_ref": null,
+              "order_index": 2,
+              "outputs": {
+                "order": "$response.body#/order"
+              },
+              "parameters": [],
+              "request_body": {
+                "payload": {
+                  "cartId": 0
+                },
+                "replacements": [
+                  {
+                    "target": "/cartId",
+                    "value": "$steps.createCart.outputs.cartId"
+                  }
+                ]
+              },
+              "resolution_reason": null,
+              "resolution_status": "resolved",
+              "source_names": [],
+              "step_id": "checkout",
+              "success_criteria": [
+                {
+                  "condition": "$statusCode == 201"
+                },
+                {
+                  "condition": "$.order",
+                  "context": "$response.body",
+                  "type": "jsonpath"
+                }
+              ],
+              "target_kind": "operation",
+              "target_workflow_id": null
+            },
+            {
+              "depends_on": [],
+              "description": null,
+              "on_failure": [],
+              "on_success": [],
+              "operation": null,
+              "operation_id": null,
+              "operation_ref": null,
+              "order_index": 3,
+              "outputs": {},
+              "parameters": [],
+              "request_body": null,
+              "resolution_reason": null,
+              "resolution_status": "not_applicable",
+              "source_names": [],
+              "step_id": "sendReceipt",
+              "success_criteria": [],
+              "target_kind": "workflow",
+              "target_workflow_id": "notify"
+            }
+          ],
+          "success_actions": [],
+          "summary": "Buy the items in a cart",
+          "workflow_id": "checkout-flow"
+        }
+      ]
+    },
+    "status": 200
+  }
+}

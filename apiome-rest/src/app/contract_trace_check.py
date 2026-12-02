@@ -16,7 +16,8 @@ For each exchange SCT-4.1 mapped to a step, four things are checked:
    ``$steps.<id>.outputs.*``, ``$response.*`` …) is evaluated from the trace so far and compared
    with what was actually sent; a difference is ``workflow.dataflow.mismatch`` with both values.
    The step's declared ``outputs`` are evaluated too and must resolve
-   (``workflow.outputs.unresolved``); they feed the steps after it.
+   (``workflow.outputs.unresolved``); they feed the steps after it. Every compared value is a row of
+   the step's ``dataflow`` — equal ones too (SCT-6.6) — with both values, except a credential's.
 4. **Order and completeness** — what SCT-4.1 reported: a call that does not come next, an extra
    call, an unknown ``stepId``, a step no call reached.
 
@@ -43,6 +44,7 @@ The criteria and expression evaluators and the helpers that read a step's values
 
 from __future__ import annotations
 
+import json
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
@@ -239,6 +241,7 @@ class _StepCheck:
         unchecked: What could not be checked, each with its reason.
         checked: The checks that ran and judged something (``criteria``, ``dataflow``, ``outputs``).
         criteria: Every criterion's verdict, for the report.
+        dataflow: Every value the workflow passes to the step, compared or not, for the report.
         outputs: The step's outputs that resolved, for the steps after it.
     """
 
@@ -258,6 +261,7 @@ class _StepCheck:
         self.unchecked: List[Unchecked] = []
         self.checked: List[str] = []
         self.criteria: List[Dict[str, Any]] = []
+        self.dataflow: List[Dict[str, Any]] = []
         self.outputs: Dict[str, Any] = {}
 
     def _mark(self, part: str) -> None:
@@ -337,9 +341,40 @@ class _StepCheck:
 
     # ------------------------------------------------------------------------------ data flow
 
+    def _flow(
+        self,
+        what: str,
+        expression: Any,
+        outcome: str,
+        exchange_pointer: str,
+        spec_pointer: str,
+        **values: Any,
+    ) -> None:
+        """Add one row to the step's data-flow table.
+
+        Args:
+            what: How a message names the value (``path parameter `id```).
+            expression: The declared value, as the workflow writes it.
+            outcome: ``passed`` (the same value was sent), ``failed`` or ``unchecked``.
+            exchange_pointer: Where the value was (or would have been) sent.
+            spec_pointer: Where the step declares it.
+            **values: ``sent``, ``expected``, ``actual``, ``credential`` or ``message``, when they apply.
+        """
+        self.dataflow.append(
+            {
+                "target": what.replace("`", ""),
+                "expression": expression if isinstance(expression, str) else json.dumps(expression, ensure_ascii=False),
+                "outcome": outcome,
+                "exchangePointer": exchange_pointer,
+                "specPointer": spec_pointer,
+                **values,
+            }
+        )
+
     def _compare(
         self,
         what: str,
+        expression: Any,
         expected: Any,
         actual: Any,
         *,
@@ -352,6 +387,7 @@ class _StepCheck:
 
         Args:
             what: How a message names the value (``path parameter `id```).
+            expression: The declared value, as the workflow writes it.
             expected: The value the expression gives.
             actual: The value that was sent.
             sent: Whether anything was sent in that place.
@@ -360,7 +396,23 @@ class _StepCheck:
             secret: Whether the value is a credential, which is never rendered.
         """
         self._mark("dataflow")
-        if sent and _same(expected, actual):
+        same = sent and _same(expected, actual)
+        values: Dict[str, Any] = {} if secret else {"expected": expected}
+        if sent and not secret:
+            values["actual"] = actual
+        # The table lists equal values too, so it hides more than a finding does: also a value whose
+        # place or expression names a secret (`$steps.login.outputs.token` sent as `/auth/value`).
+        hidden = secret or _names_secret(exchange_pointer) or _names_secret(expression)
+        self._flow(
+            what,
+            expression,
+            CRITERION_PASSED if same else CRITERION_FAILED,
+            exchange_pointer,
+            spec_pointer,
+            sent=sent,
+            **({"credential": True} if hidden else values),
+        )
+        if same:
             return
         step_id = self.step.step_id
         if not sent:
@@ -369,19 +421,18 @@ class _StepCheck:
             message = f"Step `{step_id}`: {what} is not the value the workflow passes (a credential: values not shown)"
         else:
             message = f"Step `{step_id}`: {what} was sent as {_show(actual)}, but the workflow passes {_show(expected)}"
-        values: Dict[str, Any] = {} if secret else {"expected": expected}
-        if sent and not secret:
-            values["actual"] = actual
         self.add(CODE_DATAFLOW_MISMATCH, message, exchange_pointer, spec_pointer, **values)
 
-    def _expected(self, value: Any, context: ExpressionContext, exchange_pointer: str, spec_pointer: str) -> Any:
+    def _expected(
+        self, what: str, value: Any, context: ExpressionContext, exchange_pointer: str, spec_pointer: str
+    ) -> Any:
         """Evaluate a declared value, or record why it cannot be and return :data:`_UNRESOLVED`."""
         try:
             return resolve_value(value, context)
         except ExpressionError as exc:
-            self.skip(
-                "dataflow", exchange_pointer, f"The value the workflow passes cannot be worked out: {exc}", spec_pointer
-            )
+            reason = f"The value the workflow passes cannot be worked out: {exc}"
+            self.skip("dataflow", exchange_pointer, reason, spec_pointer)
+            self._flow(what, value, VERDICT_UNCHECKED, exchange_pointer, spec_pointer, message=reason)
             return _UNRESOLVED
 
     def check_parameters(
@@ -419,8 +470,11 @@ class _StepCheck:
         for (name, location), (value, where) in declared.items():
             if not has_expression(value):
                 continue
+            what = f"{location} parameter `{name}`"
             if self.status_only and location != "path":
-                self.skip("dataflow", "/request", f"{location} parameter `{name}`: {_NOT_RECORDED}", f"{where}/value")
+                reason = f"{what}: {_NOT_RECORDED}"
+                self.skip("dataflow", "/request", reason, f"{where}/value")
+                self._flow(what, value, VERDICT_UNCHECKED, "/request", f"{where}/value", message=reason)
                 continue
             pointer, actual, sent, secret = "/request", None, False, False
             if location == "path":
@@ -449,11 +503,12 @@ class _StepCheck:
                     sent = True
                 else:
                     pointer = "/request/headers"
-            expected = self._expected(value, context, pointer, f"{where}/value")
+            expected = self._expected(what, value, context, pointer, f"{where}/value")
             if expected is _UNRESOLVED:
                 continue
             self._compare(
-                f"{location} parameter `{name}`",
+                what,
+                value,
                 wire_value(expected),
                 actual,
                 sent=sent,
@@ -482,6 +537,7 @@ class _StepCheck:
         if not body:
             self._compare(
                 "the request body",
+                "requestBody",
                 None,
                 None,
                 sent=False,
@@ -492,10 +548,13 @@ class _StepCheck:
             return
         if "json" not in body:
             if isinstance(payload, str) and has_expression(payload) and "text" in body:
-                expected = self._expected(payload, context, "/request/body/text", f"{where}/payload")
+                expected = self._expected(
+                    "the request body", payload, context, "/request/body/text", f"{where}/payload"
+                )
                 if expected is not _UNRESOLVED:
                     self._compare(
                         "the request body",
+                        payload,
                         wire_value(expected),
                         body["text"],
                         sent=True,
@@ -537,7 +596,8 @@ class _StepCheck:
         """Compare one declared body value with the recorded body at the same place."""
         pointer = _pointer(tokens)
         exchange_pointer = "/request/body/json" + pointer
-        expected = self._expected(value, context, exchange_pointer, spec_pointer)
+        what = f"body value `{pointer or '/'}`"
+        expected = self._expected(what, value, context, exchange_pointer, spec_pointer)
         if expected is _UNRESOLVED:
             return
         try:
@@ -546,13 +606,14 @@ class _StepCheck:
             actual, sent = None, False
         name = tokens[-1] if tokens else ""
         self._compare(
-            f"body value `{pointer or '/'}`",
+            what,
+            value,
             expected,
             actual,
             sent=sent,
             exchange_pointer=exchange_pointer,
             spec_pointer=spec_pointer,
-            secret=any(word in "".join(ch for ch in name.lower() if ch.isalnum()) for word in _SECRET_WORDS),
+            secret=_names_secret(name),
         )
 
     # -------------------------------------------------------------------------------- outputs
@@ -579,6 +640,20 @@ class _StepCheck:
                     f"{self.pointer}/outputs/{_escape(name)}",
                     expected=expression if isinstance(expression, str) else None,
                 )
+
+
+def _names_secret(value: Any) -> bool:
+    """Whether a field name, pointer or declared value names a secret (:data:`_SECRET_WORDS`).
+
+    Args:
+        value: The text, or a declared value (read as its JSON text).
+
+    Returns:
+        ``True`` when one of the words is in it, ignoring case and punctuation.
+    """
+    text = value if isinstance(value, str) else json.dumps(value)
+    plain = "".join(ch for ch in text.lower() if ch.isalnum())
+    return any(word in plain for word in _SECRET_WORDS)
 
 
 #: Marks a declared value whose expression could not be evaluated.
@@ -905,6 +980,7 @@ def check_trace(
             "checks": checks,
             "resolution": resolution.to_dict(),
             "criteria": check.criteria,
+            "dataflow": check.dataflow,
             "outputs": sorted(check.outputs),
             "findings": [finding.to_dict() for finding in findings],
             "unchecked": [item.to_dict() for item in operation_unchecked + check.unchecked],

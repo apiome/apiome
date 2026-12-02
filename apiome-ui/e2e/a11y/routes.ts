@@ -410,6 +410,17 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // SCT-6.6 (#7408): Check a workflow trace — a HAR chosen, and a failed result (mapping, step rail,
+    // data flow) — dumped by `tests/contracts-trace-ui.test.tsx`.
+    id: 'contracts-workflow-trace',
+    mockup: 'contract-testing/workflow-trace.html',
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['contracts-workflow-trace.html', 'contracts-workflow-trace-result.html'],
+    },
+  },
+  {
     // SCT-6.3 (#7405): All contracts (two rows chosen, the bulk bar open), the New contract dialog
     // filled in, and Import contract files showing what each file does, dumped by
     // `tests/contracts-list-ui.test.tsx`.

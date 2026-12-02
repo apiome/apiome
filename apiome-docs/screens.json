@@ -3235,6 +3235,35 @@
       ]
     },
     {
+      "id": "contracts-workflow-trace",
+      "route": "/ade/dashboard/contracts/workflows",
+      "waitFor": "[data-testid=\"ctt-source\"]",
+      "data": "fixture:hive-a11y/contracts-workflow-trace.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsTrace/WorkflowTraceClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsTrace/TraceResult.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-trace.ts"
+      ]
+    },
+    {
+      "id": "contracts-workflow-trace-result",
+      "route": "/ade/dashboard/contracts/workflows",
+      "waitFor": "[data-testid=\"ctt-rail\"]",
+      "scrollTo": "[data-testid=\"ctt-criteria\"]",
+      "data": "fixture:hive-a11y/contracts-workflow-trace-result.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsTrace/WorkflowTraceClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsTrace/TraceResult.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-trace.ts"
+      ]
+    },
+    {
       "id": "contracts-list",
       "route": "/ade/dashboard/contracts/contracts",
       "waitFor": "[data-testid=\"ctc-bulk\"]",

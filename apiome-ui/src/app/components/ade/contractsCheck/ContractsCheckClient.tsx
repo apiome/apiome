@@ -52,10 +52,12 @@ import {
   SOURCE_LABEL,
   SOURCE_TABS,
   bodyMarkers,
+  caseOf,
   checkBody,
   checkCommandSurfaces,
   checkRoute,
   commandFile,
+  defaultCaseName,
   operationHint,
   operationProblem,
   operationsOf,
@@ -321,7 +323,15 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
       ? 'Only a check built on Request and response, or from exchange JSON, can be saved from this page.'
       : null;
   const openSave = () => {
-    if (savedExchange && entry) setSaveRequest({ exchange: savedExchange, entry, project });
+    if (!savedExchange || !entry) return;
+    setSaveRequest({
+      project,
+      what: 'exchange',
+      name: defaultCaseName(entry),
+      expect: entry.expect === 'invalid' ? 'invalid' : 'valid',
+      build: (name, expect) => caseOf(savedExchange, name, expect),
+      message: 'Saved from Check a payload',
+    });
   };
 
   const pickOperation = (candidate: OperationRef) => {

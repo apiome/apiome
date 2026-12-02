@@ -47,7 +47,7 @@ describe('the tab row', () => {
   });
 
   it('draws only the screens that exist', () => {
-    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check', 'contracts', 'runs']);
+    expect(shippedTabs().map((tab) => tab.id)).toEqual(['overview', 'check', 'contracts', 'runs', 'workflows']);
     expect(shippedTabs(CONTRACT_TESTING_TABS.map((tab) => ({ ...tab, shipped: true })))).toHaveLength(6);
   });
 
@@ -277,6 +277,9 @@ describe('the ways in and the row menu', () => {
     const ways = Object.fromEntries(WAYS_IN.flatMap((group) => group.ways).map((way) => [way.id, way]));
     expect(ways.runs.route).toBe('/ade/dashboard/contracts/runs');
     expect(ways.runs.command).toBeUndefined();
+    // SCT-6.6: the trace check has its page.
+    expect(ways.trace).toMatchObject({ route: '/ade/dashboard/contracts/workflows' });
+    expect(ways.trace.command).toBeUndefined();
   });
 
   it('names one command per row action, the run marked as a write, and opens the contract’s page', () => {

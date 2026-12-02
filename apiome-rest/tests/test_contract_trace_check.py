@@ -367,6 +367,50 @@ def test_a_value_that_cannot_be_worked_out_is_unchecked_with_the_reason():
     assert entry["checks"]["dataflow"] == "passed" and report["verdict"] == "passed"
 
 
+def test_every_value_the_workflow_passes_is_a_data_flow_row():
+    call = add_item(8, cart=7)
+    call["request"]["headers"] = []
+    report = run(create_cart(7), call, checkout(), inputs={"traceId": "t-1"})
+    rows = {row["target"]: row for row in step(report, "addItem")["dataflow"]}
+    assert list(rows) == ["path parameter id", "header parameter X-Trace", "body value /sku", "body value /cart"]
+    path = rows["path parameter id"]
+    assert path["expression"] == "$steps.createCart.outputs.cartId" and path["outcome"] == "failed"
+    assert (path["expected"], path["actual"], path["sent"]) == ("7", "8", True)
+    assert path["exchangePointer"] == "/request/path"
+    unsent = rows["header parameter X-Trace"]
+    assert (unsent["outcome"], unsent["sent"], unsent["expected"]) == ("failed", False, "t-1")
+    assert "actual" not in unsent
+    same = rows["body value /cart"]
+    assert (same["outcome"], same["expected"], same["actual"]) == ("passed", 7, 7)
+    unknown = rows["body value /sku"]
+    assert unknown["outcome"] == "unchecked" and "cannot be worked out" in unknown["message"]
+    assert "expected" not in unknown and step(report, "createCart")["dataflow"] == []
+
+
+def test_a_data_flow_row_hides_a_secret_whatever_its_field_is_called():
+    workflow = flow()
+    workflow.steps[2].extras["requestBody"] = {"payload": {"auth": {"value": "$inputs.accessToken"}}}
+    call = checkout()
+    call["request"]["body"] = json_body({"auth": {"value": "s3cr3t"}})
+    inputs = dict(INPUTS, accessToken="s3cr3t")
+    entry = step(run(create_cart(), add_item(), call, workflow=workflow, inputs=inputs), "checkout")
+    (row,) = entry["dataflow"]
+    assert row["outcome"] == "passed" and row["credential"] is True and "expected" not in row and "actual" not in row
+    assert "s3cr3t" not in str(entry)
+
+
+def test_a_body_that_was_not_sent_is_one_row_without_values():
+    call = checkout()
+    del call["request"]["body"]
+    (row,) = step(run(create_cart(), add_item(), call), "checkout")["dataflow"]
+    assert (row["target"], row["expression"], row["sent"], row["outcome"]) == (
+        "the request body",
+        "requestBody",
+        False,
+        "failed",
+    )
+
+
 def test_a_credential_is_compared_but_never_shown():
     workflow = flow()
     workflow.steps[1].parameters.append({"name": "Authorization", "in": "header", "value": "Bearer {$inputs.token}"})
