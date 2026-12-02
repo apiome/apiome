@@ -1,0 +1,8 @@
+[
+  {"name": "One order", "service": "acme.orders.v1.Orders", "method": "GetOrder",
+   "metadata": {"x-tenant": "acme"}, "request": {"orderId": "42"}, "reply": {"id": "42"}},
+  {"name": "The same order, as bytes", "service": "acme.orders.v1.Orders", "method": "GetOrder",
+   "requestBase64": "CgI0Mg==", "replyBase64": "CgI0Mg==", "replyMetadata": [{"name": "x-cache", "value": "hit"}]},
+  {"name": "No such order", "expect": "invalid", "service": "acme.orders.v1.Orders", "method": "GetOrder",
+   "request": {"orderId": 404}, "status": "not_found"}
+]

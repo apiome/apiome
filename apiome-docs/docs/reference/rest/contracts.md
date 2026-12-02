@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.750.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.751.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -113,16 +113,17 @@ Request body for create a contract.
 
 **Check exchanges against a version**
 
-Check recorded HTTP exchanges — requests, responses or both — event messages and GraphQL calls against one version of a spec, and store nothing.
+Check recorded HTTP exchanges — requests, responses or both — event messages, GraphQL calls and gRPC calls against one version of a spec, and store nothing.
 
 - **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).
 - **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.
-- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages or GraphQL calls; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.
+- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages, GraphQL calls or gRPC calls; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.
 - **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is checked against the version's AsyncAPI document: it is resolved to a channel (by id or address template) and one of its messages (by `messageId`, correlation id or payload), then its content type, headers, Kafka key, correlation id and payload — JSON Schema, Avro or Protobuf — are checked (`message.*` codes). `source: message` reads messages written plainly: one, an array or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType, payload | payloadBase64}`. A message that lands on no single message of the version is `unchecked`.
 - **GraphQL calls** (SCT-8.2) — an exchange with `protocol: graphql` is an HTTP exchange whose request carries a GraphQL document, and is checked against the version's GraphQL schema: the document (unknown fields and arguments, argument types; deprecated fields are warnings), `operationName`, the variables, and the response — its `data` against what the document selects, and the shape of its `errors` (`graphql.*` codes). `source: graphql` reads calls written plainly: one or an array of `{query, variables, operationName, response, status}`. A version without a GraphQL schema, or a request without a readable document, leaves the call `unchecked`.
+- **gRPC calls** (SCT-8.3) — an exchange with `protocol: grpc` names its `operation` as `{service, method}`, and its `request` and `response` carry `headers` (the metadata), a `body` (the message as proto3 JSON, or its wire bytes as `base64`) and, on the response, a gRPC `status`. Both messages are checked against the version's protobuf descriptors (`grpc.*` codes). `source: grpc` reads calls written plainly: one or an array of `{service, method, request, reply, status}`. A streaming method is `unsupported`, and descriptors that cannot be built leave the call `unchecked`.
 - **Options** — `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).
 
-The report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation, message and root field of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.
+The report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation, message, root field and unary method of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.
 
 A batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) — never answered in part. Requires `versions:view`; API keys need `contracts:check`.
 
@@ -148,8 +149,8 @@ Request body for check exchanges against a version.
 | `spec` | string or null | no | The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only). Exactly one of `spec` and `spec_document`. |
 | `spec_document` | `LocalDocument` or null | no | A spec file to check against instead of a version (SCT-5.7): an OpenAPI 3.x or Swagger document, normalized in memory by the import's normalizer and never stored. |
 | `exchanges` | any or null | no | An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges (at most 5,000). Exactly one of `exchanges` and `input`. |
-| `input` | string or null | no | Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`). |
-| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"` or null | no | How to read `input`; detected when left out. Only with `input`. |
+| `input` | string or null | no | Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
+| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. Only with `input`. |
 | `profile` | enum `"strict"`, `"balanced"`, `"lenient"` | no | The strictness profile: what severity each rule code has. |
 | `mode` | enum `"provider"`, `"consumer"` | no | How responses are read: `provider` (must satisfy the schema) or `consumer` (fields relied on). |
 | `ignore` | array of object or null | no | Ignore rules: `code`, `pointer`, `operation`, a required `reason` and an optional `expires`. |
@@ -163,7 +164,7 @@ Request body for check exchanges against a version.
 | 400 | `contracts-check-reference-invalid`: a malformed, registry or type-qualified reference. | — |
 | 404 | `contracts-check-reference-not-found`: the project, item or version is not visible. | — |
 | 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB), `contracts-check-spec-too-large` (a `spec_document` over its limit) or `contracts-check-over-time-budget` (split the batch). | — |
-| 422 | `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations, no AsyncAPI channels and no GraphQL schema). | — |
+| 422 | `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/check-trace` {#check-contract-trace-v1-tenants-tenant-slug-contracts-check-trace-post}
@@ -1076,8 +1077,8 @@ The body of ``POST …/contracts/{slug}/cases``: one or many cases.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
-| `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`). |
-| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"` or null | no | How to read `input`; detected when left out. |
+| `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
+| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |
 | `position` | integer or null | no | Where the first new case goes (0-based); the end when left out. |
 
@@ -1097,8 +1098,8 @@ The body of ``POST …/contracts``.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
-| `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`). |
-| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"` or null | no | How to read `input`; detected when left out. |
+| `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
+| `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |
 | `slug` | string | yes | The handle: lowercase letters, digits and inner hyphens (1–128). |
 | `name` | string | yes | Display name (1–255 characters). |

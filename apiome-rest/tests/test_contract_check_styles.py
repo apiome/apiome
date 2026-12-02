@@ -277,7 +277,8 @@ def test_registry_is_well_formed() -> None:
     for code, rule in RULES.items():
         assert rule.code == code
         assert rule.severity in SEVERITIES
-        assert code.count(".") >= 2 and code.startswith(("request.", "response.", "workflow.", "message.", "graphql."))
+        prefixes = ("request.", "response.", "workflow.", "message.", "graphql.", "grpc.")
+        assert code.count(".") >= 2 and code.startswith(prefixes)
         assert rule.summary.endswith(".")
     assert [row["code"] for row in rule_table()] == list(RULES)
 

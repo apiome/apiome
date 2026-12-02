@@ -268,5 +268,5 @@ rule (keep 200 runs, 180 days).*
 | 409 | `contracts-run-project-deleted` | The contract's project was deleted; bind the contract to another project. |
 | 409 | `contracts-run-not-finished` | An export of a run that is still checking. |
 | 422 | `contracts-run-invalid` | A `cases` entry that names no case, or ignore rules the engine refuses. |
-| 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema. |
+| 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf. |
 | 503 | `contracts-run-busy` | Too many large runs are checking on this server; retry after `Retry-After` seconds. |

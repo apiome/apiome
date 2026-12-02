@@ -44,8 +44,8 @@ apiome contract check exchange.json --project petstore --version 1.0.0
 ### What you can check
 
 Each file is read as one of the [exchange formats](exchange-format.mdx). The format is detected per
-file; give `--from json`, `--from har`, `--from http`, `--from curl`, `--from message` or
-`--from graphql` to name it.
+file; give `--from json`, `--from har`, `--from http`, `--from curl`, `--from message`,
+`--from graphql` or `--from grpc` to name it.
 
 | Input | Example |
 | --- | --- |
@@ -55,6 +55,7 @@ file; give `--from json`, `--from har`, `--from http`, `--from curl`, `--from me
 | A curl command from a ticket | `apiome contract check repro.sh --project petstore --version 1.0.0` |
 | [Event messages](contracts-other-protocols.mdx) from a topic or queue | `apiome contract check messages.json --from message --project orders-events --version 1.0.0` |
 | [GraphQL calls](contracts-other-protocols.mdx#graphql-calls) with their answers | `apiome contract check calls.json --from graphql --project shop --version 1.0.0` |
+| [gRPC calls](contracts-other-protocols.mdx#grpc-calls) with their replies | `apiome contract check calls.json --from grpc --project shop --version 1.0.0` |
 | Several files at once | `apiome contract check captures/*.json --project petstore --version 1.0.0` |
 
 All files go to Apiome as **one batch**, at most 5,000 exchanges. A file that cannot be read stops

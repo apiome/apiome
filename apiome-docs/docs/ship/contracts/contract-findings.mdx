@@ -165,6 +165,24 @@ schema reports these rules. Their `specPointer` is a path through the schema's p
 | `graphql.data.type` | A value in `data` does not fit its field's type. |
 | `graphql.data.null` | A value in `data` is null where its type does not allow null. |
 
+## gRPC rules
+
+A check of a [gRPC call](contracts-other-protocols.mdx#grpc-calls) against the version's protobuf
+descriptors reports these rules. Their `specPointer` is a path through the descriptors' parts, such as
+`/messages/acme.orders.v1.Order/fields/total_cents`.
+
+| Code | What it means |
+| --- | --- |
+| `grpc.message.encoding` | The bytes are not the wire encoding of the message type. |
+| `grpc.message.missing` | A call that ends with `OK` has no reply message. *Provider only.* |
+| `grpc.field.unknown` | The message carries a field name or number its type does not declare. |
+| `grpc.field.reserved` | The message carries a field name or number its type reserves: the field was removed. |
+| `grpc.field.type` | A value does not fit its field's type, or a field was sent with another wire type. |
+| `grpc.field.required` | A field the language requires is left out: proto2 `required`, or `LEGACY_REQUIRED`. *In a reply, provider only.* |
+| `grpc.field.expected` | A field or oneof Protovalidate marks `required` is not set. *In a reply, provider only.* |
+| `grpc.oneof.multiple` | Two members of one `oneof` are set. |
+| `grpc.enum.undeclared` | An enum field holds a number its enum does not declare. |
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
@@ -205,6 +223,15 @@ its `part`, its summary and its severity per profile. A code never changes meani
 | `graphql.response.shape` | error | error | warning |
 | `graphql.variable.type` | error | error | error |
 | `graphql.variable.undeclared` | error | warning | info |
+| `grpc.enum.undeclared` | error | warning | info |
+| `grpc.field.expected` | error | warning | info |
+| `grpc.field.required` | error | error | error |
+| `grpc.field.reserved` | error | error | error |
+| `grpc.field.type` | error | error | error |
+| `grpc.field.unknown` | error | error | warning |
+| `grpc.message.encoding` | error | error | error |
+| `grpc.message.missing` | error | error | warning |
+| `grpc.oneof.multiple` | error | error | error |
 | `message.content-type.undeclared` | error | error | warning |
 | `message.correlation-id.missing` | error | warning | info |
 | `message.header.required` | error | error | warning |

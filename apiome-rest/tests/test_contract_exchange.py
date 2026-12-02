@@ -126,7 +126,7 @@ class TestNormalize:
             ({"response": {"status": 200, "body": {"text": "a", "json": 1}}}, "exactly one of"),
             ({"response": {"status": 200, "body": {"base64": "***"}}}, "not valid base64"),
             ({"response": {"status": 200}, "expect": "maybe"}, "`valid` or `invalid`"),
-            ({"response": {"status": 200}, "protocol": "grpc"}, "`protocol` must be one of http"),
+            ({"response": {"status": 200}, "protocol": "soap"}, "`protocol` must be one of http"),
             (
                 {"response": {"status": 200}, "operation": {"operationId": "a", "path": "/a"}},
                 "{operationId} or {method, path}",

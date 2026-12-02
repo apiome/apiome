@@ -131,7 +131,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 #: Every rule code a check can report. The request rules are SCT-2.2's; SCT-2.3 adds the
 #: response rules, SCT-8.1 the ``message.*`` rules of an event message
 #: (:mod:`app.contract_check_message`), SCT-8.2 the ``graphql.*`` rules of a GraphQL call
-#: (:mod:`app.contract_check_graphql`) and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: (:mod:`app.contract_check_graphql`), SCT-8.3 the ``grpc.*`` rules of a gRPC call
+#: (:mod:`app.contract_check_grpc`) and SCT-4.2 the ``workflow.*`` rules of a trace check
 #: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
@@ -367,6 +368,60 @@ RULES: Dict[str, Rule] = _rules(
         "A value in `data` is null where its type does not allow null.",
     ),
     Rule(
+        "grpc.message.encoding",
+        "message",
+        SEVERITY_ERROR,
+        "The bytes are not the wire encoding of the message type.",
+    ),
+    Rule(
+        "grpc.message.missing",
+        "message",
+        SEVERITY_ERROR,
+        "A call that ends with `OK` has no reply message.",
+    ),
+    Rule(
+        "grpc.field.unknown",
+        "message",
+        SEVERITY_ERROR,
+        "The message carries a field name or number its type does not declare.",
+    ),
+    Rule(
+        "grpc.field.reserved",
+        "message",
+        SEVERITY_ERROR,
+        "The message carries a field name or number its type reserves: the field was removed.",
+    ),
+    Rule(
+        "grpc.field.type",
+        "message",
+        SEVERITY_ERROR,
+        "A value does not fit its field's type, or a field was sent with another wire type.",
+    ),
+    Rule(
+        "grpc.field.required",
+        "message",
+        SEVERITY_ERROR,
+        "A field the language requires is left out (proto2 `required`, Editions `LEGACY_REQUIRED`).",
+    ),
+    Rule(
+        "grpc.field.expected",
+        "message",
+        SEVERITY_WARNING,
+        "A field or oneof required by convention (Protovalidate `required`) is not set.",
+    ),
+    Rule(
+        "grpc.oneof.multiple",
+        "message",
+        SEVERITY_ERROR,
+        "Two members of one `oneof` are set.",
+    ),
+    Rule(
+        "grpc.enum.undeclared",
+        "message",
+        SEVERITY_WARNING,
+        "An enum field holds a number its enum does not declare.",
+    ),
+    Rule(
         "workflow.step.operation",
         "step",
         SEVERITY_ERROR,
@@ -466,6 +521,15 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "graphql.data.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
     "graphql.data.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "graphql.data.null": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.message.encoding": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.message.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "grpc.field.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "grpc.field.reserved": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.field.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.field.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.field.expected": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "grpc.oneof.multiple": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "grpc.enum.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},

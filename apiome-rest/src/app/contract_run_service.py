@@ -34,6 +34,7 @@ from datetime import date, datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .contract_check_findings import SEVERITY_ERROR, VERDICTS
+from .contract_check_grpc import GrpcSource
 from .contract_check_policy import CheckPolicy, PolicyError, parse_ignore_rules
 from .contract_check_service import (
     REPORT_FORMAT,
@@ -522,7 +523,11 @@ def _result(plan: RunPlan, entries: Sequence[Mapping[str, Any]]) -> Tuple[str, J
     counts["disabled"] = plan.disabled
     extra = {
         "coverage": report_coverage(
-            plan.spec.document, coverage_entries(entries), _run_asyncapi(plan, entries), _run_graphql(plan, entries)
+            plan.spec.document,
+            coverage_entries(entries),
+            _run_asyncapi(plan, entries),
+            _run_graphql(plan, entries),
+            _run_grpc(plan, entries),
         ),
         "expiredIgnores": [rule.to_dict() for rule in plan.policy.expired_rules(plan.today)],
     }
@@ -559,6 +564,22 @@ def _run_graphql(plan: Any, entries: Sequence[Mapping[str, Any]]) -> Optional[st
     if not any(entry.get("protocol") == "graphql" for entry in entries):
         return None
     return plan.spec.graphql_sdl()
+
+
+def _run_grpc(plan: Any, entries: Sequence[Mapping[str, Any]]) -> Optional[GrpcSource]:
+    """The version's protobuf descriptors, when the run checked a gRPC call (SCT-8.3).
+
+    Args:
+        plan: The run's plan (its ``spec``).
+        entries: The run's report entries.
+
+    Returns:
+        The descriptors, or ``None`` when no entry is a gRPC call (they are then never read) or the
+        version is not protobuf.
+    """
+    if not any(entry.get("protocol") == "grpc" for entry in entries):
+        return None
+    return plan.spec.grpc_source()
 
 
 def coverage_entries(entries: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:

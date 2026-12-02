@@ -1,0 +1,211 @@
+{
+  "format": "apiome.contract.check-report/v1",
+  "spec": {
+    "ref": "project/shop/1.0.0"
+  },
+  "profile": "balanced",
+  "mode": "provider",
+  "basePath": null,
+  "verdict": "failed",
+  "summary": {
+    "exchanges": 3,
+    "byVerdict": {
+      "passed": 2,
+      "failed": 1,
+      "unchecked": 0
+    },
+    "unresolved": 0,
+    "byOperation": [
+      {
+        "method": "GRPC",
+        "path": "/acme.orders.v1.Orders/GetOrder",
+        "operationId": "acme.orders.v1.Orders.GetOrder",
+        "passed": 2,
+        "failed": 1,
+        "unchecked": 0
+      }
+    ],
+    "byCode": [
+      {
+        "code": "grpc.field.type",
+        "count": 2,
+        "errors": 2,
+        "ignored": 0
+      }
+    ]
+  },
+  "coverage": {
+    "total": 3,
+    "touched": 1,
+    "ratio": 0.3333,
+    "operations": [
+      {
+        "operationId": "acme.orders.v1.Orders.GetOrder",
+        "method": "GRPC",
+        "path": "/acme.orders.v1.Orders/GetOrder",
+        "pointer": "/services/acme.orders.v1.Orders/methods/GetOrder",
+        "protocol": "grpc",
+        "service": "acme.orders.v1.Orders",
+        "rpc": "GetOrder",
+        "exchanges": 3
+      },
+      {
+        "operationId": "acme.orders.v1.Orders.PlaceOrder",
+        "method": "GRPC",
+        "path": "/acme.orders.v1.Orders/PlaceOrder",
+        "pointer": "/services/acme.orders.v1.Orders/methods/PlaceOrder",
+        "protocol": "grpc",
+        "service": "acme.orders.v1.Orders",
+        "rpc": "PlaceOrder",
+        "exchanges": 0
+      },
+      {
+        "operationId": "acme.orders.v1.Orders.WhenPlaced",
+        "method": "GRPC",
+        "path": "/acme.orders.v1.Orders/WhenPlaced",
+        "pointer": "/services/acme.orders.v1.Orders/methods/WhenPlaced",
+        "protocol": "grpc",
+        "service": "acme.orders.v1.Orders",
+        "rpc": "WhenPlaced",
+        "exchanges": 0
+      }
+    ]
+  },
+  "expiredIgnores": [],
+  "exchanges": [
+    {
+      "index": 0,
+      "name": "One order",
+      "protocol": "grpc",
+      "request": {
+        "method": "GRPC",
+        "target": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "Matched method 'acme.orders.v1.Orders.GetOrder'.",
+        "source": "request",
+        "operation": {
+          "operationId": "acme.orders.v1.Orders.GetOrder",
+          "method": "GRPC",
+          "path": "/acme.orders.v1.Orders/GetOrder",
+          "pointer": "/services/acme.orders.v1.Orders/methods/GetOrder",
+          "protocol": "grpc",
+          "service": "acme.orders.v1.Orders",
+          "rpc": "GetOrder"
+        },
+        "pathParameters": {},
+        "path": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "metadata",
+          "exchangePointer": "/request/headers",
+          "reason": "protobuf descriptors declare no metadata, so it was not checked"
+        }
+      ],
+      "expiredIgnores": []
+    },
+    {
+      "index": 1,
+      "name": "The same order, as bytes",
+      "protocol": "grpc",
+      "request": {
+        "method": "GRPC",
+        "target": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "Matched method 'acme.orders.v1.Orders.GetOrder'.",
+        "source": "request",
+        "operation": {
+          "operationId": "acme.orders.v1.Orders.GetOrder",
+          "method": "GRPC",
+          "path": "/acme.orders.v1.Orders/GetOrder",
+          "pointer": "/services/acme.orders.v1.Orders/methods/GetOrder",
+          "protocol": "grpc",
+          "service": "acme.orders.v1.Orders",
+          "rpc": "GetOrder"
+        },
+        "pathParameters": {},
+        "path": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "grpc.field.type",
+          "severity": "error",
+          "part": "message",
+          "exchangePointer": "/response/body/base64",
+          "specPointer": "/messages/acme.orders.v1.Order/fields/total_cents",
+          "message": "the reply message sends field 4 as length-delimited, which does not fit 'total_cents' (int64)",
+          "expected": "int64",
+          "actual": "length-delimited"
+        }
+      ],
+      "unchecked": [
+        {
+          "part": "metadata",
+          "exchangePointer": "/response/headers",
+          "reason": "protobuf descriptors declare no metadata, so it was not checked"
+        }
+      ],
+      "expiredIgnores": []
+    },
+    {
+      "index": 2,
+      "name": "No such order",
+      "protocol": "grpc",
+      "request": {
+        "method": "GRPC",
+        "target": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "Matched method 'acme.orders.v1.Orders.GetOrder'.",
+        "source": "request",
+        "operation": {
+          "operationId": "acme.orders.v1.Orders.GetOrder",
+          "method": "GRPC",
+          "path": "/acme.orders.v1.Orders/GetOrder",
+          "pointer": "/services/acme.orders.v1.Orders/methods/GetOrder",
+          "protocol": "grpc",
+          "service": "acme.orders.v1.Orders",
+          "rpc": "GetOrder"
+        },
+        "pathParameters": {},
+        "path": "/acme.orders.v1.Orders/GetOrder"
+      },
+      "verdict": "passed",
+      "expect": "invalid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "grpc.field.type",
+          "severity": "error",
+          "part": "message",
+          "exchangePointer": "/request/body/json/orderId",
+          "specPointer": "/messages/acme.orders.v1.GetOrderRequest/fields/order_id",
+          "message": "the request message at /orderId is a JSON integer that does not fit 'string'",
+          "expected": "string",
+          "actual": 404
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "rejectedBy": [
+        {
+          "code": "grpc.field.type",
+          "exchangePointer": "/request/body/json/orderId"
+        }
+      ],
+      "reason": "The spec rejects this negative case, as expected: grpc.field.type."
+    }
+  ]
+}

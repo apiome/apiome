@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import json
 import time
+from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
@@ -378,6 +379,36 @@ def test_a_version_with_a_graphql_schema_and_no_http_operations_is_readable() ->
         assert spec.graphql_sdl() == "type Query { me: ID }"
     read.assert_called_once()
     asyncapi.assert_not_called()
+
+
+@pytest.mark.parametrize("reason", [None, "buf: orders.proto:3: syntax error."])
+def test_a_protobuf_version_without_http_operations_is_readable_and_its_calls_may_be_unchecked(reason: Any) -> None:
+    """SCT-8.3: descriptors are built on the first call; when they cannot be, the call is unchecked."""
+    database = _database()
+    database.get_version_source_projection.return_value = {
+        **database.get_version_source_projection.return_value,
+        "source_format": "protobuf",
+    }
+    model = SimpleNamespace(api=SimpleNamespace(raw=None, format="protobuf"))
+    failure = SchemaReferenceError(reason, status_code=422) if reason else None
+    with (
+        patch(f"{_SERVICE}.load_reference_artifact", return_value=ARTIFACT),
+        patch(f"{_SERVICE}.resolve_revision_id", return_value="r-1"),
+        patch(f"{_SERVICE}.rendered_document", return_value=None),
+        patch(f"{_SERVICE}.resolve_revision_model", return_value=model, side_effect=failure) as read,
+    ):
+        spec = load_spec("project/pets/1", tenant_id="t1", database=database)
+        read.assert_not_called()
+        call = {
+            "protocol": "grpc",
+            "expect": "valid",
+            "operation": {"service": "a.S", "method": "M"},
+            "request": {"headers": [], "body": {"json": {}}},
+        }
+        entry = check_exchanges(spec, [call, call])["exchanges"][0]
+        read.assert_called_once()
+    assert entry["verdict"] == "unchecked" and entry["resolution"]["outcome"] == "no-descriptors"
+    assert (reason or "no compiled descriptors").rstrip(".") in entry["reason"]
 
 
 def test_the_graphql_schema_of_an_http_version_is_read_on_first_use_only() -> None:

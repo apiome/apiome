@@ -102,10 +102,11 @@ def test_every_rule_code_is_produced_by_a_fixture() -> None:
     exchanges cannot produce; ``tests/test_contract_trace_check.py`` holds their fixtures. The
     ``message.*`` codes belong to an event message checked against an AsyncAPI document
     (SCT-8.1); ``tests/test_contract_check_message.py`` holds theirs. The ``graphql.*`` codes belong
-    to a GraphQL call (SCT-8.2); ``tests/test_contract_check_graphql.py`` holds theirs.
+    to a GraphQL call (SCT-8.2); ``tests/test_contract_check_graphql.py`` holds theirs. The ``grpc.*`` codes
+    belong to a gRPC call (SCT-8.3); ``tests/test_contract_check_grpc.py`` holds theirs.
     """
     produced = corpus.produced_codes([_report(fixture) for fixture in FIXTURES])
-    elsewhere = ("workflow.", "message.", "graphql.")
+    elsewhere = ("workflow.", "message.", "graphql.", "grpc.")
     missing = sorted(code for code in set(RULES) - set(produced) if not code.startswith(elsewhere))
     assert not missing, f"no fixture produces {missing}; add a case that does"
     assert set(produced) <= set(RULES), f"unregistered codes: {sorted(set(produced) - set(RULES))}"

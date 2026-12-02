@@ -25,6 +25,7 @@ MODULES = (
     "contract_exchange_sources.py",
     "contract_exchange_message.py",
     "contract_exchange_graphql.py",
+    "contract_exchange_grpc.py",
     "contract_file.py",
     "workflow_run_trace.py",
 )

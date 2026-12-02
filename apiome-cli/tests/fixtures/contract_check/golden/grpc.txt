@@ -1,0 +1,19 @@
+Contract check against project/shop/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 One order
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    unchecked  metadata  protobuf descriptors declare no metadata, so it was not checked at /request/headers
+
+[failed] #2 The same order, as bytes
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    error      grpc.field.type  expected int64 but got "length-delimited" at /response/body/base64
+    unchecked  metadata         protobuf descriptors declare no metadata, so it was not checked at /response/headers
+
+[passed] #3 No such order
+    GRPC /acme.orders.v1.Orders/GetOrder → GRPC /acme.orders.v1.Orders/GetOrder (acme.orders.v1.Orders.GetOrder)
+    error  grpc.field.type  expected string but got 404 at /request/body/json/orderId
+    The spec rejects this negative case, as expected: grpc.field.type.
+
+Summary: 2 passed · 1 failed · 0 unchecked
+Coverage: 1 of 3 operations (33%)

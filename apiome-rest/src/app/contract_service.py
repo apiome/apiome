@@ -37,6 +37,7 @@ from .contract_check_graphql import (
     graphql_checker,
     is_graphql_exchange,
 )
+from .contract_check_grpc import OUTCOME_NO_DESCRIPTORS, GrpcChecker, grpc_checker, is_grpc_exchange
 from .contract_check_message import OUTCOME_NO_CHANNEL, MessageChecker, is_message_exchange
 from .contract_check_resolve import OperationIndex, Resolution, resolve_exchange
 from .contract_check_service import CheckError, CheckSpec, load_spec
@@ -119,6 +120,7 @@ class BoundVersion:
     _index: List[OperationIndex] = field(default_factory=list, compare=False, repr=False)
     _messages: List[Optional[MessageChecker]] = field(default_factory=list, compare=False, repr=False)
     _graphql: List[Optional[GraphqlChecker]] = field(default_factory=list, compare=False, repr=False)
+    _grpc: List[Tuple[Optional[GrpcChecker], str]] = field(default_factory=list, compare=False, repr=False)
 
     def index(self) -> Optional[OperationIndex]:
         """The document's operation index, built once (``None`` without a document)."""
@@ -131,7 +133,8 @@ class BoundVersion:
     def resolve(self, exchange: Mapping[str, Any]) -> Resolution:
         """Where a stored exchange lands in the version: an operation, or — for an event message
         (SCT-8.1) — a message of its AsyncAPI document, or — for a GraphQL call (SCT-8.2) — a root
-        field of its GraphQL schema. Each is read on the first case that needs it.
+        field of its GraphQL schema, or — for a gRPC call (SCT-8.3) — a method of its protobuf
+        descriptors. Each is read on the first case that needs it.
 
         Args:
             exchange: The stored exchange.
@@ -145,6 +148,11 @@ class BoundVersion:
             if self._graphql[0] is None:
                 return Resolution(OUTCOME_NO_SCHEMA, NO_GRAPHQL_SCHEMA)
             return self._graphql[0].resolve(exchange)
+        if is_grpc_exchange(exchange):
+            if not self._grpc:
+                self._grpc.append(grpc_checker(self.spec.grpc_source() if self.spec is not None else None))
+            checker, reason = self._grpc[0]
+            return checker.resolve(exchange) if checker else Resolution(OUTCOME_NO_DESCRIPTORS, reason)
         if not is_message_exchange(exchange):
             return resolve_exchange(self.index() or OperationIndex(), exchange)
         if not self._messages:

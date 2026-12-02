@@ -689,7 +689,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-8.3 · [#7420](https://github.com/apiome/apiome/issues/7420) | gRPC and Protobuf messages | Check a gRPC request and reply against the service's descriptors. | contracts, rest, cli, multi-protocol, v2 | Y | N | M | apiome-rest (`contract_suite_rpc`), apiome-cli |
 | SCT-8.4 · [#7421](https://github.com/apiome/apiome/issues/7421) | Live mode: send the request and check the answer | Send a contract's requests to a verification target or the hosted mock and check what comes back. | contracts, rest, cli, ui, mock-server, v2 | Y | N | L | apiome-rest (`contract_runner*`, `verification_target*`), apiome-cli, apiome-ui |
 
 #### Detailed issue descriptions
@@ -712,7 +711,8 @@ flowchart LR
 - **Technical Stack:** Python.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
 
-**SCT-8.3 · #7420 gRPC and Protobuf messages**
+**✅ SCT-8.3 · #7420 gRPC and Protobuf messages — Complete**
+- **Shipped:** (apiome-rest 1.930.0 / OpenAPI 1.751.0, apiome-cli 0.197.0, apiome-ui 0.766.10, apiome-docs 0.683.0; no migration.) Exchange `protocol: grpc` — `operation: {service, method}`, metadata in `headers`, messages as proto3 JSON or base64 wire bytes, a gRPC `status` — in the shared REST / CLI parsers and both JSON Schemas, with a `grpc` source that reads calls written plainly (`contract_exchange_grpc.py`). `app/contract_check_grpc.py` checks both messages against the descriptors the protobuf importer keeps on the model: unknown and reserved fields, value and wire types, proto2 / `LEGACY_REQUIRED` fields, Protovalidate `required` (severity by profile), oneofs and enum numbers. Nine `grpc.*` rule codes. Streaming methods are `unsupported`; `no-descriptors`, `no-service`, `no-method` and metadata are `unchecked`. gRPC cases are stored, redacted, written to contract files and run; coverage lists unary methods. `apiome contract check --from grpc`. Fixtures: `apiome-rest/tests/fixtures/contract_check_grpc/{json,binary}.yaml`. Not in scope: the plain form on the Check page (it takes exchange documents), `.proto` as a local `--spec` file, the MCP tool's `source` list, Protovalidate rules other than `required`.
 - **Problem:** Protobuf is forgiving on the wire; a consumer relying on a field that was renumbered or retyped finds out in production.
 - **Solution/Scope:** Exchange `protocol: grpc`: service / method, request and reply as JSON (proto3 JSON mapping) or base64 binary, status and metadata; validated against the version's descriptors (unknown fields, wrong types, reserved numbers, required-by-convention fields under a profile). Streaming methods are `unsupported` with the reason.
 - **Acceptance Criteria:** Fixtures for unary methods in both encodings; descriptors that cannot be built give `unchecked`.

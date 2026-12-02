@@ -742,8 +742,9 @@ candidate cases changes nothing, so it is counted, not audited.
 Send the handle, a name and the project (its slug or id). Everything else is optional and takes the
 defaults in [The contract](#the-contract). Give the first cases as `cases` — exchanges, each with
 optional `tags` and `enabled` — or as raw `input` text: exchange JSON, a HAR capture, HTTP messages, a
-curl command, [event messages](contracts-other-protocols.mdx) or
-[GraphQL calls](contracts-other-protocols.mdx#graphql-calls) (`source` says which; it is detected
+curl command, [event messages](contracts-other-protocols.mdx),
+[GraphQL calls](contracts-other-protocols.mdx#graphql-calls) or
+[gRPC calls](contracts-other-protocols.mdx#grpc-calls) (`source` says which; it is detected
 when you leave it out).
 
 ```bash
