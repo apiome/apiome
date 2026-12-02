@@ -268,6 +268,10 @@ import {
   guardrailBlocksPublish,
   type BreakingPublishGuardrail,
 } from '@/app/utils/breaking-publish-guardrail';
+import {
+  contractTestsGateBlocksPublish,
+  type ContractTestsPublishGate,
+} from '@/app/utils/contract-tests-publish-gate';
 import type { VersionLintReport } from '@/app/utils/version-lint-report';
 import type { VerificationPolicyDecision } from '../style-guides/verification-policy-api';
 import { useMockUsage } from '@/app/hooks/useMockUsage';
@@ -465,6 +469,8 @@ const Versions = () => {
   /** Breaking-publish guardrail assessment for this revision (CTG-3.4). */
   const [publishBreakingGuardrail, setPublishBreakingGuardrail] =
     useState<BreakingPublishGuardrail | null>(null);
+  /** The Contracts gate's answer for this revision (SCT-7.1). */
+  const [publishContractTestsGate, setPublishContractTestsGate] = useState<ContractTestsPublishGate | null>(null);
   /** Publication change report baseline (CR): mirrors REST publish-preview / publish bodies. */
   const [publishChangeReportBaselineMode, setPublishChangeReportBaselineMode] = useState<
     'auto' | 'initial' | 'manual'
@@ -1691,6 +1697,7 @@ const Versions = () => {
     setPublishLintReport(null);
     setPublishVerificationDecision(null);
     setPublishBreakingGuardrail(null);
+    setPublishContractTestsGate(null);
     setPublishPreview(null);
     setPublishPreviewError(null);
     setShowPublishDialog(true);
@@ -1795,6 +1802,7 @@ const Versions = () => {
     publishBreakingGuardrail,
     publishForce,
   );
+  const publishBlockedByContractTests = contractTestsGateBlocksPublish(publishContractTestsGate, publishForce);
   const publishForceReasonMissing = publishForce && !publishForceReason.trim();
 
   const handlePublishConfirm = async () => {
@@ -1848,6 +1856,13 @@ const Versions = () => {
           `This revision has breaking changes without a major-version bump. Publish as ` +
           `${publishBreakingGuardrail?.recommendedVersion ?? 'the next major version'} ` +
           'or enable force publish with a reason.',
+        variant: 'error',
+      });
+      return;
+    }
+    if (publishBlockedByContractTests) {
+      await alertDialog({
+        message: 'Fix the failing contracts or enable force publish with a reason.',
         variant: 'error',
       });
       return;
@@ -4563,10 +4578,12 @@ const Versions = () => {
         onLintReportChange={(report) => setPublishLintReport(report)}
         onGuardrailChange={(guardrail) => setPublishBreakingGuardrail(guardrail)}
         onDecisionChange={setPublishVerificationDecision}
+        onContractTestsGateChange={setPublishContractTestsGate}
         blockers={{
           guideErrors: publishBlockedByGuideErrors,
           verificationPolicy: publishBlockedByVerificationPolicy,
           breakingGuardrail: publishBlockedByBreakingGuardrail,
+          contractTests: publishBlockedByContractTests,
           forceReasonMissing: publishForceReasonMissing,
         }}
         recommendedVersion={publishBreakingGuardrail?.recommendedVersion}

@@ -458,8 +458,8 @@ policy, profile and so on) does not add one either.
 
 You can always start a run yourself, as [Contract runs](contract-runs.mdx#start-a-run) describes.
 A `latest-published` or `every-version` contract also runs **by itself** when the spec changes, so a
-break shows up before a consumer finds it. A `pinned:` contract only runs when you ask: its version
-never changes.
+break shows up before a consumer finds it. A `pinned:` contract only runs when you ask, or
+when the **Publish** dialog needs its answer for the draft it is pinned to.
 
 | When | What runs | Trigger |
 | --- | --- | --- |
@@ -470,10 +470,12 @@ never changes.
 - **Runs never slow down the publish.** Publishing queues the runs after the version is saved; a
   run usually finishes within a minute.
 - **The first time a contract sees a draft, nothing runs.** It notes the draft as it is, and runs on
-  the draft's next change.
+  the draft's next change — or as soon as someone opens **Publish** on the draft (see
+  [Contracts when you publish](contracts-gates.mdx)).
 - **The same pair is never run twice.** If the contract's current revision has already been run
   against exactly this spec (the same [spec stamp](contract-runs.mdx#what-a-run-records)), the
-  automatic run is skipped. Edit the cases or change the spec, and it runs again.
+  automatic run is skipped. Edit the cases, the strictness or the ignore rules, or change the spec, and it
+  runs again. A run of only some cases does not count.
 - **Automatic runs are like any other.** They appear in the contract's run history with their
   trigger, and the actor reads *Apiome (on publish)*, *Apiome (on draft change)* or *Apiome (on
   schedule)*.

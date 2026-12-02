@@ -1343,6 +1343,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['defaults', 'strictness', 'profile', 'reading', 'retention', 'run history', 'keep runs', 'ignore everywhere', 'ignore rule', 'expiry', 'publish gate', 'warn', 'block', 'agents', 'contract_run_start', 'contracts.settings.update', 'contracts/settings', 'contracts:delete', 'read-only'],
   },
   {
+    id: 'contracts-gates',
+    title: 'Contracts when you publish',
+    summary: 'See which saved contracts a version would break before you publish it.',
+    page: 'apiome-docs/docs/ship/contracts/contracts-gates.mdx',
+    section: 'reference',
+    keywords: ['gate', 'card', 'policy', 'warn', 'block', 'blocked', 'checking', 'force', 'reason', 'owner', 'first finding', 'contract-tests-publish-gate', 'contractTestsPublishGate', 'version.contract_tests_gate', '422'],
+  },
+  {
     id: 'contracts-cli',
     title: 'Contracts from the CLI',
     summary: 'Check payloads, run contract suites and manage saved contracts with apiome contract.',

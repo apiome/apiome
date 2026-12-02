@@ -8550,6 +8550,51 @@ class PactsPublishGateOut(BaseModel):
     message: str
 
 
+class ContractTestsGateContractOut(BaseModel):
+    """One saved contract on the Contracts publish gate (SCT-7.1, #7412)."""
+
+    model_config = ConfigDict(populate_by_name=True)
+
+    slug: str
+    name: str
+    owner: Optional[Dict[str, Any]] = Field(None, description="The owner team, `{slug, name}`.")
+    state: str = Field(description="failed | checking | not-run | unchecked | passed.")
+    run: Optional[int] = Field(None, description="The number of the run behind the state.")
+    finding: Optional[Dict[str, Any]] = Field(
+        None, description="A failing contract's first finding: `{case, code, message}`."
+    )
+    unchecked_cases: int = Field(
+        0,
+        validation_alias=AliasChoices("uncheckedCases", "unchecked_cases"),
+        serialization_alias="uncheckedCases",
+        description="Cases of the run that could not be checked.",
+    )
+    detail: Optional[str] = Field(None, description="Why a `not-run` contract could not be run.")
+
+
+class ContractTestsPublishGateOut(BaseModel):
+    """Contracts publish gate assessment for a candidate publish (SCT-7.1, #7412).
+
+    Shared by the preflight endpoint, the blocked-publish 422 body and the audit trail.
+    """
+
+    policy: str = Field(description="The workspace's `gate_policy`: off | warn | block.")
+    status: str = Field(
+        description="disabled | no-contracts | ok | warning | blocked | checking | unavailable."
+    )
+    triggered: bool = Field(description="A bound contract fails.")
+    blocked: bool = Field(description="Publish is refused unless force-published.")
+    total: int = Field(description="How many contracts include this version.")
+    counts: Dict[str, int] = Field(default_factory=dict, description="Contracts per state.")
+    contracts: List[ContractTestsGateContractOut] = Field(
+        default_factory=list, description="At most 50, failing ones first."
+    )
+    reason: Optional[str] = Field(
+        None, description="Why `unavailable`: `contracts-forbidden` or `contracts-unreadable`."
+    )
+    message: str
+
+
 class VerificationPolicyEvaluationOut(BaseModel):
     """One persisted evaluation row (ECA-3.1, #4734)."""
 

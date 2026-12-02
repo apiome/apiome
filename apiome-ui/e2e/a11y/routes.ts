@@ -459,6 +459,13 @@ const ADDITIONAL: A11yRoute[] = [
     subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['contract-runs.html'] },
   },
   {
+    // SCT-7.1 (#7412): the Publish dialog with a blocking Contracts card, dumped by
+    // `tests/versions-hive-redesign.test.tsx`.
+    id: 'publish-contracts-card',
+    mockup: 'contract-testing/publish-card.html',
+    subject: { kind: 'fixtures', dir: 'hive-versions', files: ['publish-contracts.html'] },
+  },
+  {
     // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',

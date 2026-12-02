@@ -253,7 +253,7 @@ removed a few at a time in the background. Change the numbers in
 [Contracts settings](contracts-settings.mdx#run-history). Two kinds of run are never removed:
 
 - the newest finished run of the contract against each version;
-- a run a gate relied on.
+- a run a gate relied on, such as a [publish](contracts-gates.mdx).
 
 A removed run answers **404** with `contracts-run-pruned`: *This run was removed by the retention
 rule (keep 200 runs, 180 days).*

@@ -32,11 +32,11 @@ A run that finishes with a verdict different from the previous one for the same 
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, List, Mapping, Optional
+from typing import Any, Dict, List, Mapping, Optional, Sequence
 
 from .consumer_contract_store import ConsumerActor
 from .contract_check_service import CheckError
-from .contract_model import POLICY_EVERY_VERSION, POLICY_LATEST_PUBLISHED, ContractInvalidError
+from .contract_model import POLICY_EVERY_VERSION, POLICY_LATEST_PUBLISHED, ContractInvalidError, pinned_version
 from .contract_settings_service import workspace_ignore_rules
 from .contract_run_service import (
     RunPlan,
@@ -67,6 +67,7 @@ __all__ = [
     "claim_queued",
     "enqueue_draft_changes",
     "enqueue_due_schedules",
+    "enqueue_for_gate",
     "enqueue_on_publish",
     "fail_stale_queue",
     "policy_target_key",
@@ -263,6 +264,37 @@ def enqueue_draft_changes(database: Any, *, debounce_seconds: int, limit: int) -
     return {"queued": states.count("queued"), "baselines": states.count("skipped")}
 
 
+_ENQUEUE_FOR_GATE_SQL = """
+INSERT INTO apiome.contract_run_queue (tenant_id, contract_id, version_id, version_stamp, trigger)
+SELECT c.tenant_id, c.id, v.id, v.content_stamp, 'draft-change'
+FROM apiome.contract c
+JOIN apiome.versions v
+  ON v.id = %s::uuid AND v.project_id = c.project_id AND v.published IS NOT TRUE AND v.deleted_at IS NULL
+WHERE c.tenant_id = %s::uuid AND c.id = ANY(%s::uuid[]) AND c.deleted_at IS NULL
+ON CONFLICT (contract_id, version_id, version_stamp) WHERE state IN ('queued', 'running') DO NOTHING
+RETURNING id
+"""
+
+
+def enqueue_for_gate(database: Any, tenant_id: str, version_record_id: str, contract_ids: Sequence[str]) -> int:
+    """Queue a run of contracts against a draft the Publish dialog asks about (SCT-7.1, #7412).
+
+    The rows are ``draft-change`` rows, so the draft sweep counts them as its own and never repeats
+    them; unlike the sweep's, they are not held back by the debounce.
+
+    Args:
+        database: The database layer.
+        tenant_id: The caller's tenant.
+        version_record_id: The draft (a published version queues nothing).
+        contract_ids: The contracts without a run that answers for the draft as it is.
+
+    Returns:
+        How many runs were queued (a contract with an open row for the same stamp adds none).
+    """
+    rows = database.execute_query(_ENQUEUE_FOR_GATE_SQL, (version_record_id, tenant_id, list(contract_ids)))
+    return len(rows or [])
+
+
 _ENQUEUE_SCHEDULES_SQL = f"""
 WITH due AS (
     SELECT s.id, s.tenant_id, s.contract_id, c.project_id
@@ -421,7 +453,9 @@ def process_queue_item(database: Any, row: Mapping[str, Any]) -> str:
     except ContractNotFoundError:
         _close(database, row, OUTCOME_SKIPPED, reason=SKIP_CONTRACT_DELETED)
         return OUTCOME_SKIPPED
-    if contract["version_policy"] not in AUTOMATIC_POLICIES:
+    # A pinned contract is only queued by the Publish dialog, for the draft it is pinned to (SCT-7.1).
+    pinned_draft = row["trigger"] == TRIGGER_DRAFT_CHANGE and pinned_version(contract["version_policy"]) is not None
+    if contract["version_policy"] not in AUTOMATIC_POLICIES and not pinned_draft:
         _close(database, row, OUTCOME_SKIPPED, reason=SKIP_POLICY_CHANGED)
         return OUTCOME_SKIPPED
     if (contract.get("project") or {}).get("deleted"):
@@ -444,7 +478,14 @@ def process_queue_item(database: Any, row: Mapping[str, Any]) -> str:
         _close(database, row, OUTCOME_ERROR, reason=str(exc))
         _record_schedule_result(database, row, None)
         return OUTCOME_ERROR
-    if pair_already_run(execute_query, tenant_id, revision["id"], target["spec_sha256"]):
+    if pair_already_run(
+        execute_query,
+        tenant_id,
+        revision["id"],
+        target["spec_sha256"],
+        policy=policy_out,
+        case_count=len(cases),
+    ):
         _close(database, row, OUTCOME_SKIPPED, reason=SKIP_DUPLICATE)
         return OUTCOME_SKIPPED
     trigger = str(row["trigger"])
