@@ -1,0 +1,41 @@
+{
+  "binding": "ok",
+  "consumer": null,
+  "created_at": "2026-12-01T10:00:00Z",
+  "created_by_label": "ada@example.com",
+  "delete_reason": "Replaced",
+  "deleted_at": "2026-12-01T10:00:00Z",
+  "deleted_by_label": "ada@example.com",
+  "description": null,
+  "id": "00000000-0000-4000-8000-000000000001",
+  "ignore": [],
+  "labels": [
+    "web"
+  ],
+  "latest_run": {
+    "finished_at": "2026-12-01T10:00:00Z",
+    "number": 2,
+    "verdict": "failed"
+  },
+  "latest_verdict": "failed",
+  "mode": "provider",
+  "name": "Checkout flow",
+  "owner_team": null,
+  "profile": "balanced",
+  "project": {
+    "deleted": false,
+    "id": "00000000-0000-4000-8000-000000000002",
+    "name": "Pets",
+    "slug": "petstore"
+  },
+  "revision": {
+    "case_count": 4,
+    "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+    "created_at": "2026-12-01T10:00:00Z",
+    "number": 2
+  },
+  "slug": "checkout",
+  "updated_at": "2026-12-01T10:00:00Z",
+  "updated_by_label": "ada@example.com",
+  "version_policy": "latest-published"
+}

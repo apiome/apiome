@@ -566,6 +566,16 @@ apiome contract test ./contracts --version 2.1.0-draft --format md > contract-te
 apiome contract test ./contracts --record            # also store a cli run of each file's saved contract
 apiome contract test --all --project payments-api    # run the saved contracts on the server
 
+# Saved contracts (SCT-5.3): keep contract files in the repository and sync them with the workspace
+apiome contract list --project payments-api --verdict failed
+apiome contract show checkout
+apiome contract pull checkout --out ./contracts                 # writes ./contracts/checkout.contract.yaml
+apiome contract push ./contracts --dry-run                      # what would change: settings and cases (+ ~ -)
+apiome contract push ./contracts --message "Add the refund cases"
+apiome contract runs checkout --verdict failed
+apiome contract runs show checkout 4 --format junit --out ./artifacts/run-4.xml
+apiome contract delete legacy-invoices --yes && apiome contract restore legacy-invoices
+
 # Contract verification against a registered target (ECA-2.2): run + JUnit/JSON CI artifacts
 # Exit 0 only when the stored outcome is passed; evidence id and failure codes print on failure
 # Target auth is env/stored on the server — never pasted on the CLI

@@ -1,0 +1,237 @@
+{
+  "advice": {
+    "cases": [
+      {
+        "id": "00000000-0000-4000-8000-000000000001",
+        "name": "Rex",
+        "operation": {
+          "method": "GET",
+          "operationId": "getPet",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "outcome": "matched",
+        "position": 0,
+        "reason": "GET /pets/1 is GET /pets/{id}",
+        "resolved": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Wrong id",
+        "operation": {
+          "method": "GET",
+          "operationId": "getPet",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "outcome": "matched",
+        "position": 1,
+        "reason": "GET /pets/1 is GET /pets/{id}",
+        "resolved": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000003",
+        "name": "Owners",
+        "operation": null,
+        "outcome": "no-path",
+        "position": 2,
+        "reason": "no path template fits /owners/1",
+        "resolved": false
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000004",
+        "name": "Off",
+        "operation": {
+          "method": "GET",
+          "operationId": "getPet",
+          "path": "/pets/{id}",
+          "pointer": "/paths/~1pets~1{id}/get"
+        },
+        "outcome": "matched",
+        "position": 3,
+        "reason": "GET /pets/2 is GET /pets/{id}",
+        "resolved": true
+      }
+    ],
+    "reason": null,
+    "reference": "project/petstore/latest-published",
+    "status": "resolved",
+    "unresolved": 1,
+    "version": {
+      "revision_id": null,
+      "version_label": "1.0.0"
+    }
+  },
+  "cases": [
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Rex",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/1"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "exchange",
+      "name": "Rex",
+      "operation": null,
+      "position": 0,
+      "redactions": [],
+      "tags": [
+        "smoke"
+      ],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Wrong id",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/1"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "two"
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "exchange",
+      "name": "Wrong id",
+      "operation": null,
+      "position": 1,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Owners",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/owners/1"
+        },
+        "response": {
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "exchange",
+      "name": "Owners",
+      "operation": null,
+      "position": 2,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": false,
+      "exchange": {
+        "expect": "valid",
+        "name": "Off",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/2"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "exchange",
+      "name": "Off",
+      "operation": null,
+      "position": 3,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    }
+  ],
+  "contract": {
+    "binding": "ok",
+    "consumer": null,
+    "created_at": "2026-12-01T10:00:00Z",
+    "created_by_label": "ada@example.com",
+    "delete_reason": null,
+    "deleted_at": null,
+    "deleted_by_label": null,
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000005",
+    "ignore": [],
+    "labels": [
+      "web"
+    ],
+    "latest_run": null,
+    "latest_verdict": "never-run",
+    "mode": "provider",
+    "name": "Checkout flow",
+    "owner_team": null,
+    "profile": "balanced",
+    "project": {
+      "deleted": false,
+      "id": "00000000-0000-4000-8000-000000000006",
+      "name": "Pets",
+      "slug": "petstore"
+    },
+    "revision": {
+      "case_count": 4,
+      "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+      "created_at": "2026-12-01T10:00:00Z",
+      "number": 2
+    },
+    "slug": "checkout",
+    "updated_at": "2026-12-01T10:00:00Z",
+    "updated_by_label": "ada@example.com",
+    "version_policy": "latest-published"
+  },
+  "revision_created": true
+}

@@ -1,20 +1,23 @@
 ---
 title: "Contracts from the CLI"
-description: Check payloads and run contract suites with apiome contract check and test.
+description: Check payloads, run contract suites and manage saved contracts with apiome contract.
 sidebar_position: 9
-tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record]
+tags: [contracts, testing, cli, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record, push, pull, runs, delete, restore]
 ---
 
-`apiome contract` brings Contracts to a terminal and a pipeline. Today it has three commands:
+`apiome contract` brings Contracts to a terminal and a pipeline:
 
 | Command | What it does |
 | --- | --- |
 | [`apiome contract check`](#check-a-payload) | Checks recorded requests and responses against a project version. Stores nothing. |
 | [`apiome contract test`](#run-a-suite-of-contracts) | Runs a folder of [contract files](contract-files.mdx), or saved contracts, as one suite with JUnit and exit codes for CI. |
+| [`apiome contract list`, `show`](#list-and-read-saved-contracts) | Lists [saved contracts](saved-contracts.mdx) and shows one with its cases and latest verdicts. |
+| [`apiome contract push`, `pull`](#push-and-pull-contract-files) | Saves contract files to the workspace, and downloads saved contracts as files. |
+| [`apiome contract runs`](#read-run-history) | Lists a contract's [runs](contract-runs.mdx) and shows one, as text, JUnit or Markdown. |
+| [`apiome contract delete`, `restore`](#delete-and-restore) | Deletes a saved contract, and brings it back. |
 | `apiome contract suite` | Compiles a version's executable contract suite (see the [CLI reference](../../reference/cli/contract.md#contract-suite)). |
 
-Managing saved contracts (`list`, `push`, `pull`) and checking a single workflow trace from the
-terminal are not yet available.
+Checking a single workflow trace from the terminal is not yet available.
 
 Before you start, [install the CLI](../../reference/install-the-cli.md) and
 [sign it in](../../reference/sign-in-the-cli.mdx). In a pipeline, use an API key with the
@@ -264,3 +267,162 @@ The exit codes are the [ones `apiome contract check` uses](#exit-codes): `9` whe
 `8` when one was unchecked with `--fail-on-unchecked`, `1` when a contract could not run, and `2`
 for a usage problem. A contract that could not run does not stop the others; a rejected API key
 does. See [Contracts in CI](contracts-ci.mdx) for a complete pipeline.
+
+## List and read saved contracts
+
+`apiome contract list` shows the workspace's [saved contracts](saved-contracts.mdx), one row each:
+
+```bash
+apiome contract list --project petstore --verdict failed
+```
+
+```text
+┏━━━━━━━━━━┳━━━━━━━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━━━━━━━━━━┳━━━━━━━┳━━━━━━━━━━━━━━━━┓
+┃ Handle   ┃ Name          ┃ Project  ┃ Version policy   ┃ Cases ┃ Latest verdict ┃
+┡━━━━━━━━━━╇━━━━━━━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━━━━━━━━━━╇━━━━━━━╇━━━━━━━━━━━━━━━━┩
+│ checkout │ Checkout flow │ petstore │ latest-published │ 4     │ failed         │
+└──────────┴───────────────┴──────────┴──────────────────┴───────┴────────────────┘
+```
+
+| Option | Lists only contracts |
+| --- | --- |
+| `--project P` | Bound to this project. |
+| `--owner TEAM` | Owned by this team. |
+| `--label L` | Carrying this label. |
+| `--verdict passed\|failed\|unchecked\|never-run` | Whose latest run has this verdict. `never-run` is a contract with no finished run. |
+| `--search TEXT` (`-q`) | Whose handle, name or description contains the text. |
+| `--deleted` | That were deleted, with the id to [restore](#delete-and-restore) them by. |
+
+The command lists up to 100 contracts; raise `--limit` for more.
+
+`apiome contract show checkout` prints one contract: its project, version policy, profile, reading
+mode, owner and labels, the latest verdict against each version the policy names, and its cases in
+order with their tags and whether they are enabled:
+
+```text
+Checkout flow (checkout)
+  project:        petstore
+  version policy: latest-published
+  profile:        balanced · mode: provider
+  labels:         web
+  revision:       2 · 4 cases
+
+Latest verdict: failed
+  1.0.0: failed (run #1)
+```
+
+## Push and pull contract files
+
+[Contract files](contract-files.mdx) keep contracts in your repository. `pull` downloads saved
+contracts as files and `push` saves files to the workspace, so the repository and Apiome stay the
+same.
+
+**A file's name is its contract's handle.** `checkout.contract.yaml` is the saved contract
+`checkout`. `pull` writes that name, and `push` saves the file to the contract it names — or creates
+the contract when no contract has that handle.
+
+### Pull
+
+```bash
+apiome contract pull checkout orders --out contracts/
+```
+
+1. **Name the contracts.** Give one or more handles.
+2. **Choose the folder.** `--out` is created when it is missing; the default is the current folder.
+3. **Choose how cases are written.** `--format yaml` (the default) or `--format json` writes
+   `<handle>.contract.yaml` (or `.json`) with every case inline. `--format files` writes a folder per
+   contract: `<handle>/<handle>.contract.yaml`, whose cases name their exchanges with `$file`, and
+   one `<handle>/cases/NNN-<case>.json` per case.
+
+The files are canonical, so pulling an unchanged contract writes the same bytes and `git diff` shows
+only what changed in Apiome. Bodies are the stored ones, with
+[secrets already redacted](saved-contracts.mdx). When a file you have changed would be replaced —
+or, with `--format files`, a case file the contract no longer has would be removed — the command
+asks first. Pass `--yes` to skip the question, for example in a script.
+
+### Push
+
+```bash
+apiome contract push contracts/ --message "Add the refund cases" --dry-run
+apiome contract push contracts/ --message "Add the refund cases"
+```
+
+1. **Name the files.** Give contract files or folders, which are searched for them. With no path,
+   the current folder is searched.
+2. **Check what changes.** `--dry-run` prints, for each file, what pushing it would change, and
+   saves nothing.
+3. **Push.** Without `--dry-run`, each file that differs is saved. The file states the whole
+   contract: its settings replace the saved ones, and its cases become a new
+   [revision](saved-contracts.mdx) with your `--message`. A file that is already saved is skipped.
+
+Each file is read on your machine first, with its `$file` cases, so a file that cannot be read stops
+the command before anything is sent, naming the file and the place in it. Cases are matched by
+name: `+` is a case the file adds, `~` one it changes, and `-` one it removes.
+
+```text
+contracts/checkout.contract.yaml → checkout: would change: 1 setting changed, 1 case changed, 1 case added, 1 case removed
+  profile: balanced → strict
+  ~ Wrong id
+  + Add pet
+  - Owners
+contracts/orders.contract.yaml → orders: no change
+```
+
+After a push, a case that matches no operation of the version the policy names is listed as a
+warning; it is saved anyway. Pulling a contract and pushing it back changes nothing. A refused file
+does not stop the others; the command then exits with that file's code.
+
+## Read run history
+
+`apiome contract runs checkout` lists a contract's [runs](contract-runs.mdx), newest first:
+
+```text
+┏━━━┳━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━┳━━━━━━━━━┳━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┓
+┃ # ┃ Verdict ┃ Version ┃ Revision ┃ Trigger ┃ Cases                                          ┃
+┡━━━╇━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━╇━━━━━━━━━╇━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━┩
+│ 2 │ failed  │ 2.0.0   │ 2        │ cli     │ 1 passed · 1 failed · 1 unchecked · 1 disabled │
+│ 1 │ failed  │ 1.0.0   │ 2        │ manual  │ 1 passed · 1 failed · 1 unchecked · 1 disabled │
+└───┴─────────┴─────────┴──────────┴─────────┴────────────────────────────────────────────────┘
+```
+
+The table also shows who started each run and when it finished. Narrow it with
+`--verdict passed|failed|unchecked|running|error`, `--trigger manual|cli|publish|schedule|draft-change`
+and `--version 2.0.0`; it lists the 20 newest runs, and `--limit` raises that.
+
+`apiome contract runs show checkout 1` shows one run — the revision and version it checked, how it
+was started, and every case with its findings, as `apiome contract check` prints them. A run is
+named by its contract's handle and its number, because run numbers count from 1 in each contract.
+
+| You want | Use |
+| --- | --- |
+| A JUnit file of a stored run | `apiome contract runs show checkout 1 --format junit --out run-1.xml` |
+| A pull-request comment | `apiome contract runs show checkout 1 --format md` |
+| A code-scanning upload | `--format sarif --out run-1.sarif` |
+| The run and its report as JSON | `--json` |
+
+`--format` asks Apiome for the stored report, so it is the file the [API](contract-runs.mdx) gives
+for that `Accept` header. A run still checking has no report yet; a run removed by
+[retention](contract-runs.mdx) is reported as removed.
+
+## Delete and restore
+
+```bash
+apiome contract delete legacy-invoices --reason "Replaced by checkout"
+apiome contract restore legacy-invoices
+```
+
+`delete` asks before deleting, and refuses to run without a terminal unless you pass `--yes`. A
+deleted contract leaves the list and frees its handle, but keeps its cases, revisions and runs:
+`apiome contract list --deleted` shows it. `restore` brings it back by its id, or by the handle it
+had. If a new contract has taken the handle since, restore is refused until that contract is
+deleted.
+
+Deleting and restoring need the **Contracts** admin permission (`contracts:delete`); an API key
+must be full access.
+
+## For scripts
+
+Every command takes `--json` (or the global `apiome --json`) and prints the
+[API's](saved-contracts.mdx#from-the-api) answers as JSON. `push --json` prints, per file, the handle, the
+diff and the revision it saved. Exit codes: `0` done, `2` a usage problem, a file that cannot be
+read, an unknown contract or a refused request, and `1` when Apiome could not answer.

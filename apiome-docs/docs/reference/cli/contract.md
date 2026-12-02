@@ -1,6 +1,6 @@
 ---
 title: "apiome contract"
-description: "Check recorded exchanges against a version, run contract suites, and compile contract suites."
+description: "Check recorded exchanges against a version, run contract suites, manage saved contracts, and compile."
 sidebar_position: 11
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,13 +12,13 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome contract {#contract}
 
-Check recorded exchanges against a version, run contract suites, and compile contract suites.
+Check recorded exchanges against a version, run contract suites, manage saved contracts (list, show, push, pull, runs, delete, restore), and compile contract suites.
 
 ```text
 apiome contract [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`check`](#contract-check), [`suite`](#contract-suite), [`test`](#contract-test).
+Subcommands: [`check`](#contract-check), [`delete`](#contract-delete), [`list`](#contract-list), [`pull`](#contract-pull), [`push`](#contract-push), [`restore`](#contract-restore), [`runs`](#contract-runs), [`show`](#contract-show), [`suite`](#contract-suite), [`test`](#contract-test).
 
 ## apiome contract check {#contract-check}
 
@@ -59,6 +59,211 @@ apiome contract check [OPTIONS] [FILE]...
 | `--out` | path |  |  | Write the --format rendering to this file. |
 | `--json` | flag |  |  | Print the report as JSON (same as the global --json). |
 | `--fail-on-unchecked` | flag |  |  | Exit 8 when an exchange could not be checked and none failed. |
+
+## apiome contract delete {#contract-delete}
+
+Delete saved contracts (DELETE …/contracts/{slug}); asks first unless --yes.
+
+A deleted contract leaves the list and frees its handle, but keeps its cases, revisions and runs: 'apiome contract list --deleted' shows it and 'apiome contract restore' brings it back.
+
+```text
+apiome contract delete [OPTIONS] SLUG...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `SLUGS...` | text | yes | The handles of the contracts to delete. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--reason` | text |  |  | Why (kept with the contract). |
+| `--yes`, `-y` | flag |  |  | Delete without asking. |
+| `--json` | flag |  |  | Print the deleted contracts as JSON (same as the global --json). |
+
+## apiome contract list {#contract-list}
+
+List saved contracts (GET /v1/tenants/{tenant}/contracts).
+
+One row per contract: its handle, name, project, version policy, case count and the verdict of its latest run. The filters are the REST list's.
+
+```text
+apiome contract list [OPTIONS]
+```
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--project` | text |  |  | Only contracts bound to this project (slug or id). |
+| `--owner` | text |  |  | Only contracts owned by this team (slug or id). |
+| `--label` | text |  |  | Only contracts carrying this label. |
+| `--verdict` | text |  |  | Only contracts whose latest run has this verdict: passed, failed, unchecked, never-run. |
+| `--search`, `-q` | text |  |  | Only contracts whose handle, name or description contains this text. |
+| `--deleted` | flag |  |  | List the deleted contracts (restore one with 'apiome contract restore'). |
+| `--limit` | integer range | `100` |  | The most contracts to list. |
+| `--json` | flag |  |  | Print the list as JSON (same as the global --json). |
+
+## apiome contract pull {#contract-pull}
+
+Download saved contracts as contract files (GET …/contracts/{slug}/file).
+
+The files are canonical — the same contract always gives the same bytes — so they can be committed and a later pull shows in git diff only what changed. Pushing a pulled file changes nothing. Bodies are the stored ones, already redacted.
+
+Replacing a file whose content differs asks first, unless --yes.
+
+```text
+apiome contract pull [OPTIONS] SLUG...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `SLUGS...` | text | yes | The handles of the contracts to download. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--out` | path | `.` |  | The folder to write the files to (created when missing). |
+| `--format` | text | `yaml` |  | yaml or json (one &lt;slug&gt;.contract.&lt;ext&gt; file, cases inline), or files (&lt;slug&gt;/&lt;slug&gt;.contract.yaml with each case's exchange in &lt;slug&gt;/cases/, named by $file). |
+| `--yes`, `-y` | flag |  |  | Replace files that differ without asking. |
+| `--json` | flag |  |  | Print the files written as JSON (same as the global --json). |
+
+## apiome contract push {#contract-push}
+
+Create or update saved contracts from contract files (PUT …/contracts/{slug}/file).
+
+The file's name is the contract's handle: checkout.contract.yaml is the contract checkout, created when no live contract has that handle. The file states the whole contract — its settings replace the saved ones and its cases become a new revision (none when nothing changed). $file cases are read locally and sent with the file.
+
+Each file prints what changes: settings, and cases added (+), changed (~) or removed (-), matched by name. With --dry-run nothing is saved.
+
+```text
+apiome contract push [OPTIONS] [PATH]...
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `PATHS...` | path |  | Contract files (*.contract.yaml\|yml\|json) or directories searched for them. Default: the current directory. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--message`, `-m` | text |  |  | The message of the revision each push adds. |
+| `--dry-run` | flag |  |  | Print what would change (settings and cases) and save nothing. |
+| `--json` | flag |  |  | Print the outcome per file as JSON (same as the global --json). |
+
+## apiome contract restore {#contract-restore}
+
+Restore a deleted contract with its cases, revisions and runs (POST …/contracts/{ref}/restore).
+
+Refused when a live contract has taken the handle since.
+
+```text
+apiome contract restore [OPTIONS] ID|SLUG
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `REF` | text | yes | The deleted contract's id, or the handle it had (the most recently deleted one). |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--json` | flag |  |  | Print the restored contract as JSON (same as the global --json). |
+
+## apiome contract runs {#contract-runs}
+
+A saved contract's run history (runs SLUG) and one run (runs show SLUG NUMBER).
+
+```text
+apiome contract runs [OPTIONS] COMMAND [ARGS]...
+```
+
+Subcommands: [`list`](#contract-runs-list), [`show`](#contract-runs-show).
+
+## apiome contract runs list {#contract-runs-list}
+
+List a saved contract's runs, newest first (GET …/contracts/{slug}/runs).
+
+Also invoked as 'apiome contract runs SLUG'.
+
+```text
+apiome contract runs list [OPTIONS] SLUG
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `SLUG` | text | yes | The contract's handle. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--verdict` | text |  |  | Only runs with this verdict or state: passed, failed, unchecked, running, error. |
+| `--trigger` | text |  |  | Only runs started this way: manual, cli, publish, schedule, draft-change. |
+| `--version` | text |  |  | Only runs against this version label. |
+| `--limit` | integer range | `20` |  | The most runs to list (newest first). |
+| `--json` | flag |  |  | Print the runs as JSON (same as the global --json). |
+
+## apiome contract runs show {#contract-runs-show}
+
+Show one run of a saved contract (GET …/contracts/{slug}/runs/{number}).
+
+Prints the run — the revision and version it checked, its verdict and counts — and each case with its findings. --format junit|md|sarif prints the stored report in that format, ready for a CI system or a pull-request comment.
+
+```text
+apiome contract runs show [OPTIONS] SLUG NUMBER
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `SLUG` | text | yes | The contract's handle. |
+| `NUMBER` | integer range | yes | The run's number (from 'apiome contract runs SLUG'). |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--format` | text |  |  | Print the run's report as junit, md or sarif instead (a finished run only). |
+| `--out` | path |  |  | Write the --format rendering to this file. |
+| `--json` | flag |  |  | Print the run and its report as JSON (same as the global --json). |
+
+## apiome contract show {#contract-show}
+
+Show a saved contract: its settings, its cases and the latest verdict per version.
+
+Reads GET …/contracts/{slug}, …/cases and …/status. The verdicts are those of the newest finished run against each version the contract's policy names.
+
+```text
+apiome contract show [OPTIONS] SLUG
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `SLUG` | text | yes | The contract's handle. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--json` | flag |  |  | Print contract, cases and status as JSON (same as the global --json). |
 
 ## apiome contract suite {#contract-suite}
 

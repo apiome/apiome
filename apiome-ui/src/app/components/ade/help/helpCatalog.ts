@@ -1329,10 +1329,10 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'contracts-cli',
     title: 'Contracts from the CLI',
-    summary: 'Check payloads and run contract suites with apiome contract check and test.',
+    summary: 'Check payloads, run contract suites and manage saved contracts with apiome contract.',
     page: 'apiome-docs/docs/ship/contracts/contracts-cli.mdx',
     section: 'reference',
-    keywords: ['apiome contract check', 'apiome contract test', 'terminal', 'HAR', 'curl', 'suite', 'JUnit', 'SARIF', 'Markdown', 'exit codes', '--record', '--tag', 'saved', 'pipeline'],
+    keywords: ['apiome contract check', 'apiome contract test', 'terminal', 'HAR', 'curl', 'suite', 'JUnit', 'SARIF', 'Markdown', 'exit codes', '--record', '--tag', 'saved', 'pipeline', 'apiome contract push', 'apiome contract pull', 'list', 'show', 'runs', 'delete', 'restore', 'dry run', 'diff'],
   },
   {
     id: 'contracts-ci',

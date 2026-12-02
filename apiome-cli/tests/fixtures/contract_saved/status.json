@@ -1,0 +1,41 @@
+{
+  "contract": "checkout",
+  "targets": [
+    {
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 3,
+        "cases_done": 3,
+        "counts": {
+          "disabled": 1,
+          "failed": 1,
+          "passed": 1,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "latest-published",
+        "profile": "balanced",
+        "revision_number": 2,
+        "spec_ref": "project/petstore/latest-published",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000001",
+        "version_label": "1.0.0"
+      },
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000001",
+      "version_label": "1.0.0"
+    }
+  ],
+  "verdict": "failed",
+  "version_policy": "latest-published"
+}

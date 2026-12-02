@@ -1,0 +1,142 @@
+{
+  "items": [
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Rex",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/1"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 1
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000001",
+      "kind": "exchange",
+      "name": "Rex",
+      "operation": null,
+      "position": 0,
+      "redactions": [],
+      "tags": [
+        "smoke"
+      ],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Wrong id",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/1"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": "two"
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000002",
+      "kind": "exchange",
+      "name": "Wrong id",
+      "operation": null,
+      "position": 1,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": {
+        "expect": "valid",
+        "name": "Owners",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/owners/1"
+        },
+        "response": {
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000003",
+      "kind": "exchange",
+      "name": "Owners",
+      "operation": null,
+      "position": 2,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": false,
+      "exchange": {
+        "expect": "valid",
+        "name": "Off",
+        "protocol": "http",
+        "request": {
+          "headers": [],
+          "method": "GET",
+          "path": "/pets/2"
+        },
+        "response": {
+          "body": {
+            "contentType": "application/json",
+            "json": {
+              "id": 2
+            }
+          },
+          "headers": [],
+          "status": 200
+        }
+      },
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000004",
+      "kind": "exchange",
+      "name": "Off",
+      "operation": null,
+      "position": 3,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
+    }
+  ],
+  "revision": {
+    "case_count": 4,
+    "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+    "created_at": "2026-12-01T10:00:00Z",
+    "number": 2
+  }
+}

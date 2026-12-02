@@ -1,0 +1,27 @@
+---
+slug: contract-manage-cli
+title: "Saved contracts from the terminal"
+description: "apiome contract list, show, push, pull, runs, delete and restore manage saved contracts."
+authors: [apiome]
+---
+
+Everything you do with saved contracts can now be scripted, and contract files move between your
+repository and the workspace with one command. See
+[Contracts from the CLI](/ship/contracts/contracts-cli#push-and-pull-contract-files).
+
+{/* truncate */}
+
+- **List and read.** `apiome contract list` takes the API's filters (project, owner, label, latest
+  verdict, deleted). `apiome contract show checkout` prints the settings, the cases and the latest
+  verdict against each version the policy names.
+- **Pull.** `apiome contract pull checkout --out contracts/` writes `checkout.contract.yaml`, the
+  same bytes every time. `--format files` puts each case's exchange in a file of its own. A local
+  file you changed is never replaced without asking.
+- **Push.** `apiome contract push contracts/` saves each file to the contract its name names, and
+  creates the contract when the handle is free. `--dry-run` shows the settings and the cases added,
+  changed and removed first; `--message` names the new revision. Pulling then pushing changes
+  nothing.
+- **Runs.** `apiome contract runs checkout` lists the history, and
+  `apiome contract runs show checkout 4 --format junit` gives a stored run's report to a pipeline.
+- **Delete and restore.** `delete` asks first unless `--yes`; `restore` brings a contract back with
+  its cases, revisions and runs.

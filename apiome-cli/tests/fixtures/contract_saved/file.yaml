@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://api.apiome.dev/v1/contracts/file-schema
+format: apiome.contract/v1
+name: Checkout flow
+project: petstore
+versionPolicy: latest-published
+profile: balanced
+mode: provider
+labels:
+- web
+cases:
+- name: Rex
+  tags:
+  - smoke
+  request:
+    method: GET
+    path: /pets/1
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: 1
+- name: Wrong id
+  request:
+    method: GET
+    path: /pets/1
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: two
+- name: Owners
+  request:
+    method: GET
+    path: /owners/1
+  response:
+    status: 200
+- name: 'Off'
+  enabled: false
+  request:
+    method: GET
+    path: /pets/2
+  response:
+    status: 200
+    body:
+      contentType: application/json
+      json:
+        id: 2

@@ -1,0 +1,203 @@
+{
+  "report": {
+    "basePath": null,
+    "contract": {
+      "name": "Checkout flow",
+      "slug": "checkout"
+    },
+    "coverage": {
+      "operations": [
+        {
+          "exchanges": 2,
+          "method": "GET",
+          "operationId": "getPet",
+          "path": "/pets/{id}"
+        }
+      ],
+      "ratio": 1.0,
+      "total": 1,
+      "touched": 1
+    },
+    "exchanges": [
+      {
+        "caseId": "00000000-0000-4000-8000-000000000001",
+        "caseIndex": 0,
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 0,
+        "name": "Rex",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets/1"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "getPet",
+            "path": "/pets/{id}",
+            "pointer": "/paths/~1pets~1{id}/get"
+          },
+          "outcome": "matched",
+          "path": "/pets/1",
+          "pathParameters": {
+            "id": "1"
+          },
+          "reason": "GET /pets/1 is GET /pets/{id}",
+          "source": "request"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "passed"
+      },
+      {
+        "caseId": "00000000-0000-4000-8000-000000000002",
+        "caseIndex": 1,
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [
+          {
+            "actual": "two",
+            "code": "response.body.schema",
+            "exchangePointer": "/response/body/json/id",
+            "expected": "integer",
+            "keyword": "type",
+            "message": "the response body at /id does not satisfy its schema (type): 'two' is not of type 'integer'",
+            "part": "body",
+            "severity": "error",
+            "specPointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema/properties/id/type"
+          }
+        ],
+        "index": 1,
+        "name": "Wrong id",
+        "profile": "balanced",
+        "request": {
+          "method": "GET",
+          "target": "/pets/1"
+        },
+        "resolution": {
+          "operation": {
+            "method": "GET",
+            "operationId": "getPet",
+            "path": "/pets/{id}",
+            "pointer": "/paths/~1pets~1{id}/get"
+          },
+          "outcome": "matched",
+          "path": "/pets/1",
+          "pathParameters": {
+            "id": "1"
+          },
+          "reason": "GET /pets/1 is GET /pets/{id}",
+          "source": "request"
+        },
+        "responseKey": "200",
+        "unchecked": [],
+        "verdict": "failed"
+      },
+      {
+        "caseId": "00000000-0000-4000-8000-000000000003",
+        "caseIndex": 2,
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 2,
+        "name": "Owners",
+        "profile": "balanced",
+        "reason": "no path template fits /owners/1",
+        "request": {
+          "method": "GET",
+          "target": "/owners/1"
+        },
+        "resolution": {
+          "outcome": "no-path",
+          "path": "/owners/1",
+          "reason": "no path template fits /owners/1",
+          "source": "request",
+          "verdict": "unchecked"
+        },
+        "unchecked": [],
+        "verdict": "unchecked"
+      }
+    ],
+    "expiredIgnores": [],
+    "format": "apiome.contract.check-report/v1",
+    "mode": "provider",
+    "profile": "balanced",
+    "run": {
+      "counts": {
+        "disabled": 1,
+        "failed": 1,
+        "passed": 1,
+        "unchecked": 1
+      },
+      "number": 1,
+      "revision": 2,
+      "trigger": "manual"
+    },
+    "spec": {
+      "kind": "project",
+      "ref": "project/petstore/latest-published",
+      "revisionId": "00000000-0000-4000-8000-000000000004",
+      "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "versionLabel": "1.0.0"
+    },
+    "summary": {
+      "byCode": [
+        {
+          "code": "response.body.schema",
+          "count": 1,
+          "errors": 1,
+          "ignored": 0
+        }
+      ],
+      "byOperation": [
+        {
+          "failed": 1,
+          "method": "GET",
+          "operationId": "getPet",
+          "passed": 1,
+          "path": "/pets/{id}",
+          "unchecked": 0
+        }
+      ],
+      "byVerdict": {
+        "failed": 1,
+        "passed": 1,
+        "unchecked": 1
+      },
+      "exchanges": 3,
+      "unresolved": 1
+    },
+    "verdict": "failed"
+  },
+  "run": {
+    "actor_label": "ada@example.com",
+    "case_count": 3,
+    "cases_done": 3,
+    "counts": {
+      "disabled": 1,
+      "failed": 1,
+      "passed": 1,
+      "unchecked": 1
+    },
+    "duration_ms": 12,
+    "error": null,
+    "finished_at": "2026-12-01T10:00:00Z",
+    "gate_referenced_at": null,
+    "message": null,
+    "mode": "provider",
+    "number": 1,
+    "policy_target": "latest-published",
+    "profile": "balanced",
+    "revision_number": 2,
+    "spec_ref": "project/petstore/latest-published",
+    "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+    "started_at": "2026-12-01T10:00:00Z",
+    "state": "complete",
+    "trigger": "manual",
+    "verdict": "failed",
+    "version_id": "00000000-0000-4000-8000-000000000004",
+    "version_label": "1.0.0"
+  }
+}

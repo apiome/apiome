@@ -1,0 +1,63 @@
+{
+  "items": [
+    {
+      "actor_label": "ada@example.com",
+      "case_count": 3,
+      "cases_done": 3,
+      "counts": {
+        "disabled": 1,
+        "failed": 1,
+        "passed": 1,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": "PR #12",
+      "mode": "provider",
+      "number": 2,
+      "policy_target": "version:00000000-0000-4000-8000-000000000001",
+      "profile": "balanced",
+      "revision_number": 2,
+      "spec_ref": "project/petstore/2.0.0",
+      "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "cli",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000001",
+      "version_label": "2.0.0"
+    },
+    {
+      "actor_label": "ada@example.com",
+      "case_count": 3,
+      "cases_done": 3,
+      "counts": {
+        "disabled": 1,
+        "failed": 1,
+        "passed": 1,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 1,
+      "policy_target": "latest-published",
+      "profile": "balanced",
+      "revision_number": 2,
+      "spec_ref": "project/petstore/latest-published",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000002",
+      "version_label": "1.0.0"
+    }
+  ],
+  "next_before": null
+}
