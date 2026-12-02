@@ -116,13 +116,30 @@ The deploy gate combines the lint grade, the breaking-change status, broken cons
 recently the deployment was verified and the version's
 [maturity level](../govern/maturity-ladders.mdx#gate-publishing-on-a-level), and the Pact
 [can-i-deploy verdict](./pact-broker/can-i-deploy.mdx#in-the-deploy-gate) for the pacticipant bound to
-the project. It always answers
+the project, and the [saved contracts](./contracts/contracts-gates.mdx#in-the-check-suite-and-the-deploy-gate)
+bound to the version. It always answers
 `200` with the verdict in the body, so a pipeline can tell a failing gate from a network error. A
 signal that nothing has produced yet is reported as `not_configured` and left out of the verdict.
 
 The same contract verdict can also stop a **publish**: under the `block` policy a version whose
 contracts fail is refused unless it is force-published with a reason. See
 [Block a publish on failing pacts](./pact-broker/can-i-deploy.mdx#block-a-publish-on-failing-pacts).
+
+### Contract signals side by side
+
+Three signals have similar names. They answer different questions, and none stands in for another:
+
+| Signal | The question | What it reads | Deploy gate | Check suite |
+| --- | --- | --- | --- | --- |
+| **`contract-tests`** | Do the exchanges you saved still fit this version's spec? | The latest run of every [saved contract](./contracts/contracts-gates.mdx#in-the-check-suite-and-the-deploy-gate) bound to the version | Yes | Yes, as **Saved contracts** |
+| **`pacts`** | Can this consumer and this provider be deployed together? | The Pact [can-i-deploy verdict](./pact-broker/can-i-deploy.mdx#in-the-deploy-gate) of the bound pacticipant | Yes | No |
+| **`contract`** | Does a running deployment answer as the spec says? | The newest contract run against a verification target (`apiome verify contract`) | No; its **`verification`** signal says how fresh that evidence is | Yes, as **Contract tests** |
+
+`contracts` in a deploy-gate response is the deprecated name of `pacts`. It is not the saved contracts'
+signal.
+
+In the check suite, `contract` and `contract-tests` are **advisory** by default: reported, and not part of the
+verdict until the [suite policy](../reference/rest/api-check-suite.md) makes them **required**.
 
 ### Grant consent before security probes
 

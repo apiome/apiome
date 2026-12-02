@@ -36,10 +36,14 @@ from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .change_taxonomy import ClassifiedChange, ClassifiedDiff
 from .consumer_impact_service import consumer_impact_for_diff
+from .contract_check_service import CheckError
+from .contract_tests_publish_gate import read_contract_tests, reference_runs
 from .database import db
 from .deploy_gate import (
     REASON_CONSUMERS_FORBIDDEN,
     REASON_CONSUMERS_NO_CHANGELOG,
+    REASON_CONTRACT_TESTS_FORBIDDEN,
+    REASON_CONTRACT_TESTS_UNREADABLE,
     REASON_PACTS_FORBIDDEN,
     REASON_PACTS_NO_INTEGRATIONS,
     REASON_PACTS_NOT_BOUND,
@@ -47,6 +51,7 @@ from .deploy_gate import (
     REASON_SIGNAL_UNAVAILABLE,
     SIGNAL_BREAKING,
     SIGNAL_CONSUMERS,
+    SIGNAL_CONTRACT_TESTS,
     SIGNAL_LINT,
     SIGNAL_MATURITY,
     SIGNAL_PACTS,
@@ -61,6 +66,7 @@ from .deploy_gate import (
     build_gate_report,
     evaluate_breaking,
     evaluate_consumers,
+    evaluate_contract_tests,
     evaluate_lint,
     evaluate_maturity,
     evaluate_pacts,
@@ -96,6 +102,7 @@ __all__ = [
     "CODE_REVISION_NOT_PUBLISHED",
     "DeployGateError",
     "build_project_gate",
+    "contract_tests_signal",
     "resolve_project",
 ]
 
@@ -877,6 +884,52 @@ def _pacts_signal(
     )
 
 
+def contract_tests_signal(
+    tenant_id: str,
+    project_id: str,
+    version: Mapping[str, Any],
+    *,
+    link: str,
+    permitted: bool = True,
+) -> GateSignal:
+    """Judge the saved contracts bound to a version (SCT-7.2, #7413).
+
+    The deploy gate and the check suite both call this, and it reads the Publish dialog's contracts
+    and runs, so the three agree about one version. The runs relied on are kept from run retention.
+
+    Args:
+        tenant_id: The caller's tenant.
+        project_id: The project owning the version.
+        version: The revision row (``id``, ``version_id``, ``published``).
+        link: The evidence path.
+        permitted: Whether the caller holds ``contracts:view``; without it nothing is read.
+
+    Returns:
+        The judged signal; ``unknown`` when the caller may not read contracts or the version cannot
+        be checked.
+    """
+    if not permitted:
+        return unavailable_signal(
+            SIGNAL_CONTRACT_TESTS,
+            status=STATUS_UNKNOWN,
+            reason=REASON_CONTRACT_TESTS_FORBIDDEN,
+            detail="The caller may not read contracts, so the contract-tests signal was not evaluated.",
+            link=link,
+        )
+    try:
+        bound = read_contract_tests(db, tenant_id, project_id, version)
+    except CheckError as exc:
+        return unavailable_signal(
+            SIGNAL_CONTRACT_TESTS,
+            status=STATUS_UNKNOWN,
+            reason=REASON_CONTRACT_TESTS_UNREADABLE,
+            detail=f"This version could not be checked: {exc.message}",
+            link=link,
+        )
+    reference_runs(db, tenant_id, bound.run_ids)
+    return evaluate_contract_tests(bound=bound, link=link)
+
+
 def _links(tenant_slug: str, project_id: str, revision_id: str) -> Dict[str, str]:
     """API paths a reader follows for each signal's underlying evidence.
 
@@ -895,6 +948,7 @@ def _links(tenant_slug: str, project_id: str, revision_id: str) -> Dict[str, str
         SIGNAL_VERIFICATION: f"/v1/tenants/{tenant_slug}/verification-schedules",
         SIGNAL_MATURITY: f"/v1/versions/{tenant_slug}/{project_id}/{revision_id}/lint/level",
         SIGNAL_PACTS: f"/v1/tenants/{tenant_slug}/pact-broker/can-i-deploy",
+        SIGNAL_CONTRACT_TESTS: f"/v1/tenants/{tenant_slug}/contracts?project={project_id}",
     }
 
 
@@ -943,6 +997,7 @@ def build_project_gate(
     revision_id: Optional[str] = None,
     consumers_permitted: bool = True,
     pacts_permitted: bool = True,
+    contracts_permitted: bool = True,
     now: Optional[datetime] = None,
 ) -> DeployGateReport:
     """Answer "can I promote this?" for one project, in one call.
@@ -955,6 +1010,8 @@ def build_project_gate(
         consumers_permitted: Whether the caller may read the consumer registry.
         pacts_permitted: Whether the caller may read pacts (``pacts:view``); without it the
             ``pacts`` signal reports ``unknown``.
+        contracts_permitted: Whether the caller may read saved contracts (``contracts:view``);
+            without it the ``contract-tests`` signal reports ``unknown``.
         now: Reference instant (tests).
 
     Returns:
@@ -1059,6 +1116,17 @@ def build_project_gate(
             permitted=pacts_permitted,
         ),
     )
+    contract_tests = _guarded(
+        SIGNAL_CONTRACT_TESTS,
+        links[SIGNAL_CONTRACT_TESTS],
+        lambda: contract_tests_signal(
+            tenant_id,
+            project_id,
+            version,
+            link=links[SIGNAL_CONTRACT_TESTS],
+            permitted=contracts_permitted,
+        ),
+    )
 
     version_ref = (
         f"{KIND_PROJECT}/{project.get('slug') or project_id}/{version_label}"
@@ -1072,7 +1140,7 @@ def build_project_gate(
         version_label=version_label,
         version_ref=version_ref,
         published_at=version.get("published_at"),
-        signals=[lint, breaking, consumers, verification, maturity, pacts],
+        signals=[lint, breaking, consumers, verification, maturity, pacts, contract_tests],
         policy=policy,
         evaluated_at=evaluated_at,
     )

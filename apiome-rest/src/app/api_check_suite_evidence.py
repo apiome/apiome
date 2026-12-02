@@ -1,7 +1,7 @@
 """Gathering the API change check suite's evidence — GNC-3.1 (#4740).
 
 :mod:`app.api_check_suite` holds the rules and knows nothing about storage. This module reads the
-five components' facts from where the platform already produces them and hands them to those rules.
+components' facts from where the platform already produces them and hands them to those rules.
 Nothing here is a new analysis:
 
 ============  ==============================================================================
@@ -20,6 +20,9 @@ contract      The newest ECA-1.3 run whose recorded source names this revision (
 sdk           :func:`app.sdk_kit.build_client_kit` from the revision's canonical model, branded
               with the project's SDK-3.4 settings — the SDK manifest.
 ============  ==============================================================================
+
+``contract-tests`` (SCT-7.2, #7413) is :func:`app.deploy_gate_service.contract_tests_signal`, the deploy
+gate's own signal, so the two agree. A draft's missing runs are queued.
 
 **The heavy reads run on worker threads.** Classifying against the baseline, loading the canonical
 model and building the client kit are synchronous and can take a while on a large API, so they are
@@ -47,6 +50,7 @@ from .api_check_suite import (
     COMPONENT_BREAKING,
     COMPONENT_CONSUMERS,
     COMPONENT_CONTRACT,
+    COMPONENT_CONTRACT_TESTS,
     COMPONENT_LABELS,
     COMPONENT_LINT,
     COMPONENT_MATURITY,
@@ -59,6 +63,7 @@ from .api_check_suite import (
     LintFacts,
     SdkFacts,
     SuiteComponent,
+    component_from_signal,
     disabled_component,
     judge_breaking,
     judge_consumers,
@@ -70,7 +75,7 @@ from .api_check_suite import (
     unbuildable_component,
 )
 from .database import db
-from .deploy_gate import DeployGateThresholds
+from .deploy_gate import DeployGateThresholds, GateSignal
 from .maturity_gate import MaturityJudgement
 
 logger = logging.getLogger(__name__)
@@ -81,6 +86,7 @@ __all__ = [
     "gather_components",
     "read_breaking_facts",
     "read_contract_facts",
+    "read_contract_tests_signal",
     "read_lint_facts",
     "read_maturity_judgement",
     "read_sdk_facts",
@@ -115,6 +121,7 @@ def evidence_links(tenant_slug: str, project_id: str, version_id: str) -> Dict[s
         COMPONENT_CONTRACT: f"/v1/tenants/{tenant_slug}/verification-runs",
         COMPONENT_SDK: f"/v1/projects/{tenant_slug}/{project_id}/sdk-settings",
         COMPONENT_MATURITY: f"/v1/versions/{tenant_slug}/{project_id}/{version_id}/lint/level",
+        COMPONENT_CONTRACT_TESTS: f"/v1/tenants/{tenant_slug}/contracts?project={project_id}",
     }
 
 
@@ -476,6 +483,33 @@ def read_maturity_judgement(
 
 
 # ---------------------------------------------------------------------------------------------
+# contract-tests
+# ---------------------------------------------------------------------------------------------
+
+
+def read_contract_tests_signal(
+    *, tenant_id: str, project_id: str, version: Mapping[str, Any], link: str
+) -> GateSignal:
+    """The saved contracts' signal for the draft — the deploy gate's own (SCT-7.2, #7413).
+
+    Read with the platform's view, like every component: what a reader may see is decided when the
+    evaluation is shown (:func:`app.api_check_suite_store.redact_contracts`).
+
+    Args:
+        tenant_id: The caller's tenant.
+        project_id: The project.
+        version: The revision row.
+        link: Path to the project's saved contracts.
+
+    Returns:
+        The ``contract-tests`` signal.
+    """
+    from .deploy_gate_service import contract_tests_signal  # Lazy: flat imports.
+
+    return contract_tests_signal(tenant_id, project_id, version, link=link)
+
+
+# ---------------------------------------------------------------------------------------------
 # Entry point
 # ---------------------------------------------------------------------------------------------
 
@@ -537,7 +571,7 @@ async def gather_components(
     policy: CheckSuitePolicy,
     thresholds: DeployGateThresholds,
 ) -> List[SuiteComponent]:
-    """Judge all six components for one draft, in report order.
+    """Judge all seven components for one draft, in report order.
 
     Args:
         tenant_id: The caller's tenant.
@@ -733,6 +767,27 @@ async def gather_components(
             requirement[COMPONENT_MATURITY],
             links[COMPONENT_MATURITY],
             maturity,
+        )
+
+    # ---- contract-tests: the deploy gate's saved-contracts signal (SCT-7.2) -------------------
+    async def contract_tests() -> SuiteComponent:
+        signal = await asyncio.to_thread(
+            read_contract_tests_signal,
+            tenant_id=tenant_id,
+            project_id=project_id,
+            version=version,
+            link=links[COMPONENT_CONTRACT_TESTS],
+        )
+        return component_from_signal(
+            COMPONENT_CONTRACT_TESTS, signal, requirement[COMPONENT_CONTRACT_TESTS]
+        )
+
+    if requirement[COMPONENT_CONTRACT_TESTS] != REQUIREMENT_OFF:
+        judged[COMPONENT_CONTRACT_TESTS] = await _guarded(
+            COMPONENT_CONTRACT_TESTS,
+            requirement[COMPONENT_CONTRACT_TESTS],
+            links[COMPONENT_CONTRACT_TESTS],
+            contract_tests,
         )
 
     return [judged.get(component) or disabled_component(component) for component in COMPONENTS]

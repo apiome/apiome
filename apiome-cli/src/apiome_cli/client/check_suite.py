@@ -64,6 +64,26 @@ def _state_label(component: Mapping[str, Any]) -> str:
     return f"{state} (warning)" if component.get("warned") else state
 
 
+def _failing_contract_lines(components: list[Mapping[str, Any]]) -> list[str]:
+    """The saved contracts that fail on the version (SCT-7.2), required or not.
+
+    :param components: The evaluation's components.
+    :returns: One line per failing contract the server lists; none when nothing fails or the
+        credential may not read contracts.
+    """
+    lines: list[str] = []
+    for component in components:
+        if component.get("component") != "contract-tests":
+            continue
+        for contract in (component.get("evidence") or {}).get("failingContracts") or []:
+            message = (contract.get("finding") or {}).get("message")
+            lines.append(
+                f"  contract {contract.get('slug')} failed in run #{contract.get('run')}"
+                + (f": {message}" if message else "")
+            )
+    return lines
+
+
 def format_text(payload: Mapping[str, Any], *, subject: str) -> list[str]:
     """Render an evaluation for a terminal.
 
@@ -93,6 +113,9 @@ def format_text(payload: Mapping[str, Any], *, subject: str) -> list[str]:
                 f"{str(component.get('requirement') or ''):<9} {_state_label(component):<18} "
                 f"{component.get('reason') or ''}"
             )
+        failing = _failing_contract_lines(components)
+        if failing:
+            lines.extend(["", *failing])
     lines.append("")
     replay = " (replayed — same inputs, same evidence)" if payload.get("replayed") else ""
     lines.append(f"  evaluation: {run.get('id')}{replay}")

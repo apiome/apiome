@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.744.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.745.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `governance` · 25 operations
 
@@ -17,7 +17,7 @@ Tag: `governance` · 25 operations
 
 **Read the tenant's API change check suite policy**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 
@@ -44,7 +44,7 @@ Operation id: `get_tenant_check_suite_policy_v1_tenants__tenant_slug__governance
 
 **Save the tenant's API change check suite policy**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 

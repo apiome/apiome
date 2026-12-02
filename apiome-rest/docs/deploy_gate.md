@@ -69,7 +69,7 @@ Every signal carries a stable `reason` code, a human `detail`, a `link` to the e
 
 ## Partial inputs are the normal case
 
-The four signals land at different times, in different tenants, for different projects. The gate
+The signals land at different times, in different tenants, for different projects. The gate
 therefore has **five** per-signal statuses, not three:
 
 | Status | Meaning | In the verdict? |
@@ -102,6 +102,9 @@ Nothing here is recomputed. Every signal is a read.
 | `breaking` | `version_changelogs` (CTG-3.1) | `initial` (first publication) passes: there is no earlier contract to break. `failed` is `unknown`, not `not_configured` — "I tried and could not" is a different fact from "nobody has tried". |
 | `consumers` | `consumer_impact_for_diff` (CTG-4.2) | Fed the **stored** changelog rehydrated into a classified diff. A changelog entry and a classified change carry the same fields, so the intersection runs without re-diffing two documents on a gate request. |
 | `verification` | CTG-4.4 schedules, falling back to CTG-4.3 reports | See below. |
+| `maturity` | the revision's ladder level (GVM-1.3) | `not_configured` without a ladder. |
+| `pacts` | the Pact `can-i-deploy` verdict (PFX-7.2) | Also reported as the deprecated `contracts`. |
+| `contract-tests` | `contract_run` of the saved contracts (SCT-7.2, `contract_tests_publish_gate.read_contract_tests`) | The Publish dialog's contracts and runs. No thresholds. A published version's missing run is `unknown` and is not queued. |
 
 ### Matching a schedule to the revision
 

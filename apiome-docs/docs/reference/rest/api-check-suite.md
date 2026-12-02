@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.744.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.745.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `api-check-suite` · 10 operations
 
@@ -17,7 +17,7 @@ Tag: `api-check-suite` · 10 operations
 
 **Read the tenant's API change check suite policy**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 
@@ -44,7 +44,7 @@ Operation id: `get_tenant_check_suite_policy_v1_tenants__tenant_slug__governance
 
 **Save the tenant's API change check suite policy**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 
@@ -102,7 +102,7 @@ Operation id: `delete_tenant_check_suite_policy_v1_tenants__tenant_slug__governa
 
 **Read the API change check suite policy in force for a project**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 
@@ -132,7 +132,7 @@ Operation id: `get_project_check_suite_policy_v1_tenants__tenant_slug__projects_
 
 **Save a project's API change check suite policy override**
 
-Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.
+Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` — is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.
 
 `requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.
 
@@ -249,7 +249,7 @@ Operation id: `read_check_suite_v1_tenants__tenant_slug__projects__project_ref__
 
 Aggregate the evidence the platform already has about this version into **one** verdict — `pending`, `pass`, `fail` or `skipped` — and, when the version is bound to a repository ref, report it on the pull request as the `apiome/api-change` check.
 
-Five components, each a reading of existing evidence: **lint** (the stored GOV lint report), **breaking** and **consumers** (the CTG classification against the previous published revision, judged by the CTG-4.5 deploy gate's own rules and thresholds), **contract** (the newest ECA contract run of this revision, if its suite is still this draft's) and **sdk** (the SDK client-kit manifest). Only the components the suite policy marks `required` decide the verdict.
+Seven components, each a reading of existing evidence: **lint** (the stored GOV lint report), **breaking** and **consumers** (the CTG classification against the previous published revision, judged by the CTG-4.5 deploy gate's own rules and thresholds), **contract** (the newest ECA contract run of this revision, if its suite is still this draft's), **sdk** (the SDK client-kit manifest), **maturity** (the version's ladder level) and **contract-tests** (the latest run of every saved contract bound to the version; a draft's missing runs are queued, and the component is `pending` until they finish — run the suite again then). Only the components the suite policy marks `required` decide the verdict.
 
 **Idempotent.** An evaluation is keyed by everything it is a function of — the draft's content digest, the commit, both policies and every component's evidence. Re-running over unchanged inputs returns that evaluation (`200`, `replayed: true`) with the same evidence ids, and the provider is not called again for a publish it already has. New inputs are a new evaluation (`201`).
 

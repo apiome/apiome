@@ -2,12 +2,12 @@
 title: "Contracts when you publish"
 description: See which saved contracts a version would break before you publish it.
 sidebar_position: 11
-tags: [contracts, publish, gate, policy, force publish]
+tags: [contracts, publish, gate, policy, force publish, check suite, deploy gate, ci]
 ---
 
 The best moment to learn that a version breaks a saved contract is before it is published. The
 **Publish** dialog has a **Contracts** card that says which contracts fail on the draft, who owns them,
-and why.
+and why. Pipelines get the same answer as the [`contract-tests` signal](#in-the-check-suite-and-the-deploy-gate).
 
 <Screenshot id="publish-contracts-card" alt="The Publish dialog of a draft. Under Publish gates, the Contracts card reads Blocked, policy block, 2 of 5 bound contracts fail on this version, and lists Mobile checkout of the Mobile team with Run #148 and Partner refunds of the Partner squad with Run #149, each with its first finding. The Publish button is disabled." />
 
@@ -34,7 +34,8 @@ your role cannot view **Contracts**.
 
 A contract counts when it has an enabled case and its
 [version policy](saved-contracts.mdx#version-policy) includes the draft: **latest
-published**, **every version**, or **pinned** to this version.
+published**, **every version**, or **pinned** to this version. A **latest published** contract follows the
+newest published version, so it does not count for an older one.
 
 A run counts when it answers for the contract and the draft **as they are now**: the latest revision,
 every enabled case, the current strictness, reading and ignore rules, and the draft's current spec. A run
@@ -105,8 +106,106 @@ contracts are listed, failing ones first; `counts` covers all of them.
 `detail.contractTestsPublishGate`; send `"skipPublishChecks": true` and a `forcePublishReason` to go past
 it. `apiome versions publish` meets the same gate and has no force option: use the dialog or the API.
 
+## In the check suite and the deploy gate
+
+The saved contracts bound to a version are one signal, **`contract-tests`**, in both places a pipeline
+asks for a verdict:
+
+- the **API change check suite**, `apiome checks run`, which judges a draft and reports on the pull
+  request;
+- the **deploy gate**, `GET /v1/projects/{tenant}/{project}/gate`, which judges a published version.
+
+Both read the [contracts and runs the card reads](#which-contracts-and-which-run). The worst contract
+decides:
+
+| Bound contracts | Check suite | Deploy gate | Reason code |
+| --- | --- | --- | --- |
+| Every latest run passed | `pass` | `pass` | `contract-tests-passed` |
+| At least one fails | `fail` | `fail` | `contract-tests-failed` |
+| A run is queued or running | `pending` | `unknown` | `contract-tests-pending` |
+| A contract has no run of this version as it is now | `pending` | `unknown` | `contract-tests-not-run` |
+| None fails, and a run ended **unchecked** | `pass`, with a warning | `warn` | `contract-tests-unchecked` |
+| None is bound | `skipped` | `not_configured` | `contract-tests-none-bound` |
+
+The [publish policy](#choose-what-a-failing-contract-does) does not change the signal: a failing contract
+fails it under **Say nothing** too.
+
+### On a pull request
+
+```bash
+apiome checks run --project payments-api --version 2.0.0 --commit "$GITHUB_SHA"
+```
+
+```text
+  CHECK           POLICY    RESULT             REASON
+  contract-tests  advisory  fail               contract-tests-failed
+
+  contract mobile-checkout failed in run #148: receiptUrl is not declared on Payment.
+```
+
+1. Run the suite. A draft's missing runs are started, and the check reads `pending` until they finish.
+2. Run it again when they have. The pull request's `apiome/api-change` check is updated.
+3. To let a failing contract fail the suite, make the component required. It is `advisory` by default:
+   reported, and not part of the verdict. A signed-in administrator saves the suite policy:
+
+```bash
+curl -X PUT "$APIOME/v1/tenants/acme/governance/check-suite-policy" \
+  -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' \
+  -d '{"components": {"contract-tests": "required"}}'
+```
+
+The `PUT` replaces the saved policy, so send every component you have changed. The exit codes are those of
+every `checks run`: `0` pass or skipped, `7` failed, `8` pending.
+
+### Before a deployment
+
+The gate's `contract-tests` signal lists the failing contracts in `data.failingContracts`:
+
+```json
+{
+  "signal": "contract-tests",
+  "status": "fail",
+  "satisfied": false,
+  "reason": "contract-tests-failed",
+  "detail": "1 of 5 bound contracts fails on this version: mobile-checkout.",
+  "data": {
+    "total": 5,
+    "counts": { "failed": 1, "checking": 0, "not-run": 0, "unchecked": 0, "passed": 4 },
+    "failingContracts": [
+      {
+        "slug": "mobile-checkout",
+        "name": "Mobile checkout",
+        "owner": { "slug": "mobile", "name": "Mobile team" },
+        "run": 148,
+        "finding": {
+          "case": "Create a card payment",
+          "code": "response.body.undeclared",
+          "message": "receiptUrl is not declared on Payment."
+        }
+      }
+    ],
+    "waitingContracts": [],
+    "uncheckedContracts": [],
+    "truncated": false
+  }
+}
+```
+
+A failing contract fails the gate; there is no threshold to set. An `unknown` signal is left out of the
+verdict and counted in `counts.unknown`. Publishing a version starts its runs, so ask again a minute later.
+The gate itself starts none: when a contract changed after the version was published, or is pinned to it,
+[run it](contract-runs.mdx).
+
+The signal needs **Contracts: view**. Without it the gate answers `unknown` (`contract-tests-forbidden`), and
+the check suite shows the verdict and the counts without the contracts' names. The pull request names them.
+
+Other signals have similar names. See
+[Contract signals side by side](../contract-testing-and-ci-gates.mdx#contract-signals-side-by-side).
+
 ## Related
 
 - [Publish a version](../publish-a-version.md) — every publish gate.
 - [Contract runs](contract-runs.mdx) — how a verdict is reached.
 - [Contracts settings](contracts-settings.mdx) — the policy.
+- [Deploy gate API](../../reference/rest/deploy-gate.md) and
+  [check suite API](../../reference/rest/api-check-suite.md) — the whole responses.

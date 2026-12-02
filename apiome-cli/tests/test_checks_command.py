@@ -83,6 +83,32 @@ def test_run_exits_with_the_verdict(httpx_mock: HTTPXMock, state: str, code: int
     assert result.exit_code == code
 
 
+@pytest.mark.parametrize("finding", [{"message": "receiptUrl is not declared."}, None])
+def test_failing_saved_contracts_are_printed_and_keep_the_exit_code(
+    httpx_mock: HTTPXMock, finding: object
+) -> None:
+    payload = _detail("pass")
+    payload["run"]["components"].append(
+        {
+            "component": "contract-tests",
+            "label": "Saved contracts",
+            "requirement": "advisory",
+            "counted": False,
+            "state": "fail",
+            "reason": "contract-tests-failed",
+            "detail": "1 of 2 bound contracts fails on this version: checkout.",
+            "evidence": {"failingContracts": [{"slug": "checkout", "run": 148, "finding": finding}]},
+        }
+    )
+    httpx_mock.add_response(method="POST", url=_SUITE_URL, status_code=201, json=payload)
+    result = runner.invoke(app, ["checks", "run", "--project", "pets", "--version", "2.0.0"])
+    # Advisory: the verdict, and so the exit code, stay the server's.
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "contract-tests  advisory  fail" in result.output
+    expected = "contract checkout failed in run #148" + (": receiptUrl is not declared." if finding else "")
+    assert f"  {expected}" in result.output.splitlines()
+
+
 def test_a_replay_is_still_a_verdict(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(
         method="POST", url=_SUITE_URL, status_code=200, json=_detail("fail", replayed=True)

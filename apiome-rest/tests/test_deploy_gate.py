@@ -34,6 +34,7 @@ from app.deploy_gate import (
     SIGNAL_CONSUMERS,
     SIGNAL_LINT,
     SIGNAL_MATURITY,
+    SIGNAL_CONTRACT_TESTS,
     SIGNAL_PACTS,
     SIGNAL_VERIFICATION,
     STATUS_FAIL,
@@ -504,6 +505,7 @@ def test_the_report_always_carries_every_signal_in_a_fixed_order():
             _signal(SIGNAL_BREAKING, STATUS_PASS),
             _signal(SIGNAL_LINT, STATUS_WARN),
             _signal(SIGNAL_MATURITY, STATUS_PASS),
+            _signal(SIGNAL_CONTRACT_TESTS, STATUS_PASS),
             _signal(SIGNAL_PACTS, STATUS_PASS),
         ],
         policy=_policy(),
@@ -512,7 +514,7 @@ def test_the_report_always_carries_every_signal_in_a_fixed_order():
     # The deprecated `contracts` copy of `pacts` follows the real signals (SCT-1.1).
     assert [s.signal for s in report.signals] == [*GATE_SIGNALS, "contracts"]
     assert report.status == STATUS_FAIL
-    assert report.evaluated_signals == 6
+    assert report.evaluated_signals == 7
     assert "consumers" in report.summary
 
 
@@ -620,7 +622,8 @@ def _report(signals):
 
 def test_the_pact_signal_is_called_pacts():
     assert SIGNAL_PACTS == "pacts"
-    assert GATE_SIGNALS[-1] == "pacts"
+    # The saved contracts' signal (SCT-7.2) is its own, after the Pact one.
+    assert GATE_SIGNALS[-2:] == ("pacts", "contract-tests")
     assert "contracts" not in GATE_SIGNALS
 
 

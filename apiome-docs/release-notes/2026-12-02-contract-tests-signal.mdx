@@ -1,0 +1,22 @@
+---
+slug: contract-tests-signal
+title: "Saved contracts count in CI and before a deployment"
+description: "A contract-tests signal joins the check suite and the deploy gate."
+authors: [apiome]
+---
+
+Saved contracts are now part of the verdict a pipeline asks for. See
+[In the check suite and the deploy gate](/ship/contracts/contracts-gates#in-the-check-suite-and-the-deploy-gate).
+
+{/* truncate */}
+
+- **One new signal, `contract-tests`.** It passes when the latest run of every contract bound to the version
+  passed, fails when one fails, waits while runs are queued, and is skipped when none is bound.
+- **On the pull request.** `apiome checks run` prints it, with each failing contract, its run and its first
+  finding. It is advisory until your suite policy makes it required. Exit codes are unchanged.
+- **Before a deployment.** A failing contract now fails the deploy gate, and the response lists the failing
+  contracts.
+- **Not the other two.** [Contract signals side by side](/ship/contract-testing-and-ci-gates#contract-signals-side-by-side)
+  explains `contract-tests`, `pacts` and `contract`.
+
+A **latest published** contract is no longer counted for an older published version.

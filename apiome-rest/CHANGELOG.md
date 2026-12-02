@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.924.0] - 2026-12-02
+
+### Added
+- **Contracts: the `contract-tests` signal (SCT-7.2, #7413).** OpenAPI 1.745.0.
+  - `GET /v1/projects/{t}/{project}/gate` reports a seventh signal, `contract-tests`: the latest run of every saved
+    contract bound to the version. `fail` when one fails, `unknown` while a run is queued, running or missing,
+    `warn` when a run ended `unchecked`, `not_configured` when none is bound. `data.failingContracts` lists the
+    failing ones with their owner, run and first finding. Needs `contracts:view`; without it the signal is
+    `unknown`. **A failing saved contract now fails the deploy gate.**
+  - The API change check suite has the same signal as its `contract-tests` component (`pending`, `pass`, `fail`,
+    `skipped`), reported on the pull request. It is `advisory` unless the suite policy says otherwise, so no
+    existing suite verdict, policy fingerprint or publish-gate match changes. A draft's missing runs are queued. A
+    reader without `contracts:view` gets the verdict without the contracts' names.
+  - The runs a verdict relied on are kept by run retention. The workspace's `gate_policy` decides publishing only.
+  - It is neither `pacts` (the Pact verdict) nor `contract` (the runner suite against a live deployment).
+
+### Changed
+- A `latest-published` contract is no longer counted for an older published version.
+
 ## [1.923.0] - 2026-12-02
 
 ### Added

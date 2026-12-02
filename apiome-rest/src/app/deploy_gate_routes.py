@@ -214,7 +214,7 @@ def _audit(
     tags=["deploy-gate"],
     summary="Can I promote this API version?",
     description=(
-        "One aggregate verdict for a CD pipeline, composed of six signals that already "
+        "One aggregate verdict for a CD pipeline, composed of seven signals that already "
         "exist elsewhere in the platform:\n\n"
         "* **lint** — the GOV grade stored on the revision (never recomputed here);\n"
         "* **breaking** — the CTG-3.1 classification of the publish against its predecessor;\n"
@@ -226,9 +226,14 @@ def _audit(
         "`GET …/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against "
         "`pacts.environment` or the latest counterparts; `not_configured` without a bound "
         "pacticipant, a recorded version or any pacts, `unknown` while a verification result is "
-        "missing.\n\n"
+        "missing;\n"
+        "* **contract-tests** — the latest run of every saved contract bound to the version: `fail` "
+        "when one fails (`data.failingContracts` lists them with the run and first finding), "
+        "`unknown` while a run is queued, running or missing, `warn` when a run ended unchecked, "
+        "`not_configured` when no contract is bound. It is neither `pacts` nor the check suite's "
+        "`contract` component.\n\n"
         "**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported "
-        "under its old name, `contracts`, after the six real signals: same status and detail, the "
+        "under its old name, `contracts`, after the seven real signals: same status and detail, the "
         "old `contracts-*` reason code, `deprecated: true` and `replacedBy: \"pacts\"`. It never "
         "counts toward the verdict, `counts` or `evaluatedSignals`.\n\n"
         "**Partial inputs are the normal case.** A signal with nothing behind it reports "
@@ -242,7 +247,7 @@ def _audit(
         "`revisionId` to judge a specific one.\n\n"
         "Requires `versions:view`. The consumer signal additionally needs "
         "`consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` "
-        "needs `pacts:view`."
+        "needs `pacts:view` and `contract-tests` needs `contracts:view`."
     ),
     responses={
         404: {"description": "Project or revision not found in this tenant."},
@@ -287,6 +292,7 @@ def get_project_deploy_gate(
                 db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW
             ),
             pacts_permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
+            contracts_permitted=has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW),
         )
     except DeployGateError as exc:
         raise HTTPException(

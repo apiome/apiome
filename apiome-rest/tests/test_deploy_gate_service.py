@@ -575,7 +575,12 @@ def test_without_a_ladder_the_maturity_signal_is_not_configured_and_excluded():
     assert maturity.status == STATUS_NOT_CONFIGURED
     assert maturity.reason == "maturity-no-ladder"
     assert maturity.link.endswith(f"/{_REVISION}/lint/level")
-    assert [s.signal for s in report.signals][-3:] == [SIGNAL_MATURITY, SIGNAL_PACTS, "contracts"]
+    assert [s.signal for s in report.signals][-4:] == [
+        SIGNAL_MATURITY,
+        SIGNAL_PACTS,
+        "contract-tests",
+        "contracts",
+    ]
 
 
 def test_a_revision_below_min_maturity_level_fails_the_gate():

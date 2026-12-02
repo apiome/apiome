@@ -4,7 +4,8 @@ A CD pipeline asks one question — *can I promote this API version?* — and un
 lived in five places: the GOV lint grade on the revision, the CTG-3.1 breaking classification of
 the publish, the CTG-4.2 per-consumer verdicts, and the CTG-4.4 freshness of the last provider
 verification. GVM-1.3 (#5856) adds a fifth, ``maturity``: the revision's ladder level against
-``minMaturityLevel``. Every team that wanted a gate wrote its own multi-call script, and every one of them
+``minMaturityLevel``; PFX-7.2 adds ``pacts`` and SCT-7.2 (#7413) ``contract-tests``, the saved
+contracts' latest runs. Every team that wanted a gate wrote its own multi-call script, and every one of them
 decided the combination rules differently.
 
 This module is those rules, as a pure function. It knows nothing about the database, HTTP, or where
@@ -45,6 +46,15 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 from pydantic.alias_generators import to_camel
 
 from .consumer_impact import ConsumerImpactReport
+from .contract_tests_state import (
+    STATE_CHECKING,
+    STATE_FAILED,
+    STATE_NOT_RUN,
+    STATE_PASSED,
+    STATE_UNCHECKED,
+    STATES,
+    BoundContracts,
+)
 from .maturity_gate import MaturityJudgement, is_level_key
 from .pact_matrix import Verdict as PactVerdict
 
@@ -62,6 +72,7 @@ __all__ = [
     "POLICY_SOURCE_TENANT",
     "SIGNAL_BREAKING",
     "SIGNAL_CONSUMERS",
+    "SIGNAL_CONTRACT_TESTS",
     "DEPRECATED_SIGNAL_ALIASES",
     "SIGNAL_CONTRACTS_DEPRECATED",
     "SIGNAL_LINT",
@@ -86,8 +97,10 @@ __all__ = [
     "VerificationThresholds",
     "build_gate_report",
     "canonical_thresholds_body",
+    "contract_tests_message",
     "evaluate_breaking",
     "evaluate_consumers",
+    "evaluate_contract_tests",
     "deprecated_signal_aliases",
     "evaluate_pacts",
     "threshold_deprecations",
@@ -123,10 +136,13 @@ SIGNAL_PACTS = "pacts"
 #: as a threshold key for one release, then removed. "Contracts" now names the spec payload
 #: contract-testing feature, so the Pact signal may not keep the name.
 SIGNAL_CONTRACTS_DEPRECATED = "contracts"
+#: The saved contracts bound to the version (SCT-7.2, #7413). Neither the Pact verdict above nor the
+#: check suite's ``contract`` component, which is the ECA runner's suite against a live deployment.
+SIGNAL_CONTRACT_TESTS = "contract-tests"
 
 #: The signals, in the order they are reported. Fixed so a diff of two gate responses lines up;
-#: ``maturity`` (GVM-1.3) and ``pacts`` (PFX-7.2) are appended so existing positions do not
-#: move.
+#: ``maturity`` (GVM-1.3), ``pacts`` (PFX-7.2) and ``contract-tests`` (SCT-7.2) are appended so
+#: existing positions do not move.
 GATE_SIGNALS: Tuple[str, ...] = (
     SIGNAL_LINT,
     SIGNAL_BREAKING,
@@ -134,6 +150,7 @@ GATE_SIGNALS: Tuple[str, ...] = (
     SIGNAL_VERIFICATION,
     SIGNAL_MATURITY,
     SIGNAL_PACTS,
+    SIGNAL_CONTRACT_TESTS,
 )
 
 #: Deprecated signal name → the signal that replaced it. Each one is reported as a copy of its
@@ -217,6 +234,20 @@ REASON_PACTS_DEPLOYABLE = "pacts-deployable"
 REASON_PACTS_UNVERIFIED_PROVIDER = "pacts-provider-contract-unverified"
 REASON_PACTS_NOT_DEPLOYABLE = "pacts-not-deployable"
 REASON_PACTS_PENDING_RESULTS = "pacts-verification-pending"
+
+REASON_CONTRACT_TESTS_NONE_BOUND = "contract-tests-none-bound"
+REASON_CONTRACT_TESTS_FORBIDDEN = "contract-tests-forbidden"
+#: The version's document cannot be checked, so no run can answer for it.
+REASON_CONTRACT_TESTS_UNREADABLE = "contract-tests-version-unreadable"
+REASON_CONTRACT_TESTS_FAILED = "contract-tests-failed"
+REASON_CONTRACT_TESTS_PENDING = "contract-tests-pending"
+REASON_CONTRACT_TESTS_NOT_RUN = "contract-tests-not-run"
+#: No contract fails, and at least one run ended ``unchecked``.
+REASON_CONTRACT_TESTS_UNCHECKED = "contract-tests-unchecked"
+REASON_CONTRACT_TESTS_PASSED = "contract-tests-passed"
+
+#: How many contracts a ``contract-tests`` detail line names; the data lists more.
+_MAX_NAMED_CONTRACTS = 5
 
 #: The ``pacts-*`` reasons under the names they had before SCT-1.1 (#7374). The deprecated
 #: ``contracts`` signal entry carries these, so a pipeline that branches on the old signal *and*
@@ -647,8 +678,8 @@ class GateSignal(_CamelModel):
 
     signal: str = Field(
         description=(
-            "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts`; also "
-            "`contracts`, the deprecated copy of `pacts` (see `deprecated`)."
+            "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts` | "
+            "`contract-tests`; also `contracts`, the deprecated copy of `pacts` (see `deprecated`)."
         )
     )
     status: str = Field(description="`pass` | `warn` | `fail` | `not_configured` | `unknown`.")
@@ -1446,6 +1477,101 @@ def evaluate_pacts(
         status=STATUS_PASS,
         satisfied=True,
         reason=REASON_PACTS_DEPLOYABLE,
+        detail=detail,
+        link=link,
+        data=data,
+    )
+
+
+def contract_tests_message(counts: Mapping[str, int]) -> str:
+    """Say how the bound contracts stand, in one sentence that names none of them.
+
+    Args:
+        counts: How many contracts are in each state, as :class:`BoundContracts` counts them.
+
+    Returns:
+        The sentence for the state that decides the signal.
+    """
+    total = sum(counts.values())
+    if not total:
+        return "No saved contract is bound to this version."
+    noun = "contract" if total == 1 else "contracts"
+    for state, one, many in (
+        (STATE_FAILED, "fails on this version", "fail on this version"),
+        (STATE_CHECKING, "is still being checked", "are still being checked"),
+        (STATE_NOT_RUN, "has no run of this version as it is now", "have no run of this version as it is now"),
+        (STATE_UNCHECKED, "could not be checked against this version", "could not be checked against this version"),
+    ):
+        count = int(counts.get(state, 0) or 0)
+        if count:
+            return f"{count} of {total} bound {noun} {one if count == 1 else many}."
+    return f"{total} bound {noun} {'passes' if total == 1 else 'pass'} on this version."
+
+
+#: A contract's state → the signal it makes: ``(state, status, satisfied, reason)``, worst first.
+_CONTRACT_TESTS_VERDICTS: Tuple[Tuple[str, str, Optional[bool], str], ...] = (
+    (STATE_FAILED, STATUS_FAIL, False, REASON_CONTRACT_TESTS_FAILED),
+    (STATE_CHECKING, STATUS_UNKNOWN, None, REASON_CONTRACT_TESTS_PENDING),
+    (STATE_NOT_RUN, STATUS_UNKNOWN, None, REASON_CONTRACT_TESTS_NOT_RUN),
+    (STATE_UNCHECKED, STATUS_WARN, False, REASON_CONTRACT_TESTS_UNCHECKED),
+    (STATE_PASSED, STATUS_PASS, True, REASON_CONTRACT_TESTS_PASSED),
+)
+
+
+def evaluate_contract_tests(*, bound: BoundContracts, link: Optional[str] = None) -> GateSignal:
+    """Judge the saved contracts bound to a version — the ``contract-tests`` signal (SCT-7.2, #7413).
+
+    The worst contract decides: one that fails is a ``fail``; otherwise a run that is queued, running
+    or missing is ``unknown`` (the check suite reads that as ``pending``); otherwise a run that ended
+    ``unchecked`` is a ``warn``, because it did not pass either; otherwise ``pass``. No bound contract
+    is ``not_configured`` (the check suite: ``skipped``).
+
+    Args:
+        bound: How the contracts stand (:func:`app.contract_tests_publish_gate.read_contract_tests`).
+        link: Path to the saved contracts.
+
+    Returns:
+        The judged signal. ``data.failingContracts`` lists the failing contracts with their owner, run
+        and first finding; ``waitingContracts`` and ``uncheckedContracts`` list slugs. At most 50
+        contracts are listed, failing ones first; ``counts`` covers all of them.
+    """
+    counts = bound.counts
+    if not counts:
+        return unavailable_signal(
+            SIGNAL_CONTRACT_TESTS,
+            status=STATUS_NOT_CONFIGURED,
+            reason=REASON_CONTRACT_TESTS_NONE_BOUND,
+            detail=contract_tests_message(counts),
+            link=link,
+        )
+
+    def in_state(*states: str) -> List[str]:
+        return [str(contract["slug"]) for contract in bound.contracts if contract["state"] in states]
+
+    total = sum(counts.values())
+    data: Dict[str, Any] = {
+        "total": total,
+        "counts": {name: int(counts.get(name, 0) or 0) for name in STATES},
+        "failingContracts": [
+            {key: contract.get(key) for key in ("slug", "name", "owner", "run", "finding")}
+            for contract in bound.contracts
+            if contract["state"] == STATE_FAILED
+        ],
+        "waitingContracts": in_state(STATE_CHECKING, STATE_NOT_RUN),
+        "uncheckedContracts": in_state(STATE_UNCHECKED),
+        "truncated": total > len(bound.contracts),
+    }
+    state, status, satisfied, reason = next(row for row in _CONTRACT_TESTS_VERDICTS if counts.get(row[0]))
+    detail = contract_tests_message(counts)
+    named = in_state(state)[:_MAX_NAMED_CONTRACTS]
+    if state != STATE_PASSED and named:
+        more = int(counts[state]) - len(named)
+        detail = f"{detail[:-1]}: {', '.join(named)}{f' and {more} more' if more > 0 else ''}."
+    return GateSignal(
+        signal=SIGNAL_CONTRACT_TESTS,
+        status=status,
+        satisfied=satisfied,
+        reason=reason,
         detail=detail,
         link=link,
         data=data,
