@@ -986,7 +986,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: "A project's version timeline, the mock switch, and the Changes, Test bench, Discussion and Repository tabs.",
     page: 'apiome-docs/docs/build/versions.mdx',
     section: 'reference',
-    keywords: ['timeline', 'mock', 'test bench', 'discussion', 'repository', 'changelog'],
+    keywords: ['timeline', 'mock', 'test bench', 'discussion', 'repository', 'changelog', 'check a payload', 'contracts', 'latest verdict'],
   },
   {
     id: 'arazzo',
@@ -1308,7 +1308,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Check a request or response against a version in the app, the CLI or the API.',
     page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
     section: 'reference',
-    keywords: ['contract check', 'check tab', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema'],
+    keywords: ['contract check', 'check tab', 'check against the spec', 'spec viewer', 'mock response', 'test bench', 'catalog item', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema'],
   },
   {
     id: 'contract-findings',
@@ -1887,7 +1887,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Preview a mock response, call the hosted mock, or test-drive an exported file.',
     page: 'apiome-docs/docs/ship/mock-try-out.mdx',
     section: 'reference',
-    keywords: ['try it', 'preview', 'test drive', 'x-mock-scenario'],
+    keywords: ['try it', 'preview', 'test drive', 'x-mock-scenario', 'check against the spec', 'contracts'],
   },
   {
     id: 'mcp-registry',

@@ -707,3 +707,61 @@ describe('Check a payload: ignoring and saving', () => {
     expect(countHeaderActions(header)).toMatchObject({ primary: 1, secondary: 0 });
   });
 });
+
+describe('opened from elsewhere in the app (SCT-6.7)', () => {
+  const FROM = 'a'.repeat(32);
+  const KEY = `apiome.contracts.handoff.${FROM}`;
+  const open = (query: Record<string, string>) => render(<ContractsCheckClient query={readCheckQuery(query)} />);
+  const exchange = { request: { method: 'POST', path: '/payments', headers: [] }, response: { status: 201, headers: [] } };
+
+  beforeEach(() => window.sessionStorage.clear());
+
+  it('fills in the exchange it was handed, once, and drops its key from the address', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify(exchange));
+    render(
+      <React.StrictMode>
+        <ContractsCheckClient query={readCheckQuery({ ...AT, from: FROM })} />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByDisplayValue('/payments')).toBeInTheDocument();
+    expect(screen.getByDisplayValue('201')).toBeInTheDocument();
+    expect(window.sessionStorage).toHaveLength(0);
+    expect(replace).toHaveBeenCalledWith('/ade/dashboard/contracts/check?project=payments-api&version=3.1.0');
+    expect(screen.queryByTestId('ctk-notices')).not.toBeInTheDocument();
+  });
+
+  it('shows an exchange the form cannot hold on Paste', async () => {
+    window.sessionStorage.setItem(KEY, JSON.stringify({ ...exchange, request: { ...exchange.request, cookies: [{ name: 'a', value: 'b' }] } }));
+    open({ ...AT, from: FROM });
+    await waitFor(() => expect(screen.getByTestId('ctk-source-paste')).toHaveAttribute('data-state', 'active'));
+  });
+
+  it('says so when the exchange is gone', async () => {
+    open({ ...AT, from: FROM });
+    expect(await screen.findByTestId('ctk-notices')).toHaveTextContent('no longer here');
+  });
+
+  it('reads a project and version named by id', async () => {
+    const project = fixture.projects.find((item) => item.slug === AT.project)!;
+    const version = fixture.versions[0] as { id: string; versionId?: string; version_id?: string };
+    open({ project: project.id, version: version.id });
+    const label = version.versionId ?? version.version_id;
+    await waitFor(() =>
+      expect(replace).toHaveBeenLastCalledWith(`/ade/dashboard/contracts/check?project=payments-api&version=${label}`),
+    );
+    expect(screen.queryByTestId('ctk-notices')).not.toBeInTheDocument();
+  });
+
+  it('offers a Catalog item the address names, and checks it as catalog/…', async () => {
+    answers['/api/projects?include_catalog=true'] = () => ({
+      status: 200,
+      body: { success: true, projects: [...fixture.projects, { id: 'c1', slug: 'legacy-api', name: 'Legacy API', publishable: false }] },
+    });
+    window.sessionStorage.setItem(KEY, JSON.stringify(exchange));
+    open({ project: 'legacy-api', version: '3.1.0', from: FROM });
+    await waitFor(() => expect(screen.getByTestId('ctk-check')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('ctk-check'));
+    await waitFor(() => expect(checks()).toHaveLength(1));
+    expect(checks()[0].spec).toBe('catalog/legacy-api/3.1.0');
+  });
+});

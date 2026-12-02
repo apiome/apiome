@@ -119,7 +119,7 @@ function testDrive(
 function renderPanel(overrides: Partial<UseExportMockTestDriveResult> = {}, targetKey = 'openapi') {
   const drive = testDrive(overrides);
   render(
-    <MockTestDrivePanel testDrive={drive} targetKey={targetKey} targetLabel="OpenAPI 3.1" />,
+    <MockTestDrivePanel testDrive={drive} targetKey={targetKey} targetLabel="OpenAPI 3.1" artifact="p1" version="v1" />,
   );
   return drive;
 }
@@ -290,6 +290,26 @@ describe('sending a request to the mock', () => {
     expect(screen.getByTestId('mock-result-status')).toHaveTextContent('HTTP 200');
     expect(screen.getByTestId('mock-result-body')).toHaveTextContent('"name":"widget"');
     expect(screen.getByTestId('mock-result')).toHaveTextContent('7 ms');
+    // SCT-6.7: the response can be checked against the exported version.
+    const check = screen.getByTestId('mock-result-check');
+    expect(check).toHaveTextContent('Check against the spec');
+    expect(check.getAttribute('href')).toMatch(/^\/ade\/dashboard\/contracts\/check\?project=p1&version=v1&from=[0-9a-f]{32}$/);
+  });
+
+  it('does not offer to check a clipped response (SCT-6.7)', () => {
+    renderPanel({
+      instance: INSTANCE,
+      lastResult: {
+        request: { method: 'GET', path: '/widgets', url: '/v1/mock/mock-1/widgets' },
+        status: 200,
+        durationMs: 7,
+        headers: {},
+        body: '{"id":',
+        truncated: true,
+      },
+    });
+    expect(screen.getByTestId('mock-result-check')).toBeDisabled();
+    expect(screen.getByTestId('mock-result-check')).toHaveAttribute('title', expect.stringContaining('clipped'));
   });
 
   it('calls out a response the document’s own schema does not describe', () => {

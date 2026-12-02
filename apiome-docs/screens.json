@@ -377,6 +377,16 @@
       "data": "fixture:hive-versions/sunset.html"
     },
     {
+      "id": "versions-spec-viewer",
+      "route": "/ade/dashboard/versions",
+      "waitFor": "[data-testid=\"spec-check-link\"]",
+      "data": "fixture:hive-versions/spec-viewer.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/versions/SpecViewerDialog.tsx",
+        "apiome-ui/src/app/components/ade/versions/SpecCheckPicker.tsx"
+      ]
+    },
+    {
       "id": "openapi32-operations",
       "route": "/ade/dashboard/versions",
       "waitFor": "#a11y-mount > *",

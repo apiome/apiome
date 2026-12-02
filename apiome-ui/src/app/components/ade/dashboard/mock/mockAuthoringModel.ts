@@ -9,6 +9,8 @@
  * directly instead of through a rendered dialog.
  */
 
+import type { TryItCall } from '@lib/contracts-from-source';
+
 /** One request parameter offered as an insertable template token (`GET .../mock/operations`). */
 export interface MockOperationParameter {
   name: string;
@@ -261,9 +263,18 @@ export function sampleRequestForOperation(
   };
 }
 
+/** One synthetic request, as the preview endpoint takes it. */
+export interface MockPreviewRequest {
+  method: string;
+  path: string;
+  headers: Record<string, string>;
+  query: Record<string, string>;
+  body?: unknown;
+}
+
 /** One parsed synthetic request, or the reasons it could not be parsed. */
 export interface ParsedPreviewRequest {
-  request?: Record<string, unknown>;
+  request?: MockPreviewRequest;
   errors: string[];
 }
 
@@ -322,6 +333,46 @@ export function previewRequestFromDraft(draft: MockPreviewRequestDraft): ParsedP
     request: { method, path, headers, query, ...(body !== undefined ? { body } : {}) },
     errors: [],
   };
+}
+
+/**
+ * A rendered preview as a call **Check against the spec** can hand over (SCT-6.7, #7409).
+ *
+ * The `X-Mock-*` headers say how the mock answered; they are no part of the API, so they are left out.
+ *
+ * @param request - The request that was rendered.
+ * @param result - What the mock would answer.
+ * @returns The call.
+ */
+export function previewCall(request: MockPreviewRequest, result: MockPreviewResult): TryItCall {
+  const hasType = (headers: Record<string, string>) => Object.keys(headers).some((name) => name.toLowerCase() === 'content-type');
+  const query = new URLSearchParams(request.query).toString();
+  const requestBody = request.body === undefined ? null : JSON.stringify(request.body);
+  const responseBody = formatPreviewBody(result.body, result.bodyEncoding);
+  const responseHeaders = withoutMockHeaders(result.headers);
+  return {
+    method: request.method,
+    url: query ? `${request.path}${request.path.includes('?') ? '&' : '?'}${query}` : request.path,
+    requestHeaders:
+      requestBody !== null && !hasType(request.headers)
+        ? { ...request.headers, 'Content-Type': 'application/json' }
+        : request.headers,
+    requestBody,
+    status: result.status,
+    responseHeaders:
+      responseBody && !hasType(responseHeaders) ? { ...responseHeaders, 'Content-Type': result.mediaType } : responseHeaders,
+    responseBody,
+  };
+}
+
+/**
+ * Response headers without the mock's own `X-Mock-*` ones.
+ *
+ * @param headers - The headers the mock answered with.
+ * @returns The headers of the API itself.
+ */
+export function withoutMockHeaders(headers: Record<string, string>): Record<string, string> {
+  return Object.fromEntries(Object.entries(headers ?? {}).filter(([name]) => !/^x-mock-/i.test(name)));
 }
 
 /** Plain-language names for the trace layers the preview reports. */

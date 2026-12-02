@@ -40,6 +40,7 @@ __all__ = [
     "list_runs",
     "mark_gate_referenced",
     "pair_already_run",
+    "project_contract_verdicts",
     "prune_contract_runs",
     "read_run",
     "read_run_case",
@@ -633,6 +634,71 @@ def latest_runs_by_version(
         (tenant_id, contract_id, max(1, min(int(limit), 500))),
     )
     return [_run(dict(row)) for row in rows or []]
+
+
+def project_contract_verdicts(
+    execute_query: Any, tenant_id: str, project_id: str, *, limit: int = 500
+) -> Tuple[Dict[str, int], List[Dict[str, Any]]]:
+    """How a project's live contracts stand, over all and per version — SCT-6.7 (#7409).
+
+    Only each contract's newest *finished* run counts: over every version for the project, and against
+    each version for the versions. Runs whose version row is gone are left out of the versions.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        project_id: The project, or catalog item (a UUID).
+        limit: At most this many versions (the most recently run first).
+
+    Returns:
+        ``(counts, versions)``: the project's contracts per verdict (``never-run`` included), and one
+        ``{version_id, version_label, counts}`` per version a contract was run against.
+    """
+    totals = execute_query(
+        """
+        SELECT COALESCE(latest.verdict, 'never-run') AS verdict, COUNT(*) AS contracts
+        FROM apiome.contract c
+        LEFT JOIN LATERAL (
+            SELECT verdict FROM apiome.contract_run
+            WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete'
+            ORDER BY number DESC LIMIT 1
+        ) latest ON true
+        WHERE c.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
+        GROUP BY 1
+        """,
+        (tenant_id, project_id),
+    )
+    rows = execute_query(
+        """
+        SELECT latest.version_id::text AS version_id, v.version_id AS version_label,
+               COUNT(*) FILTER (WHERE latest.verdict = 'failed') AS failed,
+               COUNT(*) FILTER (WHERE latest.verdict = 'unchecked') AS unchecked,
+               COUNT(*) FILTER (WHERE latest.verdict = 'passed') AS passed
+        FROM (
+            SELECT DISTINCT ON (r.version_id, r.contract_id) r.version_id, r.verdict, r.started_at
+            FROM apiome.contract_run r
+            INNER JOIN apiome.contract c ON c.id = r.contract_id AND c.tenant_id = r.tenant_id
+            WHERE r.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
+              AND r.state = 'complete' AND r.version_id IS NOT NULL
+            ORDER BY r.version_id, r.contract_id, r.number DESC
+        ) latest
+        INNER JOIN apiome.versions v ON v.id = latest.version_id AND v.project_id = %s::uuid
+        GROUP BY latest.version_id, v.version_id
+        ORDER BY MAX(latest.started_at) DESC, latest.version_id
+        LIMIT %s
+        """,
+        (tenant_id, project_id, project_id, max(1, min(int(limit), 500))),
+    )
+    counts = {str(row["verdict"]): int(row["contracts"]) for row in map(dict, totals or [])}
+    versions = [
+        {
+            "version_id": row["version_id"],
+            "version_label": row["version_label"],
+            "counts": {name: int(row[name]) for name in ("failed", "unchecked", "passed") if row[name]},
+        }
+        for row in map(dict, rows or [])
+    ]
+    return counts, versions
 
 
 # ---------------------------------------------------------------------------------- retention

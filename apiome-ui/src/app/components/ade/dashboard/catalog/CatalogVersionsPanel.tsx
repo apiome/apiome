@@ -33,6 +33,8 @@ import {
   Lock,
 } from 'lucide-react';
 import { cn } from '@lib/utils';
+import type { ProjectContracts } from '@lib/contracts-verdicts';
+import { ContractsLink } from '@/app/components/ade/contracts/ContractsLink';
 import { CatalogCodeSkeleton, CatalogTimelineSkeleton } from '@/app/components/ade/catalog/CatalogSkeletons';
 import { ErrorState } from '@/app/components/ui/ErrorState';
 import { Card } from '@/app/components/ui/Card';
@@ -64,6 +66,8 @@ interface CatalogVersionsPanelProps {
    * Applied once both are loaded; the reader can change the selection afterwards.
    */
   requestedPair?: { base: string; head: string } | null;
+  /** How the item's contracts stand per revision (SCT-6.7); `null` draws no contract links. */
+  contracts?: ProjectContracts | null;
 }
 
 /** The fetch lifecycle of the version list (`idle`/`loading` render the spinner). */
@@ -169,6 +173,7 @@ export function CatalogVersionsPanel({
   active,
   onCountChange,
   requestedPair,
+  contracts = null,
 }: CatalogVersionsPanelProps) {
   const router = useRouter();
   const [status, setStatus] = useState<VersionsStatus>('idle');
@@ -377,6 +382,7 @@ export function CatalogVersionsPanel({
               // Once two are ticked, block adding a third by disabling the unticked rows.
               const isDisabled = !isChecked && selected.length >= MAX_DIFF_SELECTION;
               const note = getVersionRevisionNote(rev);
+              const checked = contracts?.versions.find((item) => item.version_id === rev.id);
               return (
                 <li
                   key={rev.id}
@@ -419,6 +425,15 @@ export function CatalogVersionsPanel({
                         <span className="inline-flex items-center rounded bg-inset px-1.5 py-0.5 text-2xs font-semibold uppercase tracking-wide text-fg-muted">
                           {rev.lifecycle}
                         </span>
+                      ) : null}
+                      {checked ? (
+                        <ContractsLink
+                          project={itemId}
+                          version={rev.version_id}
+                          contracts={checked.contracts}
+                          verdict={checked.verdict}
+                          testId={`catalog-versions-contracts-${rev.id}`}
+                        />
                       ) : null}
                     </div>
                     {note ? (

@@ -289,22 +289,34 @@ export function saveBlocker(picked: number, busy: boolean): string | undefined {
   return undefined;
 }
 
-/**
- * A Try-it or mock try-out call as exchange JSON, the body of a `tryit` review.
- *
- * @param call - What the try-it panel sent and received.
- * @returns One `apiome.contract.exchange/v1` exchange as text.
- */
-export function tryItExchange(call: {
+/** What a try-it panel sent and received. */
+export interface TryItCall {
   name?: string;
   method: string;
+  /** An absolute URL, or a path starting with `/` (its query included). */
   url: string;
   requestHeaders?: Record<string, string>;
   requestBody?: string | null;
   status: number;
   responseHeaders?: Record<string, string>;
   responseBody?: string | null;
-}): string {
+}
+
+/**
+ * A Try-it or mock try-out call as exchange JSON: the body of a `tryit` review, and what **Check
+ * against the spec** hands to the Check page.
+ *
+ * @param call - What the try-it panel sent and received.
+ * @returns One `apiome.contract.exchange/v1` exchange as text.
+ */
+export function tryItExchange(call: TryItCall): string {
+  const target = () => {
+    if (!call.url.startsWith('/')) return { url: call.url };
+    const mark = call.url.indexOf('?');
+    if (mark < 0) return { path: call.url };
+    const query = [...new URLSearchParams(call.url.slice(mark + 1))].map(([name, value]) => ({ name, value }));
+    return { path: call.url.slice(0, mark), ...(query.length ? { query } : {}) };
+  };
   const pairs = (headers?: Record<string, string>) =>
     Object.entries(headers ?? {}).map(([name, value]) => ({ name, value }));
   const contentType = (headers?: Record<string, string>) =>
@@ -326,7 +338,7 @@ export function tryItExchange(call: {
     ...(call.name ? { name: call.name } : {}),
     request: {
       method: call.method.toUpperCase(),
-      url: call.url,
+      ...target(),
       headers: pairs(call.requestHeaders),
       ...(requestBody ? { body: requestBody } : {}),
     },

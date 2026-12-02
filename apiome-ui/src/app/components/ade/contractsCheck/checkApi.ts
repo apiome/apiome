@@ -21,6 +21,8 @@ export interface ProjectChoice {
   id: string;
   slug: string;
   name: string;
+  /** It is a Catalog item (read only when Catalog items are asked for). */
+  catalog?: boolean;
 }
 
 /** A version of the chosen project. */
@@ -70,10 +72,11 @@ export function failureOf(answer: { status: number; body: unknown } | null, fall
 /**
  * The workspace's projects, by name.
  *
+ * @param withCatalog - Read the Catalog items too (each marked `catalog`).
  * @returns The projects, or the failure.
  */
-export async function fetchProjects(): Promise<ProjectChoice[] | CallFailure> {
-  const answer = await send('/api/projects');
+export async function fetchProjects(withCatalog = false): Promise<ProjectChoice[] | CallFailure> {
+  const answer = await send(withCatalog ? '/api/projects?include_catalog=true' : '/api/projects');
   const body = answer && isObject(answer.body) ? answer.body : null;
   if (!answer || answer.status >= 400 || !body || !Array.isArray(body.projects)) {
     return failureOf(answer, 'Could not read the projects');
@@ -82,7 +85,7 @@ export async function fetchProjects(): Promise<ProjectChoice[] | CallFailure> {
     .flatMap((raw): ProjectChoice[] => {
       if (!isObject(raw) || typeof raw.id !== 'string' || !raw.id) return [];
       const name = typeof raw.name === 'string' && raw.name.trim() ? raw.name.trim() : 'Untitled';
-      return [{ id: raw.id, name, slug: typeof raw.slug === 'string' && raw.slug ? raw.slug : raw.id }];
+      return [{ id: raw.id, name, slug: typeof raw.slug === 'string' && raw.slug ? raw.slug : raw.id, ...(raw.publishable === false ? { catalog: true } : {}) }];
     })
     .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' }));
 }

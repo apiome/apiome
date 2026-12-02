@@ -28,6 +28,7 @@ ROUTES = [
     ("GET", f"{BASE}/runs/1/cases/0", ("contracts", "view"), None),
     ("GET", f"{BASE}/status", ("contracts", "view"), None),
     ("GET", "/v1/tenants/acme/contracts/runs", ("contracts", "view"), None),
+    ("GET", "/v1/tenants/acme/contracts/runs/by-version?project=payments", ("contracts", "view"), None),
 ]
 
 _STORE = (
@@ -36,6 +37,7 @@ _STORE = (
     "list_cases",
     "list_runs",
     "list_workspace_runs",
+    "project_contract_verdicts",
     "resolve_project_id",
     "read_run",
     "read_run_case",
@@ -215,3 +217,29 @@ def test_the_workspace_list_is_not_read_as_a_contract(
         "2026-12-01T10:00:00+00:00",
         "00000000-0000-4000-8000-0000000000c1",
     )
+
+
+def test_a_projects_verdicts_are_the_worst_per_version(
+    granted: Set[Tuple[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    granted.add(("contracts", "view"))
+    url = "/v1/tenants/acme/contracts/runs/by-version"
+    monkeypatch.setattr(contract_run_routes, "resolve_project_id", lambda *_: "p1")
+    monkeypatch.setattr(contract_run_routes, "db", type("Db", (), {"execute_query": None})())
+    counts = {"passed": 2, "never-run": 1}
+    versions = [{"version_id": "v1", "version_label": "1.0.0", "counts": {"unchecked": 1, "passed": 1}}]
+    monkeypatch.setattr(contract_run_routes, "project_contract_verdicts", lambda *_: (counts, versions))
+    assert client.get(url, params={"project": "payments"}).json() == {
+        "project_id": "p1",
+        "contracts": 3,
+        "verdict": "never-run",
+        "versions": [{"version_id": "v1", "version_label": "1.0.0", "contracts": 2, "verdict": "unchecked"}],
+    }
+    assert client.get(url).status_code == 422
+
+    def unknown(*_: Any) -> str:
+        raise contract_run_routes.ContractInvalidError("no such project in this workspace", location="project")
+
+    monkeypatch.setattr(contract_run_routes, "resolve_project_id", unknown)
+    refused = client.get(url, params={"project": "nope"})
+    assert refused.status_code == 404 and refused.json()["detail"]["code"] == "contracts-project-not-found"

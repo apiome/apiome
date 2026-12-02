@@ -30,7 +30,9 @@ export function writeA11yFixture(name: string, html: string): void {
   expect(html.length).toBeGreaterThan(0);
   if (process.env.A11Y_FIXTURE_DUMP !== '1') return;
   fs.mkdirSync(A11Y_FIXTURE_DIR, { recursive: true });
-  fs.writeFileSync(path.join(A11Y_FIXTURE_DIR, `${name}.html`), `${html}\n`);
+  // A hand-over key is random: keep it out of the diff.
+  const stable = html.replace(/from=[0-9a-f]{32}/g, `from=${'0'.repeat(32)}`);
+  fs.writeFileSync(path.join(A11Y_FIXTURE_DIR, `${name}.html`), `${stable}\n`);
 }
 
 /**

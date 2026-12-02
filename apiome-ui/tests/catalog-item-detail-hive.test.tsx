@@ -274,6 +274,26 @@ describe('the page chrome', () => {
     expect(within(meta as HTMLElement).getByTestId('source-badge')).toBeInTheDocument();
   });
 
+  it('links to the item’s contracts and to a check (SCT-6.7)', async () => {
+    mockReads(ITEM);
+    const reads = global.fetch as jest.Mock;
+    const base = reads.getMockImplementation()!;
+    reads.mockImplementation(async (input: RequestInfo | URL) =>
+      String(input) === `/api/contracts/runs/by-version?project=${encodeURIComponent(ITEM.id)}`
+        ? ({ ok: true, json: async () => ({ success: true, contracts: 1, verdict: 'passed', versions: [] }) } as Response)
+        : base(input),
+    );
+    const { unmount } = render(<CatalogItemDetailClient itemId={ITEM.id} />);
+    const contracts = await screen.findByTestId('catalog-detail-contracts');
+    expect(contracts).toHaveTextContent('1 contractPassed');
+    expect(contracts).toHaveAttribute('href', '/ade/dashboard/contracts/contracts?project=claims-837p');
+    // An EDI item has no HTTP operation to check against; a REST one does.
+    expect(screen.queryByTestId('catalog-detail-check')).not.toBeInTheDocument();
+    unmount();
+    await renderDetail({ ...ITEM, paradigm: 'rest' });
+    expect(screen.getByTestId('catalog-detail-check')).toHaveAttribute('href', '/ade/dashboard/contracts/check?project=claims-837p');
+  });
+
   it('gives the header exactly one primary action — Convert', async () => {
     await renderDetail();
     // DESIGN.md §7: one ink-filled button per screen. Export and View code are outlines.

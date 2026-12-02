@@ -488,7 +488,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-6.7 · [#7409](https://github.com/apiome/apiome/issues/7409) | Entry points from the rest of the app | Open a check from an operation, the Test bench, Try-it, the mock and a catalog item. | contracts, ui, v2 | Y | N | M | apiome-ui (versions spec viewer, Test bench, Try-it, mock try-out, catalog detail, project page) |
 | SCT-6.8 · [#7410](https://github.com/apiome/apiome/issues/7410) | Contracts settings | Workspace defaults: profile, reading mode, retention, ignore rules, agents. | contracts, ui, rest, v2 | Y | N | S | apiome-ui (`/ade/dashboard/contracts/settings`), apiome-rest |
 | SCT-6.9 · [#7411](https://github.com/apiome/apiome/issues/7411) | UI ↔ CLI parity ledger for Contracts | Every `apiome contract` command has a screen and every screen that writes has a command, enforced in CI. | contracts, ui, cli, testing, mvp | Y | Y | S | docs/contract-parity-ledger.json, apiome-ui/tests, apiome-cli |
 
@@ -548,7 +547,8 @@ erDiagram
 - **Technical Stack:** Next.js, React.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/workflow-traces.mdx`. Screenshots: `contracts-workflow-trace`, `contracts-workflow-trace-result`. Reference: n/a. Release notes: Release note + What's new line.
 
-**SCT-6.7 · #7409 Entry points from the rest of the app**
+**✅ SCT-6.7 · #7409 Entry points from the rest of the app — Complete**
+- **Shipped:** (apiome-ui 0.765.0; apiome-rest 1.921.0, OpenAPI 1.742.0.) **Decisions (user):** the exchange travels by a one-time `sessionStorage` handoff (`lib/contracts-handoff.ts`), not in the address; **Check against the spec** is in apiome-ui only (Browse's Try-it is a separate app and is left out); row verdicts come from a new REST route. **REST:** `GET /v1/tenants/{t}/contracts/runs/by-version?project=` (id or slug, Catalog items too): contract count, worst newest verdict, and the same per version (at most 500); matrix row `run.by_version`. **Links:** `SpecCheckPicker` in the spec viewer (project, version, operation); `CheckAgainstSpecLink` on `MockPreviewPanel` (Scenarios and Correlation) and `MockTestDrivePanel` (new tab, `rel="opener"` so the session storage is copied, `?from=` one-time key); **Use Contracts** in the Test bench; `ContractsLink` on the project facts card, a version's timeline entry and table row, a Catalog item's header and its revisions. **Check page:** reads `from` (form, or **Paste** when the form cannot hold it), accepts a project or version named by id, offers and checks a Catalog item the address names (`catalog/…`, `--catalog`), and **Check** waits for the project to resolve.
 - **Problem:** Users meet their payload problem while looking at an operation or a mock response, not while browsing the rail.
 - **Solution/Scope:** **Check a payload** on an operation in the Versions spec viewer (opens the Check page with project, version and operation set); **Check against the spec** on a Try-it and a mock try-out response (the exchange pre-filled); a link from the Test bench (*a whole request or response? Use Contracts*); **Contracts** count and latest verdict on a project's page and a version's row; the same on a catalog item's detail for catalog revisions. Each is a link with query parameters — no duplicated logic.
 - **Acceptance Criteria:** Each entry point has a test asserting the link and its parameters; the Check page reads them; help catalog entries updated.

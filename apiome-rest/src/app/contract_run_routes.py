@@ -18,6 +18,9 @@ run, and read the contract's latest verdict per version-policy target. SCT-3.4 (
   ``application/sarif+json`` renders the run's report as the SCT-2.5 check does.
 * **Retention** (:func:`app.contract_run_store.prune_contract_runs`): a run removed by the workspace's
   rule answers ``404`` saying so.
+* **A project's verdicts** (SCT-6.7, #7409): ``GET …/contracts/runs/by-version?project=`` counts a project's
+  contracts and their latest verdicts, over all and per version, for the links beside a project, its
+  versions and a catalog item. It lives on :data:`workspace_router` too.
 * **Every run of the workspace** (SCT-6.5, #7407): ``GET /v1/tenants/{tenant}/contracts/runs`` lists the
   runs of every live contract, newest first, filtered by contract, project, version, verdict, trigger
   and start date, in keyset pages. It lives on :data:`workspace_router`, which ``app.main`` mounts before
@@ -59,6 +62,7 @@ from .contract_run_store import (
     list_run_cases,
     list_runs,
     list_workspace_runs,
+    project_contract_verdicts,
     read_run,
     read_run_case,
     run_settings,
@@ -191,6 +195,33 @@ class ContractWorkspaceRunPage(BaseModel):
     items: List[ContractWorkspaceRunOut]
     next_cursor: Optional[str] = Field(
         default=None, description="Pass as `cursor` for the next page; `null` at the end."
+    )
+
+
+class ContractVersionVerdictOut(BaseModel):
+    """How a project's contracts stand against one version."""
+
+    version_id: str
+    version_label: str
+    contracts: int = Field(description="Live contracts with a finished run against this version.")
+    verdict: Literal["passed", "failed", "unchecked"] = Field(
+        description="The worst of each contract's newest finished run against this version."
+    )
+
+
+class ContractProjectVerdictsOut(BaseModel):
+    """A project's contract count and latest verdicts."""
+
+    project_id: str
+    contracts: int = Field(description="Live contracts bound to the project.")
+    verdict: Literal["passed", "failed", "unchecked", "never-run"] = Field(
+        description=(
+            "The worst of each contract's newest finished run: `failed`, then `unchecked`, then `never-run`, "
+            "else `passed` (`never-run` without contracts)."
+        )
+    )
+    versions: List[ContractVersionVerdictOut] = Field(
+        description="The versions contracts were run against, the most recently run first (at most 500)."
     )
 
 
@@ -417,6 +448,61 @@ def list_workspace_contract_runs(
     return {
         "items": [ContractWorkspaceRunOut.model_validate(row).model_dump(mode="json") for row in page],
         "next_cursor": _encode_run_cursor(page[-1]) if len(rows) > limit and page else None,
+    }
+
+
+@workspace_router.get(
+    "/{tenant_slug}/contracts/runs/by-version",
+    summary="Read a project's contract count and latest verdicts",
+    description=(
+        "How many live contracts are bound to a project or Catalog item (`project`, an id or slug) and how they "
+        "stand: over each contract's newest finished run, and for every version contracts were run against. Each "
+        "verdict is the worst: `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract "
+        "was run against is not listed. An id outside this workspace counts no contracts. Requires "
+        "`contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractProjectVerdictsOut,
+    responses={404: {"description": "`contracts-project-not-found`: no project or Catalog item with this slug."}},
+)
+def read_project_contract_verdicts(
+    tenant_slug: str,
+    project: str = Query(min_length=1, max_length=200, description="The project or Catalog item (id or slug)."),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Read a project's contract count and latest verdicts.
+
+    Args:
+        tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
+        project: The project or catalog item (id or slug).
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``{project_id, contracts, verdict, versions}``.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    try:
+        project_id = resolve_project_id(db.execute_query, tenant_id, project)
+    except ContractInvalidError as exc:
+        raise HTTPException(
+            status_code=404,
+            detail={"code": "contracts-project-not-found", "message": "No project or Catalog item with this slug."},
+        ) from exc
+    counts, versions = project_contract_verdicts(db.execute_query, tenant_id, project_id)
+    return {
+        "project_id": project_id,
+        "contracts": sum(counts.values()),
+        "verdict": _combine(list(counts)),
+        "versions": [
+            {
+                "version_id": version["version_id"],
+                "version_label": version["version_label"],
+                "contracts": sum(version["counts"].values()),
+                "verdict": _combine(list(version["counts"])),
+            }
+            for version in versions
+        ],
     }
 
 

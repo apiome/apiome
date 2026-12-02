@@ -27,6 +27,8 @@
  */
 
 import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
+import { checkRoute } from '@lib/contracts-check';
 import { FlaskConical, Play, Terminal, PackagePlus } from 'lucide-react';
 import { ErrorBanner } from '@/app/components/ui/ErrorState';
 import { Button } from '@/app/components/ui/Button';
@@ -482,6 +484,20 @@ export function SchemaTestBench({
           </div>
         ) : null}
       </div>
+
+      {/* SCT-6.7: a contract check needs HTTP operations, which a Catalog item may not have. */}
+      {surface === 'project' || targets?.operation_bodies?.some((body) => body.http_method) ? (
+        <p className="hive-quiet">
+          A whole request or response?{' '}
+          <Link
+            href={checkRoute({ project: artifact, version: version === 'latest' ? '' : version })}
+            className="ctx-link"
+            data-testid="test-bench-contracts-link"
+          >
+            Use Contracts
+          </Link>
+        </p>
+      ) : null}
 
       {targetsError ? (
         <ErrorBanner

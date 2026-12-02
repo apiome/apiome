@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.921.0] - 2026-12-01
+
+### Added
+- **Contracts: a project's contract count and latest verdicts (SCT-6.7, #7409).** OpenAPI 1.742.0.
+  - `GET /v1/tenants/{t}/contracts/runs/by-version?project=` (an id or slug; Catalog items too) answers
+    `contracts`, `verdict` and `versions`: per version contracts were run against, how many and how they stand.
+    Only each contract's newest finished run counts, and each verdict is the worst: `failed`, `unchecked`,
+    `never-run`, else `passed`. At most 500 versions, the most recently run first. Deleted contracts are left out.
+  - An unknown slug is `404 contracts-project-not-found`. Requires `contracts:view`; API keys need
+    `contracts:read`. Not audited (a read).
+
 ## [1.920.0] - 2026-12-01
 
 ### Added

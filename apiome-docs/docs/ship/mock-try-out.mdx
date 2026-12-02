@@ -24,6 +24,10 @@ heaviest. A GraphQL version's hosted mock is called the same way, at its `/graph
 3. **Click “Render”.** You see the status, headers and body the mock would return, and a trace naming
    the layer that answered — a scenario and its rule, correlation or the spec's example.
 
+4. **Click “Check against the spec”** to check the rendered request and response against this version.
+   [Check a payload](./contracts/check-a-payload.mdx#where-to-start-from) opens in a new tab with both
+   filled in; **click “Check”** there.
+
 Nothing is saved and nothing is sent: the preview uses the editor's unsaved draft, so you can try a
 change before **Save scenarios**. Latency and chaos are reported rather than applied. Details are in
 [Mock response preview](../reference/mock-runtime/mock-response-preview.md).
@@ -116,10 +120,12 @@ that it parses.
 2. Under **Try an operation**, choose a **Scenario** if the file declares any, fill in path
    parameters (for example `1` for `{widgetId}`) and **click “Send”**. The response shows its status,
    time and body; a body that does not match the file's own response schema is called out.
-3. The **Request log** states each request's outcome in words: **Schema-shaped response**,
+3. **Click “Check against the spec”** on a response to check it against the version you exported, in
+   [Check a payload](./contracts/check-a-payload.mdx#where-to-start-from).
+4. The **Request log** states each request's outcome in words: **Schema-shaped response**,
    **Matched**, **Body did not match the schema** or **No operation matched**. Requests you send from
    your own client with `curl` appear here too.
-4. **“Restart”** gives you a fresh mock; **“Stop mock”** ends it early. When time is up the panel
+5. **“Restart”** gives you a fresh mock; **“Stop mock”** ends it early. When time is up the panel
    says **Expired** — start another to keep testing.
 
 The panel is hidden for targets the mock engine cannot serve, and **Start mock** is disabled, with
