@@ -284,12 +284,11 @@ describe('Contracts landing', () => {
 
   it('opens the command of an action with no screen yet', async () => {
     open();
-    fireEvent.click(await screen.findByTestId('ctl-way-trace'));
+    expect(await screen.findByTestId('ctl-way-trace')).toHaveAttribute('href', '/ade/dashboard/contracts/workflows');
+    fireEvent.click(screen.getByTestId('ctl-way-ci'));
     const dialog = await screen.findByTestId('ctl-command-dialog');
-    expect(dialog).toHaveTextContent('Check a workflow trace');
-    expect(within(dialog).getByTestId('command-block-code')).toHaveTextContent(
-      'apiome contract trace checkout.har --project <project> --version <version> --workflow <workflow>',
-    );
+    expect(dialog).toHaveTextContent('Test contracts in CI');
+    expect(within(dialog).getByTestId('command-block-code')).toHaveTextContent('apiome contract test ./contracts');
     fireEvent.click(within(dialog).getAllByRole('button', { name: 'Close' })[0]);
     await waitFor(() => expect(screen.queryByTestId('ctl-command-dialog')).toBeNull());
 

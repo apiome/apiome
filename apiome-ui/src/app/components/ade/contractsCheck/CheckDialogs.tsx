@@ -6,9 +6,10 @@
  *
  * * {@link IgnoreDialog} — ignore one finding **for this check only**: the rule, where it applies
  *   (only at the finding's place, anywhere in its operation, or everywhere) and a required reason.
- * * {@link SaveCaseDialog} — keep the checked exchange as a case of a saved contract: the contract
- *   picker (the project's contracts), the case's name and whether the spec must accept or reject
- *   it. apiome-rest replaces credentials with placeholders before it stores the case.
+ * * {@link SaveCaseDialog} — keep what was checked as a case of a saved contract: the contract
+ *   picker (the project's contracts), the case's name and, for an exchange, whether the spec must
+ *   accept or reject it. The workflow trace page (SCT-6.6) saves a whole trace with it. apiome-rest
+ *   replaces credentials with placeholders before it stores the case.
  *
  * Each disabled button says why beside it.
  */
@@ -31,15 +32,12 @@ import {
 } from '@/app/components/ui';
 import {
   MAX_CASE_NAME,
-  caseOf,
-  defaultCaseName,
   ignoreRule,
   operationName,
   type Finding,
   type IgnoreRule,
   type IgnoreScope,
   type OperationRef,
-  type ReportEntry,
 } from '@lib/contracts-check';
 import type { Json } from '@lib/contracts-check-payload';
 import type { ContractRow } from '@lib/contracts-overview';
@@ -145,20 +143,26 @@ export function IgnoreDialog({
   );
 }
 
-/** The exchange a save is asked for. */
+/** The case a save is asked for. */
 export interface SaveRequest {
-  /** The exchange as it was sent to the check. */
-  exchange: Json;
-  /** Its result. */
-  entry: ReportEntry;
   /** The project's handle, for the contract picker. */
   project: string;
+  /** What is saved, for the dialog's lead: `exchange` or `trace`. */
+  what: 'exchange' | 'trace';
+  /** The name the case starts with. */
+  name: string;
+  /** Whether the spec must accept it; `null` when there is no choice (a trace is always valid). */
+  expect: 'valid' | 'invalid' | null;
+  /** The case to store. */
+  build: (name: string, expect: 'valid' | 'invalid') => Json;
+  /** The revision's message. */
+  message: string;
 }
 
 /**
- * Save the checked exchange as a case of a contract.
+ * Save what was checked as a case of a contract.
  *
- * @param props - The exchange (or `null` when closed), and what to say once it is saved.
+ * @param props - The case (or `null` when closed), and what to say once it is saved.
  * @returns The dialog.
  */
 export function SaveCaseDialog({
@@ -185,8 +189,8 @@ export function SaveCaseDialog({
     setLoadError(null);
     setSaveError(null);
     setSlug('');
-    setName(defaultCaseName(request.entry).slice(0, MAX_CASE_NAME));
-    setExpect(request.entry.expect === 'invalid' ? 'invalid' : 'valid');
+    setName(request.name.slice(0, MAX_CASE_NAME));
+    setExpect(request.expect ?? 'valid');
     void fetchProjectContracts(request.project).then((answer) => {
       if (!live) return;
       if (failed(answer)) setLoadError(answer.failure);
@@ -214,7 +218,7 @@ export function SaveCaseDialog({
     if (!request || why) return;
     setSaving(true);
     setSaveError(null);
-    const answer = await saveCase(slug, caseOf(request.exchange, name, expect));
+    const answer = await saveCase(slug, request.build(name, expect), request.message);
     setSaving(false);
     if (failed(answer)) setSaveError(answer.failure);
     else onSaved(`Saved “${name.trim()}” as a case of ${contracts?.find((item) => item.slug === slug)?.name ?? slug}.`);
@@ -225,7 +229,9 @@ export function SaveCaseDialog({
       <DialogContent data-testid="ctk-save-dialog">
         <DialogHeader>
           <DialogTitle>Save as a contract case</DialogTitle>
-          <DialogDescription>Add this exchange to a contract so it runs again later.</DialogDescription>
+          <DialogDescription>
+            {request?.what === 'trace' ? 'The whole trace becomes one case, checked step by step.' : 'Add this exchange to a contract so it runs again later.'}
+          </DialogDescription>
         </DialogHeader>
         <DialogBody>
           <div className="ctk-dialog">
@@ -259,7 +265,7 @@ export function SaveCaseDialog({
                   <Link className="ctl-explainer__link" href={`${NEW_CONTRACT_ROUTE}?project=${encodeURIComponent(request?.project ?? '')}`}>
                     Create a contract
                   </Link>{' '}
-                  for this project first, then check the payload again.
+                  for this project first, then check {request?.what === 'trace' ? 'the trace' : 'the payload'} again.
                 </p>
               ) : null}
             </div>
@@ -275,22 +281,24 @@ export function SaveCaseDialog({
                 data-testid="ctk-save-name"
               />
             </div>
-            <div className="ppub-field">
-              <span className="ppub-field__label" id="ctk-save-expect-label">
-                Expect
-              </span>
-              <Segmented
-                size="sm"
-                aria-labelledby="ctk-save-expect-label"
-                value={expect}
-                onValueChange={(value) => setExpect(value === 'invalid' ? 'invalid' : 'valid')}
-              >
-                <SegmentedItem value="valid">Valid</SegmentedItem>
-                <SegmentedItem value="invalid" title="The spec must reject this payload">
-                  Invalid
-                </SegmentedItem>
-              </Segmented>
-            </div>
+            {request?.expect ? (
+              <div className="ppub-field">
+                <span className="ppub-field__label" id="ctk-save-expect-label">
+                  Expect
+                </span>
+                <Segmented
+                  size="sm"
+                  aria-labelledby="ctk-save-expect-label"
+                  value={expect}
+                  onValueChange={(value) => setExpect(value === 'invalid' ? 'invalid' : 'valid')}
+                >
+                  <SegmentedItem value="valid">Valid</SegmentedItem>
+                  <SegmentedItem value="invalid" title="The spec must reject this payload">
+                    Invalid
+                  </SegmentedItem>
+                </Segmented>
+              </div>
+            ) : null}
             <Alert role="note" variant="info">
               <strong>Before it is stored:</strong> credential headers and cookies are replaced with a placeholder. The case lists what was
               replaced.

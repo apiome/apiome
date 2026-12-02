@@ -165,14 +165,15 @@ export async function fetchProjectContracts(project: string): Promise<ContractRo
  * Add one case to a contract.
  *
  * @param slug - The contract's handle.
- * @param contractCase - The case (`caseOf`).
+ * @param contractCase - The case (`caseOf`, or a trace case).
+ * @param message - The revision's message.
  * @returns `true`, or apiome-rest's refusal.
  */
-export async function saveCase(slug: string, contractCase: Json): Promise<true | CallFailure> {
+export async function saveCase(slug: string, contractCase: Json, message: string): Promise<true | CallFailure> {
   const answer = await send(`/api/contracts/${encodeURIComponent(slug)}/cases`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ cases: [contractCase], message: 'Saved from Check a payload' }),
+    body: JSON.stringify({ cases: [contractCase], message }),
   });
   if (!answer || answer.status >= 400) return failureOf(answer, 'The case could not be saved');
   return true;

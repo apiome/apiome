@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.920.0] - 2026-12-01
+
+### Added
+- **Contracts: the data-flow table of a trace check (SCT-6.6, #7408).** OpenAPI 1.741.0.
+  - Each entry of a trace report's `steps` (`POST …/contracts/check-trace`, and trace cases in contract runs)
+    has `dataflow`: one row per value the workflow passes to the step, equal ones too — `target`, `expression`,
+    `outcome` (`passed` / `failed` / `unchecked`), `sent`, `expected`, `actual`, the two pointers and, for a value
+    that could not be worked out, `message`.
+  - A credential's row has `credential: true` and no values. So does a value whose place or expression names a
+    secret (`$steps.login.outputs.token`), because rows also list values that match.
+  - Verdicts, findings and the JUnit, Markdown and SARIF renderings are unchanged. Runs stored before have no rows.
+
 ## [1.919.0] - 2026-12-01
 
 ### Added

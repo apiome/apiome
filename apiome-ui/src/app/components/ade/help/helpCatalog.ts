@@ -1356,7 +1356,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Check the recorded calls of an Arazzo workflow run, step by step.',
     page: 'apiome-docs/docs/ship/contracts/workflow-traces.mdx',
     section: 'reference',
-    keywords: ['Arazzo', 'steps', 'stepId', 'success criteria', 'data flow', 'order', 'check-trace', 'HAR', 'apiome.contract.trace/v1'],
+    keywords: ['Arazzo', 'steps', 'stepId', 'success criteria', 'data flow', 'order', 'check-trace', 'HAR', 'apiome.contract.trace/v1', 'workflows tab', 'check a workflow trace', 'step rail', 'which call is which step', 'mapping', 'unmapped call', 'missing step', 'fix a step', 'workflow inputs', 'data passed between steps', 'trace case'],
   },
   {
     id: 'contract-files',

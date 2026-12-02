@@ -11,10 +11,61 @@ the calls **in order**, and a way to say which call was which step — a HAR on 
 
 A trace is mapped to the workflow's steps, and then [each step is checked](#what-is-checked): its
 operation, its success criteria, the values passed between steps, and the order of the calls. Check
-one [from the API](#check-a-trace-from-the-api), or keep it in a saved contract as a
+one [in the app](#in-the-app) or [from the API](#check-a-trace-from-the-api), or keep it in a saved contract as a
 [trace case](#trace-cases-in-a-saved-contract) that runs whenever the contract runs. The quickest way to
-get a correct trace is to [record one](#record-a-trace): run the workflow once and keep what happened. The **Contracts**
-screens for traces are not yet available.
+get a correct trace is to [record one](#record-a-trace): run the workflow once and keep what happened.
+
+## In the app
+
+**Click "Workflows"** in the **Contracts** tab row, or **"Check a workflow trace"** under **Start
+something** on the [Contracts overview](contracts-overview.mdx).
+
+<Screenshot id="contracts-workflow-trace" alt="Check a workflow trace: Save as a contract case and Check trace in the header; the card Workflow and trace with the project Checkout flows, version 1.0.0 and workflow checkout-flow — Buy the items in a cart, a note that sendReceipt calls another workflow and is left out of the verdict, the file checkout-run.har with 5 calls and 3 kept by the filter post, and the workflow inputs; and beside it the matching apiome contract trace command." />
+
+1. **Choose the project, version and workflow.** The workflows are the Arazzo documents stored with
+   that version. An amber note names each step that cannot be checked, and why.
+2. **Drop a HAR or a trace file**, or **paste** one. It is read in the page and sent only when you check.
+3. For a HAR, **type in "Keep only calls matching"** (a URL, method or status) to drop the calls that
+   are not part of the workflow, and **give the "Workflow inputs"** as JSON, for example
+   `{"sku": "A-1"}`. Without them, values taken from `$inputs` are **Unchecked**.
+4. **Click "Check trace"**.
+
+If the workflow's steps do not say which API version they call, the check is refused and **API project**
+and **API version** appear: choose them and check again.
+
+### Which call is which step
+
+The second card lists every call, the step it was [mapped](#how-calls-are-mapped-to-steps) to and how.
+A call that is no step is amber and says why; a step no call reached is listed as **Missing**.
+
+When a guess is wrong, or a call fits more than one step, **pick the step in the call's "Step" box**. The
+trace is checked again at once. **Pick "Detect the step"** to undo it.
+
+### Read the result
+
+<Screenshot id="contracts-workflow-trace-result" alt="The result of a trace check, Failed — 1 of 4 steps, checked against project/shop/1.0.0: the step rail with createCart Passed call 1, addItem Failed call 2 data flow, checkout Passed call 3 and sendReceipt Not supported calls another workflow; and addItem open, with its operation check, its success criteria and the table Data passed between steps, where path parameter id from $steps.createCart.outputs.cartId was 7 from earlier steps and 8 sent, Differs." />
+
+The rail lists the workflow's steps in order with each one's verdict. It opens on the first step that
+failed; **click another step** to see it:
+
+- **Operation** — the call's result, as on [Check a payload](check-a-payload.mdx#in-the-app).
+- **Success criteria** — what was **Expected**, the **Actual** value, and **Holds**, **Does not hold** or
+  **Unchecked** with the reason.
+- **Data passed between steps** — each request value the workflow fills in: its expression, the value
+  **From earlier steps**, what was **Sent**, and **Same**, **Differs**, **Not sent** or **Unchecked**.
+  Credentials are compared but read **Not shown**.
+
+A retried step shows every attempt; the last one counts. A step on a branch the calls did not take
+reads **Not taken**.
+
+### Keep the trace
+
+**Click "Save as a contract case"**, choose the contract, name the case and **click "Save case"**. The
+whole trace becomes one [trace case](#trace-cases-in-a-saved-contract) of at most 500 calls. The contracts
+listed are those of the **API's** project. You need **Contracts: edit**.
+
+A HAR is sent as it is until you fix a step. After that, and when it is saved, its calls are sent as a
+trace document; in a JSON body, whole numbers above 9,007,199,254,740,991 can then lose digits.
 
 ## The trace file
 
@@ -196,11 +247,15 @@ A difference is `workflow.dataflow.mismatch`, with both values:
 }
 ```
 
+Every compared value is a row of the step's `dataflow`, equal ones too, with its `expression`,
+`expected` and `actual` values and its `outcome`.
+
 - A value the workflow passes that was **not sent** at all is a mismatch too.
 - A value written as a literal in the workflow is not compared; the operation check covers it.
 - A **credential** is compared but never shown: for `Authorization` and the other credential
   headers, credential query parameters, every cookie, and body fields named like a secret, the
-  finding says the values differ and leaves both out.
+  finding says the values differ and leaves both out. Its `dataflow` row has `credential: true` and no
+  values; so does a row whose expression names a secret (`$steps.login.outputs.token`).
 - A value that cannot be worked out — the input was not given, or the earlier step did not return
   it — is **unchecked**, with the reason.
 - Inputs the trace leaves out take the defaults of the workflow's `inputs` schema.
@@ -398,7 +453,7 @@ It counts against the same per-minute budget as a check, and is not written to t
 | `verdict` | `failed`, `passed` or `unchecked` — see [Verdicts](#verdicts). |
 | `spec`, `workflow` | The OpenAPI version and the stored workflow that were read. |
 | `summary` | How many calls, how many checked steps by verdict, how many attempts a retry superseded, and the findings by code. |
-| `steps` | One entry per call mapped to a step: `stepId`, `attempt`, `verdict`, the verdict of each check (`checks.operation`, `criteria`, `dataflow`, `outputs`), the criteria, the names of the outputs read, the findings and what was unchecked. |
+| `steps` | One entry per call mapped to a step: `stepId`, `attempt`, `verdict`, the verdict of each check (`checks.operation`, `criteria`, `dataflow`, `outputs`), the criteria, the `dataflow` rows, the names of the outputs read, the findings and what was unchecked. |
 | `order` | What [mapping](#how-calls-are-mapped-to-steps) found: its findings, the calls not mapped, the steps no call reached and the steps that cannot be matched. |
 | `expiredIgnores` | Ignore rules that have expired and no longer ignore anything. |
 
