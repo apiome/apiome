@@ -101,7 +101,7 @@ flowchart LR
 | ✅ SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368)) | Saved contracts, runs and evidence | 3.1, 3.2, 3.3, 3.5, 3.7 | 7 |
 | ✅ SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
 | ✅ SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
-| SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
+| ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
 | SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
 | SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | Beyond OpenAPI | — | 4 |
 
@@ -470,7 +470,7 @@ erDiagram
 - **Technical Stack:** FastAPI, Typer.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx` § Check against a local file. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
 
-### SCT-EPIC-6 · [#7371](https://github.com/apiome/apiome/issues/7371) — Contracts workspace UI
+### ✅ SCT-EPIC-6 · [#7371](https://github.com/apiome/apiome/issues/7371) — Contracts workspace UI
 
 **Goal.** A Contracts area in the rail, beside Pacts, where a user checks a payload, keeps contracts, reads runs and checks workflow traces. Every screen shows its command. **Mockups:** [`docs/mockups/contract-testing/`](mockups/contract-testing/) (SCT-1.2).
 

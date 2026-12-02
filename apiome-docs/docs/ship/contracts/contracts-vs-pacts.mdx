@@ -14,8 +14,8 @@ they have different names, and Apiome never uses one name for the other.
 | What you bring | Exchanges you already have: a request and response, a HAR file, a curl command, a sequence of calls | Pact files your consumer tests (or Apiome's mock) produce |
 | What it is checked against | An operation of a project version (OpenAPI), or a workflow of it (Arazzo) | The provider's verification results, or its provider contract |
 | Who owns the expectation | You, for your own calls | The consumer team |
-| Where it lives | **Contracts** in the rail (not yet available); `apiome contract` | **Pacts** in the rail; `apiome pact`, and any Pact Broker client |
-| Its deploy-gate signal | Its own, arriving with the Contracts screen | `pacts` |
+| Where it lives | **Contracts** in the rail; `apiome contract` | **Pacts** in the rail; `apiome pact`, and any Pact Broker client |
+| Its deploy-gate signal | Its own (not yet available) | `pacts` |
 
 ## Use Contracts when
 
@@ -27,8 +27,9 @@ they have different names, and Apiome never uses one name for the other.
 - **You call a workflow, not one endpoint.** A recorded sequence of calls can be checked against an
   Arazzo workflow, step by step.
 
-The **Contracts** screen is not yet available in the app. Until it is, a live deployment can be
-checked against its spec with `apiome contract suite` and `apiome verify contract`; see
+Start at the [Contracts overview](contracts-overview.mdx), or
+[check a payload](check-a-payload.mdx#in-the-app) without saving anything. A live deployment is
+checked against its spec from the terminal, with `apiome contract suite` and `apiome verify contract`; see
 [Check a live deployment](../contract-testing-and-ci-gates.mdx#check-a-live-deployment-v2).
 
 ## Use Pacts when
