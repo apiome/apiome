@@ -140,6 +140,8 @@ describe('All contracts', () => {
     const row = screen.getByTestId('ctc-row-mobile-checkout');
     expect(row).toHaveTextContent('Mobile checkout');
     expect(row).toHaveTextContent('mobile-checkout');
+    // The name opens the contract's page (SCT-6.4).
+    expect(within(row).getByRole('link', { name: 'Mobile checkout' })).toHaveAttribute('href', '/ade/dashboard/contracts/contracts/mobile-checkout');
     expect(row).toHaveTextContent('Payments API');
     expect(row).toHaveTextContent('Every version, drafts included');
     expect(row).toHaveTextContent('14');

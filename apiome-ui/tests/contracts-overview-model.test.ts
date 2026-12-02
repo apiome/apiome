@@ -273,8 +273,10 @@ describe('the ways in and the row menu', () => {
     expect(ways.import.command).toBeUndefined();
   });
 
-  it('names one command per row action, the run marked as a write', () => {
+  it('names one command per row action, the run marked as a write, and opens the contract’s page', () => {
     const commands = rowCommands('mobile-checkout');
+    // SCT-6.4: Show the contract has its screen; the other rows still open their command.
+    expect(commands.map((item) => item.route)).toEqual(['/ade/dashboard/contracts/contracts/mobile-checkout', undefined, undefined, undefined]);
     expect(commands.map((item) => [item.id, item.command, item.writes])).toEqual([
       ['show', 'apiome contract show mobile-checkout', false],
       ['run', 'apiome contract test --contract mobile-checkout', true],

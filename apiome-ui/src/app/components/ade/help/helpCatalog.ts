@@ -1324,7 +1324,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'What a saved contract holds: its cases, revisions, project binding and version policy.',
     page: 'apiome-docs/docs/ship/contracts/saved-contracts.mdx',
     section: 'reference',
-    keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB', 'cases from examples', 'HAR', 'mock capture', 'Try-it', 'candidate cases', 'field usage', 'cases/from', 'new contract', 'import', 'dry run', 'bulk run', 'deleted view', 'download files'],
+    keywords: ['cases', 'revision', 'content hash', 'version policy', 'pinned', 'latest-published', 'every-version', 'project binding', 'project deleted', 'restore', 'soft delete', 'handle', 'owner team', 'consumer', 'labels', 'tags', 'enabled', 'negative case', 'redaction', '500 cases', '2 MiB', 'cases from examples', 'HAR', 'mock capture', 'Try-it', 'candidate cases', 'field usage', 'cases/from', 'new contract', 'import', 'dry run', 'bulk run', 'deleted view', 'download files', 'contract page', 'contract detail', 'case editor', 'edit a case', 'reorder cases', 'duplicate a case', 'pick the operation', 'run now', 'ignore rules', 'last day', 'expired rule', 'revision diff', 'someone else saved', 'conflict', '412'],
   },
   {
     id: 'contract-runs',

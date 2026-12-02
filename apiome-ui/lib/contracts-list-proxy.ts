@@ -31,18 +31,6 @@ export async function createContract(call: RestCall, body: Record<string, unknow
 }
 
 /**
- * Replace a contract's labels (`PATCH /contracts/{slug}`).
- *
- * @param call - The REST call as the signed-in user.
- * @param slug - The handle.
- * @param labels - The whole new list.
- * @returns REST's write answer, or its refusal.
- */
-export async function setLabels(call: RestCall, slug: string, labels: string[]): Promise<ProxyAnswer> {
-  return passThrough(await call('PATCH', contractPath(slug), { labels }));
-}
-
-/**
  * Start a run of a contract (`POST /contracts/{slug}/runs`).
  *
  * @param call - The REST call as the signed-in user.

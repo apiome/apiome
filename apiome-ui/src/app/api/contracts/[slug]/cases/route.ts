@@ -1,5 +1,8 @@
 /**
- * Add cases to a contract — SCT-3.6 (#7390).
+ * A contract's cases — SCT-3.6 (#7390), SCT-6.4 (#7406).
+ *
+ * `GET` lists every case in order (at most 500) with the latest revision, whose `content_hash` a
+ * case write sends back as `ifMatch`. Tenancy and `contracts:view` are REST's.
  *
  * `POST` takes `{ cases, message?, ifMatch?, mode? }`: the explicit save after a review of candidate
  * cases. `ifMatch` is the revision hash the review was made against, sent to REST as `If-Match`, so
@@ -10,10 +13,17 @@
  */
 
 import { NextRequest } from 'next/server';
+import { readContractPart } from '@lib/contracts-detail-proxy';
 import { isContractSlug, pickSaveRequest, saveCases } from '@lib/contracts-proxy';
 import { answerWithContractsCall, contractsError } from '@lib/contracts-rest';
 
 export const dynamic = 'force-dynamic';
+
+export async function GET(_request: NextRequest, context: { params: Promise<{ slug: string }> }) {
+  const { slug } = await context.params;
+  if (!isContractSlug(slug)) return contractsError(400, 'That is not a contract handle.');
+  return answerWithContractsCall((call) => readContractPart(call, slug, '/cases'));
+}
 
 export async function POST(request: NextRequest, context: { params: Promise<{ slug: string }> }) {
   const { slug } = await context.params;

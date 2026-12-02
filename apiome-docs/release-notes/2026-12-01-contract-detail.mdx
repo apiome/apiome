@@ -1,0 +1,37 @@
+---
+slug: contract-detail
+title: "Open a contract: its cases, runs, revisions and settings"
+description: "Edit a saved contract's cases, read its verdicts and revisions, and change its settings."
+authors: [apiome]
+---
+
+Every saved contract now has its own page. **Click a contract's name** on the **Contracts** tab or
+on the Contracts overview to open it. See
+[Saved contracts](/ship/contracts/saved-contracts#a-contracts-page).
+
+{/* truncate */}
+
+- **The contract at a glance.** One line says the project, the versions the contract is checked
+  against, its strictness and reading, its owner and its latest revision. A tile per version shows
+  that version's newest run. **Run now** checks every enabled case; **Run against another
+  version…** checks a version the policy does not name.
+- **Cases, in order.** Each case shows its operation, whether the spec must accept or reject it, and
+  its verdict in the newest run. Search the cases or filter them by **Failing**, **Unchecked** or
+  **Disabled**. Switch a case off, duplicate it, drag it to a new place or delete it.
+- **A case that matches no operation says why.** An amber line under the operation gives the reason,
+  and **Pick the operation** opens the case with the cursor in its **Operation** box.
+- **Edit a case.** The case editor is the Check page's request-and-response form, with the case's
+  name, operation, **Valid** or **Invalid**, tags and the list of what was redacted before it was
+  stored. Only what you changed is saved.
+- **Nothing is overwritten.** If someone else saved the contract while you were editing, your change
+  is not saved. A banner says who saved and what was not saved; **Reload** reads their cases.
+- **Revisions with a diff.** The **Revisions** tab lists who changed what and when, and shows what a
+  revision changed, case by case.
+- **Settings and ignore rules.** Change the name, the versions the contract is checked against, the
+  strictness, the reading, the owner team, the consumer and the labels. Add an ignore rule with a
+  reason and an optional last day; a rule whose last day has passed turns amber and says its
+  findings count again.
+
+A role that can only view contracts sees the same page read-only. On the
+[Contracts overview](/ship/contracts/contracts-overview), **Show the contract** in a row's menu now
+opens this page.

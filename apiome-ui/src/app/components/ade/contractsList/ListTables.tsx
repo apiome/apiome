@@ -8,9 +8,11 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Download, Play, Tag, Trash2, Undo2 } from 'lucide-react';
 import { Badge, Button, Checkbox, SkeletonTableRows } from '@/app/components/ui';
 import { contractSubline, formatRunWhen, policyText, verdictText } from '@lib/contracts-overview';
+import { contractRoute } from '@lib/contracts-detail';
 import { deletedText, type ListRow } from '@lib/contracts-list';
 
 /** The loading rows of the live table (selection, then its eight columns). */
@@ -136,7 +138,9 @@ export function LiveTable({
                     </td>
                   ) : null}
                   <th scope="row" className="ctl-contract-cell">
-                    <b className="ctl-contract__name">{row.name}</b>
+                    <Link className="ctl-contract__name ctl-contract__link" href={contractRoute(row.slug)} data-testid={`ctc-open-${row.slug}`}>
+                      {row.name}
+                    </Link>
                     <span className="ppx__mono ctl-contract__sub" title={contractSubline(row)}>
                       {row.slug}
                     </span>
