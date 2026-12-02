@@ -340,7 +340,10 @@ describe('the BFF checks', () => {
     expect(pickRunBody(null)).toEqual({ ok: true, value: {} });
     expect(pickRunBody({ version: ' 3.1.0 ' })).toEqual({ ok: true, value: { version: '3.1.0' } });
     expect(pickRunBody({ version: '' })).toEqual({ ok: true, value: {} });
-    expect(pickRunBody({ profile: 'strict' })).toEqual({ ok: false, error: 'profile is not a field of a run.' });
+    expect(pickRunBody({ profile: 'strict' })).toEqual({ ok: true, value: { profile: 'strict' } });
+    expect(pickRunBody({ version: '1.0.0', profile: '' })).toEqual({ ok: true, value: { version: '1.0.0' } });
+    expect(pickRunBody({ profile: 'loose' })).toEqual({ ok: false, error: 'profile must be strict, balanced or lenient.' });
+    expect(pickRunBody({ cases: [] })).toEqual({ ok: false, error: 'cases is not a field of a run.' });
   });
 
   it('reads an import’s query: dry run, message and the revision hash', () => {

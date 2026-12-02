@@ -48,7 +48,7 @@ export const MAX_NAME_LENGTH = 200;
 export const MAX_SLUG_LENGTH = 128;
 
 /** Handles REST keeps for its own routes. */
-export const RESERVED_SLUGS: readonly string[] = ['check', 'check-trace', 'settings'];
+export const RESERVED_SLUGS: readonly string[] = ['check', 'check-trace', 'settings', 'runs'];
 
 /** The longest label REST accepts. */
 export const MAX_LABEL_LENGTH = 100;
@@ -740,22 +740,32 @@ export function pickCreateBody(raw: unknown): Picked<Json> {
 }
 
 /**
- * Read the body of `POST /api/contracts/{slug}/runs`: an optional version.
+ * Read the body of `POST /api/contracts/{slug}/runs`: an optional version and, for **Run again** on a
+ * run's page (SCT-6.5), an optional strictness override.
  *
- * @param raw - The parsed JSON (`{ version? }`), or nothing.
+ * @param raw - The parsed JSON (`{ version?, profile? }`), or nothing.
  * @returns The body to send, or why it is refused.
  */
-export function pickRunBody(raw: unknown): Picked<{ version?: string }> {
+export function pickRunBody(raw: unknown): Picked<{ version?: string; profile?: string }> {
   if (raw === null || raw === undefined) return { ok: true, value: {} };
   if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'The request must be a JSON object.' };
   const doc = raw as Json;
-  const extra = Object.keys(doc).find((key) => key !== 'version');
+  const extra = Object.keys(doc).find((key) => key !== 'version' && key !== 'profile');
   if (extra) return { ok: false, error: `${extra} is not a field of a run.` };
-  if (doc.version === undefined || doc.version === null || doc.version === '') return { ok: true, value: {} };
-  if (typeof doc.version !== 'string' || !doc.version.trim() || doc.version.length > 255) {
-    return { ok: false, error: 'version must be a version label of at most 255 characters.' };
+  const value: { version?: string; profile?: string } = {};
+  if (doc.version !== undefined && doc.version !== null && doc.version !== '') {
+    if (typeof doc.version !== 'string' || !doc.version.trim() || doc.version.length > 255) {
+      return { ok: false, error: 'version must be a version label of at most 255 characters.' };
+    }
+    value.version = doc.version.trim();
   }
-  return { ok: true, value: { version: doc.version.trim() } };
+  if (doc.profile !== undefined && doc.profile !== null && doc.profile !== '') {
+    if (doc.profile !== 'strict' && doc.profile !== 'balanced' && doc.profile !== 'lenient') {
+      return { ok: false, error: 'profile must be strict, balanced or lenient.' };
+    }
+    value.profile = doc.profile;
+  }
+  return { ok: true, value };
 }
 
 /**

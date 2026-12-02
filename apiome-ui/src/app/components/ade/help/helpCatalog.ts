@@ -1332,7 +1332,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Run a saved contract against a version, read its history and status, and export the evidence.',
     page: 'apiome-docs/docs/ship/contracts/contract-runs.mdx',
     section: 'reference',
-    keywords: ['verdict', 'history', 'evidence', 'spec stamp', 'sha256', 'revision', 'trigger', 'status', 'badge', 'gate', 'job', 'progress', 'cases_done', 'JUnit', 'SARIF', 'Markdown', 'export', 'retention', '200', '180 days', 'pruned', 'latest verdict'],
+    keywords: ['verdict', 'history', 'evidence', 'spec stamp', 'sha256', 'revision', 'trigger', 'status', 'badge', 'gate', 'job', 'progress', 'cases_done', 'JUnit', 'SARIF', 'Markdown', 'export', 'retention', '200', '180 days', 'pruned', 'latest verdict', 'runs page', 'run page', 'run history', 'every run', 'compare with the previous run', 'verdict changed', 'run again', 'download', 'worst first', 'failed run', 'unchecked'],
   },
   {
     id: 'contracts-cli',

@@ -9,8 +9,109 @@ A [saved contract](saved-contracts.mdx) keeps the cases you rely on. A **run** c
 version of the bound project and keeps the result. Runs build a history, so you can see when a
 contract started failing, against which version, and hand the evidence to someone else.
 
-Runs are started and read from the API, and read from a terminal with
-[`apiome contract runs`](contracts-cli.mdx#read-run-history). The **Contracts** screens for runs are not yet available.
+Read runs on the **Runs** tab of **Contracts**, from a terminal with
+[`apiome contract runs`](contracts-cli.mdx#read-run-history), or from the API.
+
+## On the Runs screen
+
+**Click "Runs"** in the **Contracts** tab row. The **Runs** tab lists every run of the workspace,
+newest first — runs started on a contract's page, by `apiome contract test` in CI, and by the
+contract itself.
+
+<Screenshot id="contract-runs" alt="The Runs tab of Contracts: Run a contract in the header; a toolbar with All contracts, All projects, Any version, Any trigger and Last 30 days, and the chips All, Failed, Unchecked, Passed, Running and Could not run; and a table of five runs with their run number, contract and project, version, trigger, verdict, cases, duration and when — Big checkout #1 Running 0 / 3, Mobile checkout #2 Failed 2 / 4, Partner refunds #1 started by CLI and Passed, 1 unchecked, Pets smoke #1 Passed and Mobile checkout #1 Failed." />
+
+Each row shows:
+
+| Column | What it shows |
+| --- | --- |
+| **Run** | The run's number. **Click it** to open [the run's page](#a-runs-page). |
+| **Contract** | The contract, and its project. |
+| **Version** | The version checked. |
+| **Trigger** | What started it — **Manual**, **CLI**, **On publish**, **Schedule** or **Draft change** — and who. |
+| **Verdict** | **Passed**, **Failed**, **Passed, 2 unchecked**, **Running** or **Could not run**. |
+| **Cases** | Cases passed of those checked; while a run is checking, the cases checked so far. |
+| **Duration** and **When** | How long it took, and when it started (UTC). |
+
+A run that is still checking reads **Running**; the row updates on its own until the run ends.
+
+### Filter the runs
+
+1. **Pick a contract**, a **project** or a **trigger** in the toolbar.
+2. **Type a version** label (for example `3.1.0`) and press **Enter**.
+3. **Pick how far back**: **Last 30 days** (the default), **Last 7 days**, **Today** or **Any time**.
+4. **Click a verdict chip** — **Failed**, **Unchecked**, **Passed**, **Running** or **Could not run**.
+
+The address keeps every filter and the page, so you can share or bookmark a view. When no run
+matches, **click "Clear filters"**. Each page holds 25 runs; **click "Next"** for older ones and
+**"First page"** to go back.
+
+A contract's page links here too: **"Every run of this contract"** under its
+[**Runs** tab](saved-contracts.mdx#the-runs-tab) opens this list for that contract only.
+
+**Run a contract** opens [All contracts](saved-contracts.mdx#on-the-contracts-screen), where you
+pick the contracts to run. A role without **Contracts: create** does not see it.
+
+## A run's page
+
+**Click a run's number** — on the **Runs** tab, on a contract's **Runs** tab, on a verdict tile of
+the contract's page or in the notice after **Run now**. The page explains the run to someone who
+did not write the contract. Its address names the contract and the run:
+`/ade/dashboard/contracts/runs/mobile-checkout/2`.
+
+<Screenshot id="contract-run" alt="The page of run #2 of the contract Mobile checkout: Compare with the previous run, a More actions menu and Run again in the header; a red banner reading Failed — 1 of 4 cases do not fit 2.0.0 and The most common error is response.body.schema (1); a line reading Version 2.0.0, Spec stamp, Contract r1, Started by Manual, Checked Balanced · provider, Took 12 ms and Started 2026-12-01 10:00 UTC; tiles Passed 2, Failed 1, Unchecked 1 and Disabled 0; the cases worst first — Read a pet Failed 1 error, Wallet top-up Unchecked no operation, Read a pet with a text id Passed and Reject an id that is not a number Passed rejected as expected; and beside them Read a pet opened, with GET /pets/{id}, its error and the spec's expectation beside what the case has." />
+
+- **The banner** says the verdict in words: how many cases do not fit the version, the most common
+  error, and — when it differs — how the previous run went. A run with unchecked cases says which
+  and why. A run that could not finish says why; it is never shown as a failed contract.
+- **The line under it** says exactly what was checked: the **Version**, the **Spec stamp** (the
+  SHA-256 of the document), the **Contract** revision, who or what started it, the strictness and
+  reading, how long it took and when it started. A run never changes, so this is enough to repeat it.
+- **The tiles** count the cases **Passed**, **Failed** and **Unchecked**, and the **Disabled** cases
+  that were not checked.
+- **Cases, worst first**: failed, then unchecked, then passed, each in the contract's order, with
+  the operation it landed on and its findings. **Click "Failed"** or **"Unchecked"** to show only
+  those.
+
+**Click a case's name** to open it beside the table. It reads like a result on the
+[Check a payload](check-a-payload.mdx#in-the-app) page: the operation, then each finding grouped by
+part with the spec's expectation (**Spec expects**) beside what the case holds (**Case has**). A case
+that matched no operation says why. The address keeps the open case (`?case=2`). To change the case,
+**click "Edit the case on the contract"**.
+
+### Compare with the previous run
+
+**Click "Compare with the previous run"** in the page header. A panel names both runs, their
+versions and whether the contract revision and spec stamp are the same, and lists each case whose
+verdict changed — for example **Read a pet** *Passed → Failed* — worst change first. A case only in
+one of the runs reads **Not in the run**. **Click a case** to open it; **click "Hide the comparison"**
+to close the panel.
+
+The button is off, with the reason, for a contract's first run and while the run is still checking.
+
+### Download the evidence
+
+**Click ⋯** in the page header, then **"Download as JUnit XML"**, **"Download as JSON"** or
+**"Download as Markdown"**. The file is named after the contract and the run
+(`mobile-checkout-run-2.xml`). Downloads wait until the run ends; a read-only role can download too.
+
+### Run again
+
+1. **Click "Run again"** in the page header.
+2. **Pick the version**: this run's, or another version of the project (drafts are marked).
+3. **Pick the strictness**: the contract's own, or **Strict**, **Balanced** or **Lenient** for this
+   run only.
+4. **Click "Run"**. The new run's page opens.
+
+**Run again** checks the contract's *current* cases, which may differ from this run's revision. The
+dialog shows the same run as an `apiome contract test` command. It needs **Contracts: create**.
+
+### While a run is checking
+
+A large contract runs as a job. Its page shows **Checking 6 of 140 cases…** with a progress bar and
+reads the run again every two seconds; the cases and their findings appear when it ends. **Run
+again**, **Compare with the previous run** and **Download** wait for it.
+
+A run removed by the [retention rule](#how-long-runs-are-kept) says so instead.
 
 ## What a run checks
 
@@ -84,6 +185,7 @@ Starting a run needs the **Contracts: create** permission; API keys need `contra
 
 | Route | What it answers |
 | --- | --- |
+| `GET /contracts/runs` | Every run of the workspace's live contracts, newest first (the **Runs** tab). |
 | `GET /contracts/{contract}/runs` | The runs, newest first. |
 | `GET /contracts/{contract}/runs/{number}` | One run and its report. |
 | `GET /contracts/{contract}/runs/{number}/cases/{n}` | One checked case (0 is the first). |
@@ -92,6 +194,17 @@ Starting a run needs the **Contracts: create** permission; API keys need `contra
 Filter the list with `verdict` (`passed`, `failed`, `unchecked`, or `running` and `error` for the
 state), `trigger` and `version` (a label or id). Pages hold at most 100 runs (`limit`); pass
 `next_before` as `before` for the next page.
+
+`GET /contracts/runs` takes the same `verdict`, `trigger` and `version` filters, plus `contract` (a
+handle), `project` (an id or slug) and `since` (runs started at or after this time). Each run also
+names its `contract_slug`, `contract_name`, `project_id` and `project_name`. Pass `next_cursor` as
+`cursor` for the next page. Runs of a deleted contract are left out. Because this route is named
+`runs`, no contract can take the handle `runs`.
+
+```bash
+curl "$APIOME_URL/v1/tenants/acme/contracts/runs?verdict=failed&since=2026-11-01T00:00:00Z" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
 
 The saved contract itself shows its newest finished run as `latest_run` and `latest_verdict`, and
 `GET /contracts?verdict=failed` lists the contracts whose latest run failed (`never-run` lists

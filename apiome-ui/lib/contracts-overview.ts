@@ -127,7 +127,7 @@ export const CONTRACT_TESTING_TABS: readonly ContractTestingTab[] = [
     label: 'Runs',
     href: `${CONTRACTS_ROUTE}/runs`,
     description: 'Every run, from the page, the CLI and CI',
-    shipped: false,
+    shipped: true,
   },
   {
     id: 'workflows',
@@ -593,8 +593,8 @@ export const LIST_COMMAND = 'apiome contract list';
 /**
  * "Start something", grouped by who is asking (the mockup's three cards). **Check a payload** opens
  * its page (SCT-6.2); **New contract** and **Import contract files** open their dialogs on the
- * Contracts list (SCT-6.3); until SCT-6.5–6.6 ship their screens, each other entry opens its
- * `apiome contract` command.
+ * Contracts list (SCT-6.3); **Run history** opens the Runs page (SCT-6.5); until SCT-6.6 ships its
+ * screen, **Check a workflow trace** opens its `apiome contract` command.
  */
 export const WAYS_IN: readonly WayInGroup[] = [
   {
@@ -647,7 +647,7 @@ export const WAYS_IN: readonly WayInGroup[] = [
         id: 'runs',
         title: 'Run history',
         description: 'Every run of a contract, from the CLI and CI.',
-        command: 'apiome contract runs list <contract>',
+        route: `${CONTRACTS_ROUTE}/runs`,
       },
     ],
   },
@@ -669,7 +669,8 @@ export interface RowCommand {
  * The ⋯ menu of one contract's row.
  *
  * @param slug - The contract's handle.
- * @returns The actions, in the mockup's order. **Show the contract** opens its page (SCT-6.4).
+ * @returns The actions, in the mockup's order. **Show the contract** opens its page (SCT-6.4); **Runs**
+ *   opens the Runs page filtered to the contract (SCT-6.5).
  */
 export function rowCommands(slug: string): RowCommand[] {
   return [
@@ -693,6 +694,7 @@ export function rowCommands(slug: string): RowCommand[] {
       label: 'Runs',
       description: 'Every run of this contract, newest first.',
       command: `apiome contract runs list ${slug}`,
+      route: `${CONTRACTS_ROUTE}/runs?contract=${encodeURIComponent(slug)}`,
       writes: false,
     },
     {

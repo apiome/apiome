@@ -18,12 +18,19 @@ run, and read the contract's latest verdict per version-policy target. SCT-3.4 (
   ``application/sarif+json`` renders the run's report as the SCT-2.5 check does.
 * **Retention** (:func:`app.contract_run_store.prune_contract_runs`): a run removed by the workspace's
   rule answers ``404`` saying so.
+* **Every run of the workspace** (SCT-6.5, #7407): ``GET /v1/tenants/{tenant}/contracts/runs`` lists the
+  runs of every live contract, newest first, filtered by contract, project, version, verdict, trigger
+  and start date, in keyset pages. It lives on :data:`workspace_router`, which ``app.main`` mounts before
+  the contract routes so ``runs`` is not read as a contract handle (``runs`` is a reserved handle, V473).
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
+import json
 from datetime import datetime
-from typing import Any, Dict, List, Literal, Optional, Union
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.responses import JSONResponse
@@ -35,7 +42,7 @@ from .consumer_contract_store import actor_from_auth
 from .contract_automation import policy_target_key
 from .contract_check_report import negotiate_format, render_report
 from .contract_check_service import CheckError
-from .contract_model import pinned_version
+from .contract_model import ContractInvalidError, pinned_version
 from .contract_run_service import (
     RunPlan,
     RunRefusedError,
@@ -51,12 +58,14 @@ from .contract_run_store import (
     latest_runs_by_version,
     list_run_cases,
     list_runs,
+    list_workspace_runs,
     read_run,
     read_run_case,
     run_settings,
     start_run,
 )
 from .contract_schedule import ContractScheduleError, delete_schedule, put_schedule, read_schedule, schedule_out
+from .contract_service import resolve_project_id
 from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
 from .contracts_audit import record_contract_audit
 from .database import db
@@ -64,9 +73,11 @@ from .gate_report_emit import GATE_FORMAT_JSON
 from .permissions import Action, Resource, enforce_permission
 from .revision_deprecation import is_uuid_string
 
-__all__ = ["router"]
+__all__ = ["router", "workspace_router"]
 
 router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
+#: ``GET …/contracts/runs``: mounted before the contract routes, whose ``…/contracts/{slug}`` would match it.
+workspace_router = APIRouter(prefix="/v1/tenants", tags=["contracts"])
 
 #: The largest page of runs, and the default.
 MAX_RUNS_PAGE = 100
@@ -160,6 +171,26 @@ class ContractRunPage(BaseModel):
     items: List[ContractRunOut]
     next_before: Optional[int] = Field(
         default=None, description="Pass as `before` for the next page; `null` at the end."
+    )
+
+
+class ContractWorkspaceRunOut(ContractRunOut):
+    """One run in the workspace's history, with the contract and project it belongs to."""
+
+    contract_slug: str = Field(
+        description="The contract's handle: the run's address is `…/contracts/{slug}/runs/{number}`."
+    )
+    contract_name: str
+    project_id: str
+    project_name: Optional[str] = Field(default=None, description="`null` when the project is gone.")
+
+
+class ContractWorkspaceRunPage(BaseModel):
+    """One page of the workspace's runs, newest first."""
+
+    items: List[ContractWorkspaceRunOut]
+    next_cursor: Optional[str] = Field(
+        default=None, description="Pass as `cursor` for the next page; `null` at the end."
     )
 
 
@@ -290,7 +321,103 @@ def _combine(verdicts: List[str]) -> str:
     return "passed" if verdicts else "never-run"
 
 
+def _encode_run_cursor(run: Dict[str, Any]) -> str:
+    """The opaque cursor after a run: base64url of ``[started_at ISO, id]``."""
+    started = run["started_at"]
+    started_text = started.isoformat() if isinstance(started, datetime) else str(started)
+    raw = json.dumps([started_text, run["id"]]).encode("utf-8")
+    return base64.urlsafe_b64encode(raw).decode("ascii").rstrip("=")
+
+
+def _decode_run_cursor(cursor: Optional[str]) -> Optional[Tuple[str, str]]:
+    """Read a cursor from :func:`_encode_run_cursor` (``422`` when it is not one)."""
+    if not cursor:
+        return None
+    try:
+        padded = cursor + "=" * (-len(cursor) % 4)
+        started, run_id = json.loads(base64.urlsafe_b64decode(padded.encode("ascii")).decode("utf-8"))
+        if not isinstance(started, str) or not is_uuid_string(str(run_id)):
+            raise ValueError("not a cursor")
+        datetime.fromisoformat(started)
+        return started, str(run_id)
+    except (ValueError, TypeError, binascii.Error, UnicodeDecodeError) as exc:
+        raise HTTPException(
+            status_code=422,
+            detail={"code": "contracts-run-invalid", "message": "not a cursor from this list", "location": "cursor"},
+        ) from exc
+
+
 # --------------------------------------------------------------------------------------- routes
+
+
+@workspace_router.get(
+    "/{tenant_slug}/contracts/runs",
+    summary="List every run of the workspace",
+    description=(
+        "Every run of the workspace's live contracts, newest first: the Contracts **Runs** page. Filter by "
+        "`contract` (a handle), `project` (an id or slug), `version` (a label or version id), `verdict` (`passed`, "
+        "`failed`, `unchecked`, or `running` / `error` for the state), `trigger` and `since` (runs started at or "
+        "after this time). Each run carries its contract's handle and name and its project. Pages hold at most "
+        "100; follow `next_cursor`. Requires `contracts:view`; API keys need `contracts:read`."
+    ),
+    response_model=ContractWorkspaceRunPage,
+)
+def list_workspace_contract_runs(
+    tenant_slug: str,
+    contract: Optional[str] = Query(default=None, max_length=128, description="Only runs of this contract (handle)."),
+    project: Optional[str] = Query(
+        default=None, max_length=200, description="Only runs of contracts bound to this project (id or slug)."
+    ),
+    version: Optional[str] = Query(default=None, max_length=255, description="Only runs against this version."),
+    verdict: Optional[RunVerdictFilter] = Query(default=None, description="Only runs with this verdict or state."),
+    trigger: Optional[Trigger] = Query(default=None, description="Only runs started this way."),
+    since: Optional[datetime] = Query(default=None, description="Only runs started at or after this time."),
+    limit: int = Query(default=DEFAULT_RUNS_PAGE, ge=1, le=MAX_RUNS_PAGE, description="Page size (at most 100)."),
+    cursor: Optional[str] = Query(default=None, max_length=1000, description="`next_cursor` of the previous page."),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """List every run of the workspace.
+
+    Args:
+        tenant_slug: The tenant in the URL (the credential's tenant scopes every lookup).
+        contract: Contract handle filter.
+        project: Project filter (id or slug); an unknown project lists nothing.
+        version: Version filter.
+        verdict: Verdict or state filter.
+        trigger: Trigger filter.
+        since: Earliest start time.
+        limit: Page size.
+        cursor: The previous page's ``next_cursor``.
+        auth_data: The authenticated principal.
+
+    Returns:
+        ``{items, next_cursor}``.
+    """
+    del tenant_slug
+    enforce_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)
+    tenant_id = _tenant_id(auth_data)
+    after = _decode_run_cursor(cursor)
+    try:
+        project_id = resolve_project_id(db.execute_query, tenant_id, project) if project else None
+    except ContractInvalidError:
+        return {"items": [], "next_cursor": None}
+    rows = list_workspace_runs(
+        db.execute_query,
+        tenant_id,
+        limit=limit + 1,
+        after=after,
+        contract=(contract or "").strip() or None,
+        project_id=project_id,
+        verdict=verdict,
+        trigger=trigger,
+        version=(version or "").strip() or None,
+        since=since.isoformat() if since else None,
+    )
+    page = rows[:limit]
+    return {
+        "items": [ContractWorkspaceRunOut.model_validate(row).model_dump(mode="json") for row in page],
+        "next_cursor": _encode_run_cursor(page[-1]) if len(rows) > limit and page else None,
+    }
 
 
 @router.post(

@@ -116,21 +116,31 @@ export async function forwardFileUpload(
   }
 }
 
+/** How {@link forwardFileDownload} asks REST and names the file. */
+export interface DownloadOptions {
+  /** The `Accept` header (a run's report format, SCT-6.5); REST's default when left out. */
+  accept?: string;
+  /** The file name when REST sends no `Content-Disposition` (a JSON answer). */
+  filename?: string;
+}
+
 /**
- * Download a contract as a file (`GET …/contracts/{slug}/file`) — SCT-6.3 (#7405). The bytes and
- * REST's `Content-Type` / `Content-Disposition` pass through, so the browser saves
- * `<slug>.contract.yaml`.
+ * Download a contract as a file (`GET …/contracts/{slug}/file`) — SCT-6.3 (#7405) — or a run's report
+ * (`GET …/runs/{n}` with `Accept`) — SCT-6.5 (#7407). The bytes and REST's `Content-Type` /
+ * `Content-Disposition` pass through, so the browser saves `<slug>.contract.yaml` or
+ * `<slug>-run-<n>.xml`; an answer without a disposition is saved under `options.filename`.
  *
- * @param path - The REST path below `/v1/tenants/{slug}/`, with its `format`.
+ * @param path - The REST path below `/v1/tenants/{slug}/`, with its query.
+ * @param options - The `Accept` header and the fallback file name.
  * @returns The file, or REST's refusal.
  */
-export async function forwardFileDownload(path: string): Promise<NextResponse> {
+export async function forwardFileDownload(path: string, options: DownloadOptions = {}): Promise<NextResponse> {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   try {
     const rest = await fetch(tenantUrl(resolved.slug, path), {
       method: 'GET',
-      headers: createRestAuthHeaders(resolved.user),
+      headers: { ...createRestAuthHeaders(resolved.user), ...(options.accept ? { Accept: options.accept } : {}) },
       cache: 'no-store',
     });
     if (!rest.ok) {
@@ -140,6 +150,7 @@ export async function forwardFileDownload(path: string): Promise<NextResponse> {
     const headers: Record<string, string> = { 'Content-Type': rest.headers.get('content-type') ?? 'application/yaml' };
     const disposition = rest.headers.get('content-disposition');
     if (disposition) headers['Content-Disposition'] = disposition;
+    else if (options.filename) headers['Content-Disposition'] = `attachment; filename="${options.filename}"`;
     return new NextResponse(rest.body, { status: 200, headers });
   } catch {
     return contractsError(503, CONTRACTS_UNAVAILABLE);

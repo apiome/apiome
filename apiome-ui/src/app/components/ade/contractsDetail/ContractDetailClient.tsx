@@ -36,6 +36,7 @@ import { ContractTestingTabs } from '@/app/components/ade/contractsOverview/Cont
 import { operationsOf, type SpecOperation } from '@lib/contracts-check';
 import { CONTRACTS_LIST_ROUTE } from '@lib/contracts-list';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
+import { runRoute } from '@lib/contracts-runs';
 import {
   DETAIL_TABS,
   TAB_LABEL,
@@ -144,6 +145,13 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
   const [busyCase, setBusyCase] = React.useState<string | null>(null);
   const [conflict, setConflict] = React.useState<Conflict | null>(null);
   const [notice, setNotice] = React.useState<string | null>(null);
+  /** The run the notice is about, so it links to the run's page (SCT-6.5). */
+  const [noticeRun, setNoticeRun] = React.useState<number | null>(null);
+  /** Say something that is not about a run. */
+  const say = (text: string) => {
+    setNoticeRun(null);
+    setNotice(text);
+  };
   const [problem, setProblem] = React.useState<string | null>(null);
   const [running, setRunning] = React.useState<RunRow | 'starting' | null>(null);
   const [runDialog, setRunDialog] = React.useState(false);
@@ -264,7 +272,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
       if (!isConflict(answer)) setProblem(answer.failure);
       return false;
     }
-    if (done) setNotice(done);
+    if (done) say(done);
     return true;
   };
 
@@ -310,7 +318,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
       return;
     }
     setEditing(null);
-    setNotice(`Saved “${request.name}” as revision ${revisionName(answer.contract.revision.number)}.`);
+    say(`Saved “${request.name}” as revision ${revisionName(answer.contract.revision.number)}.`);
   };
 
   const confirmDelete = async (request: DeleteRequest) => {
@@ -331,7 +339,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
       return;
     }
     setDeleting(null);
-    if (!failed(answer)) setNotice(`Deleted “${request.name}”.`);
+    if (!failed(answer)) say(`Deleted “${request.name}”.`);
   };
 
   /** Start a run, follow it while it checks, then read the page again. */
@@ -359,9 +367,10 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
     setRunning(null);
     setNotice(
       current.state === 'running'
-        ? `Run #${current.number} is still checking. Open the Runs tab to see how it went.`
+        ? `Run #${current.number} is still checking.`
         : `Run #${current.number}${current.version_label ? ` on ${current.version_label}` : ''}: ${runVerdict(current).label} — ${runTally(current)}.`,
     );
+    setNoticeRun(current.number);
     await load();
   };
 
@@ -535,7 +544,17 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
                       {tile.badge.label}
                     </Badge>
                   </div>
-                  <span className="ctd-tile__detail">{tile.detail}</span>
+                  <span className="ctd-tile__detail">
+                    {tile.detail}
+                    {tile.run !== null ? (
+                      <>
+                        {' · '}
+                        <Link className="ctk-link" href={runRoute(slug, tile.run)} data-testid={`ctd-tile-run-${tile.run}`}>
+                          Run #{tile.run}
+                        </Link>
+                      </>
+                    ) : null}
+                  </span>
                 </div>
               ))}
             </section>
@@ -594,8 +613,24 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
           ) : null}
 
           {notice ? (
-            <Alert variant="info" role="status" onClose={() => setNotice(null)} data-testid="ctd-notice">
+            <Alert
+              variant="info"
+              role="status"
+              onClose={() => {
+                setNotice(null);
+                setNoticeRun(null);
+              }}
+              data-testid="ctd-notice"
+            >
               {notice}
+              {noticeRun !== null ? (
+                <>
+                  {' '}
+                  <Link className="ctk-link" href={runRoute(slug, noticeRun)} data-testid="ctd-notice-run">
+                    Open run #{noticeRun}
+                  </Link>
+                </>
+              ) : null}
             </Alert>
           ) : null}
 
@@ -723,7 +758,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
             contractName={contract.name}
             projectSlug={contract.project.slug}
             onSaved={() => {
-              setNotice(`Added the cases you kept to ${contract.name}.`);
+              say(`Added the cases you kept to ${contract.name}.`);
               void load();
             }}
           />

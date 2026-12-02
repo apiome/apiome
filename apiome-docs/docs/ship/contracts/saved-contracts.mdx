@@ -146,8 +146,8 @@ To open a contract, **click its name** on the **Contracts** tab or on the
 The line under the title says the contract's project, the versions it is checked against, its
 strictness and reading, its **Owner** and **Consumer** when it has them, and its latest
 **Revision**. Under it, one tile per version the [version policy](#version-policy) covers shows
-that version's newest finished run: the verdict, how many cases passed and when. A contract that
-has not run yet says so.
+that version's newest finished run: the verdict, how many cases passed and when, and a link to
+[the run's page](contract-runs.mdx#a-runs-page). A contract that has not run yet says so.
 
 The page has four tabs: **Cases**, **Runs**, **Revisions** and **Settings**. The address keeps the
 open tab (`?tab=revisions`), so you can share or bookmark it.
@@ -157,7 +157,8 @@ open tab (`?tab=revisions`), so you can share or bookmark it.
 **Click "Run now"** in the page header. Every enabled case is checked against the version the
 contract's policy names, as [Contract runs](contract-runs.mdx) describes. While a large contract is
 being checked the button reads **Running… 6 / 14**. When the run ends, a notice says its number,
-version and verdict, and the tiles and the **Last verdict** column show the new run.
+version and verdict — **click "Open run #…"** in it to read the run case by case — and the tiles and
+the **Last verdict** column show the new run.
 
 To check a version the policy does not name:
 
@@ -250,7 +251,9 @@ An open case editor keeps what you typed: close it, reload, open the case and ty
 
 **Runs** lists the contract's ten newest runs: the run's number, the **Version** it checked, the
 **Revision** of the cases it checked, who or what started it, its **Verdict** and when it ended.
-For every run, and for a run's findings case by case, see [Contract runs](contract-runs.mdx).
+**Click a run's number** to open [the run's page](contract-runs.mdx#a-runs-page), with its findings
+case by case. **Click "Every run of this contract"** under the table to open the **Runs** tab showing
+only this contract.
 
 ### The Revisions tab
 

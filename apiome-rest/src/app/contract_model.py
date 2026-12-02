@@ -77,8 +77,8 @@ CASE_KINDS = (KIND_EXCHANGE, KIND_TRACE)
 #: smaller, as its 500 siblings are, so one contract stays a size a run can check in one go.
 MAX_TRACE_STEPS = 500
 
-#: Handles that are routes beside ``/contracts/{slug}`` (SCT-1.4 reserves them).
-RESERVED_SLUGS = ("check", "check-trace", "settings")
+#: Handles that are routes beside ``/contracts/{slug}`` (SCT-1.4 reserves them; ``runs`` since SCT-6.5, V473).
+RESERVED_SLUGS = ("check", "check-trace", "settings", "runs")
 
 #: Version policy: the latest published version of the bound project.
 POLICY_LATEST_PUBLISHED = "latest-published"

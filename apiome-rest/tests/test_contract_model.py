@@ -78,7 +78,7 @@ def test_a_malformed_handle_is_refused(slug: Any) -> None:
     assert caught.value.location == "slug"
 
 
-@pytest.mark.parametrize("slug", ["check", "check-trace", "settings"])
+@pytest.mark.parametrize("slug", ["check", "check-trace", "settings", "runs"])
 def test_the_route_handles_are_reserved(slug: str) -> None:
     with pytest.raises(ContractInvalidError, match="reserved"):
         check_slug(slug)

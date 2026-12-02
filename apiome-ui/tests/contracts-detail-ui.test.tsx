@@ -208,7 +208,9 @@ describe('a contract’s page', () => {
     expect(screen.getByTestId('ctd-facts')).toHaveTextContent(
       'PetsEvery version, drafts includedBalanced · provider readingOwner Mobile teamRevision r3, 2026-12-01 10:00 UTClast saved by ada@example.com',
     );
-    expect(screen.getByTestId('ctd-tile-2.0.0')).toHaveTextContent('2.0.0Failed 1 / 42 of 4 passed · 2026-12-01 10:00 UTC');
+    expect(screen.getByTestId('ctd-tile-2.0.0')).toHaveTextContent('2.0.0Failed 1 / 42 of 4 passed · 2026-12-01 10:00 UTC · Run #2');
+    // SCT-6.5: a tile opens the run it reads.
+    expect(screen.getByTestId('ctd-tile-run-2')).toHaveAttribute('href', '/ade/dashboard/contracts/runs/mobile-checkout/2');
     expect(screen.getByTestId('ctd-tile-1.0.0')).toHaveTextContent('Failed 1 / 4');
 
     expect(screen.getByTestId('ctd-tab-cases')).toHaveTextContent('Cases5');
@@ -524,6 +526,8 @@ describe('Run now', () => {
     const reads = writes('GET', `${API}/status`).length;
     fireEvent.click(screen.getByTestId('ctd-run'));
     expect(await screen.findByTestId('ctd-notice')).toHaveTextContent('Run #2 on 2.0.0: Failed 1 / 4 — 2 of 4 passed.');
+    // SCT-6.5: the notice opens the run's page.
+    expect(screen.getByTestId('ctd-notice-run')).toHaveAttribute('href', '/ade/dashboard/contracts/runs/mobile-checkout/2');
     expect(writes('POST', `${API}/runs`)[0].body).toEqual({});
     await waitFor(() => expect(writes('GET', `${API}/status`).length).toBe(reads + 1));
   });
@@ -599,7 +603,13 @@ describe('the Runs and Revisions tabs', () => {
     const runs = await screen.findByTestId('ctd-runs');
     expect(await within(runs).findByTestId('ctd-run-2')).toHaveTextContent('#22.0.0r3Manual · ada@example.comFailed 1 / 42026-12-01 10:00 UTC');
     expect(within(runs).getByTestId('ctd-run-1')).toHaveTextContent('1.0.0');
-    expect(within(runs).getByTestId('ctd-runs-count')).toHaveTextContent('2 runs · every run: apiome contract runs list mobile-checkout');
+    expect(within(runs).getByTestId('ctd-runs-count')).toHaveTextContent('2 runs · Every run of this contract');
+    // SCT-6.5: a run's number opens its page; the foot opens the Runs page for the contract.
+    expect(within(within(runs).getByTestId('ctd-run-2')).getByRole('link', { name: '#2' })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/runs/mobile-checkout/2',
+    );
+    expect(within(runs).getByTestId('ctd-runs-all')).toHaveAttribute('href', '/ade/dashboard/contracts/runs?contract=mobile-checkout&date=any');
     expect(calls.some((call) => call.url === `${API}/runs?limit=10`)).toBe(true);
     expect(window.location.search).toBe('?tab=runs');
     openTab('cases');

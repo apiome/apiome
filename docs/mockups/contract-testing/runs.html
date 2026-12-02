@@ -70,7 +70,7 @@
   <p>Issue: SCT-6.5 (#7407). Every run of the workspace with filters for contract, project, version, verdict, trigger and date, all kept in the address. A row opens the run page.</p>
   <h4>REST routes read</h4>
   <ul>
-    <li><code>GET /contracts/{slug}/runs</code> per contract (SCT-3.3). <b>Gap:</b> SCT-3.3 names only per-contract run lists; this workspace-wide view needs one route across contracts with the same filters (for example <code>GET /v1/tenants/{t}/contracts/runs</code>, bounded pages, index-backed at 100,000 runs). Settle it in SCT-3.3 or SCT-6.5.</li>
+    <li><code>GET /contracts/{slug}/runs</code> per contract (SCT-3.3). The workspace-wide view reads <code>GET /v1/tenants/{t}/contracts/runs</code> (SCT-6.5): the same filters plus contract, project and <code>since</code>, keyset pages, index-backed at 100,000 runs (V473); <code>runs</code> is a reserved contract handle.</li>
     <li>Running rows poll <code>GET …/runs/{id}</code> until they end.</li>
   </ul>
   <h4>Equivalent command</h4>

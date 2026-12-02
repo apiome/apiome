@@ -56,7 +56,8 @@
   "reservedSlugs": [
     "check",
     "check-trace",
-    "settings"
+    "settings",
+    "runs"
   ],
   "routes": [
     {
@@ -247,6 +248,17 @@
       "issue": 7387,
       "method": "GET",
       "path": "/v1/tenants/{tenant}/contracts/{contract}/runs",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "run.list_workspace",
+      "label": "List every run of the workspace",
+      "issue": 7407,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/runs",
       "permission": "contracts:view",
       "scope": "contracts:read",
       "audit": null,

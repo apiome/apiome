@@ -494,6 +494,81 @@ def list_runs(
     return [_run(dict(row)) for row in rows or []]
 
 
+def list_workspace_runs(
+    execute_query: Any,
+    tenant_id: str,
+    *,
+    limit: int = 50,
+    after: Optional[Tuple[str, str]] = None,
+    contract: Optional[str] = None,
+    project_id: Optional[str] = None,
+    verdict: Optional[str] = None,
+    trigger: Optional[str] = None,
+    version: Optional[str] = None,
+    since: Optional[str] = None,
+) -> List[Dict[str, Any]]:
+    """Every run of the workspace's live contracts, newest first — SCT-6.5 (#7407).
+
+    Served by ``idx_contract_run_workspace`` (``tenant_id, started_at DESC, id DESC``, V473): a page is
+    a range scan from the key of the previous page's last row, with the filters applied to the rows
+    the range reads. Runs of a deleted contract are left out (their pages cannot be opened).
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        limit: At most this many (1–500).
+        after: ``(started_at ISO text, run id)`` of the previous page's last run; only older runs.
+        contract: Only runs of the contract with this handle.
+        project_id: Only runs of contracts of this project (a UUID).
+        verdict: ``passed`` | ``failed`` | ``unchecked`` | ``running`` | ``error``.
+        trigger: Only runs started this way.
+        version: Only runs against this version label or version id.
+        since: Only runs started at or after this ISO timestamp.
+
+    Returns:
+        The runs (see :func:`read_run`), each with ``contract_slug``, ``contract_name``,
+        ``project_id`` and ``project_name``.
+    """
+    clauses: List[str] = []
+    params: List[Any] = [tenant_id]
+    if after is not None:
+        clauses.append(" AND (r.started_at, r.id) < (%s::timestamptz, %s::uuid)")
+        params.extend([after[0], after[1]])
+    if contract:
+        clauses.append(" AND c.slug = %s")
+        params.append(contract)
+    if project_id:
+        clauses.append(" AND c.project_id = %s::uuid")
+        params.append(project_id)
+    if verdict in ("running", "error"):
+        clauses.append(" AND r.state = %s")
+        params.append(verdict)
+    elif verdict:
+        clauses.append(" AND r.verdict = %s")
+        params.append(verdict)
+    if trigger:
+        clauses.append(" AND r.trigger = %s")
+        params.append(trigger)
+    if version:
+        clauses.append(" AND (r.version_label = %s OR r.version_id::text = %s)")
+        params.extend([version, version])
+    if since:
+        clauses.append(" AND r.started_at >= %s::timestamptz")
+        params.append(since)
+    params.append(max(1, min(int(limit), 500)))
+    rows = execute_query(
+        f"SELECT {_RUN_COLUMNS}, c.slug AS contract_slug, c.name AS contract_name, "
+        "c.project_id::text AS project_id, p.name AS project_name "
+        "FROM apiome.contract_run r "
+        "INNER JOIN apiome.contract c ON c.id = r.contract_id AND c.tenant_id = r.tenant_id "
+        "AND c.deleted_at IS NULL "
+        "LEFT JOIN apiome.projects p ON p.id = c.project_id AND p.tenant_id = c.tenant_id "
+        "WHERE r.tenant_id = %s::uuid" + "".join(clauses) + " ORDER BY r.started_at DESC, r.id DESC LIMIT %s",
+        tuple(params),
+    )
+    return [_run(dict(row)) for row in rows or []]
+
+
 def _run_case(row: Mapping[str, Any]) -> Dict[str, Any]:
     case = dict(row)
     case["operation"] = _json(case.get("operation"))
