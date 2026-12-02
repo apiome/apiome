@@ -31,6 +31,12 @@ _LIVE_FASTMCP_TOOL_IDS = frozenset(
         "pact.matrix",
         "pact.can_i_deploy",
         "pact.record_deployment",
+        "contract_check",
+        "contract_trace_check",
+        "contract_list",
+        "contract_get",
+        "contract_run_get",
+        "contract_run_start",
     }
 )
 
@@ -61,6 +67,16 @@ _EXPECTED_TOOLSETS = {
         }
     ),
     "pact": frozenset({"pact.list", "pact.matrix", "pact.can_i_deploy", "pact.record_deployment"}),
+    "contract": frozenset(
+        {
+            "contract_check",
+            "contract_trace_check",
+            "contract_list",
+            "contract_get",
+            "contract_run_get",
+            "contract_run_start",
+        }
+    ),
 }
 
 

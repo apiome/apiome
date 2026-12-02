@@ -37,6 +37,16 @@ host](../getting-started/connect-an-mcp-host.mdx).
 
 **Show revoked keys** includes revoked ones; **Revoke key** stops a key at once.
 
+## Contracts tools for agents
+
+Agent keys expose your published operations. A separate **MCP API key** also lets an agent check a
+request it wrote against a spec before it suggests it: the `contract_check`, `contract_trace_check`,
+`contract_list`, `contract_get` and `contract_run_get` tools. They only read and check, so they are
+always available to a key whose owner may view the project. `contract_run_start`, which stores a run
+in a contract's history, is the exception: it is **off until the workspace switches on Agents may start
+runs in Contracts → Settings**, and every refused attempt is audited. The tools and their answers are
+on [Check a payload](../ship/contracts/check-a-payload.mdx#from-an-ai-agent).
+
 ## Save enrichment as an overlay
 
 Accepted description enrichment reaches agents, and it can reach your exports too. **On the toolset,

@@ -167,6 +167,7 @@ target is `contract/<contract id>`, `contract/<contract id>/run/<run id>` for a 
 | `contracts.contract.delete` | A contract is deleted; the detail holds the `reason` when one is given. |
 | `contracts.run.create` | A run of a saved contract is started. The detail holds the run id, what started it (`trigger`) and the version checked. |
 | `contracts.settings.update` | The workspace's Contracts settings are saved; the detail names the fields changed. |
+| `contracts.agent.refused` | An agent's Contracts tool was refused because the workspace has agents switched off for it (starting a run is off by default). The detail names the tool (`route`) and the reason. |
 
 The detail holds the `contract_id`, the `run_id` for a run, and only short fields such as the
 contract's slug, the revision, the version and the counts by verdict. It never holds a request or

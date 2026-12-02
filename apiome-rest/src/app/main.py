@@ -114,6 +114,7 @@ from .mcp_export_routes import router as mcp_export_router
 from .mcp_feed_routes import router as mcp_feed_router
 from .mcp_key_routes import router as mcp_key_router
 from .mcp_manifest_routes import router as mcp_manifest_router
+from .mcp_contract_routes import router as mcp_contract_router
 from .mcp_pact_routes import router as mcp_pact_router
 from .mcp_policy_routes import router as mcp_policy_router
 from .mcp_probe_routes import router as mcp_probe_router
@@ -558,6 +559,7 @@ app.include_router(export_preset_router)
 app.include_router(export_auto_router)
 app.include_router(mcp_export_router)
 app.include_router(mcp_pact_router)
+app.include_router(mcp_contract_router)
 # sdk_regen_router shares the `/v1/projects` prefix for the same reason and is registered after it
 # too, so `/{tenant}/by-slug/{project_slug}` still wins for a project slugged `sdk-regen-runs`,
 # `sdk-regen-jobs` or `sdk-regen-subscriptions` (SDK-4.3, #4497).

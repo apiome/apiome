@@ -1,0 +1,75 @@
+"""The governance rows of the Contracts MCP tools — SCT-5.6 (#7401).
+
+``mcpTools`` in ``docs/contracts-permission-matrix.json`` lists every MCP tool of the area. Each row must:
+
+* mirror a row of the REST table, so the tool needs the same permission as the same call over REST;
+* name an internal route that is mounted and fail-closed behind the internal service token;
+* name a tool apiome-mcp registers (and every ``contract_*`` tool apiome-mcp registers has a row);
+* never say *pact* in the tool's description (SCT-1.1 naming gate);
+* for a tool behind a switch, name an audit action the audit module knows.
+"""
+
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+from typing import Any, Dict, List
+
+import pytest
+
+from app.contracts_audit import AUDIT_ACTIONS
+from app.main import app
+
+_ROOT = Path(__file__).resolve().parents[2]
+MATRIX: Dict[str, Any] = json.loads((_ROOT / "docs" / "contracts-permission-matrix.json").read_text("utf-8"))
+TOOLS: List[Dict[str, Any]] = MATRIX["mcpTools"]["tools"]
+REST_ROWS = {row["id"]: row for row in MATRIX["routes"]}
+_SERVER = (_ROOT / "apiome-mcp" / "src" / "apiome_mcp" / "server.py").read_text("utf-8")
+_MOUNTED = {route.path for route in app.routes if hasattr(route, "methods")}
+
+
+def _tool_blocks() -> Dict[str, str]:
+    """``@mcp.tool(name="contract_…", description=…)`` decorators of apiome-mcp: name → decorator text."""
+    blocks: Dict[str, str] = {}
+    for match in re.finditer(r'@mcp\.tool\(\s*name="(contract_[a-z_]+)"(.*?)\n\)\n', _SERVER, re.S):
+        blocks[match.group(1)] = match.group(2)
+    return blocks
+
+
+BLOCKS = _tool_blocks()
+
+
+def test_rows_are_unique() -> None:
+    assert len({row["tool"] for row in TOOLS}) == len(TOOLS)
+    assert len({row["route"] for row in TOOLS}) == len(TOOLS)
+
+
+@pytest.mark.parametrize("row", TOOLS, ids=lambda row: row["tool"])
+def test_each_tool_mirrors_a_rest_row_and_names_a_mounted_route(row: Dict[str, Any]) -> None:
+    assert row["mirrors"] in REST_ROWS
+    assert row["route"] in _MOUNTED
+
+
+@pytest.mark.parametrize("row", TOOLS, ids=lambda row: row["tool"])
+def test_each_tool_is_registered_without_naming_the_other_area(row: Dict[str, Any]) -> None:
+    assert row["tool"] in BLOCKS, f"{row['tool']} is not registered in apiome-mcp/server.py"
+    assert "pact" not in BLOCKS[row["tool"]].lower()
+
+
+def test_every_registered_contract_tool_has_a_row() -> None:
+    assert set(BLOCKS) == {row["tool"] for row in TOOLS}
+
+
+def test_only_the_stored_write_sits_behind_the_agent_switch() -> None:
+    switched = [row for row in TOOLS if row.get("agentSwitch")]
+    assert [row["tool"] for row in switched] == ["contract_run_start"]
+    only = switched[0]
+    assert REST_ROWS[only["mirrors"]]["audit"] == "contracts.run.create"
+    assert only["refusalAudit"] in AUDIT_ACTIONS
+
+
+def test_the_checks_mirror_the_stateless_check_rows() -> None:
+    for row in TOOLS:
+        if row["mirrors"] in {"check", "check_trace"}:
+            assert REST_ROWS[row["mirrors"]]["scope"] == "contracts:check"

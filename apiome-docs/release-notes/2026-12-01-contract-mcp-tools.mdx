@@ -1,0 +1,24 @@
+---
+slug: contract-mcp-tools
+title: "Agents can check a request against your spec"
+description: "Six MCP tools check payloads and read contracts; starting a run is off until you allow it."
+authors: [apiome]
+---
+
+An agent that writes client code against your spec can now prove a request fits the operation before
+it suggests it. See [From an AI agent](/ship/contracts/check-a-payload#from-an-ai-agent).
+
+{/* truncate */}
+
+- **`contract_check`** checks recorded exchanges (an exchange, a HAR, a curl command) against a version
+  of a spec and answers a verdict with findings. **`contract_trace_check`** does the same for a recorded
+  Arazzo workflow, step by step. Neither stores anything.
+- **`contract_list`**, **`contract_get`** and **`contract_run_get`** read saved contracts and their runs.
+  A contract's cases are summarised without their recorded payloads.
+- **`contract_run_start`** starts a run of a saved contract, and is **off by default**: the workspace has
+  to switch on *Agents may start runs* in Contracts → Settings. A refused attempt is written to the access
+  audit as `contracts.agent.refused`.
+- Answers are bounded: at most 100 entries, failures first, with totals and a truncation flag; the verdict
+  always counts everything.
+- The key acts as the person who created it, so checks need view on Versions and the reads need view on
+  Contracts.

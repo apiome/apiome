@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.916.0] - 2026-12-01
+
+### Added
+- **Contracts: MCP tools (SCT-5.6, #7401).** OpenAPI 1.737.0. Internal routes behind `X-Internal-Service-Token`,
+  called by `apiome-mcp` after it authenticates the MCP key: `POST /v1/internal/mcp/contracts/{check,check-trace,list,get,run-get,run-start}`.
+  - Each route acts as the person who created the key (`mcp-contract-key-unknown`, `mcp-contract-key-has-no-owner`)
+    and reuses the REST handler, so permissions (`versions:view` for the checks, `contracts:view` for the reads,
+    `contracts:create` for a run), refusal codes, the check budget and the body limit are those of
+    `POST …/contracts/check`, `…/check-trace`, `GET …/contracts`, `…/{slug}`, `…/runs/{n}` and `POST …/runs`.
+  - Reports are bounded: `maxEntries` (default 25, at most 100) entries, failures first, with `entriesTotal` and
+    `entriesTruncated`; the verdict and summary read every entry; a check's `coverage` lists only unreached operations.
+    `get` summarises cases without their recorded payloads.
+  - `run-start` is refused with `403 mcp-contract-agent-action-off` unless `contract_settings.agent_run_start` is set
+    (apiome-db V472; off by default, also without a settings row), and the refusal is audited as the new
+    `contracts.agent.refused` action. A run that starts is a `manual` run audited as `contracts.run.create`, whose
+    message says an agent started it. The settings route and page that set the switch come with SCT-6.8 (#7410).
+  - `docs/contracts-permission-matrix.json` gains `mcpTools`; the MCP tool registry gains the `contract` toolset.
+
 ## [1.915.0] - 2026-12-01
 
 ### Added

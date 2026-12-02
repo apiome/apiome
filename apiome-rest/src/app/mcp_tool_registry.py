@@ -31,7 +31,7 @@ __all__ = [
     "mcp_tools_by_toolset",
 ]
 
-McpToolset = Literal["health", "catalog", "search", "document", "structure", "pact"]
+McpToolset = Literal["health", "catalog", "search", "document", "structure", "pact", "contract"]
 
 
 @dataclass(frozen=True)
@@ -200,6 +200,45 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
             "needs pacts:create; PFX-4.5)."
         ),
         toolset="pact",
+    ),
+    McpToolDescriptor(
+        id="contract_check",
+        description=(
+            "Check a request, a response or both against one operation of a spec version: verdict and "
+            "findings. Stores nothing (SCT-5.6)."
+        ),
+        toolset="contract",
+    ),
+    McpToolDescriptor(
+        id="contract_trace_check",
+        description=(
+            "Check a recorded run of an Arazzo workflow, step by step, against the spec. Stores "
+            "nothing (SCT-5.6)."
+        ),
+        toolset="contract",
+    ),
+    McpToolDescriptor(
+        id="contract_list",
+        description="List the workspace's saved contracts with their latest verdict (cursor-paginated; SCT-5.6).",
+        toolset="contract",
+    ),
+    McpToolDescriptor(
+        id="contract_get",
+        description="Read one saved contract: its settings, binding and a payload-free summary of its cases (SCT-5.6).",
+        toolset="contract",
+    ),
+    McpToolDescriptor(
+        id="contract_run_get",
+        description="Read one run of a saved contract and a bounded view of its report (SCT-5.6).",
+        toolset="contract",
+    ),
+    McpToolDescriptor(
+        id="contract_run_start",
+        description=(
+            "Start a run of a saved contract (writes; needs contracts:create and the workspace's agents "
+            "switch, off by default; SCT-5.6)."
+        ),
+        toolset="contract",
     ),
 )
 

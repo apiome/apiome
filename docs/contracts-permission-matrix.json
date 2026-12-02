@@ -385,5 +385,42 @@
       "owner": "ECA-2.2",
       "why": "Provider verification. No contracts scope admits it."
     }
-  ]
+  ],
+  "mcpTools": {
+    "$comment": "The MCP tools of SCT-5.6 (#7401), served by apiome-mcp over apiome-rest's internal /v1/internal/mcp/contracts routes. A tool acts as the person who created the MCP key, so it needs exactly what its `mirrors` row (a route above) needs: the same RBAC permission (an MCP key has no API-key scopes of its own: the mirrored row's scope says which scope the same call needs over REST). `audit` is what a call writes; `agentSwitch` names the Contracts settings switch the tool needs (off by default) and `refusalAudit` what a refusal writes. apiome-rest/tests/test_contracts_mcp_matrix.py checks every row against the mounted routes, the tool registry in apiome-mcp and the table above.",
+    "tools": [
+      {
+        "tool": "contract_check",
+        "route": "/v1/internal/mcp/contracts/check",
+        "mirrors": "check"
+      },
+      {
+        "tool": "contract_trace_check",
+        "route": "/v1/internal/mcp/contracts/check-trace",
+        "mirrors": "check_trace"
+      },
+      {
+        "tool": "contract_list",
+        "route": "/v1/internal/mcp/contracts/list",
+        "mirrors": "contract.list"
+      },
+      {
+        "tool": "contract_get",
+        "route": "/v1/internal/mcp/contracts/get",
+        "mirrors": "contract.read"
+      },
+      {
+        "tool": "contract_run_get",
+        "route": "/v1/internal/mcp/contracts/run-get",
+        "mirrors": "run.read"
+      },
+      {
+        "tool": "contract_run_start",
+        "route": "/v1/internal/mcp/contracts/run-start",
+        "mirrors": "run.create",
+        "agentSwitch": "agent_run_start",
+        "refusalAudit": "contracts.agent.refused"
+      }
+    ]
+  }
 }
