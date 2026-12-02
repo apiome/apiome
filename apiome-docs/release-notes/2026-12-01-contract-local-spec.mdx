@@ -1,0 +1,21 @@
+---
+slug: contract-local-spec
+title: "Check against a spec you have not imported"
+description: "--spec FILE checks payloads and traces against the spec in your working tree."
+authors: [apiome]
+---
+
+During development the spec that matters is the one in your working tree. The contract commands can
+now check against it directly. See [Check against a local file](/ship/contracts/contracts-cli#check-against-a-local-file).
+
+{/* truncate */}
+
+- **`--spec openapi.yaml`** on `apiome contract check`, `contract test` and `contract trace` checks
+  against a file instead of an imported version. A spec split across files is sent as its folder, or
+  pass a folder or a `.zip` / `.tar.gz` yourself.
+- **`--arazzo flows.arazzo.yaml`** on `contract trace` (and for the trace cases of `contract test`)
+  reads the workflow from a file too.
+- **Nothing is stored.** Apiome reads the file with the same normalizer an import uses, so the
+  findings are the ones the imported version would give.
+- **Over the API**, send `spec_document` (and `workflow_document` for a trace) instead of `spec` /
+  `workflow`. A document may be at most 5 MiB.

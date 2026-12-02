@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.917.0] - 2026-12-01
+
+### Added
+- **Contracts: check against a spec file that is not imported (SCT-5.7, #7402).** OpenAPI 1.738.0.
+  - `POST /v1/tenants/{t}/contracts/check` takes `spec_document` instead of `spec` (exactly one):
+    `{name, content}` for one OpenAPI 3.x / Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a
+    spec split across files (unpacked by the import's archive intake under its sandbox limits).
+  - `POST …/contracts/check-trace` takes `workflow_document` instead of `workflow` (an Arazzo file) and
+    `spec_document` instead of `spec`; a `workflow_document` needs one of them.
+  - The document is read in memory by the import's adapter (`OpenApiImportSource`: overlays, split-file bundling,
+    normalization) and rendered as OpenAPI 3.2 by `OpenApiEmitter`; a Swagger 2.0 document goes through the check's
+    own 3.0 rewrite first. Arazzo: `ArazzoImportSource` → `build_workflow_rows`. Nothing is persisted.
+    `tests/test_contract_local_spec.py` proves the SCT-2.7 corpus gives its golden findings this way.
+  - The report's `spec` is `{ref: "local/{name}", kind: "local", name, sha256, root?}`; a trace's `workflow` is
+    `{id, ref: "local/{name}", revisionId: null}`.
+  - New setting `contracts_check_spec_max_bytes` (5 MiB; `413 contracts-check-spec-too-large`); an unreadable
+    document is `422 contracts-check-spec-document-invalid`. The request still counts once against the check budget.
+
 ## [1.916.0] - 2026-12-01
 
 ### Added

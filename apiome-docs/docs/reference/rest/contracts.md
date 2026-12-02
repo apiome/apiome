@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.737.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.738.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 28 operations
 
@@ -116,6 +116,7 @@ Request body for create a contract.
 Check recorded HTTP exchanges — requests, responses or both — against one version of a spec, and store nothing.
 
 - **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).
+- **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.
 - **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.
 - **Options** — `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).
 
@@ -142,7 +143,8 @@ Request body for check exchanges against a version.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `spec` | string | yes | The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only). |
+| `spec` | string or null | no | The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only). Exactly one of `spec` and `spec_document`. |
+| `spec_document` | `LocalDocument` or null | no | A spec file to check against instead of a version (SCT-5.7): an OpenAPI 3.x or Swagger document, normalized in memory by the import's normalizer and never stored. |
 | `exchanges` | any or null | no | An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges (at most 5,000). Exactly one of `exchanges` and `input`. |
 | `input` | string or null | no | Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages or a curl command. |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"` or null | no | How to read `input`; detected when left out. Only with `input`. |
@@ -158,8 +160,8 @@ Request body for check exchanges against a version.
 | 200 | The check report, in the format `Accept` asks for. | `application/json` object; `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
 | 400 | `contracts-check-reference-invalid`: a malformed, registry or type-qualified reference. | — |
 | 404 | `contracts-check-reference-not-found`: the project, item or version is not visible. | — |
-| 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB) or `contracts-check-over-time-budget` (split the batch). | — |
-| 422 | `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations). | — |
+| 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB), `contracts-check-spec-too-large` (a `spec_document` over its limit) or `contracts-check-over-time-budget` (split the batch). | — |
+| 422 | `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/check-trace` {#check-contract-trace-v1-tenants-tenant-slug-contracts-check-trace-post}
@@ -171,6 +173,7 @@ Check a recorded run of an Arazzo workflow — its calls, in order — against t
 - **`workflow`** — the version that stores the workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`. **`workflow_id`** names the workflow; a trace document names its own.
 - **The trace** — exactly one of `trace` (an `apiome.contract.trace/v1` document) and `input` (raw text: trace JSON, or a HAR capture whose entries are the calls; `inputs` and `har_urls`, `har_methods`, `har_statuses` apply to a HAR). At most 5,000 calls.
 - **`spec`** — the OpenAPI version to check the steps against; left out, the one version the workflow's steps resolved to.
+- **Files not imported yet** (SCT-5.7) — `workflow_document` instead of `workflow` (an Arazzo file), and `spec_document` instead of `spec` (an OpenAPI or Swagger file), each `{name, content}` or `{name, archive, root?}` as for `…/contracts/check`. They are read in memory and never stored. A `workflow_document` needs `spec` or `spec_document`: its steps resolve to no stored version.
 - **Options** — `profile`, `mode`, `ignore` and `base_path`, as for `…/contracts/check`.
 
 Each call is mapped to a step (its `stepId`, or the operation it called among the steps that may come next) and checked: the operation (the same checks as `…/contracts/check`), the step's success criteria against the recorded response, the values passed between steps, and the declared outputs. The report has one entry per checked call, an `order` section (calls out of order, extra calls, steps no call reached) and a `summary`. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report with a step table.
@@ -196,7 +199,8 @@ Request body for check a workflow trace.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `workflow` | string | yes | The version that stores the Arazzo workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or `latest-published` (projects only). |
+| `workflow` | string or null | no | The version that stores the Arazzo workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or `latest-published` (projects only). Exactly one of `workflow` and `workflow_document`. |
+| `workflow_document` | `LocalDocument` or null | no | An Arazzo file not imported yet, instead of `workflow` (SCT-5.7): read in memory, never stored. Needs `spec` or `spec_document`. |
 | `workflow_id` | string or null | no | The workflow's `workflowId`. Required with a HAR; a trace document names its own. |
 | `trace` | object or null | no | An `apiome.contract.trace/v1` document. Exactly one of `trace` and `input`. |
 | `input` | string or null | no | Raw text to read the trace from: trace JSON, or a HAR capture (its entries in order). |
@@ -205,6 +209,7 @@ Request body for check a workflow trace.
 | `har_methods` | array of string or null | no | HAR only: keep entries with these methods. |
 | `har_statuses` | array of string or null | no | HAR only: keep entries with these statuses (`201`, `2xx`). |
 | `spec` | string or null | no | The OpenAPI version the steps are checked against, as in `…/contracts/check`. Left out: the one version the workflow's steps resolved to. |
+| `spec_document` | `LocalDocument` or null | no | An OpenAPI or Swagger file not imported yet, instead of `spec` (SCT-5.7): normalized in memory by the import's normalizer, never stored. |
 | `profile` | enum `"strict"`, `"balanced"`, `"lenient"` | no | The strictness profile: what severity each rule code has. |
 | `mode` | enum `"provider"`, `"consumer"` | no | How responses are read: `provider` (must satisfy the schema) or `consumer` (fields relied on). |
 | `ignore` | array of object or null | no | Ignore rules: `code`, `pointer`, `operation`, a required `reason` and an optional `expires`. |
@@ -217,8 +222,8 @@ Request body for check a workflow trace.
 | 200 | The trace report, in the format `Accept` asks for. | `application/json` object; `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
 | 400 | `contracts-check-reference-invalid`: a malformed `workflow` or `spec` reference. | — |
 | 404 | `contracts-check-reference-not-found` (the version is not visible) or `contracts-trace-workflow-not-found` (it stores no such workflow). | — |
-| 413 | `contracts-check-too-large` or `contracts-check-limit-exceeded` (over 5,000 calls). | — |
-| 422 | `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`). | — |
+| 413 | `contracts-check-too-large`, `contracts-check-limit-exceeded` (over 5,000 calls) or `contracts-check-spec-too-large` (a sent document over its limit). | — |
+| 422 | `contracts-check-spec-document-invalid` (a sent document that cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}` {#read-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-get}

@@ -984,6 +984,13 @@ class Settings(BaseSettings):
         default=20 * 1024 * 1024,
         validation_alias=AliasChoices("APIOME_CONTRACTS_CHECK_MAX_BYTES", "contracts_check_max_bytes"),
     )
+    # The largest spec (or Arazzo) document a check may carry instead of naming a version, in bytes
+    # (SCT-5.7): one file's text, or an archive's compressed bytes. It is normalized in memory for
+    # that request and never stored, so it stays well under the body limit above.
+    contracts_check_spec_max_bytes: int = Field(
+        default=5 * 1024 * 1024,
+        validation_alias=AliasChoices("APIOME_CONTRACTS_CHECK_SPEC_MAX_BYTES", "contracts_check_spec_max_bytes"),
+    )
     # The largest HAR capture ``POST …/contracts/{slug}/cases/from?source=har`` reads, in bytes
     # (SCT-3.6). A browser capture of a whole session is tens of megabytes, far over the limit of a
     # check; it is read as a stream, abandoned at this limit, and walked one entry at a time.

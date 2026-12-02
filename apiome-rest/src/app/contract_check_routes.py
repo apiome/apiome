@@ -34,6 +34,7 @@ from .contract_check_service import (
     parse_check_request,
     read_exchanges,
 )
+from .contract_local_spec import load_local_spec
 from .contracts_limits import count_contract_check, enforce_contract_check_budget, read_contract_check_body
 from .database import db
 from .permissions import Action, Resource, enforce_permission
@@ -94,7 +95,11 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         policy = build_policy(body)
         items = read_exchanges(body)
         exchanges = len(items)
-        spec = load_spec(body.spec, tenant_id=str(tenant_id), database=db)
+        spec = (
+            load_local_spec(body.spec_document)
+            if body.spec_document is not None
+            else load_spec(str(body.spec), tenant_id=str(tenant_id), database=db)
+        )
         report = check_exchanges(
             spec,
             items,
@@ -120,6 +125,11 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         "- **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version "
         "label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a "
         "project's newest published revision).\n"
+        "- **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for "
+        "one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split "
+        "across files. It is normalized in memory by the import's normalizer, checked as a version would be, "
+        "and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — "
+        "`413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n"
         "- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one "
         "exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages or a curl "
         "command; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n"
@@ -158,14 +168,16 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         413: {
             "description": (
                 "`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 "
-                "exchanges or a body over 2 MiB) or `contracts-check-over-time-budget` (split the batch)."
+                "exchanges or a body over 2 MiB), `contracts-check-spec-too-large` (a `spec_document` over its limit) "
+                "or `contracts-check-over-time-budget` (split the batch)."
             )
         },
         422: {
             "description": (
-                "`contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, "
-                "`index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` "
-                "(the version has no HTTP operations)."
+                "`contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or "
+                "cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with "
+                "`reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or "
+                "`contracts-check-spec-unreadable` (the version has no HTTP operations)."
             )
         },
         429: {"description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."},

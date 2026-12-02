@@ -51,6 +51,7 @@ from .contract_check_response import PROVIDER, ResponseChecker
 from .contract_credentials import mask_target
 from .contract_exchange import ExchangeParseError, parse_exchange_json
 from .contract_exchange_sources import parse_exchange_input
+from .contract_local_document import LocalDocument
 from .export_source import ExportSourceError, resolve_revision_id
 from .rendered_documents import KIND_OPENAPI_MEMBERS, rendered_document
 from .schema_reference import (
@@ -140,15 +141,23 @@ class CheckRequestBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    spec: str = Field(
+    spec: Optional[str] = Field(
+        default=None,
         min_length=3,
         max_length=500,
         description=(
             "The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; "
             "`{version}` is a version label (drafts included), a revision id, `latest` or "
-            "`latest-published` (projects only)."
+            "`latest-published` (projects only). Exactly one of `spec` and `spec_document`."
         ),
         examples=["project/petstore/1.0.0"],
+    )
+    spec_document: Optional[LocalDocument] = Field(
+        default=None,
+        description=(
+            "A spec file to check against instead of a version (SCT-5.7): an OpenAPI 3.x or Swagger document, "
+            "normalized in memory by the import's normalizer and never stored."
+        ),
     )
     exchanges: Optional[Any] = Field(
         default=None,
@@ -189,6 +198,8 @@ class CheckRequestBody(BaseModel):
         """Exactly one of ``exchanges`` and ``input``; ``source`` only with ``input``."""
         if (self.exchanges is None) == (self.input is None):
             raise ValueError("send exactly one of `exchanges` (a document) and `input` (raw text)")
+        if (self.spec is None) == (self.spec_document is None):
+            raise ValueError("send exactly one of `spec` (a version reference) and `spec_document` (a spec file)")
         if self.source is not None and self.input is None:
             raise ValueError("`source` says how to read `input`; leave it out with `exchanges`")
         return self

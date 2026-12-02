@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.737.0",
+    "version": "1.738.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -31549,7 +31549,7 @@
           "contracts"
         ],
         "summary": "Check exchanges against a version",
-        "description": "Check recorded HTTP exchanges \u2014 requests, responses or both \u2014 against one version of a spec, and store nothing.\n\n- **`spec`** \u2014 `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).\n- **Exchanges** \u2014 exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n- **Options** \u2014 `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).\n\nThe report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.\n\nA batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) \u2014 never answered in part. Requires `versions:view`; API keys need `contracts:check`.",
+        "description": "Check recorded HTTP exchanges \u2014 requests, responses or both \u2014 against one version of a spec, and store nothing.\n\n- **`spec`** \u2014 `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).\n- **`spec_document`** \u2014 instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) \u2014 `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n- **Exchanges** \u2014 exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages or a curl command; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n- **Options** \u2014 `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).\n\nThe report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.\n\nA batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) \u2014 never answered in part. Requires `versions:view`; API keys need `contracts:check`.",
         "operationId": "check_contract_exchanges_v1_tenants__tenant_slug__contracts_check_post",
         "parameters": [
           {
@@ -31662,10 +31662,10 @@
             "description": "`contracts-check-reference-not-found`: the project, item or version is not visible."
           },
           "413": {
-            "description": "`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB) or `contracts-check-over-time-budget` (split the batch)."
+            "description": "`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB), `contracts-check-spec-too-large` (a `spec_document` over its limit) or `contracts-check-over-time-budget` (split the batch)."
           },
           "422": {
-            "description": "`contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations)."
+            "description": "`contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations)."
           },
           "429": {
             "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
@@ -31676,18 +31676,100 @@
           "content": {
             "application/json": {
               "schema": {
+                "$defs": {
+                  "LocalDocument": {
+                    "additionalProperties": false,
+                    "description": "A spec (or Arazzo workflow) document sent with the request.\n\nAttributes:\n    name: The file's name, as the developer knows it (``openapi.yaml``); it labels the report\n        and its messages.\n    content: The text of a one-file document (JSON or YAML).\n    archive: A base64 zip or tar(.gz) archive of a multi-file document.\n    root: The root member inside ``archive``; detected when left out.",
+                    "properties": {
+                      "name": {
+                        "description": "The file's name (`openapi.yaml`); labels the report.",
+                        "examples": [
+                          "openapi.yaml"
+                        ],
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "title": "Name",
+                        "type": "string"
+                      },
+                      "content": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The document's text (JSON or YAML). Exactly one of `content` and `archive`.",
+                        "title": "Content"
+                      },
+                      "archive": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "A base64 zip or tar(.gz) archive of a document split across files (relative `$ref`s).",
+                        "title": "Archive"
+                      },
+                      "root": {
+                        "anyOf": [
+                          {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The root member of `archive` (`api/openapi.yaml`); detected when left out.",
+                        "title": "Root"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "title": "LocalDocument",
+                    "type": "object"
+                  }
+                },
                 "additionalProperties": false,
                 "description": "The body of ``POST \u2026/contracts/check``.",
                 "properties": {
                   "spec": {
-                    "description": "The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only).",
+                    "anyOf": [
+                      {
+                        "maxLength": 500,
+                        "minLength": 3,
+                        "type": "string",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only). Exactly one of `spec` and `spec_document`.",
                     "examples": [
                       "project/petstore/1.0.0"
                     ],
-                    "maxLength": 500,
-                    "minLength": 3,
-                    "title": "Spec",
-                    "type": "string"
+                    "title": "Spec"
+                  },
+                  "spec_document": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/LocalDocument"
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkexchangesagainstaversionrequest."
+                      }
+                    ],
+                    "description": "A spec file to check against instead of a version (SCT-5.7): an OpenAPI 3.x or Swagger document, normalized in memory by the import's normalizer and never stored."
                   },
                   "exchanges": {
                     "anyOf": [
@@ -31794,9 +31876,6 @@
                     "title": "Base Path"
                   }
                 },
-                "required": [
-                  "spec"
-                ],
                 "title": "CheckRequestBody",
                 "type": "object"
               },
@@ -31851,7 +31930,7 @@
           "contracts"
         ],
         "summary": "Check a workflow trace",
-        "description": "Check a recorded run of an Arazzo workflow \u2014 its calls, in order \u2014 against the stored workflow and the OpenAPI version its steps call, and store nothing.\n\n- **`workflow`** \u2014 the version that stores the workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`. **`workflow_id`** names the workflow; a trace document names its own.\n- **The trace** \u2014 exactly one of `trace` (an `apiome.contract.trace/v1` document) and `input` (raw text: trace JSON, or a HAR capture whose entries are the calls; `inputs` and `har_urls`, `har_methods`, `har_statuses` apply to a HAR). At most 5,000 calls.\n- **`spec`** \u2014 the OpenAPI version to check the steps against; left out, the one version the workflow's steps resolved to.\n- **Options** \u2014 `profile`, `mode`, `ignore` and `base_path`, as for `\u2026/contracts/check`.\n\nEach call is mapped to a step (its `stepId`, or the operation it called among the steps that may come next) and checked: the operation (the same checks as `\u2026/contracts/check`), the step's success criteria against the recorded response, the values passed between steps, and the declared outputs. The report has one entry per checked call, an `order` section (calls out of order, extra calls, steps no call reached) and a `summary`. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report with a step table.\n\nRequires `versions:view`; API keys need `contracts:check`.",
+        "description": "Check a recorded run of an Arazzo workflow \u2014 its calls, in order \u2014 against the stored workflow and the OpenAPI version its steps call, and store nothing.\n\n- **`workflow`** \u2014 the version that stores the workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`. **`workflow_id`** names the workflow; a trace document names its own.\n- **The trace** \u2014 exactly one of `trace` (an `apiome.contract.trace/v1` document) and `input` (raw text: trace JSON, or a HAR capture whose entries are the calls; `inputs` and `har_urls`, `har_methods`, `har_statuses` apply to a HAR). At most 5,000 calls.\n- **`spec`** \u2014 the OpenAPI version to check the steps against; left out, the one version the workflow's steps resolved to.\n- **Files not imported yet** (SCT-5.7) \u2014 `workflow_document` instead of `workflow` (an Arazzo file), and `spec_document` instead of `spec` (an OpenAPI or Swagger file), each `{name, content}` or `{name, archive, root?}` as for `\u2026/contracts/check`. They are read in memory and never stored. A `workflow_document` needs `spec` or `spec_document`: its steps resolve to no stored version.\n- **Options** \u2014 `profile`, `mode`, `ignore` and `base_path`, as for `\u2026/contracts/check`.\n\nEach call is mapped to a step (its `stepId`, or the operation it called among the steps that may come next) and checked: the operation (the same checks as `\u2026/contracts/check`), the step's success criteria against the recorded response, the values passed between steps, and the declared outputs. The report has one entry per checked call, an `order` section (calls out of order, extra calls, steps no call reached) and a `summary`. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report with a step table.\n\nRequires `versions:view`; API keys need `contracts:check`.",
         "operationId": "check_contract_trace_v1_tenants__tenant_slug__contracts_check_trace_post",
         "parameters": [
           {
@@ -31964,10 +32043,10 @@
             "description": "`contracts-check-reference-not-found` (the version is not visible) or `contracts-trace-workflow-not-found` (it stores no such workflow)."
           },
           "413": {
-            "description": "`contracts-check-too-large` or `contracts-check-limit-exceeded` (over 5,000 calls)."
+            "description": "`contracts-check-too-large`, `contracts-check-limit-exceeded` (over 5,000 calls) or `contracts-check-spec-too-large` (a sent document over its limit)."
           },
           "422": {
-            "description": "`contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`)."
+            "description": "`contracts-check-spec-document-invalid` (a sent document that cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`)."
           },
           "429": {
             "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
@@ -31978,18 +32057,100 @@
           "content": {
             "application/json": {
               "schema": {
+                "$defs": {
+                  "LocalDocument": {
+                    "additionalProperties": false,
+                    "description": "A spec (or Arazzo workflow) document sent with the request.\n\nAttributes:\n    name: The file's name, as the developer knows it (``openapi.yaml``); it labels the report\n        and its messages.\n    content: The text of a one-file document (JSON or YAML).\n    archive: A base64 zip or tar(.gz) archive of a multi-file document.\n    root: The root member inside ``archive``; detected when left out.",
+                    "properties": {
+                      "name": {
+                        "description": "The file's name (`openapi.yaml`); labels the report.",
+                        "examples": [
+                          "openapi.yaml"
+                        ],
+                        "maxLength": 255,
+                        "minLength": 1,
+                        "title": "Name",
+                        "type": "string"
+                      },
+                      "content": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The document's text (JSON or YAML). Exactly one of `content` and `archive`.",
+                        "title": "Content"
+                      },
+                      "archive": {
+                        "anyOf": [
+                          {
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "A base64 zip or tar(.gz) archive of a document split across files (relative `$ref`s).",
+                        "title": "Archive"
+                      },
+                      "root": {
+                        "anyOf": [
+                          {
+                            "maxLength": 1000,
+                            "minLength": 1,
+                            "type": "string"
+                          },
+                          {
+                            "type": "null"
+                          }
+                        ],
+                        "description": "The root member of `archive` (`api/openapi.yaml`); detected when left out.",
+                        "title": "Root"
+                      }
+                    },
+                    "required": [
+                      "name"
+                    ],
+                    "title": "LocalDocument",
+                    "type": "object"
+                  }
+                },
                 "additionalProperties": false,
                 "description": "The body of ``POST \u2026/contracts/check-trace``.",
                 "properties": {
                   "workflow": {
-                    "description": "The version that stores the Arazzo workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or `latest-published` (projects only).",
+                    "anyOf": [
+                      {
+                        "maxLength": 500,
+                        "minLength": 3,
+                        "type": "string",
+                        "description": "Request body for checkaworkflowtracerequest."
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkaworkflowtracerequest."
+                      }
+                    ],
+                    "description": "The version that stores the Arazzo workflow: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or `latest-published` (projects only). Exactly one of `workflow` and `workflow_document`.",
                     "examples": [
                       "project/checkout-flows/1.0.0"
                     ],
-                    "maxLength": 500,
-                    "minLength": 3,
-                    "title": "Workflow",
-                    "type": "string"
+                    "title": "Workflow"
+                  },
+                  "workflow_document": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/LocalDocument"
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkaworkflowtracerequest."
+                      }
+                    ],
+                    "description": "An Arazzo file not imported yet, instead of `workflow` (SCT-5.7): read in memory, never stored. Needs `spec` or `spec_document`."
                   },
                   "workflow_id": {
                     "anyOf": [
@@ -32127,6 +32288,18 @@
                     ],
                     "title": "Spec"
                   },
+                  "spec_document": {
+                    "anyOf": [
+                      {
+                        "$ref": "#/$defs/LocalDocument"
+                      },
+                      {
+                        "type": "null",
+                        "description": "Request body for checkaworkflowtracerequest."
+                      }
+                    ],
+                    "description": "An OpenAPI or Swagger file not imported yet, instead of `spec` (SCT-5.7): normalized in memory by the import's normalizer, never stored."
+                  },
                   "profile": {
                     "default": "balanced",
                     "description": "The strictness profile: what severity each rule code has.",
@@ -32185,9 +32358,6 @@
                     "title": "Base Path"
                   }
                 },
-                "required": [
-                  "workflow"
-                ],
                 "title": "TraceCheckRequestBody",
                 "type": "object"
               },

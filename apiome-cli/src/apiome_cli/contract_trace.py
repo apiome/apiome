@@ -133,7 +133,7 @@ def read_inputs_file(label: str, data: bytes) -> Dict[str, Any]:
 
 def build_trace_request(
     *,
-    workflow: str,
+    workflow: Optional[str],
     workflow_id: Optional[str],
     kind: str,
     trace: Optional[Dict[str, Any]],
@@ -145,11 +145,13 @@ def build_trace_request(
     mode: str,
     ignore: Optional[List[Dict[str, str]]],
     base_path: Optional[str],
+    workflow_document: Optional[Mapping[str, Any]] = None,
+    spec_document: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """The body of ``POST …/contracts/check-trace``.
 
     Args:
-        workflow: The reference from :func:`trace_reference`.
+        workflow: The reference from :func:`trace_reference`, or ``None`` with ``workflow_document``.
         workflow_id: ``--workflow``, or ``None`` (a trace document names its own).
         kind: ``trace`` or ``har`` (from :func:`resolve_source`).
         trace: The parsed trace document, for ``kind == "trace"``.
@@ -161,6 +163,10 @@ def build_trace_request(
         mode: ``provider`` or ``consumer``.
         ignore: Rules from :func:`apiome_cli.contract_check.parse_ignore_rules`.
         base_path: ``--base-path``.
+        workflow_document: ``--arazzo FILE`` read by
+            :func:`apiome_cli.contract_local_spec.read_local_document` (SCT-5.7), sent instead of
+            ``workflow``.
+        spec_document: ``--spec FILE`` read the same way, sent instead of ``spec``.
 
     Returns:
         The JSON body; optional fields are left out when not given.
@@ -169,7 +175,10 @@ def build_trace_request(
         CheckInputError: A HAR without ``--workflow``, or ``--inputs`` / ``--har-filter`` with a
             trace document, or a malformed ``--har-filter``.
     """
-    body: Dict[str, Any] = {"workflow": workflow, "profile": profile, "mode": mode}
+    body: Dict[str, Any] = (
+        {"workflow_document": dict(workflow_document)} if workflow_document is not None else {"workflow": workflow}
+    )
+    body.update({"profile": profile, "mode": mode})
     if kind == "har":
         if not workflow_id:
             raise CheckInputError("A HAR capture needs --workflow ID (the workflowId its calls ran).")
@@ -191,7 +200,9 @@ def build_trace_request(
         body["trace"] = trace
     if workflow_id:
         body["workflow_id"] = workflow_id
-    if spec:
+    if spec_document is not None:
+        body["spec_document"] = dict(spec_document)
+    elif spec:
         body["spec"] = spec
     if ignore:
         body["ignore"] = list(ignore)

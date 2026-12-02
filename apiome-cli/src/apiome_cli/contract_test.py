@@ -301,6 +301,8 @@ def trace_body(
     profile: str,
     mode: str,
     ignore: Sequence[Mapping[str, Any]] | None,
+    spec_document: Mapping[str, Any] | None = None,
+    workflow_document: Mapping[str, Any] | None = None,
 ) -> dict[str, Any]:
     """The body of ``POST …/contracts/check-trace`` for one trace case.
 
@@ -313,19 +315,27 @@ def trace_body(
         profile: The contract's profile.
         mode: The contract's mode.
         ignore: The contract's ignore rules.
+        spec_document: ``--spec FILE`` (SCT-5.7): the steps are checked against this file instead of
+            ``spec``.
+        workflow_document: ``--arazzo FILE`` (SCT-5.7): the workflow is read from this file instead of
+            a stored version.
 
     Returns:
         The JSON body.
     """
     trace = dict(case.get("trace") or {})
     workflow = trace.get("workflow") if isinstance(trace.get("workflow"), Mapping) else {}
-    body: dict[str, Any] = {
-        "workflow": str(workflow.get("revision") or spec),
-        "trace": trace,
-        "spec": spec,
-        "profile": profile,
-        "mode": mode,
-    }
+    body: dict[str, Any] = (
+        {"workflow_document": dict(workflow_document)}
+        if workflow_document is not None
+        else {"workflow": str(workflow.get("revision") or spec)}
+    )
+    body["trace"] = trace
+    if spec_document is not None:
+        body["spec_document"] = dict(spec_document)
+    else:
+        body["spec"] = spec
+    body.update({"profile": profile, "mode": mode})
     if ignore:
         body["ignore"] = [dict(rule) for rule in ignore]
     return body

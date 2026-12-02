@@ -77,6 +77,7 @@ from apiome_cli.contract_trace import (
     trace_reference,
 )
 from apiome_cli.contract_file import ContractFileError
+from apiome_cli.contract_local_spec import is_local_path, read_local_document
 from apiome_cli.contract_test import (
     SuiteResult,
     detect_build_url,
@@ -360,6 +361,32 @@ def _post_check(client: Any, path: str, body: dict[str, Any], accept: str) -> ht
     raise typer.Exit(exit_code_for_refusal(response.status_code))
 
 
+def _check_target(
+    *, project: Optional[str], catalog: Optional[str], version: Optional[str], spec_file: Optional[str]
+) -> tuple[Optional[str], Optional[dict]]:
+    """What ``contract check`` checks against: a version reference, or a local spec file (SCT-5.7).
+
+    Args:
+        project: ``--project``.
+        catalog: ``--catalog``.
+        version: ``--version``.
+        spec_file: ``--spec FILE``.
+
+    Returns:
+        ``(reference, None)`` or ``(None, spec_document)``.
+
+    Raises:
+        CheckInputError: Both or neither of a version and ``--spec``.
+    """
+    if spec_file is not None:
+        if project or catalog or version is not None:
+            raise CheckInputError("--spec FILE checks against a file; leave out --project, --catalog and --version.")
+        return None, read_local_document(spec_file)
+    if version is None:
+        raise CheckInputError("Give --project (or --catalog) with --version, or --spec FILE.")
+    return spec_reference(project=project, catalog=catalog, version=version), None
+
+
 @app.command("check")
 def check_exchanges(
     ctx: typer.Context,
@@ -371,10 +398,15 @@ def check_exchanges(
     ),
     project: Optional[str] = typer.Option(None, "--project", help="Project slug or id to check against."),
     catalog: Optional[str] = typer.Option(None, "--catalog", help="Catalog item slug or id to check against, instead of --project."),
-    version: str = typer.Option(
-        ...,
+    version: Optional[str] = typer.Option(
+        None,
         "--version",
-        help="Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only).",
+        help="Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required with --project / --catalog.",
+    ),
+    spec_file: Optional[str] = typer.Option(
+        None,
+        "--spec",
+        help="Check against this OpenAPI / Swagger file (or folder, or .zip / .tar.gz) instead of an imported version. Normalized in memory on the server; nothing is stored.",
     ),
     source: Optional[str] = typer.Option(
         None,
@@ -437,7 +469,7 @@ def check_exchanges(
             raise CheckInputError("--out writes the --format rendering; give --format junit, md or sarif.")
         if as_json and output_format is not None and out is None:
             raise CheckInputError("--json and --format both print to stdout; write the --format rendering with --out FILE.")
-        spec = spec_reference(project=project, catalog=catalog, version=version)
+        spec, spec_document = _check_target(project=project, catalog=catalog, version=version, spec_file=spec_file)
         hint = operation_hint(operation)
         rules = parse_ignore_rules(ignore)
         filters = parse_har_filters(har_filter)
@@ -466,7 +498,13 @@ def check_exchanges(
                 [_read_input(path) for path in paths], source=source, har_filters=filters, operation=hint
             ).exchanges
         body = build_request_body(
-            spec=spec, exchanges=exchanges, profile=profile, mode=mode, ignore=rules, base_path=base_path
+            spec=spec,
+            exchanges=exchanges,
+            profile=profile,
+            mode=mode,
+            ignore=rules,
+            base_path=base_path,
+            spec_document=spec_document,
         )
     except CheckInputError as exc:
         typer.echo(str(exc), err=True)
@@ -508,10 +546,15 @@ def check_trace(
     ),
     project: Optional[str] = typer.Option(None, "--project", help="Project whose version stores the workflow."),
     catalog: Optional[str] = typer.Option(None, "--catalog", help="Catalog item that stores the workflow, instead of --project."),
-    version: str = typer.Option(
-        ...,
+    version: Optional[str] = typer.Option(
+        None,
         "--version",
-        help="Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only).",
+        help="Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required unless --arazzo.",
+    ),
+    arazzo: Optional[str] = typer.Option(
+        None,
+        "--arazzo",
+        help="Read the workflow from this Arazzo file (or folder, or archive) instead of a stored version. Needs --spec. Nothing is stored.",
     ),
     workflow: Optional[str] = typer.Option(
         None,
@@ -530,7 +573,7 @@ def check_trace(
     spec: Optional[str] = typer.Option(
         None,
         "--spec",
-        help="The OpenAPI version the steps are checked against, as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to.",
+        help="The OpenAPI the steps are checked against: a file, folder or archive in the working tree (read when the path exists), or a version as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to.",
     ),
     profile: str = typer.Option("balanced", "--profile", help=f"Strictness: {', '.join(PROFILES)}."),
     mode: str = typer.Option(
@@ -573,7 +616,17 @@ def check_trace(
             raise CheckInputError("--out writes the --format rendering; give --format junit, md or sarif.")
         if as_json and output_format is not None and out is None:
             raise CheckInputError("--json and --format both print to stdout; write the --format rendering with --out FILE.")
-        reference = trace_reference(project=project, catalog=catalog, version=version)
+        if arazzo is not None:
+            if project or catalog or version is not None:
+                raise CheckInputError("--arazzo FILE holds the workflow; leave out --project, --catalog and --version.")
+            if not spec:
+                raise CheckInputError("--arazzo FILE needs --spec: the OpenAPI file (or version) its steps call.")
+            reference, workflow_document = None, read_local_document(arazzo, option="--arazzo")
+        else:
+            if version is None:
+                raise CheckInputError("Give --project (or --catalog) with --version, or --arazzo FILE.")
+            reference, workflow_document = trace_reference(project=project, catalog=catalog, version=version), None
+        spec_document = read_local_document(spec) if is_local_path(spec) else None
         rules = parse_ignore_rules(ignore)
         item = _read_input(file)
         kind, trace = resolve_source(item.label, item.data, source)
@@ -588,11 +641,13 @@ def check_trace(
             raw=item.data,
             inputs=inputs_doc,
             har_filter=har_filter,
-            spec=spec,
+            spec=None if spec_document is not None else spec,
             profile=profile,
             mode=mode,
             ignore=rules,
             base_path=base_path,
+            workflow_document=workflow_document,
+            spec_document=spec_document,
         )
     except CheckInputError as exc:
         typer.echo(str(exc), err=True)
@@ -651,6 +706,16 @@ def test_contracts(
         None,
         "--version",
         help="Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published').",
+    ),
+    spec_file: str | None = typer.Option(
+        None,
+        "--spec",
+        help="Check every contract file against this OpenAPI / Swagger file (or folder, or archive) instead of the version its policy names. Nothing is stored.",
+    ),
+    arazzo: str | None = typer.Option(
+        None,
+        "--arazzo",
+        help="Read trace cases' workflow from this Arazzo file (or folder, or archive) instead of a stored version.",
     ),
     profile: str | None = typer.Option(
         None,
@@ -712,6 +777,12 @@ def test_contracts(
         _test_usage("--record stores a run of a contract file's saved contract; a saved contract's run is stored already.")
     if version is not None and not version.strip():
         _test_usage("--version must not be empty.")
+    if (spec_file or arazzo) and saved_mode:
+        _test_usage("--spec and --arazzo check contract files; saved contracts run against imported versions.")
+    if spec_file and version is not None:
+        _test_usage("--spec FILE replaces the version; give --spec or --version, not both.")
+    if (spec_file or arazzo) and record:
+        _test_usage("--record stores runs against imported versions; leave out --spec and --arazzo.")
     if profile is not None and profile not in PROFILES:
         _test_usage(f"--profile must be one of {', '.join(PROFILES)}.")
 
@@ -726,8 +797,15 @@ def test_contracts(
 
     progress_on = sys.stderr.isatty() and not as_json
     needs_ci = record or saved_mode
+    try:
+        spec_document = read_local_document(spec_file) if spec_file else None
+        workflow_document = read_local_document(arazzo, option="--arazzo") if arazzo else None
+    except CheckInputError as exc:
+        _test_usage(str(exc))
     options = SuiteOptions(
         version=version.strip() if version else None,
+        spec_document=spec_document,
+        workflow_document=workflow_document,
         profile=profile,
         tags=tuple(tag or ()),
         names=tuple(case or ()),
