@@ -29,6 +29,10 @@
     {"id": "err-http-length", "source": "http", "input": "err-http-length.http"},
     {"id": "err-http-br", "source": "http", "input": "err-http-br.http"},
     {"id": "err-curl-file", "source": "curl", "input": "err-curl-file.sh"},
-    {"id": "err-curl-quote", "source": "curl", "input": "err-curl-quote.sh"}
+    {"id": "err-curl-quote", "source": "curl", "input": "err-curl-quote.sh"},
+    {"id": "message-list", "source": "message", "input": "message-list.json"},
+    {"id": "message-single", "source": "message", "input": "message-single.json"},
+    {"id": "json-message", "source": "json", "input": "json-message.json"},
+    {"id": "err-message-field", "source": "message", "input": "err-message-field.json"}
   ]
 }

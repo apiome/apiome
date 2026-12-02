@@ -250,7 +250,7 @@ def _snapshot_exchange(case: Mapping[str, Any]) -> Json:
     if case.get("operation") is not None:
         out["operation"] = case["operation"]
     out["expect"] = case.get("expect") or "valid"
-    for side in ("request", "response"):
+    for side in ("request", "response", "message"):
         if side in exchange:
             out[side] = exchange[side]
     return out
@@ -471,7 +471,7 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
         ``unresolved`` or ``byOperation``.
     """
     by_verdict = {name: 0 for name in VERDICTS}
-    by_operation: Dict[Tuple[str, str], Json] = {}
+    by_operation: Dict[Tuple[str, str, str], Json] = {}
     by_code: Dict[str, Json] = {}
     unresolved = 0
     for entry in entries:
@@ -484,7 +484,9 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
         elif operation is None:
             unresolved += 1
         if operation is not None:
-            key = (str(operation.get("path")), str(operation.get("method")))
+            # The messages of one channel share a path and a method: their key tells them apart.
+            message = str(operation.get("message") or "") if operation.get("protocol") == "message" else ""
+            key = (str(operation.get("path")), str(operation.get("method")), message)
             row = by_operation.setdefault(
                 key,
                 {
@@ -519,10 +521,26 @@ def _result(plan: RunPlan, entries: Sequence[Mapping[str, Any]]) -> Tuple[str, J
         counts[str(entry.get("verdict"))] = counts.get(str(entry.get("verdict")), 0) + 1
     counts["disabled"] = plan.disabled
     extra = {
-        "coverage": report_coverage(plan.spec.document, coverage_entries(entries)),
+        "coverage": report_coverage(plan.spec.document, coverage_entries(entries), _run_asyncapi(plan, entries)),
         "expiredIgnores": [rule.to_dict() for rule in plan.policy.expired_rules(plan.today)],
     }
     return overall_verdict(counts), counts, extra
+
+
+def _run_asyncapi(plan: Any, entries: Sequence[Mapping[str, Any]]) -> Optional[Mapping[str, Any]]:
+    """The version's AsyncAPI document, when the run checked an event message (SCT-8.1).
+
+    Args:
+        plan: The run's plan (its ``spec``).
+        entries: The run's report entries.
+
+    Returns:
+        The document, or ``None`` when no entry is a message (it is then never read) or the
+        version has none.
+    """
+    if not any(entry.get("protocol") == "message" for entry in entries):
+        return None
+    return plan.spec.asyncapi_document()
 
 
 def coverage_entries(entries: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:

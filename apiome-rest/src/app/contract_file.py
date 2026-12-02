@@ -109,7 +109,7 @@ TOP_KEYS = (
 )
 
 #: Keys of an inline case, in canonical order (the SCT-1.3 exchange keys plus ``tags`` / ``enabled``).
-CASE_KEYS = ("name", "expect", "operation", "tags", "enabled", "protocol", "request", "response")
+CASE_KEYS = ("name", "expect", "operation", "tags", "enabled", "protocol", "request", "response", "message")
 
 #: Keys of a ``$file`` case, in canonical order.
 FILE_CASE_KEYS = (FILE_KEY, "name", "expect", "operation", "tags", "enabled")
@@ -495,9 +495,10 @@ def resolve_cases(
 
 
 def _compact_exchange(exchange: Mapping[str, Any]) -> Json:
-    """A canonical exchange's sides with the defaults left out (empty ``headers``)."""
+    """A canonical exchange's sides with the defaults left out (empty ``headers``). An event
+    message (``protocol: message``, SCT-8.1) has one side, ``message``."""
     out: Json = {}
-    for side in ("request", "response"):
+    for side in ("request", "response", "message"):
         if side not in exchange:
             continue
         part = dict(exchange[side])
@@ -620,7 +621,7 @@ def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") 
         exchange: Json = {}
         if case.get("protocol"):
             exchange["protocol"] = case["protocol"]
-        for side in ("request", "response"):
+        for side in ("request", "response", "message"):
             if side in case:
                 exchange[side] = case[side]
         files[path] = dump_json({"format": EXCHANGE_FORMAT, "exchanges": [exchange]})

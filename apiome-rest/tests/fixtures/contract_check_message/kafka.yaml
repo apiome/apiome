@@ -1,0 +1,282 @@
+description: >-
+  AsyncAPI 3.0 on Kafka. Three channels, one per payload language (JSON Schema, Avro, Protobuf),
+  the Kafka message binding's key schema, and a channel with two messages told apart by the
+  correlation id and by the payload.
+spec:
+  asyncapi: 3.0.0
+  info:
+    title: Orders events (Kafka)
+    version: 1.0.0
+  defaultContentType: application/json
+  servers:
+    production:
+      host: kafka.example.com:9092
+      protocol: kafka
+  channels:
+    orderCreated:
+      address: orders.{region}.created
+      parameters:
+        region:
+          enum: [eu, us]
+      bindings:
+        kafka:
+          topic: orders.created
+          partitions: 6
+      messages:
+        OrderCreated:
+          $ref: '#/components/messages/OrderCreated'
+    orderShipped:
+      address: orders.shipped
+      messages:
+        OrderShipped:
+          $ref: '#/components/messages/OrderShipped'
+    orderCancelled:
+      address: orders.cancelled
+      messages:
+        OrderCancelled:
+          $ref: '#/components/messages/OrderCancelled'
+    orderUpdates:
+      address: orders.updates
+      messages:
+        OrderPaid:
+          $ref: '#/components/messages/OrderPaid'
+        OrderRefunded:
+          $ref: '#/components/messages/OrderRefunded'
+  operations:
+    publishOrderCreated:
+      action: send
+      channel:
+        $ref: '#/channels/orderCreated'
+    publishOrderShipped:
+      action: send
+      channel:
+        $ref: '#/channels/orderShipped'
+    receiveOrderCancelled:
+      action: receive
+      channel:
+        $ref: '#/channels/orderCancelled'
+  components:
+    messages:
+      OrderCreated:
+        name: OrderCreated
+        title: Order created
+        contentType: application/json
+        correlationId:
+          location: $message.header#/correlation-id
+        headers:
+          type: object
+          required: [correlation-id]
+          properties:
+            correlation-id:
+              type: string
+              minLength: 4
+            retries:
+              type: integer
+              minimum: 0
+        bindings:
+          kafka:
+            key:
+              type: integer
+              minimum: 1
+        payload:
+          $ref: '#/components/schemas/Order'
+      OrderShipped:
+        name: OrderShipped
+        contentType: application/vnd.apache.avro+json
+        payload:
+          schemaFormat: application/vnd.apache.avro;version=1.9.0
+          schema:
+            type: record
+            name: OrderShipped
+            namespace: com.example.orders
+            fields:
+              - name: orderId
+                type: long
+              - name: carrier
+                type:
+                  type: enum
+                  name: Carrier
+                  symbols: [DHL, UPS]
+              - name: trackingCode
+                type: ['null', string]
+                default: null
+              - name: parcels
+                type:
+                  type: array
+                  items:
+                    type: record
+                    name: Parcel
+                    fields:
+                      - name: weightGrams
+                        type: int
+      OrderCancelled:
+        name: OrderCancelled
+        contentType: application/x-protobuf
+        payload:
+          schemaFormat: application/vnd.google.protobuf;version=3
+          schema: |
+            syntax = "proto3";
+            package orders.v1;
+            message OrderCancelled {
+              int64 order_id = 1;
+              string reason = 2;
+              repeated string item_ids = 3;
+            }
+      OrderPaid:
+        name: OrderPaid
+        payload:
+          type: object
+          required: [orderId, amount]
+          additionalProperties: false
+          properties:
+            orderId:
+              type: integer
+            amount:
+              type: number
+      OrderRefunded:
+        name: OrderRefunded
+        correlationId:
+          location: $message.payload#/refundId
+        payload:
+          type: object
+          required: [orderId, refundId]
+          additionalProperties: false
+          properties:
+            orderId:
+              type: integer
+            refundId:
+              type: string
+    schemas:
+      Order:
+        type: object
+        required: [orderId, status]
+        properties:
+          orderId:
+            type: integer
+          status:
+            type: string
+            enum: [new, paid]
+          note:
+            type: string
+messages:
+  # ---- JSON Schema payload ------------------------------------------------------------------
+  - name: JSON Schema payload that fits
+    verdict: passed
+    channel: orders.eu.created
+    key: '42'
+    headers: {correlation-id: c-7781, retries: 2}
+    contentType: application/json
+    payload: {orderId: 42, status: new}
+  - name: JSON Schema payload with a wrong type and an unknown enum value
+    verdict: failed
+    channel: orders.eu.created
+    headers: {correlation-id: c-7782}
+    payload: {orderId: '42', status: gone}
+  - name: Headers that do not fit, and a content type the message does not declare
+    verdict: failed
+    channel: orders.eu.created
+    headers: {retries: many, x-extra: '1'}
+    contentType: text/plain
+    payload: {orderId: 42, status: paid}
+  - name: A negative case the spec rejects
+    verdict: passed
+    expect: invalid
+    channel: orders.eu.created
+    headers: {correlation-id: c-7783}
+    payload: {orderId: 42}
+  - name: No payload where one is declared
+    verdict: failed
+    channel: orders.eu.created
+    headers: {correlation-id: c-7784}
+  # ---- Avro payload -------------------------------------------------------------------------
+  - name: Avro payload that fits
+    verdict: passed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payload: {orderId: 42, carrier: DHL, parcels: [{weightGrams: 120}]}
+  - name: Avro payload with a union written in Avro's JSON encoding
+    verdict: passed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payload: {orderId: 42, carrier: UPS, trackingCode: {string: 1Z999}, parcels: []}
+  - name: Avro payload with a wrong type, an unknown symbol, a missing field and an undeclared one
+    verdict: failed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payload: {orderId: '42', carrier: FEDEX, extra: 1}
+  - name: Avro binary payload that fits
+    verdict: passed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payloadBase64: VAICCjFaOTk5AvABAA==
+  - name: Avro binary payload behind a schema-registry prefix
+    verdict: passed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payloadBase64: AAAAAAdUAgIKMVo5OTkC8AEA
+  - name: Avro binary payload that is cut short
+    verdict: failed
+    channel: orders.shipped
+    messageId: OrderShipped
+    payloadBase64: VAICCg==
+  # ---- Protobuf payload ---------------------------------------------------------------------
+  - name: Protobuf payload that fits (proto3 JSON)
+    verdict: passed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payload: {orderId: '42', reason: late, itemIds: [a, b]}
+  - name: Protobuf payload with a field the message type does not declare
+    verdict: failed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payload: {orderId: 42, why: late}
+  - name: Protobuf payload with a value of the wrong type
+    verdict: failed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payload: {orderId: forty-two}
+  - name: Protobuf binary payload that fits
+    verdict: passed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payloadBase64: CCoSBGxhdGUaAWEaAWI=
+  - name: Protobuf binary payload with an unknown field
+    verdict: failed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payloadBase64: CCoSBGxhdGUaAWEaAWJIAQ==
+  - name: Protobuf binary payload that does not parse
+    verdict: failed
+    channel: orders.cancelled
+    messageId: OrderCancelled
+    payloadBase64: Cv//
+  # ---- Unresolved: always unchecked ---------------------------------------------------------
+  - name: A channel the spec does not declare
+    verdict: unchecked
+    channel: payments/refunded
+    payload: {orderId: 42}
+  - name: A message the channel does not declare
+    verdict: unchecked
+    channel: orders.eu.created
+    messageId: OrderArchived
+    payload: {orderId: 42}
+  # ---- Kafka: the record key, and two messages on one topic ---------------------------------
+  - name: A record key that does not satisfy the binding's key schema
+    verdict: failed
+    channel: orders.us.created
+    key: '0'
+    headers: {correlation-id: c-7785}
+    payload: {orderId: 1, status: new}
+  - name: One of two messages on a topic, told apart by the payload
+    verdict: passed
+    channel: orders.updates
+    payload: {orderId: 1, amount: 2.5}
+  - name: One of two messages on a topic, told apart by the correlation id
+    verdict: passed
+    channel: orders.updates
+    correlationId: r-1
+    payload: {orderId: 1, refundId: r-1}
+  - name: A payload that fits neither message of the topic
+    verdict: unchecked
+    channel: orders.updates
+    payload: {orderId: 1}

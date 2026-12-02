@@ -99,10 +99,12 @@ def test_every_rule_code_is_produced_by_a_fixture() -> None:
     """SCT-2.7 acceptance: each SCT-2.4 rule code is reported by at least one fixture.
 
     The ``workflow.*`` codes belong to a trace check (SCT-4.2), which the corpus of single
-    exchanges cannot produce; ``tests/test_contract_trace_check.py`` holds their fixtures.
+    exchanges cannot produce; ``tests/test_contract_trace_check.py`` holds their fixtures. The
+    ``message.*`` codes belong to an event message checked against an AsyncAPI document
+    (SCT-8.1); ``tests/test_contract_check_message.py`` holds theirs.
     """
     produced = corpus.produced_codes([_report(fixture) for fixture in FIXTURES])
-    missing = sorted(code for code in set(RULES) - set(produced) if not code.startswith("workflow."))
+    missing = sorted(code for code in set(RULES) - set(produced) if not code.startswith(("workflow.", "message.")))
     assert not missing, f"no fixture produces {missing}; add a case that does"
     assert set(produced) <= set(RULES), f"unregistered codes: {sorted(set(produced) - set(RULES))}"
 

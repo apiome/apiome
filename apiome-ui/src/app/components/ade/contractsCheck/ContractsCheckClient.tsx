@@ -8,9 +8,10 @@
  *
  * 1. **Against** — the project, the version (drafts included) and, optionally, the operation
  *    (*Detect from the request* by default);
- * 2. **Your payload** — *Request and response* (a structured form), *Paste* (raw HTTP, curl or
- *    exchange JSON, detected) or *Upload* (a HAR capture or exchange files, listed and chosen),
- *    with the strictness and how the response is read;
+ * 2. **Your payload** — *Request and response* (a structured form), *Paste* (raw HTTP, curl,
+ *    exchange JSON or event messages, detected) or *Upload* (a HAR capture, exchange files or
+ *    event messages, listed and chosen), with the strictness and how the response is read. An
+ *    event message (SCT-8.1) is checked against the version's AsyncAPI channels, not an operation;
  * 3. **Result** — the verdict, the resolved operation and the findings grouped by part, each with
  *    the spec fragment beside what was sent; body findings are also marked in the body editor.
  *
@@ -427,7 +428,8 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
     project,
     version,
     catalog,
-    operation: badOperation ? '' : operation.trim(),
+    // `--operation` hints HTTP exchanges; a file of messages has none to hint.
+    operation: badOperation || pasteSource === 'message' ? '' : operation.trim(),
     profile,
     mode,
     ignore,

@@ -59,7 +59,8 @@ In **Against**:
   status empty to check the request only. A body with a JSON `Content-Type` is checked as you type:
   the line under the editor says where the text stops being JSON. A body with no `Content-Type` is
   read as JSON when it parses.
-- **Paste** — one box for raw HTTP, a curl command or an [exchange document](exchange-format.mdx).
+- **Paste** — one box for raw HTTP, a curl command, an [exchange document](exchange-format.mdx) or
+  [event messages](contracts-other-protocols.mdx).
   The page says what it detected, for example **Detected: curl**. A curl command holds a request
   only.
 - **Upload** — **drop a HAR capture or exchange files** on the box, or **click it** to browse. The
@@ -465,7 +466,7 @@ Your account needs **view** on **Versions**. An API key needs the `contracts:che
 | --- | --- |
 | `spec` | **Required.** The version to check against: `project/{slug}/{version}`, or `catalog/{item}/{version}` for a Catalog item. `{version}` is a version label (a draft's too), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published version). |
 | `exchanges` | An [exchange document](exchange-format.mdx#the-document), one exchange, or an array of exchanges. |
-| `input` | Instead of `exchanges`: raw text — exchange JSON, a HAR capture, HTTP messages or a curl command. |
+| `input` | Instead of `exchanges`: raw text — exchange JSON, a HAR capture, HTTP messages, a curl command or [event messages](contracts-other-protocols.mdx). |
 | `source` | How to read `input`: `json`, `har`, `http` or `curl`. Left out, it is detected. |
 | `profile` | `strict`, `balanced` (the default) or `lenient` — see [Strictness profiles](contract-findings.mdx#strictness-profiles). |
 | `mode` | `provider` (the default) or `consumer` — see [Provider and consumer reading](#provider-and-consumer-reading). |
@@ -513,7 +514,7 @@ answered in part. Every refusal carries a `code` in its `detail`.
 | 422 | `contracts-check-request-invalid` | The body is not JSON, or a field is wrong. The message names the field. |
 | 422 | `contracts-check-input-unreadable` | The exchanges cannot be read. `reason`, `index`, `line` and `location` say where. |
 | 422 | `contracts-check-policy-invalid` | An ignore rule cannot be used. The message names it. |
-| 422 | `contracts-check-spec-unreadable` | The version has no HTTP operations to check against. |
+| 422 | `contracts-check-spec-unreadable` | The version has no HTTP operations and no AsyncAPI channels to check against. |
 | 429 | `contracts-check-rate-limited` | The workspace ran more checks this minute than its budget allows. Wait for `Retry-After`. |
 
 Checks are counted, not written to the access audit: nothing is stored, so there is nothing to

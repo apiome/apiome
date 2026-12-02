@@ -1,0 +1,298 @@
+---
+title: "Event messages and AsyncAPI"
+description: Check Kafka, AMQP and WebSocket messages against the channels of an AsyncAPI version.
+sidebar_position: 8.5
+tags: [contracts, testing, asyncapi, events, messages, kafka, amqp, websocket, avro, protobuf, channels, reference]
+---
+
+import Screenshot from '@site/src/components/Screenshot';
+
+Not every call is a request and a response. A service that publishes `order.created` to a topic makes
+a promise too: about the headers it sends, the key it partitions on and the shape of the payload.
+A contract check reads such a message the way it reads an HTTP call, against the **AsyncAPI**
+document of a version instead of its operations.
+
+Everything else stays as it is for HTTP: the verdicts, the [strictness profiles and ignore
+rules](contract-findings.mdx), [saved contracts](saved-contracts.mdx), [runs](contract-runs.mdx) and
+the [CLI](contracts-cli.mdx).
+
+## What a message is
+
+A message has a **channel** — the topic, queue, routing key or socket address it travelled on — and
+any of a key, a correlation id, headers and a payload. Write it plainly:
+
+```json title="messages.json"
+{
+  "messages": [
+    {
+      "name": "Order created",
+      "channel": "orders.eu.created",
+      "key": "42",
+      "headers": { "correlation-id": "c-7781", "retries": 2 },
+      "contentType": "application/json",
+      "payload": { "orderId": 42, "status": "new" }
+    }
+  ]
+}
+```
+
+One message, an array of messages and `{"messages": [...]}` all read the same.
+
+| Field | What it holds |
+| --- | --- |
+| `channel` | The address the message was sent to, such as `orders.eu.created`, or the channel's id in the spec. `topic` is another name for it. |
+| `messageId` | The message's name in the spec. Give it when a channel carries more than one message. |
+| `key` | The record key, as text. |
+| `correlationId` | The correlation id you expect the message to carry. |
+| `headers` | A map of names to values, or a list of `{name, value}` pairs when order or repeats matter. |
+| `contentType` | The payload's media type. |
+| `payload` | The payload: any JSON value, or text. |
+| `payloadBase64` | Instead of `payload`: the payload's bytes, for a binary Avro or Protobuf message. |
+| `name`, `expect` | A name for the report, and `invalid` for a [negative case](contract-findings.mdx#negative-cases). |
+
+A message needs a `channel`, a `messageId` or both.
+
+### As an exchange
+
+Inside an [exchange document](exchange-format.mdx) a message is an exchange with
+`protocol: message`. It carries a `message` instead of a `request` and a `response`:
+
+```json
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "message",
+      "name": "Order created",
+      "message": {
+        "channel": "orders.eu.created",
+        "key": "42",
+        "headers": [{ "name": "correlation-id", "value": "c-7781" }],
+        "payload": { "contentType": "application/json", "json": { "orderId": 42, "status": "new" } }
+      }
+    }
+  ]
+}
+```
+
+The payload is a body like any other: exactly one of `json`, `text` and `base64`. One document may
+hold HTTP exchanges and messages together.
+
+## In the app
+
+1. Open **Contracts** in the **Ship** group of the rail, then the **Check** tab.
+2. Under **Against**, choose the **Project** and the **Version**. The version needs AsyncAPI channels:
+   an imported AsyncAPI document, or a version whose channels you designed in Apiome.
+3. Under **Your payload**, open **Paste** and paste the messages. The line under the box reads
+   **Detected: event messages** with the count. Or open **Upload** and drop a file of messages; each
+   message is a row marked **MESSAGE**.
+4. Click **Check**.
+
+<Screenshot id="contracts-check-message" alt="A failed message check: the resolved message OrderCreated on its channel, the tiles, and findings grouped under Message headers and Message payload" />
+
+The result names the message that was found — **MESSAGE**, the channel's address and the message's
+name — and groups the findings under **Message · headers**, **Message · key** and
+**Message · payload**. Each finding shows what the spec expects beside what you sent.
+
+**Operation** under **Against** is for HTTP calls. It is not applied to a message: a message is
+found by its channel.
+
+To keep a checked message, click **Save as a contract case**. It becomes a case of a
+[saved contract](saved-contracts.mdx) and runs against every version the contract follows. On the
+contract's **Cases** tab a message case shows **MESSAGE** and its channel. The case editor shows a
+message read-only; to change one, replace it from the **Check** tab or edit the
+[contract file](contract-files.mdx).
+
+## How the message is found
+
+A check first decides which message of the spec yours is. It narrows in this order and stops as
+soon as one message is left:
+
+1. **Channel.** `channel` is matched against each channel's id and its address. An address template
+   matches too: `orders.eu.created` is the channel `orders.{region}.created`.
+2. **Message name.** `messageId` is matched, ignoring case, against the message's key in the spec,
+   its `name`, its `messageId` and its `title`.
+3. **Correlation id.** A message that declares a `correlationId` location is kept when your message
+   carries a value there — the value of `correlationId` when you gave one.
+4. **Payload.** The one message whose payload schema your payload fits. This is how a `oneOf` of
+   messages, or a WebSocket channel that carries every message, is told apart.
+
+A message that does not land on exactly one message of the spec is **Unchecked**. It is never passed
+and never failed, whatever it expects, and the result says why:
+
+| Outcome | What happened | What to do |
+| --- | --- | --- |
+| `no-channel` | No channel has that id or an address that matches. Also the outcome when the version has no AsyncAPI channels at all. | Fix `channel`, or check against the version that declares it. |
+| `no-message` | The channel was found, and it declares no message with that `messageId`. The reason lists the ones it has. | Fix `messageId`. |
+| `ambiguous` | More than one message is left, and neither the correlation id nor the payload tells them apart. The result lists them. | Add `messageId`. |
+
+## What is checked
+
+| Part | The rule |
+| --- | --- |
+| Content type | `contentType` must be the one the message declares, or the document's `defaultContentType`. |
+| Headers | Each header is checked against the message's `headers` schema. A header the schema does not declare is a warning. A required header that is missing is an error in the provider reading. |
+| Key | With a Kafka binding, `key` is checked against the binding's `key` schema. |
+| Correlation id | When the message declares a `correlationId` location, your message must carry a value there. |
+| Payload | Checked against the payload schema, in the schema's own language. |
+
+Headers and keys travel as text. A header whose schema says `type: integer` is satisfied by `"2"`,
+and a key schema of `type: integer` by `"42"`.
+
+The rule codes start with `message.` and are listed under
+[Message rules](contract-findings.mdx#message-rules). A finding points into your message
+(`/message/payload/json/orderId`) and into the AsyncAPI document.
+
+### Payload languages
+
+| Schema format | What you can send | Notes |
+| --- | --- | --- |
+| JSON Schema, the AsyncAPI Schema Object, OpenAPI Schema | A JSON `payload` | The default when a message names no `schemaFormat`. |
+| Avro (`application/vnd.apache.avro`) | A JSON `payload`, or `payloadBase64` with the binary encoding | A union may be written plainly (`"1Z999"`) or in Avro's JSON encoding (`{"string": "1Z999"}`). Binary payloads behind a five-byte schema-registry prefix are read. |
+| Protobuf (`application/vnd.google.protobuf`) | A JSON `payload` in proto3 JSON, or `payloadBase64` with the wire format | The schema is the `.proto` text. A field the message type does not declare is a finding, in JSON and on the wire. |
+
+A payload in any other schema language — RAML, for example — is **Unchecked**, with the reason. So
+is a payload whose Avro schema is not valid, or whose `.proto` text does not compile. A check never
+reports *passed* for something it could not read.
+
+When a `.proto` file declares several message types, the one whose name matches the message is used.
+
+### Provider and consumer reading
+
+**Read the response as** applies to messages as well:
+
+- **Provider** — the message is what the publisher really sent. It must be complete: every required
+  header and every required payload field is there.
+- **Consumer** — the message is what a subscriber relies on. Only what it carries is checked; a
+  missing required header or field is not a finding.
+
+### Kafka, AMQP and WebSocket
+
+The check reads the same parts on every binding:
+
+| Binding | `channel` is | What the binding adds |
+| --- | --- | --- |
+| Kafka | The topic | The record `key`, checked against `bindings.kafka.key` of the message. |
+| AMQP | The routing key or queue | Nothing more: the exchange and queue settings describe the broker, not a message. |
+| WebSocket | The socket's path | Nothing more. One channel usually carries every message, so name the message with `messageId` or let the payload tell them apart. |
+
+AsyncAPI 2.x and 3.x documents are both read.
+
+## From the CLI
+
+`apiome contract check` reads a file of messages like any other input. The source is detected; name
+it with `--from message` when you pipe from stdin or want to be explicit:
+
+```bash
+apiome contract check messages.json --from message --project orders-events --version 1.0.0
+```
+
+```text
+Contract check against project/orders-events/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 Order created
+    MESSAGE orders.eu.created → MESSAGE orders.{region}.created (OrderCreated)
+
+[failed] #2 Order created, wrong status
+    MESSAGE orders.eu.created → MESSAGE orders.{region}.created (OrderCreated)
+    error  message.payload.schema  expected integer but got "42" at /message/payload/json/orderId
+
+[unchecked] #3 Unknown topic
+    MESSAGE payments.refunded → unresolved (no-channel)
+    No channel of the spec has the id or an address matching 'payments.refunded'.
+
+Summary: 1 passed · 1 failed · 1 unchecked
+```
+
+`--profile`, `--mode`, `--ignore`, `--format` and the exit codes work as they do for HTTP; see
+[Contracts from the CLI](contracts-cli.mdx). `--operation` is a hint for HTTP exchanges and is not
+set on a message.
+
+`--spec FILE` checks against an OpenAPI or Swagger file in your working tree. To check messages,
+import the AsyncAPI document and name the version.
+
+## From the API
+
+Send messages to the same call as HTTP exchanges, [`POST /v1/tenants/{tenant}/contracts/check`](/reference/rest/contracts):
+
+```bash
+curl -X POST "$APIOME_BASE_URL/v1/tenants/$APIOME_TENANT_ID/contracts/check" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "spec": "project/orders-events/1.0.0",
+    "input": "{\"channel\": \"orders.eu.created\", \"payload\": {\"orderId\": 42, \"status\": \"new\"}}",
+    "source": "message"
+  }'
+```
+
+`input` with `source: "message"` takes messages written plainly. `exchanges` takes an exchange
+document whose exchanges have `protocol: message`.
+
+In the report a message entry has `"protocol": "message"`, and its resolved `operation` reads like
+an operation with three more fields:
+
+```json
+{
+  "operationId": "OrderCreated",
+  "method": "MESSAGE",
+  "path": "orders.{region}.created",
+  "pointer": "/channels/orderCreated/messages/OrderCreated",
+  "protocol": "message",
+  "channel": "orderCreated",
+  "message": "OrderCreated",
+  "action": "send"
+}
+```
+
+Because a message is named like an operation, an ignore rule's `operation` takes `OrderCreated` or
+`MESSAGE orders.{region}.created`, and the report's `coverage` lists the version's messages beside
+its operations.
+
+A version with AsyncAPI channels and no HTTP operations can be checked. A version with neither is
+refused with `422 contracts-check-spec-unreadable`.
+
+## In a saved contract
+
+A [contract file](contract-files.mdx) holds a message case the way an exchange document holds a
+message:
+
+```yaml title="orders-events.contract.yaml"
+format: apiome.contract/v1
+name: Orders events
+project: orders-events
+cases:
+  - name: Order created
+    protocol: message
+    message:
+      channel: orders.eu.created
+      headers:
+        - { name: correlation-id, value: c-7781 }
+      payload:
+        contentType: application/json
+        json: { orderId: 42, status: new }
+```
+
+Adding cases from raw text (`input`) accepts `source: message`. When a case is saved, credentials in
+its headers and payload are replaced with a placeholder, as for an HTTP case. The key and the
+correlation id are kept as they are, so do not put a secret in either.
+
+To change a message case over the API, `PATCH …/contracts/{slug}/cases/{case_id}` takes the new
+message in `event`. The field is not called `message` because `message` is the revision's note.
+
+## What is not checked
+
+- **Channel parameters.** `orders.eu.created` matches `orders.{region}.created`; `eu` is not checked
+  against the parameter's `enum`.
+- **Binding settings** other than the Kafka key: exchange types, queue names, partitions, the
+  WebSocket handshake's query and headers.
+- **Delivery.** A check reads a recorded message. It does not connect to a broker, and it says
+  nothing about ordering, retries or timing.
+
+## Related
+
+- [Check a payload](check-a-payload.mdx) — the same page for HTTP requests and responses.
+- [Contract findings](contract-findings.mdx) — every rule code, the profiles and ignore rules.
+- [The exchange format](exchange-format.mdx) — the document a message is part of.
+- [Import any format](../../bring-in/import-any-format.mdx) — bring an AsyncAPI document in.

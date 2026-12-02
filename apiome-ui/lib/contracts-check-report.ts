@@ -49,7 +49,10 @@ export interface UncheckedPart {
 
 /** How an exchange was matched to an operation. */
 export interface Resolution {
-  /** `matched`, `no-path`, `no-method`, `ambiguous` or `hint-mismatch`. */
+  /**
+   * `matched`, `no-path`, `no-method`, `ambiguous` or `hint-mismatch`; for an event message,
+   * `matched`, `no-channel`, `no-message` or `ambiguous`.
+   */
   outcome: string;
   reason: string;
   /** `request` (found from the method and path) or `hint` (picked by hand). */
@@ -64,6 +67,8 @@ export interface Resolution {
 /** One exchange of the report. */
 export interface ReportEntry {
   index: number;
+  /** An event message, checked against an AsyncAPI channel rather than an HTTP operation (SCT-8.1). */
+  message: boolean;
   name: string | null;
   method: string | null;
   target: string | null;
@@ -86,6 +91,9 @@ export interface CheckReport {
 }
 
 const VERDICT_VALUES: readonly string[] = ['passed', 'failed', 'unchecked'];
+
+/** The method the report gives an event message in place of an HTTP verb. */
+export const MESSAGE_METHOD = 'MESSAGE';
 const text = (value: unknown): string | null => (typeof value === 'string' && value ? value : null);
 
 /** Read an operation reference. */
@@ -131,6 +139,7 @@ export function readReport(body: unknown): CheckReport | null {
     return [
       {
         index: typeof raw.index === 'number' ? raw.index : position,
+        message: raw.protocol === 'message',
         name: text(raw.name),
         method: text(request.method),
         target: text(request.target),
@@ -197,6 +206,9 @@ export function operationName(operation: OperationRef): string {
  * @returns E.g. `matched by path and method`.
  */
 export function resolutionText(resolution: Resolution): string {
+  if (resolution.operation?.method === MESSAGE_METHOD) {
+    return resolution.source === 'hint' ? 'the message it names' : 'matched by its channel, correlation id or payload';
+  }
   if (resolution.outcome === 'hint-mismatch') return 'the operation you picked; the request points elsewhere';
   return resolution.source === 'hint' ? 'the operation you picked' : 'matched by path and method';
 }
@@ -225,10 +237,12 @@ export function resultTiles(entry: ReportEntry): ResultTiles {
   };
 }
 
+/** Where a finding is: the request, the response, or — for an event message — the message. */
+export type FindingSide = 'request' | 'response' | 'message';
+
 /** Findings of one part of the exchange. */
 export interface FindingGroup {
-  /** `request` or `response`. */
-  side: 'request' | 'response';
+  side: FindingSide;
   part: string;
   /** `Response · body`. */
   title: string;
@@ -236,18 +250,23 @@ export interface FindingGroup {
 }
 
 /** The order the parts are drawn in (the mockup's Notes → Failed). */
-const PART_ORDER = ['path', 'query', 'header', 'cookie', 'security', 'status', 'body'];
+const PART_ORDER = ['path', 'query', 'header', 'key', 'cookie', 'security', 'status', 'body'];
 
 /** How a part reads in a group's title. */
 const PART_LABEL: Record<string, string> = { header: 'headers', cookie: 'cookies' };
+
+/** How each side reads in a group's title. */
+const SIDE_LABEL: Record<FindingSide, string> = { request: 'Request', response: 'Response', message: 'Message' };
 
 /**
  * Which side of the exchange a pointer is in.
  *
  * @param pointer - A JSON Pointer into the exchange.
- * @returns `response` for a pointer under `/response`, else `request`.
+ * @returns `response` for a pointer under `/response`, `message` for one under `/message`, else
+ *   `request`.
  */
-export function sideOf(pointer: string): 'request' | 'response' {
+export function sideOf(pointer: string): FindingSide {
+  if (pointer === '/message' || pointer.startsWith('/message/')) return 'message';
   return pointer.startsWith('/response') ? 'response' : 'request';
 }
 
@@ -266,7 +285,8 @@ export function groupFindings(findings: readonly Finding[]): FindingGroup[] {
     const group = groups.get(key) ?? {
       side,
       part: finding.part,
-      title: `${side === 'request' ? 'Request' : 'Response'} · ${PART_LABEL[finding.part] ?? finding.part}`,
+      // A message's body is its payload.
+      title: `${SIDE_LABEL[side]} · ${side === 'message' && finding.part === 'body' ? 'payload' : (PART_LABEL[finding.part] ?? finding.part)}`,
       findings: [],
     };
     group.findings.push(finding);
@@ -274,7 +294,7 @@ export function groupFindings(findings: readonly Finding[]): FindingGroup[] {
   }
   const rank = (group: FindingGroup) => {
     const part = PART_ORDER.indexOf(group.part);
-    return (group.side === 'request' ? 0 : 100) + (part < 0 ? PART_ORDER.length : part);
+    return (group.side === 'response' ? 100 : 0) + (part < 0 ? PART_ORDER.length : part);
   };
   return [...groups.values()].sort((a, b) => rank(a) - rank(b));
 }

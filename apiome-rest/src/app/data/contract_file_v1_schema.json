@@ -110,7 +110,7 @@
     "inlineCase": {
       "type": "object",
       "additionalProperties": false,
-      "description": "An `apiome.contract.exchange/v1` exchange with the case keys `tags` and `enabled`.",
+      "description": "An `apiome.contract.exchange/v1` exchange (an HTTP exchange, or an event message with `protocol: message`) with the case keys `tags` and `enabled`.",
       "properties": {
         "name": {
           "type": "string",
@@ -146,48 +146,93 @@
         },
         "protocol": {
           "enum": [
-            "http"
+            "http",
+            "message"
           ],
           "default": "http",
-          "description": "The protocol (HTTP only in this version)."
+          "description": "`http` (the default), or `message` for an event message checked against an AsyncAPI channel."
         },
         "request": {
           "$ref": "#/$defs/request"
         },
         "response": {
           "$ref": "#/$defs/response"
+        },
+        "message": {
+          "$ref": "#/$defs/message"
         }
       },
-      "anyOf": [
-        {
-          "required": [
-            "request"
-          ]
-        },
-        {
-          "required": [
-            "response"
-          ]
-        }
-      ],
       "if": {
         "required": [
-          "request"
+          "protocol"
         ],
         "properties": {
-          "request": {
-            "not": {
-              "required": [
-                "method"
-              ]
-            }
+          "protocol": {
+            "const": "message"
           }
         }
       },
       "then": {
         "required": [
-          "operation"
-        ]
+          "message"
+        ],
+        "not": {
+          "anyOf": [
+            {
+              "required": [
+                "request"
+              ]
+            },
+            {
+              "required": [
+                "response"
+              ]
+            },
+            {
+              "required": [
+                "operation"
+              ]
+            }
+          ]
+        }
+      },
+      "else": {
+        "not": {
+          "required": [
+            "message"
+          ]
+        },
+        "anyOf": [
+          {
+            "required": [
+              "request"
+            ]
+          },
+          {
+            "required": [
+              "response"
+            ]
+          }
+        ],
+        "if": {
+          "required": [
+            "request"
+          ],
+          "properties": {
+            "request": {
+              "not": {
+                "required": [
+                  "method"
+                ]
+              }
+            }
+          }
+        },
+        "then": {
+          "required": [
+            "operation"
+          ]
+        }
       }
     },
     "fileCase": {
@@ -630,6 +675,52 @@
           "$ref": "#/$defs/body"
         }
       }
+    },
+    "message": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "An event message (`protocol: message`): the channel it travelled on and what it carried. It is checked against a channel and a message of the version's AsyncAPI document.",
+      "properties": {
+        "channel": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The address or topic the message travelled on, or a channel id of the spec."
+        },
+        "messageId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The message's name in the spec: its key, `name`, `messageId` or `title`."
+        },
+        "key": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The record key (Kafka), as text."
+        },
+        "correlationId": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The correlation id the message is expected to carry."
+        },
+        "headers": {
+          "$ref": "#/$defs/pairs",
+          "description": "Headers in the order they were sent. Names are free text; values are the text the transport carried."
+        },
+        "payload": {
+          "$ref": "#/$defs/body"
+        }
+      },
+      "anyOf": [
+        {
+          "required": [
+            "channel"
+          ]
+        },
+        {
+          "required": [
+            "messageId"
+          ]
+        }
+      ]
     }
   }
 }

@@ -1,0 +1,708 @@
+{
+  "messages": {
+    "failed": [
+      {
+        "name": "Order created",
+        "channel": "orders.eu.created",
+        "key": "42",
+        "headers": {
+          "retries": "many"
+        },
+        "contentType": "application/json",
+        "payload": {
+          "orderId": "42",
+          "status": "gone"
+        }
+      }
+    ],
+    "passed": [
+      {
+        "name": "Order created",
+        "channel": "orders.eu.created",
+        "key": "42",
+        "headers": {
+          "correlation-id": "c-7781"
+        },
+        "payload": {
+          "orderId": 42,
+          "status": "new"
+        }
+      }
+    ],
+    "ambiguous": [
+      {
+        "channel": "orders.updates",
+        "payload": {
+          "orderId": 1
+        }
+      }
+    ],
+    "noChannel": [
+      {
+        "topic": "payments.refunded",
+        "payload": {
+          "orderId": 1
+        }
+      }
+    ]
+  },
+  "exchanges": {
+    "failed": [
+      {
+        "name": "Order created",
+        "protocol": "message",
+        "expect": "valid",
+        "message": {
+          "channel": "orders.eu.created",
+          "key": "42",
+          "headers": [
+            {
+              "name": "retries",
+              "value": "many"
+            }
+          ],
+          "payload": {
+            "contentType": "application/json",
+            "json": {
+              "orderId": "42",
+              "status": "gone"
+            }
+          }
+        }
+      }
+    ],
+    "passed": [
+      {
+        "name": "Order created",
+        "protocol": "message",
+        "expect": "valid",
+        "message": {
+          "channel": "orders.eu.created",
+          "key": "42",
+          "headers": [
+            {
+              "name": "correlation-id",
+              "value": "c-7781"
+            }
+          ],
+          "payload": {
+            "json": {
+              "orderId": 42,
+              "status": "new"
+            }
+          }
+        }
+      }
+    ],
+    "ambiguous": [
+      {
+        "protocol": "message",
+        "expect": "valid",
+        "message": {
+          "channel": "orders.updates",
+          "headers": [],
+          "payload": {
+            "json": {
+              "orderId": 1
+            }
+          }
+        }
+      }
+    ],
+    "noChannel": [
+      {
+        "protocol": "message",
+        "expect": "valid",
+        "message": {
+          "channel": "payments.refunded",
+          "headers": [],
+          "payload": {
+            "json": {
+              "orderId": 1
+            }
+          }
+        }
+      }
+    ]
+  },
+  "reports": {
+    "failed": {
+      "format": "apiome.contract.check-report/v1",
+      "spec": {
+        "ref": "project/orders-events/1.0.0",
+        "versionLabel": "1.0.0"
+      },
+      "profile": "balanced",
+      "mode": "provider",
+      "basePath": null,
+      "verdict": "failed",
+      "summary": {
+        "exchanges": 1,
+        "byVerdict": {
+          "passed": 0,
+          "failed": 1,
+          "unchecked": 0
+        },
+        "unresolved": 0,
+        "byOperation": [
+          {
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "operationId": "OrderCreated",
+            "passed": 0,
+            "failed": 1,
+            "unchecked": 0
+          }
+        ],
+        "byCode": [
+          {
+            "code": "message.correlation-id.missing",
+            "count": 1,
+            "errors": 0,
+            "ignored": 0
+          },
+          {
+            "code": "message.header.required",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          },
+          {
+            "code": "message.header.schema",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          },
+          {
+            "code": "message.payload.schema",
+            "count": 2,
+            "errors": 2,
+            "ignored": 0
+          }
+        ]
+      },
+      "coverage": {
+        "total": 5,
+        "touched": 1,
+        "ratio": 0.2,
+        "operations": [
+          {
+            "operationId": "OrderCreated",
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "pointer": "/channels/orderCreated/messages/OrderCreated",
+            "protocol": "message",
+            "channel": "orderCreated",
+            "message": "OrderCreated",
+            "action": "send",
+            "exchanges": 1
+          },
+          {
+            "operationId": "OrderShipped",
+            "method": "MESSAGE",
+            "path": "orders.shipped",
+            "pointer": "/channels/orderShipped/messages/OrderShipped",
+            "protocol": "message",
+            "channel": "orderShipped",
+            "message": "OrderShipped",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderCancelled",
+            "method": "MESSAGE",
+            "path": "orders.cancelled",
+            "pointer": "/channels/orderCancelled/messages/OrderCancelled",
+            "protocol": "message",
+            "channel": "orderCancelled",
+            "message": "OrderCancelled",
+            "action": "receive",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderPaid",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderPaid",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderPaid",
+            "action": null,
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderRefunded",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderRefunded",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderRefunded",
+            "action": null,
+            "exchanges": 0
+          }
+        ]
+      },
+      "expiredIgnores": [],
+      "exchanges": [
+        {
+          "index": 0,
+          "name": "Order created",
+          "protocol": "message",
+          "request": {
+            "method": "MESSAGE",
+            "target": "orders.eu.created"
+          },
+          "resolution": {
+            "outcome": "matched",
+            "reason": "Matched message 'OrderCreated' on channel 'orderCreated' by its channel.",
+            "source": "request",
+            "operation": {
+              "operationId": "OrderCreated",
+              "method": "MESSAGE",
+              "path": "orders.{region}.created",
+              "pointer": "/channels/orderCreated/messages/OrderCreated",
+              "protocol": "message",
+              "channel": "orderCreated",
+              "message": "OrderCreated",
+              "action": "send"
+            },
+            "pathParameters": {},
+            "path": "orders.eu.created"
+          },
+          "verdict": "failed",
+          "expect": "valid",
+          "profile": "balanced",
+          "findings": [
+            {
+              "code": "message.correlation-id.missing",
+              "severity": "warning",
+              "part": "header",
+              "exchangePointer": "/message/headers",
+              "specPointer": "/components/messages/OrderCreated/correlationId",
+              "message": "the message carries no correlation id at $message.header#/correlation-id, where 'OrderCreated' declares it",
+              "expected": "$message.header#/correlation-id"
+            },
+            {
+              "code": "message.header.required",
+              "severity": "error",
+              "part": "header",
+              "exchangePointer": "/message/headers",
+              "specPointer": "/components/messages/OrderCreated/headers/required",
+              "message": "the message leaves out header 'correlation-id', which 'OrderCreated' requires",
+              "expected": [
+                "correlation-id"
+              ]
+            },
+            {
+              "code": "message.header.schema",
+              "severity": "error",
+              "part": "header",
+              "exchangePointer": "/message/headers/0/value",
+              "specPointer": "/components/messages/OrderCreated/headers/properties/retries/type",
+              "message": "header 'retries' does not satisfy its schema (type): 'many' is not of type 'integer'",
+              "expected": "integer",
+              "actual": "many",
+              "keyword": "type"
+            },
+            {
+              "code": "message.payload.schema",
+              "severity": "error",
+              "part": "body",
+              "exchangePointer": "/message/payload/json/orderId",
+              "specPointer": "/components/schemas/Order/properties/orderId/type",
+              "message": "the payload at /orderId does not satisfy its schema (type): '42' is not of type 'integer'",
+              "expected": "integer",
+              "actual": "42",
+              "keyword": "type"
+            },
+            {
+              "code": "message.payload.schema",
+              "severity": "error",
+              "part": "body",
+              "exchangePointer": "/message/payload/json/status",
+              "specPointer": "/components/schemas/Order/properties/status/enum",
+              "message": "the payload at /status does not satisfy its schema (enum): 'gone' is not one of ['new', 'paid']",
+              "expected": [
+                "new",
+                "paid"
+              ],
+              "actual": "gone",
+              "keyword": "enum"
+            }
+          ],
+          "unchecked": [],
+          "expiredIgnores": []
+        }
+      ]
+    },
+    "passed": {
+      "format": "apiome.contract.check-report/v1",
+      "spec": {
+        "ref": "project/orders-events/1.0.0",
+        "versionLabel": "1.0.0"
+      },
+      "profile": "balanced",
+      "mode": "provider",
+      "basePath": null,
+      "verdict": "passed",
+      "summary": {
+        "exchanges": 1,
+        "byVerdict": {
+          "passed": 1,
+          "failed": 0,
+          "unchecked": 0
+        },
+        "unresolved": 0,
+        "byOperation": [
+          {
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "operationId": "OrderCreated",
+            "passed": 1,
+            "failed": 0,
+            "unchecked": 0
+          }
+        ],
+        "byCode": []
+      },
+      "coverage": {
+        "total": 5,
+        "touched": 1,
+        "ratio": 0.2,
+        "operations": [
+          {
+            "operationId": "OrderCreated",
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "pointer": "/channels/orderCreated/messages/OrderCreated",
+            "protocol": "message",
+            "channel": "orderCreated",
+            "message": "OrderCreated",
+            "action": "send",
+            "exchanges": 1
+          },
+          {
+            "operationId": "OrderShipped",
+            "method": "MESSAGE",
+            "path": "orders.shipped",
+            "pointer": "/channels/orderShipped/messages/OrderShipped",
+            "protocol": "message",
+            "channel": "orderShipped",
+            "message": "OrderShipped",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderCancelled",
+            "method": "MESSAGE",
+            "path": "orders.cancelled",
+            "pointer": "/channels/orderCancelled/messages/OrderCancelled",
+            "protocol": "message",
+            "channel": "orderCancelled",
+            "message": "OrderCancelled",
+            "action": "receive",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderPaid",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderPaid",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderPaid",
+            "action": null,
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderRefunded",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderRefunded",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderRefunded",
+            "action": null,
+            "exchanges": 0
+          }
+        ]
+      },
+      "expiredIgnores": [],
+      "exchanges": [
+        {
+          "index": 0,
+          "name": "Order created",
+          "protocol": "message",
+          "request": {
+            "method": "MESSAGE",
+            "target": "orders.eu.created"
+          },
+          "resolution": {
+            "outcome": "matched",
+            "reason": "Matched message 'OrderCreated' on channel 'orderCreated' by its channel.",
+            "source": "request",
+            "operation": {
+              "operationId": "OrderCreated",
+              "method": "MESSAGE",
+              "path": "orders.{region}.created",
+              "pointer": "/channels/orderCreated/messages/OrderCreated",
+              "protocol": "message",
+              "channel": "orderCreated",
+              "message": "OrderCreated",
+              "action": "send"
+            },
+            "pathParameters": {},
+            "path": "orders.eu.created"
+          },
+          "verdict": "passed",
+          "expect": "valid",
+          "profile": "balanced",
+          "findings": [],
+          "unchecked": [],
+          "expiredIgnores": []
+        }
+      ]
+    },
+    "ambiguous": {
+      "format": "apiome.contract.check-report/v1",
+      "spec": {
+        "ref": "project/orders-events/1.0.0",
+        "versionLabel": "1.0.0"
+      },
+      "profile": "balanced",
+      "mode": "provider",
+      "basePath": null,
+      "verdict": "unchecked",
+      "summary": {
+        "exchanges": 1,
+        "byVerdict": {
+          "passed": 0,
+          "failed": 0,
+          "unchecked": 1
+        },
+        "unresolved": 1,
+        "byOperation": [],
+        "byCode": []
+      },
+      "coverage": {
+        "total": 5,
+        "touched": 0,
+        "ratio": 0.0,
+        "operations": [
+          {
+            "operationId": "OrderCreated",
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "pointer": "/channels/orderCreated/messages/OrderCreated",
+            "protocol": "message",
+            "channel": "orderCreated",
+            "message": "OrderCreated",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderShipped",
+            "method": "MESSAGE",
+            "path": "orders.shipped",
+            "pointer": "/channels/orderShipped/messages/OrderShipped",
+            "protocol": "message",
+            "channel": "orderShipped",
+            "message": "OrderShipped",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderCancelled",
+            "method": "MESSAGE",
+            "path": "orders.cancelled",
+            "pointer": "/channels/orderCancelled/messages/OrderCancelled",
+            "protocol": "message",
+            "channel": "orderCancelled",
+            "message": "OrderCancelled",
+            "action": "receive",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderPaid",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderPaid",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderPaid",
+            "action": null,
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderRefunded",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderRefunded",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderRefunded",
+            "action": null,
+            "exchanges": 0
+          }
+        ]
+      },
+      "expiredIgnores": [],
+      "exchanges": [
+        {
+          "index": 0,
+          "protocol": "message",
+          "request": {
+            "method": "MESSAGE",
+            "target": "orders.updates"
+          },
+          "resolution": {
+            "outcome": "ambiguous",
+            "reason": "2 messages could be this one ('OrderPaid' on 'orderUpdates', 'OrderRefunded' on 'orderUpdates'), and neither the correlation id nor the payload tells them apart; name one with `messageId`.",
+            "source": "request",
+            "verdict": "unchecked",
+            "candidates": [
+              {
+                "operationId": "OrderPaid",
+                "method": "MESSAGE",
+                "path": "orders.updates",
+                "pointer": "/channels/orderUpdates/messages/OrderPaid",
+                "protocol": "message",
+                "channel": "orderUpdates",
+                "message": "OrderPaid",
+                "action": null
+              },
+              {
+                "operationId": "OrderRefunded",
+                "method": "MESSAGE",
+                "path": "orders.updates",
+                "pointer": "/channels/orderUpdates/messages/OrderRefunded",
+                "protocol": "message",
+                "channel": "orderUpdates",
+                "message": "OrderRefunded",
+                "action": null
+              }
+            ],
+            "path": "orders.updates"
+          },
+          "verdict": "unchecked",
+          "expect": "valid",
+          "profile": "balanced",
+          "findings": [],
+          "unchecked": [],
+          "expiredIgnores": [],
+          "reason": "2 messages could be this one ('OrderPaid' on 'orderUpdates', 'OrderRefunded' on 'orderUpdates'), and neither the correlation id nor the payload tells them apart; name one with `messageId`."
+        }
+      ]
+    },
+    "noChannel": {
+      "format": "apiome.contract.check-report/v1",
+      "spec": {
+        "ref": "project/orders-events/1.0.0",
+        "versionLabel": "1.0.0"
+      },
+      "profile": "balanced",
+      "mode": "provider",
+      "basePath": null,
+      "verdict": "unchecked",
+      "summary": {
+        "exchanges": 1,
+        "byVerdict": {
+          "passed": 0,
+          "failed": 0,
+          "unchecked": 1
+        },
+        "unresolved": 1,
+        "byOperation": [],
+        "byCode": []
+      },
+      "coverage": {
+        "total": 5,
+        "touched": 0,
+        "ratio": 0.0,
+        "operations": [
+          {
+            "operationId": "OrderCreated",
+            "method": "MESSAGE",
+            "path": "orders.{region}.created",
+            "pointer": "/channels/orderCreated/messages/OrderCreated",
+            "protocol": "message",
+            "channel": "orderCreated",
+            "message": "OrderCreated",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderShipped",
+            "method": "MESSAGE",
+            "path": "orders.shipped",
+            "pointer": "/channels/orderShipped/messages/OrderShipped",
+            "protocol": "message",
+            "channel": "orderShipped",
+            "message": "OrderShipped",
+            "action": "send",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderCancelled",
+            "method": "MESSAGE",
+            "path": "orders.cancelled",
+            "pointer": "/channels/orderCancelled/messages/OrderCancelled",
+            "protocol": "message",
+            "channel": "orderCancelled",
+            "message": "OrderCancelled",
+            "action": "receive",
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderPaid",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderPaid",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderPaid",
+            "action": null,
+            "exchanges": 0
+          },
+          {
+            "operationId": "OrderRefunded",
+            "method": "MESSAGE",
+            "path": "orders.updates",
+            "pointer": "/channels/orderUpdates/messages/OrderRefunded",
+            "protocol": "message",
+            "channel": "orderUpdates",
+            "message": "OrderRefunded",
+            "action": null,
+            "exchanges": 0
+          }
+        ]
+      },
+      "expiredIgnores": [],
+      "exchanges": [
+        {
+          "index": 0,
+          "protocol": "message",
+          "request": {
+            "method": "MESSAGE",
+            "target": "payments.refunded"
+          },
+          "resolution": {
+            "outcome": "no-channel",
+            "reason": "No channel of the spec has the id or an address matching 'payments.refunded'.",
+            "source": "request",
+            "verdict": "unchecked",
+            "path": "payments.refunded"
+          },
+          "verdict": "unchecked",
+          "expect": "valid",
+          "profile": "balanced",
+          "findings": [],
+          "unchecked": [],
+          "expiredIgnores": [],
+          "reason": "No channel of the spec has the id or an address matching 'payments.refunded'."
+        }
+      ]
+    }
+  }
+}

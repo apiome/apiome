@@ -355,6 +355,7 @@ export function commandFile(source: PasteSource | null, uploaded: string | null)
   if (source === 'curl') return 'request.curl';
   if (source === 'http') return 'exchange.http';
   if (source === 'har') return 'capture.har';
+  if (source === 'message') return 'messages.json';
   return 'exchange.json';
 }
 
