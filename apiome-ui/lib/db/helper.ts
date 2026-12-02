@@ -533,7 +533,13 @@ export async function createProject(tenantId: string, creatorId: string, name: s
   }
 }
 
-export async function updateProject(projectId: string, name: string, description: string, slug: string, enabled: boolean, metadata?: any) {
+/**
+ * Save the Edit project dialog.
+ *
+ * @param publicPayloadCheck - Whether anonymous readers may check a payload against the project's
+ *   published, public versions (SCT-7.5, #7416); left out, the switch keeps its value.
+ */
+export async function updateProject(projectId: string, name: string, description: string, slug: string, enabled: boolean, metadata?: any, publicPayloadCheck?: boolean) {
   try {
     if (!name?.trim()) return errorResponse('Project name is required');
     if (!slug?.trim()) return errorResponse('Project slug is required');
@@ -544,8 +550,8 @@ export async function updateProject(projectId: string, name: string, description
     if (!access.ok) return errorResponse(access.error);
 
     await connectionPool.query(
-      `UPDATE apiome.projects SET name = $1, description = $2, slug = $3, enabled = $4, metadata = $5, updated_at = CURRENT_TIMESTAMP WHERE id = $6 AND tenant_id = $7 AND deleted_at IS NULL`,
-      [name.trim(), description?.trim() || null, slug.trim().toLowerCase(), enabled, metadata ? JSON.stringify(metadata) : '{}', projectId, access.tenantId]);
+      `UPDATE apiome.projects SET name = $1, description = $2, slug = $3, enabled = $4, metadata = $5, public_payload_check = COALESCE($8::boolean, public_payload_check), updated_at = CURRENT_TIMESTAMP WHERE id = $6 AND tenant_id = $7 AND deleted_at IS NULL`,
+      [name.trim(), description?.trim() || null, slug.trim().toLowerCase(), enabled, metadata ? JSON.stringify(metadata) : '{}', projectId, access.tenantId, publicPayloadCheck ?? null]);
     return successResponse();
   } catch (error: any) {
     if (error.code === '23505') return errorResponse('A project with this slug already exists in this tenant');

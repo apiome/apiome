@@ -196,6 +196,7 @@ from .provider_contract_routes import router as provider_contract_router
 from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
 from .contract_check_routes import router as contract_check_router
+from .contract_public_check_routes import router as contract_public_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
 from .contract_badge_routes import public_router as contract_public_badge_router
@@ -535,6 +536,8 @@ app.include_router(schema_registry_router)
 app.include_router(schema_registry_confluent_router)
 app.add_exception_handler(ConfluentRegistryError, confluent_error_handler)
 app.include_router(browse_export_router)
+# contract_public_check_router: anonymous Check a payload on published public versions (SCT-7.5, #7416).
+app.include_router(contract_public_check_router)
 app.include_router(snippet_browse_router)
 app.include_router(sdk_kit_router)
 # registry_audit_router before primitives_router so its literal /{tenant_slug}/audit route is

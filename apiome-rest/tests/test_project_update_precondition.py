@@ -77,6 +77,18 @@ def test_without_a_precondition_nothing_changes(authed) -> None:
     assert mock_db.update_project.call_args.kwargs["expected_updated_at"] is None
 
 
+@pytest.mark.parametrize("key", ["publicPayloadCheck", "public_payload_check"])
+def test_the_public_payload_check_is_switched(authed, key: str) -> None:
+    """SCT-7.5 (#7416): the switch is written with ``projects:edit`` and answered back."""
+    with patch("app.projects_routes.db") as mock_db, patch("app.projects_routes.enforce_permission"):
+        mock_db.get_project_core.return_value = _ROW
+        mock_db.update_project.return_value = {**_ROW, "public_payload_check": False}
+        response = client.put("/v1/projects/acme/p-1", json={key: False})
+    assert response.status_code == 200
+    assert mock_db.update_project.call_args.args[2] == {"public_payload_check": False}
+    assert response.json()["publicPayloadCheck"] is False
+
+
 def test_a_stale_precondition_is_a_409_with_the_current_timestamp(authed) -> None:
     newer = datetime(2026, 10, 16, 13, 0, tzinfo=timezone.utc)
     with patch("app.projects_routes.db") as mock_db, patch("app.projects_routes.enforce_permission"):

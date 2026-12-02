@@ -5,7 +5,7 @@
 # The Try-It modules in lib/tryit/ re-export the shared ones in apiome-ui/lib/tryit/ (DWX-4.2), so
 # the build stages keep the monorepo layout — /app/apiome-browse beside /app/apiome-ui/lib/tryit —
 # and the `../../../apiome-ui/...` imports resolve as they do in a checkout.
-# apiome-browse/Dockerfile.dockerignore limits the context to those two directories.
+# apiome-browse/Dockerfile.dockerignore limits the context to apiome-browse and the shared modules.
 
 # Stage 1: Dependencies
 # `node:alpine` is the newest Node release. Its images no longer bundle Yarn (Node 26+), so each
@@ -35,6 +35,8 @@ COPY --from=deps /app/apiome-browse/node_modules ./node_modules
 # Copy application code (including .env.production) and the shared Try-It modules it re-exports
 COPY apiome-browse/ ./
 COPY apiome-ui/lib/tryit/ /app/apiome-ui/lib/tryit/
+# The payload check's shared model, re-exported by lib/contracts/ (SCT-7.5)
+COPY apiome-ui/lib/contracts-check-payload.ts apiome-ui/lib/contracts-check-report.ts /app/apiome-ui/lib/
 
 # Set environment variables for build
 ENV NEXT_TELEMETRY_DISABLED=1

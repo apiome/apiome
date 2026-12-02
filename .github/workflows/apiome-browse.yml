@@ -5,8 +5,10 @@ on:
     branches: [ main ]
     paths:
       - 'apiome-browse/**'
-      # The image bundles the shared Try-It modules apiome-browse/lib/tryit re-exports.
+      # The image bundles the shared modules apiome-browse/lib/tryit and lib/contracts re-export.
       - 'apiome-ui/lib/tryit/**'
+      - 'apiome-ui/lib/contracts-check-payload.ts'
+      - 'apiome-ui/lib/contracts-check-report.ts'
   workflow_dispatch:
 
 env:
@@ -44,8 +46,8 @@ jobs:
       - name: Build Docker image
         uses: docker/build-push-action@v7
         with:
-          # Repository root, so the shared apiome-ui/lib/tryit modules are in the context;
-          # apiome-browse/Dockerfile.dockerignore keeps it to the two directories the build needs.
+          # Repository root, so the shared apiome-ui/lib modules are in the context;
+          # apiome-browse/Dockerfile.dockerignore keeps it to what the build needs.
           context: .
           file: ./apiome-browse/Dockerfile
           push: false

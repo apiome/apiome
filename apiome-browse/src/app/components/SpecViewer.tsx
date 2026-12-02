@@ -9,6 +9,7 @@ import { HTTP_METHOD_TONE } from './search/httpMethodTone';
 import { Highlight } from './search/Highlight';
 import type { FindResult } from '../../../lib/search/findInVersion';
 import { TryItPanel } from './tryit/TryItPanel';
+import { CheckPayloadPanel } from './contracts/CheckPayloadPanel';
 import { OperationSnippetTabs } from './sdk/OperationSnippetTabs';
 
 const Editor = dynamic(() => import('@monaco-editor/react'), {
@@ -52,6 +53,8 @@ interface SpecViewerProps {
    * for a project that has not opted in, so an offered tab would only ever show an error.
    */
   sdkEnabled?: boolean;
+  /** Whether the project offers **Check a payload** on its operations (SCT-7.5, #7416). */
+  payloadCheckEnabled?: boolean;
   /** Notify parent (e.g. sidebar) of spec + format changes. */
   onSpecChange?: (spec: unknown, format: SpecFormat) => void;
   /**
@@ -111,6 +114,7 @@ export function SpecViewer({
   restApiBaseUrl,
   mockBaseUrl,
   sdkEnabled = false,
+  payloadCheckEnabled = false,
   onSpecChange,
   find = null,
 }: SpecViewerProps) {
@@ -406,6 +410,7 @@ export function SpecViewer({
           versionSlug={versionSlug}
           restApiBaseUrl={restApiBaseUrl}
           sdkEnabled={sdkEnabled}
+          payloadCheckEnabled={payloadCheckEnabled}
           find={find}
         />
       )}
@@ -481,6 +486,7 @@ function SpecOverview({
   versionSlug,
   restApiBaseUrl,
   sdkEnabled,
+  payloadCheckEnabled,
   find,
 }: {
   spec: unknown;
@@ -492,6 +498,7 @@ function SpecOverview({
   restApiBaseUrl: string;
   /** Whether this project publishes an SDK, gating the per-operation snippet tabs (SDK-3.3). */
   sdkEnabled: boolean;
+  payloadCheckEnabled: boolean;
   /** The page's find result (BDX-1.3); null or inactive shows everything. */
   find: FindResult | null;
 }) {
@@ -682,6 +689,7 @@ function SpecOverview({
                       versionSlug={versionSlug}
                       restApiBaseUrl={restApiBaseUrl}
                       sdkEnabled={sdkEnabled}
+          payloadCheckEnabled={payloadCheckEnabled}
                       needles={needles}
                     />
                   ))}
@@ -831,13 +839,17 @@ function SpecOverview({
   );
 }
 
+/** The panels an operation row can open. */
+type OperationPanel = 'tryit' | 'code' | 'check';
+
 /**
  * One operation row in the overview list, with its inline "Try It" disclosure — SIM-3.1 (#4447)
- * — and, for projects that publish an SDK, its "Code" disclosure — SDK-3.3 (#4493).
+ * — its "Check a payload" disclosure unless the project's owner turned it off — SCT-7.5 (#7416) —
+ * and, for projects that publish an SDK, its "Code" disclosure — SDK-3.3 (#4493).
  *
- * Neither panel lives here: Try It is `tryit/TryItPanel` and the snippets are
- * `sdk/OperationSnippetTabs`. This row owns only which of the two is expanded — at most one, so
- * a long row never pushes the next operation off the screen twice over.
+ * No panel lives here: Try It is `tryit/TryItPanel`, the check is `contracts/CheckPayloadPanel` and
+ * the snippets are `sdk/OperationSnippetTabs`. This row owns only which of them is expanded — at
+ * most one, so a long row never pushes the next operation off the screen twice over.
  */
 function OperationRow({
   op,
@@ -848,6 +860,7 @@ function OperationRow({
   versionSlug,
   restApiBaseUrl,
   sdkEnabled,
+  payloadCheckEnabled,
   needles,
 }: {
   op: SpecOperation;
@@ -858,16 +871,23 @@ function OperationRow({
   versionSlug: string;
   restApiBaseUrl: string;
   sdkEnabled: boolean;
+  payloadCheckEnabled: boolean;
   /** Find-in-version words to highlight in the path and summary (BDX-1.3); empty for none. */
   needles: readonly string[];
 }) {
-  const [openPanel, setOpenPanel] = useState<'tryit' | 'code' | null>(null);
   const anchor = operationAnchorId(op.method, op.path);
+  const checkPanelId = `${anchor}-check`;
+  // `#<operation>-check` links straight to the panel. Rows exist only once the browser has loaded
+  // the spec, so reading the address here cannot differ from a server render.
+  const [openPanel, setOpenPanel] = useState<OperationPanel | null>(() =>
+    payloadCheckEnabled && window.location.hash === `#${checkPanelId}` ? 'check' : null
+  );
   const panelId = `${anchor}-tryit`;
   const codePanelId = `${anchor}-code`;
   const tryItOpen = openPanel === 'tryit';
   const codeOpen = openPanel === 'code';
-  const toggle = (panel: 'tryit' | 'code') =>
+  const checkOpen = openPanel === 'check';
+  const toggle = (panel: OperationPanel) =>
     setOpenPanel((current) => (current === panel ? null : panel));
 
   return (
@@ -906,6 +926,14 @@ function OperationRow({
               onClick={() => toggle('code')}
             />
           )}
+          {payloadCheckEnabled && (
+            <DisclosureButton
+              label="Check a payload"
+              open={checkOpen}
+              controls={checkPanelId}
+              onClick={() => toggle('check')}
+            />
+          )}
           <DisclosureButton
             label="Try It"
             open={tryItOpen}
@@ -922,6 +950,17 @@ function OperationRow({
             method={op.method}
             path={op.path}
             operationId={op.operationId}
+          />
+        </div>
+      )}
+      {checkOpen && (
+        <div id={checkPanelId} className="px-4 pb-4">
+          <CheckPayloadPanel
+            coords={{ tenantSlug, projectSlug, versionSlug }}
+            restApiBaseUrl={restApiBaseUrl}
+            spec={spec}
+            method={op.method}
+            path={op.path}
           />
         </div>
       )}

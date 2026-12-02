@@ -1007,6 +1007,43 @@ class Settings(BaseSettings):
             "APIOME_CONTRACTS_CHECK_TIME_BUDGET_SECONDS", "contracts_check_time_budget_seconds"
         ),
     )
+    # The anonymous check of published versions (SCT-7.5, #7416): checks one address may run per
+    # ``rate_limit_window_seconds``.
+    contracts_public_check_rate_limit_per_minute: int = Field(
+        default=10,
+        gt=0,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_PUBLIC_CHECK_RATE_LIMIT_PER_MINUTE",
+            "contracts_public_check_rate_limit_per_minute",
+        ),
+    )
+    # …and checks all anonymous readers together may run against one project.
+    contracts_public_check_project_rate_limit_per_minute: int = Field(
+        default=120,
+        gt=0,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_PUBLIC_CHECK_PROJECT_RATE_LIMIT_PER_MINUTE",
+            "contracts_public_check_project_rate_limit_per_minute",
+        ),
+    )
+    # The largest body it reads, in bytes: one exchange, far under the members' limit.
+    contracts_public_check_max_bytes: int = Field(
+        default=256 * 1024,
+        gt=0,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_PUBLIC_CHECK_MAX_BYTES",
+            "contracts_public_check_max_bytes",
+        ),
+    )
+    # How long its schema validation may run (``app.bounded_validation``) before it is refused whole.
+    contracts_public_check_time_budget_seconds: float = Field(
+        default=2.0,
+        gt=0,
+        validation_alias=AliasChoices(
+            "APIOME_CONTRACTS_PUBLIC_CHECK_TIME_BUDGET_SECONDS",
+            "contracts_public_check_time_budget_seconds",
+        ),
+    )
     # SCT-3.3 (#7387): a run of a saved contract with more enabled cases than this is started as a
     # job (202, state `running`, progress in `cases_done`) instead of being checked in the request.
     contracts_run_inline_max_cases: int = Field(

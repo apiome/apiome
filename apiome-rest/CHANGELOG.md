@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.927.0] - 2026-12-02
+
+### Added
+- **Check a payload on published API pages (SCT-7.5, #7416).** OpenAPI 1.748.0. apiome-db V477.
+  - `POST /v1/browse/tenants/{t}/projects/{p}/versions/{v}/check` (no auth): one exchange against a published,
+    public version, read from the anonymous document. Private, draft and unknown versions are one `404`.
+    Nothing is stored.
+  - Limits: `contracts_public_check_rate_limit_per_minute` (10 per address),
+    `contracts_public_check_project_rate_limit_per_minute` (120), `contracts_public_check_max_bytes` (256 KiB) and
+    `contracts_public_check_time_budget_seconds` (2 s, enforced inside JSON Schema validation).
+  - Projects gain `publicPayloadCheck` (default `true`), changed with `PUT /v1/projects/{t}/{id}`; `false` makes the
+    route answer `403 contracts-public-check-disabled`.
+
 ## [1.926.0] - 2026-12-02
 
 ### Added

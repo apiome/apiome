@@ -335,6 +335,58 @@ Operators point the browse app at another registry with `MCP_REGISTRY_SEARCH_URL
 empty value to turn registry search off. Workspaces can run the same federated search over the REST
 API — see [Search MCP servers with the registry](../bring-in/mcp-servers.mdx#search-your-catalog-and-the-registry-together).
 
+## Check a payload {#check-a-payload}
+
+On a public version, every operation has **Check a payload**. It tells you whether a request, a
+response or both fit the published spec. You need no account, nothing is sent to the API itself, and
+nothing you type is stored.
+
+1. **Open a version page** (for example `/tenant/acme-corp/petstore/1.0.0`) and **click "Check
+   a payload"** on an operation.
+2. Under **Request**, **type the path or URL** (`/pets/1`), and the headers and body if there are any.
+   Headers go one per line, as `Name: value`. Leave the side empty to check a response only.
+3. Under **Response (optional)**, **type the "Status"** (`200`), and the headers and body.
+4. **Click "Check"**.
+
+<Screenshot id="browse-check-a-payload" alt="Check a payload open on an operation of the Petstore: request and response fields, and the Check button" />
+
+The result reads like the one on the workspace's [Check a payload](contracts/check-a-payload.mdx) page:
+**Passed**, **Failed** or **Not checked**, then each finding under its part of the exchange, with
+**Spec expects** beside **You sent**.
+
+To share an operation with its panel open, add `-check` to its link:
+`/tenant/acme-corp/petstore/1.0.0#op-get-pets-petid-check`. The payload is never part of the
+link.
+
+### What it does not do
+
+- It checks **one** exchange at a time. For batches, HAR files, ignore rules and saved contracts, use
+  [Contracts](contracts/contracts-overview.mdx) in a workspace.
+- **Private** and **unpublished** versions cannot be checked here, and neither can operations marked
+  `x-private`.
+- It uses the **balanced** profile and the provider's reading, without the workspace's ignore rules.
+
+### Limits {#check-limits}
+
+| Limit | Default | Setting on apiome-rest |
+|---|---|---|
+| Checks per network address | 10 a minute | `APIOME_CONTRACTS_PUBLIC_CHECK_RATE_LIMIT_PER_MINUTE` |
+| Checks per project, all readers together | 120 a minute | `APIOME_CONTRACTS_PUBLIC_CHECK_PROJECT_RATE_LIMIT_PER_MINUTE` |
+| Size of the payload | 256 KiB | `APIOME_CONTRACTS_PUBLIC_CHECK_MAX_BYTES` |
+| Validation time | 2 seconds | `APIOME_CONTRACTS_PUBLIC_CHECK_TIME_BUDGET_SECONDS` |
+
+Over a limit, the panel says so, and for the first two how long to wait. The address is the one
+that connects to apiome-rest, so behind a reverse proxy that hides it, all readers share one budget:
+pass the client address through to apiome-rest, or raise the first limit.
+
+### Turn it off for a project {#turn-off-check-a-payload}
+
+It is on by default. To turn it off, **open the project's menu** (**⋯**) on
+[Projects](../build/projects.mdx), **click "Edit project"**, **switch off "Check a payload on published
+pages"** and **click "Save changes"**. The button disappears from the project's published pages, and the
+API route answers `403`. Over REST, send `{"publicPayloadCheck": false}` to
+`PUT /v1/projects/{tenant}/{project_id}`.
+
 ## Agent manifests: agents.json and llms.txt {#agent-manifests}
 
 Each organization's page in the browse app has two files for agents and crawlers, linked under the
@@ -404,6 +456,27 @@ without either, the links start at `/tenant/…`. A `site_url` that is not an `h
 or has a query, is refused with `422`; an unknown organization is `404`.
 
 These browse routes serve public content without authentication.
+
+### Check a payload over REST {#check-with-rest}
+
+```bash
+curl -X POST http://localhost:8000/v1/browse/tenants/acme-corp/projects/petstore/versions/1.0.0/check \
+  -H 'Content-Type: application/json' \
+  -d '{"exchange": {"operation": {"method": "GET", "path": "/pets/{petId}"},
+       "response": {"status": 200, "body": {"contentType": "application/json", "json": {"id": "one"}}}}}'
+```
+
+The answer is the [check report](contracts/check-a-payload.mdx) of that one exchange, without the summary
+and coverage.
+
+| Status | `code` | When |
+|---|---|---|
+| 403 | `contracts-public-check-disabled` | The project's owner turned the check off |
+| 404 | `contracts-check-reference-not-found` | No published public version matches. Private, draft and unknown versions look the same |
+| 413 | `contracts-check-too-large`, `contracts-check-limit-exceeded`, `contracts-check-over-time-budget` | Over a [limit](#check-limits) |
+| 422 | `contracts-check-request-invalid`, `contracts-check-input-unreadable` | The body is not one `exchange` |
+| 422 | `contracts-check-spec-unreadable` | The version has no HTTP operations |
+| 429 | `contracts-check-rate-limited` | Too many checks; wait for `Retry-After` seconds |
 
 ## With the CLI
 

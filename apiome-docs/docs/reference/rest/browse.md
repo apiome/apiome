@@ -1,6 +1,6 @@
 ---
 title: "Browse"
-description: "REST endpoints tagged browse: 19 operations."
+description: "REST endpoints tagged browse: 20 operations."
 sidebar_position: 12
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.747.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.748.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `browse` · 19 operations
+Tag: `browse` · 20 operations
 
 ## `GET /v1/browse/tenants` {#list-public-browse-tenants-v1-browse-tenants-get}
 
@@ -374,6 +374,47 @@ Operation id: `list_public_browse_versions_v1_browse_tenants__tenant_slug__proje
 | 403 | Credentials provided but not authorized for this tenant. | — |
 | 404 | Tenant or project not found. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/versions/{version_slug}/check` {#check-public-payload-v1-browse-tenants-tenant-slug-projects-project-slug-versions-version-slug-check-post}
+
+**Check a payload against a published public version (no auth)**
+
+Check **one** exchange — a request, a response or both — against a published, public version, without an account. Nothing is stored. The anonymous counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; Browse's **Check a payload** calls it.
+
+The exchange is checked against the document `GET /v1/schema` serves (operations marked `x-private` are not in it), with the `balanced` profile and the `provider` reading. There is no batch, raw text, spec upload, ignore rule or base path. The report is the check report with `exchanges` (one entry) and `verdict`, without the summary and coverage.
+
+Limits: `contracts_public_check_rate_limit_per_minute` checks per address, `contracts_public_check_project_rate_limit_per_minute` per project, a body of `contracts_public_check_max_bytes`, and `contracts_public_check_time_budget_seconds` of validation. The project's owner can turn the check off (`publicPayloadCheck` on the project).
+
+Operation id: `check_public_payload_v1_browse_tenants__tenant_slug__projects__project_slug__versions__version_slug__check_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project_slug` | path | string | yes | URL-safe project slug within the tenant. |
+| `version_slug` | path | string | yes | Semantic version label or version slug (for example ``1.0.0``). |
+
+**Request body** (required)
+
+Request body for check a payload against a published public version (no auth).
+
+- `application/json` — object
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `exchange` | object | yes | One exchange, as in an `apiome.contract.exchange/v1` document: a `request`, a `response` or both. `operation` (`operationId`, or `method` and `path`) names the operation when the request does not. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The check report of the one exchange. | `application/json` object |
+| 403 | `contracts-public-check-disabled`: the project's owner turned the check off. | — |
+| 404 | `contracts-check-reference-not-found`: no published public version matches the slugs (private, draft and unknown versions are indistinguishable). | — |
+| 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` or `contracts-check-over-time-budget`. | — |
+| 422 | `contracts-check-request-invalid` (not one exchange), `contracts-check-input-unreadable` or `contracts-check-spec-unreadable` (the version has no HTTP operations). | — |
+| 429 | `contracts-check-rate-limited`: over a budget; see `Retry-After`. | — |
 
 ## `POST /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/versions/{version_slug}/export/document` {#emit-public-export-document-v1-browse-tenants-tenant-slug-projects-project-slug-versions-version-slug-export-document-post}
 

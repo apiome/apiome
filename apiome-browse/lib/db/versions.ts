@@ -194,6 +194,7 @@ export async function getPublicVersionPage(
     `SELECT v.id, v.version_id, v.description, v.change_log, v.published, v.visibility,
             v.created_at, v.updated_at, v.published_at, v.mock_enabled,
             p.name AS project_name, p.slug AS project_slug, p.description AS project_description,
+            p.public_payload_check,
             t.name AS tenant_name, t.slug AS tenant_slug, t.description AS tenant_description,
             ${cardFactsSelectSql('cf')},
             v.id AS published_revision_id, v.version_id AS version_label,

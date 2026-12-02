@@ -35,6 +35,7 @@ import {
   DialogTitle,
 } from '@/app/components/ui/Dialog';
 import { Stat, StatGrid } from '@/app/components/ui/metrics';
+import { Switch } from '@/app/components/ui/Switch';
 import { TAB_LIST_CLASS, tabTriggerClass } from '@/app/components/ui/tabStyles';
 import {
   CreateProjectManualFormFields,
@@ -229,6 +230,10 @@ export interface ProjectEditDialogProps {
   model: CreateProjectManualFormModel;
   /** Patch the form. */
   onModelChange: (patch: Partial<CreateProjectManualFormModel>) => void;
+  /** Whether the project's published pages offer **Check a payload** (SCT-7.5). */
+  publicPayloadCheck: boolean;
+  /** Switch it. */
+  onPublicPayloadCheckChange: (value: boolean) => void;
   /** Save the change. */
   onSubmit: () => void;
   /** True while the write is in flight. */
@@ -253,6 +258,8 @@ export function ProjectEditDialog({
   onOpenChange,
   model,
   onModelChange,
+  publicPayloadCheck,
+  onPublicPayloadCheckChange,
   onSubmit,
   busy = false,
   error = null,
@@ -296,6 +303,26 @@ export function ProjectEditDialog({
             onChange={onModelChange}
             showStartTemplatePicker={false}
           />
+
+          <div className="pcx-switch-row">
+            <div>
+              <div className="pcx-switch-row__title" id="projects-edit-payload-check-label">
+                Check a payload on published pages
+              </div>
+              <div className="prj-dialog__footnote" id="projects-edit-payload-check-hint">
+                Readers without an account can check a request or response against public versions. Nothing they
+                type is stored.
+              </div>
+            </div>
+            <Switch
+              checked={publicPayloadCheck}
+              onCheckedChange={onPublicPayloadCheckChange}
+              disabled={busy}
+              aria-labelledby="projects-edit-payload-check-label"
+              aria-describedby="projects-edit-payload-check-hint"
+              data-testid="projects-edit-payload-check"
+            />
+          </div>
         </div>
 
         <DialogFooter className="prj-dialog__footer">

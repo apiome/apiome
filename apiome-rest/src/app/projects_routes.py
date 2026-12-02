@@ -815,6 +815,8 @@ def update_project(
             updates['enabled'] = request.enabled
         if request.metadata is not None:
             updates['metadata'] = request.metadata
+        if request.public_payload_check is not None:
+            updates['public_payload_check'] = request.public_payload_check
         fs = getattr(request, "model_fields_set", set())
         if "change_report_template_version_id" in fs:
             updates["change_report_template_version_id"] = request.change_report_template_version_id

@@ -49,6 +49,8 @@ interface Version extends Partial<CardFacts> {
   tenant_name?: string;
   project_name?: string;
   mock_enabled?: boolean;
+  /** The project's switch for Check a payload (SCT-7.5). */
+  public_payload_check?: boolean;
 }
 
 interface SidebarVersion {
@@ -398,6 +400,7 @@ export function VersionClient({
                 restApiBaseUrl={restApiBaseUrl}
                 mockBaseUrl={mockBaseUrl}
                 sdkEnabled={sdkInfo !== null}
+                payloadCheckEnabled={version.public_payload_check === true}
                 onSpecChange={onSpecChange}
                 find={findResult}
               />

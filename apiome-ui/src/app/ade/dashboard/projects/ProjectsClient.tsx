@@ -304,6 +304,7 @@ export default function ProjectsClient() {
   const [createOpen, setCreateOpen] = React.useState(false);
   const [createTab, setCreateTab] = React.useState<CreateProjectTab>('manual');
   const [editing, setEditing] = React.useState<Project | null>(null);
+  const [publicPayloadCheck, setPublicPayloadCheck] = React.useState(true);
   const [form, setForm] = React.useState<CreateProjectManualFormModel>(
     EMPTY_CREATE_PROJECT_MANUAL_FORM
   );
@@ -336,6 +337,7 @@ export default function ProjectsClient() {
   const openEdit = React.useCallback((project: Project) => {
     const metadata = project.metadata ?? {};
     setEditing(project);
+    setPublicPayloadCheck(project.publicPayloadCheck !== false);
     setFormError(null);
     setForm({
       ...EMPTY_CREATE_PROJECT_MANUAL_FORM,
@@ -527,7 +529,8 @@ export default function ProjectsClient() {
           form.projectDescription,
           form.projectSlug,
           editing.enabled,
-          metadataFromForm(form)
+          metadataFromForm(form),
+          publicPayloadCheck
         ),
       'Failed to save the project.'
     );
@@ -536,7 +539,7 @@ export default function ProjectsClient() {
     setEditing(null);
     toast.success('Project saved.');
     await loadProjects();
-  }, [editing, form, loadProjects, metadataFromForm, runWrite]);
+  }, [editing, form, loadProjects, metadataFromForm, publicPayloadCheck, runWrite]);
 
   const handleDelete = React.useCallback(
     async (project: Project) => {
@@ -996,6 +999,8 @@ export default function ProjectsClient() {
         }}
         model={form}
         onModelChange={patchForm}
+        publicPayloadCheck={publicPayloadCheck}
+        onPublicPayloadCheckChange={setPublicPayloadCheck}
         onSubmit={() => void handleEditSubmit()}
         busy={busy}
         error={formError}

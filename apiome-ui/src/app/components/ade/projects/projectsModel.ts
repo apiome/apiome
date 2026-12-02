@@ -68,6 +68,11 @@ export interface Project {
    * lists here (#4587). Filtered on read, not here — see `isProjectPublishable`.
    */
   publishable?: boolean;
+  /**
+   * Whether readers without an account may check a payload on the project's published pages
+   * (SCT-7.5). On unless it was turned off.
+   */
+  publicPayloadCheck?: boolean;
   /** Mean quality score across the project's versions (#3609), camelCase from REST. */
   qualityScore?: number | null;
   qualityGrade?: string | null;

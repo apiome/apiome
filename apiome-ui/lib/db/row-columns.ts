@@ -33,6 +33,7 @@ export const PROJECT_COLUMNS = [
   'pre_delete_enabled',
   'publishable',
   'repository_federation',
+  'public_payload_check',
 ] as const;
 
 /**
