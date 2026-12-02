@@ -15675,8 +15675,26 @@ button.tfa-reset-notice__close > svg {
 }
 
 /* ---- The spec viewer ---------------------------------------------------- */
+.ver-spec__bar,
+.ver-spec__check {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ver-spec__bar {
+  justify-content: space-between;
+}
+
 .ver-spec__format {
   align-self: flex-start;
+}
+
+/* Two classes: `.vdlg-select`, further down, makes every select full width. */
+.ver-spec__check .ver-spec__check-operation {
+  inline-size: 18rem;
+  max-inline-size: 100%;
 }
 
 /* The editor's height is a viewport share, not the mockup's frozen 300px, so
@@ -47010,6 +47028,19 @@ tr[data-selected="true"] > td:first-child {
 .ctx-chip__count {
   font-variant-numeric: tabular-nums;
   color: var(--fg-muted);
+}
+
+/* A link into Contracts from another area (SCT-6.7): a count with its verdict, or a plain link. */
+.ctx-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--accent-fg);
+  font-size: var(--fs-xs);
+}
+
+.ctx-link:hover {
+  text-decoration: underline;
 }
 
 .ctx-problems {

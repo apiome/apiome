@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.741.0
+  version: 1.742.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -22446,6 +22446,81 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for listeveryrunoftheworkspaceresponse422.
+  /v1/tenants/{tenant_slug}/contracts/runs/by-version:
+    get:
+      tags:
+      - contracts
+      summary: Read a project's contract count and latest verdicts
+      description: 'How many live contracts are bound to a project or Catalog item (`project`,
+        an id or slug) and how they stand: over each contract''s newest finished run,
+        and for every version contracts were run against. Each verdict is the worst:
+        `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract
+        was run against is not listed. An id outside this workspace counts no contracts.
+        Requires `contracts:view`; API keys need `contracts:read`.'
+      operationId: read_project_contract_verdicts_v1_tenants__tenant_slug__contracts_runs_by_version_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project
+        in: query
+        required: true
+        schema:
+          type: string
+          minLength: 1
+          maxLength: 200
+          description: The project or Catalog item (id or slug).
+          title: Project
+        description: The project or Catalog item (id or slug).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readaprojectscontractcountandlatestverdiauthorization schema.
+          - type: 'null'
+            description: Readaprojectscontractcountandlatestverdiauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readaprojectscontractcountandlatestverdi Xapikey schema.
+          - type: 'null'
+            description: Readaprojectscontractcountandlatestverdi Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read a project's contract count and latest
+            verdicts.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ContractProjectVerdictsOut'
+                description: Response payload for readaprojectscontractcountandlatestverdiresponse200.
+        '404':
+          description: '`contracts-project-not-found`: no project or Catalog item with
+            this slug.'
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readaprojectscontractcountandlatestverdiresponse422.
   /v1/tenants/{tenant_slug}/contracts:
     get:
       tags:
@@ -240023,6 +240098,80 @@ components:
       - items
       title: ContractWorkspaceRunPage
       description: One page of the workspace's runs, newest first.
+    ContractProjectVerdictsOut:
+      properties:
+        project_id:
+          type: string
+          title: Project Id
+          description: Project identifier the resource belongs to.
+          example: prj_01h2xcejqtf3fz5y5j0v8k9m2p
+        contracts:
+          type: integer
+          title: Contracts
+          description: Live contracts bound to the project.
+          example: 1
+        verdict:
+          type: string
+          enum:
+          - passed
+          - failed
+          - unchecked
+          - never-run
+          title: Verdict
+          description: 'The worst of each contract''s newest finished run: `failed`, then
+            `unchecked`, then `never-run`, else `passed` (`never-run` without contracts).'
+          example: passed
+        versions:
+          items:
+            $ref: '#/components/schemas/ContractVersionVerdictOut'
+          type: array
+          title: Versions
+          description: The versions contracts were run against, the most recently run
+            first (at most 500).
+          maxItems: 1000
+      type: object
+      required:
+      - project_id
+      - contracts
+      - verdict
+      - versions
+      title: ContractProjectVerdictsOut
+      description: A project's contract count and latest verdicts.
+    ContractVersionVerdictOut:
+      properties:
+        version_id:
+          type: string
+          title: Version Id
+          description: Project version identifier or semantic version label, depending
+            on context.
+          example: 1.0.0
+        version_label:
+          type: string
+          title: Version Label
+          description: Version Label.
+          example: 1.0.0
+        contracts:
+          type: integer
+          title: Contracts
+          description: Live contracts with a finished run against this version.
+          example: 1
+        verdict:
+          type: string
+          enum:
+          - passed
+          - failed
+          - unchecked
+          title: Verdict
+          description: The worst of each contract's newest finished run against this version.
+          example: passed
+      type: object
+      required:
+      - version_id
+      - version_label
+      - contracts
+      - verdict
+      title: ContractVersionVerdictOut
+      description: How a project's contracts stand against one version.
   securitySchemes:
     Bearer:
       type: http

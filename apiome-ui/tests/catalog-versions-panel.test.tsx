@@ -148,6 +148,19 @@ describe('CatalogVersionsPanel', () => {
     expect(within(rows[1]).getByText('beta')).toBeInTheDocument();
   });
 
+  it('shows the contracts run against a revision, as a link to their runs (SCT-6.7)', async () => {
+    mockVersionsFetch(VERSIONS);
+    const versions = [{ version_id: 'rev-new', version_label: 'x', contracts: 2, verdict: 'failed' as const }];
+    render(<CatalogVersionsPanel itemId={ITEM_ID} active contracts={{ contracts: 2, verdict: 'failed', versions }} />);
+    const link = await screen.findByTestId('catalog-versions-contracts-rev-new');
+    expect(link).toHaveTextContent('2 contractsFailed');
+    const url = new URL(link.getAttribute('href') ?? '', 'https://app.test');
+    const label = VERSIONS.find((revision) => revision.id === 'rev-new')!.version_id;
+    expect(url.pathname).toBe('/ade/dashboard/contracts/runs');
+    expect(Object.fromEntries(url.searchParams)).toEqual({ project: ITEM_ID, version: label, date: 'any' });
+    expect(screen.queryByTestId('catalog-versions-contracts-rev-old')).not.toBeInTheDocument();
+  });
+
   it('renders the diff inline (no route change) once exactly two revisions are ticked', async () => {
     mockVersionsFetch(VERSIONS);
     stubSpecsByRevisionId();

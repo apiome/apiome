@@ -48,7 +48,8 @@ From top to bottom:
    your choice for this project until you close the tab. With nothing to report, the row is not
    drawn.
 2. **Project** — id, slug, head version, last publish, and links to **Published surface** and
-   **Export studio**.
+   **Export studio**. **Contracts** says how many [contracts](../ship/contracts/saved-contracts.mdx) the
+   project has and their latest verdict; **click it** to list them.
 3. **The list** — one toolbar on top of the versions, then the versions themselves, as a
    **Timeline** or a **Table**. See [Filter the list](#filter-the-list) and [Timeline or
    table](#timeline-or-table). The list starts sorted by version number, highest first, and the
@@ -71,6 +72,9 @@ drawn. Your choice is kept on this device.
   column.
 
 Filters, search, paging and the row menu work the same in both.
+
+A version that [contracts](../ship/contracts/contract-runs.mdx) were run against shows how many, and the
+worst of their newest verdicts. **Click it** to see those runs. Both need permission to view contracts.
 
 ### Filter the list
 
@@ -187,6 +191,9 @@ See [External references and cycles](./external-references.mdx).
 The **Test bench** tab checks a payload against any schema in the project: pick a schema, paste or
 generate a payload, and **click “Validate”**. Findings point at the line that failed; saved
 payloads become a test suite. It needs a project with a slug.
+
+The Test bench checks one body against one schema. For a whole request or response, **click “Use
+Contracts”** to open [Check a payload](../ship/contracts/check-a-payload.mdx#where-to-start-from).
 
 <Screenshot id="versions-test-bench" alt="The Test bench tab: a schema picker, a payload editor with one finding, generated payloads and saved test payloads" />
 
@@ -314,6 +321,12 @@ version's classes, properties, paths, servers and security schemes. The server r
 keeps it in the [document store](../admin/document-store.mdx#rendered-documents), and renders it
 again only after the version changes. So the first time a large version is opened it can take a
 moment, and after that it opens at once.
+
+To check a request or response against one of its operations, **choose the “Operation”** above the code
+and **click “Check a payload”**. [Contracts](../ship/contracts/check-a-payload.mdx#where-to-start-from)
+opens with the project, version and operation set.
+
+<Screenshot id="versions-spec-viewer" alt="The spec viewer: JSON and YAML, an Operation box with getOrder chosen, Check a payload, and the document" />
 
 What the document holds:
 

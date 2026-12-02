@@ -175,6 +175,7 @@
     "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/breaking-publish-guardrail": "single-resource",
     "/v1/versions/{tenant_slug}/{project_id}/{version_record_id}/contracts-publish-gate": "single-resource",
     "/v1/tenants/{tenant_slug}/contracts/{contract_slug}": "single-resource",
+    "/v1/tenants/{tenant_slug}/contracts/runs/by-version": "bounded-by-parent",
     "/v1/tenants/{tenant_slug}/contracts/{contract_slug}/cases": "bounded-by-parent",
     "/v1/tenants/{tenant_slug}/contracts/{contract_slug}/revisions/{revision_number}": "single-resource",
     "/v1/tenants/{tenant_slug}/contracts/{contract_slug}/status": "capped-in-sql",

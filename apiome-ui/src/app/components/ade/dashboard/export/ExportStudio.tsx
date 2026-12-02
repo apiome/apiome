@@ -1187,6 +1187,8 @@ export function ExportStudio({
       testDrive={mockTestDrive}
       targetKey={selected.key}
       targetLabel={selected.entry.descriptor.label}
+      artifact={artifact}
+      version={version ?? null}
     />
   ) : null;
 

@@ -272,6 +272,7 @@ import type { VersionLintReport } from '@/app/utils/version-lint-report';
 import type { VerificationPolicyDecision } from '../style-guides/verification-policy-api';
 import { useMockUsage } from '@/app/hooks/useMockUsage';
 import { useOpenReviews } from '@/app/hooks/useOpenReviews';
+import { useProjectContracts } from '@/app/components/ade/contracts/useProjectContracts';
 import { useRecordProjectView } from '@/app/hooks/useRecordProjectView';
 import { useProjectTimeTracker } from '@/app/hooks/useProjectTimeTracker';
 import { lookupReview } from '@lib/review-status';
@@ -780,6 +781,8 @@ const Versions = () => {
     [projects, selectedProjectId]
   );
 
+  // SCT-6.7 (#7409): the contract count and latest verdict beside the project and its versions.
+  const projectContracts = useProjectContracts(selectedProjectId);
   const selectedProject = useMemo(
     () => projects.find((p) => p.id === selectedProjectId),
     [projects, selectedProjectId]
@@ -4253,6 +4256,7 @@ const Versions = () => {
                       lastPublished?.published_at ? formatVersionDate(lastPublished.published_at) : null
                     }
                     publishable={projectPublishable}
+                    contracts={projectContracts}
                   />
                 ) : null}
               </div>
@@ -4356,6 +4360,7 @@ const Versions = () => {
                     latestRevisionId={latestRevisionId}
                     tagsByVersionId={tagsByVersionId}
                     hasClassSchemaMap={hasClassSchemaMap}
+                    contracts={projectContracts}
                     reviewsByVersionId={reviewsByVersionId}
                     effectiveIsAdmin={!!effectiveIsAdmin}
                     can={permissions.can}
@@ -4390,6 +4395,7 @@ const Versions = () => {
                     latestRevisionId={latestRevisionId}
                     tagsByVersionId={tagsByVersionId}
                     hasClassSchemaMap={hasClassSchemaMap}
+                    contracts={projectContracts}
                     reviewsByVersionId={reviewsByVersionId}
                     effectiveIsAdmin={!!effectiveIsAdmin}
                     can={permissions.can}

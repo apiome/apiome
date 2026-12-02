@@ -17,7 +17,8 @@
 import * as fs from 'fs';
 import * as path from 'path';
 import React from 'react';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { liveMarkup } from './helpers/a11y-fixture-dump';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -246,6 +247,34 @@ describe('SpecViewerDialog with an OpenAPI 3.2 document', () => {
     const dialog = await screen.findByTestId('spec-viewer-dialog');
     expect(within(dialog).getByRole('heading', { name: 'OpenAPI specification' })).toBeInTheDocument();
     expect(within(dialog).queryByTestId('oas32-constructs')).not.toBeInTheDocument();
+  });
+
+  it('offers Check a payload on an operation (SCT-6.7), and writes its docs fixture on request', async () => {
+    const operation = (operationId: string) => ({ operationId, responses: { 200: { description: 'OK' } } });
+    renderViewer(
+      JSON.stringify(
+        {
+          openapi: '3.1.0',
+          info: { title: 'Orders API', version: '2.4.0' },
+          paths: {
+            '/orders': { get: operation('listOrders'), post: operation('createOrder') },
+            '/orders/{orderId}': { get: operation('getOrder') },
+          },
+        },
+        null,
+        2
+      )
+    );
+    const dialog = await screen.findByTestId('spec-viewer-dialog');
+    fireEvent.change(within(dialog).getByLabelText('Operation'), { target: { value: 'getOrder' } });
+    expect(within(dialog).getByTestId('spec-check-link')).toHaveAttribute(
+      'href',
+      '/ade/dashboard/contracts/check?project=orders-api&version=2.4.0&operation=getOrder'
+    );
+    if (process.env.OAS32_FIXTURE_DUMP === '1') {
+      const out = path.join(__dirname, '..', 'e2e', 'fixtures', 'hive-versions');
+      fs.writeFileSync(path.join(out, 'spec-viewer.html'), liveMarkup(dialog));
+    }
   });
 
   it('renders the docs fixtures (and writes them on request)', async () => {

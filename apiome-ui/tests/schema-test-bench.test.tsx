@@ -255,6 +255,23 @@ describe('SchemaTestBench', () => {
     );
   });
 
+  it('links to Contracts for a whole request or response (SCT-6.7)', async () => {
+    mockFetch();
+    renderBench();
+    // A Catalog item gets the link once its operations are known to be HTTP ones.
+    const link = await screen.findByTestId('test-bench-contracts-link');
+    expect(link).toHaveTextContent('Use Contracts');
+    expect(link).toHaveAttribute('href', '/ade/dashboard/contracts/check?project=legacy-soap');
+    await screen.findByRole('option', { name: 'POST /orders — request body (Order)' });
+  });
+
+  it('does not send a Catalog item without HTTP operations to Contracts (SCT-6.7)', async () => {
+    mockFetch({ targets: { ...TARGETS_PAYLOAD, operation_bodies: [] } });
+    renderBench();
+    await screen.findByRole('group', { name: 'Component schemas' });
+    expect(screen.queryByTestId('test-bench-contracts-link')).not.toBeInTheDocument();
+  });
+
   it('offers a whole-document entry for XML-grammar-backed revisions', async () => {
     mockFetch({ targets: { ...TARGETS_PAYLOAD, xml_document: true } });
     renderBench();

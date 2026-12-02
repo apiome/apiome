@@ -51,6 +51,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import {
   Binary,
@@ -78,6 +79,9 @@ import ArazzoWorkflowsPanel from '@/app/components/ade/workflows/ArazzoWorkflows
 import { isRegistryFormat } from '@lib/schema-registry';
 
 import { parseCompatibilitySourceQuery } from '@lib/compatibility-source-link';
+import { ContractsLink } from '@/app/components/ade/contracts/ContractsLink';
+import { useProjectContracts } from '@/app/components/ade/contracts/useProjectContracts';
+import { checkRoute } from '@lib/contracts-check';
 import DownloadOriginalButton from '@/app/components/ade/versions/DownloadOriginalButton';
 import { useAuthSession } from '@lib/auth/session-client';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
@@ -446,6 +450,9 @@ export function CatalogItemDetailClient({
     return () => clearTimeout(timer);
   }, [highlightedAnchor]);
 
+  // SCT-6.7 (#7409): the contract count and latest verdicts of the item and its revisions.
+  const contracts = useProjectContracts(itemId);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(null);
@@ -673,6 +680,20 @@ export function CatalogItemDetailClient({
               artifact={item.slug || item.id}
               onSelect={() => selectTab('test-bench')}
             />
+            {/* SCT-6.7: the item's contracts, and a check against its newest revision. */}
+            {contracts ? (
+              <ContractsLink
+                project={item.slug || item.id}
+                contracts={contracts.contracts}
+                verdict={contracts.verdict}
+                testId="catalog-detail-contracts"
+              />
+            ) : null}
+            {item.paradigm === 'rest' && (summary.operations ?? 0) > 0 ? (
+              <Link href={checkRoute({ project: item.slug || item.id })} className="ctx-link" data-testid="catalog-detail-check">
+                Check a payload
+              </Link>
+            ) : null}
             {/* MFI-6.3: the item's domain and tags, and the way to change them. */}
             <CatalogCategoryRow item={item} />
             {actions.categorize.shown ? (
@@ -1029,6 +1050,7 @@ export function CatalogItemDetailClient({
             active={activeTab === 'versions'}
             onCountChange={setVersionsCount}
             requestedPair={driftPair}
+            contracts={contracts}
           />
         </TabPanel>
         {hasDependencies ? (

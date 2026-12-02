@@ -40,6 +40,8 @@ import {
 import { cn } from '@lib/utils';
 import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
+import { CheckAgainstSpecLink } from '../../contracts/CheckAgainstSpecLink';
+import { withoutMockHeaders } from '../mock/mockAuthoringModel';
 import {
   buildRequestPath,
   countdownTone,
@@ -63,6 +65,10 @@ export interface MockTestDrivePanelProps {
   targetKey: string | null;
   /** Human label of the chosen target (e.g. `OpenAPI 3.1`). */
   targetLabel: string;
+  /** The exported project or Catalog item (id). */
+  artifact: string;
+  /** The exported revision (id or label); `null` is the latest one. */
+  version: string | null;
   className?: string;
 }
 
@@ -175,6 +181,8 @@ export function MockTestDrivePanel({
   testDrive,
   targetKey,
   targetLabel,
+  artifact,
+  version,
   className,
 }: MockTestDrivePanelProps) {
   const {
@@ -383,6 +391,20 @@ export function MockTestDrivePanel({
                     HTTP {lastResult.status}
                   </Badge>
                   <span className="hive-quiet">{lastResult.durationMs} ms</span>
+                  <CheckAgainstSpecLink
+                    project={artifact}
+                    version={version}
+                    call={{
+                      method: lastResult.request.method,
+                      url: lastResult.request.path,
+                      requestHeaders: { Accept: 'application/json' },
+                      status: lastResult.status,
+                      responseHeaders: withoutMockHeaders(lastResult.headers),
+                      responseBody: lastResult.body,
+                    }}
+                    blocked={lastResult.truncated ? 'The body was clipped for display, so it cannot be checked' : null}
+                    testId="mock-result-check"
+                  />
                   <Button size="sm" variant="ghost" onClick={clearResult} data-testid="mock-result-clear">
                     Clear
                   </Button>

@@ -1,0 +1,24 @@
+---
+slug: contracts-entry-points
+title: "Check a payload from where you are"
+description: "Open a contract check from an operation, a mock response or the Test bench."
+authors: [apiome]
+---
+
+You meet a payload problem while looking at an operation or a mock response. **Contracts** can now be
+opened from there. See [Where to start from](/ship/contracts/check-a-payload#where-to-start-from).
+
+{/* truncate */}
+
+- **From an operation.** The spec viewer has an **Operation** box and **Check a payload**. The Check page
+  opens with the project, version and operation set.
+- **From a mock response.** **Check against the spec** is on a response rendered by **Try it** in the
+  Scenarios and Correlation editors, and on a mock test drive response in the Export studio. The request
+  and response are filled in. The exchange is never in the address.
+- **From the Test bench.** **Use Contracts** is the way on when you have a whole request or response.
+- **Counts and verdicts.** A project, its versions, and a Catalog item and its revisions show how many
+  contracts they have and the latest verdict, as links.
+- **Catalog items.** The Check page can check against a Catalog item, opened from the item's page.
+
+The REST API has `GET /v1/tenants/{tenant}/contracts/runs/by-version?project=`: a project's contract count and
+latest verdicts, over all and per version.

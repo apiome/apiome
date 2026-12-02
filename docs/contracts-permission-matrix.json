@@ -265,6 +265,17 @@
       "listBounds": "paged"
     },
     {
+      "id": "run.by_version",
+      "label": "Read a project's contract count and latest verdicts",
+      "issue": 7409,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/contracts/runs/by-version",
+      "permission": "contracts:view",
+      "scope": "contracts:read",
+      "audit": null,
+      "listBounds": "bounded-by-parent"
+    },
+    {
       "id": "run.read",
       "label": "Read a run (or export it)",
       "issue": 7387,

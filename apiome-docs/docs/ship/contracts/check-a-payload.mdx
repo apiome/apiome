@@ -21,6 +21,22 @@ The **Check a payload** page gives you an answer in the browser, and saves nothi
 
 <Screenshot id="contracts-check" alt="Check a payload: the Against card, a request and a response typed on the Request and response tab, and the command block" />
 
+### Where to start from
+
+You can also open the page from where you met the payload. Each way fills in what it knows:
+
+| From | Click | Filled in |
+| --- | --- | --- |
+| The spec viewer (**View spec** on [Versions](../../build/versions.mdx#the-versions-document)) | Choose an **Operation**, then **“Check a payload”** | Project, version and operation |
+| A rendered mock response ([**Try it**](../mock-try-out.mdx#preview-a-response-try-it) in the Scenarios and Correlation editors) | **“Check against the spec”** | Project, version, operation, and the request and response |
+| A [mock test drive](../mock-try-out.mdx#test-drive-an-export) response in the Export studio | **“Check against the spec”** | Project or Catalog item, version, and the request and response |
+| The **Test bench** tab (a Catalog item needs HTTP operations) | **“Use Contracts”** | Project or Catalog item, and the version when one is chosen |
+| A [Catalog item](../../bring-in/catalog.mdx) of a REST API | **“Check a payload”** | The Catalog item |
+
+**“Check against the spec”** opens a new tab, so an unsaved mock draft stays as it was. A binary or
+clipped response can't be handed over; the button is disabled and says why. Opened from a Catalog
+item, the **Project** list offers that item too.
+
 ### 1. Choose what to check against
 
 In **Against**:
@@ -123,6 +139,11 @@ The project, version, operation, strictness, reading and tab are kept in the add
 share or bookmark a check's set-up. **Your payload is never kept**: it is not in the address, not
 in the browser's storage and not in the command card. It leaves the page only in the check call
 itself, and Apiome stores nothing from that call. Credential values are never shown in findings.
+
+There is one exception, on the way in. **“Check against the spec”** leaves the exchange in the
+tab's session storage for a moment, under a one-time key that the address carries as `from`. The Check
+page takes the exchange, deletes it and removes `from` from the address. If you open such a link again,
+the page says the exchange is no longer there.
 
 ## How the operation is found
 

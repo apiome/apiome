@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 29 operations."
+description: "REST endpoints tagged contracts: 30 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.741.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.742.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 29 operations
+Tag: `contracts` · 30 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -255,6 +255,31 @@ Operation id: `list_workspace_contract_runs_v1_tenants__tenant_slug__contracts_r
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for list every run of the workspace. | `application/json` [`ContractWorkspaceRunPage`](#schema-contractworkspacerunpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/runs/by-version` {#read-project-contract-verdicts-v1-tenants-tenant-slug-contracts-runs-by-version-get}
+
+**Read a project's contract count and latest verdicts**
+
+How many live contracts are bound to a project or Catalog item (`project`, an id or slug) and how they stand: over each contract's newest finished run, and for every version contracts were run against. Each verdict is the worst: `failed`, then `unchecked`, then `never-run`, else `passed`. A version no contract was run against is not listed. An id outside this workspace counts no contracts. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `read_project_contract_verdicts_v1_tenants__tenant_slug__contracts_runs_by_version_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `project` | query | string | yes | The project or Catalog item (id or slug). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a project's contract count and latest verdicts. | `application/json` [`ContractProjectVerdictsOut`](#schema-contractprojectverdictsout) |
+| 404 | `contracts-project-not-found`: no project or Catalog item with this slug. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}` {#read-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-get}
@@ -1045,6 +1070,17 @@ One page of contracts.
 | --- | --- | --- | --- |
 | `items` | array of [`ContractOut`](#schema-contractout) | yes | Items. |
 | `next_cursor` | string or null | no | Pass as `cursor` for the next page; `null` at the end. |
+
+### `ContractProjectVerdictsOut` {#schema-contractprojectverdictsout}
+
+A project's contract count and latest verdicts.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `project_id` | string | yes | Project identifier the resource belongs to. |
+| `contracts` | integer | yes | Live contracts bound to the project. |
+| `verdict` | enum `"passed"`, `"failed"`, `"unchecked"`, `"never-run"` | yes | The worst of each contract's newest finished run: `failed`, then `unchecked`, then `never-run`, else `passed` (`never-run` without contracts). |
+| `versions` | array of `ContractVersionVerdictOut` | yes | The versions contracts were run against, the most recently run first (at most 500). |
 
 ### `ContractRevisionOut` {#schema-contractrevisionout}
 

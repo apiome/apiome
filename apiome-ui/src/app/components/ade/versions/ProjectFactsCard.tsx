@@ -22,6 +22,9 @@ import { isFeatureReleased } from '@lib/feature-release';
 import { Button } from '@/app/components/ui/Button';
 import { Card } from '@/app/components/ui/Card';
 
+import { ContractsLink } from '@/app/components/ade/contracts/ContractsLink';
+import type { ProjectContracts } from '@lib/contracts-verdicts';
+
 import { shortRevisionId, type Project, type VersionsHeadLine } from './versionsModel';
 
 /** Where the published surface lives. */
@@ -41,6 +44,8 @@ export interface ProjectFactsCardProps {
   lastPublishedAt: string | null;
   /** Whether the project is publishable (not a catalog item). */
   publishable: boolean;
+  /** How the project's contracts stand; `null` until known, or when the role cannot view them. */
+  contracts?: ProjectContracts | null;
 }
 
 /**
@@ -54,6 +59,7 @@ export default function ProjectFactsCard({
   headRevisionId,
   lastPublishedAt,
   publishable,
+  contracts = null,
 }: ProjectFactsCardProps) {
   return (
     <Card className="ver-facts" data-testid="versions-project-facts">
@@ -77,6 +83,23 @@ export default function ProjectFactsCard({
         </dd>
         <dt>Publishable</dt>
         <dd>{publishable ? 'Yes (not a catalog item)' : 'No — catalog item'}</dd>
+        {contracts ? (
+          <>
+            <dt>Contracts</dt>
+            <dd>
+              {contracts.contracts > 0 ? (
+                <ContractsLink
+                  project={project.slug || project.id}
+                  contracts={contracts.contracts}
+                  verdict={contracts.verdict}
+                  testId="versions-facts-contracts"
+                />
+              ) : (
+                'None'
+              )}
+            </dd>
+          </>
+        ) : null}
       </dl>
       <hr className="ver-facts__rule" />
       <div className="ver-facts__links">

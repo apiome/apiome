@@ -21,7 +21,13 @@
  * **What is kept where.** Project, version, operation, strictness, reading and the payload tab live
  * in the address. Payloads live in this component's state only: they are sent to the check call
  * (`POST /api/contracts/check`) and nowhere else — not the address, not browser storage, not the
- * command block.
+ * command block. One exception comes *in*: **Check against the spec** on a mock response leaves its
+ * exchange in the tab's session storage; `?from=` names it, and this page takes it, deletes it and
+ * drops `from` from the address (SCT-6.7, #7409, `@lib/contracts-handoff`).
+ *
+ * The address may name the project and version by id (other screens know only those); the page swaps
+ * in the handle and the label. It may also name a Catalog item, which is then offered beside the
+ * projects and checked as `catalog/…`.
  *
  * A disabled action says why (`title`, and a line beside it). A role without `contracts:edit` does
  * not see **Save as a contract case**; checking needs no write permission.
@@ -75,6 +81,7 @@ import {
   buildExchange,
   count,
   formHasPayload,
+  isObject,
   readPaste,
   readUpload,
   uploadPayload,
@@ -86,6 +93,8 @@ import {
   type Upload,
   type UploadedFile,
 } from '@lib/contracts-check-payload';
+import { exchangeForm } from '@lib/contracts-detail';
+import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
 import { IgnoreDialog, SaveCaseDialog, type IgnoreRequest, type SaveRequest } from './CheckDialogs';
@@ -141,7 +150,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const [notices, setNotices] = React.useState<string[]>(query.problems);
 
   const address = checkRoute({ project, version, operation, profile, mode, source });
-  const lastAddress = React.useRef(checkRoute(query));
+  const lastAddress = React.useRef(checkRoute({ ...query, from: undefined }));
   React.useEffect(() => {
     if (address === lastAddress.current) return;
     lastAddress.current = address;
@@ -174,12 +183,50 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
 
   const note = React.useCallback((message: string) => setNotices((before) => (before.includes(message) ? before : [...before, message])), []);
 
+  // The exchange another page handed over. Taken once: the ref outlives React's double effect run.
+  const taken = React.useRef(false);
+  React.useEffect(() => {
+    if (!query.from || taken.current) return;
+    taken.current = true;
+    router.replace(lastAddress.current);
+    const text = takeExchange(query.from);
+    if (text === null) {
+      note('The exchange that was to be filled in is no longer here. Open the check again from where you were.');
+      return;
+    }
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // Shown as it is on the Paste tab, which says what is wrong with it.
+    }
+    const filled = exchangeForm(isObject(parsed) ? parsed : null);
+    if (filled) {
+      setForm(filled);
+      setSource('form');
+    } else {
+      setPasteText(text);
+      setSource('paste');
+    }
+  }, [query.from, router, note]);
+
+  const asked = query.project;
   const loadProjects = React.useCallback(async () => {
     setProjectsError(null);
     const answer = await fetchProjects();
-    if (failed(answer)) setProjectsError(answer.failure);
-    else setProjects(answer);
-  }, []);
+    if (failed(answer)) {
+      setProjectsError(answer.failure);
+      return;
+    }
+    const named = (item: ProjectChoice) => item.slug === asked || item.id === asked;
+    if (asked && !answer.some(named)) {
+      // A Catalog item is not in the project list; it is offered only when the address names it.
+      const all = await fetchProjects(true);
+      const item = failed(all) ? undefined : all.find(named);
+      if (item) answer.push(item);
+    }
+    setProjects(answer);
+  }, [asked]);
   React.useEffect(() => {
     void loadProjects();
   }, [loadProjects]);
@@ -187,11 +234,17 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const chosenProject = projects?.find((item) => item.slug === project) ?? null;
   const chosenVersion = versions?.find((item) => item.label === version) ?? null;
   const projectId = chosenProject?.id ?? null;
+  const catalog = chosenProject?.catalog === true;
   const versionId = chosenVersion?.id ?? null;
 
   // A project in the address that the workspace does not have is said, not silently dropped.
   React.useEffect(() => {
     if (projects === null || !project || chosenProject) return;
+    const byId = projects.find((item) => item.id === project);
+    if (byId) {
+      setProject(byId.slug);
+      return;
+    }
     note(`There is no project called “${project}” in this workspace.`);
     setProject('');
     setVersion('');
@@ -216,6 +269,11 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   // The first version is chosen for a project that names none; an unknown one is said.
   React.useEffect(() => {
     if (versions === null || !projectId || chosenVersion) return;
+    const byId = versions.find((item) => item.id === version);
+    if (byId) {
+      setVersion(byId.label);
+      return;
+    }
     if (version) note(`This project has no version called “${version}”.`);
     setVersion(versions[0]?.label ?? '');
   }, [versions, projectId, version, chosenVersion, note]);
@@ -272,7 +330,13 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   );
 
   const draft = draftFor(hint);
-  const targetReason = !project || !version ? 'Choose a project and a version first.' : badOperation;
+  // Until the projects are read, an id or a Catalog item in the address is not known for what it is.
+  const resolving = project !== '' && projects === null && !projectsError;
+  const targetReason = resolving
+    ? 'Wait for the project to load.'
+    : !project || !version
+      ? 'Choose a project and a version first.'
+      : badOperation;
   const reason = targetReason ?? draft.reason;
   const checking = result.phase === 'checking';
 
@@ -287,7 +351,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
     const mine = (run.current += 1);
     setSaved(null);
     setResult({ phase: 'checking', exchanges: next.exchanges });
-    const answer = await runCheck(checkBody({ project, version, profile, mode, ignore: changed.ignore ?? ignore }, next.payload));
+    const answer = await runCheck(checkBody({ project, version, catalog, profile, mode, ignore: changed.ignore ?? ignore }, next.payload));
     if (mine !== run.current) return;
     if (failed(answer)) {
       setResult({ phase: 'failed', failure: answer.failure });
@@ -345,6 +409,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const surfaces = checkCommandSurfaces({
     project,
     version,
+    catalog,
     operation: badOperation ? '' : operation.trim(),
     profile,
     mode,

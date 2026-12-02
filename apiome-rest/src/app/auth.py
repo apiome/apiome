@@ -297,6 +297,7 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("GET", re.compile(_CONTRACTS_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/(cases|revisions|runs|status|schedule|file)/?$"), API_KEY_SCOPE_CONTRACTS_READ),
+    ("GET", re.compile(_CONTRACTS_PATH + r"/runs/by-version/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/(revisions|runs)/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     ("GET", re.compile(_CONTRACT_PATH + r"/runs/[^/]+/cases/[^/]+/?$"), API_KEY_SCOPE_CONTRACTS_READ),
     # contracts:write — create and edit contracts and cases, import a contract file, start a run.

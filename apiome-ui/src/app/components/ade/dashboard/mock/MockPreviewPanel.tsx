@@ -24,14 +24,17 @@ import { Badge } from '../../../ui/Badge';
 import { Button } from '../../../ui/Button';
 import { Input } from '../../../ui/Input';
 import { Textarea } from '../../../ui/Textarea';
+import { CheckAgainstSpecLink } from '../../contracts/CheckAgainstSpecLink';
 import {
   formatPreviewBody,
+  previewCall,
   previewRequestFromDraft,
   sampleRequestForOperation,
   traceLayerIsProblem,
   traceLayerLabel,
   type MockAuthoringOperation,
   type MockPreviewRequestDraft,
+  type MockPreviewRequest,
   type MockPreviewResult,
 } from './mockAuthoringModel';
 
@@ -79,6 +82,8 @@ export function MockPreviewPanel({
     sampleRequestForOperation(operation)
   );
   const [result, setResult] = useState<MockPreviewResult | null>(null);
+  /** The request the result answers: the draft may have changed since. */
+  const [sent, setSent] = useState<MockPreviewRequest | null>(null);
   const [errors, setErrors] = useState<string[]>([]);
   const [rendering, setRendering] = useState(false);
 
@@ -132,6 +137,7 @@ export function MockPreviewPanel({
         setResult(null);
         return;
       }
+      setSent(parsed.request);
       setResult(payload.preview as MockPreviewResult);
     } catch (error) {
       console.error('Failed to render mock preview:', error);
@@ -231,6 +237,16 @@ export function MockPreviewPanel({
               <span className="hive-quiet">No operation matched</span>
             )}
             {result.draft && <Badge variant="warn">Unsaved draft</Badge>}
+            {sent && (
+              <CheckAgainstSpecLink
+                project={projectId}
+                version={versionRecordId}
+                operation={result.operation}
+                call={previewCall(sent, result)}
+                blocked={result.bodyEncoding === 'base64' ? 'A binary body cannot be handed over' : null}
+                testId={`${testId}-check`}
+              />
+            )}
           </div>
 
           <div className="mock-prev__trace" data-testid={`${testId}-trace`}>

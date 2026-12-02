@@ -37,6 +37,7 @@ import DownloadOriginalButton from './DownloadOriginalButton';
 import { versionLabel, type Version } from './versionsModel';
 import { SPEC_FORMATS, renderSpec, specDownloadName, type SpecFormat } from './specRendering';
 import Openapi32ConstructsPanel from './Openapi32ConstructsPanel';
+import SpecCheckPicker from './SpecCheckPicker';
 import { specOpenapiVersion } from './openapi32Constructs';
 
 // The renderings moved to `specRendering.ts` so the review page's Spec tab (COL-2.2) shares them;
@@ -132,19 +133,24 @@ export default function SpecViewerDialog({
         />
 
         <div className="ver-dialog__body">
-          <Segmented
-            value={format}
-            onValueChange={(next) => onFormatChange(next as SpecFormat)}
-            size="sm"
-            aria-label="Specification format"
-            className="ver-spec__format"
-          >
-            {SPEC_FORMATS.map((entry) => (
-              <SegmentedItem key={entry} value={entry} data-testid={`spec-format-tab-${entry}`}>
-                {entry.toUpperCase()}
-              </SegmentedItem>
-            ))}
-          </Segmented>
+          <div className="ver-spec__bar">
+            <Segmented
+              value={format}
+              onValueChange={(next) => onFormatChange(next as SpecFormat)}
+              size="sm"
+              aria-label="Specification format"
+              className="ver-spec__format"
+            >
+              {SPEC_FORMATS.map((entry) => (
+                <SegmentedItem key={entry} value={entry} data-testid={`spec-format-tab-${entry}`}>
+                  {entry.toUpperCase()}
+                </SegmentedItem>
+              ))}
+            </Segmented>
+            {version && !loading && !error ? (
+              <SpecCheckPicker spec={spec} project={projectSlug || version.project_id} version={version.version_id} />
+            ) : null}
+          </div>
 
           {!loading && !error ? <Openapi32ConstructsPanel spec={spec} /> : null}
 

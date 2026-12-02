@@ -138,6 +138,7 @@ export default function VersionsTimeline({
   tagsByVersionId,
   hasClassSchemaMap,
   reviewsByVersionId = null,
+  contracts = null,
   effectiveIsAdmin,
   can,
   currentUserId,
@@ -225,6 +226,8 @@ export default function VersionsTimeline({
                   isHead={isHead}
                   isLatest={latestRevisionId != null && version.id === latestRevisionId}
                   tags={tagsByVersionId.get(version.id) ?? []}
+                  project={projectSlug || projectId}
+                  contracts={contracts?.versions.find((item) => item.version_id === version.id)}
                   onView={() => onRowAction('view', version)}
                 />
                 {deprecation.sunsetAt ? (

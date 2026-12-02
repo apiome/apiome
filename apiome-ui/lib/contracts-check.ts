@@ -23,6 +23,7 @@ import {
   type PasteSource,
   type TextRange,
 } from '@lib/contracts-check-payload';
+import { isHandoffKey } from '@lib/contracts-handoff';
 import { CONTRACTS_ROUTE } from '@lib/contracts-overview';
 
 // --- the address --------------------------------------------------------------------------------------
@@ -69,6 +70,8 @@ export interface CheckQuery {
   profile: Profile;
   mode: Mode;
   source: SourceTab;
+  /** The one-time key of an exchange another page hands over (`@lib/contracts-handoff`). */
+  from?: string;
   /** What in the address could not be used, worded for a notice (never dropped silently). */
   problems: string[];
 }
@@ -97,7 +100,10 @@ export function readCheckQuery(query: Record<string, string | string[] | undefin
     problems.push(`There is no ${noun} called “${raw}”, so ${fallback} is used.`);
     return fallback;
   };
+  const from = one('from');
+  if (from && !isHandoffKey(from)) problems.push('The from parameter is not a key of an exchange, so nothing is filled in.');
   return {
+    ...(isHandoffKey(from) ? { from } : {}),
     project: one('project'),
     version: one('version'),
     operation: one('operation'),
@@ -122,6 +128,7 @@ export function checkRoute(state: Partial<Omit<CheckQuery, 'problems'>> = {}): s
   if (state.profile && state.profile !== 'balanced') query.set('profile', state.profile);
   if (state.mode && state.mode !== 'provider') query.set('mode', state.mode);
   if (state.source && state.source !== 'form') query.set('source', state.source);
+  if (state.from) query.set('from', state.from);
   const rendered = query.toString();
   return rendered ? `${CHECK_ROUTE}?${rendered}` : CHECK_ROUTE;
 }
@@ -230,6 +237,8 @@ export type IgnoreScope = 'pointer' | 'operation' | 'everywhere';
 export interface CheckTarget {
   project: string;
   version: string;
+  /** The project is a Catalog item. */
+  catalog?: boolean;
   profile: Profile;
   mode: Mode;
   ignore: readonly IgnoreRule[];
@@ -240,10 +249,11 @@ export interface CheckTarget {
  *
  * @param project - The project's handle.
  * @param version - The version label (a draft's included).
- * @returns `project/{slug}/{version}`.
+ * @param catalog - Whether the project is a Catalog item.
+ * @returns `project/{slug}/{version}`, or `catalog/{slug}/{version}`.
  */
-export function specReference(project: string, version: string): string {
-  return `project/${project}/${version}`;
+export function specReference(project: string, version: string, catalog = false): string {
+  return `${catalog ? 'catalog' : 'project'}/${project}/${version}`;
 }
 
 /**
@@ -255,7 +265,7 @@ export function specReference(project: string, version: string): string {
  */
 export function checkBody(target: CheckTarget, payload: CheckPayload): Json {
   return {
-    spec: specReference(target.project, target.version),
+    spec: specReference(target.project, target.version, target.catalog),
     ...('exchanges' in payload
       ? { exchanges: { format: 'apiome.contract.exchange/v1', exchanges: payload.exchanges } }
       : { input: payload.input, ...(payload.source ? { source: payload.source } : {}) }),
@@ -628,6 +638,8 @@ export function ignoreRule(finding: Finding, scope: IgnoreScope, operation: Oper
 export interface CommandState {
   project: string;
   version: string;
+  /** The project is a Catalog item. */
+  catalog?: boolean;
   operation: string;
   profile: Profile;
   mode: Mode;
@@ -667,7 +679,7 @@ export function checkCommandSurfaces(state: CommandState): CommandSurface[] {
   const version = state.version || '<version>';
   const scoped = state.ignore.filter((rule) => rule.pointer || rule.operation);
   const args = [
-    `--project ${shellQuote(project)} --version ${shellQuote(version)}`,
+    `--${state.catalog ? 'catalog' : 'project'} ${shellQuote(project)} --version ${shellQuote(version)}`,
     ...(state.from && state.from !== 'json' ? [`--from ${state.from}`] : []),
     ...(state.operation ? [`--operation ${shellQuote(state.operation)}`] : []),
     `--profile ${state.profile} --mode ${state.mode}`,
@@ -676,7 +688,7 @@ export function checkCommandSurfaces(state: CommandState): CommandSurface[] {
   const raw = state.from !== null && state.from !== 'json';
   // The payload is named, never printed: the file's contents go where the placeholder is.
   const body = [
-    `{"spec":${JSON.stringify(specReference(project, version))}`,
+    `{"spec":${JSON.stringify(specReference(project, version, state.catalog))}`,
     raw ? `"input":<the text of ${state.file}, as a JSON string>,"source":"${state.from}"` : `"exchanges":<the contents of ${state.file}>`,
     `"profile":"${state.profile}","mode":"${state.mode}"`,
     ...(state.ignore.length ? [`"ignore":${JSON.stringify(state.ignore)}`] : []),

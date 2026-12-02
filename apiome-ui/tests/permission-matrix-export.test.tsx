@@ -222,7 +222,7 @@ const SCREEN_SETUP: Record<string, () => Promise<Parameters<typeof screenMismatc
     return { ids: {} };
   },
   'mock-test-drive': async () => {
-    render(<MockTestDrivePanel testDrive={testDrive()} targetKey="openapi" targetLabel="OpenAPI 3.1" />);
+    render(<MockTestDrivePanel testDrive={testDrive()} targetKey="openapi" targetLabel="OpenAPI 3.1" artifact="p1" version={null} />);
     return { ids: {} };
   },
   'recent-jobs': async () => {

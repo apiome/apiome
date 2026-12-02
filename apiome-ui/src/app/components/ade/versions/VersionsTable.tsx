@@ -55,6 +55,9 @@ import { mockUsageSeriesKey } from '@/app/utils/mock-usage-series';
 import { lookupReview, type ReviewStatusRow } from '@lib/review-status';
 import { cn } from '@lib/utils';
 
+import { ContractsLink } from '@/app/components/ade/contracts/ContractsLink';
+import type { ProjectContracts, VersionContracts } from '@lib/contracts-verdicts';
+
 import { VersionRowMenu } from './VersionRowMenu';
 import {
   VERSION_LIFECYCLE_LABEL,
@@ -108,6 +111,8 @@ export interface VersionsTableProps {
    * while the read is in flight, which draws no pill rather than a wrong one.
    */
   reviewsByVersionId?: ReadonlyMap<string, ReviewStatusRow> | null;
+  /** How the project's contracts stand per version (SCT-6.7); `null` draws no contract links. */
+  contracts?: ProjectContracts | null;
   /** Whether the viewer is a tenant admin (resolved). */
   effectiveIsAdmin: boolean;
   /** The viewer's grants; a write the role cannot make is not offered (RC6-H5). Omitted, all are. */
@@ -160,6 +165,7 @@ export default function VersionsTable({
   tagsByVersionId,
   hasClassSchemaMap,
   reviewsByVersionId = null,
+  contracts = null,
   effectiveIsAdmin,
   can,
   currentUserId,
@@ -218,6 +224,8 @@ export default function VersionsTable({
             isHead={headRevisionId !== null && version.id === headRevisionId}
             isLatest={latestRevisionId != null && version.id === latestRevisionId}
             tags={tagsByVersionId.get(version.id) ?? []}
+            project={projectSlug || projectId}
+            contracts={contracts?.versions.find((item) => item.version_id === version.id)}
             onView={() => onRowAction('view', version)}
             onFixApplied={onRevisionsChanged}
           />
@@ -378,6 +386,7 @@ export default function VersionsTable({
     ],
     [
       contextFor,
+      contracts,
       headRevisionId,
       latestRevisionId,
       mockUsageByVersion,
@@ -423,6 +432,10 @@ export interface VersionCellProps {
   /** Whether this revision has the project's highest version number; it reads "(latest)". */
   isLatest?: boolean;
   tags: readonly VersionTagRow[];
+  /** The project's handle (or id), for the contracts link. */
+  project?: string;
+  /** How contracts stand against this version, when any was run against it (SCT-6.7). */
+  contracts?: VersionContracts;
   onView: () => void;
   /** The lint report applied fixes as a new revision (GVM-3.6, #5874). */
   onFixApplied?: () => void;
@@ -440,6 +453,8 @@ export function VersionCell({
   isHead,
   isLatest = false,
   tags,
+  project,
+  contracts,
   onView,
   onFixApplied,
 }: VersionCellProps) {
@@ -499,6 +514,15 @@ export function VersionCell({
             storedScore={version.qualityScore}
             storedGrade={version.qualityGrade}
             onFixApplied={onFixApplied}
+          />
+        ) : null}
+        {contracts && project ? (
+          <ContractsLink
+            project={project}
+            version={version.version_id}
+            contracts={contracts.contracts}
+            verdict={contracts.verdict}
+            testId={`versions-contracts-${version.id}`}
           />
         ) : null}
       </div>
