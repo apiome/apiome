@@ -47280,6 +47280,42 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ==========================================================================
+ * The Contracts landing — SCT-6.1 (#7403).
+ * Authority: docs/mockups/contract-testing/overview.html. The table, toolbar
+ * and entry points reuse the .ctx / .ppx landing classes above; these only
+ * draw the contract cell (name over its cases line). Tokens only.
+ * ========================================================================== */
+
+.ctl-contract-cell {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-weight: 400;
+  text-align: start;
+}
+
+.ctl-contract__name {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+
+.ctl-contract__sub {
+  font-size: var(--fs-xs);
+}
+
+/* The explainer's link to the page that tells the two testing areas apart. */
+.ctl-explainer__link {
+  color: var(--accent-fg);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.ctl-explainer__link:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+/* ==========================================================================
  * The same, from anywhere — CommandBlock (PFX-8.2, #7299).
  * Authority: docs/mockups/pacts/*.html (.ct-cli). A card of pills, the
  * command in an inset well, notes, and what the command cannot carry.

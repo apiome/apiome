@@ -92,7 +92,7 @@ describe('platform-nav model — shape', () => {
       home: ['home'],
       build: ['projects', 'primitives'],
       'bring-in': ['catalog', 'repositories', 'connectors', 'mcp'],
-      ship: ['published', 'products', 'pacts', 'sunset-timeline', 'export-studio'],
+      ship: ['published', 'products', 'contracts', 'pacts', 'sunset-timeline', 'export-studio'],
       govern: ['style-guides', 'lint-workspace', 'shadow-apis', 'dependency-graph', 'audit'],
       workspace: ['members', 'roles', 'teams', 'sso', 'api-keys', 'schema-registry'],
     });
@@ -113,6 +113,7 @@ describe('platform-nav model — shape', () => {
       'MCP servers',
       'Published',
       'Products',
+      'Contracts',
       'Pacts',
       'Sunset timeline',
       'Export studio',
@@ -207,6 +208,10 @@ describe('platform-nav model — active-state resolution', () => {
     ['/ade/dashboard/mcp/capabilities', 'mcp'],
     ['/ade/dashboard/mcp/e-1', 'mcp'],
     ['/ade/dashboard/published', 'published'],
+    // SCT-6.1 (#7403): Contracts and Pacts each light only on their own routes.
+    ['/ade/dashboard/contracts', 'contracts'],
+    ['/ade/dashboard/contracts/check', 'contracts'],
+    ['/ade/dashboard/contracts/contracts/checkout-flow', 'contracts'],
     ['/ade/dashboard/pacts', 'pacts'],
     ['/ade/dashboard/pacts/pacticipants', 'pacts'],
     ['/ade/dashboard/pacts/pacticipants/billing-service', 'pacts'],
@@ -299,6 +304,7 @@ describe('platform-nav model — workspace gating', () => {
     'mcp',
     'published',
     'products',
+    'contracts',
     'pacts',
     'sunset-timeline',
     'export-studio',
@@ -549,11 +555,11 @@ describe('platform-nav model — off-rail destinations (HIVE-12.2)', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
   });
 
-  it('leaves 18 of the 23 modelled destinations in the rail while five features are held back; the preview override restores them', () => {
+  it('leaves 19 of the 24 modelled destinations in the rail while five features are held back; the preview override restores them', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
-    expect(releasedRailCount()).toBe(18);
+    expect(releasedRailCount()).toBe(19);
     process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'all';
-    expect(releasedRailCount()).toBe(23);
+    expect(releasedRailCount()).toBe(24);
   });
 
   it('takes Tenants and SDK settings out of the rail and gives every off-rail item a home', () => {

@@ -386,6 +386,18 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // SCT-6.1 (#7403): the Contracts landing (strip, facts, contracts table, ways in, the same
+    // from anywhere) and an empty workspace with its explainer, dumped by
+    // `tests/contracts-overview-ui.test.tsx`.
+    id: 'contracts-overview',
+    mockup: 'contract-testing/overview.html',
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['contracts-overview.html', 'contracts-overview-empty.html'],
+    },
+  },
+  {
     // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',

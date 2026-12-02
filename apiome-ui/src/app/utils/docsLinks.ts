@@ -138,3 +138,14 @@ export function docsHrefFromPointer(pointer: string | null | undefined): string 
   const hash = value.indexOf('#');
   return hash === -1 ? buildDocsHref(value) : buildDocsHref(value.slice(0, hash), value.slice(hash + 1));
 }
+
+/**
+ * The page that tells the Contracts area from the Pacts area (SCT-1.1, #7374), and the title its
+ * links read. Kept here, outside both areas, because the naming gate
+ * (`tests/pacts-contracts-naming-gate.test.ts`) does not let a Contracts file spell the other
+ * area's name; the Contracts landing links it from its explainer (SCT-6.1, #7403).
+ */
+export const AREA_EXPLAINER_DOC = {
+  page: 'apiome-docs/docs/ship/contracts/contracts-vs-pacts.mdx',
+  title: 'Contracts and Pacts: which one',
+} as const;

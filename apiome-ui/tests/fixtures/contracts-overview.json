@@ -1,0 +1,47 @@
+{
+  "page": {
+    "items": [
+      {
+        "id": "c-1", "slug": "billing-webhooks", "name": "Billing webhooks", "description": null,
+        "project": { "id": "p-pay", "slug": "payments-api", "name": "Payments API", "deleted": false },
+        "binding": "ok", "version_policy": "latest-published", "profile": "balanced", "mode": "provider",
+        "ignore": [], "labels": [], "owner_team": { "id": "t-bill", "slug": "billing", "name": "Billing team", "deleted": false },
+        "consumer": null, "revision": { "number": 1, "content_hash": null, "case_count": 6, "created_at": "2026-11-30T09:00:00Z" },
+        "latest_verdict": "never-run", "latest_run": null
+      },
+      {
+        "id": "c-2", "slug": "checkout-flow", "name": "Checkout flow", "description": null,
+        "project": { "id": "p-pay", "slug": "payments-api", "name": "Payments API", "deleted": false },
+        "binding": "ok", "version_policy": "latest-published", "profile": "balanced", "mode": "provider",
+        "ignore": [], "labels": [], "owner_team": { "id": "t-web", "slug": "web", "name": "Web team", "deleted": false },
+        "consumer": null, "revision": { "number": 3, "content_hash": null, "case_count": 1, "created_at": "2026-11-28T09:00:00Z" },
+        "latest_verdict": "passed", "latest_run": { "number": 12, "verdict": "passed", "finished_at": "2026-11-30T16:20:00Z" }
+      },
+      {
+        "id": "c-3", "slug": "ledger-sync", "name": "Ledger sync", "description": null,
+        "project": { "id": "p-led", "slug": "ledger-api", "name": "Ledger API", "deleted": false },
+        "binding": "ok", "version_policy": "pinned:3.0.2", "profile": "strict", "mode": "provider",
+        "ignore": [], "labels": [], "owner_team": { "id": "t-fin", "slug": "finance", "name": "Finance platform", "deleted": false },
+        "consumer": null, "revision": { "number": 2, "content_hash": null, "case_count": 12, "created_at": "2026-11-27T09:00:00Z" },
+        "latest_verdict": "unchecked", "latest_run": { "number": 4, "verdict": "unchecked", "finished_at": "2026-11-28T11:05:00Z" }
+      },
+      {
+        "id": "c-4", "slug": "mobile-checkout", "name": "Mobile checkout", "description": null,
+        "project": { "id": "p-pay", "slug": "payments-api", "name": "Payments API", "deleted": false },
+        "binding": "ok", "version_policy": "every-version", "profile": "balanced", "mode": "provider",
+        "ignore": [], "labels": ["mobile"], "owner_team": { "id": "t-mob", "slug": "mobile", "name": "Mobile team", "deleted": false },
+        "consumer": null, "revision": { "number": 7, "content_hash": null, "case_count": 14, "created_at": "2026-11-29T09:00:00Z" },
+        "latest_verdict": "failed", "latest_run": { "number": 31, "verdict": "failed", "finished_at": "2026-12-01T08:58:00Z" }
+      },
+      {
+        "id": "c-5", "slug": "partner-refunds", "name": "Partner refunds", "description": null,
+        "project": { "id": "p-pay", "slug": "payments-api", "name": "Payments API", "deleted": false },
+        "binding": "ok", "version_policy": "latest-published", "profile": "strict", "mode": "consumer",
+        "ignore": [], "labels": [], "owner_team": { "id": "t-par", "slug": "partners", "name": "Partner squad", "deleted": false },
+        "consumer": null, "revision": { "number": 5, "content_hash": null, "case_count": 22, "created_at": "2026-11-26T09:00:00Z" },
+        "latest_verdict": "passed", "latest_run": { "number": 18, "verdict": "passed", "finished_at": "2026-12-01T08:00:00Z" }
+      }
+    ],
+    "next_cursor": null
+  }
+}

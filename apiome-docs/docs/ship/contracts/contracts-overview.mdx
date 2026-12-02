@@ -1,0 +1,104 @@
+---
+title: "Contracts overview"
+description: Where saved contracts live in the app, and what needs your attention.
+sidebar_position: 0.5
+tags: [contracts, overview, landing, status, verdicts, testing]
+---
+
+import Screenshot from '@site/src/components/Screenshot';
+
+**Contracts** is the area of the app for checking the requests and responses you rely on against
+your project's spec. A **contract** is a set of those requests and responses, called **cases**,
+that you expect to keep working. Apiome checks each case against an operation of the spec and shows
+what differs.
+
+To open it, **click "Contracts"** in the **Ship** group of the left rail. The page lists every
+[saved contract](saved-contracts.mdx) of the workspace and tells you which ones need attention.
+
+<Screenshot id="contracts-overview" alt="The Contracts landing: a status strip naming a failing contract, the facts line, the contracts table and Start something" />
+
+## What the page shows
+
+From top to bottom:
+
+1. **Needs you.** One status strip with a chip for each kind of problem, shown only when there is
+   one:
+   - **failing** — contracts whose newest run failed;
+   - **with cases that match no operation** — contracts whose newest run left cases unchecked,
+     because the request matches no operation of the spec;
+   - **never run** — contracts with no run yet.
+
+   The worst chip opens first and names up to three contracts. **Click "List them"** to filter the
+   table to that kind.
+2. **The facts line.** How many contracts and cases the workspace holds, how many contracts pass,
+   and how many projects they check.
+3. **The contracts table.** One row per contract:
+
+   | Column | What it shows |
+   | --- | --- |
+   | **Contract** | The name, then its number of cases, its profile and its reading (provider or consumer). |
+   | **Project** | The project the contract is checked against. |
+   | **Checked against** | The contract's version policy: **Latest published version**, **Every version, drafts included** or **Pinned to** a version. |
+   | **Last run** | When the newest run finished, in UTC, or **never**. |
+   | **Verdict** | **Passed**, **Failed**, **Passed, some unchecked** or **Not run**. |
+   | **Owner** | The team that owns the contract. |
+
+4. **Start something.** The ways in, grouped by who is asking: **I have a payload**, **I want to
+   keep it working** and **I run the pipeline**.
+5. **The same, from anywhere.** The same things as `apiome contract` commands, a GitHub Action step
+   and the REST call. Pick a tab and **click "Copy"**.
+
+## Find a contract
+
+- **Type in "Search contracts…"** and press **Enter** to search the handle, name and description.
+- **Click a filter chip** to show only **Failing**, **Unchecked**, **Never run** or **Passing**
+  contracts. Each chip shows its count.
+- **Click "Next"** for the next page of 25, and **"First page"** to go back.
+
+The search, the filter and the page are kept in the address, so you can share a filtered view. If
+the address holds something the page cannot use, such as an unknown filter, the page says so under
+the search box and shows every contract instead.
+
+## Actions
+
+Until the **Check**, **Contracts**, **Runs** and **Workflows** screens are added, each action on
+this page opens a dialog with the [`apiome contract` command](contracts-cli.mdx) that does it, ready
+to copy:
+
+| Action | Where | Command |
+| --- | --- | --- |
+| **Check a payload** | Page header, **Start something** | `apiome contract check` — see [Check a payload](check-a-payload.mdx) |
+| **New contract** | Page header, **Start something** | `apiome contract push` with a [contract file](contract-files.mdx) |
+| **Import contract files** | **⋯** menu, **Start something** | `apiome contract push ./contracts` |
+| **Check a workflow trace** | **⋯** menu, **Start something** | `apiome contract trace` — see [Workflow traces](workflow-traces.mdx) |
+| **Test contracts in CI** | **Start something** | `apiome contract test` — see [Contracts in CI](contracts-ci.mdx) |
+| **Run history** | **Start something** | `apiome contract runs list` — see [Contract runs](contract-runs.mdx) |
+
+Each row's **⋯** menu opens the command to **Show the contract**, **Run now**, list its **Runs**
+or **Download as a file**.
+
+## Tabs
+
+The tab row under the title holds one tab per screen of the area. Today it holds **Overview**;
+**Check**, **Contracts**, **Runs**, **Workflows** and **Settings** are added as their screens ship.
+
+## A new workspace
+
+When the workspace has no contracts yet, the page shows no status strip and no facts line. It
+explains what a contract is in two sentences, links the page that says which of Apiome's two
+testing areas to use, and offers **Check a payload** — a check that saves nothing.
+
+<Screenshot id="contracts-overview-empty" alt="The Contracts landing of a workspace with no contracts: the explainer and No contracts yet" />
+
+## Who can do what
+
+- Anyone who can view contracts (**Contracts** → **View**) sees the page, the strip and the table.
+- **New contract**, **Import contract files**, **I want to keep it working** and **Run now** show
+  only for roles that can create contracts (**Contracts** → **Create**).
+- **Check a payload** shows for everyone: it stores nothing.
+
+## Related
+
+- [Saved contracts](saved-contracts.mdx) — what a contract holds and how its version policy works.
+- [Contract runs](contract-runs.mdx) — how a verdict is reached.
+- [Contracts from the CLI](contracts-cli.mdx) — every `apiome contract` command.
