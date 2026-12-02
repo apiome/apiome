@@ -67,25 +67,29 @@ header and from **Start something**.
 **New contract** (page header, **Start something**) and **Import contract files** (**⋯** menu,
 **Start something**) open their dialogs on the [**Contracts** tab](saved-contracts.mdx#on-the-contracts-screen).
 
-Until the **Runs** and **Workflows** screens are added, each other action on this page opens a
-dialog with the [`apiome contract` command](contracts-cli.mdx) that does it, ready to copy:
+**Run history** (**Start something**) opens the [**Runs** tab](contract-runs.mdx#on-the-runs-screen):
+every run of the workspace.
+
+Until the **Workflows** screen is added, each other action on this page opens a dialog with the
+[`apiome contract` command](contracts-cli.mdx) that does it, ready to copy:
 
 | Action | Where | Command |
 | --- | --- | --- |
 | **Check a workflow trace** | **⋯** menu, **Start something** | `apiome contract trace` — see [Workflow traces](workflow-traces.mdx) |
 | **Test contracts in CI** | **Start something** | `apiome contract test` — see [Contracts in CI](contracts-ci.mdx) |
-| **Run history** | **Start something** | `apiome contract runs list` — see [Contract runs](contract-runs.mdx) |
 
 **Click a contract's name**, or **"Show the contract"** in its row's **⋯** menu, to open
-[the contract's page](saved-contracts.mdx#a-contracts-page). The row's **⋯** menu also opens the
-command to **Run now**, list its **Runs** or **Download as a file**.
+[the contract's page](saved-contracts.mdx#a-contracts-page). **"Runs"** in the row's **⋯** menu
+opens the **Runs** tab showing that contract's runs. The menu also opens the command to **Run now**
+or **Download as a file**.
 
 ## Tabs
 
 The tab row under the title holds one tab per screen of the area. Today it holds **Overview**,
-**Check** and **Contracts** (every saved contract — see
-[Saved contracts](saved-contracts.mdx#on-the-contracts-screen)); **Runs**, **Workflows** and
-**Settings** are added as their screens ship.
+**Check**, **Contracts** (every saved contract — see
+[Saved contracts](saved-contracts.mdx#on-the-contracts-screen)) and **Runs** (every run — see
+[Contract runs](contract-runs.mdx#on-the-runs-screen)); **Workflows** and **Settings** are added as
+their screens ship.
 
 ## A new workspace
 

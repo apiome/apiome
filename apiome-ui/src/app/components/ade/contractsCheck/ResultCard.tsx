@@ -63,6 +63,25 @@ export interface ResultCardProps {
   onRetry: () => void;
 }
 
+/**
+ * Props for {@link EntryResult}: one exchange's result. The run page (SCT-6.5) draws it read-only —
+ * without the handlers, a finding has no **Ignore with a reason** and an unresolved case offers no
+ * operation to pick.
+ */
+export interface EntryResultProps {
+  /** The version's parsed document, for spec fragments; `null` when it could not be read. */
+  document: Json | null;
+  /** Where **Open in the spec** leads, or `null`. */
+  specHref: string | null;
+  /** The ignore rules a finding's `ignored.rule` indexes (`[]` when they are not known). */
+  ignore: readonly IgnoreRule[];
+  onIgnore?: (finding: Finding, operation: OperationRef | null) => void;
+  onStopIgnoring?: (rule: number) => void;
+  onPickOperation?: (operation: OperationRef) => void;
+  /** The heading over what the exchange held (`You sent` on the Check page, `Case has` on a run). */
+  sentLabel?: string;
+}
+
 /** The badge tone of each severity. */
 const SEVERITY_VARIANT = { error: 'danger', warning: 'warn', info: 'outline' } as const;
 
@@ -101,14 +120,16 @@ function FindingBlock({
   finding,
   document,
   rule,
+  sentLabel,
   onIgnore,
   onStopIgnoring,
 }: {
   finding: Finding;
   document: Json | null;
   rule: IgnoreRule | null;
-  onIgnore: () => void;
-  onStopIgnoring: () => void;
+  sentLabel: string;
+  onIgnore: (() => void) | null;
+  onStopIgnoring: (() => void) | null;
 }) {
   const fragment = specFragment(document, finding.specPointer) ?? ('expected' in finding ? shownValue(finding.expected) : null);
   const sent = 'actual' in finding ? shownValue(finding.actual) : null;
@@ -133,33 +154,43 @@ function FindingBlock({
           ) : null}
           {sent !== null ? (
             <div>
-              <div className="ctk-caps">You sent</div>
+              <div className="ctk-caps">{sentLabel}</div>
               <pre className="ctk-pre ctk-pre--sent">{sent}</pre>
             </div>
           ) : null}
         </div>
       ) : null}
-      <div className="ctk-finding__actions">
-        {finding.ignored ? (
-          <>
-            <span className="ppub-hint">Ignored for this check: {rule?.reason || finding.ignored.reason}</span>
+      {finding.ignored ? (
+        <div className="ctk-finding__actions">
+          <span className="ppub-hint">
+            {onStopIgnoring ? 'Ignored for this check' : 'Ignored'}: {rule?.reason || finding.ignored.reason}
+          </span>
+          {onStopIgnoring ? (
             <Button size="sm" variant="outline" onClick={onStopIgnoring}>
               Stop ignoring
             </Button>
-          </>
-        ) : (
+          ) : null}
+        </div>
+      ) : onIgnore ? (
+        <div className="ctk-finding__actions">
           <Button size="sm" variant="outline" onClick={onIgnore}>
             <EyeOff aria-hidden />
             Ignore with a reason
           </Button>
-        )}
-      </div>
+        </div>
+      ) : null}
     </li>
   );
 }
 
-/** One exchange's result. */
-function EntryResult({ entry, props }: { entry: ReportEntry; props: ResultCardProps }) {
+/**
+ * One exchange's result: the operation it resolved to, four tiles, and its findings grouped by part,
+ * each with the spec fragment beside what the exchange held.
+ *
+ * @param props - The exchange and what a finding can do (see {@link EntryResultProps}).
+ * @returns The result.
+ */
+export function EntryResult({ entry, props }: { entry: ReportEntry; props: EntryResultProps }) {
   const tiles = resultTiles(entry);
   const { resolution } = entry;
   const operation = resolution.operation;
@@ -194,12 +225,16 @@ function EntryResult({ entry, props }: { entry: ReportEntry; props: ResultCardPr
           <p className="ctk-unresolved__title">
             No operation was checked: {resolution.reason || entry.reason || 'the request matches no operation of this version'}.
           </p>
-          {resolution.candidates.length > 0 ? (
+          {resolution.candidates.length > 0 && !props.onPickOperation ? (
+            <p className="ppub-hint">
+              More than one operation fits: {resolution.candidates.map((candidate) => `${candidate.method} ${candidate.path}`).join(', ')}.
+            </p>
+          ) : resolution.candidates.length > 0 ? (
             <>
               <p className="ppub-hint">More than one operation fits. Pick the one this exchange belongs to:</p>
               <div className="ctk-candidates">
                 {resolution.candidates.map((candidate) => (
-                  <Button key={`${candidate.method} ${candidate.path}`} size="sm" variant="outline" onClick={() => props.onPickOperation(candidate)}>
+                  <Button key={`${candidate.method} ${candidate.path}`} size="sm" variant="outline" onClick={() => props.onPickOperation?.(candidate)}>
                     Check against {candidate.method} {candidate.path}
                     {candidate.operationId ? ` · ${candidate.operationId}` : ''}
                   </Button>
@@ -207,10 +242,12 @@ function EntryResult({ entry, props }: { entry: ReportEntry; props: ResultCardPr
               </div>
             </>
           ) : resolution.methods.length > 0 ? (
-            <p className="ppub-hint">This path has {resolution.methods.join(', ')}. Change the method, or pick the operation under Against.</p>
-          ) : (
+            <p className="ppub-hint">
+              This path has {resolution.methods.join(', ')}.{props.onPickOperation ? ' Change the method, or pick the operation under Against.' : ''}
+            </p>
+          ) : props.onPickOperation ? (
             <p className="ppub-hint">Pick the operation under Against to check this exchange against it.</p>
-          )}
+          ) : null}
         </div>
       ) : entry.verdict === 'passed' && tiles.errors === 0 && groups.length === 0 ? (
         <p className="ctk-passed" data-testid="ctk-passed">
@@ -232,8 +269,9 @@ function EntryResult({ entry, props }: { entry: ReportEntry; props: ResultCardPr
                 finding={finding}
                 document={props.document}
                 rule={finding.ignored ? (props.ignore[finding.ignored.rule] ?? null) : null}
-                onIgnore={() => props.onIgnore(finding, operation)}
-                onStopIgnoring={() => finding.ignored && props.onStopIgnoring(finding.ignored.rule)}
+                sentLabel={props.sentLabel ?? 'You sent'}
+                onIgnore={props.onIgnore ? () => props.onIgnore?.(finding, operation) : null}
+                onStopIgnoring={props.onStopIgnoring ? () => finding.ignored && props.onStopIgnoring?.(finding.ignored.rule) : null}
               />
             ))}
           </ul>

@@ -4,7 +4,8 @@
  * The **Runs** and **Revisions** tabs of a contract's page (SCT-6.4, #7406), to
  * `docs/mockups/contract-testing/contract.html`.
  *
- * - {@link RunsTab}: the contract's newest runs — number, version, what started it, verdict, when.
+ * - {@link RunsTab}: the contract's newest runs — number, version, what started it, verdict, when; a
+ *   run's number opens its page and the foot links every run of the contract (SCT-6.5).
  * - {@link RevisionsTab}: every revision of its cases — who changed what and when — and, beside
  *   it, what the chosen revision changed, as a diff of its cases against the revision before.
  *
@@ -12,6 +13,7 @@
  */
 
 import * as React from 'react';
+import Link from 'next/link';
 import { Badge, EmptyState, ErrorBanner, SkeletonTableRows } from '@/app/components/ui';
 import { formatRunWhen } from '@lib/contracts-overview';
 import {
@@ -24,6 +26,7 @@ import {
   type RevisionRow,
   type RunRow,
 } from '@lib/contracts-detail';
+import { runRoute, runsRoute } from '@lib/contracts-runs';
 import { failed, fetchRevision, fetchRevisions, fetchRuns } from './detailApi';
 
 /** How many runs the Runs tab lists. */
@@ -89,7 +92,9 @@ export function RunsTab({ slug, version }: { slug: string; version: number }) {
                 return (
                   <tr key={run.number} data-testid={`ctd-run-${run.number}`}>
                     <th scope="row" className="ctc-num">
-                      #{run.number}
+                      <Link className="ctk-link" href={runRoute(slug, run.number)}>
+                        #{run.number}
+                      </Link>
                     </th>
                     <td className="ppx__mono">{run.version_label ?? '—'}</td>
                     <td className="ctc-num">{revisionName(run.revision_number)}</td>
@@ -110,8 +115,10 @@ export function RunsTab({ slug, version }: { slug: string; version: number }) {
       {runs !== null ? (
         <div className="ctx-table-foot">
           <span className="ppx__meta" data-testid="ctd-runs-count">
-            {runs.length < RUNS_SHOWN ? `${runs.length === 1 ? '1 run' : `${runs.length} runs`}` : `The newest ${RUNS_SHOWN} runs`} · every run:{' '}
-            <code className="ppx__mono">apiome contract runs list {slug}</code>
+            {runs.length < RUNS_SHOWN ? `${runs.length === 1 ? '1 run' : `${runs.length} runs`}` : `The newest ${RUNS_SHOWN} runs`} ·{' '}
+            <Link className="ctk-link" href={runsRoute({ contract: slug, date: 'any' })} data-testid="ctd-runs-all">
+              Every run of this contract
+            </Link>
           </span>
         </div>
       ) : null}

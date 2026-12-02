@@ -4,8 +4,9 @@
  * `GET ?limit=&before=` lists them, newest first (pages of at most 100): the contract page's
  * **Runs** tab. Tenancy and `contracts:view` are REST's.
  *
- * `POST` takes `{ version? }`: the version to run against instead of the one the contract's policy
- * names (the list's **Run against…**). Anything else is a 400 naming it. Runs as the signed-in user:
+ * `POST` takes `{ version?, profile? }`: the version to run against instead of the one the contract's
+ * policy names (the list's **Run against…**), and a strictness override (a run page's **Run again**,
+ * SCT-6.5). Anything else is a 400 naming it. Runs as the signed-in user:
  * tenancy and `contracts:create` are REST's.
  */
 

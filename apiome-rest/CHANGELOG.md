@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.919.0] - 2026-12-01
+
+### Added
+- **Contracts: every run of the workspace (SCT-6.5, #7407).** OpenAPI 1.740.0.
+  - `GET /v1/tenants/{t}/contracts/runs` lists the runs of every live contract, newest first: the Contracts
+    **Runs** page. Filters `contract` (handle), `project` (id or slug; an unknown one lists nothing), `version`
+    (label or id), `verdict` (`passed` / `failed` / `unchecked`, or `running` / `error` for the state), `trigger`
+    and `since` (start time). Pages of at most 100, keyed by start time and id; follow `next_cursor` (a cursor from
+    elsewhere is `422`). Each run (`ContractWorkspaceRunOut`) is `ContractRunOut` plus `contract_slug`,
+    `contract_name`, `project_id` and `project_name`. Runs of a deleted contract are left out.
+  - Served by the new index `idx_contract_run_workspace` (apiome-db V473); the query stays an index range scan at
+    100,000 runs. Requires `contracts:view`; API keys need `contracts:read`. Not audited (a read).
+
+### Changed
+- **`runs` is a reserved contract handle** (as `check`, `check-trace` and `settings`): `POST /contracts` and a
+  contract file import refuse it with `422`. V473 adds the rule NOT VALID, so an existing contract called `runs`
+  keeps working through its other routes.
+
 ## [1.918.0] - 2026-12-01
 
 ### Added

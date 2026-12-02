@@ -1,0 +1,1791 @@
+{
+  "contract-big-checkout": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "ignore": [],
+      "labels": [],
+      "latest_run": null,
+      "latest_verdict": "never-run",
+      "mode": "provider",
+      "name": "Big checkout",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 3,
+        "content_hash": "a4d405dde5715312e38ec8adc760a3591b1ebf1620f4382c6fb456ddb0aba991",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 1
+      },
+      "slug": "big-checkout",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "contract-mobile-checkout": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "ignore": [],
+      "labels": [],
+      "latest_run": {
+        "finished_at": "2026-12-01T10:00:00Z",
+        "number": 2,
+        "verdict": "failed"
+      },
+      "latest_verdict": "failed",
+      "mode": "provider",
+      "name": "Mobile checkout",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 4,
+        "content_hash": "366ccaa3dcbf3efbda3abfc0e2b4f90131bd535cc9c6cc6ab6b055c7092e982b",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 1
+      },
+      "slug": "mobile-checkout",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "every-version"
+    },
+    "status": 200
+  },
+  "contract-partner-refunds": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "ignore": [],
+      "labels": [],
+      "latest_run": {
+        "finished_at": "2026-12-01T10:00:00Z",
+        "number": 1,
+        "verdict": "passed"
+      },
+      "latest_verdict": "passed",
+      "mode": "provider",
+      "name": "Partner refunds",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 2,
+        "content_hash": "9ec1ffac0d3cd7bdcfb30f1867539c6cb899725714a57666f8bbaaf209a0ca2a",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 1
+      },
+      "slug": "partner-refunds",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "contract-pets-smoke": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "ignore": [],
+      "labels": [],
+      "latest_run": {
+        "finished_at": "2026-12-01T10:00:00Z",
+        "number": 1,
+        "verdict": "passed"
+      },
+      "latest_verdict": "passed",
+      "mode": "provider",
+      "name": "Pets smoke",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000002",
+        "name": "Pets",
+        "slug": "petstore"
+      },
+      "revision": {
+        "case_count": 1,
+        "content_hash": "4b198b4405a004a019f6316cf3d69fbba0951fbb2eb36bc4cda3cf57f86ee795",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 1
+      },
+      "slug": "pets-smoke",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "contracts": {
+    "body": {
+      "items": [
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000001",
+          "ignore": [],
+          "labels": [],
+          "latest_run": null,
+          "latest_verdict": "never-run",
+          "mode": "provider",
+          "name": "Big checkout",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 3,
+            "content_hash": "a4d405dde5715312e38ec8adc760a3591b1ebf1620f4382c6fb456ddb0aba991",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 1
+          },
+          "slug": "big-checkout",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        },
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000003",
+          "ignore": [],
+          "labels": [],
+          "latest_run": {
+            "finished_at": "2026-12-01T10:00:00Z",
+            "number": 2,
+            "verdict": "failed"
+          },
+          "latest_verdict": "failed",
+          "mode": "provider",
+          "name": "Mobile checkout",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 4,
+            "content_hash": "366ccaa3dcbf3efbda3abfc0e2b4f90131bd535cc9c6cc6ab6b055c7092e982b",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 1
+          },
+          "slug": "mobile-checkout",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "every-version"
+        },
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000004",
+          "ignore": [],
+          "labels": [],
+          "latest_run": {
+            "finished_at": "2026-12-01T10:00:00Z",
+            "number": 1,
+            "verdict": "passed"
+          },
+          "latest_verdict": "passed",
+          "mode": "provider",
+          "name": "Partner refunds",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 2,
+            "content_hash": "9ec1ffac0d3cd7bdcfb30f1867539c6cb899725714a57666f8bbaaf209a0ca2a",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 1
+          },
+          "slug": "partner-refunds",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        },
+        {
+          "binding": "ok",
+          "consumer": null,
+          "created_at": "2026-12-01T10:00:00Z",
+          "created_by_label": "ada@example.com",
+          "delete_reason": null,
+          "deleted_at": null,
+          "deleted_by_label": null,
+          "description": null,
+          "id": "00000000-0000-4000-8000-000000000005",
+          "ignore": [],
+          "labels": [],
+          "latest_run": {
+            "finished_at": "2026-12-01T10:00:00Z",
+            "number": 1,
+            "verdict": "passed"
+          },
+          "latest_verdict": "passed",
+          "mode": "provider",
+          "name": "Pets smoke",
+          "owner_team": null,
+          "profile": "balanced",
+          "project": {
+            "deleted": false,
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "Pets",
+            "slug": "petstore"
+          },
+          "revision": {
+            "case_count": 1,
+            "content_hash": "4b198b4405a004a019f6316cf3d69fbba0951fbb2eb36bc4cda3cf57f86ee795",
+            "created_at": "2026-12-01T10:00:00Z",
+            "number": 1
+          },
+          "slug": "pets-smoke",
+          "updated_at": "2026-12-01T10:00:00Z",
+          "updated_by_label": "ada@example.com",
+          "version_policy": "latest-published"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "previous": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "balanced",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_before": null
+    },
+    "status": 200
+  },
+  "previous-none": {
+    "body": {
+      "items": [],
+      "next_before": null
+    },
+    "status": 200
+  },
+  "run-again": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 4,
+      "cases_done": 4,
+      "counts": {
+        "disabled": 0,
+        "failed": 1,
+        "passed": 2,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 3,
+      "policy_target": "version:00000000-0000-4000-8000-000000000006",
+      "profile": "strict",
+      "revision_number": 1,
+      "spec_ref": "project/petstore/1.0.0",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000006",
+      "version_label": "1.0.0"
+    },
+    "status": 201
+  },
+  "run-failed": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Mobile checkout",
+          "slug": "mobile-checkout"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 3,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000007",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": 1,
+                "code": "response.body.schema",
+                "exchangePointer": "/response/body/json/id",
+                "expected": "string",
+                "keyword": "type",
+                "message": "the response body at /id does not satisfy its schema (type): 1 is not of type 'string'",
+                "part": "body",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema/properties/id/type"
+              }
+            ],
+            "index": 0,
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000008",
+            "caseIndex": 1,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 1,
+            "name": "Read a pet with a text id",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/2"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/2",
+              "pathParameters": {
+                "id": "2"
+              },
+              "reason": "GET /pets/2 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000009",
+            "caseIndex": 2,
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "rex",
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path",
+                "expected": "integer",
+                "keyword": "type",
+                "message": "path parameter 'id' does not satisfy its schema (type): 'rex' is not of type 'integer'",
+                "part": "path",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/parameters/0/schema/type"
+              }
+            ],
+            "index": 2,
+            "name": "Reject an id that is not a number",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: request.path.schema.",
+            "rejectedBy": [
+              {
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path"
+              }
+            ],
+            "request": {
+              "method": "GET",
+              "target": "/pets/rex"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/rex",
+              "pathParameters": {
+                "id": "rex"
+              },
+              "reason": "GET /pets/rex is GET /pets/{id}",
+              "source": "request"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000010",
+            "caseIndex": 3,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 3,
+            "name": "Wallet top-up",
+            "profile": "balanced",
+            "reason": "no path template fits /wallet/top-ups",
+            "request": {
+              "method": "POST",
+              "target": "/wallet/top-ups"
+            },
+            "resolution": {
+              "outcome": "no-path",
+              "path": "/wallet/top-ups",
+              "reason": "no path template fits /wallet/top-ups",
+              "source": "request",
+              "verdict": "unchecked"
+            },
+            "unchecked": [],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "number": 2,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/2.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000011",
+          "sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "versionLabel": "2.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "request.path.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "response.body.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 2,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "exchanges": 4,
+          "unresolved": 1
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 0,
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 2,
+        "policy_target": "version:00000000-0000-4000-8000-000000000011",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/2.0.0",
+        "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000011",
+        "version_label": "2.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-job": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 3,
+      "cases_done": 0,
+      "counts": {
+        "disabled": 0
+      },
+      "duration_ms": null,
+      "error": null,
+      "finished_at": null,
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 1,
+      "policy_target": "latest-published",
+      "profile": "balanced",
+      "revision_number": 1,
+      "spec_ref": "project/petstore/latest-published",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "running",
+      "trigger": "manual",
+      "verdict": null,
+      "version_id": "00000000-0000-4000-8000-000000000006",
+      "version_label": "1.0.0"
+    },
+    "status": 202
+  },
+  "run-not-found": {
+    "body": {
+      "detail": {
+        "code": "contracts-run-not-found",
+        "message": "No run 99 of this contract."
+      },
+      "error": {
+        "message": "Request failed",
+        "request_id": "0",
+        "status": 404,
+        "type": "http_error"
+      },
+      "request_id": "0"
+    },
+    "status": 404
+  },
+  "run-passed": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Pets smoke",
+          "slug": "pets-smoke"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000012",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "number": 1,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/latest-published",
+          "revisionId": "00000000-0000-4000-8000-000000000006",
+          "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [],
+          "byOperation": [
+            {
+              "failed": 0,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 1,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "exchanges": 1,
+          "unresolved": 0
+        },
+        "verdict": "passed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 1,
+        "cases_done": 1,
+        "counts": {
+          "disabled": 0,
+          "failed": 0,
+          "passed": 1,
+          "unchecked": 0
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "latest-published",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/latest-published",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "passed",
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-previous": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Mobile checkout",
+          "slug": "mobile-checkout"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 3,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000007",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000008",
+            "caseIndex": 1,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "two",
+                "code": "response.body.schema",
+                "exchangePointer": "/response/body/json/id",
+                "expected": "integer",
+                "keyword": "type",
+                "message": "the response body at /id does not satisfy its schema (type): 'two' is not of type 'integer'",
+                "part": "body",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema/properties/id/type"
+              }
+            ],
+            "index": 1,
+            "name": "Read a pet with a text id",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/2"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/2",
+              "pathParameters": {
+                "id": "2"
+              },
+              "reason": "GET /pets/2 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000009",
+            "caseIndex": 2,
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "rex",
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path",
+                "expected": "integer",
+                "keyword": "type",
+                "message": "path parameter 'id' does not satisfy its schema (type): 'rex' is not of type 'integer'",
+                "part": "path",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/parameters/0/schema/type"
+              }
+            ],
+            "index": 2,
+            "name": "Reject an id that is not a number",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: request.path.schema.",
+            "rejectedBy": [
+              {
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path"
+              }
+            ],
+            "request": {
+              "method": "GET",
+              "target": "/pets/rex"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/rex",
+              "pathParameters": {
+                "id": "rex"
+              },
+              "reason": "GET /pets/rex is GET /pets/{id}",
+              "source": "request"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000010",
+            "caseIndex": 3,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 3,
+            "name": "Wallet top-up",
+            "profile": "balanced",
+            "reason": "no path template fits /wallet/top-ups",
+            "request": {
+              "method": "POST",
+              "target": "/wallet/top-ups"
+            },
+            "resolution": {
+              "outcome": "no-path",
+              "path": "/wallet/top-ups",
+              "reason": "no path template fits /wallet/top-ups",
+              "source": "request",
+              "verdict": "unchecked"
+            },
+            "unchecked": [],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "number": 1,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/1.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000006",
+          "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "request.path.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "response.body.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 2,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "exchanges": 4,
+          "unresolved": 1
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 0,
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "version:00000000-0000-4000-8000-000000000006",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/1.0.0",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-running": {
+    "body": {
+      "report": null,
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 3,
+        "cases_done": 0,
+        "counts": {
+          "disabled": 0
+        },
+        "duration_ms": null,
+        "error": null,
+        "finished_at": null,
+        "gate_referenced_at": null,
+        "message": null,
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "latest-published",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/latest-published",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "running",
+        "trigger": "manual",
+        "verdict": null,
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-start": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 4,
+      "cases_done": 4,
+      "counts": {
+        "disabled": 0,
+        "failed": 1,
+        "passed": 2,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "message": null,
+      "mode": "provider",
+      "number": 2,
+      "policy_target": "version:00000000-0000-4000-8000-000000000011",
+      "profile": "balanced",
+      "revision_number": 1,
+      "spec_ref": "project/petstore/2.0.0",
+      "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000011",
+      "version_label": "2.0.0"
+    },
+    "status": 201
+  },
+  "run-unchecked": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Partner refunds",
+          "slug": "partner-refunds"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000013",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000014",
+            "caseIndex": 1,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 1,
+            "name": "Wallet top-up",
+            "profile": "balanced",
+            "reason": "no path template fits /wallet/top-ups",
+            "request": {
+              "method": "POST",
+              "target": "/wallet/top-ups"
+            },
+            "resolution": {
+              "outcome": "no-path",
+              "path": "/wallet/top-ups",
+              "reason": "no path template fits /wallet/top-ups",
+              "source": "request",
+              "verdict": "unchecked"
+            },
+            "unchecked": [],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 1
+          },
+          "number": 1,
+          "revision": 1,
+          "trigger": "cli"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/latest-published",
+          "revisionId": "00000000-0000-4000-8000-000000000006",
+          "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [],
+          "byOperation": [
+            {
+              "failed": 0,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 1,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 1
+          },
+          "exchanges": 2,
+          "unresolved": 1
+        },
+        "verdict": "passed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 2,
+        "cases_done": 2,
+        "counts": {
+          "disabled": 0,
+          "failed": 0,
+          "passed": 1,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "message": "build 2211",
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "latest-published",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/latest-published",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "cli",
+        "verdict": "passed",
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "runs": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 3,
+          "cases_done": 0,
+          "contract_name": "Big checkout",
+          "contract_slug": "big-checkout",
+          "counts": {
+            "disabled": 0
+          },
+          "duration_ms": null,
+          "error": null,
+          "finished_at": null,
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "running",
+          "trigger": "manual",
+          "verdict": null,
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000011",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000011",
+          "version_label": "2.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 2,
+          "cases_done": 2,
+          "contract_name": "Partner refunds",
+          "contract_slug": "partner-refunds",
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": "build 2211",
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "cli",
+          "verdict": "passed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 1,
+          "cases_done": 1,
+          "contract_name": "Pets smoke",
+          "contract_slug": "pets-smoke",
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "passed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "runs-contract": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000011",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000011",
+          "version_label": "2.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "runs-failed": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000011",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000011",
+          "version_label": "2.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "runs-none": {
+    "body": {
+      "items": [],
+      "next_cursor": null
+    },
+    "status": 200
+  },
+  "runs-page-1": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 3,
+          "cases_done": 0,
+          "contract_name": "Big checkout",
+          "contract_slug": "big-checkout",
+          "counts": {
+            "disabled": 0
+          },
+          "duration_ms": null,
+          "error": null,
+          "finished_at": null,
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "running",
+          "trigger": "manual",
+          "verdict": null,
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "contract_name": "Mobile checkout",
+          "contract_slug": "mobile-checkout",
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000011",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000011",
+          "version_label": "2.0.0"
+        }
+      ],
+      "next_cursor": "cursor-1"
+    },
+    "status": 200
+  },
+  "runs-page-2": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 2,
+          "cases_done": 2,
+          "contract_name": "Partner refunds",
+          "contract_slug": "partner-refunds",
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": "build 2211",
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "cli",
+          "verdict": "passed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 1,
+          "cases_done": 1,
+          "contract_name": "Pets smoke",
+          "contract_slug": "pets-smoke",
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "latest-published",
+          "profile": "balanced",
+          "project_id": "00000000-0000-4000-8000-000000000002",
+          "project_name": "Pets",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/latest-published",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "passed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_cursor": "cursor-2"
+    },
+    "status": 200
+  }
+}

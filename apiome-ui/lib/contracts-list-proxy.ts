@@ -35,10 +35,10 @@ export async function createContract(call: RestCall, body: Record<string, unknow
  *
  * @param call - The REST call as the signed-in user.
  * @param slug - The handle.
- * @param body - `{ version? }`: the version to run against instead of the policy's.
+ * @param body - `{ version?, profile? }`: the version to run against instead of the policy's, and a strictness override.
  * @returns REST's run (201), or its refusal.
  */
-export async function startRun(call: RestCall, slug: string, body: { version?: string }): Promise<ProxyAnswer> {
+export async function startRun(call: RestCall, slug: string, body: { version?: string; profile?: string }): Promise<ProxyAnswer> {
   return passThrough(await call('POST', contractPath(slug, '/runs'), body));
 }
 

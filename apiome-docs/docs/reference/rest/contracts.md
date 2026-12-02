@@ -1,6 +1,6 @@
 ---
 title: "Contracts"
-description: "REST endpoints tagged contracts: 28 operations."
+description: "REST endpoints tagged contracts: 29 operations."
 sidebar_position: 31
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.739.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.740.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `contracts` · 28 operations
+Tag: `contracts` · 29 operations
 
 ## `GET /v1/contracts/exchange-schema` {#get-exchange-schema-v1-contracts-exchange-schema-get}
 
@@ -225,6 +225,37 @@ Request body for check a workflow trace.
 | 413 | `contracts-check-too-large`, `contracts-check-limit-exceeded` (over 5,000 calls) or `contracts-check-spec-too-large` (a sent document over its limit). | — |
 | 422 | `contracts-check-spec-document-invalid` (a sent document that cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and `location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or `contracts-trace-spec-required` (name the OpenAPI version with `spec`). | — |
 | 429 | `contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`. | — |
+
+## `GET /v1/tenants/{tenant_slug}/contracts/runs` {#list-workspace-contract-runs-v1-tenants-tenant-slug-contracts-runs-get}
+
+**List every run of the workspace**
+
+Every run of the workspace's live contracts, newest first: the Contracts **Runs** page. Filter by `contract` (a handle), `project` (an id or slug), `version` (a label or version id), `verdict` (`passed`, `failed`, `unchecked`, or `running` / `error` for the state), `trigger` and `since` (runs started at or after this time). Each run carries its contract's handle and name and its project. Pages hold at most 100; follow `next_cursor`. Requires `contracts:view`; API keys need `contracts:read`.
+
+Operation id: `list_workspace_contract_runs_v1_tenants__tenant_slug__contracts_runs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `contract` | query | string or null | no | Only runs of this contract (handle). |
+| `project` | query | string or null | no | Only runs of contracts bound to this project (id or slug). |
+| `version` | query | string or null | no | Only runs against this version. |
+| `verdict` | query | enum `"passed"`, `"failed"`, `"unchecked"`, `"running"`, `"error"` or null | no | Only runs with this verdict or state. |
+| `trigger` | query | enum `"manual"`, `"cli"`, `"publish"`, `"schedule"`, `"draft-change"` or null | no | Only runs started this way. |
+| `since` | query | string (date-time) or null | no | Only runs started at or after this time. |
+| `limit` | query | integer | no | Page size (at most 100). |
+| `cursor` | query | string or null | no | `next_cursor` of the previous page. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list every run of the workspace. | `application/json` [`ContractWorkspaceRunPage`](#schema-contractworkspacerunpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}` {#read-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-get}
 
@@ -1162,6 +1193,15 @@ The body of ``PATCH …/contracts/{slug}``: only the fields sent change.
 | `owner_team` | string or null | no | The owner team: its id or slug. `null` clears it. |
 | `consumer` | string or null | no | A consumer of the registry: its id. `null` clears it. |
 | `labels` | array of string or null | no | Free-form labels (at most 50). |
+
+### `ContractWorkspaceRunPage` {#schema-contractworkspacerunpage}
+
+One page of the workspace's runs, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `ContractWorkspaceRunOut` | yes | Items. |
+| `next_cursor` | string or null | no | Pass as `cursor` for the next page; `null` at the end. |
 
 ### `ContractWriteOut` {#schema-contractwriteout}
 

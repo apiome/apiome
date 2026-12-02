@@ -434,6 +434,20 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // SCT-6.5 (#7407): one run of a contract — banner, stamps, cases worst first and the worst case
+    // open in the Check page's result view — dumped by `tests/contracts-runs-ui.test.tsx`.
+    id: 'contract-run',
+    mockup: 'contract-testing/run.html',
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['contract-run.html'] },
+  },
+  {
+    // SCT-6.5 (#7407): every contract run of the workspace with its filters, dumped by
+    // `tests/contracts-runs-ui.test.tsx`.
+    id: 'contract-runs',
+    mockup: 'contract-testing/runs.html',
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['contract-runs.html'] },
+  },
+  {
     // PFX-8.1 (#7298): the Pacts landing (strip, facts, integrations, ways in) and an empty
     // workspace with the first-run checklist, dumped by `tests/pact-overview-ui.test.tsx`.
     id: 'pact-overview',

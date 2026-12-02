@@ -323,6 +323,8 @@ export interface StatusTile {
   badge: VerdictBadge;
   /** E.g. `10 of 14 passed · 2026-12-01 10:00 UTC`. */
   detail: string;
+  /** The number of the run the tile reads (its page opens from the tile, SCT-6.5), or `null`. */
+  run: number | null;
 }
 
 /**
@@ -334,12 +336,15 @@ export interface StatusTile {
 export function statusTiles(status: ContractStatus | null): StatusTile[] {
   return (status?.targets ?? []).map((target, index) => {
     const title = target.version_label ?? 'A deleted version';
-    if (!target.run) return { key: `${title}-${index}`, title, badge: { label: 'Not run', status: 'unknown' }, detail: 'No run against this version yet.' };
+    if (!target.run) {
+      return { key: `${title}-${index}`, title, badge: { label: 'Not run', status: 'unknown' }, detail: 'No run against this version yet.', run: null };
+    }
     return {
       key: `${title}-${target.run.number}`,
       title,
       badge: runVerdict(target.run),
       detail: `${runTally(target.run)} · ${formatRunWhen(target.run.finished_at)}`,
+      run: target.run.number,
     };
   });
 }

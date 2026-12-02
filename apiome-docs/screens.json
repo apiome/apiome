@@ -3296,6 +3296,30 @@
       ]
     },
     {
+      "id": "contract-run",
+      "route": "/ade/dashboard/contracts/runs/mobile-checkout/2",
+      "waitFor": "[data-testid=\"crn-case-result\"]",
+      "data": "fixture:hive-a11y/contract-run.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsRuns/RunClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsRuns/RunAgainDialog.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-runs.ts"
+      ]
+    },
+    {
+      "id": "contract-runs",
+      "route": "/ade/dashboard/contracts/runs",
+      "waitFor": "[data-testid=\"crs-table\"]",
+      "data": "fixture:hive-a11y/contract-runs.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsRuns/RunsHistoryClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-runs.ts"
+      ]
+    },
+    {
       "id": "contract-case-editor",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
       "waitFor": "[data-testid=\"ctd-editor\"]",
