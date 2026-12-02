@@ -1,0 +1,74 @@
+{
+  "format": "apiome.contract.trace/v1",
+  "workflow": "refund-a-payment",
+  "inputs": {
+    "paymentId": "pay_1041"
+  },
+  "steps": [
+    {
+      "stepId": "findPayment",
+      "request": {
+        "method": "GET",
+        "path": "/payments/pay_1041"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "id": "pay_1041",
+            "amount": 500,
+            "currency": "GBP",
+            "reference": "order-1041",
+            "status": "authorised"
+          }
+        }
+      }
+    },
+    {
+      "stepId": "startRefund",
+      "request": {
+        "method": "POST",
+        "path": "/refunds",
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "paymentId": "pay_1041",
+            "amount": 500
+          }
+        }
+      },
+      "response": {
+        "status": 201,
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "id": "ref_77",
+            "paymentId": "pay_1041",
+            "amount": 500,
+            "status": "pending"
+          }
+        }
+      }
+    },
+    {
+      "stepId": "readRefund",
+      "request": {
+        "method": "GET",
+        "path": "/refunds/ref_77"
+      },
+      "response": {
+        "status": 200,
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "id": "ref_77",
+            "paymentId": "pay_1041",
+            "amount": 500,
+            "status": "paid"
+          }
+        }
+      }
+    }
+  ]
+}

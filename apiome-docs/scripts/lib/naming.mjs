@@ -35,6 +35,9 @@ const TO_CONTRACTS = /(^|\/)contracts\//;
 /** A link target inside the Pacts area: the Pact Broker docs or the Pacts screens. */
 const TO_PACTS = /(^|\/)pact-broker(\/|$)|\/ade\/dashboard\/pacts\b/;
 
+/** A link target a Contracts page may name pacts in: the Pacts area, or the {@link EXPLAINER} page. */
+const FROM_CONTRACTS = new RegExp(`${TO_PACTS.source}|(^|\\/)contracts-vs-pacts(\\.mdx)?(#|$)`);
+
 /**
  * Which area a page belongs to, from its folders.
  *
@@ -78,7 +81,7 @@ export function checkPageNaming({relative, source}) {
           'Contracts is the spec payload-checking area',
       );
     }
-    if (area === 'contracts' && ANY_PACT.test(withoutLinksTo(line, TO_PACTS))) {
+    if (area === 'contracts' && ANY_PACT.test(withoutLinksTo(line, FROM_CONTRACTS))) {
       problems.push(
         `${relative}:${index + 1}: a Contracts page mentions pacts — link to the Pacts area or to ` +
           `${EXPLAINER} instead`,

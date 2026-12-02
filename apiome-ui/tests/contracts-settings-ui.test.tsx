@@ -225,6 +225,15 @@ describe('without contracts:delete', () => {
 });
 
 describe('loading and failing', () => {
+  it('still loads under Strict Mode, which mounts every effect twice (as `next dev` does)', async () => {
+    render(
+      <React.StrictMode>
+        <ContractsSettingsClient />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByTestId('cts-defaults')).toBeInTheDocument();
+  });
+
   it('draws skeleton cards while reading', async () => {
     read = () => ({ status: 200, body: { success: true, ...SAVED } });
     render(<ContractsSettingsClient />);

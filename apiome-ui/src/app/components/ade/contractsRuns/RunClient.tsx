@@ -111,12 +111,13 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
   const [starting, setStarting] = React.useState(false);
   const [againError, setAgainError] = React.useState<string | null>(null);
   const alive = React.useRef(true);
-  React.useEffect(
-    () => () => {
+  React.useEffect(() => {
+    // Set on every mount: Strict Mode runs the cleanup once and mounts again.
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const load = React.useCallback(async () => {
     setLoadError(null);

@@ -1,23 +1,68 @@
 ---
 title: "Contracts overview"
-description: Where saved contracts live in the app, and what needs your attention.
+description: What Contracts is, the ways in, and every page of the section.
 sidebar_position: 0.5
-tags: [contracts, overview, landing, status, verdicts, testing]
+tags: [contracts, overview, landing, status, verdicts, testing, getting started]
 ---
 
 import Screenshot from '@site/src/components/Screenshot';
 
-**Contracts** is the area of the app for checking the requests and responses you rely on against
-your project's spec. A **contract** is a set of those requests and responses, called **cases**,
-that you expect to keep working. Apiome checks each case against an operation of the spec and shows
-what differs.
+**Contracts** checks the requests and responses you rely on against your project's spec: an OpenAPI
+operation, or the steps of an Arazzo workflow. A **contract** is a set of those requests and
+responses, called **cases**, that you expect to keep working. Apiome checks each case and shows
+what differs, finding by finding. Nothing is sent to your API: Contracts reads what you already
+have.
 
-To open it, **click "Contracts"** in the **Ship** group of the left rail. The page lists every
+## When to use it
+
+Use **Contracts** when you have a payload, a recording or a sequence of calls and a spec, and want to
+know whether they agree — once, or again for every version you publish:
+
+- you want to know whether a request or response fits before you ship the client;
+- you want to hear that a new version breaks a call you depend on, before it is published;
+- you want a pipeline to fail when the calls in your repository stop fitting the spec.
+
+Apiome has a second way to test an API's promises, for a consumer and a provider that are tested
+apart and deployed together. If that is your question, read
+[Contracts and Pacts: which one](contracts-vs-pacts.mdx).
+
+## Three ways in
+
+All three run the same check, so they give the same verdict.
+
+| From | Start with | Read |
+| --- | --- | --- |
+| **The app** | **Click "Contracts"** in the **Ship** group of the left rail, then **"Check a payload"**. Nothing is stored. | [Check a payload](check-a-payload.mdx#in-the-app) |
+| **The CLI** | `apiome contract check exchange.json --project payments-api --version 1.0.0` | [Contracts from the CLI](contracts-cli.mdx) |
+| **CI** | `apiome contract test ./contracts`, or the GitHub Action, on every pull request. | [Contracts in CI](contracts-ci.mdx) |
+
+The same checks are in the REST API, and an MCP-connected agent can run them.
+
+## The section
+
+| Page | What it covers |
+| --- | --- |
+| [Contracts and Pacts: which one](contracts-vs-pacts.mdx) | Which of the two testing areas answers your question. |
+| [The exchange format](exchange-format.mdx) | The shape Contracts reads, and how JSON, HAR, HTTP and curl become it. |
+| [Check a payload](check-a-payload.mdx) | Checking a request or response without saving anything. |
+| [Contract findings](contract-findings.mdx) | Every rule a check reports, its severity per strictness, and ignore rules. |
+| [Saved contracts](saved-contracts.mdx) | Cases, revisions, version policy and the contract's page. |
+| [Contracts settings](contracts-settings.mdx) | The workspace's defaults, run history, ignore rules, agents and publish gate. |
+| [Contract runs](contract-runs.mdx) | Running a contract, reading a verdict and exporting the evidence. |
+| [Contract files](contract-files.mdx) | Keeping a contract in your repository. |
+| [Workflow traces](workflow-traces.mdx) | Checking a recorded sequence of calls against an Arazzo workflow. |
+| [Contracts from the CLI](contracts-cli.mdx) | Every `apiome contract` command. |
+| [Contracts in CI](contracts-ci.mdx) | The GitHub Action and the pipeline recipes. |
+| [Contracts when you publish](contracts-gates.mdx) | The **Publish** card, the gate signal, notifications, webhooks and the badge. |
+
+## The Overview page
+
+**Click "Contracts"** in the rail. The page that opens lists every
 [saved contract](saved-contracts.mdx) of the workspace and tells you which ones need attention.
 
 <Screenshot id="contracts-overview" alt="The Contracts landing: a status strip naming a failing contract, the facts line, the contracts table and Start something" />
 
-## What the page shows
+### What the page shows
 
 From top to bottom:
 
@@ -48,7 +93,7 @@ From top to bottom:
 5. **The same, from anywhere.** The same things as `apiome contract` commands, a GitHub Action step
    and the REST call. Pick a tab and **click "Copy"**.
 
-## Find a contract
+### Find a contract
 
 - **Type in "Search contracts…"** and press **Enter** to search the handle, name and description.
 - **Click a filter chip** to show only **Failing**, **Unchecked**, **Never run** or **Passing**
@@ -59,7 +104,7 @@ The search, the filter and the page are kept in the address, so you can share a 
 the address holds something the page cannot use, such as an unknown filter, the page says so under
 the search box and shows every contract instead.
 
-## Actions
+### Actions
 
 **Check a payload** opens the [Check a payload](check-a-payload.mdx#in-the-app) page, from the page
 header and from **Start something**.
@@ -85,7 +130,7 @@ An action that runs in a pipeline opens a dialog with the
 opens the **Runs** tab showing that contract's runs. The menu also opens the command to **Run now**
 or **Download as a file**.
 
-## Tabs
+### Tabs
 
 The tab row under the title holds one tab per screen of the area. It holds **Overview**,
 **Check**, **Contracts** (every saved contract — see
@@ -94,7 +139,7 @@ The tab row under the title holds one tab per screen of the area. It holds **Ove
 [Workflow traces](workflow-traces.mdx#in-the-app)) and **Settings** (workspace defaults — see
 [Contracts settings](contracts-settings.mdx)).
 
-## A new workspace
+### A new workspace
 
 When the workspace has no contracts yet, the page shows no status strip and no facts line. It
 explains what a contract is in two sentences, links the page that says which of Apiome's two
@@ -102,16 +147,23 @@ testing areas to use, and offers **Check a payload** — a check that saves noth
 
 <Screenshot id="contracts-overview-empty" alt="The Contracts landing of a workspace with no contracts: the explainer and No contracts yet" />
 
-## Who can do what
+### Who can do what
 
 - Anyone who can view contracts (**Contracts** → **View**) sees the page, the strip and the table.
 - **New contract**, **Import contract files**, **I want to keep it working** and **Run now** show
   only for roles that can create contracts (**Contracts** → **Create**).
 - **Check a payload** shows for everyone: it stores nothing.
 
-## Related
+## Try it with demo data
 
-- [Saved contracts](saved-contracts.mdx) — what a contract holds and how its version policy works.
-- [Contract runs](contract-runs.mdx) — how a verdict is reached.
-- [Contracts when you publish](contracts-gates.mdx) — the card in the **Publish** dialog.
-- [Contracts from the CLI](contracts-cli.mdx) — every `apiome contract` command.
+A checkout of Apiome carries a **Payments** demo for a development stack: a project with a published
+version 1.0.0 and a draft 2.0.0, three contracts and their runs. **Mobile checkout** passes on 1.0.0
+and fails on the draft, **Merchant reporting** passes on both, and **Refund flow** holds a workflow
+trace. From the repository root, with the stack running and its development seed applied:
+
+```bash
+uv run --project apiome-cli python scripts/demo/contracts-payments/seed.py --rest http://localhost:8000
+```
+
+It is safe to run again: what exists is left alone. `scripts/demo/contracts-payments/README.md`
+lists what it creates, and holds sample files to paste on the **Check** and **Workflows** tabs.

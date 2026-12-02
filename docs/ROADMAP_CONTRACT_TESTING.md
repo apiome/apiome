@@ -102,7 +102,7 @@ flowchart LR
 | ✅ SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369)) | Arazzo workflow traces | 4.1, 4.2, 4.3 | 4 |
 | ✅ SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370)) | CLI, CI and MCP | 5.1, 5.2, 5.4, 5.5 | 7 |
 | ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
-| SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
+| ✅ SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
 | SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | Beyond OpenAPI | — | 4 |
 
 **Size:** 48 issues in 8 epics plus the umbrella (57 tickets); **30 are MVP**.
@@ -572,7 +572,7 @@ erDiagram
 - **Technical Stack:** Jest, pytest.
 - **Documentation (Docusaurus):** Pages: `admin/contribute-to-the-docs.mdx` § parity rules gains the Contracts ledger. Screenshots: n/a. Reference: n/a. Release notes: n/a.
 
-### SCT-EPIC-7 · [#7372](https://github.com/apiome/apiome/issues/7372) — Gates, notifications and the registry
+### ✅ SCT-EPIC-7 · [#7372](https://github.com/apiome/apiome/issues/7372) — Gates, notifications and the registry
 
 **Goal.** Make a saved contract count: it warns before a version that breaks it is published, it is a signal of the check suite and the deploy gate, and its owner hears when it fails.
 
@@ -587,7 +587,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-7.6 · [#7417](https://github.com/apiome/apiome/issues/7417) | Demo data, section hub and release post | Seed script, the Contracts docs hub brought together, and the release-notes post. | contracts, documentation, devex, mvp | Y | Y | S | scripts/demo, apiome-docs |
 
 #### Detailed issue descriptions
 
@@ -636,7 +635,8 @@ flowchart LR
 - **Technical Stack:** Next.js (apiome-browse), FastAPI.
 - **Documentation (Docusaurus):** Pages: `ship/browse-published-specs.md`, `ship/portal-readers.mdx`. Screenshots: `browse-check-a-payload`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-**SCT-7.6 · #7417 Demo data, section hub and release post**
+**✅ SCT-7.6 · #7417 Demo data, section hub and release post — Complete**
+- **Shipped:** (apiome-docs 0.679.0, apiome-ui 0.766.7; no REST change.) `scripts/demo/contracts-payments/` (Payments API 1.0.0 published and a 2.0.0 draft, Payment Flows with an Arazzo workflow, contracts `mobile-checkout`, `merchant-reporting`, `refund-flow` and their runs), tested by `scripts/tests/test_contracts_payments_seed.py`; `yarn docs:screenshots -- --boot` runs it. Hub page, release post, What's new line; demo video script #7472. The naming gate now accepts a link to `contracts-vs-pacts.mdx`. Fixed: the run page and Contracts settings never finished loading under `next dev`. **Not as written:** only 6 screenshot ids are captured live from the seed (`contracts-overview`, `contract-detail`, `contract-revisions`, `contract-runs`, `contract-run`, `contracts-settings`); the others need typing, a file or a click, which the screenshot script cannot do, and stay on fixtures.
 - **Problem:** A feature this easy to confuse with its neighbour needs a clear front door and something to show.
 - **Solution/Scope:** `scripts/demo/contracts-payments/`: a seed that creates a project with two versions, three contracts (one passing, one failing on the newer version, one with a workflow trace) and their runs, so every Contracts screen has content; used for the docs screenshots' live path. Bring `contracts-overview.mdx` to its final shape: what Contracts is, when to use it and when to use Pacts (linking SCT-1.1's explainer), the three ways in (page, CLI, CI), a map of the section. A release-notes post for the MVP. The demo video script goes in a GitHub issue (label `documentation`), not a repository file.
 - **Acceptance Criteria:** The seed runs against a fresh stack and is idempotent; the hub links every page of the section (no orphans); `yarn docs:check` passes.

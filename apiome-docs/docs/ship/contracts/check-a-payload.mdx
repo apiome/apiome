@@ -428,7 +428,7 @@ Checking and reading are never affected by the switch.
 ## From the API
 
 `POST /v1/tenants/{tenant}/contracts/check` checks up to 5,000 exchanges against one version and
-**stores nothing**. CI, scripts and agents get the same answer the Contracts screen will show.
+**stores nothing**. CI, scripts and agents get the same answer the **Check** tab shows.
 
 ```bash
 curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/check" \

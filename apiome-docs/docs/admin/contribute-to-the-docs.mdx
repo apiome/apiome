@@ -199,6 +199,10 @@ produce the same pixels.
 - **Golden-path mode** signs in as the seeded user (`ada@example.com`) and opens the real route. It
   needs the golden-path stack — `scripts/golden_path/run.sh --keep` brings it up, or pass `--boot` —
   and an apiome-ui pointed at it.
+- **Contracts screens** that are captured live also need the Payments demo data. `--boot` adds it; on
+  a stack you started yourself, run `uv run --project apiome-cli python
+  scripts/demo/contracts-payments/seed.py` once first. Contracts screens that need typing, a file or a
+  click before they show anything stay on fixtures.
 - **Signed-out** entries open their route without signing in, so they work with or without the
   stack.
 - **Fixture mode** mounts a committed dump of the page into the sign-in route, which loads the
@@ -210,7 +214,7 @@ produce the same pixels.
 | `--route <prefix>` | Capture every entry whose route starts with the prefix |
 | `--start-ui` | Start an apiome-ui dev server on port 3300 for the run |
 | `--ui-url <url>` | Capture from an apiome-ui that is already running (default `http://localhost:3300`) |
-| `--boot` | Bring the golden-path stack up first when it is not running |
+| `--boot` | Bring the golden-path stack up and add the Contracts demo data, when it is not running |
 | `--fixtures-only` | Use fixtures even when the stack is up |
 
 Set `DOCS_CHROMIUM_PATH` to a Chromium executable if Playwright's own browser is not installed. The

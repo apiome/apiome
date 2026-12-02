@@ -66,12 +66,13 @@ export function ContractsSettingsClient() {
   const [message, setMessage] = React.useState<{ tone: 'ok' | 'error'; text: string } | null>(null);
   const [adding, setAdding] = React.useState<SettingsIgnoreRule | null>(null);
   const alive = React.useRef(true);
-  React.useEffect(
-    () => () => {
+  React.useEffect(() => {
+    // Set on every mount: Strict Mode runs the cleanup once and mounts again.
+    alive.current = true;
+    return () => {
       alive.current = false;
-    },
-    [],
-  );
+    };
+  }, []);
 
   const load = React.useCallback(async () => {
     setSaved(null);

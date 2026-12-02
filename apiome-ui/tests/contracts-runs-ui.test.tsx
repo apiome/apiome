@@ -490,3 +490,23 @@ describe('the Runs page', () => {
 afterAll(() => {
   act(() => undefined);
 });
+
+describe('under Strict Mode, which mounts every effect twice (as `next dev` does)', () => {
+  it('still loads a run', async () => {
+    render(
+      <React.StrictMode>
+        <RunClient slug="mobile-checkout" number={2} caseIndex={null} />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByTestId('crn-case-result')).toBeInTheDocument();
+  });
+
+  it('still loads the run history', async () => {
+    render(
+      <React.StrictMode>
+        <RunsHistoryClient query={readRunsQuery({})} now={NOW} />
+      </React.StrictMode>,
+    );
+    expect(await screen.findByTestId('crs-table')).toBeInTheDocument();
+  });
+});

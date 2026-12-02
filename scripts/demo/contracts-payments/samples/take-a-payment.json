@@ -1,0 +1,27 @@
+{
+  "request": {
+    "method": "POST",
+    "path": "/payments",
+    "body": {
+      "contentType": "application/json",
+      "json": {
+        "amount": 1999,
+        "currency": "EUR",
+        "reference": "order-1042"
+      }
+    }
+  },
+  "response": {
+    "status": 201,
+    "body": {
+      "contentType": "application/json",
+      "json": {
+        "id": "pay_1042",
+        "amount": 1999,
+        "currency": "EUR",
+        "reference": "order-1042",
+        "status": "authorised"
+      }
+    }
+  }
+}
