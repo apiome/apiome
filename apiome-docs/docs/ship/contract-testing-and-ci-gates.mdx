@@ -6,7 +6,7 @@ tags: [ci, contracts, versions, overview]
 ---
 
 :::tip[Contract testing with Pact]
-This page covers specification diffs. For consumer-driven and bi-directional contracts — new in
+This page covers specification diffs and [saved contracts](#gate-on-your-saved-contracts). For consumer-driven and bi-directional contracts — new in
 RC10 — start with [Contract testing with Pact](./pact-broker/contract-testing.mdx).
 :::
 
@@ -26,6 +26,8 @@ matches what it publishes.
   blocks, a breaking change published as `1.4.1` instead of `2.0.0`.
 - **The deployment drifts from the spec.** Provider verification calls the live API and reports
   every response that does not match the published version.
+- **Calls you rely on must keep fitting the spec.** Save them as a [contract](#gate-on-your-saved-contracts), and hear
+  that a version breaks one before you publish it.
 - **A deployment must not break a consumer.** `pact-broker can-i-deploy` asks whether a version is
   compatible with what runs in the environment, from recorded Pact results.
 
@@ -98,6 +100,35 @@ When the publish is breaking, the guardrail also names the registered consumers 
 [saved contracts](./contracts/contracts-gates.mdx#consumers) that show it: in its message, and under each
 change in the **Publish** dialog. The names need `consumer_contracts:view` and `contracts:view`. They never
 change the verdict.
+
+## Gate on your saved contracts
+
+A diff says what changed in the spec. A [saved contract](./contracts/saved-contracts.mdx) says whether
+the requests and responses you rely on still fit it: **Contracts** checks each one against an
+operation, or against the steps of an Arazzo workflow, and sends nothing to your API. See the
+[Contracts overview](./contracts/contracts-overview.mdx).
+
+A failing contract counts in these places:
+
+| Where | What happens | Details |
+| --- | --- | --- |
+| A pull request, from files in your repository | `apiome contract test ./contracts`, or the GitHub Action, fails the build | [Contracts in CI](./contracts/contracts-ci.mdx) |
+| The **Publish** dialog | The **Contracts** card names the failing contracts, their owners and the first finding. **Warn** (the default) lets you publish; **Block** needs a force-publish reason | [Read the card](./contracts/contracts-gates.mdx#read-the-card) |
+| The check suite and the deploy gate | The [`contract-tests` signal](#contract-signals-side-by-side) fails | [In the check suite and the deploy gate](./contracts/contracts-gates.mdx#in-the-check-suite-and-the-deploy-gate) |
+| The contract's owner | Notified when the verdict changes, and two webhooks are sent | [Who is told](./contracts/contracts-gates.mdx#who-is-told) |
+| Consumer-aware analysis | A contract that names a consumer shows which consumer a change breaks | [Consumers](./contracts/contracts-gates.mdx#consumers) |
+
+In CI, against the draft a pull request is preparing:
+
+```bash
+apiome contract test ./contracts --version 2.0.0
+```
+
+Its exit codes differ from `apiome diff`: `0` passed, `9` a contract failed, `1` the check could not
+run, `2` a usage or credentials error, and `8` for an unchecked case with `--fail-on-unchecked`.
+
+Readers of a public version can also check one request or response on its published page, without an
+account — see [Check a payload](./browse-published-specs.md#check-a-payload).
 
 ## Check a live deployment (v2)
 
