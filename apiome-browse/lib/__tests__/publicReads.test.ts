@@ -118,6 +118,7 @@ describe('project and version reads', () => {
           id: 'v1',
           version_id: '2.0.0',
           mock_enabled: true,
+          public_payload_check: false,
           project_name: 'Payments',
           operation_count: 12,
           published_at: new Date('2026-11-02T12:00:00Z'),
@@ -137,6 +138,9 @@ describe('project and version reads', () => {
     const page = await getPublicVersionPage('acme', 'payments', '2.0.0', false);
     expect(valuesOf()).toEqual(['acme', 'payments', '2.0.0', false]);
     expect(page?.version).toMatchObject({ id: 'v1', version_id: '2.0.0', mock_enabled: true, operation_count: 12 });
+    // SCT-7.5: the project's switch for Check a payload comes with the version.
+    expect(textOf()).toContain('p.public_payload_check');
+    expect(page?.version).toMatchObject({ public_payload_check: false });
     // The changelog's columns are not left on the version row…
     expect(page?.version).not.toHaveProperty('changelog_json');
     expect(page?.version).not.toHaveProperty('sidebar_versions');

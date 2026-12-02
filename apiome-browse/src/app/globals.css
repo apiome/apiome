@@ -1289,3 +1289,184 @@ a.table-row:hover {
     display: none !important;
   }
 }
+
+/*
+ * Check a payload on a published operation (SCT-7.5, #7416): the form and the findings. Tokens only,
+ * so both themes follow the palette.
+ */
+.cpl-panel,
+.cpl-result {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  color: var(--text-primary);
+  font-size: 0.8125rem;
+}
+
+.cpl-panel {
+  padding: 1rem;
+  background-color: var(--surface-sunken);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-md);
+}
+
+.cpl-hint {
+  color: var(--text-secondary);
+  font-size: 0.75rem;
+  overflow-wrap: anywhere;
+}
+
+.cpl-caps {
+  color: var(--text-secondary);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.cpl-sides,
+.cpl-compare {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 18rem), 1fr));
+  gap: 1rem;
+}
+
+.cpl-compare {
+  gap: 0.75rem;
+}
+
+.cpl-compare > *,
+.cpl-side {
+  min-width: 0;
+}
+
+.cpl-side,
+.cpl-findings {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cpl-findings {
+  margin-top: 0.375rem;
+}
+
+.cpl-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+  font-size: 0.75rem;
+  font-weight: 500;
+}
+
+.cpl-input {
+  width: 100%;
+  padding: 0.5rem 0.625rem;
+  background-color: var(--surface);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-sm);
+  font-family: var(--app-font-mono);
+  font-size: 0.75rem;
+  font-weight: 400;
+  line-height: 1.5;
+}
+
+.cpl-input::placeholder {
+  color: var(--text-secondary);
+  opacity: 0.75;
+}
+
+.cpl-input:focus-visible,
+.cpl-submit:focus-visible {
+  outline: 2px solid var(--brand-ring);
+  outline-offset: 1px;
+}
+
+.cpl-submit {
+  align-self: flex-start;
+  padding: 0.375rem 1rem;
+  background-color: var(--brand);
+  color: var(--text-inverse);
+  border-radius: var(--radius-sm);
+  font-weight: 500;
+}
+
+.cpl-submit:hover {
+  background-color: var(--brand-hover);
+}
+
+.cpl-submit:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+
+.cpl-problems {
+  padding: 0.5rem 0.75rem;
+  background-color: var(--danger-soft);
+  color: var(--danger-soft-text);
+  border-radius: var(--radius-sm);
+}
+
+.cpl-result__head,
+.cpl-finding__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cpl-finding {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  padding: 0.75rem;
+  background-color: var(--surface);
+  border: 1px solid var(--border-default);
+  border-radius: var(--radius-sm);
+}
+
+.cpl-badge {
+  padding: 0.0625rem 0.5rem;
+  background-color: var(--surface-muted);
+  color: var(--text-secondary);
+  border-radius: var(--radius-sm);
+  font-size: 0.6875rem;
+  font-weight: 600;
+}
+
+.cpl-badge--passed {
+  background-color: var(--success-soft);
+  color: var(--success-soft-text);
+}
+
+.cpl-badge--failed,
+.cpl-badge--error {
+  background-color: var(--danger-soft);
+  color: var(--danger-soft-text);
+}
+
+.cpl-badge--unchecked,
+.cpl-badge--warning {
+  background-color: var(--gold-soft);
+  color: var(--gold-soft-text);
+}
+
+.cpl-code {
+  color: var(--text-secondary);
+  font-family: var(--app-font-mono);
+  font-size: 0.6875rem;
+}
+
+.cpl-pre {
+  margin-top: 0.25rem;
+  padding: 0.5rem 0.625rem;
+  max-height: 16rem;
+  overflow: auto;
+  background-color: var(--surface-muted);
+  border-radius: var(--radius-sm);
+  font-family: var(--app-font-mono);
+  font-size: 0.75rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

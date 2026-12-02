@@ -1,0 +1,21 @@
+---
+slug: check-a-payload-on-published-pages
+title: "Check a payload on published API pages"
+description: "Readers without an account can check a request or response on a published page."
+authors: [apiome]
+---
+
+Each operation of a public version now has **Check a payload**. Your API's readers can see whether a
+request or response fits the published spec, without an account. See
+[Check a payload](/ship/browse-published-specs#check-a-payload).
+
+{/* truncate */}
+
+- **The same findings.** The result groups the findings by part, with **Spec expects** beside
+  **You sent**, as on the Contracts **Check a payload** page.
+- **Public versions only.** Private and unpublished versions cannot be checked this way. One payload at a
+  time, and nothing is stored.
+- **Limited.** 10 checks a minute per network address, 120 per project, 256 KiB and 2 seconds of validation
+  by default.
+- **On by default, with a switch.** It is on for every project after this upgrade. To turn it off, open
+  **Edit project** and switch off **Check a payload on published pages**.

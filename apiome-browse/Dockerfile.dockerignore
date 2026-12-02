@@ -1,8 +1,10 @@
 # Context rules for `docker build -f apiome-browse/Dockerfile .` (BuildKit reads this file in place of
-# the root .dockerignore). Send only apiome-browse and the shared Try-It modules it re-exports.
+# the root .dockerignore). Send only apiome-browse and the shared Try-It and payload-check modules it re-exports.
 **
 !apiome-browse/**
 !apiome-ui/lib/tryit/**
+!apiome-ui/lib/contracts-check-payload.ts
+!apiome-ui/lib/contracts-check-report.ts
 
 # Dependencies and build output
 apiome-browse/node_modules

@@ -533,6 +533,20 @@ describe('Database Helper - Project Functions', () => {
     expect(parsed.success).toBe(true);
   });
 
+  test.each([
+    [undefined, null],
+    [false, false],
+    [true, true],
+  ])('updateProject with publicPayloadCheck %p writes %p, null keeping the stored switch (SCT-7.5)', async (value, sent) => {
+    const { updateProject } = await import('../lib/db/helper');
+    mockQuery.mockResolvedValue({ rows: [{ id: 'proj-1' }] });
+
+    await updateProject('proj-1', 'N', 'D', 'n', true, {}, value);
+
+    const call = mockQuery.mock.calls.find(([sql]) => String(sql).includes('public_payload_check = COALESCE($8'));
+    expect(call?.[1][7]).toBe(sent);
+  });
+
   test('deleteProject should soft delete project and preserve enabled state', async () => {
     const { deleteProject } = await import('../lib/db/helper');
 

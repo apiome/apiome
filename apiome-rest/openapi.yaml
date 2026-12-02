@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.747.0
+  version: 1.748.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -123655,6 +123655,115 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for removealabel pact brokershaperesponse422.
+  /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/versions/{version_slug}/check:
+    post:
+      tags:
+      - browse
+      summary: Check a payload against a published public version (no auth)
+      description: 'Check **one** exchange — a request, a response or both — against
+        a published, public version, without an account. Nothing is stored. The anonymous
+        counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; Browse''s
+        **Check a payload** calls it.
+
+
+        The exchange is checked against the document `GET /v1/schema` serves (operations
+        marked `x-private` are not in it), with the `balanced` profile and the `provider`
+        reading. There is no batch, raw text, spec upload, ignore rule or base path.
+        The report is the check report with `exchanges` (one entry) and `verdict`,
+        without the summary and coverage.
+
+
+        Limits: `contracts_public_check_rate_limit_per_minute` checks per address,
+        `contracts_public_check_project_rate_limit_per_minute` per project, a body
+        of `contracts_public_check_max_bytes`, and `contracts_public_check_time_budget_seconds`
+        of validation. The project''s owner can turn the check off (`publicPayloadCheck`
+        on the project).'
+      operationId: check_public_payload_v1_browse_tenants__tenant_slug__projects__project_slug__versions__version_slug__check_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: project_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Project Slug
+          description: Project Slug schema.
+        description: URL-safe project slug within the tenant.
+      - name: version_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Version Slug
+          description: Version Slug schema.
+        description: Semantic version label or version slug (for example ``1.0.0``).
+      responses:
+        '200':
+          description: The check report of the one exchange.
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                description: Response payload for checkapayloadagainstapublishedpublicversresponse200.
+        '403':
+          description: '`contracts-public-check-disabled`: the project''s owner turned
+            the check off.'
+        '404':
+          description: '`contracts-check-reference-not-found`: no published public
+            version matches the slugs (private, draft and unknown versions are indistinguishable).'
+        '413':
+          description: '`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded`
+            or `contracts-check-over-time-budget`.'
+        '422':
+          description: '`contracts-check-request-invalid` (not one exchange), `contracts-check-input-unreadable`
+            or `contracts-check-spec-unreadable` (the version has no HTTP operations).'
+        '429':
+          description: '`contracts-check-rate-limited`: over a budget; see `Retry-After`.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              additionalProperties: false
+              description: 'The body of the public check: one exchange.'
+              properties:
+                exchange:
+                  additionalProperties: true
+                  description: 'One exchange, as in an `apiome.contract.exchange/v1`
+                    document: a `request`, a `response` or both. `operation` (`operationId`,
+                    or `method` and `path`) names the operation when the request does
+                    not.'
+                  title: Exchange
+                  type: object
+              required:
+              - exchange
+              title: PublicCheckBody
+              type: object
+            example:
+              exchange:
+                operation:
+                  method: GET
+                  path: /pets/{petId}
+                request:
+                  method: GET
+                  path: /pets/1
+                response:
+                  status: 200
+                  body:
+                    contentType: application/json
+                    json:
+                      id: 1
+                      name: Rex
+        description: Request body for check a payload against a published public version
+          (no auth).
 components:
   schemas:
     AbsenceCategory:
@@ -191352,6 +191461,13 @@ components:
           default: true
           description: Publishable.
           example: false
+        publicPayloadCheck:
+          type: boolean
+          title: Publicpayloadcheck
+          description: Whether anonymous readers may check a payload against the project's
+            published, public versions (Browse's Check a payload, SCT-7.5).
+          default: true
+          example: false
         owner:
           anyOf:
           - $ref: '#/components/schemas/EntityOwnerRef'
@@ -191727,6 +191843,15 @@ components:
             description: Request body for project update.
           title: Metadata
           description: Additional JSON metadata bag.
+        publicPayloadCheck:
+          anyOf:
+          - type: boolean
+            description: Request body for project update.
+          - type: 'null'
+            description: Request body for project update.
+          title: Publicpayloadcheck
+          description: Offer Check a payload on the project's published, public versions,
+            or turn it off (SCT-7.5).
         changeReportTemplateVersionId:
           anyOf:
           - type: string

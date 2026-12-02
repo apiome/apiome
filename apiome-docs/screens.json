@@ -2595,6 +2595,18 @@
       ]
     },
     {
+      "id": "browse-check-a-payload",
+      "app": "browse",
+      "route": "/tenant/acme-corp/petstore/1.0.0#op-get-pets-petid-check",
+      "waitFor": "[data-testid=\"check-payload-panel\"]",
+      "data": "signed-out",
+      "sources": [
+        "apiome-browse/src/app/components/contracts",
+        "apiome-browse/lib/contracts",
+        "apiome-browse/src/app/globals.css"
+      ]
+    },
+    {
       "id": "browse-changelog",
       "app": "browse",
       "route": "/tenant/acme-corp/petstore-sample/changelog",

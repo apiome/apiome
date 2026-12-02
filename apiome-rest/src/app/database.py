@@ -4798,7 +4798,7 @@ class Database:
         query = f"""
             SELECT p.id, p.tenant_id, p.creator_id, p.name, p.description, p.slug,
                    p.enabled, p.metadata, p.change_report_template_version_id, p.publishable,
-                   p.created_at, p.updated_at,
+                   p.public_payload_check, p.created_at, p.updated_at,
                    p.deleted_at,
                    u.name as creator_name, u.email as creator_email,
                    {self._PROJECT_VERSIONS_SUMMARY_COLUMNS},
@@ -9278,7 +9278,7 @@ class Database:
         query = f"""
             SELECT p.id, p.tenant_id, p.creator_id, p.name, p.description, p.slug,
                    p.enabled, p.metadata, p.change_report_template_version_id, p.publishable,
-                   p.created_at, p.updated_at,
+                   p.public_payload_check, p.created_at, p.updated_at,
                    p.deleted_at,
                    u.name as creator_name, u.email as creator_email,
                    {self._PROJECT_VERSIONS_SUMMARY_COLUMNS}
@@ -9334,7 +9334,7 @@ class Database:
         query = """
             SELECT p.id, p.tenant_id, p.creator_id, p.name, p.description, p.slug,
                    p.enabled, p.metadata, p.change_report_template_version_id, p.publishable,
-                   p.created_at, p.updated_at,
+                   p.public_payload_check, p.created_at, p.updated_at,
                    u.name as creator_name, u.email as creator_email
             FROM apiome.projects p
             LEFT JOIN apiome.users u ON p.creator_id = u.id
@@ -9778,7 +9778,7 @@ class Database:
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             RETURNING id, tenant_id, creator_id, name, description, slug,
                       enabled, metadata, change_report_template_version_id, publishable,
-                      created_at, updated_at
+                      public_payload_check, created_at, updated_at
         """
         metadata_json = json.dumps(metadata) if metadata else '{}'
 
@@ -9847,6 +9847,9 @@ class Database:
         if 'enabled' in updates and updates['enabled'] is not None:
             update_fields.append("enabled = %s")
             params.append(updates['enabled'])
+        if updates.get('public_payload_check') is not None:
+            update_fields.append("public_payload_check = %s")
+            params.append(updates['public_payload_check'])
         if 'metadata' in updates:
             update_fields.append("metadata = %s")
             params.append(json.dumps(updates['metadata']) if updates['metadata'] else '{}')
@@ -9879,7 +9882,7 @@ class Database:
             WHERE id = %s AND tenant_id = %s AND deleted_at IS NULL {precondition}
             RETURNING id, tenant_id, creator_id, name, description, slug,
                       enabled, metadata, change_report_template_version_id, publishable,
-                      created_at, updated_at
+                      public_payload_check, created_at, updated_at
         """
 
         conn = self.connect()
@@ -10439,7 +10442,8 @@ class Database:
             ``protocol``, ``format_metadata``, ``tool_versions``, project ``metadata``) with two
             extras: ``version_record_id`` (the resolved ``versions.id``) and ``tenant_id`` (the
             owning tenant, which the slug-addressed caller does not otherwise learn — SDK-3.4
-            needs it to read that tenant's branding). ``None`` when no published public revision
+            needs it to read that tenant's branding), and ``public_payload_check``, the project's
+            switch for the anonymous check (SCT-7.5). ``None`` when no published public revision
             matches the slugs.
         """
         query = f"""
@@ -10450,7 +10454,7 @@ class Database:
                    v.source_format, v.protocol,
                    {sourceless_format_metadata_sql("v")} AS format_metadata,
                    v.source_tool_versions AS tool_versions,
-                   p.metadata
+                   p.metadata, p.public_payload_check
             FROM apiome.versions v
             JOIN apiome.projects p ON v.project_id = p.id
             JOIN apiome.tenants t ON p.tenant_id = t.id

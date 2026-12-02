@@ -683,6 +683,23 @@ describe('the edit dialog', () => {
     await waitFor(() => expect(mockUpdateProject).toHaveBeenCalled());
     expect((mockUpdateProject.mock.calls[0] as string[])[0]).toBe(PAYMENTS.id);
   });
+
+  it('switches Check a payload off for the published pages (SCT-7.5)', async () => {
+    const { user } = await renderProjects();
+    openMenu(screen.getByTestId(`project-card-menu-${PAYMENTS.id}`));
+    await user.click(await screen.findByText('Edit project'));
+
+    const dialog = await screen.findByTestId('projects-edit-dialog');
+    const toggle = within(dialog).getByRole('switch', { name: 'Check a payload on published pages' });
+    // On unless it was turned off.
+    expect(toggle).toBeChecked();
+    await user.click(toggle);
+    expect(toggle).not.toBeChecked();
+
+    await user.click(within(dialog).getByTestId('projects-edit-submit'));
+    await waitFor(() => expect(mockUpdateProject).toHaveBeenCalled());
+    expect((mockUpdateProject.mock.calls[0] as unknown[])[6]).toBe(false);
+  });
 });
 
 // ---------------------------------------------------------------------------------------

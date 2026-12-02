@@ -2598,6 +2598,14 @@ class ProjectSchema(BaseModel):
     # Project-vs-Catalog boundary (MFI-23.1): true for publishable OpenAPI/Swagger Projects,
     # false for non-publishable catalog items. Existing projects default to publishable.
     publishable: bool = True
+    public_payload_check: bool = Field(
+        True,
+        serialization_alias="publicPayloadCheck",
+        description=(
+            "Whether anonymous readers may check a payload against the project's published, public "
+            "versions (Browse's Check a payload, SCT-7.5)."
+        ),
+    )
     # Owner team (CDG-2.2, #5961): the confirmed owner, else the first suggestion; null when none.
     owner: Optional[EntityOwnerRef] = Field(
         None,
@@ -3669,6 +3677,11 @@ class ProjectUpdateRequest(BaseModel):
     slug: Optional[str] = None
     enabled: Optional[bool] = None
     metadata: Optional[Dict[str, Any]] = None
+    public_payload_check: Optional[bool] = Field(
+        None,
+        validation_alias=AliasChoices("publicPayloadCheck", "public_payload_check"),
+        description="Offer Check a payload on the project's published, public versions, or turn it off (SCT-7.5).",
+    )
     change_report_template_version_id: Optional[str] = Field(
         None,
         validation_alias=AliasChoices("changeReportTemplateVersionId", "change_report_template_version_id"),

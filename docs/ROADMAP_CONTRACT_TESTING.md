@@ -587,7 +587,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-7.5 · [#7416](https://github.com/apiome/apiome/issues/7416) | Check a payload on published API pages | A public, rate-limited check on Browse and the portal for published versions. | contracts, browser, portal, ui, rest, v2 | Y | N | M | apiome-browse, apiome-rest (public routes) |
 | SCT-7.6 · [#7417](https://github.com/apiome/apiome/issues/7417) | Demo data, section hub and release post | Seed script, the Contracts docs hub brought together, and the release-notes post. | contracts, documentation, devex, mvp | Y | Y | S | scripts/demo, apiome-docs |
 
 #### Detailed issue descriptions
@@ -628,7 +627,8 @@ flowchart LR
 - **Technical Stack:** FastAPI, PostgreSQL.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx` § Consumers; `ship/contract-testing-and-ci-gates.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-**SCT-7.5 · #7416 Check a payload on published API pages**
+**✅ SCT-7.5 · #7416 Check a payload on published API pages — Complete**
+- **Shipped:** (apiome-rest 1.927.0, OpenAPI 1.748.0; apiome-db V477; apiome-browse 0.69.0; apiome-ui 0.766.6.) `POST /v1/browse/tenants/{t}/projects/{p}/versions/{v}/check` (`app/contract_public_check*.py`): one exchange, the anonymous document, `balanced` / `provider`, no workspace ignore rules, no XML Schema process, a report without ids, summary and coverage. Guards in order: address budget, body limit, public lookup (one 404), the switch (403), project budget, parse, a hard validation budget (`app/bounded_validation.py`: timed keywords, `regex` with a timeout, linear `uniqueItems`). Counted as `public-check`; nothing stored or audited. **UI:** **Check a payload** on each operation of the Browse version page, which is also the portal's (`components/contracts`, `#<operation>-check` opens it); the report model moved to `apiome-ui/lib/contracts-check-report.ts` and is shared. **My choices (not asked):** the switch is a column, `projects.public_payload_check`, on by default, in **Edit project** (`projects:edit`); the limits (10 a minute per address, 120 per project, 256 KiB, 2 s); changing the switch is not audited, as no project edit is.
 - **Problem:** API consumers outside the workspace have the same question and no account.
 - **Solution/Scope:** On a published version's page in Browse and the portal: **Check a payload** on each operation, calling a public variant of SCT-2.5 restricted to published, publicly visible versions, with strict rate limits, smaller size limits, no batch and nothing stored. Disabled per project by its owner. Shows the same findings view.
 - **Acceptance Criteria:** Private or unpublished versions are never reachable; abuse limits tested; the switch is honoured.

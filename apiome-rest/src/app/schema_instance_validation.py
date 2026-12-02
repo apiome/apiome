@@ -51,6 +51,7 @@ from referencing import Registry, Resource
 from referencing.exceptions import Unresolvable
 from referencing.jsonschema import DRAFT4, DRAFT6, DRAFT7, DRAFT201909, DRAFT202012
 
+from .bounded_validation import bounded_validator
 from .schema_validation import DRAFT_2020_12, derive_draft
 
 __all__ = [
@@ -473,7 +474,8 @@ def validate_json_instance(
         )
         diagnostics.extend(ref_diagnostics)
 
-    validator = validator_cls(
+    # Inside `bounded_validation` (the anonymous check, SCT-7.5) the keywords share a time budget.
+    validator = bounded_validator(validator_cls)(
         schema,
         registry=registry,
         format_checker=validator_cls.FORMAT_CHECKER if assert_formats else None,

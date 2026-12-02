@@ -31,19 +31,22 @@ from fastapi import HTTPException, Request
 
 from .config import settings
 from .logging_config import get_logger
-from .rate_limit import FixedWindowRateLimiter
+from .rate_limit import FixedWindowRateLimiter, _client_ip
 
 __all__ = [
     "CHECK_KINDS",
     "CHECK_OUTCOMES",
     "CODE_CHECK_RATE_LIMITED",
     "CODE_CHECK_TOO_LARGE",
+    "KIND_PUBLIC_CHECK",
     "OTHER",
     "check_counts",
     "count_contract_check",
     "enforce_contract_check_budget",
+    "enforce_public_check_project_budget",
     "read_contract_cases_body",
     "read_contract_check_body",
+    "read_public_check_body",
     "reset_contract_check_state",
 ]
 
@@ -54,9 +57,11 @@ CODE_CHECK_RATE_LIMITED = "contracts-check-rate-limited"
 #: Problem code of a check whose body is over ``contracts_check_max_bytes``.
 CODE_CHECK_TOO_LARGE = "contracts-check-too-large"
 
-#: The check routes, as counter tags: ``check`` (exchanges), ``check-trace`` (a workflow trace) and
-#: ``cases-from`` (candidate cases built and checked for review, nothing saved).
-CHECK_KINDS = frozenset({"check", "check-trace", "cases-from"})
+#: The anonymous check of a published, public version (SCT-7.5).
+KIND_PUBLIC_CHECK = "public-check"
+#: The check routes, as counter tags: ``check`` (exchanges), ``check-trace`` (a workflow trace),
+#: ``cases-from`` (candidate cases built and checked for review, nothing saved) and ``public-check``.
+CHECK_KINDS = frozenset({"check", "check-trace", "cases-from", KIND_PUBLIC_CHECK})
 #: How a check ended: ``ok`` (a report was returned, whatever its verdicts), ``invalid`` (the input
 #: or reference was refused), ``rate-limited`` and ``too-large``.
 CHECK_OUTCOMES = frozenset({"ok", "invalid", "rate-limited", "too-large"})
@@ -116,6 +121,39 @@ def reset_contract_check_state() -> None:
     _budget = FixedWindowRateLimiter()
 
 
+def _spend(key: str, limit: int, kind: str, who: str) -> None:
+    """Count one check against a budget, refusing it once the budget is spent.
+
+    Does nothing when rate limiting is switched off (``rate_limit_enabled``).
+
+    Args:
+        key: The budget's key.
+        limit: The checks it allows per window (at least 1).
+        kind: The route's :data:`CHECK_KINDS` tag, counted when the check is refused.
+        who: The subject of the refusal's sentence (``this workspace``).
+
+    Raises:
+        HTTPException: 429 ``contracts-check-rate-limited`` with ``Retry-After`` (seconds).
+    """
+    if not settings.rate_limit_enabled:
+        return
+    limit = max(1, limit)
+    window = max(1, settings.rate_limit_window_seconds)
+    allowed, _remaining, _reset_after, retry_after = _budget.check(key, limit, window, time.monotonic())
+    if allowed:
+        return
+    count_contract_check(kind, "rate-limited")
+    raise HTTPException(
+        status_code=429,
+        detail={
+            "code": CODE_CHECK_RATE_LIMITED,
+            "message": f"{who} may run {limit} contract checks per {window} seconds; retry later",
+        },
+        # Exposed, so a browser on another origin (Browse) can say how long to wait.
+        headers={"Retry-After": str(retry_after), "Access-Control-Expose-Headers": "Retry-After"},
+    )
+
+
 def enforce_contract_check_budget(tenant_id: str, kind: str = "check") -> None:
     """Count one check against the workspace's budget, refusing it once the budget is spent.
 
@@ -128,23 +166,29 @@ def enforce_contract_check_budget(tenant_id: str, kind: str = "check") -> None:
     Raises:
         HTTPException: 429 ``contracts-check-rate-limited`` with ``Retry-After`` (seconds).
     """
-    if not settings.rate_limit_enabled:
-        return
-    limit = max(1, settings.contracts_check_rate_limit_per_minute)
-    window = max(1, settings.rate_limit_window_seconds)
-    allowed, _remaining, _reset_after, retry_after = _budget.check(
-        f"contractscheck:{tenant_id}", limit, window, time.monotonic()
+    _spend(
+        f"contractscheck:{tenant_id}", settings.contracts_check_rate_limit_per_minute, kind, "this workspace"
     )
-    if allowed:
-        return
-    count_contract_check(kind, "rate-limited")
-    raise HTTPException(
-        status_code=429,
-        detail={
-            "code": CODE_CHECK_RATE_LIMITED,
-            "message": f"this workspace may run {limit} contract checks per {window} seconds; retry later",
-        },
-        headers={"Retry-After": str(retry_after)},
+
+
+def enforce_public_check_project_budget(project_id: str) -> None:
+    """Count one anonymous check against its project's budget (SCT-7.5).
+
+    The caller's own budget is spent by :func:`read_public_check_body`; this one bounds what many
+    addresses together can ask of one project. It is separate from the workspace's budget, so
+    anonymous readers never use up the members' checks.
+
+    Args:
+        project_id: The project of the published version.
+
+    Raises:
+        HTTPException: 429 ``contracts-check-rate-limited`` with ``Retry-After`` (seconds).
+    """
+    _spend(
+        f"publiccheck:project:{project_id}",
+        settings.contracts_public_check_project_rate_limit_per_minute,
+        KIND_PUBLIC_CHECK,
+        "readers of this API",
     )
 
 
@@ -217,3 +261,33 @@ async def read_contract_cases_body(request: Request) -> bytes:
     if request.query_params.get("source") == "har":
         return await _read_body(request, max(1, settings.contracts_cases_from_max_bytes))
     return await _read_body(request, max(1, settings.contracts_check_max_bytes))
+
+
+async def read_public_check_body(request: Request) -> bytes:
+    """Spend the caller's budget, then read an anonymous check's body (SCT-7.5).
+
+    The budget comes first, so a refused caller's body is never read. It is kept per address: the
+    direct peer, as every public limit here (forwarded headers are not trusted). Use as a FastAPI
+    dependency.
+
+    Args:
+        request: The incoming request.
+
+    Returns:
+        The body bytes, at most ``contracts_public_check_max_bytes``.
+
+    Raises:
+        HTTPException: 429 ``contracts-check-rate-limited`` with ``Retry-After``; 413
+            ``contracts-check-too-large`` naming the limit.
+    """
+    _spend(
+        f"publiccheck:ip:{_client_ip(request)}",
+        settings.contracts_public_check_rate_limit_per_minute,
+        KIND_PUBLIC_CHECK,
+        "each reader",
+    )
+    try:
+        return await _read_body(request, max(1, settings.contracts_public_check_max_bytes))
+    except HTTPException:
+        count_contract_check(KIND_PUBLIC_CHECK, "too-large")
+        raise

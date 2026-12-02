@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.747.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.748.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `projects` · 21 operations
 
@@ -881,6 +881,7 @@ ProjectSchema schema.
 | `qualityGrade` | string or null | no | Quality Grade. |
 | `versionsCount` | integer | no | Number of versions. |
 | `publishable` | boolean | no | Publishable. |
+| `publicPayloadCheck` | boolean | no | Whether anonymous readers may check a payload against the project's published, public versions (Browse's Check a payload, SCT-7.5). |
 | `owner` | `EntityOwnerRef` or null | no | The owner team: confirmed, or else suggested (with its source). |
 | `identityGroupId` | string or null | no | Identity Group ID. |
 | `relatedArtifacts` | array of `RelatedArtifactRef` | no | Related Artifacts. |
@@ -910,6 +911,7 @@ Request model for updating a project.
 | `slug` | string or null | no | URL-safe identifier. |
 | `enabled` | boolean or null | no | Whether the resource is active. |
 | `metadata` | object or null | no | Additional JSON metadata bag. |
+| `publicPayloadCheck` | boolean or null | no | Offer Check a payload on the project's published, public versions, or turn it off (SCT-7.5). |
 | `changeReportTemplateVersionId` | string or null | no | Change Report Template Version ID. |
 | `expectedUpdatedAt` | string (date-time) or null | no | Optimistic-concurrency precondition (CLI 3.4, #3205): the project's updated_at as the caller last read it. When set, the update applies only if the project is unchanged since; otherwise the request fails with 409 code 'update_conflict' and the project's current updated_at. |
 
