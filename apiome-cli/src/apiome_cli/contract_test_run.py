@@ -104,6 +104,9 @@ class SuiteOptions:
 
     Attributes:
         version: ``--version`` (overrides each contract's policy), or ``None``.
+        spec_document: ``--spec FILE`` (SCT-5.7): every contract is checked against this file instead
+            of a version; ``None`` to follow each contract's policy.
+        workflow_document: ``--arazzo FILE`` (SCT-5.7): trace cases read their workflow from it.
         profile: ``--profile`` (overrides each contract's strictness), or ``None``.
         tags: ``--tag`` values.
         names: ``--case`` values.
@@ -117,6 +120,8 @@ class SuiteOptions:
     """
 
     version: str | None = None
+    spec_document: dict[str, Any] | None = None
+    workflow_document: dict[str, Any] | None = None
     profile: str | None = None
     tags: Sequence[str] = ()
     names: Sequence[str] = ()
@@ -245,7 +250,10 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
     """
     document = item.contract.document
     spec = f"project/{document['project']}/{policy_version(document['versionPolicy'], options.version)}"
-    result = ContractResult(label=item.label, name=document["name"], source="file", spec=spec)
+    local = options.spec_document
+    result = ContractResult(
+        label=item.label, name=document["name"], source="file", spec=f"local/{local['name']}" if local else spec
+    )
     to_check, disabled = _select(item.contract.cases, options)
     exchanges = [case for case in to_check if case.kind == "exchange"]
     traces = [case for case in to_check if case.kind == "trace"]
@@ -261,6 +269,7 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
                 mode=document["mode"],
                 ignore=document.get("ignore"),
                 base_path=None,
+                spec_document=local,
             )
             report = _post_json(client, api_paths.contract_check(tenant), body).json()
             result.version_label = (report.get("spec") or {}).get("versionLabel")
@@ -270,7 +279,13 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
                 cases.append(case_from_entry(entry, position=case.position, name=case.name))
         for case in traces:
             body = trace_body(
-                case.case, spec=spec, profile=options.profile or document["profile"], mode=document["mode"], ignore=document.get("ignore")
+                case.case,
+                spec=spec,
+                profile=options.profile or document["profile"],
+                mode=document["mode"],
+                ignore=document.get("ignore"),
+                spec_document=local,
+                workflow_document=options.workflow_document,
             )
             report = _post_json(client, api_paths.contract_check_trace(tenant), body).json()
             result.version_label = result.version_label or (report.get("spec") or {}).get("versionLabel")

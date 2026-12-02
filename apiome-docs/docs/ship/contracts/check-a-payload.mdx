@@ -317,6 +317,12 @@ curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/check" \
   }'
 ```
 
+To check against a spec that is not imported yet, send it as `spec_document` instead of `spec`:
+`{"name": "openapi.yaml", "content": "…"}` for one file, or `{"name": "api.zip", "archive": "<base64>",
+"root": "api/openapi.yaml"}` for a spec split across files. It is read by the import's normalizer for
+this request only and never stored; the report names it `local/openapi.yaml`. The CLI does this
+with [`--spec FILE`](contracts-cli.mdx#check-against-a-local-file).
+
 Your account needs **view** on **Versions**. An API key needs the `contracts:check` scope — the
 **CI: contract tests** preset has it.
 

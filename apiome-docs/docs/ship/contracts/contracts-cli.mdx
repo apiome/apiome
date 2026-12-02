@@ -34,7 +34,8 @@ apiome contract check exchange.json --project petstore --version 1.0.0
 
 1. **Name the version.** Give `--project` and `--version`. The version is a label (a draft's too), a
    revision id, `latest` or `latest-published`. For a Catalog item, give `--catalog` instead of
-   `--project`.
+   `--project`. To check against the spec in your working tree instead, give `--spec openapi.yaml`
+   — see [Check against a local file](#check-against-a-local-file).
 2. **Give the input.** Pass one or more files, or `-` to read stdin. With no file and piped input,
    stdin is read.
 3. **Read the report.** Each exchange gets **passed**, **failed** or **unchecked**, with the
@@ -182,7 +183,8 @@ apiome contract trace checkout.trace.json \
 
 `--project` and `--version` (or `--catalog`) name the version that **stores the workflow**. The steps
 are checked against the one OpenAPI version they call; when they call several, name it with
-`--spec project/shop/2.0.0`.
+`--spec project/shop/2.0.0`. A workflow and a spec that are not imported yet are read from files with
+`--arazzo` and `--spec` — see [Check against a local file](#check-against-a-local-file).
 
 > `apiome contract trace` only **checks** what was recorded. [`apiome arazzo run`](../../reference/cli/arazzo.md)
 > **executes** a workflow against a target, and its `--save-trace FILE` writes the trace this command checks.
@@ -258,6 +260,8 @@ the command before anything is sent, with the file and the place in it.
 | Option | What it does |
 | --- | --- |
 | `--version V` | Check every contract against this version instead of the one its policy names: a label (a draft's too), a revision id, `latest` or `latest-published`. Use it to check the draft of a pull request's branch. |
+| `--spec openapi.yaml` | Check every contract against this file instead of an imported version — see [Check against a local file](#check-against-a-local-file). Not with `--version`, `--record`, `--contract` or `--all`. |
+| `--arazzo flows.arazzo.yaml` | Read the workflow of every trace case from this file instead of a stored version. |
 | `--profile strict` | Check every contract with this strictness (`strict`, `balanced` or `lenient`) instead of its own `profile`. Stored runs (`--record`, `--contract`, `--all`) use it too. |
 | `--tag smoke` | Check only cases with this tag. Repeat it for more tags; a case with any of them is checked. |
 | `--case "Get one pet"` | Check only the case with this name. Repeat it for more cases. A name that matches no case is a usage error. |
@@ -329,6 +333,43 @@ The exit codes are the [ones `apiome contract check` uses](#exit-codes): `9` whe
 `8` when one was unchecked with `--fail-on-unchecked`, `1` when a contract could not run, and `2`
 for a usage problem. A contract that could not run does not stop the others; a rejected API key
 does. See [Contracts in CI](contracts-ci.mdx) for a complete pipeline.
+
+## Check against a local file
+
+During development the spec that matters is the one in your working tree, not yet imported. Give
+`--spec` a file and the check runs against it:
+
+```bash
+apiome contract check exchange.json --spec openapi.yaml
+apiome contract test contracts/ --spec api/openapi.yaml
+apiome contract trace checkout.trace.json --arazzo flows.arazzo.yaml --spec openapi.yaml
+```
+
+The file goes to Apiome with the request. Apiome reads it with the same normalizer an import uses,
+checks against it, and **stores nothing** — no project, no version, no run. A file and the same file
+imported as a version give the same findings. The report names the spec `local/openapi.yaml`.
+
+| You give `--spec` | What is sent |
+| --- | --- |
+| One OpenAPI 3.x or Swagger 2.0 file, JSON or YAML | The file. |
+| A file whose `$ref` values point into other files (`$ref: ./schemas/pet.yaml`) | The file's folder, zipped, with the file as its root. Only `.json`, `.yaml` and `.yml` files are included, and never `.git` or `node_modules`. |
+| A folder | The folder, zipped; Apiome finds the root document. |
+| A `.zip`, `.tar.gz`, `.tgz` or `.tar` archive | The archive as it is. |
+
+`--arazzo` reads an Arazzo workflow the same way, for `apiome contract trace` and the trace cases of
+`apiome contract test`. A workflow read from a file has no stored version its steps point into, so give
+`--spec` with it: a file, or a version such as `project/shop/2.0.0`. On `apiome contract trace`,
+`--spec` is read as a file when that path exists, and as a version otherwise.
+
+`--spec` replaces `--project`, `--catalog` and `--version` (on `apiome contract trace`, `--arazzo`
+replaces them). On `apiome contract test` it cannot be combined with `--version`, `--record`, or the
+saved contracts of `--contract` and `--all`: those run against imported versions.
+
+**Limits.** A file (or an archive) may be at most 5 MiB; a larger one is refused with
+`contracts-check-spec-too-large` — import it and check against the version. A file that is not
+OpenAPI, Swagger or Arazzo, or cannot be read, is refused with
+`contracts-check-spec-document-invalid`. Each check still counts once against the workspace's
+check budget.
 
 ## List and read saved contracts
 

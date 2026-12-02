@@ -44,7 +44,8 @@ apiome contract check [OPTIONS] [FILE]...
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project slug or id to check against. |
 | `--catalog` | text |  |  | Catalog item slug or id to check against, instead of --project. |
-| `--version` | text |  | yes | Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). |
+| `--version` | text |  |  | Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required with --project / --catalog. |
+| `--spec` | text |  |  | Check against this OpenAPI / Swagger file (or folder, or .zip / .tar.gz) instead of an imported version. Normalized in memory on the server; nothing is stored. |
 | `--from` | text |  |  | How to read the files: json, har, http, curl. Detected per file when left out. |
 | `--operation` | text |  |  | The operation to check against, as an operationId or 'METHOD /path/{template}'. Set on every exchange that names none. |
 | `--request-body` | path |  |  | Check a request body on its own (needs --operation). |
@@ -318,6 +319,8 @@ apiome contract test [OPTIONS] [PATH]...
 | `--all` | flag |  |  | Run every saved contract of --project on the server. |
 | `--project` | text |  |  | The project whose saved contracts --all runs. |
 | `--version` | text |  |  | Check this version instead of the one each contract's policy names (a label, drafts included, a revision id, 'latest' or 'latest-published'). |
+| `--spec` | text |  |  | Check every contract file against this OpenAPI / Swagger file (or folder, or archive) instead of the version its policy names. Nothing is stored. |
+| `--arazzo` | text |  |  | Read trace cases' workflow from this Arazzo file (or folder, or archive) instead of a stored version. |
 | `--profile` | text |  |  | Check with this strictness instead of each contract's own: strict, balanced, lenient. |
 | `--tag` | text (repeatable) |  |  | Check only cases with this tag. Repeatable (any matches). |
 | `--case` | text (repeatable) |  |  | Check only the case with this name. Repeatable. |
@@ -354,12 +357,13 @@ apiome contract trace [OPTIONS] FILE
 | --- | --- | --- | --- | --- |
 | `--project` | text |  |  | Project whose version stores the workflow. |
 | `--catalog` | text |  |  | Catalog item that stores the workflow, instead of --project. |
-| `--version` | text |  | yes | Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only). |
+| `--version` | text |  |  | Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required unless --arazzo. |
+| `--arazzo` | text |  |  | Read the workflow from this Arazzo file (or folder, or archive) instead of a stored version. Needs --spec. Nothing is stored. |
 | `--workflow` | text |  |  | The workflowId the trace ran. Required for a HAR; a trace document names its own. |
 | `--from` | text |  |  | How to read FILE: trace, har. Detected when left out. |
 | `--inputs` | path |  |  | A JSON file with the workflow's inputs for a HAR (a trace document holds its own). |
 | `--har-filter` | text (repeatable) |  |  | HAR only: keep entries matching url=PATTERN, method=GET or status=2xx. Repeatable. |
-| `--spec` | text |  |  | The OpenAPI version the steps are checked against, as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to. |
+| `--spec` | text |  |  | The OpenAPI the steps are checked against: a file, folder or archive in the working tree (read when the path exists), or a version as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to. |
 | `--profile` | text | `balanced` |  | Strictness: strict, balanced, lenient. |
 | `--mode` | text | `provider` |  | How responses are read: provider (must satisfy the schema) or consumer (fields relied on). |
 | `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |

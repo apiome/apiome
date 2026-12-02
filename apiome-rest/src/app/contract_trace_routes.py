@@ -109,6 +109,10 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         "`har_methods`, `har_statuses` apply to a HAR). At most 5,000 calls.\n"
         "- **`spec`** — the OpenAPI version to check the steps against; left out, the one version the "
         "workflow's steps resolved to.\n"
+        "- **Files not imported yet** (SCT-5.7) — `workflow_document` instead of `workflow` (an Arazzo file), and "
+        "`spec_document` instead of `spec` (an OpenAPI or Swagger file), each `{name, content}` or "
+        "`{name, archive, root?}` as for `…/contracts/check`. They are read in memory and never stored. A "
+        "`workflow_document` needs `spec` or `spec_document`: its steps resolve to no stored version.\n"
         "- **Options** — `profile`, `mode`, `ignore` and `base_path`, as for `…/contracts/check`.\n\n"
         "Each call is mapped to a step (its `stepId`, or the operation it called among the steps that may come "
         "next) and checked: the operation (the same checks as `…/contracts/check`), the step's success criteria "
@@ -144,9 +148,15 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
                 "`contracts-trace-workflow-not-found` (it stores no such workflow)."
             )
         },
-        413: {"description": "`contracts-check-too-large` or `contracts-check-limit-exceeded` (over 5,000 calls)."},
+        413: {
+            "description": (
+                "`contracts-check-too-large`, `contracts-check-limit-exceeded` (over 5,000 calls) or "
+                "`contracts-check-spec-too-large` (a sent document over its limit)."
+            )
+        },
         422: {
             "description": (
+                "`contracts-check-spec-document-invalid` (a sent document that cannot be read), "
                 "`contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason` and "
                 "`location`), `contracts-check-policy-invalid`, `contracts-check-spec-unreadable` or "
                 "`contracts-trace-spec-required` (name the OpenAPI version with `spec`)."

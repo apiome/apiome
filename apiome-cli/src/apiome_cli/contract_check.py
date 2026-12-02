@@ -345,32 +345,34 @@ def read_body_exchange(
 
 def build_request_body(
     *,
-    spec: str,
+    spec: Optional[str],
     exchanges: Sequence[Mapping[str, Any]],
     profile: str,
     mode: str,
     ignore: Optional[List[Dict[str, str]]],
     base_path: Optional[str],
+    spec_document: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """The body of ``POST …/contracts/check``.
 
     Args:
-        spec: The reference from :func:`spec_reference`.
+        spec: The reference from :func:`spec_reference`, or ``None`` with ``spec_document``.
         exchanges: Canonical exchanges.
         profile: One of :data:`PROFILES`.
         mode: One of :data:`MODES`.
         ignore: Rules from :func:`parse_ignore_rules`, or ``None``.
         base_path: ``--base-path``, or ``None``.
+        spec_document: ``--spec FILE`` read by
+            :func:`apiome_cli.contract_local_spec.read_local_document` (SCT-5.7), sent instead of
+            ``spec``.
 
     Returns:
         The JSON body; optional fields are left out when not given.
     """
-    body: Dict[str, Any] = {
-        "spec": spec,
-        "exchanges": build_document(exchanges),
-        "profile": profile,
-        "mode": mode,
-    }
+    body: Dict[str, Any] = (
+        {"spec_document": dict(spec_document)} if spec_document is not None else {"spec": spec}
+    )
+    body.update({"exchanges": build_document(exchanges), "profile": profile, "mode": mode})
     if ignore:
         body["ignore"] = list(ignore)
     if base_path:

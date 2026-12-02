@@ -42,6 +42,8 @@ from .contract_check_service import (
 )
 from .contract_exchange import ExchangeParseError
 from .contract_exchange_har import HarFilters, is_har_text
+from .contract_local_document import LocalDocument
+from .contract_local_spec import find_local_workflow, load_local_spec, load_local_workflow
 from .contract_trace import parse_trace, parse_trace_input
 from .contract_trace_check import check_trace
 
@@ -53,6 +55,7 @@ __all__ = [
     "WorkflowLoader",
     "check_trace_request",
     "load_workflow",
+    "local_loaded_workflow",
     "parse_trace_check_request",
     "read_trace",
     "trace_spec",
@@ -69,15 +72,23 @@ class TraceCheckRequestBody(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    workflow: str = Field(
+    workflow: Optional[str] = Field(
+        default=None,
         min_length=3,
         max_length=500,
         description=(
             "The version that stores the Arazzo workflow: `project/{slug}/{version}` or "
             "`catalog/{item}/{version}`; `{version}` is a version label, a revision id, `latest` or "
-            "`latest-published` (projects only)."
+            "`latest-published` (projects only). Exactly one of `workflow` and `workflow_document`."
         ),
         examples=["project/checkout-flows/1.0.0"],
+    )
+    workflow_document: Optional[LocalDocument] = Field(
+        default=None,
+        description=(
+            "An Arazzo file not imported yet, instead of `workflow` (SCT-5.7): read in memory, never stored. "
+            "Needs `spec` or `spec_document`."
+        ),
     )
     workflow_id: Optional[str] = Field(
         default=None,
@@ -116,6 +127,13 @@ class TraceCheckRequestBody(BaseModel):
         ),
         examples=["project/shop/2.0.0"],
     )
+    spec_document: Optional[LocalDocument] = Field(
+        default=None,
+        description=(
+            "An OpenAPI or Swagger file not imported yet, instead of `spec` (SCT-5.7): normalized in memory by the "
+            "import's normalizer, never stored."
+        ),
+    )
     profile: Literal["strict", "balanced", "lenient"] = Field(
         default=DEFAULT_PROFILE, description="The strictness profile: what severity each rule code has."
     )
@@ -136,9 +154,13 @@ class TraceCheckRequestBody(BaseModel):
 
     @model_validator(mode="after")
     def _one_input(self) -> "TraceCheckRequestBody":
-        """Exactly one of ``trace`` and ``input``."""
+        """Exactly one of ``trace`` and ``input``, one of the workflow fields, at most one of the spec fields."""
         if (self.trace is None) == (self.input is None):
             raise ValueError("send exactly one of `trace` (a document) and `input` (raw text)")
+        if (self.workflow is None) == (self.workflow_document is None):
+            raise ValueError("send exactly one of `workflow` (a version reference) and `workflow_document` (a file)")
+        if self.spec is not None and self.spec_document is not None:
+            raise ValueError("send `spec` (a version reference) or `spec_document` (a file), not both")
         return self
 
     def har_filters(self) -> Optional[HarFilters]:
@@ -237,15 +259,15 @@ class LoadedWorkflow:
     """A stored workflow and what reading it needs.
 
     Attributes:
-        ref: The version reference it was read from.
-        revision_id: That version's revision id.
+        ref: The version reference it was read from (``local/{name}`` for a sent document).
+        revision_id: That version's revision id (``None`` for a sent document).
         workflow: The workflow and its steps.
         components: The Arazzo document's ``components``.
         operations: Summaries of the operations its steps resolved to, keyed by ``path_operation.id``.
     """
 
     ref: str
-    revision_id: str
+    revision_id: Optional[str]
     workflow: WorkflowRow
     components: Dict[str, Any]
     operations: Dict[str, Dict[str, Any]]
@@ -298,7 +320,45 @@ def load_workflow(ref: str, workflow_id: str, *, tenant_id: str, database: Any) 
     )
 
 
-def trace_spec(loaded: LoadedWorkflow, spec_ref: Optional[str], *, tenant_id: str, database: Any) -> CheckSpec:
+def local_loaded_workflow(document: LocalDocument, workflow_id: str) -> LoadedWorkflow:
+    """A workflow from an Arazzo file sent with the request (SCT-5.7), read in memory.
+
+    Args:
+        document: The ``workflow_document``.
+        workflow_id: The ``workflowId`` the trace ran.
+
+    Returns:
+        The workflow and its document's components. Its steps resolved to no stored operation, so
+        ``operations`` is empty and the trace needs ``spec`` or ``spec_document``.
+
+    Raises:
+        CheckError: 413 / 422 for a document that cannot be read
+            (:func:`app.contract_local_spec.load_local_workflow`); 404
+            ``contracts-trace-workflow-not-found`` when it holds no such workflow.
+    """
+    local = load_local_workflow(document)
+    workflow = find_local_workflow(local, workflow_id)
+    if workflow is None:
+        known = ", ".join(sorted(item.workflow_id for item in local.workflows)) or "none"
+        raise CheckError(
+            404,
+            CODE_WORKFLOW_NOT_FOUND,
+            f"{document.name} holds no workflow {workflow_id!r} (it holds: {known}).",
+            location="workflow_id",
+        )
+    return LoadedWorkflow(
+        ref=local.ref, revision_id=None, workflow=workflow, components=local.components, operations={}
+    )
+
+
+def trace_spec(
+    loaded: LoadedWorkflow,
+    spec_ref: Optional[str],
+    *,
+    tenant_id: str,
+    database: Any,
+    spec_document: Optional[LocalDocument] = None,
+) -> CheckSpec:
     """The OpenAPI version the trace's steps are checked against.
 
     Args:
@@ -306,14 +366,17 @@ def trace_spec(loaded: LoadedWorkflow, spec_ref: Optional[str], *, tenant_id: st
         spec_ref: The ``spec`` the caller named, or ``None``.
         tenant_id: The caller's tenant.
         database: The database layer.
+        spec_document: The ``spec_document`` the caller sent instead (SCT-5.7), or ``None``.
 
     Returns:
-        The spec: the one named, else the one version every resolved step points into.
+        The spec: the file sent, else the one named, else the one version every resolved step points into.
 
     Raises:
         CheckError: 422 ``contracts-trace-spec-required`` when no step resolved to an operation, or
             the steps resolved into several versions; whatever :func:`load_spec` raises.
     """
+    if spec_document is not None:
+        return load_local_spec(spec_document)
     if spec_ref is not None:
         return load_spec(spec_ref, tenant_id=tenant_id, database=database)
     versions: Dict[str, Mapping[str, Any]] = {}
@@ -329,7 +392,7 @@ def trace_spec(loaded: LoadedWorkflow, spec_ref: Optional[str], *, tenant_id: st
         raise CheckError(
             422,
             CODE_SPEC_REQUIRED,
-            f"Name the OpenAPI version to check the trace against with `spec`: {why}.",
+            f"Name the OpenAPI version to check the trace against with `spec`, or send it as `spec_document`: {why}.",
             location="spec",
         )
     revision_id, summary = next(iter(versions.items()))
@@ -390,8 +453,11 @@ def check_trace_request(
         CheckError: For anything the request, the workflow or the spec refuses.
     """
     trace = read_trace(body)
-    loaded = load_workflow(body.workflow, trace["workflow"]["id"], tenant_id=tenant_id, database=database)
-    spec = trace_spec(loaded, body.spec, tenant_id=tenant_id, database=database)
+    if body.workflow_document is not None:
+        loaded = local_loaded_workflow(body.workflow_document, trace["workflow"]["id"])
+    else:
+        loaded = load_workflow(str(body.workflow), trace["workflow"]["id"], tenant_id=tenant_id, database=database)
+    spec = trace_spec(loaded, body.spec, tenant_id=tenant_id, database=database, spec_document=body.spec_document)
     report = check_trace(
         trace,
         loaded.workflow,
