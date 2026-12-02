@@ -3057,7 +3057,7 @@ def get_contract_tests_publish_gate(
     """
     _ = tenant_slug
     enforce_permission(db, auth_data, Resource.VERSIONS, Action.VIEW)
-    existing = db.get_version_by_id(version_record_id, auth_data["tenant_id"])
+    existing = db.get_version_core(version_record_id, auth_data["tenant_id"])
     if not existing or str(existing.get("project_id")) != str(project_id):
         raise HTTPException(
             status_code=404,
