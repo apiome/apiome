@@ -488,7 +488,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-6.9 · [#7411](https://github.com/apiome/apiome/issues/7411) | UI ↔ CLI parity ledger for Contracts | Every `apiome contract` command has a screen and every screen that writes has a command, enforced in CI. | contracts, ui, cli, testing, mvp | Y | Y | S | docs/contract-parity-ledger.json, apiome-ui/tests, apiome-cli |
 
 #### Detailed issue descriptions
 
@@ -564,7 +563,8 @@ erDiagram
 - **Technical Stack:** FastAPI, Next.js.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-settings.mdx` (new). Screenshots: `contracts-settings`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-**SCT-6.9 · #7411 UI ↔ CLI parity ledger for Contracts**
+**✅ SCT-6.9 · #7411 UI ↔ CLI parity ledger for Contracts — Complete**
+- **Shipped:** (apiome-cli 0.192.0, apiome-ui 0.766.1; no REST route change.) `docs/contract-parity-ledger.json` — 12 command rows (`runs list` / `runs show` as sub-group commands; `suite` has `ui: null` and its reason) and 14 write-route rows (the case, settings and label edits have `cli: null` with a reason). `apiome-cli/contract-commands.json` is rendered by `scripts/export_contract_commands.py` from `apiome_cli/command_list.py`, the generic reader that `pact_command_list.py` now also uses; `apiome-cli/tests/test_contract_command_list.py` checks it is fresh. The jest checker `tests/helpers/pact-parity.ts` takes a `ParityGroup` (Pact by default, `CONTRACT_GROUP`), and `tests/contract-parity-ledger.test.ts` runs it on the tree.
 - **Problem:** The rule PFX-8.2 introduced for Pacts stopped screens and commands drifting apart. Contracts starts with it instead of discovering the gap later.
 - **Solution/Scope:** `docs/contract-parity-ledger.json` listing each `apiome contract` command with its screen and each Contracts BFF write route with its command (or a written reason), read by a Jest test and by a CLI test that walks the command tree (the pattern of `tests/pact-parity-ledger.test.ts` and `apiome_cli/pact_command_list.py`, generalised rather than copied). `apiome contract suite` (ECA-1.1) is listed with its screen or its reason.
 - **Acceptance Criteria:** The test fails when a command is added without a ledger row or a write route without a command; passes on the tree.

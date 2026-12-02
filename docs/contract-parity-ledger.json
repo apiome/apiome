@@ -1,0 +1,178 @@
+{
+  "$comment": [
+    "The CLI <-> UI parity ledger for Contracts (SCT-6.9, #7411). Every `apiome contract` command has a screen, and every Contracts write route has a command.",
+    "commands: one row per command in apiome-cli/contract-commands.json (regenerate it with `cd apiome-cli && uv run python scripts/export_contract_commands.py`). `ui` is the page (an App Router route under apiome-ui/src/app) where the same action is done; when there is none yet, `ui` is null and `reason` says why. A sub-group's command is listed as `<group> <command>` (`runs list`).",
+    "writeRoutes: one row per POST / PUT / PATCH / DELETE handler under apiome-ui/src/app/api/contracts. `ui` is the page that sends it; `cli` is the `apiome contract` command that does the same, or null with a `reason`.",
+    "apiome-ui/tests/contract-parity-ledger.test.ts enforces both directions, with the same checker as the Pacts ledger (docs/pact-parity-ledger.json). See apiome-docs/docs/admin/contribute-to-the-docs.mdx (The CLI <-> UI parity ledger)."
+  ],
+  "commands": [
+    {
+      "cli": "check",
+      "ui": "/ade/dashboard/contracts/check",
+      "rest": "POST /v1/tenants/{tenant}/contracts/check"
+    },
+    {
+      "cli": "delete",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "DELETE /v1/tenants/{tenant}/contracts/{contract}"
+    },
+    {
+      "cli": "list",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "GET /v1/tenants/{tenant}/contracts"
+    },
+    {
+      "cli": "pull",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "GET /v1/tenants/{tenant}/contracts/{contract}/file"
+    },
+    {
+      "cli": "push",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "PUT /v1/tenants/{tenant}/contracts/{contract}/file"
+    },
+    {
+      "cli": "restore",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/restore"
+    },
+    {
+      "cli": "runs list",
+      "ui": "/ade/dashboard/contracts/runs",
+      "rest": "GET /v1/tenants/{tenant}/contracts/runs"
+    },
+    {
+      "cli": "runs show",
+      "ui": "/ade/dashboard/contracts/runs/[slug]/[number]",
+      "rest": "GET /v1/tenants/{tenant}/contracts/{contract}/runs/{number}"
+    },
+    {
+      "cli": "show",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "rest": "GET /v1/tenants/{tenant}/contracts/{contract}"
+    },
+    {
+      "cli": "suite",
+      "ui": null,
+      "rest": "POST /v1/tenants/{tenant}/contracts/{version}/suite",
+      "reason": "The suite compiler (ECA-1.1, #4729) writes a manifest file for a live-target run from the terminal. The app has no screen that compiles one: Cases from… (SCT-3.6) builds cases on the server and keeps them in the contract."
+    },
+    {
+      "cli": "test",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/runs"
+    },
+    {
+      "cli": "trace",
+      "ui": "/ade/dashboard/contracts/workflows",
+      "rest": "POST /v1/tenants/{tenant}/contracts/check-trace"
+    }
+  ],
+  "writeRoutes": [
+    {
+      "method": "POST",
+      "bff": "/api/contracts",
+      "rest": "POST /v1/tenants/{tenant}/contracts",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "cli": "push"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/check",
+      "rest": "POST /v1/tenants/{tenant}/contracts/check",
+      "ui": "/ade/dashboard/contracts/check",
+      "cli": "check"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/check-trace",
+      "rest": "POST /v1/tenants/{tenant}/contracts/check-trace",
+      "ui": "/ade/dashboard/contracts/workflows",
+      "cli": "trace"
+    },
+    {
+      "method": "PUT",
+      "bff": "/api/contracts/settings",
+      "rest": "PUT /v1/tenants/{tenant}/contracts/settings",
+      "ui": "/ade/dashboard/contracts/settings",
+      "cli": null,
+      "reason": "The workspace defaults, run retention and notifications are set by an owner in the app; no `apiome contract` command reads or writes them, and the REST route is the scripted way."
+    },
+    {
+      "method": "PATCH",
+      "bff": "/api/contracts/[slug]",
+      "rest": "PATCH /v1/tenants/{tenant}/contracts/{contract}",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "Labels, owner and version policy are edited in place on the screen; `apiome contract push` changes them through the contract file, and no command edits one field."
+    },
+    {
+      "method": "DELETE",
+      "bff": "/api/contracts/[slug]",
+      "rest": "DELETE /v1/tenants/{tenant}/contracts/{contract}",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "cli": "delete"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/[slug]/restore",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/restore",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "cli": "restore"
+    },
+    {
+      "method": "PUT",
+      "bff": "/api/contracts/[slug]/file",
+      "rest": "PUT /v1/tenants/{tenant}/contracts/{contract}/file",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "cli": "push"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/[slug]/runs",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/runs",
+      "ui": "/ade/dashboard/contracts/contracts",
+      "cli": "test"
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/[slug]/cases",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/cases",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "A case is added on the screen one at a time; the CLI edits cases through the contract file (`apiome contract push`), so no command adds a single case."
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/[slug]/cases/from",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/cases/from",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "Cases from… reads a version, a trace or a capture session on the server and answers candidates to review. `apiome contract suite` is a different compile: it writes a manifest file offline and stores nothing."
+    },
+    {
+      "method": "POST",
+      "bff": "/api/contracts/[slug]/cases/reorder",
+      "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/cases/reorder",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "Dragging a case to a new place is a screen action; in the CLI, case order is the order in the contract file that `apiome contract push` sends."
+    },
+    {
+      "method": "PATCH",
+      "bff": "/api/contracts/[slug]/cases/[caseId]",
+      "rest": "PATCH /v1/tenants/{tenant}/contracts/{contract}/cases/{case}",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "One case is edited in place on the screen with its revision hash; the CLI edits cases through the contract file (`apiome contract push`)."
+    },
+    {
+      "method": "DELETE",
+      "bff": "/api/contracts/[slug]/cases/[caseId]",
+      "rest": "DELETE /v1/tenants/{tenant}/contracts/{contract}/cases/{case}",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "cli": null,
+      "reason": "One case is removed on the screen; in the CLI a case leaves when the contract file no longer lists it and `apiome contract push` sends the file."
+    }
+  ]
+}
