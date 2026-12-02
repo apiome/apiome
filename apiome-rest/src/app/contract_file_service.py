@@ -15,6 +15,8 @@ This module holds what only the server does with it:
 * **Mapping** (:func:`contract_document`, :func:`settings_changes`, :func:`match_previous`): a
   stored contract and its cases as a file document, a file's settings as store changes, and each
   imported case paired with the stored case it keeps (so its id and its redactions survive).
+* **Dry run** (:func:`plan_import`, SCT-6.3): what an import would create or change — settings, cases
+  added / changed / removed, whether a revision is added — worked out without writing anything.
 """
 
 from __future__ import annotations
@@ -55,11 +57,13 @@ __all__ = [
     "build_zip",
     "commit_message",
     "contract_document",
+    "create_body",
     "dump_yaml",
     "error_pointer",
     "export_contract",
     "match_previous",
     "parse_text",
+    "plan_import",
     "read_upload",
     "settings_changes",
 ]
@@ -528,3 +532,160 @@ def match_previous(
         out.append({**case, "id": kept["id"]} if kept is not None else dict(case))
         previous.append(kept)
     return out, previous
+
+
+# ------------------------------------------------------------------------------------------ dry run
+
+#: The settings a file states, as ``(store key, file key)``, in the file's order.
+_PLAN_SETTINGS: Tuple[Tuple[str, str], ...] = (
+    ("name", "name"),
+    ("description", "description"),
+    ("project_id", "project"),
+    ("version_policy", "versionPolicy"),
+    ("profile", "profile"),
+    ("mode", "mode"),
+    ("owner_team_id", "owner"),
+    ("consumer_id", "consumer"),
+    ("labels", "labels"),
+    ("ignore", "ignore"),
+)
+
+
+def _stored_setting(contract: Mapping[str, Any], key: str) -> Any:
+    """A stored contract's value of a store setting (bindings by id)."""
+    if key == "project_id":
+        return (contract.get("project") or {}).get("id")
+    if key == "owner_team_id":
+        return (contract.get("owner_team") or {}).get("id")
+    if key == "consumer_id":
+        return (contract.get("consumer") or {}).get("id")
+    return contract.get(key)
+
+
+def _comparable(value: Any) -> str:
+    """A setting value in a form two equal values share (empty text and lists read as none)."""
+    if value in (None, "", [], ()):
+        return "null"
+    if isinstance(value, tuple):
+        value = list(value)
+    return json.dumps(value, sort_keys=True, separators=(",", ":"), default=str)
+
+
+def _case_label(case: Mapping[str, Any], position: int) -> str:
+    """How a case is named in a plan: its name, or ``#n`` (1-based) for an unnamed case."""
+    name = case.get("name")
+    return str(name) if name else f"#{position + 1}"
+
+
+def create_body(slug: str, document: Mapping[str, Any], changes: Mapping[str, Any]) -> Json:
+    """The ``POST /contracts`` body that creates the contract a file describes, with no cases.
+
+    The file's cases follow with ``PUT …/file`` (the import route imports into a live contract), as
+    ``apiome contract push`` does. Bindings are sent by the ids the dry run resolved.
+
+    Args:
+        slug: The handle.
+        document: The checked file document.
+        changes: :func:`settings_changes` of the file.
+
+    Returns:
+        The body.
+    """
+    body: Json = {
+        "slug": slug,
+        "name": changes["name"],
+        "project": changes["project_id"],
+        "version_policy": changes["version_policy"],
+        "profile": changes["profile"],
+        "mode": changes["mode"],
+    }
+    if changes.get("description"):
+        body["description"] = changes["description"]
+    if changes.get("owner_team_id"):
+        body["owner_team"] = changes["owner_team_id"]
+    if changes.get("consumer_id"):
+        body["consumer"] = changes["consumer_id"]
+    if changes.get("labels"):
+        body["labels"] = list(changes["labels"])
+    if document.get("ignore"):
+        body["ignore"] = list(document["ignore"])
+    return body
+
+
+def plan_import(
+    *,
+    slug: str,
+    document: Mapping[str, Any],
+    changes: Mapping[str, Any],
+    prepared: Sequence[Any],
+    contract: Optional[Mapping[str, Any]],
+    current: Sequence[Mapping[str, Any]] = (),
+    previous: Sequence[Optional[Mapping[str, Any]]] = (),
+    snapshots: Optional[Mapping[str, Json]] = None,
+    content_hash: Optional[str] = None,
+) -> Json:
+    """What importing a file would do, without doing it — ``PUT …/file?dry_run=true`` (SCT-6.3).
+
+    Args:
+        slug: The handle the file is imported into.
+        document: The checked file document.
+        changes: :func:`settings_changes` of the file.
+        prepared: The file's cases, validated and redacted (``StoredCase`` objects, in order).
+        contract: The live contract, or ``None`` when no live contract has the handle (it would be
+            created).
+        current: The stored cases, in order (``list_cases``).
+        previous: For each prepared case, the stored case it keeps (:func:`match_previous`).
+        snapshots: The stored cases as a revision keeps them, by id (``case_snapshots``).
+        content_hash: The prepared cases' revision hash (``cases_hash``).
+
+    Returns:
+        ``{dry_run, outcome, settings, cases, reordered, case_count, revision_created, create}`` —
+        ``outcome`` is ``create``, ``change`` or ``no-change``; ``settings`` lists ``{key, saved,
+        file}`` per file key that differs; ``cases`` lists ``{change, name}`` (added and changed in
+        file order, removed last); ``create`` is the ``POST /contracts`` body for ``create``.
+    """
+    plan: Json = {
+        "dry_run": True,
+        "outcome": "create",
+        "settings": [],
+        "cases": [],
+        "reordered": False,
+        "case_count": len(prepared),
+        "revision_created": True,
+        "create": None,
+    }
+    if contract is None:
+        plan["cases"] = [
+            {"change": "added", "name": _case_label(case.snapshot(), index)} for index, case in enumerate(prepared)
+        ]
+        plan["create"] = create_body(slug, document, changes)
+        return plan
+    saved_document = contract_document(contract, [])
+    for store_key, file_key in _PLAN_SETTINGS:
+        if _comparable(_stored_setting(contract, store_key)) != _comparable(changes.get(store_key)):
+            plan["settings"].append(
+                {"key": file_key, "saved": saved_document.get(file_key), "file": document.get(file_key)}
+            )
+    known = snapshots or {}
+    kept: List[str] = []
+    for index, case in enumerate(prepared):
+        before = previous[index] if index < len(previous) else None
+        label = _case_label(case.snapshot(), index)
+        if before is None:
+            plan["cases"].append({"change": "added", "name": label})
+            continue
+        kept.append(str(before["id"]))
+        if _comparable(known.get(str(before["id"]))) != _comparable(case.snapshot()):
+            plan["cases"].append({"change": "changed", "name": label})
+    kept_ids = set(kept)
+    stored_order = [str(case["id"]) for case in current]
+    plan["cases"].extend(
+        {"change": "removed", "name": _case_label(case, position)}
+        for position, case in enumerate(current)
+        if str(case["id"]) not in kept_ids
+    )
+    plan["reordered"] = [case_id for case_id in stored_order if case_id in kept_ids] != kept
+    head = ((contract.get("revision") or {}).get("content_hash") or "").strip() or None
+    plan["revision_created"] = content_hash != head
+    plan["outcome"] = "change" if plan["settings"] or plan["revision_created"] else "no-change"
+    return plan

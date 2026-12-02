@@ -47316,6 +47316,225 @@ tr[data-selected="true"] > td:first-child {
 }
 
 /* ==========================================================================
+ * All contracts, New contract, Import contract files — SCT-6.3 (#7405).
+ * Authority: docs/mockups/contract-testing/contracts.html. The table, toolbar,
+ * chips and pager reuse the .ctx / .ppx landing classes; the form fields and
+ * drop zone reuse .ppub. These draw what is the list's own: the selection
+ * column, labels, the bulk bar, the choice cards of the New contract form and
+ * the import table. Tokens only.
+ * ========================================================================== */
+
+.ctc-toolbar {
+  flex-wrap: wrap;
+}
+
+.ctc-filter {
+  inline-size: auto;
+  max-inline-size: 12rem;
+}
+
+.ctc-chip__glyph,
+.ctc-chip__clear {
+  inline-size: var(--fs-sm);
+  block-size: var(--fs-sm);
+}
+
+.ctc-chip__glyph {
+  margin-inline-end: var(--space-1);
+}
+
+.ctc-chip__clear {
+  margin-inline-start: var(--space-1);
+  color: var(--fg-muted);
+}
+
+.ctc-view-note {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.ctc-select-cell {
+  inline-size: 2.5rem;
+}
+
+.ctc-num {
+  font-variant-numeric: tabular-nums;
+}
+
+.ctc-labels {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.ctc-label {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border);
+  border-radius: var(--r-full);
+  background: var(--bg-subtle);
+  color: var(--fg);
+  font-size: var(--fs-xs);
+  line-height: 1.6;
+  cursor: pointer;
+}
+
+.ctc-label:hover {
+  border-color: var(--border-strong);
+}
+
+.ctc-label:focus-visible,
+.ctc-link:focus-visible {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 2px;
+}
+
+.ctc-bulk {
+  background: var(--accent-soft);
+}
+
+.ctc-bulk__count {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ctc-dialog {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.ctc-dialog__lead {
+  margin: 0;
+  font-size: var(--fs-sm);
+}
+
+.ctc-problems {
+  margin: 0;
+  padding-inline-start: var(--space-4);
+}
+
+.ctc-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent-fg);
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  cursor: pointer;
+}
+
+.ctc-fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-inline-size: 0;
+}
+
+.ctc-opts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.ctc-grid3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-3);
+}
+
+@media (max-width: 640px) {
+  .ctc-grid3 {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* A choice drawn as a card: the radio, the sentence, what it means. */
+.ctc-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+  cursor: pointer;
+}
+
+.ctc-opt:hover {
+  border-color: var(--border-strong);
+}
+
+.ctc-opt:has(input:focus-visible) {
+  outline: 2px solid var(--border-focus);
+  outline-offset: 1px;
+}
+
+.ctc-opt--on {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.ctc-opt input {
+  margin-block-start: var(--space-1);
+  accent-color: var(--accent);
+}
+
+.ctc-opt__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.ctc-opt__title {
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.ctc-opt__desc {
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.ctc-opt__control {
+  align-self: flex-start;
+  min-inline-size: 10rem;
+}
+
+.ctc-import__file {
+  font-weight: 400;
+  word-break: break-all;
+}
+
+.ctc-import__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctc-import__detail {
+  font-size: var(--fs-sm);
+}
+
+.ctc-import__detail--danger {
+  color: var(--danger-fg);
+}
+
+.ctc-import__settings {
+  margin: var(--space-1) 0 0;
+  padding-inline-start: var(--space-4);
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+/* ==========================================================================
  * Check a payload — SCT-6.2 (#7404).
  * Authority: docs/mockups/contract-testing/check.html. The page frame, cards,
  * step numbers, fields and drop zone reuse the .ppub form classes above; these

@@ -23,8 +23,9 @@
  * **Run now**; **Check a payload** stays (it stores nothing). Anything in the address that cannot
  * be used is said under the toolbar, never dropped.
  *
- * **Check a payload** opens its page (SCT-6.2, #7404). Until the Contracts, Runs and Workflows
- * screens ship (SCT-6.3–6.6), each other action opens its `apiome contract` command instead of a
+ * **Check a payload** opens its page (SCT-6.2, #7404); **New contract** and **Import contract
+ * files** open their dialogs on the Contracts list (SCT-6.3, #7405). Until the Runs and Workflows
+ * screens ship (SCT-6.5–6.6), each other action opens its `apiome contract` command instead of a
  * page.
  */
 
@@ -174,16 +175,18 @@ export default function ContractsOverviewClient({ query }: { query: OverviewQuer
         tabs={<ContractTestingTabs active="overview" />}
         actions={
           canWrite ? (
-            <Button variant="outline" onClick={() => setCommand(wayCommand('new'))} data-testid="ctl-new">
-              <Plus aria-hidden />
-              New contract
+            <Button asChild variant="outline" data-testid="ctl-new">
+              <Link href={WAY.new.route ?? CONTRACTS_CRUMBS[1].href}>
+                <Plus aria-hidden />
+                New contract
+              </Link>
             </Button>
           ) : undefined
         }
         overflow={{
           items: [
             ...(canWrite
-              ? [{ id: 'import', label: 'Import contract files', icon: FileUp, onSelect: () => setCommand(wayCommand('import')) }]
+              ? [{ id: 'import', label: 'Import contract files', icon: FileUp, onSelect: () => router.push(WAY.import.route ?? CONTRACTS_CRUMBS[1].href) }]
               : []),
             { id: 'trace', label: 'Check a workflow trace', icon: Workflow, onSelect: () => setCommand(wayCommand('trace')) },
           ],

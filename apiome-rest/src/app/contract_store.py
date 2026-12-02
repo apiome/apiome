@@ -46,6 +46,7 @@ __all__ = [
     "CODE_CONTRACT_NOT_FOUND",
     "ContractConflictError",
     "ContractNotFoundError",
+    "case_snapshots",
     "create_contract",
     "delete_contract",
     "find_deleted_contract",
@@ -259,13 +260,9 @@ def read_contract(
     return _contract(dict(rows[0]))
 
 
-def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
-    """A stored case row as the store answers it.
-
-    An exchange case answers ``exchange`` (with its name, expect and operation put back) and
-    ``trace: None``; a trace case (SCT-4.3) answers ``trace`` and ``exchange: None``.
-    """
-    stored = StoredCase(
+def _stored_case(row: Mapping[str, Any]) -> StoredCase:
+    """A stored case row as the :class:`StoredCase` it was saved from."""
+    return StoredCase(
         kind=row.get("kind") or KIND_EXCHANGE,
         name=row["name"],
         exchange=_json(row["exchange"]) or {},
@@ -276,6 +273,15 @@ def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
         redactions=tuple(_json(row.get("redactions")) or ()),
         id=row["id"],
     )
+
+
+def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
+    """A stored case row as the store answers it.
+
+    An exchange case answers ``exchange`` (with its name, expect and operation put back) and
+    ``trace: None``; a trace case (SCT-4.3) answers ``trace`` and ``exchange: None``.
+    """
+    stored = _stored_case(row)
     return {
         "id": row["id"],
         "position": row["position"],
@@ -305,6 +311,24 @@ def list_cases(execute_query: Any, tenant_id: str, contract_id: str) -> List[Dic
         The cases (see :func:`_case`); empty for another workspace's contract.
     """
     return [_case(dict(row)) for row in execute_query(_CASE_SELECT, (tenant_id, contract_id)) or []]
+
+
+def case_snapshots(execute_query: Any, tenant_id: str, contract_id: str) -> Dict[str, Dict[str, Any]]:
+    """A contract's current cases as a revision keeps them, by case id — SCT-6.3 (#7405).
+
+    What an import's dry run compares a file's prepared cases with (:meth:`StoredCase.snapshot`),
+    so a case reads as changed exactly when saving it would change the revision.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        contract_id: The contract (from :func:`read_contract`).
+
+    Returns:
+        ``{case id: snapshot}``; empty for another workspace's contract.
+    """
+    rows = [dict(row) for row in execute_query(_CASE_SELECT, (tenant_id, contract_id)) or []]
+    return {str(row["id"]): _stored_case(row).snapshot() for row in rows}
 
 
 def list_revisions(

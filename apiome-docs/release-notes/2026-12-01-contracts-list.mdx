@@ -1,0 +1,35 @@
+---
+slug: contracts-list
+title: "Every saved contract, and new ones, in the browser"
+description: "List, create, import, run, label and restore saved contracts on one screen."
+authors: [apiome]
+---
+
+**Contracts** has its **Contracts** tab: **click "Contracts"** in the **Ship** group of the rail, then
+**click the "Contracts" tab**. It lists every saved contract, creates new ones and imports contract
+files from a repository. See [Saved contracts](/ship/contracts/saved-contracts#on-the-contracts-screen).
+
+{/* truncate */}
+
+- **Every contract, filtered your way.** Each row shows the contract's handle, project, the versions
+  it is checked against, its cases, last run, verdict, owner and labels. Search, filter by project,
+  owner, verdict or label, and open the **Deleted** view — the address keeps what you chose.
+- **Act on several at once.** Tick rows to **Run against…** a version (or each contract's own),
+  add or remove a **Label**, **Download files** or **Delete** them. A contract that refuses is named
+  with the reason; the others still go through.
+- **New contract.** Name it, pick the project and say which versions it must hold against in plain
+  words — *the version I pick*, *the latest published version*, or *every version, drafts
+  included*. Choose the strictness, the reading, an owner team and, when the project has one, a
+  consumer. Start empty, paste raw HTTP, curl or an exchange, upload a HAR or exchange files, or
+  review cases from the spec's examples, a HAR or the mock before any is kept.
+- **Import contract files.** Drop `.contract.yaml` files or a `.contract.zip`. Each file says what
+  it would do — **Creates**, **Changes** (*2 cases added, 1 edited — new revision*), **No change**
+  or **Refused** with the place in the file — before anything is saved.
+- **Restore.** A deleted contract keeps its cases, revisions and runs; **Restore** brings it back.
+
+Behind **Import contract files** is a new dry run: `PUT /v1/tenants/{tenant}/contracts/{slug}/file?dry_run=true`
+answers what importing a file would do and saves nothing (OpenAPI 1.739.0). See
+[Contract files](/ship/contracts/contract-files#see-what-an-import-would-do). On the
+[Contracts overview](/ship/contracts/contracts-overview), **New contract** and **Import contract files**
+now open these dialogs, and **Save as a contract case** on the Check page links to **New contract**
+when the project has none.

@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.918.0] - 2026-12-01
+
+### Added
+- **Contracts: dry run of a contract file import (SCT-6.3, #7405).** OpenAPI 1.739.0.
+  - `PUT /v1/tenants/{t}/contracts/{slug}/file?dry_run=true` reads and checks the file exactly as the import does
+    (same `422` with the JSON `pointer`, `413`, `412` for a stale `If-Match`) and saves nothing. It answers
+    `ContractFilePlanOut`: `outcome` (`create` / `change` / `no-change`), the `settings` that differ (`{key, saved,
+    file}`, file keys), the `cases` added / changed / removed by name, `reordered`, `case_count` and
+    `revision_created` (whether the import would add a revision).
+  - A handle no live contract has plans `outcome: create` with `create`, the `POST /contracts` body that creates the
+    contract (bindings by id, no cases); import the file into it afterwards. A reserved handle is `422`.
+  - Used by **Import contract files** on the Contracts list. No audit; permission unchanged (`contracts:edit`).
+
 ## [1.917.0] - 2026-12-01
 
 ### Added

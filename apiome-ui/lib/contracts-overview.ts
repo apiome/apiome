@@ -120,7 +120,7 @@ export const CONTRACT_TESTING_TABS: readonly ContractTestingTab[] = [
     label: 'Contracts',
     href: `${CONTRACTS_ROUTE}/contracts`,
     description: 'Every saved contract, and new ones',
-    shipped: false,
+    shipped: true,
   },
   {
     id: 'runs',
@@ -260,7 +260,7 @@ export function overviewRoute(state: Partial<Omit<OverviewQuery, 'problems'>> = 
 export const LIST_PROXY_PATH = 'contracts';
 
 /** The parameters the list proxy passes on, in this order. */
-export const LIST_PARAMETERS = ['q', 'project', 'owner', 'label', 'verdict', 'limit', 'cursor'] as const;
+export const LIST_PARAMETERS = ['q', 'project', 'owner', 'label', 'verdict', 'state', 'limit', 'cursor'] as const;
 
 /** The verdicts REST filters by. */
 const VERDICTS: readonly ContractVerdict[] = ['passed', 'failed', 'unchecked', 'never-run'];
@@ -287,6 +287,7 @@ export function listQueryProblem(params: URLSearchParams): string | null {
     if (key in MAX_REF_LENGTH && value.length > MAX_REF_LENGTH[key]) {
       return `The ${key} parameter is longer than ${MAX_REF_LENGTH[key]} characters.`;
     }
+    if (key === 'state' && value !== 'live' && value !== 'deleted') return 'The state parameter must be live or deleted.';
     if (key === 'verdict' && !(VERDICTS as readonly string[]).includes(value)) {
       return `The verdict parameter must be one of ${VERDICTS.join(', ')}.`;
     }
@@ -591,7 +592,8 @@ export const LIST_COMMAND = 'apiome contract list';
 
 /**
  * "Start something", grouped by who is asking (the mockup's three cards). **Check a payload** opens
- * its page (SCT-6.2); until SCT-6.3–6.6 ship their screens, each other entry opens its
+ * its page (SCT-6.2); **New contract** and **Import contract files** open their dialogs on the
+ * Contracts list (SCT-6.3); until SCT-6.5–6.6 ship their screens, each other entry opens its
  * `apiome contract` command.
  */
 export const WAYS_IN: readonly WayInGroup[] = [
@@ -621,13 +623,13 @@ export const WAYS_IN: readonly WayInGroup[] = [
         id: 'new',
         title: 'New contract',
         description: 'Name your cases and the versions they must hold against.',
-        command: 'apiome contract push checkout.contract.yaml',
+        route: `${CONTRACTS_ROUTE}/contracts/new`,
       },
       {
         id: 'import',
         title: 'Import contract files',
         description: '.contract.yaml files from your repository.',
-        command: PUSH_COMMAND,
+        route: `${CONTRACTS_ROUTE}/contracts?import=1`,
       },
     ],
   },

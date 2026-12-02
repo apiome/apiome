@@ -73,3 +73,75 @@ export async function forwardSeedRequest(path: string, body: ReadableStream<Uint
     return contractsError(503, CONTRACTS_UNAVAILABLE);
   }
 }
+
+/** The media types a contract file upload is sent with; anything else goes as YAML (REST sniffs zips). */
+const UPLOAD_TYPES = ['application/yaml', 'application/json', 'application/zip'];
+
+/**
+ * Forward a contract file import (`PUT …/contracts/{slug}/file`) — SCT-6.3 (#7405) — streaming the
+ * file to REST, so a zip of tens of megabytes is never held whole in this process.
+ *
+ * @param path - The REST path below `/v1/tenants/{slug}/`, with its checked query (`dry_run`, `message`).
+ * @param body - The file's bytes, as the browser sent them.
+ * @param contentType - The browser's content type (one of {@link UPLOAD_TYPES}, else YAML).
+ * @param ifMatch - The revision hash the dry run read, sent as `If-Match`, or `null`.
+ * @returns REST's plan or write answer, or its refusal as `{ success: false, error, code?, pointer? }`.
+ */
+export async function forwardFileUpload(
+  path: string,
+  body: ReadableStream<Uint8Array> | null,
+  contentType: string | null,
+  ifMatch: string | null,
+): Promise<NextResponse> {
+  const resolved = await resolveConnectorTenant();
+  if ('error' in resolved) return resolved.error;
+  const type = UPLOAD_TYPES.find((candidate) => (contentType ?? '').startsWith(candidate)) ?? 'application/yaml';
+  try {
+    const rest = await fetch(tenantUrl(resolved.slug, path), {
+      method: 'PUT',
+      headers: {
+        ...createRestAuthHeaders(resolved.user),
+        'Content-Type': type,
+        ...(ifMatch ? { 'If-Match': `"${ifMatch}"` } : {}),
+      },
+      ...(body ? { body, duplex: 'half' } : {}),
+      cache: 'no-store',
+    } as RequestInit);
+    const parsed = (await rest.json().catch(() => ({}))) as unknown;
+    if (rest.ok) return NextResponse.json({ success: true, ...(parsed as Record<string, unknown>) });
+    const refused = refusal(rest.status, parsed);
+    return NextResponse.json(refused.body, { status: refused.status });
+  } catch {
+    return contractsError(503, CONTRACTS_UNAVAILABLE);
+  }
+}
+
+/**
+ * Download a contract as a file (`GET …/contracts/{slug}/file`) — SCT-6.3 (#7405). The bytes and
+ * REST's `Content-Type` / `Content-Disposition` pass through, so the browser saves
+ * `<slug>.contract.yaml`.
+ *
+ * @param path - The REST path below `/v1/tenants/{slug}/`, with its `format`.
+ * @returns The file, or REST's refusal.
+ */
+export async function forwardFileDownload(path: string): Promise<NextResponse> {
+  const resolved = await resolveConnectorTenant();
+  if ('error' in resolved) return resolved.error;
+  try {
+    const rest = await fetch(tenantUrl(resolved.slug, path), {
+      method: 'GET',
+      headers: createRestAuthHeaders(resolved.user),
+      cache: 'no-store',
+    });
+    if (!rest.ok) {
+      const refused = refusal(rest.status, (await rest.json().catch(() => ({}))) as unknown);
+      return NextResponse.json(refused.body, { status: refused.status });
+    }
+    const headers: Record<string, string> = { 'Content-Type': rest.headers.get('content-type') ?? 'application/yaml' };
+    const disposition = rest.headers.get('content-disposition');
+    if (disposition) headers['Content-Disposition'] = disposition;
+    return new NextResponse(rest.body, { status: 200, headers });
+  } catch {
+    return contractsError(503, CONTRACTS_UNAVAILABLE);
+  }
+}

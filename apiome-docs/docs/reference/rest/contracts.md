@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.738.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.739.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 28 operations
 
@@ -540,6 +540,8 @@ Make the contract what an `apiome.contract/v1` file says. Send the file as YAML 
 
 `commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.
 
+`dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings and cases it would change, whether it would add a revision, and — when no live contract has the handle — `outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as for the import, so a file the import would refuse is refused the same way.
+
 Requires `contracts:edit`; API keys need `contracts:write`.
 
 Operation id: `import_contract_file_v1_tenants__tenant_slug__contracts__contract_slug__file_put`
@@ -552,6 +554,7 @@ Operation id: `import_contract_file_v1_tenants__tenant_slug__contracts__contract
 | `contract_slug` | path | string | yes | The contract's handle. |
 | `commit` | query | string or null | no | The commit the file comes from (its SHA); named in the message. |
 | `message` | query | string or null | no | The revision's message. |
+| `dry_run` | query | boolean | no | Save nothing; answer what the import would do. |
 | `If-Match` | header | string or null | no | The `ETag` of a read (the latest revision's content hash). A different latest revision is `412`. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
@@ -568,7 +571,7 @@ A contract file (YAML or JSON), or a zip of one and the files it names.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for import a contract file. | `application/json` [`ContractWriteOut`](#schema-contractwriteout) |
+| 200 | Successful response for import a contract file. | `application/json` [`ContractWriteOut`](#schema-contractwriteout) or [`ContractFilePlanOut`](#schema-contractfileplanout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/contracts/{contract_slug}/restore` {#restore-saved-contract-v1-tenants-tenant-slug-contracts-contract-slug-restore-post}
@@ -956,6 +959,22 @@ The body of ``POST …/contracts``.
 | `owner_team` | string or null | no | The owner team: its id or slug. |
 | `consumer` | string or null | no | A consumer of the registry: its id. |
 | `labels` | array of string | no | Free-form labels (at most 50). |
+
+### `ContractFilePlanOut` {#schema-contractfileplanout}
+
+What importing a file would do (`dry_run=true`): nothing is saved.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `dry_run` | `true` | no | Dry Run. |
+| `outcome` | enum `"create"`, `"change"`, `"no-change"` | yes | `create` when no live contract has the handle; `no-change` when importing changes nothing. |
+| `contract` | [`ContractOut`](#schema-contractout) or null | no | The live contract, when there is one. |
+| `settings` | array of `ContractFileSettingChange` | no | Settings. |
+| `cases` | array of `ContractFileCaseChange` | no | Added and changed cases in file order, then removed ones. |
+| `reordered` | boolean | no | The cases both have are in a different order. |
+| `case_count` | integer | yes | The file's case count. |
+| `revision_created` | boolean | yes | Whether importing would add a revision. |
+| `create` | object or null | no | For `create`: the `POST /contracts` body that creates the contract (no cases); import the file into it afterwards. Creating needs `contracts:create`. |
 
 ### `ContractOut` {#schema-contractout}
 

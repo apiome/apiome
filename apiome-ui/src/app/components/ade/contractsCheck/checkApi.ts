@@ -47,7 +47,7 @@ export function failed(answer: unknown): answer is CallFailure {
 }
 
 /** Send one request and read its JSON; `null` when the network could not be reached. */
-async function send(url: string, init?: RequestInit): Promise<{ status: number; body: unknown } | null> {
+export async function send(url: string, init?: RequestInit): Promise<{ status: number; body: unknown } | null> {
   try {
     const response = await fetch(url, { cache: 'no-store', ...init });
     return { status: response.status, body: await response.json().catch(() => null) };
@@ -57,7 +57,7 @@ async function send(url: string, init?: RequestInit): Promise<{ status: number; 
 }
 
 /** A proxy's refusal as a failure: its `error` (never raw JSON), else a sentence with the status. */
-function failureOf(answer: { status: number; body: unknown } | null, fallback: string): CallFailure {
+export function failureOf(answer: { status: number; body: unknown } | null, fallback: string): CallFailure {
   if (!answer) return { failure: UNREACHABLE, status: 503, code: null };
   const body = isObject(answer.body) ? answer.body : {};
   return {

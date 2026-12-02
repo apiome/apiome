@@ -156,3 +156,80 @@ def test_an_unknown_contract_is_404(fenv: Dict[str, Any]) -> None:
     response = client.put(f"{fenv['base']}/missing/file", content=_file(fenv, GET_PET))
     assert response.status_code == 404
     assert client.get(f"{fenv['base']}/missing/file").status_code == 404
+
+
+# ------------------------------------------------------------------------- dry run (SCT-6.3)
+
+
+def _revision_number(fenv: Dict[str, Any], slug: str = "checkout") -> int:
+    return client.get(f"{fenv['base']}/{slug}").json()["revision"]["number"]
+
+
+def test_a_dry_run_of_an_export_plans_no_change_and_writes_nothing(fenv: Dict[str, Any]) -> None:
+    _create(fenv)
+    exported = _export(fenv)
+    audits = len(fenv["audits"])
+    plan = _import(fenv, exported, dry_run="true")
+    assert plan["dry_run"] is True and plan["outcome"] == "no-change"
+    assert plan["settings"] == [] and plan["cases"] == [] and plan["revision_created"] is False
+    assert plan["contract"]["slug"] == "checkout" and plan["create"] is None
+    assert len(fenv["audits"]) == audits
+
+
+def test_a_dry_run_lists_setting_and_case_changes_without_saving_them(fenv: Dict[str, Any]) -> None:
+    _create(fenv, labels=["web"])
+    _import(fenv, _file(fenv, GET_PET, ADD_PET, extra="labels: [web]\n"))
+    before = _revision_number(fenv)
+    edited_get = GET_PET.replace("status: 200", "status: 404")
+    other = "  - name: List pets\n    request: {method: GET, path: /pets}\n"
+    body = _file(fenv, other, edited_get, extra="profile: strict\n")
+    plan = _import(fenv, body, dry_run="true")
+    assert plan["outcome"] == "change" and plan["revision_created"] is True
+    assert plan["settings"] == [
+        {"key": "profile", "saved": "balanced", "file": "strict"},
+        {"key": "labels", "saved": ["web"], "file": None},
+    ]
+    assert plan["cases"] == [
+        {"change": "added", "name": "List pets"},
+        {"change": "changed", "name": "Get pet"},
+        {"change": "removed", "name": "Add pet"},
+    ]
+    assert plan["case_count"] == 2
+    assert _revision_number(fenv) == before, "a dry run saves nothing"
+    assert client.get(f"{fenv['base']}/checkout").json()["profile"] == "balanced"
+
+
+def test_a_dry_run_reports_a_reorder(fenv: Dict[str, Any]) -> None:
+    _create(fenv)
+    _import(fenv, _file(fenv, GET_PET, ADD_PET))
+    plan = _import(fenv, _file(fenv, ADD_PET, GET_PET), dry_run="true")
+    assert plan["cases"] == [] and plan["reordered"] is True and plan["revision_created"] is True
+
+
+def test_a_dry_run_for_a_free_handle_plans_a_create_whose_body_creates_it(fenv: Dict[str, Any]) -> None:
+    body = _file(fenv, GET_PET, ADD_PET, extra="owner: payments\nlabels: [web]\n")
+    response = client.put(f"{fenv['base']}/fresh/file", content=body, params={"dry_run": "true"})
+    assert response.status_code == 200, response.text
+    plan = response.json()
+    assert plan["outcome"] == "create" and plan["contract"] is None
+    assert plan["cases"] == [{"change": "added", "name": "Get pet"}, {"change": "added", "name": "Add pet"}]
+    create = plan["create"]
+    assert create["slug"] == "fresh" and create["name"] == "Checkout flow"
+    assert create["project"] == fenv["tenant"]["project"] and create["owner_team"] == fenv["team"]
+    assert create["labels"] == ["web"] and "cases" not in create
+    created = client.post(fenv["base"], json=create)
+    assert created.status_code == 201, created.text
+    imported = client.put(f"{fenv['base']}/fresh/file", content=body)
+    assert imported.status_code == 200, imported.text
+    assert [case["name"] for case in imported.json()["cases"]] == ["Get pet", "Add pet"]
+
+
+def test_a_dry_run_refuses_what_the_import_refuses(fenv: Dict[str, Any]) -> None:
+    unknown = b"format: apiome.contract/v1\nname: C\nproject: no-such-project\n"
+    response = client.put(f"{fenv['base']}/fresh/file", content=unknown, params={"dry_run": "true"})
+    assert response.status_code == 422 and response.json()["detail"]["pointer"] == "/project"
+    reserved = client.put(f"{fenv['base']}/check/file", content=_file(fenv, GET_PET), params={"dry_run": "true"})
+    assert reserved.status_code == 422 and "reserved" in reserved.json()["detail"]["message"]
+    _create(fenv)
+    stale = _import(fenv, _file(fenv, GET_PET), status=412, dry_run="true", if_match='"' + "0" * 64 + '"')
+    assert stale["detail"]["code"] == "contracts-contract-precondition-failed"
