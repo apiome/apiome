@@ -81,6 +81,7 @@ def test_saving_stores_the_canonical_body_and_its_fingerprint(fake):
         "contract",
         "sdk",
         "maturity",
+        "contract-tests",
     }
     assert row["content_fingerprint"] == saved.content_fingerprint
 

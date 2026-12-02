@@ -28,7 +28,7 @@ curl -sX POST "$APIOME/v1/tenants/acme/projects/pets/versions/2.0.0/check-suite"
 
 ---
 
-## Five components, all existing evidence
+## Seven components, all existing evidence
 
 Nothing in the suite is a new analysis. Each component reads what an earlier ticket already
 produces:
@@ -40,8 +40,10 @@ produces:
 | `consumers` | CTG | CTG-4.2's per-consumer verdicts for that **same** classification. One diff, two questions. | CTG-4.5's `evaluate_consumers`. |
 | `contract` | ECA | The newest ECA-1.3 contract run of **this revision**, and whether its suite is still the one this draft compiles to. | Current run `passed` → pass; `failed`/`errored` → fail. |
 | `sdk` | SDK | The SDK-3.3 client-kit manifest built from the draft with the project's SDK-3.4 branding. | The Go client and the server stubs still generate → pass. |
+| `maturity` | GVM | The draft's ladder level (GVM-1.3). | CTG-4.5's `evaluate_maturity`. |
+| `contract-tests` | SCT | The latest run of every saved contract bound to the draft (SCT-7.2), chosen as the Publish dialog's Contracts card chooses it. Missing runs are queued. | CTG-4.5's `evaluate_contract_tests`. |
 
-**One verdict model.** The three CTG-4.5 components are judged by the deploy gate's own pure
+**One verdict model.** The CTG-4.5 components are judged by the deploy gate's own pure
 evaluators, against the deploy gate's own thresholds (`/gate/policy`). The pull request and the
 deploy gate therefore cannot disagree about what "too breaking" means: the suite is a transport
 for that verdict model, not a second opinion. A gate `warn` is a `pass` here (with `warned: true`),
@@ -99,6 +101,7 @@ this" is not a finding about the change. One unreadable component costs only its
 |---|---|
 | `lint`, `breaking`, `consumers` → `required` | Computed from the draft itself; always available. |
 | `contract`, `sdk` → `advisory` | Need evidence somebody has to *produce* (a contract run against a deployment); a project that has never run one is not held pending forever by default. |
+| `maturity`, `contract-tests` → `advisory` | Added later: advisory changes no existing verdict. |
 
 ---
 
@@ -167,7 +170,7 @@ fingerprints — so a stored verdict never has to be explained by a policy row t
 which is why the policy row itself can stay mutable (the V254 argument, extended).
 
 The provider summary is the same thing as markdown: the deciding components first, a table of all
-five, the evidence, and the policies, truncated with a pointer to the drill-down if it would exceed
+of them, the evidence, and the policies, truncated with a pointer to the drill-down if it would exceed
 what a provider accepts. It is rendered from the stored row, so a replay publishes byte-identical
 text and GNC-2.2's ledger recognises it.
 
@@ -175,7 +178,8 @@ text and GNC-2.2's ledger recognises it.
 never depends on who ran the suite. A *reader* without `consumer_contracts:view` gets the same
 verdict with the names redacted (the CTG-4.5 rule), in the components and in the summary. The
 summary published on the pull request does name them — that is where "breaks billing-service" is
-actionable — so a tenant that does not want names on pull requests switches `consumers` to `off`.
+actionable — so a tenant that does not want names on pull requests switches `consumers` to `off`. The saved contracts of `contract-tests` follow the same rule with
+`contracts:view`.
 
 ---
 

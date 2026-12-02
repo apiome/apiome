@@ -29,6 +29,10 @@ Status vocabulary (``blocked`` is the only one that refuses):
 * ``unavailable``  — a run could not be made or read, or the caller may not read contracts.
 
 Faults degrade to ``unavailable``: a broken gate must never break publishing.
+
+The ``contract-tests`` signal of the deploy gate and the check suite (SCT-7.2, #7413) reads the same
+contracts and runs through :func:`read_contract_tests`, so a pipeline and the card agree. The
+workspace's ``gate_policy`` belongs to publishing only and does not change the signal.
 """
 
 from __future__ import annotations
@@ -44,6 +48,15 @@ from .contract_model import POLICY_PINNED_PREFIX
 from .contract_run_service import spec_stamp
 from .contract_run_store import mark_gate_referenced
 from .contract_settings_service import DEFAULT_GATE_POLICY, read_settings
+from .contract_tests_state import (
+    STATE_CHECKING,
+    STATE_FAILED,
+    STATE_NOT_RUN,
+    STATE_PASSED,
+    STATE_UNCHECKED,
+    STATES,
+    BoundContracts,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -53,6 +66,7 @@ __all__ = [
     "MAX_CONTRACTS",
     "REASON_FORBIDDEN",
     "assess_contract_tests_gate",
+    "read_contract_tests",
     "reference_runs",
 ]
 
@@ -72,14 +86,6 @@ REASON_FORBIDDEN = "contracts-forbidden"
 #: ``reason`` when the runs, or the version, could not be read.
 REASON_UNREADABLE = "contracts-unreadable"
 
-#: How one contract stands. The order is the order of the list: what needs attention first.
-STATE_FAILED = "failed"
-STATE_CHECKING = "checking"
-STATE_NOT_RUN = "not-run"
-STATE_UNCHECKED = "unchecked"
-STATE_PASSED = "passed"
-_STATES = (STATE_FAILED, STATE_CHECKING, STATE_NOT_RUN, STATE_UNCHECKED, STATE_PASSED)
-
 #: Most contracts listed in a payload; ``total`` and ``counts`` always report all of them.
 MAX_CONTRACTS = 50
 
@@ -89,6 +95,7 @@ RETRY_SECONDS = 300
 _CONTRACTS_SQL = """
 SELECT c.id::text AS id, c.slug, c.name, tm.name AS owner_name, tm.slug AS owner_slug,
        run.id::text AS run_id, run.number AS run_number, run.state AS run_state, run.verdict, run.counts,
+       run.gate_referenced_at IS NOT NULL AS run_kept,
        (q.state IN ('queued', 'running')) IS TRUE AS queue_open,
        (
            q.finished_at > CURRENT_TIMESTAMP - make_interval(secs => %(retry)s)
@@ -103,7 +110,7 @@ JOIN LATERAL (
     WHERE contract_id = c.id AND tenant_id = c.tenant_id ORDER BY number DESC LIMIT 1
 ) rev ON TRUE
 LEFT JOIN LATERAL (
-    SELECT r.id, r.number, r.state, r.verdict, r.counts FROM apiome.contract_run r
+    SELECT r.id, r.number, r.state, r.verdict, r.counts, r.gate_referenced_at FROM apiome.contract_run r
     WHERE r.revision_id = rev.id AND r.tenant_id = c.tenant_id AND r.spec_sha256 = %(stamp)s
       AND r.state <> 'error' AND r.profile = c.profile AND r.mode = c.mode
       AND r.ignore_rules = c.ignore_rules || %(ignore)s::jsonb
@@ -120,6 +127,11 @@ LEFT JOIN LATERAL (
 LEFT JOIN apiome.contract_run queued_run ON queued_run.id = q.run_id AND queued_run.tenant_id = c.tenant_id
 WHERE c.tenant_id = %(tenant)s::uuid AND c.project_id = %(project)s::uuid AND c.deleted_at IS NULL
   AND c.version_policy IN ('latest-published', 'every-version', %(pinned)s)
+  -- `latest-published` follows the newest published version: an older one is no longer its target.
+  AND (c.version_policy <> 'latest-published' OR v.published IS NOT TRUE OR v.id = (
+        SELECT latest.id FROM apiome.versions latest
+        WHERE latest.project_id = v.project_id AND latest.deleted_at IS NULL AND latest.published IS TRUE
+        ORDER BY latest.published_at DESC NULLS LAST, latest.created_at DESC, latest.id DESC LIMIT 1))
   AND EXISTS (SELECT 1 FROM apiome.contract_case k
               WHERE k.contract_id = c.id AND k.tenant_id = c.tenant_id AND k.enabled)
 ORDER BY c.name, c.slug
@@ -151,7 +163,7 @@ class ContractTestsAssessment:
         status: One of the ``STATUS_*`` constants.
         contracts: The bound contracts (at most :data:`MAX_CONTRACTS`), what needs attention first.
         counts: How many bound contracts are in each state, over all of them.
-        run_ids: Every finished run the verdict relies on (for :func:`reference_runs`).
+        run_ids: The finished runs relied on that no gate has kept yet (for :func:`reference_runs`).
         reason: Why the status is ``unavailable``, as a code.
         detail: Why, in words.
     """
@@ -210,7 +222,7 @@ class ContractTestsAssessment:
             "triggered": self.triggered,
             "blocked": self.blocked,
             "total": self.total,
-            "counts": {state: self.counts.get(state, 0) for state in _STATES} if self.counts else {},
+            "counts": {state: self.counts.get(state, 0) for state in STATES} if self.counts else {},
             "contracts": [dict(contract) for contract in self.contracts],
             "reason": self.reason,
             "message": self.message(),
@@ -227,7 +239,7 @@ def _state(row: Mapping[str, Any], *, can_start: bool) -> str:
 
     Args:
         row: A row of ``_CONTRACTS_SQL``.
-        can_start: Whether a missing run can be queued now.
+        can_start: Whether a missing run is queued, or can be queued now.
 
     Returns:
         One of the ``STATE_*`` constants.
@@ -305,23 +317,34 @@ def _status(policy: str, counts: Mapping[str, int]) -> str:
     return STATUS_UNAVAILABLE if counts.get(STATE_NOT_RUN) else STATUS_OK
 
 
-def _assess(
+def _read_bound(
     database: Any,
     tenant_id: str,
     project_id: str,
     version: Mapping[str, Any],
     settings: Any,
     loader: Callable[..., Any],
-) -> ContractTestsAssessment:
-    """Read the bound contracts' runs, queue the missing ones and judge (may raise)."""
+) -> BoundContracts:
+    """Read the bound contracts' runs and queue a draft's missing ones (may raise).
+
+    Args:
+        database: The database layer.
+        tenant_id: The tenant.
+        project_id: The project owning the version.
+        version: The revision row (``id``, ``version_id``, ``published``).
+        settings: The workspace's contract settings (its ignore rules are part of a run's policy).
+        loader: Reads the version's document.
+
+    Returns:
+        How each bound contract stands.
+    """
     from .config import settings as app_settings
 
     execute_query = database.execute_query
-    policy = settings.gate_policy
     pinned = f"{POLICY_PINNED_PREFIX}{version.get('version_id') or ''}"
     # Most projects have no contract: do not render the version for them.
     if not execute_query(_BOUND_SQL, (tenant_id, project_id, pinned)):
-        return ContractTestsAssessment(policy=policy)
+        return BoundContracts()
 
     version_id = str(version["id"])
     project = execute_query(
@@ -345,8 +368,9 @@ def _assess(
         or []
     ]
     # The automation sweep carries a queued run out; with it off, a queued run would never start.
-    can_start = bool(app_settings.contracts_automation_enabled) and not version.get("published")
-    judged = [(_state(row, can_start=can_start), row) for row in rows]
+    automatic = bool(app_settings.contracts_automation_enabled)
+    can_queue = automatic and not version.get("published")
+    judged = [(_state(row, can_start=can_queue or (automatic and bool(row["queue_open"]))), row) for row in rows]
     missing = [
         row["id"]
         for state, row in judged
@@ -354,21 +378,74 @@ def _assess(
     ]
     if missing:
         enqueue_for_gate(database, tenant_id, version_id, missing)
-    judged.sort(key=lambda item: _STATES.index(item[0]))
+    judged.sort(key=lambda item: STATES.index(item[0]))
     counts: Dict[str, int] = {}
     for state, _row in judged:
         counts[state] = counts.get(state, 0) + 1
-    status = _status(policy, counts)
-    not_run = counts.get(STATE_NOT_RUN, 0)
+    return BoundContracts(
+        contracts=tuple(_listed(execute_query, tenant_id, judged[:MAX_CONTRACTS])),
+        counts=counts,
+        run_ids=tuple(
+            str(row["run_id"])
+            for _state_, row in judged
+            if row.get("run_state") == "complete" and not row.get("run_kept")
+        ),
+    )
+
+
+def read_contract_tests(
+    database: Any,
+    tenant_id: str,
+    project_id: str,
+    version: Mapping[str, Any],
+    *,
+    loader: Optional[Callable[..., Any]] = None,
+) -> BoundContracts:
+    """How a version's bound contracts stand, for the ``contract-tests`` signal (SCT-7.2, #7413).
+
+    The contracts and runs are the Publish dialog's, whatever the workspace's ``gate_policy``. A
+    draft's missing runs are queued; a published version's are not (a publish queues its own).
+
+    Args:
+        database: The database layer; every read is scoped to the tenant.
+        tenant_id: The tenant.
+        project_id: The project owning the version.
+        version: The revision row (``id``, ``version_id``, ``published``).
+        loader: Reads the version's document; :func:`load_spec` when ``None``.
+
+    Returns:
+        How each bound contract stands.
+
+    Raises:
+        CheckError: When the version's document cannot be checked.
+        Exception: Any storage fault; the caller degrades its own signal.
+    """
+    settings = read_settings(database.execute_query, tenant_id)
+    return _read_bound(database, tenant_id, project_id, version, settings, loader or load_spec)
+
+
+def _assess(
+    database: Any,
+    tenant_id: str,
+    project_id: str,
+    version: Mapping[str, Any],
+    settings: Any,
+    loader: Callable[..., Any],
+) -> ContractTestsAssessment:
+    """Read the bound contracts' runs, queue the missing ones and judge (may raise)."""
+    policy = settings.gate_policy
+    bound = _read_bound(database, tenant_id, project_id, version, settings, loader)
+    status = _status(policy, bound.counts)
+    not_run, total = bound.counts.get(STATE_NOT_RUN, 0), sum(bound.counts.values())
     return ContractTestsAssessment(
         policy=policy,
         status=status,
-        contracts=tuple(_listed(execute_query, tenant_id, judged[:MAX_CONTRACTS])),
-        counts=counts,
-        run_ids=tuple(str(row["run_id"]) for _state_, row in judged if row.get("run_state") == "complete"),
+        contracts=bound.contracts,
+        counts=bound.counts,
+        run_ids=bound.run_ids,
         reason=REASON_UNREADABLE if status == STATUS_UNAVAILABLE else None,
         detail=(
-            f"{not_run} of {len(judged)} bound contracts could not be run. Publishing is not blocked by this check."
+            f"{not_run} of {total} bound contracts could not be run. Publishing is not blocked by this check."
             if status == STATUS_UNAVAILABLE
             else None
         ),

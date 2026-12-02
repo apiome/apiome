@@ -14,6 +14,7 @@ the orchestration :mod:`app.api_check_suite_store`; the publish gate
 * The consumers component names registered consumers. A caller without
   ``consumer_contracts:view`` gets the verdict unchanged and the names redacted — the CTG-4.5
   gate's rule, applied to a reader rather than to the verdict, which never depends on who asked.
+* The contract-tests component names saved contracts; the same rule, with ``contracts:view``.
 * A suite policy can block publishing, so it is a governance setting: changing it requires a
   signed-in tenant administrator (an API key cannot), exactly as the COL-2.3 approval policy.
 
@@ -81,10 +82,11 @@ _PROJECT_BASE = "/{tenant_slug}/projects/{project_ref}"
 _VERSION_BASE = f"{_PROJECT_BASE}/versions/{{version_ref}}/check-suite"
 
 _POLICY_DESCRIPTION = (
-    "Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk` — is `required` (it "
+    "Each component — `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, "
+    "`contract-tests` — is `required` (it "
     "decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not "
     "evaluated). Absent components take their documented defaults: lint, breaking and consumers "
-    "required; contract and sdk advisory.\n\n"
+    "required; contract, sdk, maturity and contract-tests advisory.\n\n"
     "`requiredForPublish: true` refuses to publish a version whose current content has no "
     "passing (or skipped) evaluation under the policy in force; force-publish with a reason "
     "stays the escape, and is audited."
@@ -133,17 +135,18 @@ def _caller(auth_data: Dict[str, Any], resource: str, action: str) -> Tuple[str,
     return str(tenant_id), str(user_id)
 
 
-def _consumers_visible(auth_data: Dict[str, Any]) -> bool:
-    """Whether the caller may read consumer contracts — never raises.
+def _visible(auth_data: Dict[str, Any], resource: str) -> bool:
+    """Whether the caller may read what a component names — never raises.
 
     Args:
         auth_data: The authenticated principal.
+        resource: ``consumer_contracts`` (registered consumers) or ``contracts`` (saved contracts).
 
     Returns:
-        True when the caller holds ``consumer_contracts:view``.
+        True when the caller holds ``view`` on the resource.
     """
     try:
-        return bool(has_permission(db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW))
+        return bool(has_permission(db, auth_data, resource, Action.VIEW))
     except Exception:  # noqa: BLE001 - an unreadable grant hides the names; it never fails a read
         return False
 
@@ -253,12 +256,14 @@ def _audit(
         "Aggregate the evidence the platform already has about this version into **one** "
         "verdict — `pending`, `pass`, `fail` or `skipped` — and, when the version is bound to a "
         "repository ref, report it on the pull request as the `apiome/api-change` check.\n\n"
-        "Five components, each a reading of existing evidence: **lint** (the stored GOV lint "
+        "Seven components, each a reading of existing evidence: **lint** (the stored GOV lint "
         "report), **breaking** and **consumers** (the CTG classification against the previous "
         "published revision, judged by the CTG-4.5 deploy gate's own rules and thresholds), "
         "**contract** (the newest ECA contract run of this revision, if its suite is still this "
-        "draft's) and **sdk** (the SDK client-kit manifest). Only the components the suite "
-        "policy marks `required` decide the verdict.\n\n"
+        "draft's), **sdk** (the SDK client-kit manifest), **maturity** (the version's ladder level) "
+        "and **contract-tests** (the latest run of every saved contract bound to the version; a "
+        "draft's missing runs are queued, and the component is `pending` until they finish — run "
+        "the suite again then). Only the components the suite policy marks `required` decide the verdict.\n\n"
         "**Idempotent.** An evaluation is keyed by everything it is a function of — the draft's "
         "content digest, the commit, both policies and every component's evidence. Re-running "
         "over unchanged inputs returns that evaluation (`200`, `replayed: true`) with the same "
@@ -307,7 +312,8 @@ async def run_check_suite(
             project_ref=project_ref,
             version_ref=version_ref,
             request=body,
-            consumers_visible=await run_in_threadpool(_consumers_visible, auth_data),
+            consumers_visible=await run_in_threadpool(_visible, auth_data, Resource.CONSUMER_CONTRACTS),
+            contracts_visible=await run_in_threadpool(_visible, auth_data, Resource.CONTRACTS),
         )
     except CheckSuiteError as exc:
         raise _http_error(exc) from exc
@@ -357,7 +363,8 @@ def read_check_suite(
             project_ref,
             version_ref,
             commit_sha=commit_sha,
-            consumers_visible=_consumers_visible(auth_data),
+            consumers_visible=_visible(auth_data, Resource.CONSUMER_CONTRACTS),
+            contracts_visible=_visible(auth_data, Resource.CONTRACTS),
         )
     except CheckSuiteError as exc:
         raise _http_error(exc) from exc
@@ -414,7 +421,8 @@ def list_check_suite_runs(
             limit=limit,
             offset=offset,
             cursor=after,
-            consumers_visible=_consumers_visible(auth_data),
+            consumers_visible=_visible(auth_data, Resource.CONSUMER_CONTRACTS),
+            contracts_visible=_visible(auth_data, Resource.CONTRACTS),
         )
     except CheckSuiteError as exc:
         raise _http_error(exc) from exc
@@ -457,7 +465,8 @@ def read_check_suite_run(
             tenant_slug,
             project_ref,
             run_id,
-            consumers_visible=_consumers_visible(auth_data),
+            consumers_visible=_visible(auth_data, Resource.CONSUMER_CONTRACTS),
+            contracts_visible=_visible(auth_data, Resource.CONTRACTS),
         )
     except CheckSuiteError as exc:
         raise _http_error(exc) from exc

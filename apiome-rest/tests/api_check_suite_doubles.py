@@ -19,6 +19,8 @@ from app import api_check_suite_evidence, api_check_suite_store
 from app.api_check_suite import BreakingFacts, ContractFacts, LintFacts, SdkFacts
 from app.api_check_suite_evidence import Classification
 from app.consumer_impact import ConsumerImpactReport
+from app.contract_tests_state import BoundContracts
+from app.deploy_gate import GateSignal, evaluate_contract_tests
 from app.maturity_gate import MaturityJudgement, judge_maturity
 
 __all__ = ["Evidence", "Provider", "install_evidence"]
@@ -61,6 +63,7 @@ class Evidence:
         contract: What the contract reader returns.
         sdk: What the SDK reader returns.
         maturity: What the maturity reader returns (GVM-1.3) — no ladder by default.
+        saved_contracts: How the saved contracts stand (SCT-7.2) — none bound by default.
         broken: Readers that raise instead of answering.
         model_error: A specific error the canonical-model loader raises, when set.
         calls: How often each reader was asked.
@@ -80,6 +83,7 @@ class Evidence:
         self.contract = ContractFacts(applicable=True)
         self.sdk = SdkFacts(operation_count=2, total_operation_count=2, kit_digest="sha256:kit")
         self.maturity: MaturityJudgement = judge_maturity(None, ladder=None, required_level=None)
+        self.saved_contracts = BoundContracts()
         self.broken: set = set()
         self.model_error: Optional[Exception] = None
         self.calls: Counter = Counter()
@@ -121,6 +125,11 @@ class Evidence:
             "maturity", (self.maturity, {"policyVersionId": "pack-1", "evaluationId": "eval-1"})
         )
 
+    def read_contract_tests(self, *, link: str, **_kwargs: Any) -> GateSignal:
+        return self._answer(
+            "contract-tests", evaluate_contract_tests(bound=self.saved_contracts, link=link)
+        )
+
 
 def install_evidence(monkeypatch) -> Evidence:
     """Swap every evidence reader beneath the suite for one :class:`Evidence` double.
@@ -138,6 +147,9 @@ def install_evidence(monkeypatch) -> Evidence:
     monkeypatch.setattr(api_check_suite_evidence, "read_contract_facts", doubles.read_contract)
     monkeypatch.setattr(api_check_suite_evidence, "read_sdk_facts", doubles.read_sdk)
     monkeypatch.setattr(api_check_suite_evidence, "read_maturity_judgement", doubles.read_maturity)
+    monkeypatch.setattr(
+        api_check_suite_evidence, "read_contract_tests_signal", doubles.read_contract_tests
+    )
     monkeypatch.setattr("app.export_source.load_export_source", doubles.load_source)
     monkeypatch.setattr(
         "app.consumer_impact_service.consumer_impact_for_diff", doubles.consumer_impact

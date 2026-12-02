@@ -6,7 +6,7 @@ a reviewer who read none of them. The platform already *knew* every one of those
 module turns them into **one** verdict, in the four words GNC-2.2 publishes to a provider:
 ``pending``, ``pass``, ``fail``, ``skipped``.
 
-The suite has six components, and each is a reading of evidence an earlier ticket already
+The suite has seven components, and each is a reading of evidence an earlier ticket already
 produces — nothing here is a new analysis:
 
 ============  ======  ==========================================================================
@@ -28,6 +28,10 @@ maturity      GVM     The draft's GVM-1.2 ladder level against the deploy gate's
                       CTG-4.5's ``evaluate_maturity`` (GVM-1.3). Without a ladder it is
                       ``skipped`` — never ``pass``.
 ============  ======  ==========================================================================
+
+The seventh, ``contract-tests`` (lane SCT; SCT-7.2, #7413), reads the latest run of every saved
+contract bound to the draft: it is the deploy gate's ``contract-tests`` signal. It is not ``contract``
+above, which is a runner suite against a live deployment.
 
 Three rules make the verdict **deterministic**.
 
@@ -108,6 +112,7 @@ __all__ = [
     "COMPONENT_BREAKING",
     "COMPONENT_CONSUMERS",
     "COMPONENT_CONTRACT",
+    "COMPONENT_CONTRACT_TESTS",
     "COMPONENT_LABELS",
     "COMPONENT_LINT",
     "COMPONENT_MATURITY",
@@ -202,8 +207,10 @@ COMPONENT_CONSUMERS = "consumers"
 COMPONENT_CONTRACT = "contract"
 COMPONENT_SDK = "sdk"
 COMPONENT_MATURITY = "maturity"
+COMPONENT_CONTRACT_TESTS = "contract-tests"
 
-#: Every component, in the order the suite reports them (``maturity``, GVM-1.3, appended).
+#: Every component, in the order the suite reports them (``maturity``, GVM-1.3, and
+#: ``contract-tests``, SCT-7.2, appended).
 COMPONENTS: Tuple[str, ...] = (
     COMPONENT_LINT,
     COMPONENT_BREAKING,
@@ -211,6 +218,7 @@ COMPONENTS: Tuple[str, ...] = (
     COMPONENT_CONTRACT,
     COMPONENT_SDK,
     COMPONENT_MATURITY,
+    COMPONENT_CONTRACT_TESTS,
 )
 
 #: What a reviewer reads for each component.
@@ -221,6 +229,7 @@ COMPONENT_LABELS: Dict[str, str] = {
     COMPONENT_CONTRACT: "Contract tests",
     COMPONENT_SDK: "SDK generation",
     COMPONENT_MATURITY: "Maturity level",
+    COMPONENT_CONTRACT_TESTS: "Saved contracts",
 }
 
 #: The component takes part in the verdict.
@@ -235,7 +244,8 @@ REQUIREMENTS: Tuple[str, ...] = (REQUIREMENT_REQUIRED, REQUIREMENT_ADVISORY, REQ
 #: itself are required; the two that depend on evidence somebody has to *produce* (a contract run
 #: against a deployment, a published SDK line) are advisory, so a project that has never run a
 #: contract test is not held pending forever by default. ``maturity`` (GVM-1.3) is advisory, so
-#: adding it changes no existing verdict; a tenant that wants the level to block requires it.
+#: adding it changes no existing verdict; a tenant that wants the level to block requires it. The same
+#: goes for ``contract-tests`` (SCT-7.2).
 DEFAULT_REQUIREMENTS: Dict[str, str] = {
     COMPONENT_LINT: REQUIREMENT_REQUIRED,
     COMPONENT_BREAKING: REQUIREMENT_REQUIRED,
@@ -243,12 +253,13 @@ DEFAULT_REQUIREMENTS: Dict[str, str] = {
     COMPONENT_CONTRACT: REQUIREMENT_ADVISORY,
     COMPONENT_SDK: REQUIREMENT_ADVISORY,
     COMPONENT_MATURITY: REQUIREMENT_ADVISORY,
+    COMPONENT_CONTRACT_TESTS: REQUIREMENT_ADVISORY,
 }
 
 #: Components added after the policy body was first fingerprinted. While one sits at its default
 #: it is left out of the digests, so every policy saved before it existed keeps its fingerprint —
 #: and every evaluation keyed on that fingerprint stays current for the publish gate.
-_LATE_COMPONENTS: Tuple[str, ...] = (COMPONENT_MATURITY,)
+_LATE_COMPONENTS: Tuple[str, ...] = (COMPONENT_MATURITY, COMPONENT_CONTRACT_TESTS)
 
 POLICY_SOURCE_DEFAULT = "default"
 POLICY_SOURCE_TENANT = "tenant"
@@ -380,7 +391,7 @@ class CheckSuitePolicy(_CamelModel):
     """The ``gnc.check-suite-policy.v1`` body: what the suite requires.
 
     Attributes:
-        components: The requirement of every component — always all six after parsing.
+        components: The requirement of every component — always all seven after parsing.
         required_for_publish: Whether publishing a version needs a passing (or skipped) suite
             evaluation of exactly its current content under exactly this policy.
     """
@@ -388,7 +399,7 @@ class CheckSuitePolicy(_CamelModel):
     components: Dict[str, str] = Field(
         default_factory=lambda: dict(DEFAULT_REQUIREMENTS),
         description="`required` | `advisory` | `off` for each of lint, breaking, consumers, "
-        "contract, sdk and maturity.",
+        "contract, sdk, maturity and contract-tests.",
     )
     required_for_publish: bool = Field(
         default=False,
@@ -432,7 +443,7 @@ def policy_from_body(body: Optional[Mapping[str, Any]]) -> CheckSuitePolicy:
         body: The policy object, or ``None``/empty for the documented default.
 
     Returns:
-        The policy, with all six components present.
+        The policy, with all seven components present.
 
     Raises:
         CheckSuitePolicyError: When the body is not an object, names an unknown key or component,
@@ -1508,6 +1519,11 @@ def _evidence_lines(component: SuiteComponent) -> List[str]:
     elif component.component == COMPONENT_SDK:
         if evidence.get("kitDigest"):
             lines.append(f"- SDK kit `{evidence['kitDigest']}`")
+    elif component.component == COMPONENT_CONTRACT_TESTS:
+        for contract in (evidence.get("failingContracts") or [])[:MAX_LISTED_EVIDENCE]:
+            message = (contract.get("finding") or {}).get("message")
+            why = f": {_cell(message)}" if message else ""
+            lines.append(f"- Contract `{_cell(contract.get('slug'))}` failed in run #{contract.get('run')}{why}")
     return lines
 
 

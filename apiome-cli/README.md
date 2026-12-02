@@ -789,11 +789,12 @@ names) and every refused record with its reason; exit `1` when any record was re
 
 ### API change check suite (`checks`)
 
-One verdict about an API change instead of a wall of separate checks. The server evaluates five
+One verdict about an API change instead of a wall of separate checks. The server evaluates seven
 components from evidence it already has — the stored **lint** report, the **breaking**
 classification against the previous published revision and its **consumers** (both judged by the
-CTG-4.5 deploy gate's own rules and thresholds), the newest **contract** run of this revision, and
-whether the **SDK** kit still generates — and the tenant's suite policy says which of them are
+CTG-4.5 deploy gate's own rules and thresholds), the newest **contract** run of this revision,
+whether the **SDK** kit still generates, the **maturity** level, and **contract-tests**: the latest run of
+every saved contract bound to the version, failing ones listed — and the tenant's suite policy says which of them are
 required. When the version is bound to a repository ref, the verdict is reported on the pull
 request as the `apiome/api-change` check.
 

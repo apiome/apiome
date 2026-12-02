@@ -41,6 +41,7 @@ from .api_check_suite import (
     CODE_RUN_NOT_FOUND,
     CODE_VERSION_NOT_FOUND,
     COMPONENT_CONSUMERS,
+    COMPONENT_CONTRACT_TESTS,
     REASON_DRAFT_NOT_SYNCHRONIZED,
     REASON_SPEC_UNCHANGED,
     SUITE_CHECK_NAME,
@@ -62,7 +63,7 @@ from .api_check_suite import (
 from .api_check_suite_evidence import gather_components
 from .api_check_suite_policy_store import load_policy
 from .database import db
-from .deploy_gate import canonical_thresholds_body
+from .deploy_gate import canonical_thresholds_body, contract_tests_message
 from .deploy_gate_store import load_policy as load_thresholds
 from .draft_binding_store import read_source
 from .draft_binding_store import resolve_project as _resolve_binding_project
@@ -92,6 +93,7 @@ __all__ = [
     "record_from_row",
     "resolve_project",
     "redact_consumers",
+    "redact_contracts",
     "run_suite",
 ]
 
@@ -455,11 +457,66 @@ def redact_consumers(record: CheckSuiteRunRecord, tenant_slug: str) -> CheckSuit
     )
 
 
+def redact_contracts(record: CheckSuiteRunRecord, tenant_slug: str) -> CheckSuiteRunRecord:
+    """Hide saved contracts' names from a caller without ``contracts:view`` (SCT-7.2, #7413).
+
+    The rule of :func:`redact_consumers`: the component keeps its state, reason and counts and loses
+    the contracts, their owners and their findings.
+
+    Args:
+        record: The evaluation.
+        tenant_slug: The tenant, for re-rendering the summary.
+
+    Returns:
+        The record, redacted when it judged any contract; otherwise unchanged.
+    """
+    components = list(record.components)
+    for index, component in enumerate(components):
+        counts = component.evidence.get("counts")
+        if component.component != COMPONENT_CONTRACT_TESTS or not counts:
+            continue
+        components[index] = component.model_copy(
+            update={
+                "evidence": {"total": component.evidence.get("total"), "counts": counts, "redacted": True},
+                "detail": (
+                    f"{contract_tests_message(counts)} This credential cannot read contracts "
+                    "(`contracts:view`), so they are not named."
+                ),
+            }
+        )
+        return record.model_copy(
+            update={"components": components, "summary": _render(record, tenant_slug, components)}
+        )
+    return record
+
+
+def _visible(
+    record: CheckSuiteRunRecord, tenant_slug: str, *, consumers_visible: bool, contracts_visible: bool
+) -> CheckSuiteRunRecord:
+    """The evaluation as one caller may read it.
+
+    Args:
+        record: The evaluation.
+        tenant_slug: The tenant, for re-rendering the summary.
+        consumers_visible: Whether the caller may read the consumer registry.
+        contracts_visible: Whether the caller may read saved contracts.
+
+    Returns:
+        The record, redacted where the caller lacks the permission; the same object when nothing was.
+    """
+    if not consumers_visible:
+        record = redact_consumers(record, tenant_slug)
+    if not contracts_visible:
+        record = redact_contracts(record, tenant_slug)
+    return record
+
+
 def _detail(
     record: CheckSuiteRunRecord,
     *,
     tenant_slug: str,
     consumers_visible: bool,
+    contracts_visible: bool,
     replayed: bool = False,
     stale: bool = False,
     provider: Optional[ProviderReport] = None,
@@ -471,6 +528,7 @@ def _detail(
         record: The evaluation.
         tenant_slug: The tenant.
         consumers_visible: Whether the caller may read consumer contracts.
+        contracts_visible: Whether the caller may read saved contracts.
         replayed: Whether this evaluation already existed.
         stale: Whether the draft or a policy has moved since.
         provider: The provider side.
@@ -479,10 +537,12 @@ def _detail(
     Returns:
         The detail.
     """
-    shown = record if consumers_visible else redact_consumers(record, tenant_slug)
+    shown = _visible(
+        record, tenant_slug, consumers_visible=consumers_visible, contracts_visible=contracts_visible
+    )
     if check is not None and shown is not record and check.check.summary == record.summary:
-        # The published text names consumers too; a caller who may not read them gets the same
-        # redacted summary the record carries.
+        # The published text names consumers and contracts too; a caller who may not read them gets
+        # the same redacted summary the record carries.
         check = check.model_copy(
             update={"check": check.check.model_copy(update={"summary": shown.summary})}
         )
@@ -649,6 +709,7 @@ async def run_suite(
     version_ref: str,
     request: CheckSuiteRunRequest,
     consumers_visible: bool = True,
+    contracts_visible: bool = True,
     client_factory: Optional[Any] = None,
 ) -> CheckSuiteRunDetail:
     """Evaluate the suite for a version, record it, and report it when the version is bound.
@@ -662,6 +723,7 @@ async def run_suite(
         request: The commit, pull request and publish choice.
         consumers_visible: Whether the caller may read consumer contracts (the response only —
             the verdict never depends on it).
+        contracts_visible: Whether the caller may read saved contracts (the response only).
         client_factory: How the status adapter obtains an HTTP client; injected in tests.
 
     Returns:
@@ -790,6 +852,7 @@ async def run_suite(
         record,
         tenant_slug=tenant_slug,
         consumers_visible=consumers_visible,
+        contracts_visible=contracts_visible,
         replayed=replayed,
         provider=provider,
         check=check,
@@ -840,6 +903,7 @@ def latest_run(
     *,
     commit_sha: Optional[str] = None,
     consumers_visible: bool = True,
+    contracts_visible: bool = True,
 ) -> CheckSuiteRunDetail:
     """The newest evaluation of a version (at a commit, when one is named).
 
@@ -850,6 +914,7 @@ def latest_run(
         version_ref: Revision id or version label.
         commit_sha: Only evaluations reported against this commit.
         consumers_visible: Whether the caller may read consumer contracts.
+        contracts_visible: Whether the caller may read saved contracts.
 
     Returns:
         The evaluation, whether it is stale, and the check it became.
@@ -876,6 +941,7 @@ def latest_run(
         record,
         tenant_slug=tenant_slug,
         consumers_visible=consumers_visible,
+        contracts_visible=contracts_visible,
         stale=_is_stale(tenant_id, project_id, version, record),
         check=_check_for_record(tenant_id, project_id, record),
     )
@@ -888,6 +954,7 @@ def get_run(
     run_id: str,
     *,
     consumers_visible: bool = True,
+    contracts_visible: bool = True,
 ) -> CheckSuiteRunDetail:
     """One evaluation by id — the drill-down a provider check's summary points at.
 
@@ -897,6 +964,7 @@ def get_run(
         project_ref: Project slug or id.
         run_id: The evaluation.
         consumers_visible: Whether the caller may read consumer contracts.
+        contracts_visible: Whether the caller may read saved contracts.
 
     Returns:
         The evaluation, whether it is stale, and the check it became.
@@ -915,6 +983,7 @@ def get_run(
         record,
         tenant_slug=tenant_slug,
         consumers_visible=consumers_visible,
+        contracts_visible=contracts_visible,
         stale=_is_stale(tenant_id, project_id, version, record) if version else True,
         check=_check_for_record(tenant_id, project_id, record),
     )
@@ -931,6 +1000,7 @@ def list_runs(
     offset: int = 0,
     cursor: Optional[Tuple[Any, str]] = None,
     consumers_visible: bool = True,
+    contracts_visible: bool = True,
 ) -> CheckSuiteRunList:
     """A version's evaluations, newest first.
 
@@ -946,6 +1016,7 @@ def list_runs(
         offset: Evaluations to skip (deprecated; ignored when ``cursor`` is given).
         cursor: ``(created_at, id)`` of the last evaluation already seen.
         consumers_visible: Whether the caller may read consumer contracts.
+        contracts_visible: Whether the caller may read saved contracts.
 
     Returns:
         The page and whether another follows.
@@ -968,8 +1039,12 @@ def list_runs(
     )
     window = page_of(rows, page, time_id_key())
     records = [record_from_row(row, tenant_slug) for row in window.items]
-    if not consumers_visible:
-        records = [redact_consumers(record, tenant_slug) for record in records]
+    records = [
+        _visible(
+            record, tenant_slug, consumers_visible=consumers_visible, contracts_visible=contracts_visible
+        )
+        for record in records
+    ]
     return CheckSuiteRunList(
         runs=records,
         count=len(records),

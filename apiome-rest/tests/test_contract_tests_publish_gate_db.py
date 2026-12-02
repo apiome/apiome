@@ -13,8 +13,8 @@ from typing import Any, Dict, List
 import pytest
 
 from app import contract_run_service
-from app.contract_automation import claim_queued, process_queue_item
-from app.contract_tests_publish_gate import assess_contract_tests_gate, reference_runs
+from app.contract_automation import claim_queued, enqueue_on_publish, process_queue_item
+from app.contract_tests_publish_gate import assess_contract_tests_gate, read_contract_tests, reference_runs
 from tests.test_contract_automation_db import auto  # noqa: F401 - the SCT-3.4 fixture, reused
 from tests.test_contract_runs_db import _case, _contract, client
 from tests.test_contract_runs_db import env  # noqa: F401 - the SCT-3.3 fixture, reused
@@ -152,3 +152,45 @@ def test_with_automatic_runs_off_nothing_is_queued(auto, monkeypatch):  # noqa: 
 def test_a_contract_with_no_enabled_case_is_left_out(auto):  # noqa: F811
     _contract(auto, slug="off", cases=[{**_case("pet"), "enabled": False}])
     assert _assess(auto).status == "no-contracts"
+
+
+# ------------------------------------------------------------- the `contract-tests` signal (SCT-7.2)
+
+
+def _bound(env: Dict[str, Any], label: str, published: bool) -> Dict[str, int]:  # noqa: F811
+    return dict(
+        read_contract_tests(
+            env["db"],
+            env["tenant"]["tenant"],
+            env["tenant"]["project"],
+            {"id": env["versions"][label], "version_id": label, "published": published},
+            loader=contract_run_service.load_spec,
+        ).counts
+    )
+
+
+def test_the_signal_waits_for_the_publish_run_then_reads_it(auto):  # noqa: F811
+    _contract(auto, slug="checkout", cases=[_case("pet")])
+    auto["cursor"].execute(
+        "UPDATE apiome.versions SET published = TRUE, published_at = now() + interval '1 day' WHERE id = %s",
+        (auto["versions"]["2.0.0"],),
+    )
+    # Nothing asked for a run yet, and reading a published version asks for none.
+    assert _bound(auto, "2.0.0", True) == {"not-run": 1}
+    assert _queued(auto) == 0
+    enqueue_on_publish(auto["db"], auto["tenant"]["tenant"], auto["tenant"]["project"], auto["versions"]["2.0.0"])
+    assert _bound(auto, "2.0.0", True) == {"checking": 1}
+    assert _drain(auto) == ["done"]
+    assert _bound(auto, "2.0.0", True) == {"failed": 1}
+
+
+def test_a_latest_published_contract_leaves_an_older_version(auto):  # noqa: F811
+    _contract(auto, slug="latest", cases=[_case("pet")])
+    _contract(auto, slug="every", cases=[_case("pet")], version_policy="every-version")
+    assert sum(_bound(auto, "1.0.0", True).values()) == 2
+    auto["cursor"].execute(
+        "UPDATE apiome.versions SET published = TRUE, published_at = now() + interval '1 day' WHERE id = %s",
+        (auto["versions"]["2.0.0"],),
+    )
+    assert sum(_bound(auto, "1.0.0", True).values()) == 1
+    assert sum(_bound(auto, "2.0.0", True).values()) == 2

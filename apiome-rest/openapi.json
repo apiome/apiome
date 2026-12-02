@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.744.0",
+    "version": "1.745.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -15887,7 +15887,7 @@
           "deploy-gate"
         ],
         "summary": "Can I promote this API version?",
-        "description": "One aggregate verdict for a CD pipeline, composed of six signals that already exist elsewhere in the platform:\n\n* **lint** \u2014 the GOV grade stored on the revision (never recomputed here);\n* **breaking** \u2014 the CTG-3.1 classification of the publish against its predecessor;\n* **consumers** \u2014 the CTG-4.2 per-consumer verdicts (\"breaks 2 of 7\");\n* **verification** \u2014 CTG-4.4 freshness, falling back to a manual CTG-4.3 report;\n* **maturity** \u2014 the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the style guide's `requiredPublishLevel`); `not_configured` without a ladder;\n* **pacts** \u2014 the Pact `can-i-deploy` verdict (the same function as `GET \u2026/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `pacts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing.\n\n**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported under its old name, `contracts`, after the six real signals: same status and detail, the old `contracts-*` reason code, `deprecated: true` and `replacedBy: \"pacts\"`. It never counts toward the verdict, `counts` or `evaluatedSignals`.\n\n**Partial inputs are the normal case.** A signal with nothing behind it reports `not_configured` and is excluded from the verdict rather than failing it; a signal that exists but could not be read reports `unknown` and is also excluded, counted apart. `evaluatedSignals` says how many actually took part \u2014 branch on that, not on `status`, if a project with nothing configured must not read as a green light.\n\n**The status is always 200.** The verdict lives in `status` (`pass` / `warn` / `fail`); the pipeline owns the exit code.\n\nBy default the gate judges the project's newest **published** revision. Pass `revisionId` to judge a specific one.\n\nRequires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` needs `pacts:view`.",
+        "description": "One aggregate verdict for a CD pipeline, composed of seven signals that already exist elsewhere in the platform:\n\n* **lint** \u2014 the GOV grade stored on the revision (never recomputed here);\n* **breaking** \u2014 the CTG-3.1 classification of the publish against its predecessor;\n* **consumers** \u2014 the CTG-4.2 per-consumer verdicts (\"breaks 2 of 7\");\n* **verification** \u2014 CTG-4.4 freshness, falling back to a manual CTG-4.3 report;\n* **maturity** \u2014 the GVM-1.3 ladder level against `maturity.minMaturityLevel` (or the style guide's `requiredPublishLevel`); `not_configured` without a ladder;\n* **pacts** \u2014 the Pact `can-i-deploy` verdict (the same function as `GET \u2026/pact-broker/can-i-deploy`) for the pacticipant bound to the project, against `pacts.environment` or the latest counterparts; `not_configured` without a bound pacticipant, a recorded version or any pacts, `unknown` while a verification result is missing;\n* **contract-tests** \u2014 the latest run of every saved contract bound to the version: `fail` when one fails (`data.failingContracts` lists them with the run and first finding), `unknown` while a run is queued, running or missing, `warn` when a run ended unchecked, `not_configured` when no contract is bound. It is neither `pacts` nor the check suite's `contract` component.\n\n**Deprecated: `contracts`.** Until the next release the `pacts` signal is also reported under its old name, `contracts`, after the seven real signals: same status and detail, the old `contracts-*` reason code, `deprecated: true` and `replacedBy: \"pacts\"`. It never counts toward the verdict, `counts` or `evaluatedSignals`.\n\n**Partial inputs are the normal case.** A signal with nothing behind it reports `not_configured` and is excluded from the verdict rather than failing it; a signal that exists but could not be read reports `unknown` and is also excluded, counted apart. `evaluatedSignals` says how many actually took part \u2014 branch on that, not on `status`, if a project with nothing configured must not read as a green light.\n\n**The status is always 200.** The verdict lives in `status` (`pass` / `warn` / `fail`); the pipeline owns the exit code.\n\nBy default the gate judges the project's newest **published** revision. Pass `revisionId` to judge a specific one.\n\nRequires `versions:view`. The consumer signal additionally needs `consumer_contracts:view`; without it that one signal reports `unknown`; likewise `pacts` needs `pacts:view` and `contract-tests` needs `contracts:view`.",
         "operationId": "get_project_deploy_gate_v1_projects__tenant_slug___project_ref__gate_get",
         "parameters": [
           {
@@ -82930,7 +82930,7 @@
           "api-check-suite"
         ],
         "summary": "Run the API change check suite for a version",
-        "description": "Aggregate the evidence the platform already has about this version into **one** verdict \u2014 `pending`, `pass`, `fail` or `skipped` \u2014 and, when the version is bound to a repository ref, report it on the pull request as the `apiome/api-change` check.\n\nFive components, each a reading of existing evidence: **lint** (the stored GOV lint report), **breaking** and **consumers** (the CTG classification against the previous published revision, judged by the CTG-4.5 deploy gate's own rules and thresholds), **contract** (the newest ECA contract run of this revision, if its suite is still this draft's) and **sdk** (the SDK client-kit manifest). Only the components the suite policy marks `required` decide the verdict.\n\n**Idempotent.** An evaluation is keyed by everything it is a function of \u2014 the draft's content digest, the commit, both policies and every component's evidence. Re-running over unchanged inputs returns that evaluation (`200`, `replayed: true`) with the same evidence ids, and the provider is not called again for a publish it already has. New inputs are a new evaluation (`201`).\n\n`commit_sha` defaults to the commit the binding is synchronized with. A newer commit on the branch gets `skipped` (`spec-unchanged`) when it does not touch the bound specification, otherwise `pending` (`draft-not-synchronized`) until the draft catches up. A commit the binding has never been observed at is `409 check-suite-commit-unknown`.\n\nRequires `versions:edit`.",
+        "description": "Aggregate the evidence the platform already has about this version into **one** verdict \u2014 `pending`, `pass`, `fail` or `skipped` \u2014 and, when the version is bound to a repository ref, report it on the pull request as the `apiome/api-change` check.\n\nSeven components, each a reading of existing evidence: **lint** (the stored GOV lint report), **breaking** and **consumers** (the CTG classification against the previous published revision, judged by the CTG-4.5 deploy gate's own rules and thresholds), **contract** (the newest ECA contract run of this revision, if its suite is still this draft's), **sdk** (the SDK client-kit manifest), **maturity** (the version's ladder level) and **contract-tests** (the latest run of every saved contract bound to the version; a draft's missing runs are queued, and the component is `pending` until they finish \u2014 run the suite again then). Only the components the suite policy marks `required` decide the verdict.\n\n**Idempotent.** An evaluation is keyed by everything it is a function of \u2014 the draft's content digest, the commit, both policies and every component's evidence. Re-running over unchanged inputs returns that evaluation (`200`, `replayed: true`) with the same evidence ids, and the provider is not called again for a publish it already has. New inputs are a new evaluation (`201`).\n\n`commit_sha` defaults to the commit the binding is synchronized with. A newer commit on the branch gets `skipped` (`spec-unchanged`) when it does not touch the bound specification, otherwise `pending` (`draft-not-synchronized`) until the draft catches up. A commit the binding has never been observed at is `409 check-suite-commit-unknown`.\n\nRequires `versions:edit`.",
         "operationId": "run_check_suite_v1_tenants__tenant_slug__projects__project_ref__versions__version_ref__check_suite_post",
         "parameters": [
           {
@@ -83470,7 +83470,7 @@
           "governance"
         ],
         "summary": "Read the tenant's API change check suite policy",
-        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires `projects:view`.",
+        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires `projects:view`.",
         "operationId": "get_tenant_check_suite_policy_v1_tenants__tenant_slug__governance_check_suite_policy_get",
         "parameters": [
           {
@@ -83556,7 +83556,7 @@
           "governance"
         ],
         "summary": "Save the tenant's API change check suite policy",
-        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires a signed-in tenant administrator. Audited as `governance.check_suite_policy.update`.",
+        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires a signed-in tenant administrator. Audited as `governance.check_suite_policy.update`.",
         "operationId": "put_tenant_check_suite_policy_v1_tenants__tenant_slug__governance_check_suite_policy_put",
         "parameters": [
           {
@@ -83741,7 +83741,7 @@
           "api-check-suite"
         ],
         "summary": "Read the API change check suite policy in force for a project",
-        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nResolution is project \u2192 tenant \u2192 documented default, and `source` says which supplied it.\n\nRequires `projects:view`.",
+        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nResolution is project \u2192 tenant \u2192 documented default, and `source` says which supplied it.\n\nRequires `projects:view`.",
         "operationId": "get_project_check_suite_policy_v1_tenants__tenant_slug__projects__project_ref__check_suite_policy_get",
         "parameters": [
           {
@@ -83837,7 +83837,7 @@
           "api-check-suite"
         ],
         "summary": "Save a project's API change check suite policy override",
-        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract and sdk advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires a signed-in tenant administrator. Audited as `governance.check_suite_policy.update`.",
+        "description": "Each component \u2014 `lint`, `breaking`, `consumers`, `contract`, `sdk`, `maturity`, `contract-tests` \u2014 is `required` (it decides the verdict), `advisory` (evaluated and reported, never deciding) or `off` (not evaluated). Absent components take their documented defaults: lint, breaking and consumers required; contract, sdk, maturity and contract-tests advisory.\n\n`requiredForPublish: true` refuses to publish a version whose current content has no passing (or skipped) evaluation under the policy in force; force-publish with a reason stays the escape, and is audited.\n\nRequires a signed-in tenant administrator. Audited as `governance.check_suite_policy.update`.",
         "operationId": "put_project_check_suite_policy_v1_tenants__tenant_slug__projects__project_ref__check_suite_policy_put",
         "parameters": [
           {
@@ -187909,7 +187909,7 @@
             },
             "type": "object",
             "title": "Components",
-            "description": "`required` | `advisory` | `off` for each of lint, breaking, consumers, contract, sdk and maturity."
+            "description": "`required` | `advisory` | `off` for each of lint, breaking, consumers, contract, sdk, maturity and contract-tests."
           },
           "requiredForPublish": {
             "type": "boolean",
@@ -187922,7 +187922,7 @@
         "additionalProperties": false,
         "type": "object",
         "title": "CheckSuitePolicy",
-        "description": "The ``gnc.check-suite-policy.v1`` body: what the suite requires.\n\nAttributes:\n    components: The requirement of every component \u2014 always all six after parsing.\n    required_for_publish: Whether publishing a version needs a passing (or skipped) suite\n        evaluation of exactly its current content under exactly this policy."
+        "description": "The ``gnc.check-suite-policy.v1`` body: what the suite requires.\n\nAttributes:\n    components: The requirement of every component \u2014 always all seven after parsing.\n    required_for_publish: Whether publishing a version needs a passing (or skipped) suite\n        evaluation of exactly its current content under exactly this policy."
       },
       "CheckSuitePolicyOut": {
         "properties": {
@@ -214800,7 +214800,7 @@
           "signal": {
             "type": "string",
             "title": "Signal",
-            "description": "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts`; also `contracts`, the deprecated copy of `pacts` (see `deprecated`).",
+            "description": "`lint` | `breaking` | `consumers` | `verification` | `maturity` | `pacts` | `contract-tests`; also `contracts`, the deprecated copy of `pacts` (see `deprecated`).",
             "example": "example"
           },
           "status": {
