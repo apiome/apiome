@@ -1,5 +1,6 @@
 /**
- * The CLI ↔ UI parity gate for Pact (PFX-8.2, #7299): the readers and the check.
+ * The CLI ↔ UI parity gate (Pact: PFX-8.2, #7299; Contracts: SCT-6.9, #7411): the readers and the check.
+ * Each command group is a {@link ParityGroup}; Pact is the default, so its gate reads as it always did.
  *
  * Ten `apiome pact` commands once shipped with no screen because nothing compared the two. The
  * ledger (`docs/pact-parity-ledger.json`) names, for every `apiome pact` command, the page that does
@@ -25,17 +26,49 @@ export const PACKAGE_ROOT = join(__dirname, '..', '..');
 /** The monorepo root. */
 export const MONOREPO_ROOT = join(PACKAGE_ROOT, '..');
 
+/**
+ * One command group the gate holds to a ledger: `apiome pact` (PFX-8.2) and `apiome contract`
+ * (SCT-6.9, #7411) are two of them. Everything the check says, and every file it reads, comes from here.
+ */
+export interface ParityGroup {
+  /** The CLI group, e.g. `pact`. */
+  name: string;
+  /** What the area is called in the app, e.g. `Pacts` (used in messages). */
+  noun: string;
+  /** The ledger, relative to the monorepo root. */
+  ledgerFile: string;
+  /** The command list apiome-cli exports, relative to the monorepo root. */
+  commandsFile: string;
+  /** The BFF folder whose write handlers the ledger covers, relative to `src/app/api`. */
+  apiFolder: string;
+}
+
+/** The Pact group (PFX-8.2). */
+export const PACT_GROUP: ParityGroup = {
+  name: 'pact',
+  noun: 'Pacts',
+  ledgerFile: join('docs', 'pact-parity-ledger.json'),
+  commandsFile: join('apiome-cli', 'pact-commands.json'),
+  apiFolder: 'pact',
+};
+
+/** The Contracts group (SCT-6.9, #7411). */
+export const CONTRACT_GROUP: ParityGroup = {
+  name: 'contract',
+  noun: 'Contracts',
+  ledgerFile: join('docs', 'contract-parity-ledger.json'),
+  commandsFile: join('apiome-cli', 'contract-commands.json'),
+  apiFolder: 'contracts',
+};
+
 /** The ledger, relative to the monorepo root. */
-export const LEDGER_FILE = join('docs', 'pact-parity-ledger.json');
+export const LEDGER_FILE = PACT_GROUP.ledgerFile;
 
 /** The command list apiome-cli exports, relative to the monorepo root. */
-export const COMMANDS_FILE = join('apiome-cli', 'pact-commands.json');
+export const COMMANDS_FILE = PACT_GROUP.commandsFile;
 
 /** The App Router root. */
 const APP_DIR = join(PACKAGE_ROOT, 'src', 'app');
-
-/** Where the Pacts BFF routes live. */
-const PACT_API_DIR = join(APP_DIR, 'api', 'pact');
 
 /** The HTTP methods that change something. */
 export const WRITE_METHODS = ['POST', 'PUT', 'PATCH', 'DELETE'] as const;
@@ -105,14 +138,20 @@ function readJson<T>(path: string): T {
   return JSON.parse(readFileSync(join(MONOREPO_ROOT, path), 'utf8')) as T;
 }
 
-/** @returns The committed ledger. */
-export function readLedger(): ParityLedger {
-  return readJson<ParityLedger>(LEDGER_FILE);
+/**
+ * @param group - Which ledger; Pact by default.
+ * @returns The committed ledger.
+ */
+export function readLedger(group: ParityGroup = PACT_GROUP): ParityLedger {
+  return readJson<ParityLedger>(group.ledgerFile);
 }
 
-/** @returns The commands apiome-cli exported. */
-export function readCliCommands(): CliCommand[] {
-  return readJson<{ commands: CliCommand[] }>(COMMANDS_FILE).commands;
+/**
+ * @param group - Which command list; Pact by default.
+ * @returns The commands apiome-cli exported.
+ */
+export function readCliCommands(group: ParityGroup = PACT_GROUP): CliCommand[] {
+  return readJson<{ commands: CliCommand[] }>(group.commandsFile).commands;
 }
 
 /**
@@ -161,20 +200,26 @@ export function exportedWriteMethods(source: string): string[] {
   );
 }
 
-/** @returns Every write handler under `src/app/api/pact`. */
-export function readWriteHandlers(): WriteHandler[] {
-  return filesNamed(PACT_API_DIR, 'route.ts')
+/**
+ * @param group - Which BFF folder; Pact by default.
+ * @returns Every write handler under the group's `src/app/api/<folder>`.
+ */
+export function readWriteHandlers(group: ParityGroup = PACT_GROUP): WriteHandler[] {
+  return filesNamed(join(APP_DIR, 'api', group.apiFolder), 'route.ts')
     .flatMap((file) => exportedWriteMethods(readFileSync(file, 'utf8')).map((method) => ({ method, bff: routeOf(file) })))
     .sort((a, b) => `${a.bff} ${a.method}`.localeCompare(`${b.bff} ${b.method}`));
 }
 
-/** @returns What the real gate compares. */
-export function readParityInputs(): ParityInputs {
+/**
+ * @param group - Which group; Pact by default.
+ * @returns What the real gate compares.
+ */
+export function readParityInputs(group: ParityGroup = PACT_GROUP): ParityInputs {
   return {
-    ledger: readLedger(),
-    commands: readCliCommands(),
+    ledger: readLedger(group),
+    commands: readCliCommands(group),
     pages: readPageRoutes(),
-    writeHandlers: readWriteHandlers(),
+    writeHandlers: readWriteHandlers(group),
   };
 }
 
@@ -203,19 +248,20 @@ function repeated(names: string[]): string[] {
  *
  * @param row - The ledger row (with `fields`).
  * @param command - The CLI's command, when it has one.
+ * @param g - The group the command belongs to.
  * @returns One sentence per flag missing from the map, per entry the command does not have, and
  *   per entry with no field.
  */
-function fieldProblems(row: CommandRow, command: CliCommand | undefined): string[] {
+function fieldProblems(row: CommandRow, command: CliCommand | undefined, g: ParityGroup): string[] {
   if (!command || !row.fields) return [];
   const flags = [...command.arguments, ...command.options];
   const problems: string[] = [];
   for (const flag of flags) {
-    if (!(flag in row.fields)) problems.push(`\`apiome pact ${row.cli} ${flag}\` has no field in the ledger row's fields: name the control that sets it.`);
+    if (!(flag in row.fields)) problems.push(`\`apiome ${g.name} ${row.cli} ${flag}\` has no field in the ledger row's fields: name the control that sets it.`);
   }
   for (const [flag, field] of Object.entries(row.fields)) {
-    if (!flags.includes(flag)) problems.push(`The ledger maps \`${flag}\` for \`apiome pact ${row.cli}\`, which the command does not take: remove it.`);
-    else if (typeof field !== 'string' || !field.trim()) problems.push(`\`apiome pact ${row.cli} ${flag}\` maps to an empty field.`);
+    if (!flags.includes(flag)) problems.push(`The ledger maps \`${flag}\` for \`apiome ${g.name} ${row.cli}\`, which the command does not take: remove it.`);
+    else if (typeof field !== 'string' || !field.trim()) problems.push(`\`apiome ${g.name} ${row.cli} ${flag}\` maps to an empty field.`);
   }
   return problems;
 }
@@ -224,37 +270,38 @@ function fieldProblems(row: CommandRow, command: CliCommand | undefined): string
  * Compare the ledger with the CLI, the pages and the write routes.
  *
  * @param inputs - The ledger and what it describes.
+ * @param group - Whose commands and routes these are; Pact by default.
  * @returns One sentence per problem, saying how to fix it; empty when the two sides agree.
  */
-export function checkParity({ ledger, commands, pages, writeHandlers }: ParityInputs): string[] {
+export function checkParity({ ledger, commands, pages, writeHandlers }: ParityInputs, group: ParityGroup = PACT_GROUP): string[] {
   const problems: string[] = [];
   const pageSet = new Set(pages);
   const commandNames = new Set(commands.map((command) => command.name));
 
   // --- every command has a row, and every row a command -------------------------------------------
   const rowNames = ledger.commands.map((row) => row.cli);
-  for (const name of repeated(rowNames)) problems.push(`\`apiome pact ${name}\` has more than one ledger row.`);
+  for (const name of repeated(rowNames)) problems.push(`\`apiome ${group.name} ${name}\` has more than one ledger row.`);
   for (const name of commandNames) {
     if (!rowNames.includes(name)) {
-      problems.push(`\`apiome pact ${name}\` has no ledger row: add it to commands with its screen, or ui: null and a reason.`);
+      problems.push(`\`apiome ${group.name} ${name}\` has no ledger row: add it to commands with its screen, or ui: null and a reason.`);
     }
   }
   for (const row of ledger.commands) {
     if (!commandNames.has(row.cli)) {
-      problems.push(`The ledger row for \`apiome pact ${row.cli}\` names a command the CLI does not have: remove it or regenerate apiome-cli/pact-commands.json.`);
+      problems.push(`The ledger row for \`apiome ${group.name} ${row.cli}\` names a command the CLI does not have: remove it or regenerate ${group.commandsFile}.`);
     }
     if (!/^(GET|POST|PUT|PATCH|DELETE) \/v1\//.test(row.rest ?? '')) {
-      problems.push(`The ledger row for \`apiome pact ${row.cli}\` needs its REST route as "METHOD /v1/…".`);
+      problems.push(`The ledger row for \`apiome ${group.name} ${row.cli}\` needs its REST route as "METHOD /v1/…".`);
     }
     if (row.ui === null) {
       if (!isReason(row.reason)) {
-        problems.push(`\`apiome pact ${row.cli}\` has no screen and no reason: name the page that does the same, or say why there is none.`);
+        problems.push(`\`apiome ${group.name} ${row.cli}\` has no screen and no reason: name the page that does the same, or say why there is none.`);
       }
     } else {
-      if (!pageSet.has(row.ui)) problems.push(`The ledger says \`apiome pact ${row.cli}\` is done on ${row.ui}, which is not a page.`);
-      if (row.reason !== undefined) problems.push(`\`apiome pact ${row.cli}\` has a screen, so its reason is stale: remove it.`);
+      if (!pageSet.has(row.ui)) problems.push(`The ledger says \`apiome ${group.name} ${row.cli}\` is done on ${row.ui}, which is not a page.`);
+      if (row.reason !== undefined) problems.push(`\`apiome ${group.name} ${row.cli}\` has a screen, so its reason is stale: remove it.`);
     }
-    if (row.fields !== undefined) problems.push(...fieldProblems(row, commands.find((command) => command.name === row.cli)));
+    if (row.fields !== undefined) problems.push(...fieldProblems(row, commands.find((command) => command.name === row.cli), group));
   }
 
   // --- every write route has a row, and every row a write route -----------------------------------
@@ -264,7 +311,7 @@ export function checkParity({ ledger, commands, pages, writeHandlers }: ParityIn
   for (const name of repeated(writeKeys)) problems.push(`${name} has more than one ledger row.`);
   for (const handler of writeHandlers) {
     if (!writeKeys.includes(key(handler))) {
-      problems.push(`${key(handler)} is a Pacts write route with no ledger row: add it to writeRoutes with its page and \`apiome pact\` command, or cli: null and a reason.`);
+      problems.push(`${key(handler)} is a ${group.noun} write route with no ledger row: add it to writeRoutes with its page and \`apiome ${group.name}\` command, or cli: null and a reason.`);
     }
   }
   for (const row of ledger.writeRoutes) {
@@ -277,10 +324,10 @@ export function checkParity({ ledger, commands, pages, writeHandlers }: ParityIn
     }
     if (row.cli === null) {
       if (!isReason(row.reason)) {
-        problems.push(`${key(row)} has no \`apiome pact\` command and no reason: name the command, or say why there is none.`);
+        problems.push(`${key(row)} has no \`apiome ${group.name}\` command and no reason: name the command, or say why there is none.`);
       }
     } else {
-      if (!commandNames.has(row.cli)) problems.push(`The ledger says ${key(row)} is \`apiome pact ${row.cli}\`, which the CLI does not have.`);
+      if (!commandNames.has(row.cli)) problems.push(`The ledger says ${key(row)} is \`apiome ${group.name} ${row.cli}\`, which the CLI does not have.`);
       if (row.reason !== undefined) problems.push(`${key(row)} has a command, so its reason is stale: remove it.`);
     }
   }

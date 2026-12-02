@@ -124,6 +124,23 @@ under `apiome-ui/src/app/api/pact`:
 for something that no longer exists, a page that is not a route, a missing or stale reason, and a
 `fields` map that misses a flag, names one the command does not take, or leaves one empty.
 
+#### The Contracts ledger
+
+**Contracts** has the same rule, with its own files. `docs/contract-parity-ledger.json` lists every
+`apiome contract` command (`runs list` and `runs show` as `<group> <command>`) with its screen, and
+every `POST` / `PUT` / `PATCH` / `DELETE` route under `apiome-ui/src/app/api/contracts` with its
+command or a written reason. `apiome contract suite` has no screen, so its row says why. When you add
+or rename a `contract` command, or a Contracts write route:
+
+1. Regenerate the command list: `cd apiome-cli && uv run python scripts/export_contract_commands.py`.
+   The CLI suite fails while `apiome-cli/contract-commands.json` is stale.
+2. Add the row to `docs/contract-parity-ledger.json`, as for Pacts: `ui` and `rest` for a command, `ui`
+   and `cli` for a write route, and `null` with a `reason` when one side does not exist.
+
+`apiome-ui/tests/contract-parity-ledger.test.ts` runs the same checker as the Pacts one on the
+Contracts files, so the failures read the same. A `pact` row never names a Contracts page, nor the
+other way round.
+
 ## Add a screenshot
 
 Screenshots are never pasted by hand: each one is an entry in `apiome-docs/screens.json`, captured
