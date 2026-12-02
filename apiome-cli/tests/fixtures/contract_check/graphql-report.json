@@ -1,0 +1,313 @@
+{
+  "format": "apiome.contract.check-report/v1",
+  "spec": {
+    "ref": "project/shop/1.0.0"
+  },
+  "profile": "balanced",
+  "mode": "provider",
+  "basePath": null,
+  "verdict": "failed",
+  "summary": {
+    "exchanges": 4,
+    "byVerdict": {
+      "passed": 3,
+      "failed": 1,
+      "unchecked": 0
+    },
+    "unresolved": 0,
+    "byOperation": [
+      {
+        "method": "QUERY",
+        "path": "orders",
+        "operationId": "Query.orders",
+        "passed": 1,
+        "failed": 0,
+        "unchecked": 0
+      },
+      {
+        "method": "QUERY",
+        "path": "user",
+        "operationId": "Query.user",
+        "passed": 2,
+        "failed": 1,
+        "unchecked": 0
+      }
+    ],
+    "byCode": [
+      {
+        "code": "graphql.data.type",
+        "count": 1,
+        "errors": 1,
+        "ignored": 0
+      },
+      {
+        "code": "graphql.field.deprecated",
+        "count": 1,
+        "errors": 0,
+        "ignored": 0
+      },
+      {
+        "code": "graphql.field.unknown",
+        "count": 1,
+        "errors": 1,
+        "ignored": 0
+      }
+    ]
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 2,
+    "ratio": 0.2857,
+    "operations": [
+      {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null,
+        "exchanges": 3
+      },
+      {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null,
+        "exchanges": 1
+      },
+      {
+        "operationId": "Query.node",
+        "method": "QUERY",
+        "path": "node",
+        "pointer": "/types/Query/fields/node",
+        "protocol": "graphql",
+        "fields": [
+          "Query.node"
+        ],
+        "operationName": null,
+        "exchanges": 0
+      },
+      {
+        "operationId": "Query.search",
+        "method": "QUERY",
+        "path": "search",
+        "pointer": "/types/Query/fields/search",
+        "protocol": "graphql",
+        "fields": [
+          "Query.search"
+        ],
+        "operationName": null,
+        "exchanges": 0
+      },
+      {
+        "operationId": "Mutation.placeOrder",
+        "method": "MUTATION",
+        "path": "placeOrder",
+        "pointer": "/types/Mutation/fields/placeOrder",
+        "protocol": "graphql",
+        "fields": [
+          "Mutation.placeOrder"
+        ],
+        "operationName": null,
+        "exchanges": 0
+      },
+      {
+        "operationId": "Mutation.cancelOrder",
+        "method": "MUTATION",
+        "path": "cancelOrder",
+        "pointer": "/types/Mutation/fields/cancelOrder",
+        "protocol": "graphql",
+        "fields": [
+          "Mutation.cancelOrder"
+        ],
+        "operationName": null,
+        "exchanges": 0
+      },
+      {
+        "operationId": "Subscription.orderPlaced",
+        "method": "SUBSCRIPTION",
+        "path": "orderPlaced",
+        "pointer": "/types/Subscription/fields/orderPlaced",
+        "protocol": "graphql",
+        "fields": [
+          "Subscription.orderPlaced"
+        ],
+        "operationName": null,
+        "exchanges": 0
+      }
+    ]
+  },
+  "expiredIgnores": [],
+  "exchanges": [
+    {
+      "index": 0,
+      "name": "One user",
+      "protocol": "graphql",
+      "request": {
+        "method": "POST",
+        "target": null
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "The query calls Query.user.",
+        "source": "request",
+        "operation": {
+          "operationId": "Query.user",
+          "method": "QUERY",
+          "path": "user",
+          "pointer": "/types/Query/fields/user",
+          "protocol": "graphql",
+          "fields": [
+            "Query.user"
+          ],
+          "operationName": "U"
+        },
+        "pathParameters": {}
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": []
+    },
+    {
+      "index": 1,
+      "name": "A field the schema does not have",
+      "protocol": "graphql",
+      "request": {
+        "method": "POST",
+        "target": null
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "The query calls Query.user.",
+        "source": "request",
+        "operation": {
+          "operationId": "Query.user",
+          "method": "QUERY",
+          "path": "user",
+          "pointer": "/types/Query/fields/user",
+          "protocol": "graphql",
+          "fields": [
+            "Query.user"
+          ],
+          "operationName": null
+        },
+        "pathParameters": {}
+      },
+      "verdict": "passed",
+      "expect": "invalid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "graphql.field.unknown",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User",
+          "message": "Cannot query field 'phone' on type 'User'. (line 1, column 19)"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "rejectedBy": [
+        {
+          "code": "graphql.field.unknown",
+          "exchangePointer": "/request/body/json/query"
+        }
+      ],
+      "reason": "The spec rejects this negative case, as expected: graphql.field.unknown."
+    },
+    {
+      "index": 2,
+      "protocol": "graphql",
+      "request": {
+        "method": "POST",
+        "target": null
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "The query calls Query.orders.",
+        "source": "request",
+        "operation": {
+          "operationId": "Query.orders",
+          "method": "QUERY",
+          "path": "orders",
+          "pointer": "/types/Query/fields/orders",
+          "protocol": "graphql",
+          "fields": [
+            "Query.orders"
+          ],
+          "operationName": null
+        },
+        "pathParameters": {}
+      },
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": []
+    },
+    {
+      "index": 3,
+      "name": "A value of the wrong type",
+      "protocol": "graphql",
+      "request": {
+        "method": "POST",
+        "target": null
+      },
+      "resolution": {
+        "outcome": "matched",
+        "reason": "The query calls Query.user.",
+        "source": "request",
+        "operation": {
+          "operationId": "Query.user",
+          "method": "QUERY",
+          "path": "user",
+          "pointer": "/types/Query/fields/user",
+          "protocol": "graphql",
+          "fields": [
+            "Query.user"
+          ],
+          "operationName": null
+        },
+        "pathParameters": {}
+      },
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "graphql.field.deprecated",
+          "severity": "warning",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User/fields/nickname",
+          "message": "The field User.nickname is deprecated. Use name. (line 1, column 25)"
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user/email",
+          "specPointer": "/types/User/fields/email",
+          "message": "data/user/email does not fit the scalar 'String'",
+          "expected": "String",
+          "actual": 7
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": []
+    }
+  ]
+}

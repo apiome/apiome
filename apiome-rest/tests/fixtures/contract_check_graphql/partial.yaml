@@ -1,0 +1,47 @@
+description: Answers with errors, with data, partial data or none.
+calls:
+  - name: Partial data beside errors
+    verdict: passed
+    query: "{ user(id: \"1\") { id name } orders { id buyer { id } } }"
+    response:
+      data: {user: null, orders: [{id: "7", buyer: null}]}
+      errors:
+        - {message: User is not available, path: [user], locations: [{line: 1, column: 3}], extensions: {code: DOWN}}
+        - {message: Buyer is not available, path: [orders, 0, buyer]}
+  - name: Null where the schema does not allow it, errors or not
+    verdict: failed
+    query: "{ user(id: \"1\") { id email } }"
+    response:
+      data: {user: {id: "1", email: null}}
+      errors: [{message: No email, path: [user, email]}]
+  - name: A null item of a list that allows none
+    verdict: failed
+    query: "{ orders { id } }"
+    response: {data: {orders: [{id: "7"}, null]}, errors: [{message: Lost one, path: [orders, 1]}]}
+  - name: A refused request has errors and no data
+    verdict: passed
+    query: "{ orders { id } }"
+    status: 400
+    response: {errors: [{message: Not signed in}]}
+  - name: Null data with errors
+    verdict: passed
+    query: "{ orders { id } }"
+    response: {data: null, errors: [{message: Down, path: [orders]}]}
+  - name: Null data and no errors
+    verdict: failed
+    query: "{ orders { id } }"
+    response: {data: null}
+  - name: Errors that are not shaped as errors
+    verdict: failed
+    query: "{ orders { id } }"
+    response:
+      data: {orders: []}
+      errors: [{msg: Down}, Down, {message: Down, path: orders, locations: [{line: 0, column: 1}], extensions: DOWN}]
+  - name: An empty errors list
+    verdict: failed
+    query: "{ orders { id } }"
+    response: {data: {orders: []}, errors: []}
+  - name: Not a GraphQL response
+    verdict: failed
+    query: "{ orders { id } }"
+    response: {status: error}

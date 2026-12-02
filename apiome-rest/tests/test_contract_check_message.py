@@ -597,7 +597,7 @@ def test_unreadable_messages_are_refused_naming_the_problem(text: str, fragment:
 
 def test_the_message_source_is_detected_and_can_be_named() -> None:
     """``message`` is a source; JSON that is messages is detected as it, exchange JSON stays ``json``."""
-    assert SOURCES[-1] == "message"
+    assert "message" in SOURCES
     loose = json.dumps([{"channel": "orders", "payload": {"id": 1}}])
     assert looks_like_messages(loose) and detect_source(loose) == "message"
     assert detect_source(json.dumps({"messages": []})) == "message"

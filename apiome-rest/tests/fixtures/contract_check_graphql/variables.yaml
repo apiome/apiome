@@ -1,0 +1,45 @@
+description: Variables, the operation name, and directives that read variables.
+calls:
+  - name: Variables that fit
+    verdict: passed
+    query: "query U($id: ID!, $n: Int = 3) { user(id: $id) { orders(first: $n) { id } } }"
+    variables: {id: "1"}
+    response: {data: {user: {orders: []}}}
+  - name: A required variable left out
+    verdict: failed
+    query: "query U($id: ID!) { user(id: $id) { id } }"
+  - name: Values that do not fit, each with its place
+    verdict: failed
+    query: "mutation P($input: OrderInput!) { placeOrder(input: $input) { id } }"
+    variables: {input: {buyerId: "1", lines: [{sku: A-1, quantity: "two"}, {quantity: 1}]}}
+  - name: A variable the operation does not declare
+    verdict: passed
+    query: "query U($id: ID!) { user(id: $id) { id } }"
+    variables: {id: "1", locale: en}
+  - name: Variables that are not an object
+    verdict: failed
+    query: "query U($id: ID) { orders { id } user(id: \"1\") { id } node(id: $id) { id } }"
+    variables: ["1"]
+  - name: A variable of the wrong type for its argument
+    verdict: failed
+    query: "query U($id: Int!) { user(id: $id) { id } }"
+    variables: {id: 1}
+  - name: operationName picks one of two
+    verdict: passed
+    query: "query A { orders { id } } query B { user(id: \"1\") { email } }"
+    operationName: B
+    response: {data: {user: {email: ada@example.com}}}
+  - name: operationName picks none
+    verdict: failed
+    query: "query A { orders { id } } query B { user(id: \"1\") { email } }"
+    operationName: C
+    response: {data: {orders: []}}
+  - name: "@include and @skip follow the variables"
+    verdict: passed
+    query: "query U($mail: Boolean!) { user(id: \"1\") { id email @include(if: $mail) name @skip(if: true) } }"
+    variables: {mail: false}
+    response: {data: {user: {id: "1"}}}
+  - name: An included field must come back
+    verdict: failed
+    query: "query U($mail: Boolean = true) { user(id: \"1\") { id email @include(if: $mail) } }"
+    response: {data: {user: {id: "1"}}}

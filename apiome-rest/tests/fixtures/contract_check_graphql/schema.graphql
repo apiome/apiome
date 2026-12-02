@@ -1,0 +1,60 @@
+"""The shop the GraphQL fixtures call (SCT-8.2)."""
+scalar DateTime
+
+enum OrderStatus {
+  NEW
+  PAID
+  SHIPPED
+  HELD @deprecated(reason: "Use NEW.")
+}
+
+interface Node {
+  id: ID!
+}
+
+type User implements Node {
+  id: ID!
+  email: String!
+  name: String
+  nickname: String @deprecated(reason: "Use name.")
+  orders(first: Int = 10): [Order!]!
+}
+
+type Order implements Node {
+  id: ID!
+  status: OrderStatus!
+  total: Float!
+  lines: Int!
+  paid: Boolean!
+  placedAt: DateTime
+  buyer: User
+}
+
+union SearchResult = User | Order
+
+input OrderLineInput {
+  sku: String!
+  quantity: Int! = 1
+}
+
+input OrderInput {
+  buyerId: ID!
+  lines: [OrderLineInput!]!
+  note: String
+}
+
+type Query {
+  user(id: ID!): User
+  orders(status: OrderStatus, first: Int): [Order!]!
+  node(id: ID!): Node
+  search(text: String!): [SearchResult!]!
+}
+
+type Mutation {
+  placeOrder(input: OrderInput!): Order!
+  cancelOrder(id: ID!): Order
+}
+
+type Subscription {
+  orderPlaced: Order!
+}

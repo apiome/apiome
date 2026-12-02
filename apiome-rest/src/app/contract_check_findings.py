@@ -130,7 +130,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 
 #: Every rule code a check can report. The request rules are SCT-2.2's; SCT-2.3 adds the
 #: response rules, SCT-8.1 the ``message.*`` rules of an event message
-#: (:mod:`app.contract_check_message`) and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: (:mod:`app.contract_check_message`), SCT-8.2 the ``graphql.*`` rules of a GraphQL call
+#: (:mod:`app.contract_check_graphql`) and SCT-4.2 the ``workflow.*`` rules of a trace check
 #: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
@@ -270,6 +271,102 @@ RULES: Dict[str, Rule] = _rules(
         "The payload does not satisfy its schema (JSON Schema, Avro or Protobuf).",
     ),
     Rule(
+        "graphql.document.syntax",
+        "document",
+        SEVERITY_ERROR,
+        "The request's GraphQL document does not parse.",
+    ),
+    Rule(
+        "graphql.document.invalid",
+        "document",
+        SEVERITY_ERROR,
+        "The document breaks a GraphQL validation rule that has no code of its own.",
+    ),
+    Rule(
+        "graphql.document.operation",
+        "document",
+        SEVERITY_ERROR,
+        "No operation of the document can be run: `operationName` picks none, or the schema has no such operations.",
+    ),
+    Rule(
+        "graphql.field.unknown",
+        "document",
+        SEVERITY_ERROR,
+        "The document selects a field its type does not declare.",
+    ),
+    Rule(
+        "graphql.field.deprecated",
+        "document",
+        SEVERITY_WARNING,
+        "The document uses a deprecated field, argument or enum value.",
+    ),
+    Rule(
+        "graphql.argument.unknown",
+        "document",
+        SEVERITY_ERROR,
+        "The document passes an argument the field or directive does not declare.",
+    ),
+    Rule(
+        "graphql.argument.required",
+        "document",
+        SEVERITY_ERROR,
+        "A required argument is not passed.",
+    ),
+    Rule(
+        "graphql.argument.type",
+        "document",
+        SEVERITY_ERROR,
+        "An argument's value, or the variable passed for it, does not fit the argument's type.",
+    ),
+    Rule(
+        "graphql.variable.type",
+        "variables",
+        SEVERITY_ERROR,
+        "A variable does not fit the type the operation declares for it, or is required and missing.",
+    ),
+    Rule(
+        "graphql.variable.undeclared",
+        "variables",
+        SEVERITY_WARNING,
+        "A variable was sent that the operation does not declare.",
+    ),
+    Rule(
+        "graphql.response.shape",
+        "response",
+        SEVERITY_ERROR,
+        "The response is not a GraphQL response: an object of `data`, `errors` and `extensions`.",
+    ),
+    Rule(
+        "graphql.errors.shape",
+        "errors",
+        SEVERITY_ERROR,
+        "`errors` is empty, or an error in it is not shaped as GraphQL asks.",
+    ),
+    Rule(
+        "graphql.data.missing",
+        "data",
+        SEVERITY_ERROR,
+        "`data` leaves out a field the document selects.",
+    ),
+    Rule(
+        "graphql.data.undeclared",
+        "data",
+        SEVERITY_ERROR,
+        "`data` carries a field the document does not select.",
+    ),
+    Rule(
+        "graphql.data.type",
+        "data",
+        SEVERITY_ERROR,
+        "A value in `data` does not fit its field's type.",
+    ),
+    Rule(
+        "graphql.data.null",
+        "data",
+        SEVERITY_ERROR,
+        "A value in `data` is null where its type does not allow null.",
+    ),
+    Rule(
         "workflow.step.operation",
         "step",
         SEVERITY_ERROR,
@@ -353,6 +450,22 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "message.correlation-id.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
     "message.payload.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "message.payload.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.document.syntax": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.document.invalid": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.document.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.field.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.field.deprecated": {PROFILE_STRICT: _W, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "graphql.argument.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.argument.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.argument.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.variable.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.variable.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "graphql.response.shape": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "graphql.errors.shape": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "graphql.data.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.data.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "graphql.data.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "graphql.data.null": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},

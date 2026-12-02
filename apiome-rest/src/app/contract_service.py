@@ -30,6 +30,13 @@ import json
 from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
+from .contract_check_graphql import (
+    NO_GRAPHQL_SCHEMA,
+    OUTCOME_NO_SCHEMA,
+    GraphqlChecker,
+    graphql_checker,
+    is_graphql_exchange,
+)
 from .contract_check_message import OUTCOME_NO_CHANNEL, MessageChecker, is_message_exchange
 from .contract_check_resolve import OperationIndex, Resolution, resolve_exchange
 from .contract_check_service import CheckError, CheckSpec, load_spec
@@ -111,6 +118,7 @@ class BoundVersion:
     spec: Optional[CheckSpec] = field(default=None, compare=False, repr=False)
     _index: List[OperationIndex] = field(default_factory=list, compare=False, repr=False)
     _messages: List[Optional[MessageChecker]] = field(default_factory=list, compare=False, repr=False)
+    _graphql: List[Optional[GraphqlChecker]] = field(default_factory=list, compare=False, repr=False)
 
     def index(self) -> Optional[OperationIndex]:
         """The document's operation index, built once (``None`` without a document)."""
@@ -122,7 +130,8 @@ class BoundVersion:
 
     def resolve(self, exchange: Mapping[str, Any]) -> Resolution:
         """Where a stored exchange lands in the version: an operation, or — for an event message
-        (SCT-8.1) — a message of its AsyncAPI document, which is read on the first message case.
+        (SCT-8.1) — a message of its AsyncAPI document, or — for a GraphQL call (SCT-8.2) — a root
+        field of its GraphQL schema. Each is read on the first case that needs it.
 
         Args:
             exchange: The stored exchange.
@@ -130,6 +139,12 @@ class BoundVersion:
         Returns:
             The resolution.
         """
+        if is_graphql_exchange(exchange):
+            if not self._graphql:
+                self._graphql.append(graphql_checker(self.spec.graphql_sdl() if self.spec is not None else None))
+            if self._graphql[0] is None:
+                return Resolution(OUTCOME_NO_SCHEMA, NO_GRAPHQL_SCHEMA)
+            return self._graphql[0].resolve(exchange)
         if not is_message_exchange(exchange):
             return resolve_exchange(self.index() or OperationIndex(), exchange)
         if not self._messages:

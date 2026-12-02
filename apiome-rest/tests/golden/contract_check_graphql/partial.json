@@ -1,0 +1,265 @@
+{
+  "fixture": "partial",
+  "byVerdict": {
+    "passed": 3,
+    "failed": 6,
+    "unchecked": 0
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 2
+  },
+  "calls": [
+    {
+      "name": "Partial data beside errors",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user",
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Null where the schema does not allow it, errors or not",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.null",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user/email",
+          "specPointer": "/types/User/fields/email",
+          "message": "data/user/email is null, and its type 'String!' does not allow null",
+          "expected": "String!"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A null item of a list that allows none",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.null",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/1",
+          "specPointer": "/types/Query/fields/orders",
+          "message": "data/orders/1 is null, and its type 'Order!' does not allow null",
+          "expected": "Order!"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A refused request has errors and no data",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Null data with errors",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Null data and no errors",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.null",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data",
+          "specPointer": "/types/Query",
+          "message": "`data` is null and no `errors` say why"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Errors that are not shaped as errors",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors/0",
+          "specPointer": "",
+          "message": "error 1: an error needs a `message` text"
+        },
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors/1",
+          "specPointer": "",
+          "message": "error 2: an error is an object"
+        },
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors/2/extensions",
+          "specPointer": "",
+          "message": "error 3: `extensions` is an object"
+        },
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors/2/locations",
+          "specPointer": "",
+          "message": "error 3: `locations` is a list of {line, column}, both from 1"
+        },
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors/2/path",
+          "specPointer": "",
+          "message": "error 3: `path` is a list of response keys and list positions"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An empty errors list",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.errors.shape",
+          "severity": "error",
+          "part": "errors",
+          "exchangePointer": "/response/body/json/errors",
+          "specPointer": "",
+          "message": "`errors` must be a list with at least one error"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Not a GraphQL response",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.response.shape",
+          "severity": "error",
+          "part": "response",
+          "exchangePointer": "/response/body/json",
+          "specPointer": "",
+          "message": "the response has neither `data` nor `errors`"
+        },
+        {
+          "code": "graphql.response.shape",
+          "severity": "error",
+          "part": "response",
+          "exchangePointer": "/response/body/json/status",
+          "specPointer": "",
+          "message": "a GraphQL response has no 'status'; it holds `data`, `errors` and `extensions`",
+          "actual": "status"
+        }
+      ],
+      "unchecked": []
+    }
+  ]
+}

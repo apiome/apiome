@@ -1,0 +1,52 @@
+description: Queries — what a document may select and pass, and what must come back.
+calls:
+  - name: A query that fits
+    verdict: passed
+    query: "{ user(id: \"1\") { id email name } }"
+    response: {data: {user: {id: "1", email: ada@example.com, name: null}}}
+  - name: An alias names the response key
+    verdict: passed
+    query: "{ ada: user(id: \"1\") { mail: email } }"
+    response: {data: {ada: {mail: ada@example.com}}}
+  - name: Two root fields
+    verdict: passed
+    query: "{ user(id: \"1\") { id } orders(first: 1) { id status total lines paid } }"
+    response: {data: {user: {id: "1"}, orders: [{id: "7", status: PAID, total: 12, lines: 2, paid: true}]}}
+  - name: A document on its own
+    verdict: passed
+    query: "{ orders { id } }"
+  - name: An unknown field
+    verdict: failed
+    query: "{ user(id: \"1\") { phone } }"
+  - name: An unknown argument, and a required one left out
+    verdict: failed
+    query: "{ user(email: \"ada@example.com\") { id } }"
+  - name: An argument of the wrong type
+    verdict: failed
+    query: "{ orders(first: \"ten\") { id } }"
+  - name: A deprecated field is a warning
+    verdict: passed
+    query: "{ user(id: \"1\") { nickname } orders(status: HELD) { id } }"
+  - name: A document that does not parse
+    verdict: failed
+    query: "{ user(id: \"1\") { id }"
+  - name: The spec rejects an unknown field, as expected
+    verdict: passed
+    expect: invalid
+    query: "{ user(id: \"1\") { phone } }"
+  - name: An object without a selection
+    verdict: failed
+    query: "{ user(id: \"1\") }"
+    response: {data: {user: {id: "1"}}}
+  - name: An answer of the wrong types
+    verdict: failed
+    query: "{ orders { id status total lines paid placedAt } }"
+    response: {data: {orders: [{id: 7, status: LOST, total: "12", lines: 1.5, paid: 1, placedAt: "2026-12-02"}]}}
+  - name: An answer that leaves out a field and adds another
+    verdict: failed
+    query: "{ user(id: \"1\") { id email } }"
+    response: {data: {user: {id: "1", phone: "555"}}}
+  - name: A list where one value belongs, and the other way round
+    verdict: failed
+    query: "{ user(id: \"1\") { id } orders { id } }"
+    response: {data: {user: [{id: "1"}], orders: {id: "7"}}}

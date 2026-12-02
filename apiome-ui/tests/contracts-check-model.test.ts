@@ -263,6 +263,9 @@ describe('Paste', () => {
       named,
     ]);
     expect(withOperation([named], null)).toEqual([named]);
+    const graphql = { protocol: 'graphql', request: { body: { json: { query: '{ me }' } } } };
+    expect(exchangesOf(graphql)).toEqual([graphql]);
+    expect(withOperation([graphql], { operationId: 'picked' })).toEqual([graphql]);
   });
 });
 
@@ -347,6 +350,8 @@ describe('reading the report', () => {
     expect(entry.resolution.operation).toEqual({ operationId: 'createPayment', method: 'POST', path: '/payments' });
     expect(resolutionText(entry.resolution)).toBe('matched by path and method');
     expect(resolutionText({ ...entry.resolution, source: 'hint' })).toBe('the operation you picked');
+    const graphql = { operationId: 'Query.user', method: 'QUERY', path: 'user' };
+    expect(resolutionText({ ...entry.resolution, operation: graphql })).toBe('the first field the document calls');
     expect(resultTiles(entry)).toEqual({ errors: 2, warnings: 1, unchecked: 0, ignored: 0 });
     const ambiguous = readReport(fixture.ambiguous)!.entries[0];
     expect(ambiguous.resolution.candidates.map((candidate) => candidate.operationId)).toEqual(['getPayment', 'getLatestPayment']);

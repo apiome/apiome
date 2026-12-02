@@ -1,0 +1,4 @@
+{
+  "protocol": "graphql",
+  "request": {"body": {"contentType": "application/json", "json": {"query": "{ orders { id } }"}}}
+}

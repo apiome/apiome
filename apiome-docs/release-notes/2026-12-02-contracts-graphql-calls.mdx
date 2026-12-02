@@ -1,0 +1,24 @@
+---
+slug: contracts-graphql-calls
+title: "Check GraphQL calls against your schema"
+description: "A GraphQL document, its variables and its answer are checked against a version's schema."
+authors: [apiome]
+---
+
+A contract check now reads GraphQL calls. Give it a document, its variables and the answer that came
+back, and it is checked against the GraphQL schema of the version you choose. See
+[GraphQL calls](/ship/contracts/contracts-other-protocols#graphql-calls).
+
+{/* truncate */}
+
+- **The document and its variables.** Unknown fields and arguments, missing required arguments and
+  values of the wrong type are errors. Deprecated fields, arguments and enum values are warnings.
+- **The answer.** `data` is read against what the document selects — aliases, fragments, interfaces
+  and unions included — and every value against its field's type. `errors` are checked for their
+  shape. A partial answer fits; a `null` where the schema does not allow one does not.
+- **Sixteen new `graphql.*` rules**, each with a severity in every strictness profile.
+- **Unchecked is said, not guessed.** A version without a GraphQL schema, a persisted query and the
+  values of custom scalars are **Unchecked**, with the reason.
+- **Everywhere a check runs.** Run `apiome contract check calls.json --from graphql`, send
+  `source: graphql` to `POST …/contracts/check`, or give an exchange document with
+  `protocol: graphql`. A call can be a case of a saved contract and runs like any other.

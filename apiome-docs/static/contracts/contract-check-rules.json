@@ -13,6 +13,166 @@
   ],
   "rules": [
     {
+      "code": "graphql.argument.required",
+      "part": "document",
+      "summary": "A required argument is not passed.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.argument.type",
+      "part": "document",
+      "summary": "An argument's value, or the variable passed for it, does not fit the argument's type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.argument.unknown",
+      "part": "document",
+      "summary": "The document passes an argument the field or directive does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.data.missing",
+      "part": "data",
+      "summary": "`data` leaves out a field the document selects.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.data.null",
+      "part": "data",
+      "summary": "A value in `data` is null where its type does not allow null.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.data.type",
+      "part": "data",
+      "summary": "A value in `data` does not fit its field's type.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.data.undeclared",
+      "part": "data",
+      "summary": "`data` carries a field the document does not select.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "graphql.document.invalid",
+      "part": "document",
+      "summary": "The document breaks a GraphQL validation rule that has no code of its own.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.document.operation",
+      "part": "document",
+      "summary": "No operation of the document can be run: `operationName` picks none, or the schema has no such operations.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.document.syntax",
+      "part": "document",
+      "summary": "The request's GraphQL document does not parse.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.errors.shape",
+      "part": "errors",
+      "summary": "`errors` is empty, or an error in it is not shaped as GraphQL asks.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "graphql.field.deprecated",
+      "part": "document",
+      "summary": "The document uses a deprecated field, argument or enum value.",
+      "severities": {
+        "strict": "warning",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
+      "code": "graphql.field.unknown",
+      "part": "document",
+      "summary": "The document selects a field its type does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.response.shape",
+      "part": "response",
+      "summary": "The response is not a GraphQL response: an object of `data`, `errors` and `extensions`.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "graphql.variable.type",
+      "part": "variables",
+      "summary": "A variable does not fit the type the operation declares for it, or is required and missing.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "graphql.variable.undeclared",
+      "part": "variables",
+      "summary": "A variable was sent that the operation does not declare.",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
       "code": "message.content-type.undeclared",
       "part": "body",
       "summary": "The message's content type is not the one the message (or the document's default) declares.",

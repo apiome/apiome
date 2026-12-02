@@ -102,9 +102,9 @@ def test_every_code_has_a_hand_written_docs_entry(code: str) -> None:
 
 
 def test_codes_are_namespaced_by_side_and_part() -> None:
-    """Every code reads ``<request|response|workflow|message>.<part-ish>.<rule>``."""
+    """Every code reads ``<request|response|workflow|message|graphql>.<part-ish>.<rule>``."""
     for code in RULES:
-        assert re.fullmatch(r"(request|response|workflow|message)\.[a-z-]+\.[a-z-]+", code), code
+        assert re.fullmatch(r"(request|response|workflow|message|graphql)\.[a-z-]+\.[a-z-]+", code), code
 
 
 # ===========================================================================

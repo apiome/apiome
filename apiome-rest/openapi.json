@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.749.0",
+    "version": "1.750.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -31775,7 +31775,7 @@
           "contracts"
         ],
         "summary": "Check exchanges against a version",
-        "description": "Check recorded HTTP exchanges \u2014 requests, responses or both \u2014 and event messages against one version of a spec, and store nothing.\n\n- **`spec`** \u2014 `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).\n- **`spec_document`** \u2014 instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) \u2014 `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n- **Exchanges** \u2014 exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command or event messages; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n- **Event messages** (SCT-8.1) \u2014 an exchange with `protocol: message` carries a `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is checked against the version's AsyncAPI document: it is resolved to a channel (by id or address template) and one of its messages (by `messageId`, correlation id or payload), then its content type, headers, Kafka key, correlation id and payload \u2014 JSON Schema, Avro or Protobuf \u2014 are checked (`message.*` codes). `source: message` reads messages written plainly: one, an array or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType, payload | payloadBase64}`. A message that lands on no single message of the version is `unchecked`.\n- **Options** \u2014 `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).\n\nThe report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation and message of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.\n\nA batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) \u2014 never answered in part. Requires `versions:view`; API keys need `contracts:check`.",
+        "description": "Check recorded HTTP exchanges \u2014 requests, responses or both \u2014 event messages and GraphQL calls against one version of a spec, and store nothing.\n\n- **`spec`** \u2014 `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).\n- **`spec_document`** \u2014 instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) \u2014 `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n- **Exchanges** \u2014 exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages or GraphQL calls; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.\n- **Event messages** (SCT-8.1) \u2014 an exchange with `protocol: message` carries a `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is checked against the version's AsyncAPI document: it is resolved to a channel (by id or address template) and one of its messages (by `messageId`, correlation id or payload), then its content type, headers, Kafka key, correlation id and payload \u2014 JSON Schema, Avro or Protobuf \u2014 are checked (`message.*` codes). `source: message` reads messages written plainly: one, an array or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType, payload | payloadBase64}`. A message that lands on no single message of the version is `unchecked`.\n- **GraphQL calls** (SCT-8.2) \u2014 an exchange with `protocol: graphql` is an HTTP exchange whose request carries a GraphQL document, and is checked against the version's GraphQL schema: the document (unknown fields and arguments, argument types; deprecated fields are warnings), `operationName`, the variables, and the response \u2014 its `data` against what the document selects, and the shape of its `errors` (`graphql.*` codes). `source: graphql` reads calls written plainly: one or an array of `{query, variables, operationName, response, status}`. A version without a GraphQL schema, or a request without a readable document, leaves the call `unchecked`.\n- **Options** \u2014 `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider` or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`, a required `reason`, an optional `expires`) and `base_path` (replaces the spec's servers).\n\nThe report has one entry per exchange (verdict `passed`, `failed` or `unchecked`, the resolved operation and the findings), a `summary` (counts by verdict, by operation and by code), `coverage` (every operation, message and root field of the version and how many exchanges reached it) and the expired ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders the same report in that format.\n\nA batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`) \u2014 never answered in part. Requires `versions:view`; API keys need `contracts:check`.",
         "operationId": "check_contract_exchanges_v1_tenants__tenant_slug__contracts_check_post",
         "parameters": [
           {
@@ -31891,7 +31891,7 @@
             "description": "`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` (over 5,000 exchanges or a body over 2 MiB), `contracts-check-spec-too-large` (a `spec_document` over its limit) or `contracts-check-over-time-budget` (split the batch)."
           },
           "422": {
-            "description": "`contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations and no AsyncAPI channels)."
+            "description": "`contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the version has no HTTP operations, no AsyncAPI channels and no GraphQL schema)."
           },
           "429": {
             "description": "`contracts-check-rate-limited`: over the workspace's budget; see `Retry-After`."
@@ -32021,7 +32021,7 @@
                         "description": "Request body for checkexchangesagainstaversionrequest."
                       }
                     ],
-                    "description": "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command or event messages (`message`).",
+                    "description": "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`).",
                     "title": "Input"
                   },
                   "source": {
@@ -32032,7 +32032,8 @@
                           "har",
                           "http",
                           "curl",
-                          "message"
+                          "message",
+                          "graphql"
                         ],
                         "type": "string",
                         "description": "Request body for checkexchangesagainstaversionrequest."
@@ -317466,7 +317467,7 @@
               }
             ],
             "title": "Input",
-            "description": "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command or event messages (`message`)."
+            "description": "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`)."
           },
           "source": {
             "anyOf": [
@@ -317477,7 +317478,8 @@
                   "har",
                   "http",
                   "curl",
-                  "message"
+                  "message",
+                  "graphql"
                 ],
                 "description": "Request body for contract cases add."
               },
@@ -317592,7 +317594,7 @@
               }
             ],
             "title": "Input",
-            "description": "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command or event messages (`message`)."
+            "description": "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`) or GraphQL calls (`graphql`)."
           },
           "source": {
             "anyOf": [
@@ -317603,7 +317605,8 @@
                   "har",
                   "http",
                   "curl",
-                  "message"
+                  "message",
+                  "graphql"
                 ],
                 "description": "Request body for contract create."
               },

@@ -1,0 +1,11 @@
+[
+  {
+    "name": "One user",
+    "query": "query U($id: ID!) { user(id: $id) { email } }",
+    "variables": {"id": "1"},
+    "operationName": "U",
+    "response": {"data": {"user": {"email": "ada@example.com"}}}
+  },
+  {"name": "A field the schema does not have", "expect": "invalid", "query": "{ user(id: \"1\") { phone } }"},
+  {"query": "{ orders { id } }", "status": 400, "response": {"errors": [{"message": "Not signed in"}]}}
+]

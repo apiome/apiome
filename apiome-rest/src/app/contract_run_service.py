@@ -521,7 +521,9 @@ def _result(plan: RunPlan, entries: Sequence[Mapping[str, Any]]) -> Tuple[str, J
         counts[str(entry.get("verdict"))] = counts.get(str(entry.get("verdict")), 0) + 1
     counts["disabled"] = plan.disabled
     extra = {
-        "coverage": report_coverage(plan.spec.document, coverage_entries(entries), _run_asyncapi(plan, entries)),
+        "coverage": report_coverage(
+            plan.spec.document, coverage_entries(entries), _run_asyncapi(plan, entries), _run_graphql(plan, entries)
+        ),
         "expiredIgnores": [rule.to_dict() for rule in plan.policy.expired_rules(plan.today)],
     }
     return overall_verdict(counts), counts, extra
@@ -541,6 +543,22 @@ def _run_asyncapi(plan: Any, entries: Sequence[Mapping[str, Any]]) -> Optional[M
     if not any(entry.get("protocol") == "message" for entry in entries):
         return None
     return plan.spec.asyncapi_document()
+
+
+def _run_graphql(plan: Any, entries: Sequence[Mapping[str, Any]]) -> Optional[str]:
+    """The version's GraphQL schema, when the run checked a GraphQL call (SCT-8.2).
+
+    Args:
+        plan: The run's plan (its ``spec``).
+        entries: The run's report entries.
+
+    Returns:
+        The SDL, or ``None`` when no entry is a GraphQL call (it is then never read) or the version
+        has none.
+    """
+    if not any(entry.get("protocol") == "graphql" for entry in entries):
+        return None
+    return plan.spec.graphql_sdl()
 
 
 def coverage_entries(entries: Sequence[Mapping[str, Any]]) -> List[Mapping[str, Any]]:

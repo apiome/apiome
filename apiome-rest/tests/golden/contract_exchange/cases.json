@@ -33,6 +33,10 @@
     {"id": "message-list", "source": "message", "input": "message-list.json"},
     {"id": "message-single", "source": "message", "input": "message-single.json"},
     {"id": "json-message", "source": "json", "input": "json-message.json"},
-    {"id": "err-message-field", "source": "message", "input": "err-message-field.json"}
+    {"id": "err-message-field", "source": "message", "input": "err-message-field.json"},
+    {"id": "graphql-calls", "source": "graphql", "input": "graphql-calls.json"},
+    {"id": "graphql-single", "source": "graphql", "input": "graphql-single.json"},
+    {"id": "json-graphql", "source": "json", "input": "json-graphql.json"},
+    {"id": "err-graphql-field", "source": "graphql", "input": "err-graphql-field.json"}
   ]
 }

@@ -1,11 +1,15 @@
 ---
-title: "Event messages and AsyncAPI"
-description: Check Kafka, AMQP and WebSocket messages against the channels of an AsyncAPI version.
+title: "Event messages and GraphQL"
+description: Check event messages against AsyncAPI channels and GraphQL calls against a schema.
 sidebar_position: 8.5
-tags: [contracts, testing, asyncapi, events, messages, kafka, amqp, websocket, avro, protobuf, channels, reference]
+tags: [contracts, testing, graphql, asyncapi, events, messages, kafka, amqp, websocket, avro, protobuf, channels, reference]
 ---
 
 import Screenshot from '@site/src/components/Screenshot';
+
+A contract check reads two more kinds of exchange than plain HTTP calls: **event messages**, checked
+against the AsyncAPI document of a version, and [**GraphQL calls**](#graphql-calls), checked against
+its GraphQL schema. This page starts with messages.
 
 Not every call is a request and a response. A service that publishes `order.created` to a topic makes
 a promise too: about the headers it sends, the key it partitions on and the shape of the payload.
@@ -250,8 +254,8 @@ Because a message is named like an operation, an ignore rule's `operation` takes
 `MESSAGE orders.{region}.created`, and the report's `coverage` lists the version's messages beside
 its operations.
 
-A version with AsyncAPI channels and no HTTP operations can be checked. A version with neither is
-refused with `422 contracts-check-spec-unreadable`.
+A version with AsyncAPI channels and no HTTP operations can be checked. A version with no HTTP
+operations, no channels and no GraphQL schema is refused with `422 contracts-check-spec-unreadable`.
 
 ## In a saved contract
 
@@ -281,7 +285,7 @@ correlation id are kept as they are, so do not put a secret in either.
 To change a message case over the API, `PATCH …/contracts/{slug}/cases/{case_id}` takes the new
 message in `event`. The field is not called `message` because `message` is the revision's note.
 
-## What is not checked
+## What is not checked in a message
 
 - **Channel parameters.** `orders.eu.created` matches `orders.{region}.created`; `eu` is not checked
   against the parameter's `enum`.
@@ -289,6 +293,210 @@ message in `event`. The field is not called `message` because `message` is the r
   WebSocket handshake's query and headers.
 - **Delivery.** A check reads a recorded message. It does not connect to a broker, and it says
   nothing about ordering, retries or timing.
+
+## GraphQL calls
+
+In OpenAPI terms every GraphQL call is the same operation: a `POST` of some JSON. What it promises
+is in the schema. A check reads a GraphQL call against the **GraphQL schema** of a version: the
+document you send, its variables, and the answer that came back.
+
+The version needs an imported GraphQL schema; see [Import any format](../../bring-in/import-any-format.mdx).
+
+### What a GraphQL call is
+
+Write a call plainly: what you send to the server, and the response body as it came back.
+
+```json title="calls.json"
+[
+  {
+    "name": "One user",
+    "query": "query U($id: ID!) { user(id: $id) { email } }",
+    "variables": { "id": "1" },
+    "operationName": "U",
+    "response": { "data": { "user": { "email": "ada@example.com" } } }
+  }
+]
+```
+
+One call and an array of calls both read.
+
+| Field | What it holds |
+| --- | --- |
+| `query` | **Required.** The GraphQL document: queries, mutations, subscriptions and fragments. |
+| `variables` | The variable values, as an object. |
+| `operationName` | Which operation of the document runs. Needed when it defines more than one. |
+| `extensions` | Kept with the request; not checked. |
+| `response` | The whole response body: `data`, `errors` and `extensions`. Leave it out to check the document alone. |
+| `status` | The response's HTTP status. `200` when left out; not checked. |
+| `name`, `expect` | A name for the report, and `invalid` for a [negative case](contract-findings.mdx#negative-cases). |
+
+Inside an [exchange document](exchange-format.mdx) a GraphQL call is an HTTP exchange with
+`protocol: graphql`. To check a call from a capture, set that field on its exchange:
+
+```json
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "graphql",
+      "name": "One user",
+      "request": {
+        "method": "POST",
+        "url": "https://shop.example.com/graphql",
+        "body": { "contentType": "application/json", "json": { "query": "{ user(id: \"1\") { email } }" } }
+      },
+      "response": {
+        "status": 200,
+        "body": { "contentType": "application/json", "json": { "data": { "user": { "email": "ada@example.com" } } } }
+      }
+    }
+  ]
+}
+```
+
+The document is read from a JSON body, an `application/graphql` body or the query parameters of a
+`GET`. A GraphQL exchange needs a `request`, because the response is read against what its document
+selects. It takes no `operation`: the document names the fields it calls. A request that names no
+`method`, `url` or `path` is a `POST`.
+
+### What is checked in a GraphQL call
+
+| Part | The rule |
+| --- | --- |
+| Document | It parses, and it passes GraphQL's own validation against the schema: unknown fields and arguments, missing required arguments, values of the wrong type, fragments and directives. |
+| Deprecated | A deprecated field, argument or enum value in the document is a **warning**. |
+| Operation | `operationName` picks one operation, and the schema has operations of that kind. |
+| Variables | Each value fits the type the operation declares for it. A variable it does not declare is a warning. |
+| Response | It is an object of `data`, `errors` and `extensions`, with `data` or `errors` at least. |
+| Errors | `errors` is not empty. Each error has a `message`; `locations`, `path` and `extensions` have their shape when present. |
+| Data | `data` holds exactly what the document selects, under its aliases, and every value fits its field's type. |
+
+The rule codes start with `graphql.` and are listed under
+[GraphQL rules](contract-findings.mdx#graphql-rules). A finding about the document gives the line and
+column. One about a variable or the answer points at it
+(`/request/body/json/variables/id`, `/response/body/json/data/user/email`). A schema has no JSON
+Pointers, so `specPointer` is a path through its parts: `/types/Query/fields/user/args/id`.
+
+**Partial answers.** A field that failed is `null` beside an entry in `errors`. That fits when the
+field may be null. A `null` where the schema says `!` is a finding, errors or not, and so is
+`data: null` without `errors`. An answer with `errors` alone — a refused request — fits: the check
+asks whether the answer keeps to the contract, not whether the call worked.
+
+**Interfaces and unions.** Select `__typename` and each value is read as the type it names. Without
+it, the value is read as the types whose selected fields fit it best.
+
+**`@skip` and `@include`** follow the variables you sent. When a condition is not known, the field
+may be there or not.
+
+**Read the response as** works as for HTTP. In the **Consumer** reading, a selected field that is not
+in `data` is not a finding.
+
+### When a GraphQL call is unchecked
+
+| Outcome | What happened | What to do |
+| --- | --- | --- |
+| `no-schema` | The version has no GraphQL schema, or it cannot be read. | Check against the version that has one. |
+| `no-document` | The request carries no document that can be read: a persisted query, a batch of calls in one request, or a document over 15,000 tokens. | Send the document in `query`, one call per exchange. |
+
+Some parts of a checked call can stay unchecked, and the result lists them: values of a **custom
+scalar** such as `DateTime` (the schema does not say what they hold), and a response body that is
+not JSON.
+
+### GraphQL calls from the CLI
+
+The source is detected; name it with `--from graphql` when you want to be explicit:
+
+```bash
+apiome contract check calls.json --from graphql --project shop --version 1.0.0
+```
+
+```text
+Contract check against project/shop/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 One user
+    POST → QUERY user (Query.user)
+
+[passed] #2 A field the schema does not have
+    POST → QUERY user (Query.user)
+    error  graphql.field.unknown  Cannot query field 'phone' on type 'User'. (line 1, column 19) at /request/body/json/query
+    The spec rejects this negative case, as expected: graphql.field.unknown.
+
+[passed] #3 POST
+    QUERY orders (Query.orders)
+
+[failed] #4 A value of the wrong type
+    POST → QUERY user (Query.user)
+    warning  graphql.field.deprecated  The field User.nickname is deprecated. Use name. (line 1, column 25) at /request/body/json/query
+    error    graphql.data.type         expected String but got 7 at /response/body/json/data/user/email
+
+Summary: 3 passed · 1 failed · 0 unchecked
+Coverage: 2 of 7 operations (29%)
+```
+
+`--operation` is not set on a GraphQL call, and `--spec FILE` reads OpenAPI and Swagger only.
+
+### GraphQL calls in the app
+
+On **Contracts → Check**, open **Paste** or **Upload** and give an exchange document whose exchanges
+have `protocol: graphql`, then click **Check**. The plain form above is for the CLI and the API. A
+GraphQL case of a saved contract is read-only in the case editor; change it from the **Check** tab
+or in the [contract file](contract-files.mdx).
+
+### GraphQL calls from the API
+
+Send calls to [`POST /v1/tenants/{tenant}/contracts/check`](/reference/rest/contracts): `input` with
+`source: "graphql"` takes calls written plainly, `exchanges` takes an exchange document.
+
+In the report a call has `"protocol": "graphql"`, and its resolved `operation` is the first root
+field the document calls:
+
+```json
+{
+  "operationId": "Query.user",
+  "method": "QUERY",
+  "path": "user",
+  "pointer": "/types/Query/fields/user",
+  "protocol": "graphql",
+  "fields": ["Query.user"],
+  "operationName": "U"
+}
+```
+
+An ignore rule's `operation` takes `Query.user` or `QUERY user`. The report's `coverage` lists the
+schema's root fields beside the operations, and a call counts for every root field it selects.
+
+### GraphQL calls in a saved contract
+
+```yaml title="shop.contract.yaml"
+format: apiome.contract/v1
+name: Shop
+project: shop
+cases:
+  - name: One user
+    protocol: graphql
+    request:
+      method: POST
+      body:
+        json:
+          query: "query U($id: ID!) { user(id: $id) { email } }"
+          variables: { id: "1" }
+    response:
+      status: 200
+      body:
+        json: { data: { user: { email: ada@example.com } } }
+```
+
+When a case is saved, credentials in its headers, its variables and its answer are replaced with a
+placeholder, as for an HTTP case. **Pass secrets as variables, never inside the document**: a
+password written into `query` is text like any other and is kept, unless it looks like a known kind
+of token — then the whole document is replaced.
+
+### What is not checked in a GraphQL call
+
+- The HTTP status, the headers and the URL.
+- Deprecated input fields sent through a variable.
+- A subscription's stream: one recorded event is checked like an answer.
 
 ## Related
 

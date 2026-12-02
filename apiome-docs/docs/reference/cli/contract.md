@@ -46,7 +46,7 @@ apiome contract check [OPTIONS] [FILE]...
 | `--catalog` | text |  |  | Catalog item slug or id to check against, instead of --project. |
 | `--version` | text |  |  | Version label (drafts included), revision id, 'latest' or 'latest-published' (projects only). Required with --project / --catalog. |
 | `--spec` | text |  |  | Check against this OpenAPI / Swagger file (or folder, or .zip / .tar.gz) instead of an imported version. Normalized in memory on the server; nothing is stored. |
-| `--from` | text |  |  | How to read the files: json, har, http, curl, message. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document. |
+| `--from` | text |  |  | How to read the files: json, har, http, curl, message, graphql. Detected per file when left out. `message` reads event messages, checked against the version's AsyncAPI document; `graphql` reads GraphQL calls, checked against its GraphQL schema. |
 | `--operation` | text |  |  | The operation to check against, as an operationId or 'METHOD /path/{template}'. Set on every exchange that names none. |
 | `--request-body` | path |  |  | Check a request body on its own (needs --operation). |
 | `--response-body` | path |  |  | Check a response body on its own (needs --operation and --status). |

@@ -1,0 +1,98 @@
+{
+  "fixture": "mutations",
+  "byVerdict": {
+    "passed": 2,
+    "failed": 2,
+    "unchecked": 0
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 2
+  },
+  "calls": [
+    {
+      "name": "A mutation that fits",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Mutation.placeOrder",
+        "method": "MUTATION",
+        "path": "placeOrder",
+        "pointer": "/types/Mutation/fields/placeOrder",
+        "protocol": "graphql",
+        "fields": [
+          "Mutation.placeOrder"
+        ],
+        "operationName": "Place"
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "An input object with an unknown field",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Mutation.placeOrder",
+        "method": "MUTATION",
+        "path": "placeOrder",
+        "pointer": "/types/Mutation/fields/placeOrder",
+        "protocol": "graphql",
+        "fields": [
+          "Mutation.placeOrder"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.argument.type",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Mutation/fields/placeOrder/args/input",
+          "message": "Field 'coupon' is not defined by type 'OrderInput'. (line 1, column 56)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An unknown mutation",
+      "verdict": "failed",
+      "operation": {
+        "operationId": null,
+        "method": "MUTATION",
+        "path": "Mutation",
+        "pointer": "/types/Mutation",
+        "protocol": "graphql",
+        "fields": [],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.field.unknown",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Mutation",
+          "message": "Cannot query field 'refundOrder' on type 'Mutation'. (line 1, column 12)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "One event of a subscription",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Subscription.orderPlaced",
+        "method": "SUBSCRIPTION",
+        "path": "orderPlaced",
+        "pointer": "/types/Subscription/fields/orderPlaced",
+        "protocol": "graphql",
+        "fields": [
+          "Subscription.orderPlaced"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    }
+  ]
+}

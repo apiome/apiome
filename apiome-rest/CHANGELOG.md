@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.929.0] - 2026-12-02
+
+### Added
+- **GraphQL calls checked against a GraphQL schema (SCT-8.2, #7419).** OpenAPI 1.750.0. No migration.
+  - An `apiome.contract.exchange/v1` exchange may be `protocol: graphql`: an HTTP exchange whose
+    request carries a GraphQL document. `POST /v1/tenants/{tenant}/contracts/check` checks it against
+    the version's imported GraphQL schema.
+  - Checks: the document (GraphQL's own validation rules; deprecated fields, arguments and enum values
+    are warnings), `operationName`, the variables, the response envelope, the shape of `errors`, and
+    `data` against the selection set — aliases, fragments, interfaces, unions, `@skip` / `@include` and
+    partial `data`. Built-in scalars use the contract suite's GraphQL adapter. Sixteen new `graphql.*`
+    rule codes with a severity in every profile.
+  - `source: graphql` (and its detection) reads calls written plainly: one or an array of `{query,
+    variables, operationName, response, status}`.
+  - A version without a GraphQL schema (`no-schema`) and a request without a readable document
+    (`no-document`) leave the call `unchecked`; values of custom scalars are an unchecked part.
+  - GraphQL cases are stored, redacted, written to contract files, run and counted: coverage lists the
+    schema's root fields. A GraphQL version is no longer refused with `contracts-check-spec-unreadable`.
+
+### Fixed
+- A workflow trace step with a `protocol` other than `http` is refused, as the published schema says.
+
 ## [1.928.0] - 2026-12-02
 
 ### Added

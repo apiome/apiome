@@ -16,7 +16,9 @@ SCT-EPIC-2 together and stores nothing:
    its request and response checked (SCT-2.2 / 2.3), and the profile and ignore rules applied
    (SCT-2.4). An exchange with ``protocol: message`` (SCT-8.1) is resolved to a channel and a
    message of the revision's AsyncAPI document instead and checked by
-   :mod:`app.contract_check_message`; that document is read only when a batch holds a message.
+   :mod:`app.contract_check_message`; one with ``protocol: graphql`` (SCT-8.2) is checked against
+   the revision's GraphQL schema by :mod:`app.contract_check_graphql`. Each of the two is read only
+   when a batch needs it.
    The whole batch is checked within ``contracts_check_time_budget_seconds`` or refused
    — never answered in part.
 4. **The report**: one entry per exchange (verdict, resolution, findings), a summary (counts by
@@ -46,6 +48,13 @@ from .contract_check_findings import (
     VERDICT_PASSED,
     VERDICT_UNCHECKED,
     VERDICTS,
+)
+from .contract_check_graphql import (
+    NO_GRAPHQL_SCHEMA,
+    OUTCOME_NO_SCHEMA,
+    GraphqlChecker,
+    graphql_checker,
+    is_graphql_exchange,
 )
 from .contract_check_message import (
     METHOD_MESSAGE,
@@ -180,11 +189,11 @@ class CheckRequestBody(BaseModel):
     input: Optional[str] = Field(
         default=None,
         description=(
-            "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command "
-            "or event messages (`message`)."
+            "Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl "
+            "command, event messages (`message`) or GraphQL calls (`graphql`)."
         ),
     )
-    source: Optional[Literal["json", "har", "http", "curl", "message"]] = Field(
+    source: Optional[Literal["json", "har", "http", "curl", "message", "graphql"]] = Field(
         default=None, description="How to read `input`; detected when left out. Only with `input`."
     )
     profile: Literal["strict", "balanced", "lenient"] = Field(
@@ -317,6 +326,9 @@ class CheckSpec:
             checked against (SCT-8.1) — when it is already known.
         asyncapi_loader: Reads that document on first use, so a batch without messages never
             pays for it. Returns ``None`` when the revision has no channels.
+        graphql: The revision's GraphQL schema as SDL, which ``protocol: graphql`` exchanges are
+            checked against (SCT-8.2) — when it is already known.
+        graphql_loader: Reads that schema on first use; ``None`` when the revision has none.
     """
 
     ref: str
@@ -328,6 +340,9 @@ class CheckSpec:
         default=None, compare=False, repr=False
     )
     _asyncapi_loaded: List[Optional[Mapping[str, Any]]] = field(default_factory=list, compare=False, repr=False)
+    graphql: Optional[str] = None
+    graphql_loader: Optional[Callable[[], Optional[str]]] = field(default=None, compare=False, repr=False)
+    _graphql_loaded: List[Optional[str]] = field(default_factory=list, compare=False, repr=False)
 
     def asyncapi_document(self) -> Optional[Mapping[str, Any]]:
         """The revision's AsyncAPI document, read once.
@@ -342,6 +357,20 @@ class CheckSpec:
         if not self._asyncapi_loaded:
             self._asyncapi_loaded.append(self.asyncapi_loader())
         return self._asyncapi_loaded[0]
+
+    def graphql_sdl(self) -> Optional[str]:
+        """The revision's GraphQL schema, read once.
+
+        Returns:
+            The SDL, or ``None`` when the revision has no GraphQL schema.
+        """
+        if self.graphql is not None:
+            return self.graphql
+        if self.graphql_loader is None:
+            return None
+        if not self._graphql_loaded:
+            self._graphql_loaded.append(self.graphql_loader())
+        return self._graphql_loaded[0]
 
 
 def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str, database: Any) -> str:
@@ -395,7 +424,7 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
         CheckError: 400 ``contracts-check-reference-invalid`` for a malformed, ``registry`` or
             type-qualified reference; 404 ``contracts-check-reference-not-found`` when it names
             nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has
-            neither HTTP operations nor AsyncAPI channels to check against.
+            no HTTP operations, AsyncAPI channels or GraphQL schema to check against.
     """
     reference, artifact, revision_id = resolve_reference_revision(ref, tenant_id=tenant_id, database=database)
     return spec_for_revision(
@@ -465,7 +494,7 @@ def spec_for_revision(
     label: Optional[str] = None,
     version: Optional[str] = None,
 ) -> CheckSpec:
-    """The OpenAPI document of one revision, as a check reads it (and its AsyncAPI document, on demand).
+    """The OpenAPI document of one revision, as a check reads it (its AsyncAPI document and GraphQL schema on demand).
 
     Args:
         ref: The reference to report (as sent, or built for an inferred version).
@@ -482,8 +511,8 @@ def spec_for_revision(
 
     Raises:
         CheckError: 404 when the revision is not the artifact's; 422
-            ``contracts-check-spec-unreadable`` when it declares no HTTP operations and no
-            AsyncAPI channels.
+            ``contracts-check-spec-unreadable`` when it declares no HTTP operations, no AsyncAPI
+            channels and no GraphQL schema.
     """
     projection = database.get_version_source_projection(revision_id, tenant_id)
     if projection is None or str(projection.get("id")) != str(artifact["id"]):
@@ -500,17 +529,24 @@ def spec_for_revision(
     def load_asyncapi() -> Optional[Mapping[str, Any]]:
         return revision_asyncapi(pinned, tenant_id=tenant_id)
 
+    graphql: Optional[str] = None
+
+    def load_graphql() -> Optional[str]:
+        return revision_graphql(pinned, tenant_id=tenant_id)
+
     rendered = rendered_document(revision_id, KIND_OPENAPI_MEMBERS, tenant_id=tenant_id, database=database)
     document = rendered.json() if rendered is not None else None
     if not isinstance(document, Mapping) or not isinstance(document.get("paths"), Mapping) or not document["paths"]:
-        # No HTTP operations: the version can still be checked when it declares channels (SCT-8.1).
-        asyncapi = load_asyncapi()
-        if asyncapi is None:
+        # No HTTP operations: the version can still be checked when it declares channels (SCT-8.1) or
+        # a GraphQL schema (SCT-8.2).
+        graphql = load_graphql()
+        asyncapi = load_asyncapi() if graphql is None else None
+        if asyncapi is None and graphql is None:
             raise CheckError(
                 422,
                 CODE_SPEC_UNREADABLE,
-                "This version declares no HTTP operations and no AsyncAPI channels, so there is nothing to "
-                "check an exchange against.",
+                "This version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, so there "
+                "is nothing to check an exchange against.",
             )
         document = document if isinstance(document, Mapping) else {}
     coordinates = {
@@ -529,6 +565,8 @@ def spec_for_revision(
         xml_schema=xml_schema,
         asyncapi=asyncapi,
         asyncapi_loader=load_asyncapi,
+        graphql=graphql,
+        graphql_loader=load_graphql,
     )
 
 
@@ -576,6 +614,37 @@ def revision_asyncapi(reference: Any, *, tenant_id: str) -> Optional[Dict[str, A
         return None
 
 
+def graphql_of_model(api: Any) -> Optional[str]:
+    """The GraphQL schema of a canonical model, or ``None`` when it was not imported as one.
+
+    Args:
+        api: The revision's canonical model.
+
+    Returns:
+        The SDL the GraphQL importer keeps on the model (subgraphs merged, applied directives kept).
+    """
+    raw = getattr(api, "raw", None)
+    sdl = raw.get("sdl") if isinstance(raw, Mapping) else None
+    return sdl if isinstance(sdl, str) and sdl.strip() else None
+
+
+def revision_graphql(reference: Any, *, tenant_id: str) -> Optional[str]:
+    """The GraphQL schema of a revision, or ``None`` when it has none.
+
+    Args:
+        reference: The reference, pinned to the resolved revision.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The SDL (see :func:`graphql_of_model`), or ``None`` when the revision's model cannot be
+        rebuilt or is not GraphQL.
+    """
+    try:
+        return graphql_of_model(resolve_revision_model(reference, tenant_id=tenant_id).api)
+    except SchemaReferenceError:
+        return None
+
+
 def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any], *, tenant_id: str) -> Optional[str]:
     """The revision's XML Schema text, when its source is an XSD or a WSDL.
 
@@ -600,6 +669,11 @@ def _xml_schema(reference: Any, revision_id: str, projection: Mapping[str, Any],
 # =============================================================================================
 # The check
 # =============================================================================================
+
+
+def _is_http(exchange: Mapping[str, Any]) -> bool:
+    """Whether an exchange is an HTTP call: no event message and no GraphQL call."""
+    return not is_message_exchange(exchange) and not is_graphql_exchange(exchange)
 
 
 def _operation_key(operation: Mapping[str, Any]) -> Tuple[str, str, str]:
@@ -668,6 +742,7 @@ def _coverage(
     index: OperationIndex,
     entries: Sequence[Mapping[str, Any]],
     messages: Optional[MessageChecker] = None,
+    graphql: Optional[GraphqlChecker] = None,
 ) -> Dict[str, Any]:
     """Which operations — and, when messages were checked, which messages — the exchanges reached.
 
@@ -677,6 +752,9 @@ def _coverage(
         messages: The version's message checker, when the batch held ``protocol: message``
             exchanges and the version has an AsyncAPI document; its messages are then listed
             after the operations (``method: MESSAGE``, ``path`` the channel's address).
+        graphql: The version's GraphQL checker, when the batch held ``protocol: graphql`` exchanges
+            and the version has a schema; its root fields are then listed too. A call that selects
+            several counts for each.
 
     Returns:
         ``total`` operations, ``touched`` operations, ``ratio`` (0–1, 4 decimals) and
@@ -684,12 +762,16 @@ def _coverage(
     """
     reached: Dict[Tuple[str, str], int] = {}
     reached_messages: Dict[str, int] = {}
+    reached_fields: Dict[str, int] = {}
     for entry in entries:
         operation = entry["resolution"].get("operation")
         if operation is None:
             continue
         if operation.get("protocol") == "message":
             reached_messages[operation["pointer"]] = reached_messages.get(operation["pointer"], 0) + 1
+        elif operation.get("protocol") == "graphql":
+            for coordinate in operation["fields"]:
+                reached_fields[coordinate] = reached_fields.get(coordinate, 0) + 1
         else:
             key = (operation["path"], operation["method"].lower())
             reached[key] = reached.get(key, 0) + 1
@@ -705,6 +787,9 @@ def _coverage(
         )
     for message in messages.messages() if messages is not None else []:
         operations.append({**message.to_dict(), "exchanges": reached_messages.get(message.pointer, 0)})
+    for root_field in graphql.root_fields() if graphql is not None else []:
+        reached_by = reached_fields.get(str(root_field.operation_id), 0)
+        operations.append({**root_field.to_dict(), "exchanges": reached_by})
     total = len(operations)
     touched = sum(1 for operation in operations if operation["exchanges"])
     return {
@@ -719,6 +804,7 @@ def report_coverage(
     document: Mapping[str, Any],
     entries: Sequence[Mapping[str, Any]],
     asyncapi: Optional[Mapping[str, Any]] = None,
+    graphql: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Which operations of a document a set of report entries reached (see :func:`_coverage`).
 
@@ -729,12 +815,13 @@ def report_coverage(
         document: The version's OpenAPI document.
         entries: The report entries of every exchange checked.
         asyncapi: The version's AsyncAPI document, when the run checked messages (SCT-8.1).
+        graphql: The version's GraphQL schema (SDL), when the run checked GraphQL calls (SCT-8.2).
 
     Returns:
         ``total``, ``touched``, ``ratio`` and ``operations``.
     """
     messages = MessageChecker(asyncapi) if asyncapi is not None else None
-    return _coverage(OperationIndex.from_document(document), entries, messages)
+    return _coverage(OperationIndex.from_document(document), entries, messages, graphql_checker(graphql))
 
 
 def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: Any, response_key: Any) -> Dict[str, Any]:
@@ -749,7 +836,8 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
 
     Returns:
         ``index``, ``name`` (when given), ``request`` (method and target, for reading the report —
-        ``MESSAGE`` and the channel for a message, with ``protocol: "message"``), ``resolution``,
+        ``MESSAGE`` and the channel for a message, with ``protocol: "message"``; a GraphQL call has
+        ``protocol: "graphql"``), ``resolution``,
         then the verdict's fields and ``responseKey`` when set.
     """
     request = exchange.get("request") or {}
@@ -765,6 +853,8 @@ def _entry(index: int, exchange: Mapping[str, Any], resolution: Any, verdict: An
             "target": message.get("channel") or message.get("messageId"),
         }
     elif request:
+        if is_graphql_exchange(exchange):
+            entry["protocol"] = "graphql"
         # The target is echoed with its credential query values masked (SCT-3.7).
         target = mask_target(request.get("url") or request.get("path"))
         entry["request"] = {"method": request.get("method"), "target": target}
@@ -819,14 +909,16 @@ def check_exchanges(
     requests = RequestChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
     responses = ResponseChecker(spec.document, xml_schema=spec.xml_schema, xml_validator=xml_validator)
     http_resolutions = iter(
-        resolve_exchanges(
-            index, [exchange for exchange in exchanges if not is_message_exchange(exchange)], base_path=base_path
-        )
+        resolve_exchanges(index, [exchange for exchange in exchanges if _is_http(exchange)], base_path=base_path)
     )
     # The AsyncAPI document is read only when the batch holds a message (SCT-8.1).
     has_messages = any(is_message_exchange(exchange) for exchange in exchanges)
     asyncapi = spec.asyncapi_document() if has_messages else None
     messages = MessageChecker(asyncapi, proto_compiler=proto_compiler) if asyncapi is not None else None
+
+    # So is the GraphQL schema, for a GraphQL call (SCT-8.2).
+    has_graphql = any(is_graphql_exchange(exchange) for exchange in exchanges)
+    graphql = graphql_checker(spec.graphql_sdl()) if has_graphql else None
 
     entries: List[Dict[str, Any]] = []
     verdicts: List[Any] = []
@@ -853,9 +945,16 @@ def check_exchanges(
                 resolution = messages.resolve(exchange, mode=mode)
                 if resolution.resolved:
                     checks.append(messages.check(exchange, resolution, mode=mode))
+        elif is_graphql_exchange(exchange):
+            if graphql is None:
+                resolution = Resolution(OUTCOME_NO_SCHEMA, NO_GRAPHQL_SCHEMA)
+            else:
+                resolution = graphql.resolve(exchange)
+                if resolution.resolved:
+                    checks.append(graphql.check(exchange, resolution, mode=mode))
         else:
             resolution = next(http_resolutions)
-        if resolution.resolved and not is_message_exchange(exchange):
+        if resolution.resolved and _is_http(exchange):
             if exchange.get("request"):
                 checks.append(requests.check(exchange, resolution))
             if exchange.get("response"):
@@ -875,7 +974,7 @@ def check_exchanges(
         "basePath": base_path,
         "verdict": _overall(summary["byVerdict"]),
         "summary": summary,
-        "coverage": _coverage(index, entries, messages),
+        "coverage": _coverage(index, entries, messages, graphql),
         "expiredIgnores": [rule.to_dict() for rule in active.expired_rules(day)],
         "exchanges": entries,
     }
