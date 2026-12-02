@@ -611,6 +611,16 @@ def saved_contract_file(tenant_slug: str, slug: str) -> str:
     return f"{saved_contract(tenant_slug, slug)}/file"
 
 
+def saved_contract_status(tenant_slug: str, slug: str) -> str:
+    """GET a saved contract's latest verdict per version its policy names (SCT-3.3)."""
+    return f"{saved_contract(tenant_slug, slug)}/status"
+
+
+def saved_contract_restore(tenant_slug: str, ref: str) -> str:
+    """POST to restore a deleted contract, named by its id or the handle it had (SCT-3.2)."""
+    return f"{saved_contract(tenant_slug, ref)}/restore"
+
+
 def saved_contract_runs(tenant_slug: str, slug: str) -> str:
     """POST (start) or GET (list) a saved contract's runs (SCT-3.3)."""
     return f"{saved_contract(tenant_slug, slug)}/runs"

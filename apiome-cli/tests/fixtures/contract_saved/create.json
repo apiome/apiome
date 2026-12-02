@@ -1,0 +1,47 @@
+{
+  "advice": {
+    "cases": [],
+    "reason": null,
+    "reference": "x",
+    "status": "resolved",
+    "unresolved": 0,
+    "version": null
+  },
+  "cases": [],
+  "contract": {
+    "binding": "ok",
+    "consumer": null,
+    "created_at": "2026-12-01T10:00:00Z",
+    "created_by_label": "ada@example.com",
+    "delete_reason": null,
+    "deleted_at": null,
+    "deleted_by_label": null,
+    "description": null,
+    "id": "00000000-0000-4000-8000-000000000001",
+    "ignore": [],
+    "labels": [],
+    "latest_run": null,
+    "latest_verdict": "never-run",
+    "mode": "provider",
+    "name": "Checkout flow",
+    "owner_team": null,
+    "profile": "balanced",
+    "project": {
+      "deleted": false,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "name": "Pets",
+      "slug": "petstore"
+    },
+    "revision": {
+      "case_count": 0,
+      "content_hash": "4f53cda18c2baa0c0354bb5f9a3ecbe5ed12ab4d8e11ba873c2f11161202b945",
+      "created_at": "2026-12-01T10:00:00Z",
+      "number": 1
+    },
+    "slug": "checkout",
+    "updated_at": "2026-12-01T10:00:00Z",
+    "updated_by_label": "ada@example.com",
+    "version_policy": "latest-published"
+  },
+  "revision_created": true
+}

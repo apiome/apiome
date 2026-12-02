@@ -1,0 +1,13 @@
+{
+  "detail": {
+    "code": "contracts-contract-not-found",
+    "message": "No contract 'checkout' in this workspace."
+  },
+  "error": {
+    "message": "Request failed",
+    "request_id": "0",
+    "status": 404,
+    "type": "http_error"
+  },
+  "request_id": "0"
+}

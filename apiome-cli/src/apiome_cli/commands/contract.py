@@ -1,4 +1,6 @@
-"""The ``apiome contract`` group: ``suite`` (ECA-1.1, #4729), ``check`` (SCT-5.1, #7396) and ``test`` (SCT-5.2, #7397).
+"""The ``apiome contract`` group: ``suite`` (ECA-1.1, #4729), ``check`` (SCT-5.1, #7396), ``test`` (SCT-5.2, #7397)
+and the saved-contract commands ``list | show | push | pull | runs | delete | restore`` (SCT-5.3, #7398,
+in :mod:`apiome_cli.commands.contract_saved`).
 
 ``apiome contract test ./contracts`` runs a suite: every ``apiome.contract/v1`` file is checked
 locally (nothing stored), or with ``--contract SLUG`` / ``--all --project P`` every saved contract
@@ -41,6 +43,7 @@ import typer
 
 from apiome_cli.client import api_paths
 from apiome_cli.client.version_scope import tenant_scoped_client
+from apiome_cli.commands import contract_saved
 from apiome_cli.contract_check import (
     FORMATS,
     MODES,
@@ -86,7 +89,10 @@ from apiome_cli.pact_record import detect_commit
 
 app = typer.Typer(
     name="contract",
-    help="Check recorded exchanges against a version, run contract suites, and compile contract suites.",
+    help=(
+        "Check recorded exchanges against a version, run contract suites, manage saved contracts "
+        "(list, show, push, pull, runs, delete, restore), and compile contract suites."
+    ),
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -102,6 +108,16 @@ _DIGEST_PREFIX = "sha256:"
 def contract_group(ctx: typer.Context) -> None:
     """Contract-assurance command group."""
     group_callback_without_subcommand(ctx)
+
+
+# Saved contracts (SCT-5.3): the commands live in contract_saved.
+app.command("list")(contract_saved.list_saved_contracts)
+app.command("show")(contract_saved.show_saved_contract)
+app.command("push")(contract_saved.push_contract_files)
+app.command("pull")(contract_saved.pull_contracts)
+app.add_typer(contract_saved.runs_app, name="runs")
+app.command("delete")(contract_saved.delete_saved_contracts)
+app.command("restore")(contract_saved.restore_saved_contract)
 
 
 def canonical_manifest_text(manifest: dict[str, Any]) -> str:
