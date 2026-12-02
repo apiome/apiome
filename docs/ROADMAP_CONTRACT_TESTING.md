@@ -25,6 +25,27 @@ _Status: **issues filed 2026-11-30** (numbers in the tables below). Companion ro
 
 > Create the roadmap and let's get the tickets in RC10.
 
+**Follow-up (2026-12-02), SCT-EPIC-9:**
+
+> One of the things that the SCT epics don't cover is the ability to verify a contract against a schema, and not
+> have to be forced to tie it to an operation. For instance, if I have a payload of data that I have created, and
+> I want to validate it against a schema definition, I can't do that right now. There needs to be the ability to
+> choose to validate a payload against a schema, along with an operation. The "schema" validation is the missing
+> piece.
+
+**Decisions (2026-12-02), verbatim:**
+
+> 1. This rule depends on the schema defined in the OpenAPI specification, which includes the
+> "additionalProperties" flag. If this is set, the answer is "yes" to allow properties that are extra, and it
+> should identify schema properties that do not match, or are required. Treat it as a JSON Schema validation
+> against the payload, and allow strictness flags and responses for provider/consumer mode as specified. 2. It
+> should use apiome schema test if this functionality already exists; it should also be a payload test in the
+> Contracts page, as it is in the Projects page now. 3. This is RC10, part of SCT.
+
+> If the schema doesnt' mention additionalProperties, but the payload contains properties that the schema does not
+> have, it should list those as strict reported errors, because that behavior would also fail JSON validation. So it
+> should be treated exactly the same.
+
 **What this roadmap delivers:** a **Contracts** area and an `apiome contract` command family that take a request, a response, a recording or a sequence of calls a user already has and say — with evidence — whether it fits an operation of a project version (OpenAPI) or a workflow of it (Arazzo). A *contract* here is the user's own set of exchanges they expect to keep working; it can be checked once, saved and re-run against every version, kept in a repository and run in CI. It is not Pact: there are no pacticipants, no broker and no can-i-deploy.
 
 **Sources:** OpenAPI 3.0 / 3.1 and Swagger 2.0 (parameter serialization, media-type and response selection); Arazzo 1.0 (success criteria, runtime expressions, step actions); HAR 1.2; RFC 9110 / 9457; the existing modules listed in §1; prior art for scope only — request / response validators (openapi-core, express-openapi-validator), spec-driven test tools (Schemathesis, Dredd, Specmatic) and traffic-versus-spec tools (Optic capture).
@@ -51,6 +72,8 @@ _Status: **issues filed 2026-11-30** (numbers in the tables below). Companion ro
 
 **Gaps this roadmap closes:** there is **no operation-level check** (path, method, parameters, headers, status and body together), **no way to check a payload a user already has** (every existing runner sends its own requests), **no saved contract of a user's own exchanges**, **no check of a recorded sequence against an Arazzo workflow**, and **no Contracts screen or `apiome contract check` command**. Existing GitHub issues were searched for the same feature (`contract testing`, `validate payload`, `conformance`): the nearest are XPC-2.3 (#5737, AsyncAPI consumer-side conformance in `apiome verify`), XPC-5.3 (#5754) and ASP-EPIC-4 (#5938); none covers this, and SCT-8.1 cross-links XPC-2.3.
 
+**Gap found after the MVP (2026-12-02):** every Contracts check starts by resolving an **operation**, so a bare payload — an object a user built, a fixture, a queue body, a file — cannot be checked in Contracts. The single-schema validator of IXH-5.1 does answer that question, but only outside the area: the **Test bench** tab of Versions and Catalog, and `apiome schema test`. It has its own findings, no strictness profiles or ignore rules, and no link to saved contracts, runs or gates. `POST …/contracts/check` also refuses a version with no HTTP operations, and a `spec` reference with a type segment. SCT-EPIC-9 brings that validator into Contracts and reuses its route, command and screen. It first fixes a defect found while planning: for OpenAPI schemas it drops `additionalProperties`, `nullable` and `allOf` (SCT-9.1).
+
 ---
 
 ## 2. MVP Definition
@@ -70,6 +93,13 @@ A user can:
    the success criteria and the values passed between steps — from the page and with `apiome contract trace`
    (SCT-4.1–4.3, 5.4, 6.6).
 6. Never confuse the two areas: the names are enforced in CI and one page explains which to use (SCT-1.1).
+
+**Added 2026-12-02 (SCT-EPIC-9 MVP).** A user can also:
+
+7. **Check a payload against a schema, with no operation**: choose **Schema** instead of **Operation** on the Check
+   page, or run `apiome schema test`, and read the same kind of findings (SCT-9.1–9.5).
+8. **Save it**: a contract holds schema cases beside exchange and trace cases, and runs them all against any version,
+   from the page, the CLI and contract files (SCT-9.6–9.8).
 
 **Out of MVP (V2):** automatic re-runs on publish and draft changes, the Publish-dialog card, check-suite and
 deploy-gate signals, notifications and webhooks, cases generated from examples / HAR / the mock, contract
@@ -104,8 +134,9 @@ flowchart LR
 | ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
 | ✅ SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
 | SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | Beyond OpenAPI | — | 4 |
+| SCT-EPIC-9 ([#7475](https://github.com/apiome/apiome/issues/7475)) | Check a payload against a schema | 9.1–9.8 | 12 |
 
-**Size:** 48 issues in 8 epics plus the umbrella (57 tickets); **30 are MVP**.
+**Size:** 48 issues in 8 epics plus the umbrella (57 tickets); **30 are MVP**. SCT-EPIC-9 (filed 2026-12-02) adds 12 issues and its epic (13 tickets), 8 of them MVP.
 
 ---
 
@@ -697,6 +728,157 @@ flowchart LR
 - **Technical Stack:** FastAPI, Typer, Next.js.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-runs.mdx` § Run live. Screenshots: `contract-run-live`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note + What's new line.
 
+### SCT-EPIC-9 · [#7475](https://github.com/apiome/apiome/issues/7475) — Check a payload against a schema
+
+**Goal.** In every place Contracts checks something, the user chooses what to check it against: an **operation**, as today, or a **schema** of the version, with no method, path or status. Same findings, profiles, ignore rules, saved contracts, runs and gates. **Release: RC10.** Issues filed 2026-12-02. Epic labels: `epic`, `contracts`, `roadmap-contract-testing`, `mvp` (every issue also carries `roadmap-contract-testing`).
+
+```
+ ┌ Against ────────────────────────────┐   ┌ Result ──────────────────────────────┐
+ │ ( ) An operation   (•) A schema     │   │ ● Failed   schema Order              │
+ │ Project  [shop        ▾]            │   │ /total      payload.schema           │
+ │ Version  [2.0.0       ▾]            │   │   Spec expects  number, minimum 0    │
+ │ Schema   [Order       ▾] (preview)  │   │   You sent      "12.50"              │
+ ├ Your payload ───────────────────────┤   │ /id         payload.schema           │
+ │ { "total": "12.50", … }             │   │   Required, and missing              │
+ │                         [Check]     │   │ [Save as a contract case]            │
+ └─────────────────────────────────────┘   └──────────────────────────────────────┘
+   apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
+```
+
+```mermaid
+flowchart LR
+  P[Payload] --> T{Check against}
+  T -->|operation, today| O[Resolve operation] --> RC[Request / response checkers]
+  T -->|schema, new| S[Resolve schema by name or pointer] --> SC[Schema checker]
+  RC --> F[Findings · profile · ignore rules]
+  SC --> F
+  F --> R[Report] --> K[(Saved case · runs · gates)]
+```
+
+**Extra properties: the schema decides** (provider reading; SCT-9.2)
+
+| The schema says | An extra property | Strict | Balanced, Lenient |
+| --- | --- | --- | --- |
+| `additionalProperties: true` | Allowed | nothing | nothing |
+| `additionalProperties: {schema}` | Allowed when its value fits that schema | error if it does not fit | error if it does not fit |
+| `additionalProperties: false` or `unevaluatedProperties: false` | Refused | error `payload.schema` | error `payload.schema` |
+| Nothing | Strict: refused, as with `false`. Otherwise allowed (the JSON Schema default) | error `payload.undeclared` | nothing |
+
+Under strict, *Nothing* is treated as `false` (decided 2026-12-02): every extra property is listed, at every level, and fails the check. It has its own code because the spec did not write the rule and the severity depends on the profile. It is applied as `unevaluatedProperties: false` on each whole value, never on one branch of an `allOf` / `anyOf` / `oneOf`, so a property another branch declares is not reported. Missing required properties and values that do not match are errors in every profile. In the consumer reading `required` is lifted, and the *Nothing* row refuses the property in every profile.
+
+| Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| SCT-9.1 · [#7476](https://github.com/apiome/apiome/issues/7476) | Validate against the schema as the spec writes it | Fix the existing schema validator, which drops `additionalProperties`, `nullable` and `allOf` of OpenAPI schemas. | contracts, rest, openapi, validation, bug, mvp | N | Y | L | apiome-rest |
+| SCT-9.2 · [#7477](https://github.com/apiome/apiome/issues/7477) | JSON Schema verdict, strictness and provider / consumer reading | Contracts' profiles, ignore rules and reading modes on a plain JSON Schema check. | contracts, rest, openapi, validation, mvp | N | Y | M | apiome-rest |
+| SCT-9.3 · [#7478](https://github.com/apiome/apiome/issues/7478) | REST: the validate route speaks Contracts | `POST …/schemas/{ref}/validate` takes a profile, a reading and ignore rules, and can answer with a Contracts report. | contracts, rest, openapi, validation, mvp | N | Y | M | apiome-rest |
+| SCT-9.4 · [#7479](https://github.com/apiome/apiome/issues/7479) | `apiome schema test` with strictness, reading and reports | The existing command is the CLI for a schema check; it gains what `apiome contract check` has. | contracts, cli, validation, mvp | Y | Y | M | apiome-cli, apiome-rest |
+| SCT-9.5 · [#7480](https://github.com/apiome/apiome/issues/7480) | Payload test on the Contracts page | The Check page offers **An operation** or **A schema**; the second is the Test bench's payload test. | contracts, ui, validation, mvp | Y | Y | L | apiome-ui |
+| SCT-9.6 · [#7481](https://github.com/apiome/apiome/issues/7481) | Schema cases in saved contracts and runs | A contract holds schema cases beside exchange and trace cases, and runs all of them. | contracts, rest, database, validation, mvp | Y | Y | L | apiome-db, apiome-rest |
+| SCT-9.7 · [#7482](https://github.com/apiome/apiome/issues/7482) | Schema cases in contract files and `apiome contract test` | Keep schema cases in a repository and run them in CI. | contracts, rest, cli, automation, mvp | Y | Y | M | apiome-rest, apiome-cli, contract-action |
+| SCT-9.8 · [#7483](https://github.com/apiome/apiome/issues/7483) | Schema cases in the workspace | Add, edit and read schema cases on the contract and run pages; save one from the Check page. | contracts, ui, mvp | Y | Y | M | apiome-ui |
+| SCT-9.9 · [#7484](https://github.com/apiome/apiome/issues/7484) | Entry points and the Test bench | Open a schema check from wherever a schema is shown, and say when to use the Test bench. | contracts, ui, v2 | Y | N | M | apiome-ui, private-suite (Designer) |
+| SCT-9.10 · [#7485](https://github.com/apiome/apiome/issues/7485) | Schemas that are not OpenAPI | Check against registry types and Avro, Protobuf, JSON Schema, XSD or GraphQL types. | contracts, rest, cli, ui, multi-protocol, v2 | Y | N | L | apiome-rest, apiome-cli, apiome-ui |
+| SCT-9.11 · [#7486](https://github.com/apiome/apiome/issues/7486) | MCP, public pages, gates and consumers | Carry schema checks into the rest of what Contracts feeds. | contracts, rest, ui, automation, v2 | Y | N | M | apiome-mcp, apiome-rest, apiome-browse |
+| SCT-9.12 · [#7487](https://github.com/apiome/apiome/issues/7487) | Find the schema a payload fits | *I don't know which schema this is*: rank a version's schemas against a payload. | contracts, rest, cli, ui, v2 | Y | N | M | apiome-rest, apiome-cli, apiome-ui |
+
+#### Detailed issue descriptions
+
+**SCT-9.1 · #7476 Validate against the schema as the spec writes it**
+- **Problem:** `apiome schema test`, the Test bench and `POST …/schemas/{ref}/validate` check a JSON Schema projected from the canonical model (`canonical_json_schema._record_to_schema`), not the schema the spec holds. Run on 2026-12-02 through `OpenApiNormalizer` and `build_type_json_schema` (OpenAPI 3.0.3): `additionalProperties: false` **accepts** an extra property; `additionalProperties: {type: integer}` accepts a string; a `nullable: true` property **refuses** `null`; a schema made of `allOf` projects to no constraints and accepts anything, a missing required property included. A Contracts check built on this would give wrong answers.
+- **Solution/Scope:** For a revision whose document is OpenAPI 3.x or Swagger 2.0 (projects and Catalog items), a `…/{version}/{type}` reference is validated against that schema **in the rendered OpenAPI document** (the one the exchange check reads), through `ProviderSchemas` / `validate_json_instance`, with `$ref`s resolved in the document. The response says `projected: false`. Type keys and names keep working. Payload generation (`…/synthesize`) reads the same schema, so a valid instance and a mutant are judged by one rule. Other formats and registry types stay on their current path (SCT-9.10). Behaviour change, stated in the release note: suites that passed on a dropped constraint can now fail, and so can the CTG / IXH-5.7 regression badge.
+- **Acceptance Criteria:** Regression tests for the four cases above in OpenAPI 3.0, 3.1 and Swagger 2.0, plus `oneOf`, `anyOf`, `discriminator`, `patternProperties`, `unevaluatedProperties`, `$ref` siblings and recursion; project versions built in the Designer are covered as well as imported ones; **agreement test**: each request-body fixture of the SCT-2.7 corpus gets the same schema verdict through its operation and through its schema, or the difference is listed with its reason; existing tests of other formats unchanged.
+- **Parallelism/Dependencies:** First, and useful alone: it is a live bug. It can be released ahead of the rest.
+- **Technical Stack:** Python; `jsonschema`, `referencing`.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/build/versions.mdx` § Test bench, `apiome-docs/docs/bring-in/catalog.mdx`. Screenshots: `versions-test-bench` if a finding changes. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note (behaviour change).
+
+**SCT-9.2 · #7477 JSON Schema verdict, strictness and provider / consumer reading**
+- **Problem:** The schema validator returns raw findings with no strictness, no ignore rules and no provider / consumer reading, all of which Contracts has.
+- **Solution/Scope:** A schema check **is a JSON Schema validation of the payload**. Findings go through `contract_check_findings` / `contract_check_policy` with two new codes: `payload.schema` (any violated keyword: `required`, `type`, `enum`, `additionalProperties`, …; error in every profile) and `payload.undeclared` (below), plus `payload.target` for a saved case whose schema the version no longer has. **Extra properties (decided 2026-12-02): the schema decides.** See the table above this list. **Reading:** `provider` (default) checks the schema as written; `consumer` is the SCT-2.3 reading: the payload lists what the consumer relies on, so `required` is lifted and a field the schema neither declares nor explicitly allows is a `payload.schema` error. `readOnly` / `writeOnly` are annotations here, as a bare payload has no direction. Ignore rules gain a `schema` selector; `operation` never matches a schema finding. A schema that cannot be used gives `unchecked` with the reason, never a pass.
+- **Acceptance Criteria:** Table-driven tests: each `additionalProperties` / `unevaluatedProperties` form × each profile × each reading, nested objects and `allOf` included; a missing required property, a wrong type and a misspelled required property each name the property and what the schema expects; generated rules page and `contract-check-rules.json` updated.
+- **Parallelism/Dependencies:** After SCT-9.1.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-findings.mdx` (payload codes and the extra-properties table). Screenshots: n/a. Reference: rules page regenerated. Release notes: with SCT-9.3.
+
+**SCT-9.3 · #7478 REST: the validate route speaks Contracts**
+- **Problem:** The validate route exists and is what the CLI and the Test bench call. A second route for the same question would drift from it.
+- **Solution/Scope:** Extend it; **no new check route**. Optional `profile`, `mode` and `ignore`: without them the response keeps its shape (verdicts change only as SCT-9.1 says). With any of them, the response adds `report`: verdict (`passed` | `failed` | `unchecked`), findings with codes, severities and the spec fragment, and counts, in the shape of a `apiome.contract.check-report/v1` entry with `kind: schema` and `target` in place of `operation`. `Accept` gives JUnit, Markdown and SARIF as the exchange check does. Optional `pointer`, with a version reference, names an inline schema (RFC 6901, into the OpenAPI document); a pointer to something other than a schema is refused. `…/targets` lists component schemas and inline bodies by pointer, where today it only counts the inline ones. Payload document `apiome.contract.payload/v1` for saved cases and files: `name`, `schema` (component name or pointer), `body` (SCT-1.3 form, 2 MiB), `expect`. Permission stays `types:view`: the same payload and schema never need a different role by route.
+- **Acceptance Criteria:** An old request gets an unchanged response shape; every new field and refusal tested; versions with schemas and **no operations** work; tenant isolation; nothing is stored; OpenAPI and list-bounds gates pass.
+- **Parallelism/Dependencies:** After SCT-9.2.
+- **Technical Stack:** FastAPI, Pydantic, JSON Schema.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/payload-format.mdx` (new), `check-a-payload.mdx` § Against a schema. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; payload JSON Schema published with the site. Release notes: Release note.
+
+**SCT-9.4 · #7479 `apiome schema test` with strictness, reading and reports**
+- **Problem:** `apiome schema test` already checks payload files against a schema. It lacks profiles, provider / consumer reading, ignore rules, Markdown and SARIF output and offline use.
+- **Solution/Scope:** **No `apiome contract check --schema`** (decided 2026-12-02: use `apiome schema test`). Add `--profile`, `--mode`, `--ignore`, `--pointer`, `--format`, `--out`, `--fail-on-unchecked`, `--payload -` for stdin, and `--spec-file` (OpenAPI or a JSON Schema file) as SCT-5.7 does it. `--junit`, `--generate` and `--suite` are unchanged. Exit codes are unchanged: `6` a case failed, `1` could not be checked, `2` usage. `apiome contract check --help`, and its message when a file is a bare JSON value and not an exchange, give the `apiome schema test` command.
+- **Acceptance Criteria:** Existing invocations behave the same apart from SCT-9.1; tests for each new flag and exit code; offline and online verdicts agree over the corpus; help-catalog tests updated.
+- **Parallelism/Dependencies:** After SCT-9.3; parallel with 9.5 and 9.6.
+- **Technical Stack:** Typer, Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx` § Check a payload against a schema, `contracts-ci.mdx` (recipe). Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-9.5 · #7480 Payload test on the Contracts page**
+- **Problem:** The payload test exists only as a tab of Versions and Catalog. In Contracts the user has to pick or invent an operation.
+- **Solution/Scope:** In **Against**: **An operation** | **A schema** (default operation; a version without operations opens on schema and says why). *A schema* mounts the Test bench's own parts (`SchemaTargetPicker`, `BenchPayloadEditor`, validate, **Generate**, findings list) behind the page's project and version pickers, through `/api/schemas/*`. Split `SchemaTestBench` into shared parts; **no second implementation**. Both places gain **Strictness** and **Provider / Consumer**, findings with **Spec expects** beside **You sent**, and missing required properties listed by name. The Contracts page also has upload of several files, **Ignore with a reason**, and the command card (`apiome schema test`, curl, Action). The Test bench tab stays where it is. The address keeps `against`, `schema`, `profile` and `mode`, never the payload. Update `docs/mockups/contract-testing/check.html` first.
+- **Acceptance Criteria:** Component tests for both choices, both hosts and every result state; existing Check addresses open as before; the same payload gives the same result in the tab and on the page; a11y fixture dump; disabled actions carry their reason; first-row and naming gates pass; parity ledger row.
+- **Parallelism/Dependencies:** After SCT-9.3.
+- **Technical Stack:** Next.js, React, Monaco.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/check-a-payload.mdx`, `apiome-docs/docs/build/versions.mdx`. Screenshots: `contracts-check` and `versions-test-bench` (recaptured), `contracts-check-schema`, `contracts-check-schema-result`. Reference: n/a. Release notes: Release note + What's new line.
+
+**SCT-9.6 · #7481 Schema cases in saved contracts and runs**
+- **Problem:** `contract_case.kind` is `exchange` or `trace`, so a payload check cannot be kept or re-run when the schema changes, which is when it matters.
+- **Solution/Scope:** Migration (next free `V###` on `origin/main`): widen `contract_case_kind_check` to `schema` and replace `contract_case_trace_shape_check`, which today forces every non-exchange case to `expect = valid`, so a schema case may expect `invalid`. The payload document is kept in `exchange`, as a trace is; `operation_hint` stays NULL. `contract_model`, create / update / reorder routes, revisions and their hash (existing hashes unchanged), redaction of body values (SCT-3.7; pointers under `/body`), runs (the contract's own profile, mode and ignore rules apply): entries with `kind: schema` and the resolved target in the entry. A target the version no longer has **fails** with `payload.target`, since a removed schema is a break. A contract made only of schema cases runs against a version without operations; one mixed with exchanges reports those exchanges as unchecked with the reason. Version policies, schedules and the run queue need no new path.
+- **Acceptance Criteria:** Database and REST tests for valid / invalid cases, removed and renamed schemas, mixed contracts, hash stability, redaction and tenant isolation; every consumer of `kind` (`contract_run_service`, `contract_file`, `contract_consumer_sync`, evidence exports, UI readers) handles or explicitly skips `schema`.
+- **Parallelism/Dependencies:** After SCT-9.3.
+- **Technical Stack:** PostgreSQL, FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx`, `contract-runs.mdx`. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-9.7 · #7482 Schema cases in contract files and `apiome contract test`**
+- **Problem:** The contract file accepts exchanges and `kind: trace` only, so a repository cannot hold a schema case.
+- **Solution/Scope:** `kind: schema` in `apiome.contract/v1` with `schema`, `expect` and an inline `body` or a `file:` reference to a payload beside the contract, under the existing path rules. `contract_file.py` in REST and CLI stay in step, and so do their JSON Schemas. `apiome contract push`, `pull`, `show` and `test` carry them: `apiome schema test` is the one-off check, `apiome contract test` runs saved cases (server and offline `--spec-file`), JUnit names. The GitHub Action needs no new input; add a recipe. An older CLI refuses the unknown kind with its message and never drops the case.
+- **Acceptance Criteria:** Round trip push → pull is byte-stable; parity test between the two copies; offline and server verdicts agree; an Action example runs in its test workflow.
+- **Parallelism/Dependencies:** After SCT-9.4 and 9.6.
+- **Technical Stack:** Python, Typer, YAML.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-files.mdx`, `contracts-ci.mdx`. Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`); OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-9.8 · #7483 Schema cases in the workspace**
+- **Problem:** Without this, schema cases exist only in files and over REST.
+- **Solution/Scope:** Case editor: **New case** asks **A request or response** | **A payload for a schema**; the second reuses the parts shared by SCT-9.5. Cases tab shows the schema where it shows the operation, and filters by kind. **Save as a contract case** works for a schema check. Run page groups schema cases by schema and shows *Schema not in this version* with the names it does have. Catalog items stay check-only, as contracts bind to a project.
+- **Acceptance Criteria:** Component tests for create, edit, save-from-check and each run state; read-only roles see no actions; fixture dumps; parity ledger updated.
+- **Parallelism/Dependencies:** After SCT-9.5 and 9.6.
+- **Technical Stack:** Next.js, React.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/saved-contracts.mdx`, `contract-runs.mdx`, `contracts-overview.mdx` (the three kinds of case). Screenshots: `contract-case-schema`, `contract-run-schema`; changed contract screens recaptured. Reference: n/a. Release notes: Release note **Check a payload against a schema** + What's new line.
+
+**SCT-9.9 · #7484 Entry points and the Test bench**
+- **Problem:** A schema is shown in several places with no way to check a payload there, and payloads already saved in Test bench suites cannot become contract cases.
+- **Solution/Scope:** **Check a payload** on a schema in the spec viewer and on a class in the Designer, opening SCT-9.5 filled in. The Test bench's **Use Contracts** carries the chosen schema, and the payload through the existing one-time session hand-off. **Import from a Test bench suite** copies an IXH-5.7 suite's payloads and expectations into a contract as schema cases. Both run the same payload test (SCT-9.5); Contracts adds saved cases, runs and gates. No suite is moved or deleted.
+- **Acceptance Criteria:** Hand-off tests; import keeps names and expectations and reports what it could not bring (a suite on a registry type); one docs table says which to use.
+- **Parallelism/Dependencies:** After SCT-9.8.
+- **Technical Stack:** Next.js, FastAPI.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/build/versions.mdx`, `apiome-docs/docs/bring-in/catalog.mdx`, `check-a-payload.mdx` (entry table). Screenshots: `versions-test-bench`, `catalog-item-test-bench` recaptured. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
+
+**SCT-9.10 · #7485 Schemas that are not OpenAPI**
+- **Problem:** Registry types and other formats validate today through a projection that can lose constraints, as SCT-9.1 found for OpenAPI. Their diagnostics are not a Contracts verdict.
+- **Solution/Scope:** Audit each format's projection for lost constraints (JSON Schema sources validate as written, as SCT-9.1), fix or report each one, and answer as `payload.*` findings. The projection's diagnostics (unmapped scalars, truncated projections) become **unchecked parts**, so nothing unconstrained reads as passed. Registry types are check-only. Native-binary Avro and Protobuf payloads stay with SCT-8.1 and 8.3; this issue takes their JSON form.
+- **Acceptance Criteria:** Fixtures per format; each diagnostic has a test that the verdict is not *passed*; messages name the format.
+- **Parallelism/Dependencies:** After SCT-9.3; coordinate with SCT-8.1–8.3.
+- **Technical Stack:** Python.
+- **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx` § Schemas. Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
+**SCT-9.11 · #7486 MCP, public pages, gates and consumers**
+- **Problem:** SCT-5.6, 7.1, 7.2, 7.4 and 7.5 were written for operations.
+- **Solution/Scope:** An MCP tool for the schema check, over the validate route. The public payload check of a published page offers **A schema** under its existing switch and limits. Publish card, `contract-tests` signal and notifications name the schema of a failing case. Consumer sync records the schema and the properties used, or leaves the case out and says so if the surface model cannot hold a schema without an operation. Decide this in the issue, after reading `contract_consumer_sync`.
+- **Acceptance Criteria:** Tests per surface; a broken schema case holds back publish and deploy exactly as an exchange case does; public rate limits cover payloads.
+- **Parallelism/Dependencies:** After SCT-9.6.
+- **Technical Stack:** Python, Next.js.
+- **Documentation (Docusaurus):** Pages: `contracts-gates.mdx`, `check-a-payload.mdx` § Published pages. Screenshots: changed screens recaptured. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; MCP reference regenerated. Release notes: Release note.
+
+**SCT-9.12 · #7487 Find the schema a payload fits**
+- **Problem:** A user with a payload from a log often does not know the schema's name.
+- **Solution/Scope:** The validate route's `detect` option tries the named schemas within the time budget and ranks them: no errors first, then fewest findings, then most properties declared. Open schemas that accept nearly anything rank last and are marked. It **suggests** and never picks: the verdict stays `unchecked` until one is chosen, as an ambiguous operation does today. `apiome schema test --detect`; **Suggest a schema** on the Check page.
+- **Acceptance Criteria:** Deterministic order; a 1,000-schema version stays within the budget or is refused whole; an empty object yields no confident suggestion.
+- **Parallelism/Dependencies:** After SCT-9.4 and 9.5.
+- **Technical Stack:** Python, Next.js.
+- **Documentation (Docusaurus):** Pages: `check-a-payload.mdx`, `contracts-cli.mdx`. Screenshots: `contracts-check-schema-suggest`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
+
 ---
 
 ## 5. Work to be done, in order
@@ -711,6 +893,8 @@ flowchart LR
 8. **MVP close:** SCT-7.6 (demo data, hub, release post).
 9. **Depth (V2):** SCT-3.4 → SCT-7.1 ∥ SCT-7.2 ∥ SCT-7.3; SCT-3.6, SCT-4.4, SCT-5.3, SCT-5.6, SCT-5.7, SCT-6.7, SCT-6.8, SCT-7.4, SCT-7.5, SCT-2.6.
 10. **Beyond OpenAPI (V2):** SCT-8.1 ∥ SCT-8.2 ∥ SCT-8.3; SCT-8.4.
+11. **Schema checks (added 2026-12-02; does not wait for step 10):** SCT-9.1 → SCT-9.2 → SCT-9.3 → (SCT-9.4 ∥ SCT-9.5 ∥ SCT-9.6) → SCT-9.7 ∥ SCT-9.8. SCT-9.1 fixes a live defect and can ship alone.
+12. **Schema checks, depth (V2):** SCT-9.9 ∥ SCT-9.10 ∥ SCT-9.11 ∥ SCT-9.12.
 
 Each issue follows the AGENTS.md contract: OpenAPI version bump in `apiome-rest` when REST changes, package version bumps, roadmap tick, docs in the same PR with regenerated screenshots / reference and a release-note entry, `yarn docs:check` green.
 
@@ -723,3 +907,6 @@ Each issue follows the AGENTS.md contract: OpenAPI version bump in `apiome-rest`
 5. **Signal rename (`contracts` → `pacts`) in the deploy gate and check suite** (SCT-1.1): keep the alias for one release (recommended) or longer?
 6. **Stored payloads.** Saved cases are redacted (SCT-3.7) and kept until deleted. Is a retention limit for case bodies wanted as well as for runs?
 7. **`apiome verify contract` and `apiome contract suite`** keep their names (they are spec-derived contract tests, on the Contracts side of the line). Should they get a screen in the Contracts area in MVP (SCT-6.9 lists them with a reason until then)?
+8. **SCT-EPIC-9, answered 2026-12-02:** extra properties follow the schema's `additionalProperties`; the validate route and `apiome schema test` are reused, with no second route or command; the payload test is on the Contracts page as well as in Versions; release RC10.
+9. **Strict profile and a schema that says nothing about extra properties** (SCT-9.2), answered 2026-12-02: strict refuses them exactly as `additionalProperties: false` does. Balanced and lenient keep the JSON Schema default, which allows them.
+10. **SCT-9.1 changes verdicts of existing Test bench suites.** Recommended: release it as a fix with a release note, ahead of the rest of the epic.
