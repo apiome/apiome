@@ -11,7 +11,7 @@ A **document** is ``{"format": "apiome.contract.exchange/v1", "exchanges": [...]
 
     {
       "name": "Get one pet",                       # optional
-      "protocol": "http",                          # "http" (the default) or "message" (SCT-8.1)
+      "protocol": "http",                          # "http" (the default), "message" or "graphql"
       "operation": {"operationId": "getPet"},      # optional hint, or {"method", "path"} (a template)
       "expect": "valid",                           # "valid" | "invalid" (a negative case)
       "request": {                                 # optional
@@ -39,6 +39,21 @@ It has a ``message`` and no ``request``, ``response`` or ``operation``::
         "payload": {"contentType": "application/json", "json": {...}}   # or "text" / "base64"
       }
     }
+
+An exchange with ``"protocol": "graphql"`` (SCT-8.2) is a GraphQL call over HTTP. It is written like
+an HTTP exchange — the request carries the document, the variables and the operation name, the
+response the ``data`` and ``errors`` — and is checked against the version's GraphQL schema::
+
+    {
+      "name": "One user",
+      "protocol": "graphql",
+      "request": {"headers": [], "body": {"json": {"query": "query U($id: ID!) { user(id: $id) { name } }",
+                                                     "variables": {"id": "1"}, "operationName": "U"}}},
+      "response": {"status": 200, "headers": [], "body": {"json": {"data": {"user": {"name": "Ada"}}}}}
+    }
+
+It needs a ``request`` (a response is read against what its document selects), has no ``operation``
+hint, and a request with no ``method``, ``url`` and ``path`` is a ``POST``.
 
 A message needs a ``channel``, a ``messageId`` or both. Its header names are free text (a transport
 header is not an HTTP token), and its ``payload`` is a body like any other.
@@ -78,6 +93,7 @@ __all__ = [
     "MAX_BODY_BYTES",
     "MAX_EXCHANGES",
     "PROTOCOLS",
+    "PROTOCOL_GRAPHQL",
     "PROTOCOL_HTTP",
     "PROTOCOL_MESSAGE",
     "body_bytes",
@@ -107,8 +123,11 @@ PROTOCOL_HTTP = "http"
 #: The protocol of an event message, checked against an AsyncAPI channel and message (SCT-8.1).
 PROTOCOL_MESSAGE = "message"
 
+#: The protocol of a GraphQL call over HTTP, checked against a GraphQL schema (SCT-8.2).
+PROTOCOL_GRAPHQL = "graphql"
+
 #: Protocols an exchange may name.
-PROTOCOLS = (PROTOCOL_HTTP, PROTOCOL_MESSAGE)
+PROTOCOLS = (PROTOCOL_HTTP, PROTOCOL_MESSAGE, PROTOCOL_GRAPHQL)
 
 #: What a case expects of the spec: ``valid`` (the payload fits) or ``invalid`` (it is rejected).
 EXPECTATIONS = ("valid", "invalid")
@@ -464,12 +483,31 @@ def _normalize_message_exchange(value: Mapping[str, Any], *, where: str, index: 
     return exchange
 
 
+def _graphql_sides(value: Mapping[str, Any], *, where: str, index: Optional[int]) -> Mapping[str, Any]:
+    """Check what only a ``protocol: graphql`` exchange asks for, and fill its ``method`` with ``POST``."""
+    if "operation" in value:
+        raise _fail(
+            "a graphql exchange has no `operation`; its document names the fields it calls", where=where, index=index
+        )
+    request = value.get("request")
+    if request is None:
+        raise _fail(
+            "a graphql exchange needs a `request`: the response is read against what its document selects",
+            where=where,
+            index=index,
+        )
+    if isinstance(request, Mapping) and not {"method", "url", "path"} & set(request):
+        return {**value, "request": {"method": "POST", **request}}
+    return value
+
+
 def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[int] = None) -> Json:
     """Validate one exchange and return it in canonical form.
 
     Canonical form: keys in a fixed order, ``protocol`` and ``expect`` filled with their defaults,
     ``headers`` always present (possibly empty), methods upper-cased, nothing else changed. A
-    ``protocol: message`` exchange holds a ``message`` instead of a request and a response.
+    ``protocol: message`` exchange holds a ``message`` instead of a request and a response; a
+    ``protocol: graphql`` request that names no method, URL or path gets ``POST``.
 
     Args:
         value: The exchange as read from JSON or built by a parser.
@@ -491,6 +529,8 @@ def normalize_exchange(value: Any, *, where: str = "exchange", index: Optional[i
         return _normalize_message_exchange(value, where=where, index=index)
     if "message" in value:
         raise _fail("`message` needs `protocol: message`", where=where, index=index)
+    if value.get("protocol") == PROTOCOL_GRAPHQL:
+        value = _graphql_sides(value, where=where, index=index)
     if "request" not in value and "response" not in value:
         raise _fail("an exchange needs a `request`, a `response` or both", where=where, index=index)
     exchange: Json = {}

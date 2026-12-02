@@ -376,11 +376,16 @@ def validate_fields(fields: ContractFields) -> ContractFields:
 
 
 def _default_name(exchange: Mapping[str, Any], index: int) -> str:
-    """A case name when none was given: ``GET /pets/1``, ``MESSAGE orders.created``, else ``Case 4``."""
+    """A case name when none was given: ``GET /pets/1``, ``MESSAGE orders.created``,
+    ``GRAPHQL GetUser`` (the operation name), else ``Case 4``."""
     message = exchange.get("message")
     if isinstance(message, Mapping) and (message.get("channel") or message.get("messageId")):
         return f"MESSAGE {message.get('channel') or message.get('messageId')}"[:_MAX_NAME]
     request = exchange.get("request")
+    if exchange.get("protocol") == "graphql" and isinstance(request, Mapping):
+        body = (request.get("body") or {}).get("json")
+        name = body.get("operationName") if isinstance(body, Mapping) else None
+        return f"GRAPHQL {name}"[:_MAX_NAME] if isinstance(name, str) and name.strip() else f"Case {index + 1}"
     if isinstance(request, Mapping) and request.get("method"):
         target = request.get("path") or request.get("url") or ""
         name = f"{request['method']} {target}".strip()

@@ -140,6 +140,31 @@ reports these rules. Their `exchangePointer` points into the exchange's `message
 | `message.payload.missing` | The message declares a payload and none was sent. |
 | `message.payload.schema` | The payload does not satisfy its schema: JSON Schema, Avro or Protobuf. |
 
+## GraphQL rules
+
+A check of a [GraphQL call](contracts-other-protocols.mdx#graphql-calls) against the version's GraphQL
+schema reports these rules. Their `specPointer` is a path through the schema's parts, such as
+`/types/Query/fields/user/args/id`.
+
+| Code | What it means |
+| --- | --- |
+| `graphql.document.syntax` | The document does not parse. |
+| `graphql.document.invalid` | The document breaks a GraphQL validation rule that has no code of its own, such as an unknown fragment or directive. |
+| `graphql.document.operation` | No operation can be run: `operationName` picks none, or the schema has no such operations. |
+| `graphql.field.unknown` | The document selects a field its type does not declare. |
+| `graphql.field.deprecated` | The document uses a deprecated field, argument or enum value. |
+| `graphql.argument.unknown` | The document passes an argument the field or directive does not declare. |
+| `graphql.argument.required` | A required argument is not passed. |
+| `graphql.argument.type` | An argument's value, or the variable passed for it, does not fit the argument's type. |
+| `graphql.variable.type` | A variable does not fit its declared type, or is required and was not sent. |
+| `graphql.variable.undeclared` | A variable was sent that the operation does not declare. |
+| `graphql.response.shape` | The response is not an object of `data`, `errors` and `extensions`. |
+| `graphql.errors.shape` | `errors` is empty, or an error in it is not shaped as GraphQL asks. |
+| `graphql.data.missing` | `data` leaves out a field the document selects. *Provider only.* |
+| `graphql.data.undeclared` | `data` carries a field the document does not select. |
+| `graphql.data.type` | A value in `data` does not fit its field's type. |
+| `graphql.data.null` | A value in `data` is null where its type does not allow null. |
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
@@ -164,6 +189,22 @@ its `part`, its summary and its severity per profile. A code never changes meani
 
 | Code | Strict | Balanced (default) | Lenient |
 | --- | --- | --- | --- |
+| `graphql.argument.required` | error | error | error |
+| `graphql.argument.type` | error | error | error |
+| `graphql.argument.unknown` | error | error | error |
+| `graphql.data.missing` | error | error | error |
+| `graphql.data.null` | error | error | error |
+| `graphql.data.type` | error | error | error |
+| `graphql.data.undeclared` | error | error | warning |
+| `graphql.document.invalid` | error | error | error |
+| `graphql.document.operation` | error | error | error |
+| `graphql.document.syntax` | error | error | error |
+| `graphql.errors.shape` | error | error | warning |
+| `graphql.field.deprecated` | warning | warning | info |
+| `graphql.field.unknown` | error | error | error |
+| `graphql.response.shape` | error | error | warning |
+| `graphql.variable.type` | error | error | error |
+| `graphql.variable.undeclared` | error | warning | info |
 | `message.content-type.undeclared` | error | error | warning |
 | `message.correlation-id.missing` | error | warning | info |
 | `message.header.required` | error | error | warning |

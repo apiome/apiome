@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://api.apiome.dev/v1/contracts/exchange-schema",
   "title": "apiome.contract.exchange/v1",
-  "description": "A document of exchanges for a contract check: HTTP exchanges (a request, a response or both) and event messages (`protocol: message`). Bodies are stored decoded; headers are ordered name/value pairs so repeats survive.",
+  "description": "A document of exchanges for a contract check: HTTP exchanges (a request, a response or both), event messages (`protocol: message`) and GraphQL calls (`protocol: graphql`). Bodies are stored decoded; headers are ordered name/value pairs so repeats survive.",
   "type": "object",
   "additionalProperties": false,
   "required": ["format", "exchanges"],
@@ -26,9 +26,9 @@
       "properties": {
         "name": { "type": "string", "minLength": 1, "description": "A label for the exchange." },
         "protocol": {
-          "enum": ["http", "message"],
+          "enum": ["http", "message", "graphql"],
           "default": "http",
-          "description": "`http` (the default), or `message` for an event message checked against an AsyncAPI channel."
+          "description": "`http` (the default), `message` for an event message checked against an AsyncAPI channel, or `graphql` for a GraphQL call over HTTP checked against a GraphQL schema."
         },
         "operation": { "$ref": "#/$defs/operation" },
         "expect": {
@@ -49,10 +49,17 @@
         "not": { "required": ["message"] },
         "anyOf": [{ "required": ["request"] }, { "required": ["response"] }],
         "if": {
-          "required": ["request"],
-          "properties": { "request": { "not": { "required": ["method"] } } }
+          "required": ["protocol"],
+          "properties": { "protocol": { "const": "graphql" } }
         },
-        "then": { "required": ["operation"] }
+        "then": { "required": ["request"], "not": { "required": ["operation"] } },
+        "else": {
+          "if": {
+            "required": ["request"],
+            "properties": { "request": { "not": { "required": ["method"] } } }
+          },
+          "then": { "required": ["operation"] }
+        }
       }
     },
     "message": {

@@ -209,6 +209,8 @@ export function resolutionText(resolution: Resolution): string {
   if (resolution.operation?.method === MESSAGE_METHOD) {
     return resolution.source === 'hint' ? 'the message it names' : 'matched by its channel, correlation id or payload';
   }
+  // A GraphQL call (SCT-8.2) lands on a root field, whose name has no leading slash as an HTTP path has.
+  if (resolution.operation && !resolution.operation.path.startsWith('/')) return 'the first field the document calls';
   if (resolution.outcome === 'hint-mismatch') return 'the operation you picked; the request points elsewhere';
   return resolution.source === 'hint' ? 'the operation you picked' : 'matched by path and method';
 }

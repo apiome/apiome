@@ -1,0 +1,18 @@
+description: Mutations and subscriptions.
+calls:
+  - name: A mutation that fits
+    verdict: passed
+    query: "mutation Place($input: OrderInput!) { placeOrder(input: $input) { id status } }"
+    operationName: Place
+    variables: {input: {buyerId: "1", lines: [{sku: A-1, quantity: 2}]}}
+    response: {data: {placeOrder: {id: "7", status: NEW}}}
+  - name: An input object with an unknown field
+    verdict: failed
+    query: "mutation { placeOrder(input: {buyerId: \"1\", lines: [], coupon: \"X\"}) { id } }"
+  - name: An unknown mutation
+    verdict: failed
+    query: "mutation { refundOrder(id: \"7\") { id } }"
+  - name: One event of a subscription
+    verdict: passed
+    query: "subscription { orderPlaced { id } }"
+    response: {data: {orderPlaced: {id: "7"}}}

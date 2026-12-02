@@ -345,6 +345,7 @@ def test_a_version_without_http_operations_is_unreadable(document: Any) -> None:
         patch(f"{_SERVICE}.resolve_revision_id", return_value="r-1"),
         patch(f"{_SERVICE}.rendered_document", return_value=None if document is None else _rendered(document)),
         patch(f"{_SERVICE}.revision_asyncapi", return_value=None),
+        patch(f"{_SERVICE}.revision_graphql", return_value=None),
     ):
         _refused(lambda: load_spec("project/pets/1", tenant_id="t1", database=_database()), 422, CODE_SPEC_UNREADABLE)
 
@@ -356,11 +357,40 @@ def test_a_version_with_channels_and_no_http_operations_is_readable() -> None:
         patch(f"{_SERVICE}.load_reference_artifact", return_value=ARTIFACT),
         patch(f"{_SERVICE}.resolve_revision_id", return_value="r-1"),
         patch(f"{_SERVICE}.rendered_document", return_value=_rendered({"openapi": "3.1.0", "paths": {}})),
+        patch(f"{_SERVICE}.revision_graphql", return_value=None),
         patch(f"{_SERVICE}.revision_asyncapi", return_value=asyncapi) as read,
     ):
         spec = load_spec("project/pets/1", tenant_id="t1", database=_database())
         assert spec.asyncapi_document() == asyncapi
     read.assert_called_once()
+
+
+def test_a_version_with_a_graphql_schema_and_no_http_operations_is_readable() -> None:
+    """SCT-8.2: a GraphQL version has no paths; its schema is read once, its AsyncAPI document never."""
+    with (
+        patch(f"{_SERVICE}.load_reference_artifact", return_value=ARTIFACT),
+        patch(f"{_SERVICE}.resolve_revision_id", return_value="r-1"),
+        patch(f"{_SERVICE}.rendered_document", return_value=None),
+        patch(f"{_SERVICE}.revision_asyncapi", return_value=None) as asyncapi,
+        patch(f"{_SERVICE}.revision_graphql", return_value="type Query { me: ID }") as read,
+    ):
+        spec = load_spec("project/pets/1", tenant_id="t1", database=_database())
+        assert spec.graphql_sdl() == "type Query { me: ID }"
+    read.assert_called_once()
+    asyncapi.assert_not_called()
+
+
+def test_the_graphql_schema_of_an_http_version_is_read_on_first_use_only() -> None:
+    """A version with HTTP operations pays for its GraphQL schema only when a call is checked."""
+    with patch(f"{_SERVICE}.revision_graphql", return_value=None) as read:
+        spec, *_ = _load("project/pets/1", _database())
+        check_exchanges(spec, [{"protocol": "http", "expect": "valid", "request": {"method": "GET", "path": "/x"}}])
+        read.assert_not_called()
+        call = {"protocol": "graphql", "expect": "valid", "request": {"body": {"json": {"query": "{ me }"}}}}
+        report = check_exchanges(spec, [call, call])
+        read.assert_called_once()
+    entry = report["exchanges"][0]
+    assert entry["verdict"] == "unchecked" and entry["resolution"]["outcome"] == "no-schema"
 
 
 def test_the_asyncapi_document_of_an_http_version_is_read_on_first_use_only() -> None:

@@ -1,0 +1,183 @@
+{
+  "fixture": "fragments",
+  "byVerdict": {
+    "passed": 3,
+    "failed": 4,
+    "unchecked": 0
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 3
+  },
+  "calls": [
+    {
+      "name": "A named fragment",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A union told apart by __typename",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.search",
+        "method": "QUERY",
+        "path": "search",
+        "pointer": "/types/Query/fields/search",
+        "protocol": "graphql",
+        "fields": [
+          "Query.search"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A field of the other type",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.search",
+        "method": "QUERY",
+        "path": "search",
+        "pointer": "/types/Query/fields/search",
+        "protocol": "graphql",
+        "fields": [
+          "Query.search"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.missing",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/search/0",
+          "specPointer": "/types/User/fields/email",
+          "message": "data/search/0 leaves out 'email', which the document selects on 'User'"
+        },
+        {
+          "code": "graphql.data.undeclared",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/search/0/total",
+          "specPointer": "/types/User",
+          "message": "data/search/0 carries 'total', which the document does not select",
+          "actual": "total"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A type the union does not have",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.search",
+        "method": "QUERY",
+        "path": "search",
+        "pointer": "/types/Query/fields/search",
+        "protocol": "graphql",
+        "fields": [
+          "Query.search"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/search/0/__typename",
+          "specPointer": "/types/SearchResult",
+          "message": "data/search/0/__typename is 'Coupon', which is no type this value can have",
+          "expected": [
+            "Order",
+            "User"
+          ],
+          "actual": "Coupon"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An interface told apart by its keys",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.node",
+        "method": "QUERY",
+        "path": "node",
+        "pointer": "/types/Query/fields/node",
+        "protocol": "graphql",
+        "fields": [
+          "Query.node"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "An interface whose keys fit no type",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.node",
+        "method": "QUERY",
+        "path": "node",
+        "pointer": "/types/Query/fields/node",
+        "protocol": "graphql",
+        "fields": [
+          "Query.node"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.missing",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/node",
+          "specPointer": "/types/Order/fields/total",
+          "message": "data/node leaves out 'total', which the document selects on 'Order'"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An unknown fragment",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.document.invalid",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User",
+          "message": "Unknown fragment 'Card'. (line 1, column 22)"
+        }
+      ],
+      "unchecked": []
+    }
+  ]
+}

@@ -294,11 +294,11 @@ class _CaseSource(BaseModel):
     input: Optional[str] = Field(
         default=None,
         description=(
-            "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command or event "
-            "messages (`message`)."
+            "Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event "
+            "messages (`message`) or GraphQL calls (`graphql`)."
         ),
     )
-    source: Optional[Literal["json", "har", "http", "curl", "message"]] = Field(
+    source: Optional[Literal["json", "har", "http", "curl", "message", "graphql"]] = Field(
         default=None, description="How to read `input`; detected when left out."
     )
     message: Optional[str] = Field(default=None, max_length=1000, description="The revision's message.")

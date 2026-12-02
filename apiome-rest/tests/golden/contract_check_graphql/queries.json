@@ -1,0 +1,440 @@
+{
+  "fixture": "queries",
+  "byVerdict": {
+    "passed": 6,
+    "failed": 8,
+    "unchecked": 0
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 2
+  },
+  "calls": [
+    {
+      "name": "A query that fits",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "An alias names the response key",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "Two root fields",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user",
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A document on its own",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "An unknown field",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.field.unknown",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User",
+          "message": "Cannot query field 'phone' on type 'User'. (line 1, column 19)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An unknown argument, and a required one left out",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.argument.required",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Query/fields/user",
+          "message": "Field 'user' argument 'id' of type 'ID!' is required, but it was not provided. (line 1, column 3)"
+        },
+        {
+          "code": "graphql.argument.unknown",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Query/fields/user",
+          "message": "Unknown argument 'email' on field 'Query.user'. (line 1, column 8)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An argument of the wrong type",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.argument.type",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Query/fields/orders/args/first",
+          "message": "Int cannot represent non-integer value: \"ten\" (line 1, column 17)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A deprecated field is a warning",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user",
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.field.deprecated",
+          "severity": "warning",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Query/fields/orders/args/status",
+          "message": "The enum value 'OrderStatus.HELD' is deprecated. Use NEW. (line 1, column 45)"
+        },
+        {
+          "code": "graphql.field.deprecated",
+          "severity": "warning",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User/fields/nickname",
+          "message": "The field User.nickname is deprecated. Use name. (line 1, column 19)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A document that does not parse",
+      "verdict": "failed",
+      "operation": {
+        "operationId": null,
+        "method": "QUERY",
+        "path": "Query",
+        "pointer": "/types/Query",
+        "protocol": "graphql",
+        "fields": [],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.document.syntax",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "",
+          "message": "the document is not GraphQL: Expected Name, found <EOF>. (line 1, column 23)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "The spec rejects an unknown field, as expected",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.field.unknown",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/User",
+          "message": "Cannot query field 'phone' on type 'User'. (line 1, column 19)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An object without a selection",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.document.invalid",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "/types/Query/fields/user",
+          "message": "Field 'user' of type 'User' must have a selection of subfields. Did you mean 'user { ... }'? (line 1, column 3)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "An answer of the wrong types",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/id",
+          "specPointer": "/types/Order/fields/id",
+          "message": "data/orders/0/id does not fit the scalar 'ID'",
+          "expected": "ID",
+          "actual": 7
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/lines",
+          "specPointer": "/types/Order/fields/lines",
+          "message": "data/orders/0/lines does not fit the scalar 'Int'",
+          "expected": "Int",
+          "actual": 1.5
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/paid",
+          "specPointer": "/types/Order/fields/paid",
+          "message": "data/orders/0/paid does not fit the scalar 'Boolean'",
+          "expected": "Boolean",
+          "actual": 1
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/status",
+          "specPointer": "/types/Order/fields/status",
+          "message": "data/orders/0/status is no value of the enum 'OrderStatus'",
+          "expected": [
+            "HELD",
+            "NEW",
+            "PAID",
+            "SHIPPED"
+          ],
+          "actual": "LOST"
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/total",
+          "specPointer": "/types/Order/fields/total",
+          "message": "data/orders/0/total does not fit the scalar 'Float'",
+          "expected": "Float",
+          "actual": "12"
+        }
+      ],
+      "unchecked": [
+        {
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders/0/placedAt",
+          "reason": "values of the custom scalar 'DateTime' were not checked: the schema does not say what they hold",
+          "specPointer": "/types/DateTime"
+        }
+      ]
+    },
+    {
+      "name": "An answer that leaves out a field and adds another",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.missing",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user",
+          "specPointer": "/types/User/fields/email",
+          "message": "data/user leaves out 'email', which the document selects on 'User'"
+        },
+        {
+          "code": "graphql.data.undeclared",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user/phone",
+          "specPointer": "/types/User",
+          "message": "data/user carries 'phone', which the document does not select",
+          "actual": "phone"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A list where one value belongs, and the other way round",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user",
+          "Query.orders"
+        ],
+        "operationName": null
+      },
+      "findings": [
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/orders",
+          "specPointer": "/types/Query/fields/orders",
+          "message": "data/orders must be a list ('[Order!]')",
+          "expected": "[Order!]",
+          "actual": {
+            "id": "7"
+          }
+        },
+        {
+          "code": "graphql.data.type",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user",
+          "specPointer": "/types/User",
+          "message": "data/user must be an object of type 'User'",
+          "expected": "object",
+          "actual": [
+            {
+              "id": "1"
+            }
+          ]
+        }
+      ],
+      "unchecked": []
+    }
+  ]
+}

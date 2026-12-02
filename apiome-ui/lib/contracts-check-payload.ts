@@ -474,8 +474,9 @@ export function exchangesOf(value: unknown): Json[] | null {
  */
 export function withOperation(exchanges: readonly Json[], operation: OperationHint | null): Json[] {
   if (!operation) return [...exchanges];
-  // A message names its channel, not an operation: the hint is for HTTP exchanges only.
-  return exchanges.map((exchange) => (isObject(exchange.operation) || isMessageExchange(exchange) ? exchange : { ...exchange, operation }));
+  // A message names its channel and a GraphQL document its fields: the hint is for HTTP exchanges only.
+  const isHttp = (exchange: Json) => exchange.protocol === undefined || exchange.protocol === 'http';
+  return exchanges.map((exchange) => (isObject(exchange.operation) || !isHttp(exchange) ? exchange : { ...exchange, operation }));
 }
 
 // --- event messages (SCT-8.1) ---------------------------------------------------------------------------

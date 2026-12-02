@@ -1,0 +1,29 @@
+description: Named and inline fragments, on objects, interfaces and unions.
+calls:
+  - name: A named fragment
+    verdict: passed
+    query: "query { user(id: \"1\") { ...Card } } fragment Card on User { id email }"
+    response: {data: {user: {id: "1", email: ada@example.com}}}
+  - name: A union told apart by __typename
+    verdict: passed
+    query: "{ search(text: \"a\") { __typename ... on User { email } ... on Order { total } } }"
+    response: {data: {search: [{__typename: User, email: ada@example.com}, {__typename: Order, total: 12.5}]}}
+  - name: A field of the other type
+    verdict: failed
+    query: "{ search(text: \"a\") { __typename ... on User { email } ... on Order { total } } }"
+    response: {data: {search: [{__typename: User, total: 12.5}]}}
+  - name: A type the union does not have
+    verdict: failed
+    query: "{ search(text: \"a\") { __typename } }"
+    response: {data: {search: [{__typename: Coupon}]}}
+  - name: An interface told apart by its keys
+    verdict: passed
+    query: "{ node(id: \"1\") { id ... on User { email } ... on Order { buyer { email } } } }"
+    response: {data: {node: {id: "7", buyer: {email: ada@example.com}}}}
+  - name: An interface whose keys fit no type
+    verdict: failed
+    query: "{ node(id: \"1\") { id ... on User { email } ... on Order { total } } }"
+    response: {data: {node: {id: "7"}}}
+  - name: An unknown fragment
+    verdict: failed
+    query: "{ user(id: \"1\") { ...Card } }"

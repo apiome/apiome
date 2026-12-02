@@ -216,7 +216,15 @@ curl 'https://shop.example.com/api/pets' \
 An exchange with `protocol: message` holds a `message` — a channel, a key, headers and a payload —
 instead of a request and a response, and is checked against the version's AsyncAPI channels. Write
 messages plainly (`{"channel": "orders.eu.created", "payload": {...}}`) and they are read into such
-exchanges; the source is `message`. See [Event messages and AsyncAPI](contracts-other-protocols.mdx).
+exchanges; the source is `message`. See [Event messages and GraphQL](contracts-other-protocols.mdx).
+
+### GraphQL calls
+
+An exchange with `protocol: graphql` is an HTTP exchange whose request carries a GraphQL document,
+and is checked against the version's GraphQL schema. Write calls plainly
+(`{"query": "{ user(id: 1) { email } }", "response": {"data": {...}}}`) and they are read into such
+exchanges; the source is `graphql`. See
+[GraphQL calls](contracts-other-protocols.mdx#graphql-calls).
 
 ### A body on its own
 

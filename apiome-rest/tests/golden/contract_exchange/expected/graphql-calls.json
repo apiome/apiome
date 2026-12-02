@@ -1,0 +1,81 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "name": "One user",
+      "protocol": "graphql",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "query": "query U($id: ID!) { user(id: $id) { email } }",
+            "variables": {
+              "id": "1"
+            },
+            "operationName": "U"
+          }
+        }
+      },
+      "response": {
+        "status": 200,
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "data": {
+              "user": {
+                "email": "ada@example.com"
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "A field the schema does not have",
+      "protocol": "graphql",
+      "expect": "invalid",
+      "request": {
+        "method": "POST",
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "query": "{ user(id: \"1\") { phone } }"
+          }
+        }
+      }
+    },
+    {
+      "protocol": "graphql",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "query": "{ orders { id } }"
+          }
+        }
+      },
+      "response": {
+        "status": 400,
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "errors": [
+              {
+                "message": "Not signed in"
+              }
+            ]
+          }
+        }
+      }
+    }
+  ]
+}

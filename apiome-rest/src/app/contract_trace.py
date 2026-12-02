@@ -50,7 +50,7 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence, Set, Tuple, Uni
 
 from .arazzo_workflow_persistence import OperationTarget, WorkflowRow, WorkflowStepRow, parse_operation_ref
 from .contract_check_resolve import OperationIndex, OperationRef, Resolution, resolve_exchange
-from .contract_exchange import MAX_EXCHANGES, ExchangeParseError, Json, normalize_exchange
+from .contract_exchange import MAX_EXCHANGES, PROTOCOL_HTTP, ExchangeParseError, Json, normalize_exchange
 from .contract_exchange_har import HarFilters, is_har_text, iter_har_exchanges
 
 __all__ = [
@@ -178,7 +178,10 @@ def parse_trace(value: Any) -> Json:
             if not isinstance(step_id, str) or not step_id.strip():
                 raise _fail("`stepId` must be the workflow step's id", f"{where}.stepId")
             step["stepId"] = step_id.strip()
-        step.update(normalize_exchange(body, where=where, index=index))
+        exchange = normalize_exchange(body, where=where, index=index)
+        if exchange["protocol"] != PROTOCOL_HTTP:
+            raise _fail("a step is an HTTP call; a trace holds no other `protocol`", f"{where}.protocol")
+        step.update(exchange)
         canonical.append(step)
     trace: Json = {"format": FORMAT, "workflow": _workflow_ref(value["workflow"]), "inputs": dict(inputs)}
     if recorded is not None:

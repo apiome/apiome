@@ -109,6 +109,8 @@ def _check_golden(name: str, actual: str) -> None:
         ("curl-json.sh", "curl"),
         ("message-list.json", "message"),
         ("message-single.json", "message"),
+        ("graphql-calls.json", "graphql"),
+        ("graphql-single.json", "graphql"),
     ],
 )
 def test_each_source_is_read_and_sent_as_one_document(httpx_mock: Any, input_name: str, source: str) -> None:
@@ -152,6 +154,23 @@ def test_from_message_reads_event_messages(httpx_mock: Any) -> None:
     assert exchanges[0]["message"]["headers"][1] == {"name": "retries", "value": "2"}
     assert "request" not in exchanges[0] and "response" not in exchanges[0]
     _check_golden("message.txt", result.stdout)
+
+
+def test_from_graphql_reads_graphql_calls(httpx_mock: Any) -> None:
+    """SCT-8.2: ``--from graphql`` sends ``protocol: graphql`` exchanges, ``--operation`` is not set on
+    them, and the table names each call by the root field it reaches."""
+    httpx_mock.add_response(url=_URL, method="POST", json=_report("graphql"))
+
+    arguments = [*_BASE, "--from", "graphql", "--operation", "getUser", str(_INPUTS / "graphql-calls.json")]
+    result = runner.invoke(app, arguments)
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    exchanges = _sent(httpx_mock)["exchanges"]["exchanges"]
+    assert [exchange["protocol"] for exchange in exchanges] == ["graphql", "graphql", "graphql"]
+    assert exchanges[0]["request"]["body"]["json"]["variables"] == {"id": "1"}
+    assert exchanges[2]["response"]["status"] == 400
+    assert not any("operation" in exchange for exchange in exchanges)
+    _check_golden("graphql.txt", result.stdout)
 
 
 def test_from_message_refuses_a_file_that_is_not_messages(httpx_mock: Any) -> None:

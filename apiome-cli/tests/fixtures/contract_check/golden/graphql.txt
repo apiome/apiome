@@ -1,0 +1,21 @@
+Contract check against project/shop/1.0.0: failed
+Profile balanced · provider reading
+
+[passed] #1 One user
+    POST → QUERY user (Query.user)
+
+[passed] #2 A field the schema does not have
+    POST → QUERY user (Query.user)
+    error  graphql.field.unknown  Cannot query field 'phone' on type 'User'. (line 1, column 19) at /request/body/json/query
+    The spec rejects this negative case, as expected: graphql.field.unknown.
+
+[passed] #3 POST
+    QUERY orders (Query.orders)
+
+[failed] #4 A value of the wrong type
+    POST → QUERY user (Query.user)
+    warning  graphql.field.deprecated  The field User.nickname is deprecated. Use name. (line 1, column 25) at /request/body/json/query
+    error    graphql.data.type         expected String but got 7 at /response/body/json/data/user/email
+
+Summary: 3 passed · 1 failed · 0 unchecked
+Coverage: 2 of 7 operations (29%)

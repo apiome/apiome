@@ -285,8 +285,8 @@ def surface_of_run(
     for exchange, entry in _checked_exchanges(cases, entries):
         if exchange.get("expect") == "invalid":
             continue
-        if exchange.get("protocol") == "message":
-            continue  # An event message (SCT-8.1) is not part of the HTTP surface a consumer declares.
+        if exchange.get("protocol", "http") != "http":
+            continue  # Event messages (SCT-8.1) and GraphQL calls (SCT-8.2) are no part of the HTTP surface declared.
         request, response = exchange.get("request") or {}, exchange.get("response") or {}
         resolved = (entry.get("resolution") or {}).get("operation")
         operation = (

@@ -1,0 +1,19 @@
+{
+  "format": "apiome.contract.exchange/v1",
+  "exchanges": [
+    {
+      "protocol": "graphql",
+      "expect": "valid",
+      "request": {
+        "method": "POST",
+        "headers": [],
+        "body": {
+          "contentType": "application/json",
+          "json": {
+            "query": "{ orders { id } }"
+          }
+        }
+      }
+    }
+  ]
+}

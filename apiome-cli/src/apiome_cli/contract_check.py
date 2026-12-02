@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from apiome_cli.contract_exchange import (
-    PROTOCOL_MESSAGE,
+    PROTOCOL_HTTP,
     ExchangeParseError,
     build_document,
     exchange_from_body,
@@ -292,7 +292,8 @@ def read_inputs(
         raise CheckInputError("--har-filter applies to HAR captures, and no input is one.")
     if operation:
         for exchange in result.exchanges:
-            if exchange.get("protocol") != PROTOCOL_MESSAGE:  # a message names its channel, not an operation
+            # A message names its channel and a GraphQL document its fields: the hint is for HTTP calls.
+            if exchange.get("protocol", PROTOCOL_HTTP) == PROTOCOL_HTTP:
                 exchange.setdefault("operation", dict(operation))
     try:
         build_document(result.exchanges)

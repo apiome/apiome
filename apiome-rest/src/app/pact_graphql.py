@@ -35,6 +35,7 @@ from graphql.language import FieldNode, OperationDefinitionNode
 __all__ = [
     "GRAPHQL_MEDIA_TYPE",
     "GraphqlPactOperation",
+    "graphql_request_members",
     "read_graphql_request",
 ]
 
@@ -62,7 +63,7 @@ class GraphqlPactOperation:
     field: str = ""
 
 
-def _members(
+def graphql_request_members(
     method: str, body: Any, media_type: Optional[str], query: Mapping[str, Sequence[str]]
 ) -> Optional[Tuple[str, Any, Any]]:
     """The ``(query, variables, operationName)`` an HTTP request carries, if it carries one.
@@ -109,7 +110,7 @@ def read_graphql_request(
         a document that does not parse on a ``…/graphql`` path, several operations and no
         ``operationName``, or variables that are not an object.
     """
-    members = _members(method, body, media_type, query)
+    members = graphql_request_members(method, body, media_type, query)
     if members is None:
         return None, None
     text, variables, name = members

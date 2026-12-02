@@ -689,7 +689,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-8.2 · [#7419](https://github.com/apiome/apiome/issues/7419) | GraphQL operations and responses | Check a GraphQL request and its `data` against the schema. | contracts, rest, cli, multi-protocol, v2 | Y | N | M | apiome-rest (`contract_suite_graphql`), apiome-cli |
 | SCT-8.3 · [#7420](https://github.com/apiome/apiome/issues/7420) | gRPC and Protobuf messages | Check a gRPC request and reply against the service's descriptors. | contracts, rest, cli, multi-protocol, v2 | Y | N | M | apiome-rest (`contract_suite_rpc`), apiome-cli |
 | SCT-8.4 · [#7421](https://github.com/apiome/apiome/issues/7421) | Live mode: send the request and check the answer | Send a contract's requests to a verification target or the hosted mock and check what comes back. | contracts, rest, cli, ui, mock-server, v2 | Y | N | L | apiome-rest (`contract_runner*`, `verification_target*`), apiome-cli, apiome-ui |
 
@@ -704,7 +703,8 @@ flowchart LR
 - **Technical Stack:** Python.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-other-protocols.mdx` (new). Screenshots: `contracts-check-message`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
 
-**SCT-8.2 · #7419 GraphQL operations and responses**
+**✅ SCT-8.2 · #7419 GraphQL operations and responses — Complete**
+- **Shipped:** (apiome-rest 1.929.0 / OpenAPI 1.750.0, apiome-cli 0.196.0, apiome-ui 0.766.9, apiome-docs 0.682.0; no migration.) Exchange `protocol: graphql` — an HTTP exchange whose request carries a GraphQL document — in the shared REST / CLI parsers and both JSON Schemas, with a `graphql` source that reads calls written plainly (`contract_exchange_graphql.py`). `app/contract_check_graphql.py` checks the document with `graphql-core`'s rules (deprecations are warnings), the variables, the response envelope, `errors`, and `data` against the selection set (fragments, interfaces, unions, `@skip` / `@include`, partial data), judging built-in scalars by the schemas of `contract_suite_graphql`. Sixteen `graphql.*` rule codes. `no-schema`, `no-document` and custom scalar values are `unchecked`. GraphQL cases are stored, redacted, written to contract files and run; coverage lists root fields. `apiome contract check --from graphql`. Fixtures: `apiome-rest/tests/fixtures/contract_check_graphql/{queries,mutations,fragments,variables,partial}.yaml`. Not in scope: the plain form on the Check page (it takes exchange documents), SDL as a local `--spec` file, the MCP tool's `source` list, the public payload check.
 - **Problem:** A GraphQL call is one HTTP operation in OpenAPI terms and says nothing useful there; its contract is the schema.
 - **Solution/Scope:** Exchange `protocol: graphql`: the document, variables and operation name are validated against the stored GraphQL schema (unknown fields, argument and variable types, deprecated fields as warnings), and the response `data` against the selection set's types (`errors` shape included). Reuses the GraphQL adapter of the contract suite.
 - **Acceptance Criteria:** Fixtures for queries, mutations, fragments, variables and partial `data` with `errors`.

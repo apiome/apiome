@@ -1,0 +1,279 @@
+{
+  "fixture": "variables",
+  "byVerdict": {
+    "passed": 4,
+    "failed": 6,
+    "unchecked": 0
+  },
+  "coverage": {
+    "total": 7,
+    "touched": 4
+  },
+  "calls": [
+    {
+      "name": "Variables that fit",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "A required variable left out",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [
+        {
+          "code": "graphql.variable.type",
+          "severity": "error",
+          "part": "variables",
+          "exchangePointer": "/request/body/json",
+          "specPointer": "/types/ID",
+          "message": "variable '$id' of type 'ID!' is required and was not sent"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Values that do not fit, each with its place",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Mutation.placeOrder",
+        "method": "MUTATION",
+        "path": "placeOrder",
+        "pointer": "/types/Mutation/fields/placeOrder",
+        "protocol": "graphql",
+        "fields": [
+          "Mutation.placeOrder"
+        ],
+        "operationName": "P"
+      },
+      "findings": [
+        {
+          "code": "graphql.variable.type",
+          "severity": "error",
+          "part": "variables",
+          "exchangePointer": "/request/body/json/variables/input/lines/0/quantity",
+          "specPointer": "/types/OrderInput",
+          "message": "variable '$input' at /lines/0/quantity does not fit 'OrderInput!': Int cannot represent non-integer value: 'two'",
+          "expected": "OrderInput!",
+          "actual": "two"
+        },
+        {
+          "code": "graphql.variable.type",
+          "severity": "error",
+          "part": "variables",
+          "exchangePointer": "/request/body/json/variables/input/lines/1",
+          "specPointer": "/types/OrderInput",
+          "message": "variable '$input' at /lines/1 does not fit 'OrderInput!': Field 'sku' of required type 'String!' was not provided.",
+          "expected": "OrderInput!",
+          "actual": {
+            "quantity": 1
+          }
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A variable the operation does not declare",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [
+        {
+          "code": "graphql.variable.undeclared",
+          "severity": "warning",
+          "part": "variables",
+          "exchangePointer": "/request/body/json/variables/locale",
+          "specPointer": "",
+          "message": "variable 'locale' was sent, and the operation declares no '$locale'"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "Variables that are not an object",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders",
+          "Query.user",
+          "Query.node"
+        ],
+        "operationName": "U"
+      },
+      "findings": [
+        {
+          "code": "graphql.argument.type",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "",
+          "message": "Variable '$id' of type 'ID' used in position expecting type 'ID!'. (line 1, column 9)"
+        },
+        {
+          "code": "graphql.variable.type",
+          "severity": "error",
+          "part": "variables",
+          "exchangePointer": "/request/body/json/variables",
+          "specPointer": "",
+          "message": "the variables are not a JSON object",
+          "expected": "object"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "A variable of the wrong type for its argument",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [
+        {
+          "code": "graphql.argument.type",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/query",
+          "specPointer": "",
+          "message": "Variable '$id' of type 'Int!' used in position expecting type 'ID!'. (line 1, column 9)"
+        }
+      ],
+      "unchecked": []
+    },
+    {
+      "name": "operationName picks one of two",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "B"
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "operationName picks none",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.orders",
+        "method": "QUERY",
+        "path": "orders",
+        "pointer": "/types/Query/fields/orders",
+        "protocol": "graphql",
+        "fields": [
+          "Query.orders"
+        ],
+        "operationName": "A"
+      },
+      "findings": [
+        {
+          "code": "graphql.document.operation",
+          "severity": "error",
+          "part": "document",
+          "exchangePointer": "/request/body/json/operationName",
+          "specPointer": "",
+          "message": "`operationName` 'C' names no operation of the document",
+          "actual": "C"
+        }
+      ],
+      "unchecked": [
+        {
+          "part": "data",
+          "exchangePointer": "/response/body/json",
+          "reason": "the data was not checked: the document picks no operation to read it against"
+        }
+      ]
+    },
+    {
+      "name": "@include and @skip follow the variables",
+      "verdict": "passed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [],
+      "unchecked": []
+    },
+    {
+      "name": "An included field must come back",
+      "verdict": "failed",
+      "operation": {
+        "operationId": "Query.user",
+        "method": "QUERY",
+        "path": "user",
+        "pointer": "/types/Query/fields/user",
+        "protocol": "graphql",
+        "fields": [
+          "Query.user"
+        ],
+        "operationName": "U"
+      },
+      "findings": [
+        {
+          "code": "graphql.data.missing",
+          "severity": "error",
+          "part": "data",
+          "exchangePointer": "/response/body/json/data/user",
+          "specPointer": "/types/User/fields/email",
+          "message": "data/user leaves out 'email', which the document selects on 'User'"
+        }
+      ],
+      "unchecked": []
+    }
+  ]
+}

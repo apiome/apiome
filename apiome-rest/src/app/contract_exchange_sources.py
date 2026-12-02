@@ -11,6 +11,7 @@ Source    Input                                                         Reader
 ``http``  Raw HTTP/1.1 request and / or response messages               :func:`parse_http_messages`
 ``curl``  One curl command                                              :func:`parse_curl`
 ``message``  Event messages: one, an array, or ``{"messages": […]}``   :func:`parse_messages`
+``graphql``  GraphQL calls: ``{"query", "variables", …}``, or an array :func:`parse_graphql_calls`
 ========  ===========================================================  ==============================
 
 A body on its own is not detected — it needs the operation and direction, so it goes through
@@ -23,6 +24,7 @@ from typing import Optional, Union
 
 from .contract_exchange import ExchangeParseError, Json, parse_exchange_json
 from .contract_exchange_curl import looks_like_curl, parse_curl
+from .contract_exchange_graphql import looks_like_graphql_calls, parse_graphql_calls
 from .contract_exchange_har import HarFilters, is_har_text, parse_har
 from .contract_exchange_http import looks_like_http, parse_http_messages
 from .contract_exchange_message import looks_like_messages, parse_messages
@@ -30,7 +32,7 @@ from .contract_exchange_message import looks_like_messages, parse_messages
 __all__ = ["SOURCES", "detect_source", "parse_exchange_input"]
 
 #: Every source :func:`parse_exchange_input` reads.
-SOURCES = ("json", "har", "http", "curl", "message")
+SOURCES = ("json", "har", "http", "curl", "message", "graphql")
 
 
 def detect_source(data: Union[bytes, str]) -> str:
@@ -51,8 +53,10 @@ def detect_source(data: Union[bytes, str]) -> str:
     if is_har_text(stripped):
         return "har"
     if stripped[:1] in ("{", "["):
-        # Event messages are JSON too; the whole input is read to tell them from exchange JSON.
-        return "message" if looks_like_messages(data) else "json"
+        # Messages and GraphQL calls are JSON too; the whole input is read to tell them apart.
+        if looks_like_messages(data):
+            return "message"
+        return "graphql" if looks_like_graphql_calls(data) else "json"
     if looks_like_curl(stripped):
         return "curl"
     if looks_like_http(data[:8192] if isinstance(data, bytes) else head):
@@ -94,4 +98,6 @@ def parse_exchange_input(
         return parse_http_messages(data)
     if source == "message":
         return parse_messages(data)
+    if source == "graphql":
+        return parse_graphql_calls(data)
     return parse_curl(data)
