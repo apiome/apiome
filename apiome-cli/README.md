@@ -566,6 +566,9 @@ apiome contract test ./contracts --version 2.1.0-draft --format md > contract-te
 apiome contract test ./contracts --record            # also store a cli run of each file's saved contract
 apiome contract test --all --project payments-api    # run the saved contracts on the server
 
+# Check a recorded Arazzo workflow run (SCT-5.4): a trace file or a HAR; exit 9 when a step fails
+apiome contract trace checkout.trace.json --project checkout-flows --version 1.0.0 --workflow checkout-flow --format junit --out trace.xml
+
 # Saved contracts (SCT-5.3): keep contract files in the repository and sync them with the workspace
 apiome contract list --project payments-api --verdict failed
 apiome contract show checkout

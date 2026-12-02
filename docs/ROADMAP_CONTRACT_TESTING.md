@@ -404,7 +404,6 @@ erDiagram
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-5.4 · [#7399](https://github.com/apiome/apiome/issues/7399) | `apiome contract trace` | Check a trace or a HAR against an Arazzo workflow from the terminal. | contracts, cli, arazzo, mvp | Y | Y | S | apiome-cli |
 | SCT-5.5 · [#7400](https://github.com/apiome/apiome/issues/7400) | GitHub Action and CI recipes | `contract-action` plus GitLab, Bitbucket, Jenkins and Azure recipes. | contracts, automation, cli, integrations, mvp | Y | Y | M | contract-action/ (new), apiome-docs, .github/workflows |
 | SCT-5.6 · [#7401](https://github.com/apiome/apiome/issues/7401) | MCP tools for contract checks | Let an agent check a payload, list contracts and read a run. | contracts, mcp, mcp-server, v2 | Y | N | S | apiome-mcp, apiome-rest (`mcp_*_routes`) |
 | SCT-5.7 · [#7402](https://github.com/apiome/apiome/issues/7402) | Offline checks against a local spec file | `apiome contract check --spec openapi.yaml` without a published version. | contracts, cli, rest, v2 | Y | N | M | apiome-rest, apiome-cli |
@@ -438,7 +437,8 @@ erDiagram
 - **Technical Stack:** Typer.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-cli.mdx`. Screenshots: n/a. Reference: CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note.
 
-**SCT-5.4 · #7399 `apiome contract trace`**
+**✅ SCT-5.4 · #7399 `apiome contract trace` — Complete**
+- **Shipped:** (apiome-cli 0.189.0; no REST change.) `apiome contract trace FILE|-` in `commands/contract.py`; pure logic in `apiome_cli/contract_trace.py`. `--project|--catalog` + `--version` name the version that stores the workflow (`workflow` reference); `--spec` names the OpenAPI version when the steps call several. `--from trace|har` (detected: a top-level `log` member is a HAR): a trace document is sent as `trace`; a HAR as raw `input` with `workflow_id` (required), `--inputs FILE` and `--har-filter` → `har_urls` / `har_methods` / `har_statuses`. Profile / mode / `--ignore` / `--base-path` / `--format junit|md|sarif --out` / `--json` / `--fail-on-unchecked` and the exit codes (9 / 8 / 1 / 2) are those of `contract check` (same `_post_check` / `exit_code_for_report`). Output: step table (call, step + attempt, operation, criteria `passed 1/2`, data flow, verdict; retried calls `superseded`), findings (the server's messages, order findings included), summary. JUnit / Markdown / SARIF are the server's renderings (a testcase per call + one for the order). Help text cross-links `apiome arazzo run`. Tests: `tests/test_contract_trace_command.py` (server's trace golden + `tests/fixtures/contract_trace`).
 - **Problem:** The Arazzo half needs the same one-command path as the OpenAPI half.
 - **Solution/Scope:** `apiome contract trace FILE --project P --version V --workflow ID` (or `--catalog`), `--from trace|har`, the profile / mode / ignore / format options of SCT-5.1, and a step table: step, operation, criteria passed, data-flow verdict. Exit codes as SCT-5.1. Help text cross-links `apiome arazzo run` (which *executes* a workflow) so the two are not confused.
 - **Acceptance Criteria:** Command tests for a passing and a failing trace; JUnit has one test per step.

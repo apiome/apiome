@@ -1,0 +1,24 @@
+{
+ "format": "apiome.contract.trace/v1",
+ "workflow": "checkout-flow",
+ "inputs": {
+  "sku": "A-1"
+ },
+ "steps": [
+  {
+   "request": {
+    "method": "POST",
+    "path": "/carts"
+   },
+   "response": {
+    "status": 201,
+    "body": {
+     "contentType": "application/json",
+     "json": {
+      "id": 7
+     }
+    }
+   }
+  }
+ ]
+}

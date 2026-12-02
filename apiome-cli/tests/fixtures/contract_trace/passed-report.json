@@ -1,0 +1,82 @@
+{
+ "basePath": null,
+ "expiredIgnores": [],
+ "format": "apiome.contract.trace-report/v1",
+ "mode": "provider",
+ "order": {
+  "findings": [],
+  "missing": [],
+  "unchecked": [],
+  "unmapped": [],
+  "unsupported": [],
+  "verdict": "passed"
+ },
+ "profile": "balanced",
+ "spec": {
+  "artifactSlug": "shop",
+  "kind": "project",
+  "ref": "project/shop/1.0.0",
+  "revisionId": "22222222-2222-4222-8222-222222222222",
+  "versionLabel": "1.0.0"
+ },
+ "steps": [
+  {
+   "attempt": 2,
+   "checks": {
+    "criteria": "passed",
+    "operation": "passed",
+    "outputs": "passed"
+   },
+   "criteria": [
+    {
+     "actual": "201 == 201",
+     "condition": "$statusCode == 201",
+     "expected": "$statusCode == 201",
+     "implicit": false,
+     "outcome": "passed",
+     "type": "simple"
+    }
+   ],
+   "exchange": 1,
+   "findings": [],
+   "outputs": [
+    "cartId"
+   ],
+   "resolution": {
+    "operation": {
+     "method": "POST",
+     "operationId": "createCart",
+     "path": "/carts",
+     "pointer": "/paths/~1carts/post"
+    },
+    "outcome": "matched",
+    "path": "/carts",
+    "pathParameters": {},
+    "reason": "POST /carts is POST /carts",
+    "source": "request"
+   },
+   "responseKey": "201",
+   "stepId": "createCart",
+   "superseded": false,
+   "unchecked": [],
+   "verdict": "passed"
+  }
+ ],
+ "summary": {
+  "byCode": {},
+  "byVerdict": {
+   "failed": 0,
+   "passed": 1,
+   "unchecked": 0
+  },
+  "exchanges": 1,
+  "steps": 1,
+  "superseded": 0
+ },
+ "verdict": "passed",
+ "workflow": {
+  "id": "checkout-flow",
+  "ref": "project/checkout-flows/1.0.0",
+  "revisionId": "33333333-3333-4333-8333-333333333333"
+ }
+}

@@ -12,6 +12,10 @@ exchanges against a version through ``POST /v1/tenants/{tenant}/contracts/check`
 when one fails its contract; the inputs, the request and the report rendering are in
 :mod:`apiome_cli.contract_check`.
 
+``apiome contract trace trace.json --project shop --version 1.0.0 --workflow checkout`` checks a recorded run
+of an Arazzo workflow (SCT-5.4, #7399) through ``POST …/contracts/check-trace``; the input and the step
+table are in :mod:`apiome_cli.contract_trace`.
+
 ``apiome contract suite --project petstore --version 1.0.0`` compiles a published version into
 an executable contract suite and prints — or writes — the manifest.
 
@@ -63,6 +67,15 @@ from apiome_cli.contract_check import (
     spec_reference,
 )
 from apiome_cli.contract_exchange_sources import SOURCES
+from apiome_cli.contract_trace import (
+    TRACE_SOURCES,
+    build_trace_request,
+    exit_code_for_trace_report,
+    read_inputs_file,
+    render_trace_text,
+    resolve_source,
+    trace_reference,
+)
 from apiome_cli.contract_file import ContractFileError
 from apiome_cli.contract_test import (
     SuiteResult,
@@ -90,7 +103,7 @@ from apiome_cli.pact_record import detect_commit
 app = typer.Typer(
     name="contract",
     help=(
-        "Check recorded exchanges against a version, run contract suites, manage saved contracts "
+        "Check recorded exchanges or workflow traces against a version, run contract suites, manage saved contracts "
         "(list, show, push, pull, runs, delete, restore), and compile contract suites."
     ),
     context_settings={"help_option_names": ["-h", "--help"]},
@@ -478,6 +491,132 @@ def check_exchanges(
             typer.echo(f"Wrote the {output_format} report to {out}")
 
     code = exit_code_for_report(report, fail_on_unchecked=fail_on_unchecked)
+    if code:
+        raise typer.Exit(code)
+
+
+# ------------------------------------------------------------------------------------------ trace
+
+
+@app.command("trace")
+def check_trace(
+    ctx: typer.Context,
+    file: str = typer.Argument(
+        ...,
+        metavar="FILE",
+        help="A trace document (apiome.contract.trace/v1) or a HAR capture. '-' reads stdin.",
+    ),
+    project: Optional[str] = typer.Option(None, "--project", help="Project whose version stores the workflow."),
+    catalog: Optional[str] = typer.Option(None, "--catalog", help="Catalog item that stores the workflow, instead of --project."),
+    version: str = typer.Option(
+        ...,
+        "--version",
+        help="Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only).",
+    ),
+    workflow: Optional[str] = typer.Option(
+        None,
+        "--workflow",
+        help="The workflowId the trace ran. Required for a HAR; a trace document names its own.",
+    ),
+    source: Optional[str] = typer.Option(
+        None, "--from", help=f"How to read FILE: {', '.join(TRACE_SOURCES)}. Detected when left out."
+    ),
+    inputs: Optional[Path] = typer.Option(
+        None, "--inputs", help="A JSON file with the workflow's inputs for a HAR (a trace document holds its own)."
+    ),
+    har_filter: Optional[list[str]] = typer.Option(
+        None, "--har-filter", help="HAR only: keep entries matching url=PATTERN, method=GET or status=2xx. Repeatable."
+    ),
+    spec: Optional[str] = typer.Option(
+        None,
+        "--spec",
+        help="The OpenAPI version the steps are checked against, as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to.",
+    ),
+    profile: str = typer.Option("balanced", "--profile", help=f"Strictness: {', '.join(PROFILES)}."),
+    mode: str = typer.Option(
+        "provider", "--mode", help="How responses are read: provider (must satisfy the schema) or consumer (fields relied on)."
+    ),
+    ignore: Optional[list[str]] = typer.Option(
+        None, "--ignore", help="Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable."
+    ),
+    base_path: Optional[str] = typer.Option(
+        None, "--base-path", help="Remove this base path from every request path instead of the spec's servers (/api)."
+    ),
+    output_format: Optional[str] = typer.Option(
+        None, "--format", help="Also render the report as junit (a test per step), md or sarif (to --out, or stdout instead of the table)."
+    ),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write the --format rendering to this file."),
+    json_output: bool = typer.Option(False, "--json", help="Print the report as JSON (same as the global --json)."),
+    fail_on_unchecked: bool = typer.Option(
+        False, "--fail-on-unchecked", help="Exit 8 when a step could not be checked and none failed."
+    ),
+) -> None:
+    """Check a recorded workflow run against its Arazzo workflow (POST /v1/tenants/{tenant}/contracts/check-trace).
+
+    Maps each recorded call to a step of the stored workflow and checks it: the operation, the
+    step's success criteria, the values passed between steps and the order. Prints a step table.
+    Nothing is stored. This command only CHECKS a recording; `apiome arazzo run` EXECUTES a
+    workflow, and `apiome arazzo run --save-trace FILE` writes a trace this command can check.
+
+    Exit codes: 0 passed, 9 a step failed its contract, 8 a step was unchecked (with
+    --fail-on-unchecked), 1 the check could not run, 2 usage, input or credential problems.
+    """
+    as_json = json_output or json_mode_from_context(ctx)
+    try:
+        if profile not in PROFILES:
+            raise CheckInputError(f"--profile must be one of {', '.join(PROFILES)}.")
+        if mode not in MODES:
+            raise CheckInputError(f"--mode must be one of {', '.join(MODES)}.")
+        if output_format is not None and output_format not in FORMATS:
+            raise CheckInputError(f"--format must be one of {', '.join(FORMATS)}.")
+        if out is not None and output_format is None:
+            raise CheckInputError("--out writes the --format rendering; give --format junit, md or sarif.")
+        if as_json and output_format is not None and out is None:
+            raise CheckInputError("--json and --format both print to stdout; write the --format rendering with --out FILE.")
+        reference = trace_reference(project=project, catalog=catalog, version=version)
+        rules = parse_ignore_rules(ignore)
+        item = _read_input(file)
+        kind, trace = resolve_source(item.label, item.data, source)
+        inputs_doc = None
+        if inputs is not None:
+            inputs_doc = read_inputs_file(str(inputs), _read_input(str(inputs)).data)
+        body = build_trace_request(
+            workflow=reference,
+            workflow_id=workflow,
+            kind=kind,
+            trace=trace,
+            raw=item.data,
+            inputs=inputs_doc,
+            har_filter=har_filter,
+            spec=spec,
+            profile=profile,
+            mode=mode,
+            ignore=rules,
+            base_path=base_path,
+        )
+    except CheckInputError as exc:
+        typer.echo(str(exc), err=True)
+        raise typer.Exit(EXIT_USAGE) from exc
+
+    client, tenant_slug = tenant_scoped_client(ctx)
+    path = api_paths.contract_check_trace(tenant_slug)
+    report = _post_check(client, path, body, "application/json").json()
+
+    if output_format is not None:
+        rendered = _post_check(client, path, body, FORMATS[output_format]).text
+        if out is not None:
+            out.write_text(rendered, encoding="utf-8")
+        else:
+            typer.echo(rendered, nl=not rendered.endswith("\n"))
+
+    if as_json:
+        emit_json(report)
+    elif output_format is None or out is not None:
+        typer.echo(render_trace_text(report), nl=False)
+        if out is not None:
+            typer.echo(f"Wrote the {output_format} report to {out}")
+
+    code = exit_code_for_trace_report(report, fail_on_unchecked=fail_on_unchecked)
     if code:
         raise typer.Exit(code)
 

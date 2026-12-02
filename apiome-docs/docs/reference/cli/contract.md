@@ -1,6 +1,6 @@
 ---
 title: "apiome contract"
-description: "Check recorded exchanges against a version, run contract suites, manage saved contracts, and compile."
+description: "Check recorded exchanges or workflow traces against a version, run contract suites, manage saved."
 sidebar_position: 11
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
@@ -12,13 +12,13 @@ Global options such as `--base-url`, `--tenant` and `--json` go before the comma
 
 ## apiome contract {#contract}
 
-Check recorded exchanges against a version, run contract suites, manage saved contracts (list, show, push, pull, runs, delete, restore), and compile contract suites.
+Check recorded exchanges or workflow traces against a version, run contract suites, manage saved contracts (list, show, push, pull, runs, delete, restore), and compile contract suites.
 
 ```text
 apiome contract [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`check`](#contract-check), [`delete`](#contract-delete), [`list`](#contract-list), [`pull`](#contract-pull), [`push`](#contract-push), [`restore`](#contract-restore), [`runs`](#contract-runs), [`show`](#contract-show), [`suite`](#contract-suite), [`test`](#contract-test).
+Subcommands: [`check`](#contract-check), [`delete`](#contract-delete), [`list`](#contract-list), [`pull`](#contract-pull), [`push`](#contract-push), [`restore`](#contract-restore), [`runs`](#contract-runs), [`show`](#contract-show), [`suite`](#contract-suite), [`test`](#contract-test), [`trace`](#contract-trace).
 
 ## apiome contract check {#contract-check}
 
@@ -328,3 +328,42 @@ apiome contract test [OPTIONS] [PATH]...
 | `--build-url` | text |  |  | The CI build stored runs link to. Default: read from the CI's variables. |
 | `--fail-on-unchecked` | flag |  |  | Exit 8 when a case could not be checked and none failed. |
 | `--timeout` | integer range | `900` |  | Seconds to wait for each saved contract's run to finish. |
+
+## apiome contract trace {#contract-trace}
+
+Check a recorded workflow run against its Arazzo workflow (POST /v1/tenants/{tenant}/contracts/check-trace).
+
+Maps each recorded call to a step of the stored workflow and checks it: the operation, the step's success criteria, the values passed between steps and the order. Prints a step table. Nothing is stored. This command only CHECKS a recording; `apiome arazzo run` EXECUTES a workflow, and `apiome arazzo run --save-trace FILE` writes a trace this command can check.
+
+Exit codes: 0 passed, 9 a step failed its contract, 8 a step was unchecked (with --fail-on-unchecked), 1 the check could not run, 2 usage, input or credential problems.
+
+```text
+apiome contract trace [OPTIONS] FILE
+```
+
+**Arguments**
+
+| Argument | Type | Required | Description |
+| --- | --- | --- | --- |
+| `FILE` | text | yes | A trace document (apiome.contract.trace/v1) or a HAR capture. '-' reads stdin. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--project` | text |  |  | Project whose version stores the workflow. |
+| `--catalog` | text |  |  | Catalog item that stores the workflow, instead of --project. |
+| `--version` | text |  | yes | Version that stores the workflow: a label (drafts included), revision id, 'latest' or 'latest-published' (projects only). |
+| `--workflow` | text |  |  | The workflowId the trace ran. Required for a HAR; a trace document names its own. |
+| `--from` | text |  |  | How to read FILE: trace, har. Detected when left out. |
+| `--inputs` | path |  |  | A JSON file with the workflow's inputs for a HAR (a trace document holds its own). |
+| `--har-filter` | text (repeatable) |  |  | HAR only: keep entries matching url=PATTERN, method=GET or status=2xx. Repeatable. |
+| `--spec` | text |  |  | The OpenAPI version the steps are checked against, as project/SLUG/VERSION or catalog/ITEM/VERSION. Default: the one version the workflow's steps resolve to. |
+| `--profile` | text | `balanced` |  | Strictness: strict, balanced, lenient. |
+| `--mode` | text | `provider` |  | How responses are read: provider (must satisfy the schema) or consumer (fields relied on). |
+| `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |
+| `--base-path` | text |  |  | Remove this base path from every request path instead of the spec's servers (/api). |
+| `--format` | text |  |  | Also render the report as junit (a test per step), md or sarif (to --out, or stdout instead of the table). |
+| `--out` | path |  |  | Write the --format rendering to this file. |
+| `--json` | flag |  |  | Print the report as JSON (same as the global --json). |
+| `--fail-on-unchecked` | flag |  |  | Exit 8 when a step could not be checked and none failed. |
