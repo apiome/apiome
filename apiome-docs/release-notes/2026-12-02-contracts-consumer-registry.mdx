@@ -1,0 +1,20 @@
+---
+slug: contracts-consumer-registry
+title: "A breaking change names the contract it breaks"
+description: "Saved contracts now say what their consumer uses, beside its pacts."
+authors: [apiome]
+---
+
+A saved contract that names a consumer now says what that consumer uses. See
+[Consumers](/ship/contracts/contracts-gates#consumers).
+
+{/* truncate */}
+
+- **Each full run declares a surface.** The operations, parameters and request fields its cases touch count as
+  the consumer's use. So do response fields, when the contract reads responses as a consumer.
+- **The diff names both.** `apiome diff --consumers` names the consumer and the contract for each change that
+  touches what a case uses.
+- **So does the publish guardrail.** The **Publish** dialog lists who each breaking change breaks.
+- **Pacts and contracts add up.** A contract's surface never replaces a pact's, and it goes when the contract
+  is deleted.
+- **On the consumer.** A project's **Consumers** lists the saved contracts that name each one.

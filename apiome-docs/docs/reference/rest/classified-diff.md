@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.747.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `classified-diff` · 1 operation
 
@@ -31,7 +31,9 @@ With ``consumers: true`` the response also carries the CTG-4.2 per-consumer anal
 ``consumers`` on the body, and the touched handles on each change — and the markdown gains a
 "Consumer impact" section. Consumers are those registered against the **base** project, since
 that is the published contract they declared against; the flag needs
-``consumer_contracts:view``.
+``consumer_contracts:view``. A saved contract that declares part of a consumer's surface is listed
+in ``savedContracts`` and named on each impact (``contracts``); without ``contracts:view`` its
+surface still counts, unnamed.
 
 With ``blastRadius: true`` each breaking change also carries ``blastRadius`` — consumers
 affected, their owner teams and verification runs invalidated, from the CDG-3.3 blast radius of

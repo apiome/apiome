@@ -82,7 +82,7 @@ from .diff_blast_radius import (
     annotate_breaking_changes,
 )
 from .import_ingestion import IngestionError, parse_document
-from .permissions import Action, Resource, enforce_permission
+from .permissions import Action, Resource, enforce_permission, has_permission
 from .revision_deprecation import is_uuid_string
 from .version_retention import raise_if_pruned
 
@@ -672,7 +672,9 @@ def post_classified_diff(
     ``consumers`` on the body, and the touched handles on each change — and the markdown gains a
     "Consumer impact" section. Consumers are those registered against the **base** project, since
     that is the published contract they declared against; the flag needs
-    ``consumer_contracts:view``.
+    ``consumer_contracts:view``. A saved contract that declares part of a consumer's surface is listed
+    in ``savedContracts`` and named on each impact (``contracts``); without ``contracts:view`` its
+    surface still counts, unnamed.
 
     With ``blastRadius: true`` each breaking change also carries ``blastRadius`` — consumers
     affected, their owner teams and verification runs invalidated, from the CDG-3.3 blast radius of
@@ -763,6 +765,7 @@ def post_classified_diff(
             base_meta.project_id,
             result,
             base_version_id=str(base_version.get("id") or "") or None,
+            name_contracts=bool(has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)),
         )
 
     annotations: Optional[BlastRadiusAnnotations] = None

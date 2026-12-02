@@ -16,6 +16,7 @@ import {
   consumerStatus,
   contractProvenanceLine,
   contractSummaryLine,
+  declaredSurface,
   fieldKey,
   groupAvailableFields,
   groupUnresolved,
@@ -25,9 +26,11 @@ import {
   operationKey,
   operationLabel,
   searchConsumers,
+  savedContractLine,
   selectionFromContract,
   selectionTotals,
   sortConsumers,
+  surfaceProvenanceLine,
   toggleField,
   toggleOperation,
   unresolvedReasonLabel,
@@ -486,5 +489,45 @@ describe('groupAvailableFields', () => {
     expect(groupAvailableFields(CATALOGUE[1]).map((group) => group.label)).toEqual([
       'Request body',
     ]);
+  });
+});
+
+describe('saved contracts (SCT-7.4)', () => {
+  const operation = contract().surface.operations[0];
+  const owners = { ...operation, path: '/owners', pointer: '/paths/~1owners/get', fields: [] };
+  const run = contract({
+    source: 'contract',
+    source_metadata: { run: 7 },
+    surface: { schema_version: 'v', operations: [operation, owners] },
+    operation_count: 2,
+  });
+
+  it('adds what their runs declare to the consumer’s own surface, each operation once', () => {
+    const row: ConsumerSummary = {
+      consumer: consumer(),
+      contract: contract(),
+      saved_contracts: [
+        { slug: 'a', name: 'A', surface: run },
+        { slug: 'b', name: 'B', surface: null },
+      ],
+    };
+    const surface = declaredSurface(row);
+    expect(surface?.operations.map((entry) => entry.path)).toEqual(['/pets', '/owners']);
+    expect(surface?.operations[0].fields).toEqual(operation.fields);
+    expect(surfaceProvenanceLine(row)).toBe(
+      'Revision 2 · declared in the picker · against 1.2.0 · from 1 saved contract',
+    );
+    expect(searchConsumers([row], '/owners')).toEqual([row]);
+  });
+
+  it('declares a consumer nothing else describes, and nothing before a run', () => {
+    const base = { consumer: consumer(), contract: null };
+    expect(consumerStatus({ ...base, saved_contracts: [{ slug: 'a', name: 'A', surface: run }] })).toBe('declared');
+    const waiting = { slug: 'a', name: 'A', surface: null };
+    expect(declaredSurface({ ...base, saved_contracts: [waiting] })).toBeNull();
+    expect(consumerStatus({ ...base, saved_contracts: [waiting] })).toBe('none');
+    expect(savedContractLine(waiting)).toBe('No run has declared a surface yet');
+    expect(savedContractLine({ slug: 'a', name: 'A', surface: run })).toMatch(/^Run 7 · against 1\.2\.0 · 2 operations/);
+    expect(contractProvenanceLine(run)).toContain('declared by a contract run');
   });
 });

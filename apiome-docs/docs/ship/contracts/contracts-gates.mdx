@@ -2,13 +2,14 @@
 title: "Contracts when you publish"
 description: See which saved contracts a version would break before you publish it.
 sidebar_position: 11
-tags: [contracts, publish, gate, policy, force publish, check suite, deploy gate, ci, notifications, webhooks, badge]
+tags: [contracts, publish, gate, policy, force publish, check suite, deploy gate, ci, notifications, webhooks, consumers, badge]
 ---
 
 The best moment to learn that a version breaks a saved contract is before it is published. The
 **Publish** dialog has a **Contracts** card that says which contracts fail on the draft, who owns them,
 and why. Pipelines get the same answer as the [`contract-tests` signal](#in-the-check-suite-and-the-deploy-gate),
-and the contract's owner [hears when its verdict changes](#who-is-told).
+and the contract's owner [hears when its verdict changes](#who-is-told). A contract that names a
+[consumer](#consumers) also tells the diff and the publish guardrail what that consumer uses.
 
 <Screenshot id="publish-contracts-card" alt="The Publish dialog of a draft. Under Publish gates, the Contracts card reads Blocked, policy block, 2 of 5 bound contracts fail on this version, and lists Mobile checkout of the Mobile team with Run #148 and Partner refunds of the Partner squad with Run #149, each with its first finding. The Publish button is disabled." />
 
@@ -267,6 +268,71 @@ events. They are signed, retried and dead-lettered like any other.
 
 `failingCases` names at most 10 cases; `run.counts` covers all of them. No request, response or credential is
 sent. An event can arrive twice after a server restart: drop one whose `eventId` you have seen.
+
+## Consumers
+
+A contract can name a **Consumer**: the registered consumer whose calls its cases are. Each run then declares
+what the cases touch as part of that consumer's surface, so a breaking change names the consumer **and the
+contract** that shows it.
+
+1. Open the contract's **Settings** and pick the **Consumer**. It must be registered on the contract's own
+   project.
+2. Set **Read responses as** to **Consumer** if the cases' response bodies hold the fields the consumer
+   reads.
+3. **Run the contract.** Naming a consumer declares nothing by itself.
+4. On the project's **Consumers**, **click the consumer**. **Saved contracts** lists every contract that names
+   it, with the run its surface came from.
+
+### What a case declares
+
+| From the case | Declared |
+| --- | --- |
+| The operation it resolves to | Always |
+| Query, path, header and cookie parameters it sends | Those the operation declares |
+| JSON request body | Its keys |
+| JSON response body | Its keys, only when the contract reads responses as a **Consumer** |
+
+A case that expects a violation declares nothing. Each step of a trace counts as a case. An operation, body
+key or query parameter the specification does not have is kept under **Could not be resolved**.
+
+### Which run counts
+
+- Only a run of **every enabled case**. A run of some cases declares nothing.
+- A **passed** run replaces what the contract declared. A run that failed or could not be checked declares only
+  until one has passed. A draft that breaks the contract therefore never erases the use it breaks.
+- The same surface against the same version adds no new revision.
+
+### Beside what the consumer declared
+
+Each contract has its own current surface. It never replaces the one the consumer declared or published itself
+([one consumer model](../contract-testing-and-ci-gates.mdx#one-consumer-model)), and is never replaced by it. The
+analysis reads all of them.
+
+Deleting the contract, or naming another consumer or project, removes its surface. Restoring it, or naming the
+first consumer again, brings back the last surface it declared there. Earlier revisions stay in the consumer's
+history.
+
+### Where you see it
+
+`apiome diff --consumers` names the contract under the consumer and on each change:
+
+```bash
+apiome diff ./openapi.yaml --against payments@latest --consumers
+```
+
+```text
+Consumer impact: breaks 1 of 2 consumers: ios-app
+  breaks ios-app
+    Contract: Mobile checkout (mobile-checkout) — breaking, surface from run 148 on 3.0.2
+    [breaking] GET /payments/{id} — 200 response `receiptUrl` (response_property_removed) — contract mobile-checkout
+```
+
+In JSON, each consumer's verdict has `savedContracts` (`slug`, `name`, `run`, `versionLabel`, `verdict`) and
+each impact has `contracts`. The [breaking-publish guardrail](../contract-testing-and-ci-gates.mdx#stop-a-breaking-publish-without-a-major-version)
+names them in the **Publish** dialog.
+
+Naming a contract needs **Contracts: view**. Without it the surface still counts, and the contract reads as one
+you cannot view. The deploy gate and the check suite count the consumers it breaks and name no contract.
 
 ## Put a badge in a README
 

@@ -76,6 +76,7 @@ def enforce_publish_prechecks(
     request: VersionPublishRequest,
     pacts_permitted: bool = False,
     contracts_permitted: bool = False,
+    consumers_permitted: bool = False,
 ) -> PublishPrecheckOutcome:
     """
     Ensure draft revisions satisfy publication gates unless ``skip_publish_checks`` is set.
@@ -102,6 +103,9 @@ def enforce_publish_prechecks(
     Since SCT-7.1 (#7412) the contract tests gate follows it: under the ``block`` policy a revision
     a bound saved contract fails on is refused; ``contracts_permitted`` is the caller's
     ``contracts:view``.
+    Since SCT-7.4 (#7415) the breaking-publish guardrail names the consumers a break touches when
+    ``consumers_permitted`` (the caller's ``consumer_contracts:view``), and their saved contracts when
+    ``contracts_permitted``.
     Since CDG-2.5 (#5964) the owner gate is applied last: with ``require_owner_to_publish`` on, a
     project with no confirmed owner team is refused with reason ``no-owner``.
 
@@ -263,6 +267,8 @@ def enforce_publish_prechecks(
         project_id=project_id,
         head_version=existing,
         head_spec=head_spec,
+        name_consumers=consumers_permitted,
+        name_contracts=contracts_permitted,
     )
 
     outcome = _with_verification_policy(
@@ -588,6 +594,8 @@ def _with_breaking_publish_guardrail(
     project_id: str,
     head_version: Dict[str, Any],
     head_spec: Dict[str, Any],
+    name_consumers: bool = False,
+    name_contracts: bool = False,
 ) -> PublishPrecheckOutcome:
     """Attach the CTG-3.4 assessment and refuse publish when the policy blocks.
 
@@ -602,6 +610,8 @@ def _with_breaking_publish_guardrail(
         project_id: Project of the revision being published.
         head_version: The candidate revision row.
         head_spec: The head OpenAPI the prechecks already built.
+        name_consumers: Whether the caller may see the consumers a break touches.
+        name_contracts: Whether the caller may see their saved contracts.
 
     Returns:
         ``outcome`` with ``breaking_publish_guardrail`` set — always a payload, including the
@@ -619,6 +629,8 @@ def _with_breaking_publish_guardrail(
         head_version=head_version,
         head_spec=head_spec,
         openapi_loader=openapi_for_revision,
+        name_consumers=name_consumers,
+        name_contracts=name_contracts,
     )
     payload = assessment.as_payload()
     if assessment.blocked:

@@ -94,6 +94,11 @@ A version label that is not semver gets a warning but is never blocked. Set the 
 (`breakingPublishPolicy` on the [style-guide policy](../reference/rest/style-guides.md) over the
 REST API).
 
+When the publish is breaking, the guardrail also names the registered consumers it breaks and the
+[saved contracts](./contracts/contracts-gates.mdx#consumers) that show it: in its message, and under each
+change in the **Publish** dialog. The names need `consumer_contracts:view` and `contracts:view`. They never
+change the verdict.
+
 ## Check a live deployment (v2)
 
 These checks go past the spec to the people and services that use it. They are available over the
@@ -341,6 +346,9 @@ declared surface in the provider's project is refreshed as the next contract rev
 without a second upload. Interactions that cannot be placed are kept with reason codes, and a
 provider that is not bound to a project is reported, never ignored.
 
+A saved contract that names a consumer adds to the same model: each run declares what its cases touch, beside
+the pact's surface. See [Consumers](./contracts/contracts-gates.mdx#consumers).
+
 ### Broker consumers in the diff and in CI
 
 `apiome diff --consumers` and the [`diff-action`](../reference/ci/diff-action.md) (its `consumers`
@@ -352,6 +360,13 @@ on:
 ### `billing-service` — breaking
 
 Pact Broker: pacticipant `billing-service` — surface from a published pact (version 1.4.0, a1b2c3d4e5f6)
+```
+
+A consumer whose surface comes from saved contracts has a line for each, and every change names the
+contracts it touches:
+
+```markdown
+Contract: Mobile checkout (`mobile-checkout`) — breaking, surface from run 148 on 3.0.2
 ```
 
 A consumer registered by hand has no such line. In the JSON report each verdict gains a `broker`

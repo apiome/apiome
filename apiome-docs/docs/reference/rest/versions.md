@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.746.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.747.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `versions` · 71 operations
 
@@ -871,6 +871,8 @@ Preflight the breaking-publish guardrail for a revision (CTG-3.4, #4478).
 What the publish dialog calls before showing Publish: it reports whether this revision
 would break consumers without a major-version bump, which changes are breaking, and
 whether the tenant's policy warns or blocks. Read-only — nothing is published or stored.
+It names the registered consumers those changes break to a caller with
+``consumer_contracts:view``, and their saved contracts to one with ``contracts:view``.
 
 Args:
     tenant_slug: The tenant slug
@@ -2707,6 +2709,7 @@ trail, so the dialog, the API error, and the audit row can never disagree.
 | `recommendedVersion` | string or null | no | Recommended Version. |
 | `detail` | string or null | no | Detail. |
 | `evaluatedUnder` | `EvaluatedUnderOut` or null | no | What the comparison was graded under: the project's compatibility mode, transitivity and Protobuf category, and the published revisions compared (XPC-4.5). |
+| `consumers` | array of `BreakingPublishConsumerOut` or null | no | The registered consumers the breaking changes break, with the saved contracts that show it (SCT-7.4). Null when nothing breaks, without `consumer_contracts:view`, or when the registry could not be read. |
 | `message` | string | yes | Message. |
 
 ### `ContractTestsPublishGateOut` {#schema-contracttestspublishgateout}

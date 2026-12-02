@@ -281,7 +281,7 @@ new order is shown as the two orders.
 | **Strictness** | **Balanced**, **Strict** or **Lenient**. |
 | **Read responses as** | **Provider** or **Consumer**. |
 | **Owner team** | The team that owns the contract, or **No owner**. |
-| **Consumer** | A registered consumer of the project whose calls these are, or **No consumer**. |
+| **Consumer** | A registered consumer of the project whose calls these are, or **No consumer**. Its runs then [declare what that consumer uses](contracts-gates.mdx#consumers). |
 | **Labels** | Free-form labels, separated by commas. |
 | **Description** | The line under the contract's name. |
 
@@ -350,7 +350,7 @@ The same actions are at the bottom of the page as `apiome contract` commands and
 | **Mode** | How responses are read: `provider` (the response must satisfy the schema, the default) or `consumer` (only the fields the consumer relies on). See [Provider and consumer reading](check-a-payload.mdx#provider-and-consumer-reading). |
 | **Ignore rules** | Findings the contract accepts, each with a reason and an optional expiry date — the same rules a check takes. |
 | **Owner team** | Optional: the team that answers for the contract. |
-| **Consumer** | Optional: the consumer, from the workspace's consumer registry, whose use of the API the contract records. |
+| **Consumer** | Optional: the consumer, from the workspace's consumer registry, whose use of the API the contract records. See [Consumers](contracts-gates.mdx#consumers). |
 | **Labels** | Free-form labels for finding and grouping contracts, at most 50. |
 
 ### Version policy
@@ -452,7 +452,8 @@ policy, profile and so on) does not add one either.
 - **Deleting a contract** hides it but keeps its cases and every revision. Restoring it brings all
   of them back. Its handle is free for a new contract in the meantime; if one has taken it, delete
   that contract before restoring the old one.
-- Removing the owner team or the consumer clears only that field.
+- Removing the owner team clears only that field. Removing the consumer also removes the surface the
+  contract [declared for it](contracts-gates.mdx#consumers).
 
 ## When a contract runs
 

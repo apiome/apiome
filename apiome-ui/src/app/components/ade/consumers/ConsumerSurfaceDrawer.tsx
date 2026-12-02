@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import * as React from 'react';
 
 import { Alert } from '@/app/components/ui/Alert';
@@ -14,10 +15,12 @@ import {
 } from '@/app/components/ui/Drawer';
 
 import {
-  contractProvenanceLine,
   contractSummaryLine,
+  declaredSurface,
   groupUnresolved,
   operationLabel,
+  savedContractLine,
+  surfaceProvenanceLine,
   type ConsumerSummary,
 } from './consumersModel';
 
@@ -33,6 +36,11 @@ import {
  * They are the part of a contract that has *changed meaning* since it was declared: an
  * operation that no longer exists, a field that has been removed. Putting them under a
  * forty-operation list would hide the only part of the page that needs acting on.
+ *
+ * ### The saved contracts are listed above what they declare
+ *
+ * A saved contract that names the consumer adds the surface its runs cover (SCT-7.4). The operations
+ * below are the union, so the list says which contracts took part and links to each.
  */
 
 /** Props for {@link ConsumerSurfaceDrawer}. */
@@ -56,7 +64,8 @@ export default function ConsumerSurfaceDrawer({
   onOpenChange,
   summary,
 }: ConsumerSurfaceDrawerProps) {
-  const contract = summary?.contract ?? null;
+  const contract = summary ? declaredSurface(summary) : null;
+  const savedContracts = summary?.saved_contracts ?? [];
   const groups = groupUnresolved(contract?.unresolved ?? []);
 
   return (
@@ -65,7 +74,7 @@ export default function ConsumerSurfaceDrawer({
         <DrawerHeader>
           <DrawerTitle>{summary?.consumer.name ?? 'Consumer'}</DrawerTitle>
           <DrawerDescription>
-            {contract ? contractProvenanceLine(contract) : 'This consumer has declared nothing yet.'}
+            {(summary && surfaceProvenanceLine(summary)) || 'This consumer has declared nothing yet.'}
           </DrawerDescription>
         </DrawerHeader>
 
@@ -75,6 +84,31 @@ export default function ConsumerSurfaceDrawer({
               Import a Pact file or pick operations to declare what this consumer uses. Until it
               does, a change to this project cannot be judged against it.
             </Alert>
+          )}
+
+          {savedContracts.length > 0 && (
+            <section className="cns-drawer__section" data-testid="drawer-saved-contracts">
+              <h3 className="cns-drawer__heading">Saved contracts</h3>
+              <ul className="cns-drawer__ops">
+                {savedContracts.map((use, index) => (
+                  <li className="cns-drawer__op" key={use.slug ?? index}>
+                    <div className="cns-drawer__opline">
+                      {use.slug ? (
+                        <Link
+                          className="rvs-link"
+                          href={`/ade/dashboard/contracts/contracts/${encodeURIComponent(use.slug)}`}
+                        >
+                          {use.name ?? use.slug}
+                        </Link>
+                      ) : (
+                        <span>A contract you cannot view</span>
+                      )}
+                    </div>
+                    <p className="cns-drawer__opsummary">{savedContractLine(use)}</p>
+                  </li>
+                ))}
+              </ul>
+            </section>
           )}
 
           {contract && (
@@ -104,13 +138,13 @@ export default function ConsumerSurfaceDrawer({
 
               <section className="cns-drawer__section">
                 <h3 className="cns-drawer__heading">Declared operations</h3>
-                {contract.surface.operations.length === 0 ? (
+                {contract.operations.length === 0 ? (
                   <p className="cns-drawer__empty">
                     No operation of this project resolved from the declaration.
                   </p>
                 ) : (
                   <ul className="cns-drawer__ops">
-                    {contract.surface.operations.map((operation) => (
+                    {contract.operations.map((operation) => (
                       <li className="cns-drawer__op" key={operation.pointer}>
                         <div className="cns-drawer__opline">
                           <code className="mono">{operationLabel(operation)}</code>

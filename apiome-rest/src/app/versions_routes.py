@@ -2326,6 +2326,7 @@ def publish_version(
         request=request,
         pacts_permitted=has_permission(db, auth_data, Resource.PACTS, Action.VIEW),
         contracts_permitted=has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW),
+        consumers_permitted=has_permission(db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW),
     )
     contract_tests_gate = precheck.contract_tests_gate
     if bool(request.skip_publish_checks):
@@ -2402,6 +2403,8 @@ def publish_version(
         forced=bool(request.skip_publish_checks),
         force_reason=request.force_publish_reason,
         actor_id=user_id,
+        name_consumers=bool(has_permission(db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW)),
+        name_contracts=bool(has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)),
     )
 
     _audit_approval_gate(
@@ -2872,6 +2875,8 @@ def _audit_breaking_publish_guardrail(
     forced: bool,
     force_reason: Optional[str],
     actor_id: Optional[str],
+    name_consumers: bool = False,
+    name_contracts: bool = False,
 ) -> None:
     """Record a flagged breaking publish in the workflow audit trail (CTG-3.4, #4478).
 
@@ -2890,6 +2895,8 @@ def _audit_breaking_publish_guardrail(
         forced: Whether this publish set ``skipPublishChecks``.
         force_reason: The recorded force-publish reason, when forced.
         actor_id: The publishing user.
+        name_consumers: Whether the publisher may see the consumers a break touches (SCT-7.4).
+        name_contracts: Whether the publisher may see their saved contracts.
 
     Returns:
         None. Best-effort: an assessment or audit fault never fails a successful publish.
@@ -2902,6 +2909,8 @@ def _audit_breaking_publish_guardrail(
                 tenant_id=tenant_id,
                 project_id=project_id,
                 head_version=existing,
+                name_consumers=name_consumers,
+                name_contracts=name_contracts,
             ).as_payload()
         if not payload or not payload.get("triggered"):
             return
@@ -2942,6 +2951,8 @@ def get_breaking_publish_guardrail(
     What the publish dialog calls before showing Publish: it reports whether this revision
     would break consumers without a major-version bump, which changes are breaking, and
     whether the tenant's policy warns or blocks. Read-only — nothing is published or stored.
+    It names the registered consumers those changes break to a caller with
+    ``consumer_contracts:view``, and their saved contracts to one with ``contracts:view``.
 
     Args:
         tenant_slug: The tenant slug
@@ -2969,6 +2980,8 @@ def get_breaking_publish_guardrail(
         tenant_id=auth_data["tenant_id"],
         project_id=project_id,
         head_version=existing,
+        name_consumers=bool(has_permission(db, auth_data, Resource.CONSUMER_CONTRACTS, Action.VIEW)),
+        name_contracts=bool(has_permission(db, auth_data, Resource.CONTRACTS, Action.VIEW)),
     )
     return BreakingPublishGuardrailOut.model_validate(assessment.as_payload())
 

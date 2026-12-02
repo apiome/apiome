@@ -304,3 +304,18 @@ describe('BreakingPublishGuardrailPanel — pending and failed reads (RC6-H3, #6
     await waitFor(() => expect((global.fetch as jest.Mock).mock.calls.length).toBeGreaterThan(calls));
   });
 });
+
+describe('who a change breaks (SCT-7.4)', () => {
+  it('names the consumers and the saved contracts under the change, and nobody when none is named', async () => {
+    const [first, second] = BLOCKED_GUARDRAIL.breakingChanges;
+    mockGuardrailFetch({
+      ...BLOCKED_GUARDRAIL,
+      breakingChanges: [{ ...first, consumers: ['checkout', 'mobile'], contracts: ['checkout-pets'] }, second],
+    });
+    render(<BreakingPublishGuardrailPanel projectId={PROJECT_ID} versionId={VERSION_ID} />);
+    fireEvent.click(await screen.findByTestId('breaking-publish-changes-toggle'));
+    expect(screen.getAllByTestId('breaking-publish-change-consumers').map((node) => node.textContent)).toEqual([
+      'Breaks checkout, mobile · contract checkout-pets',
+    ]);
+  });
+});

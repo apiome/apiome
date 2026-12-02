@@ -47,9 +47,15 @@ from .consumer_binding_store import (
     list_bindings,
     usage_by_consumer,
 )
-from .consumer_contract import ConsumerContractSurface, ConsumerSummary, ConsumerValidationError
+from .consumer_contract import ConsumerSummary, ConsumerValidationError, declared_records, merged_surface
 from .consumer_contract_routes import _http_error, _tenant_id
-from .consumer_contract_store import actor_from_auth, current_contract, get_consumer, resolve_project
+from .consumer_contract_store import (
+    actor_from_auth,
+    current_contract,
+    get_consumer,
+    resolve_project,
+    saved_contracts_of,
+)
 from .consumer_runtime_edges import ConsumerRuntime, RuntimeConsumer, build_runtime
 from .consumer_suggestions import (
     DEFAULT_WINDOW_DAYS,
@@ -146,7 +152,7 @@ def attach_runtime_summaries(
                 consumer_id=summary.consumer.id,
                 slug=summary.consumer.slug,
                 name=summary.consumer.name,
-                contract=summary.contract.surface if summary.contract else None,
+                contract=merged_surface(declared_records(summary)),
             ),
             rows,
             since=since,
@@ -475,11 +481,12 @@ def read_consumer_runtime(
             rows = usage_by_consumer(db, tenant_id, project_id, since=since, until=until)
         else:
             consumer = get_consumer(tenant_id, project_id, consumer_ref)
-            surface: Optional[ConsumerContractSurface]
+            records = [use.surface for use in saved_contracts_of(tenant_id, consumer) if use.surface is not None]
             try:
-                surface = current_contract(tenant_id, consumer.id).surface
+                records.insert(0, current_contract(tenant_id, consumer.id))
             except ConsumerValidationError:
-                surface = None
+                pass  # It declared nothing itself; its saved contracts may have.
+            surface = merged_surface(records)
             subject = RuntimeConsumer(
                 consumer_id=consumer.id, slug=consumer.slug, name=consumer.name, contract=surface
             )

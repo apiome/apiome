@@ -463,7 +463,8 @@ def agent_consumers(agent_id: str) -> List[AgentConsumerRef]:
         """
         SELECT ac.consumer_id::text AS consumer_id, ac.project_id::text AS project_id, p.name AS project_name,
                COALESCE((SELECT cc.operation_count FROM apiome.consumer_contract cc
-                          WHERE cc.consumer_id = ac.consumer_id AND cc.is_current), 0)::int AS operation_count
+                          WHERE cc.consumer_id = ac.consumer_id AND cc.is_current
+                            AND cc.saved_contract_id IS NULL), 0)::int AS operation_count
         FROM apiome.catalog_agent_consumers ac
         JOIN apiome.projects p ON p.id = ac.project_id
         WHERE ac.agent_id = %s::uuid

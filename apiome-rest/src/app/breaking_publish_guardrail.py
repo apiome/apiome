@@ -29,6 +29,12 @@ The level is a style-guide setting resolved through the GOV-1.4 chain (project �
 default): ``off`` / ``warn`` (default) / ``block``. Only ``block`` refuses the publish, and
 only a force-publish (``skipPublishChecks`` + reason, the GOV-2.5 pattern) gets past it.
 
+Who it breaks (SCT-7.4)
+-----------------------
+For a reader who may see the consumer registry, the assessment also names the registered consumers the
+breaking changes touch and the saved contracts whose cases show it, with the analysis of
+``apiome diff --consumers`` (:mod:`app.consumer_impact`). It informs; it never changes the status.
+
 Compatibility mode (XPC-4.5)
 ----------------------------
 The project's compatibility policy (the same style-guide chain) also applies here. When both
@@ -47,7 +53,7 @@ that fails closed on its own bugs would be worse than the semver violation it gu
 from __future__ import annotations
 
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .breaking_publish_policy import (
@@ -72,6 +78,8 @@ from .compatibility_modes import (
     transitive_baselines,
 )
 from .compatibility_policy import CompatibilityPolicy, resolve_policy
+from .consumer_impact import MATCH_DOCUMENT, VERDICT_BREAKING
+from .consumer_impact_service import consumer_impact_for_diff
 from .database import db
 from .semver_version import is_major_bump, next_major_label
 
@@ -108,6 +116,9 @@ STATUS_UNAVAILABLE = "unavailable"
 #: ``breakingCount`` always reports the true total.
 MAX_LISTED_BREAKING_CHANGES = 50
 
+#: Consumers the one-line message names before it counts the rest.
+MAX_CONSUMERS_IN_MESSAGE = 5
+
 #: Why the major-bump question could not be answered.
 _REASON_UNKNOWN_SCHEME = "version-labels-not-semver"
 
@@ -135,6 +146,9 @@ class BreakingPublishAssessment:
         detail: Free-text explanation for ``unavailable``/unknown-scheme outcomes.
         evaluated_under: The XPC-4.5 ``evaluatedUnder`` payload (mode, transitivity, category,
             formats, whether the mode applied, the revisions compared), when a comparison ran.
+        consumers: The registered consumers the breaking changes break, each ``{slug, name, contracts:
+            [{slug, name}]}`` (SCT-7.4). ``None`` when the reader may not see them or they could not be
+            read — never an empty tuple that would read as "nobody".
     """
 
     policy: str = DEFAULT_BREAKING_PUBLISH_POLICY
@@ -144,13 +158,14 @@ class BreakingPublishAssessment:
     from_version: Optional[str] = None
     to_version: Optional[str] = None
     baseline_revision_id: Optional[str] = None
-    breaking_changes: Tuple[Dict[str, str], ...] = ()
+    breaking_changes: Tuple[Dict[str, Any], ...] = ()
     breaking_count: int = 0
     counts: Optional[Dict[str, int]] = None
     max_severity: Optional[str] = None
     recommended_version: Optional[str] = None
     detail: Optional[str] = None
     evaluated_under: Optional[Dict[str, Any]] = None
+    consumers: Optional[Tuple[Dict[str, Any], ...]] = None
 
     @property
     def triggered(self) -> bool:
@@ -189,9 +204,20 @@ class BreakingPublishAssessment:
         if self.major_bumped is None:
             return (
                 f"{lead}, and the version labels are not semver so a major bump cannot be "
-                "confirmed. Publish under a major version to signal the break."
+                f"confirmed. Publish under a major version to signal the break.{self._broken_phrase()}"
             )
-        return f"{lead} without a major-version bump. Publish as {target} instead."
+        return f"{lead} without a major-version bump. Publish as {target} instead.{self._broken_phrase()}"
+
+    def _broken_phrase(self) -> str:
+        """`` Breaks consumer(s): …`` with each one's saved contracts, or an empty string."""
+        if not self.consumers:
+            return ""
+        names = []
+        for consumer in self.consumers[:MAX_CONSUMERS_IN_MESSAGE]:
+            slugs = [str(contract["slug"]) for contract in consumer["contracts"]]
+            names.append(str(consumer["slug"]) + (f" (contract {', '.join(slugs)})" if slugs else ""))
+        more = len(self.consumers) - len(names)
+        return f" Breaks consumer(s): {'; '.join(names)}{f' and {more} more' if more else ''}."
 
     def as_payload(self) -> Dict[str, Any]:
         """Serialize to the camelCase shape the dialog, the 422 body, and audit rows share."""
@@ -213,6 +239,7 @@ class BreakingPublishAssessment:
             "recommendedVersion": self.recommended_version,
             "detail": self.detail,
             "evaluatedUnder": self.evaluated_under,
+            "consumers": None if self.consumers is None else [dict(c) for c in self.consumers],
             "message": self.message(),
         }
 
@@ -248,7 +275,7 @@ def resolve_breaking_publish_policy(
         return DEFAULT_BREAKING_PUBLISH_POLICY
 
 
-def _listed_entry(entry: Any, against: Optional[Dict[Tuple[str, str, str], Baseline]]) -> Dict[str, str]:
+def _listed_entry(entry: Any, against: Optional[Dict[Tuple[str, str, str], Baseline]]) -> Dict[str, Any]:
     """One breaking changelog entry as the payload lists it, naming its revision on a transitive check."""
     out = {
         "pointer": str(entry.pointer),
@@ -262,6 +289,65 @@ def _listed_entry(entry: Any, against: Optional[Dict[Tuple[str, str, str], Basel
             out["againstRevisionId"] = found.revision_id
             out["againstVersion"] = found.version_label
     return out
+
+
+def _with_consumers(
+    assessment: BreakingPublishAssessment,
+    tenant_id: str,
+    project_id: str,
+    changes: Sequence[ClassifiedChange],
+    *,
+    name_contracts: bool,
+) -> BreakingPublishAssessment:
+    """Name the consumers the breaking changes break, and the saved contracts that show it (SCT-7.4).
+
+    Args:
+        assessment: A breaking assessment.
+        tenant_id: Tenant context.
+        project_id: The project whose registered consumers to judge.
+        changes: The breaking changes, as classified.
+        name_contracts: Whether the reader may see saved contracts.
+
+    Returns:
+        The assessment with ``consumers`` set, and ``consumers`` / ``contracts`` (handles) on each listed
+        change that touches any. Unchanged when the registry cannot be read.
+    """
+    try:
+        report = consumer_impact_for_diff(
+            tenant_id, project_id, summarize_changes(list(changes)), name_contracts=name_contracts
+        )
+        broken = [verdict for verdict in report.consumers if verdict.verdict == VERDICT_BREAKING]
+        touched: Dict[Tuple[str, str], Tuple[set, set]] = {}
+        for verdict in broken:
+            for impact in verdict.impacts:
+                consumers, contracts = touched.setdefault((impact.rule_id, impact.pointer), (set(), set()))
+                consumers.add(verdict.consumer_slug)
+                contracts.update(impact.contracts)
+                if impact.match == MATCH_DOCUMENT:
+                    contracts.update(saved.slug for saved in verdict.saved_contracts if saved.slug)
+        listed = []
+        for change in assessment.breaking_changes:
+            consumers, contracts = touched.get((change["ruleId"], change["pointer"]), (set(), set()))
+            listed.append({**change, "consumers": sorted(consumers), "contracts": sorted(contracts)})
+        return replace(
+            assessment,
+            breaking_changes=tuple(listed),
+            consumers=tuple(
+                {
+                    "slug": verdict.consumer_slug,
+                    "name": verdict.consumer_name,
+                    "contracts": [
+                        {"slug": saved.slug, "name": saved.name}
+                        for saved in verdict.saved_contracts
+                        if saved.slug and saved.verdict == VERDICT_BREAKING
+                    ],
+                }
+                for verdict in broken
+            ),
+        )
+    except Exception:  # noqa: BLE001 - the names inform; a fault must not break publishing
+        logger.warning("Breaking-publish guardrail could not read the consumers of %s", project_id, exc_info=True)
+        return assessment
 
 
 def _classified_pairs(
@@ -338,6 +424,8 @@ def assess_breaking_publish(
     head_spec: Optional[Mapping[str, Any]] = None,
     policy: Optional[str] = None,
     openapi_loader: Optional[Callable[..., Mapping[str, Any]]] = None,
+    name_consumers: bool = False,
+    name_contracts: bool = False,
 ) -> BreakingPublishAssessment:
     """Assess a candidate publish against the guardrail. Never raises.
 
@@ -351,6 +439,9 @@ def assess_breaking_publish(
         policy: Pre-resolved level; resolved from the guide chain when omitted.
         openapi_loader: Injection point for materializing a revision's OpenAPI; defaults to
             :func:`app.compatibility_engine.openapi_for_revision`.
+        name_consumers: Name the consumers the breaking changes break (the reader holds
+            ``consumer_contracts:view``).
+        name_contracts: Name their saved contracts too (the reader holds ``contracts:view``).
 
     Returns:
         The :class:`BreakingPublishAssessment`. Faults come back as
@@ -479,7 +570,7 @@ def assess_breaking_publish(
         )
         detail = None
 
-    return BreakingPublishAssessment(
+    assessment = BreakingPublishAssessment(
         policy=level,
         status=status,
         breaking=True,
@@ -495,3 +586,7 @@ def assess_breaking_publish(
         detail=detail,
         evaluated_under=under,
     )
+    if not name_consumers:
+        return assessment
+    breaking = [change for _, change in merged if change.severity == "breaking"]
+    return _with_consumers(assessment, tenant_id, project_id, breaking, name_contracts=name_contracts)

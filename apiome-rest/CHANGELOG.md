@@ -6,6 +6,22 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.926.0] - 2026-12-02
+
+### Added
+- **Contracts in the consumer registry (SCT-7.4, #7415).** OpenAPI 1.747.0. apiome-db V476.
+  - A finished run of a saved contract that names a consumer of its own project declares the surface its cases
+    touch as a consumer contract revision with `source: contract` and `saved_contract_id`. It is current beside
+    the pact, manual or agent revision. Only runs of every enabled case declare; a run that did not pass never
+    replaces the surface of one that did.
+  - Deleting or rebinding the contract removes its surface; restoring it brings the surface back.
+  - `POST /v1/diff/{t}/classified` with `consumers: true`: each verdict gains `savedContracts`, each impact
+    `contracts`. `contractId` and its siblings are null for a consumer only saved contracts describe.
+  - Consumer list and detail gain `saved_contracts`.
+  - The breaking-publish guardrail gains `consumers`, and `consumers` / `contracts` on each listed change.
+  - Handles and names need `contracts:view` (and `consumer_contracts:view` in the guardrail); without it the
+    surfaces still count, unnamed.
+
 ## [1.925.0] - 2026-12-02
 
 ### Added

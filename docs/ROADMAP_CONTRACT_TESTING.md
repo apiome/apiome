@@ -587,7 +587,6 @@ flowchart LR
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-7.4 · [#7415](https://github.com/apiome/apiome/issues/7415) | Contracts in the consumer registry | A contract owned by a consumer feeds consumer-aware breaking analysis. | contracts, rest, registry, v2 | Y | N | M | apiome-rest (`app/consumer_contract*.py`, `app/consumer_impact*.py`) |
 | SCT-7.5 · [#7416](https://github.com/apiome/apiome/issues/7416) | Check a payload on published API pages | A public, rate-limited check on Browse and the portal for published versions. | contracts, browser, portal, ui, rest, v2 | Y | N | M | apiome-browse, apiome-rest (public routes) |
 | SCT-7.6 · [#7417](https://github.com/apiome/apiome/issues/7417) | Demo data, section hub and release post | Seed script, the Contracts docs hub brought together, and the release-notes post. | contracts, documentation, devex, mvp | Y | Y | S | scripts/demo, apiome-docs |
 
@@ -620,7 +619,8 @@ flowchart LR
 - **Technical Stack:** FastAPI.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contracts-gates.mdx` § Who is told; `reference/rest/webhooks.md` (generated). Screenshots: n/a. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated. Release notes: Release note.
 
-**SCT-7.4 · #7415 Contracts in the consumer registry**
+**✅ SCT-7.4 · #7415 Contracts in the consumer registry — Complete**
+- **Shipped:** (apiome-rest 1.926.0, OpenAPI 1.747.0; apiome-db V476; apiome-cli 0.194.0; apiome-ui 0.766.5.) `app/contract_consumer_sync.py` declares a finished full run's surface (`surface_of_run`) as a `consumer_contract` revision with `source = contract` and `saved_contract_id`, current beside the pact / manual / agent revision (one current revision per origin, V476). A passed run replaces the contract's surface; one that did not pass declares only until one has. `Database.sync_saved_contract_surface` removes it on delete or rebind and brings it back on restore, in the same transaction, with the graph's `consumes` edges. `analyze_consumer_impact` reads every surface and adds `savedContracts` per verdict and `contracts` per impact (markdown, `apiome diff --consumers`); the breaking-publish guardrail names the consumers and contracts; the project's **Consumers** lists a consumer's saved contracts. Names need `contracts:view`; the surfaces count without it.
 - **Problem:** Apiome already knows consumers and what they use (CTG-4.1) and names them in `apiome diff --consumers` (CTG-4.2). A saved contract is precise evidence of what a consumer uses, and it should count.
 - **Solution/Scope:** When a contract names a `consumer_id`, each run's coverage (operations, parameters and — in consumer reading — response fields its cases touch) is declared as that consumer's surface, as a published pact is by PFX-7.1, with source `contract`. Consumer-aware diff and the breaking-publish guardrail then name the consumer and the contract for a change that touches what it uses. The consumer's page lists its contracts.
 - **Acceptance Criteria:** A breaking change to a field a contract's case reads names the consumer and the contract in `apiome diff --consumers`; removing the contract removes the declared surface; pact-sourced and contract-sourced surfaces coexist.

@@ -36654,7 +36654,8 @@ class Database:
         version_id::text AS version_id, version_label,
         surface, operation_count, field_count, surface_pointers,
         unresolved, unresolved_count, source_metadata, source_digest, note,
-        created_by::text AS created_by, actor_label, created_at
+        created_by::text AS created_by, actor_label, created_at,
+        saved_contract_id::text AS saved_contract_id
     """
 
     #: The same columns qualified with the ``cc`` alias, for the two reads that join
@@ -36665,7 +36666,8 @@ class Database:
         cc.version_id::text AS version_id, cc.version_label,
         cc.surface, cc.operation_count, cc.field_count, cc.surface_pointers,
         cc.unresolved, cc.unresolved_count, cc.source_metadata, cc.source_digest, cc.note,
-        cc.created_by::text AS created_by, cc.actor_label, cc.created_at
+        cc.created_by::text AS created_by, cc.actor_label, cc.created_at,
+        cc.saved_contract_id::text AS saved_contract_id
     """
 
     def list_consumers(
@@ -36953,13 +36955,18 @@ class Database:
         note: Optional[str] = None,
         created_by: Optional[str] = None,
         actor_label: Optional[str] = None,
+        saved_contract_id: Optional[str] = None,
     ) -> Optional[Dict[str, Any]]:
         """Write the consumer's next contract revision (CTG-4.1, #4479).
 
         The demotion of the previous revision and the insert of the new one happen in **one**
-        transaction: V251's partial unique index allows exactly one current revision per
-        consumer, so a demote that committed without its insert would leave a consumer with a
+        transaction: a partial unique index allows exactly one current revision per consumer and
+        origin, so a demote that committed without its insert would leave a consumer with a
         history and no current contract.
+
+        A revision a saved contract declared (``saved_contract_id``, SCT-7.4) replaces only that
+        saved contract's previous one; every other revision replaces what the consumer last declared
+        or published. So the two kinds are current side by side.
 
         Args:
             tenant_id: Owning tenant.
@@ -36969,7 +36976,7 @@ class Database:
             surface_pointers: Every pointer the surface touches, for the CTG-4.2 intersection.
             operation_count: How many operations the surface declares.
             field_count: How many fields it declares.
-            source: ``pact``, ``manual`` or ``agent`` (CDG-5.2).
+            source: ``pact``, ``manual``, ``agent`` (CDG-5.2) or ``contract`` (SCT-7.4).
             version_id: Specification revision the pointers were resolved against.
             version_label: That revision's label, snapshotted.
             unresolved: Interactions that could not be placed.
@@ -36978,13 +36985,17 @@ class Database:
             note: Free text explaining the revision.
             created_by: The acting user.
             actor_label: Their email or name at the time.
+            saved_contract_id: The saved contract whose run declared the surface (source ``contract``).
 
         Returns:
-            The stored row, or ``None`` when a scope id is not a UUID.
+            The stored row, or ``None`` when a scope id is not a UUID, or when the saved contract is
+            deleted or no longer names this live consumer and project.
         """
         for scope in (tenant_id, project_id, consumer_id):
             if not is_uuid_string(str(scope or "")):
                 return None
+        if saved_contract_id is not None and not is_uuid_string(str(saved_contract_id)):
+            return None
         unresolved_rows = unresolved or []
         actor = created_by if created_by and is_uuid_string(str(created_by)) else None
         version = version_id if version_id and is_uuid_string(str(version_id)) else None
@@ -36994,7 +37005,7 @@ class Database:
                 tenant_id, project_id, consumer_id, revision, is_current, source,
                 version_id, version_label, surface, operation_count, field_count,
                 surface_pointers, unresolved, unresolved_count,
-                source_metadata, source_digest, note, created_by, actor_label
+                source_metadata, source_digest, note, created_by, actor_label, saved_contract_id
             )
             VALUES (
                 %s::uuid, %s::uuid, %s::uuid,
@@ -37003,7 +37014,7 @@ class Database:
                 TRUE, %s,
                 %s::uuid, %s, %s::jsonb, %s, %s,
                 %s::text[], %s::jsonb, %s,
-                %s::jsonb, %s, %s, %s::uuid, %s
+                %s::jsonb, %s, %s, %s::uuid, %s, %s::uuid
             )
             RETURNING {self._CONSUMER_CONTRACT_COLUMNS}
         """
@@ -37026,43 +37037,104 @@ class Database:
             note,
             actor,
             actor_label,
+            saved_contract_id,
         )
 
-        conn = self.connect()
-        prev_autocommit = self._begin_tx(conn)
-        try:
-            with conn.cursor() as cursor:
+        def work(cursor: Any) -> Optional[Dict[str, Any]]:
+            if saved_contract_id is not None:
+                # The contract is locked before the consumer, as its own settings changes do.
                 cursor.execute(
                     """
-                    UPDATE apiome.consumer_contract
-                    SET is_current = FALSE
-                    WHERE consumer_id = %s::uuid AND is_current
+                    SELECT 1 FROM apiome.contract
+                    WHERE id = %s::uuid AND tenant_id = %s::uuid AND deleted_at IS NULL
+                      AND consumer_id = %s::uuid AND project_id = %s::uuid
+                    FOR SHARE
                     """,
-                    (consumer_id,),
+                    (saved_contract_id, tenant_id, consumer_id, project_id),
                 )
-                cursor.execute(query, params)
-                row = cursor.fetchone()
-                if row:
-                    # CDG-3.1: the consumer's `consumes` edges follow its current contract.
-                    self._materialize_graph(cursor, tenant_id, ("consumes",), GraphScope.consumer(consumer_id))
-            conn.commit()
+                if cursor.fetchone() is None:
+                    return None
+            # One writer per consumer at a time: the revision number is the highest one plus one.
+            cursor.execute(
+                "SELECT deleted_at FROM apiome.consumer WHERE id = %s::uuid FOR NO KEY UPDATE", (consumer_id,)
+            )
+            consumer = cursor.fetchone()
+            if saved_contract_id is not None and (consumer is None or consumer["deleted_at"] is not None):
+                return None
+            cursor.execute(
+                """
+                UPDATE apiome.consumer_contract
+                SET is_current = FALSE
+                WHERE consumer_id = %s::uuid AND is_current
+                  AND saved_contract_id IS NOT DISTINCT FROM %s::uuid
+                """,
+                (consumer_id, saved_contract_id),
+            )
+            cursor.execute(query, params)
+            row = cursor.fetchone()
+            if row:
+                # CDG-3.1: the consumer's `consumes` edges follow its current contracts.
+                self._materialize_graph(cursor, tenant_id, ("consumes",), GraphScope.consumer(consumer_id))
             return row
-        except Exception:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-            raise
-        finally:
-            try:
-                conn.autocommit = prev_autocommit
-            except Exception:
-                pass
+
+        return self._guarded_tx(work)
+
+    def sync_saved_contract_surface(self, cursor: Any, tenant_id: str, saved_contract_id: str) -> None:
+        """Make a saved contract's declared surface match its binding (SCT-7.4, #7415).
+
+        Called inside the transaction that deletes, restores or rebinds the contract. Its surface stops
+        being current when the contract is deleted or names another consumer or project; the latest
+        surface declared for the consumer and project it names now becomes current again, if there is
+        one. Nothing is deleted: the revisions stay in the consumer's history.
+
+        Args:
+            cursor: The open transaction's cursor (the contract row is locked).
+            tenant_id: The contract's tenant.
+            saved_contract_id: The contract.
+        """
+        cursor.execute(
+            """
+            UPDATE apiome.consumer_contract cc
+            SET is_current = FALSE
+            FROM apiome.contract k
+            WHERE k.id = %s::uuid AND k.tenant_id = %s::uuid
+              AND cc.saved_contract_id = k.id AND cc.tenant_id = k.tenant_id AND cc.is_current
+              AND (k.deleted_at IS NOT NULL
+                   OR k.consumer_id IS DISTINCT FROM cc.consumer_id
+                   OR k.project_id <> cc.project_id)
+            RETURNING cc.consumer_id::text AS consumer_id
+            """,
+            (saved_contract_id, tenant_id),
+        )
+        touched = {str(row["consumer_id"]) for row in cursor.fetchall()}
+        cursor.execute(
+            """
+            UPDATE apiome.consumer_contract
+            SET is_current = TRUE
+            WHERE id = (
+                SELECT cc.id
+                FROM apiome.consumer_contract cc
+                JOIN apiome.contract k ON k.id = cc.saved_contract_id AND k.tenant_id = cc.tenant_id
+                WHERE k.id = %s::uuid AND k.tenant_id = %s::uuid AND k.deleted_at IS NULL
+                  AND cc.consumer_id = k.consumer_id AND cc.project_id = k.project_id
+                ORDER BY cc.revision DESC
+                LIMIT 1
+            ) AND NOT is_current
+            RETURNING consumer_id::text AS consumer_id
+            """,
+            (saved_contract_id, tenant_id),
+        )
+        touched |= {str(row["consumer_id"]) for row in cursor.fetchall()}
+        for consumer_id in sorted(touched):
+            self._materialize_graph(cursor, tenant_id, ("consumes",), GraphScope.consumer(consumer_id))
 
     def get_current_consumer_contract(
         self, consumer_id: str, tenant_id: str
     ) -> Optional[Dict[str, Any]]:
-        """A consumer's current contract revision (CTG-4.1, #4479).
+        """The revision a consumer last declared or published itself (CTG-4.1, #4479).
+
+        The surfaces saved contracts declare for it are current beside it and are not returned here
+        (:meth:`list_saved_contract_surfaces`).
 
         Args:
             consumer_id: The consumer.
@@ -37078,6 +37150,7 @@ class Database:
             SELECT {self._CONSUMER_CONTRACT_COLUMNS}
             FROM apiome.consumer_contract
             WHERE consumer_id = %s::uuid AND tenant_id = %s::uuid AND is_current
+              AND saved_contract_id IS NULL
             """,
             (consumer_id, tenant_id),
         )
@@ -37141,7 +37214,7 @@ class Database:
     def list_current_consumer_contracts(
         self, project_id: str, tenant_id: str
     ) -> List[Dict[str, Any]]:
-        """Every live consumer's current contract in a project (CTG-4.1, #4479).
+        """The revision each live consumer of a project last declared or published (CTG-4.1, #4479).
 
         One read for the project page's list, and the candidate set the CTG-4.2 intersection
         narrows before it walks pointers.
@@ -37161,10 +37234,44 @@ class Database:
             FROM apiome.consumer_contract cc
             JOIN apiome.consumer c ON c.id = cc.consumer_id
             WHERE cc.project_id = %s::uuid AND cc.tenant_id = %s::uuid
-              AND cc.is_current AND c.deleted_at IS NULL
+              AND cc.is_current AND cc.saved_contract_id IS NULL AND c.deleted_at IS NULL
             ORDER BY c.slug
             """,
             (project_id, tenant_id),
+        )
+
+    def list_saved_contract_surfaces(
+        self, project_id: str, tenant_id: str, *, consumer_id: Optional[str] = None
+    ) -> List[Dict[str, Any]]:
+        """The saved contracts that name a project's consumers, with the surface each declares (SCT-7.4, #7415).
+
+        Args:
+            project_id: The project whose consumers to read.
+            tenant_id: Tenant the caller is acting in.
+            consumer_id: Only the contracts naming this consumer.
+
+        Returns:
+            One row per live saved contract naming a live consumer of the project, by handle: ``contract_id``,
+            ``contract_slug``, ``contract_name``, ``names_consumer_id``, and the current surface's
+            ``consumer_contract`` columns (``id`` is ``None`` when the contract has declared none yet).
+        """
+        if not is_uuid_string(str(project_id or "")) or not is_uuid_string(str(tenant_id or "")):
+            return []
+        if consumer_id is not None and not is_uuid_string(str(consumer_id)):
+            return []
+        return self.execute_query(
+            f"""
+            SELECT k.id::text AS contract_id, k.slug AS contract_slug, k.name AS contract_name,
+                   k.consumer_id::text AS names_consumer_id, {self._CONSUMER_CONTRACT_COLUMNS_CC}
+            FROM apiome.contract k
+            JOIN apiome.consumer c ON c.id = k.consumer_id AND c.tenant_id = k.tenant_id
+            LEFT JOIN apiome.consumer_contract cc
+              ON cc.saved_contract_id = k.id AND cc.tenant_id = k.tenant_id AND cc.is_current
+            WHERE k.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
+              AND k.deleted_at IS NULL AND (%s::uuid IS NULL OR c.id = %s::uuid)
+            ORDER BY k.slug
+            """,
+            (tenant_id, project_id, consumer_id, consumer_id),
         )
 
     def find_consumer_contracts_by_pointers(
@@ -37187,7 +37294,8 @@ class Database:
             pointers: The changed JSON Pointers.
 
         Returns:
-            The matching current contract rows, one per affected consumer.
+            The matching current rows: one per affected consumer, plus one per saved contract that declares
+            a matching surface for it (SCT-7.4).
         """
         if not is_uuid_string(str(project_id or "")) or not is_uuid_string(str(tenant_id or "")):
             return []

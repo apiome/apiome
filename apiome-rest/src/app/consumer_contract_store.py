@@ -40,6 +40,7 @@ from .consumer_contract import (
     ConsumerRecord,
     ConsumerSummary,
     ConsumerValidationError,
+    SavedContractUse,
     UnresolvedInteraction,
     consumer_record_from_row,
     contract_pointers,
@@ -67,6 +68,7 @@ __all__ = [
     "resolve_project",
     "resolve_version",
     "retire_consumer",
+    "saved_contracts_of",
     "update_consumer",
 ]
 
@@ -221,11 +223,13 @@ def list_consumer_summaries(
     team: Optional[str] = None,
     limit: Optional[int] = None,
     cursor: Optional[Sequence[Any]] = None,
+    name_contracts: bool = False,
 ) -> List[ConsumerSummary]:
-    """Every live consumer in a project with its current contract.
+    """Every live consumer in a project with its current contract and the saved contracts naming it.
 
-    Two reads, not N+1: the consumers, then every current contract in the project, joined in
-    memory. A project with forty consumers is one list read either way.
+    Three reads, not N+1: the consumers, every current contract in the project, and every saved
+    contract naming one of its consumers (SCT-7.4), joined in memory. A project with forty consumers
+    is one list read either way.
 
     Args:
         tenant_id: The caller's tenant.
@@ -233,6 +237,8 @@ def list_consumer_summaries(
         team: Only consumers whose owner team is this slug (CDG-2.4); ``None`` for all.
         limit: Consumers to read; ``None`` reads every one (#7196).
         cursor: ``CONSUMERS_ORDER`` values of the last consumer already seen.
+        name_contracts: Whether the reader may see saved contracts (``contracts:view``); without it
+            their surfaces still count, unnamed.
 
     Returns:
         The summaries, newest consumer first, each with its current contract or ``None``.
@@ -247,6 +253,7 @@ def list_consumer_summaries(
     for row in db.list_current_consumer_contracts(project_id, tenant_id):
         record = contract_record_from_row(row)
         contracts_by_consumer[record.consumer_id] = record
+    saved = _saved_contracts(tenant_id, project_id, None, name_contracts)
     summaries = []
     for row in rows:
         consumer = consumer_record_from_row(row)
@@ -254,10 +261,44 @@ def list_consumer_summaries(
             ConsumerSummary(
                 consumer=consumer,
                 contract=contracts_by_consumer.get(consumer.id),
+                saved_contracts=saved.get(consumer.id, []),
                 owner=owner_ref_from_value(row.get("entity_owner")),
             )
         )
     return summaries
+
+
+def _saved_contracts(
+    tenant_id: str, project_id: str, consumer_id: Optional[str], name_contracts: bool
+) -> Dict[str, List[SavedContractUse]]:
+    """The saved contracts naming a project's consumers, by consumer id."""
+    uses: Dict[str, List[SavedContractUse]] = {}
+    for row in db.list_saved_contract_surfaces(project_id, tenant_id, consumer_id=consumer_id):
+        uses.setdefault(str(row["names_consumer_id"]), []).append(
+            SavedContractUse(
+                slug=row["contract_slug"] if name_contracts else None,
+                name=row["contract_name"] if name_contracts else None,
+                surface=contract_record_from_row(row) if row.get("id") else None,
+            )
+        )
+    return uses
+
+
+def saved_contracts_of(
+    tenant_id: str, consumer: ConsumerRecord, *, name_contracts: bool = False
+) -> List[SavedContractUse]:
+    """The live saved contracts that name one consumer, with the surface each declares (SCT-7.4).
+
+    Args:
+        tenant_id: The caller's tenant.
+        consumer: The consumer.
+        name_contracts: Whether the reader may see saved contracts (``contracts:view``).
+
+    Returns:
+        The contracts by handle.
+    """
+    found = _saved_contracts(tenant_id, consumer.project_id, consumer.id, name_contracts)
+    return found.get(consumer.id, [])
 
 
 def create_consumer(
@@ -411,7 +452,9 @@ def retire_consumer(
 
 
 def current_contract(tenant_id: str, consumer_id: str) -> ConsumerContractRecord:
-    """A consumer's current contract revision.
+    """The revision a consumer last declared or published itself.
+
+    The surfaces saved contracts declare for it are separate (:func:`saved_contracts_of`).
 
     Args:
         tenant_id: The caller's tenant.
@@ -488,6 +531,7 @@ def record_contract(
     source_metadata: Optional[Dict[str, Any]] = None,
     source_digest: Optional[str] = None,
     note: Optional[str] = None,
+    saved_contract_id: Optional[str] = None,
 ) -> ConsumerContractRecord:
     """Store the consumer's next contract revision.
 
@@ -498,18 +542,21 @@ def record_contract(
         surface: The resolved surface.
         actor: Who declared it.
         unresolved: Anything that could not be placed; stored, never dropped.
-        source: ``pact``, ``manual`` or ``agent`` (CDG-5.2).
+        source: ``pact``, ``manual``, ``agent`` (CDG-5.2) or ``contract`` (SCT-7.4).
         version_id: The specification revision the pointers were resolved against.
         version_label: That revision's label.
         source_metadata: Pact provenance, for a Pact import.
         source_digest: ``sha256:<hex>`` of the uploaded Pact document.
         note: Free text explaining the revision.
+        saved_contract_id: The saved contract whose run declared the surface, for source ``contract``;
+            only that contract's previous revision stops being current.
 
     Returns:
         The stored revision.
 
     Raises:
-        ConsumerValidationError: ``consumer-not-found`` when the write found no consumer.
+        ConsumerValidationError: ``consumer-not-found`` when the write found no consumer, or the
+            saved contract no longer names it.
     """
     entries = list(unresolved or [])
     row = db.insert_consumer_contract(
@@ -529,6 +576,7 @@ def record_contract(
         note=note,
         created_by=actor.user_id,
         actor_label=actor.label,
+        saved_contract_id=saved_contract_id,
     )
     if row is None:
         raise ConsumerValidationError(
@@ -541,7 +589,7 @@ def record_contract(
 def contracts_affected_by(
     tenant_id: str, project_id: str, pointers: Sequence[str]
 ) -> List[ConsumerContractRecord]:
-    """Current contracts whose declared surface meets any of ``pointers``.
+    """Current revisions whose declared surface meets any of ``pointers``.
 
     The enabling read for CTG-4.2's per-consumer analysis: hand it the JSON Pointers of a
     classified diff and it answers which consumers' declared surfaces those changes touch. The
@@ -554,7 +602,8 @@ def contracts_affected_by(
         pointers: The changed JSON Pointers, in the CTG-1.1 vocabulary.
 
     Returns:
-        The matching current contract records, one per affected consumer.
+        The matching current records: one per affected consumer, plus one per saved contract that
+        declares a matching surface for it.
     """
     return [
         contract_record_from_row(row)

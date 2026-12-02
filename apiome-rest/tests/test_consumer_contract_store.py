@@ -395,3 +395,33 @@ def test_the_intersection_query_is_scoped_to_the_project_and_its_pointers(fake_d
 
 def test_the_intersection_query_answers_nothing_for_no_pointers(fake_db) -> None:
     assert contracts_affected_by(_TENANT, _PROJECT, []) == []
+
+
+# ===========================================================================
+# Saved contracts (SCT-7.4, #7415)
+# ===========================================================================
+
+
+def test_saved_contracts_are_listed_and_named_only_when_allowed(fake_db) -> None:
+    fake_db.list_consumers.return_value = [_consumer_row()]
+    declared = {**_contract_row(source="contract", saved_contract_id="k"), "names_consumer_id": _CONSUMER}
+    waiting = {"id": None, "names_consumer_id": _CONSUMER}
+    fake_db.list_saved_contract_surfaces.return_value = [
+        {**declared, "contract_slug": "a", "contract_name": "A"},
+        {**waiting, "contract_slug": "b", "contract_name": "B"},
+    ]
+    (named,) = list_consumer_summaries(_TENANT, _PROJECT, name_contracts=True)
+    assert [(use.slug, use.name) for use in named.saved_contracts] == [("a", "A"), ("b", "B")]
+    assert named.saved_contracts[0].surface.saved_contract_id == "k" and named.saved_contracts[1].surface is None
+    (hidden,) = list_consumer_summaries(_TENANT, _PROJECT)
+    assert [(use.slug, use.name) for use in hidden.saved_contracts] == [(None, None), (None, None)]
+    assert hidden.saved_contracts[0].surface is not None
+
+
+def test_merged_surface_is_the_union_of_fields() -> None:
+    from app.consumer_contract import contract_record_from_row, merged_surface
+
+    record = contract_record_from_row(_contract_row(surface=_surface().model_dump()))
+    assert merged_surface([]) is None
+    merged = merged_surface([record, record])
+    assert merged == record.surface

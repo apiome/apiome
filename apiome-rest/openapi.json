@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.746.0",
+    "version": "1.747.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -44235,7 +44235,7 @@
           "classified-diff"
         ],
         "summary": "Post Classified Diff",
-        "description": "Classify changes between a stored base revision and a stored or inline head.\n\nSupports **stored-vs-stored** (``head: {project, version}``) and\n**inline-vs-stored** (``head: {inline}``) for the CI PR use case. Inline\ndocuments larger than 10MB UTF-8 are rejected with ``413``.\n\nDefault response is JSON (:class:`ClassifiedDiffResponse`). When ``Accept``\nincludes ``text/markdown`` or ``text/md``, returns the CTG-1.3 markdown\nchangelog for the same classification (used by ``apiome diff --format md``).\n\nWith ``consumers: true`` the response also carries the CTG-4.2 per-consumer analysis \u2014\n``consumers`` on the body, and the touched handles on each change \u2014 and the markdown gains a\n\"Consumer impact\" section. Consumers are those registered against the **base** project, since\nthat is the published contract they declared against; the flag needs\n``consumer_contracts:view``.\n\nWith ``blastRadius: true`` each breaking change also carries ``blastRadius`` \u2014 consumers\naffected, their owner teams and verification runs invalidated, from the CDG-3.3 blast radius of\nthe change against the base project and revision \u2014 and each breaking row of the markdown gains a\n\"Blast radius:\" line. The flag needs ``projects:view``.\n\nStored OpenAPI sides are read from the rendered document cache (COA-5.6); the\n``X-Apiome-Document-Cache`` header reports ``hit`` or ``miss`` for ``base``, ``head`` and, on a\ntransitive comparison, ``prior``. It is absent when the sides were compared as canonical models.",
+        "description": "Classify changes between a stored base revision and a stored or inline head.\n\nSupports **stored-vs-stored** (``head: {project, version}``) and\n**inline-vs-stored** (``head: {inline}``) for the CI PR use case. Inline\ndocuments larger than 10MB UTF-8 are rejected with ``413``.\n\nDefault response is JSON (:class:`ClassifiedDiffResponse`). When ``Accept``\nincludes ``text/markdown`` or ``text/md``, returns the CTG-1.3 markdown\nchangelog for the same classification (used by ``apiome diff --format md``).\n\nWith ``consumers: true`` the response also carries the CTG-4.2 per-consumer analysis \u2014\n``consumers`` on the body, and the touched handles on each change \u2014 and the markdown gains a\n\"Consumer impact\" section. Consumers are those registered against the **base** project, since\nthat is the published contract they declared against; the flag needs\n``consumer_contracts:view``. A saved contract that declares part of a consumer's surface is listed\nin ``savedContracts`` and named on each impact (``contracts``); without ``contracts:view`` its\nsurface still counts, unnamed.\n\nWith ``blastRadius: true`` each breaking change also carries ``blastRadius`` \u2014 consumers\naffected, their owner teams and verification runs invalidated, from the CDG-3.3 blast radius of\nthe change against the base project and revision \u2014 and each breaking row of the markdown gains a\n\"Blast radius:\" line. The flag needs ``projects:view``.\n\nStored OpenAPI sides are read from the rendered document cache (COA-5.6); the\n``X-Apiome-Document-Cache`` header reports ``hit`` or ``miss`` for ``base``, ``head`` and, on a\ntransitive comparison, ``prior``. It is absent when the sides were compared as canonical models.",
         "operationId": "post_classified_diff_v1_diff__tenant_slug__classified_post",
         "parameters": [
           {
@@ -44645,7 +44645,7 @@
           "consumer-contracts"
         ],
         "summary": "Read one consumer and its current contract",
-        "description": "Read a consumer by its handle or its id, together with the full surface of its current contract revision.\n\nRequires `consumer_contracts:view`.",
+        "description": "Read a consumer by its handle or its id, together with the full surface of its current contract revision and the saved contracts (Contracts) that name it.\n\nRequires `consumer_contracts:view`.",
         "operationId": "read_consumer_v1_tenants__tenant_slug__projects__project_ref__consumers__consumer_ref__get",
         "parameters": [
           {
@@ -98014,7 +98014,7 @@
           "versions"
         ],
         "summary": "Get Breaking Publish Guardrail",
-        "description": "Preflight the breaking-publish guardrail for a revision (CTG-3.4, #4478).\n\nWhat the publish dialog calls before showing Publish: it reports whether this revision\nwould break consumers without a major-version bump, which changes are breaking, and\nwhether the tenant's policy warns or blocks. Read-only \u2014 nothing is published or stored.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project ID\n    version_record_id: The version record ID\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The guardrail assessment; ``status`` is ``unavailable`` (never an error) when the\n    comparison could not be made.\n\nRaises:\n    HTTPException: 404 when the revision does not exist in this project.",
+        "description": "Preflight the breaking-publish guardrail for a revision (CTG-3.4, #4478).\n\nWhat the publish dialog calls before showing Publish: it reports whether this revision\nwould break consumers without a major-version bump, which changes are breaking, and\nwhether the tenant's policy warns or blocks. Read-only \u2014 nothing is published or stored.\nIt names the registered consumers those changes break to a caller with\n``consumer_contracts:view``, and their saved contracts to one with ``contracts:view``.\n\nArgs:\n    tenant_slug: The tenant slug\n    project_id: The project ID\n    version_record_id: The version record ID\n    auth_data: Authentication data (injected by dependency)\n\nReturns:\n    The guardrail assessment; ``status`` is ``unavailable`` (never an error) when the\n    comparison could not be made.\n\nRaises:\n    HTTPException: 404 when the revision does not exist in this project.",
         "operationId": "get_breaking_publish_guardrail_v1_versions__tenant_slug___project_id___version_record_id__breaking_publish_guardrail_get",
         "parameters": [
           {
@@ -166318,6 +166318,134 @@
         "title": "AbsenceCategory",
         "description": "The closed vocabulary of *why* a detail is not there (CPDO-2.4).\n\nEight causes that \"no details\" used to conflate. Exactly one of them is a statement about\nthe customer's source material being absent; the rest are statements about apiome, about a\npolicy, or about the source's *content*. :data:`_ABSENCE_EXPLANATIONS` is the single place\nthat decides which, and only :attr:`SOURCE_MISSING` sets ``source_missing``."
       },
+      "BreakingPublishConsumerOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "URL-safe identifier.",
+            "example": "pet-store"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name.",
+            "example": "Pet"
+          },
+          "contracts": {
+            "items": {
+              "$ref": "#/components/schemas/BreakingPublishContractOut"
+            },
+            "type": "array",
+            "title": "Contracts",
+            "description": "Its saved contracts whose surface breaks; empty without `contracts:view`.",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "BreakingPublishConsumerOut",
+        "description": "A registered consumer a breaking publish would break (SCT-7.4, #7415)."
+      },
+      "BreakingPublishContractOut": {
+        "properties": {
+          "slug": {
+            "type": "string",
+            "title": "Slug",
+            "description": "URL-safe identifier.",
+            "example": "pet-store"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "Human-readable name.",
+            "example": "Pet"
+          }
+        },
+        "type": "object",
+        "required": [
+          "slug",
+          "name"
+        ],
+        "title": "BreakingPublishContractOut",
+        "description": "A saved contract a breaking publish would break (SCT-7.4, #7415)."
+      },
+      "ConsumerSavedContract": {
+        "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Consumer Saved Contract schema."
+              },
+              {
+                "type": "null",
+                "description": "Consumer Saved Contract schema."
+              }
+            ],
+            "title": "Slug",
+            "description": "URL-safe identifier."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Consumer Saved Contract schema."
+              },
+              {
+                "type": "null",
+                "description": "Consumer Saved Contract schema."
+              }
+            ],
+            "title": "Name",
+            "description": "Human-readable name."
+          },
+          "run": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Consumer Saved Contract schema."
+              },
+              {
+                "type": "null",
+                "description": "Consumer Saved Contract schema."
+              }
+            ],
+            "title": "Run",
+            "description": "Run."
+          },
+          "versionLabel": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Consumer Saved Contract schema."
+              },
+              {
+                "type": "null",
+                "description": "Consumer Saved Contract schema."
+              }
+            ],
+            "title": "Versionlabel",
+            "description": "Version Label."
+          },
+          "verdict": {
+            "type": "string",
+            "title": "Verdict",
+            "description": "Verdict.",
+            "example": "example"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict"
+        ],
+        "title": "ConsumerSavedContract",
+        "description": "A saved contract that declares part of a consumer's surface (SCT-7.4, #7415).\n\nAttributes:\n    slug: The contract's handle, or ``None`` when the reader may not see contracts.\n    name: Its name, or ``None`` when the reader may not see contracts.\n    run: The run that declared the surface, when known.\n    version_label: The specification version that run checked.\n    verdict: What the change set does to this contract's surface: ``breaking`` / ``non-breaking`` /\n        ``docs-only`` / ``unaffected``."
+      },
       "ContractTestsGateContractOut": {
         "properties": {
           "slug": {
@@ -178073,6 +178201,40 @@
             ],
             "title": "Againstversion",
             "description": "That revision's version label."
+          },
+          "consumers": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "description": "Response payload for breaking publish change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for breaking publish change."
+              }
+            ],
+            "title": "Consumers",
+            "description": "Handles of the consumers this change breaks (SCT-7.4). Absent when they are not named."
+          },
+          "contracts": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array",
+                "description": "Response payload for breaking publish change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for breaking publish change."
+              }
+            ],
+            "title": "Contracts",
+            "description": "Handles of the saved contracts whose cases touch what this change breaks (SCT-7.4)."
           }
         },
         "type": "object",
@@ -178257,6 +178419,23 @@
               }
             ],
             "description": "What the comparison was graded under: the project's compatibility mode, transitivity and Protobuf category, and the published revisions compared (XPC-4.5)."
+          },
+          "consumers": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/BreakingPublishConsumerOut"
+                },
+                "type": "array",
+                "description": "Response payload for breaking publish guardrail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for breaking publish guardrail."
+              }
+            ],
+            "title": "Consumers",
+            "description": "The registered consumers the breaking changes break, with the saved contracts that show it (SCT-7.4). Null when nothing breaks, without `consumer_contracts:view`, or when the registry could not be read."
           },
           "message": {
             "type": "string",
@@ -194438,6 +194617,15 @@
             ],
             "title": "Fieldstatus",
             "description": "Field Status."
+          },
+          "contracts": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Contracts",
+            "description": "Contracts.",
+            "maxItems": 1000
           }
         },
         "additionalProperties": false,
@@ -194449,7 +194637,7 @@
           "match"
         ],
         "title": "ConsumerChangeImpact",
-        "description": "One classified change, as it lands on one consumer's declared surface.\n\nAttributes:\n    rule_id: The CTG-1.1 rule that fired.\n    severity: ``breaking`` / ``non-breaking`` / ``docs-only``.\n    pointer: The change's own JSON Pointer.\n    change_kind: Raw enumerator kind behind the rule.\n    unclassified: True when the classifier fell back to breaking.\n    match: ``field``, ``operation``, or ``document`` \u2014 how specific the attribution is.\n    declared_pointer: The declared pointer the change met, empty for a document-wide match.\n    method: Declared operation's method, for an operation or field match.\n    path: Declared operation's path template, for an operation or field match.\n    operation_id: The declared ``operationId``, when the specification has one.\n    field_path: Dotted data path or parameter name, for a field match.\n    field_location: ``response`` / ``request`` / ``parameter``, for a field match.\n    field_status: Response status the field was declared at, for a response field."
+        "description": "One classified change, as it lands on one consumer's declared surface.\n\nAttributes:\n    rule_id: The CTG-1.1 rule that fired.\n    severity: ``breaking`` / ``non-breaking`` / ``docs-only``.\n    pointer: The change's own JSON Pointer.\n    change_kind: Raw enumerator kind behind the rule.\n    unclassified: True when the classifier fell back to breaking.\n    match: ``field``, ``operation``, or ``document`` \u2014 how specific the attribution is.\n    declared_pointer: The declared pointer the change met, empty for a document-wide match.\n    method: Declared operation's method, for an operation or field match.\n    path: Declared operation's path template, for an operation or field match.\n    operation_id: The declared ``operationId``, when the specification has one.\n    field_path: Dotted data path or parameter name, for a field match.\n    field_location: ``response`` / ``request`` / ``parameter``, for a field match.\n    field_status: Response status the field was declared at, for a response field.\n    contracts: Handles of the saved contracts whose cases declare this operation or field\n        (SCT-7.4); empty when only the consumer itself declared it, for a document-wide match, and\n        for a reader who may not see contracts."
       },
       "ConsumerContractField": {
         "properties": {
@@ -194747,6 +194935,20 @@
             ],
             "title": "Created At",
             "description": "Creation timestamp (ISO 8601)."
+          },
+          "saved_contract_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Consumer Contract schema."
+              },
+              {
+                "type": "null",
+                "description": "Consumer Contract schema."
+              }
+            ],
+            "title": "Saved Contract Id",
+            "description": "The saved contract whose run declared this revision; set exactly when `source` is `contract`."
           }
         },
         "additionalProperties": false,
@@ -194757,7 +194959,7 @@
           "revision"
         ],
         "title": "ConsumerContractRecord",
-        "description": "One stored contract revision.\n\nAttributes:\n    id: Row id.\n    consumer_id: The consumer this revision belongs to.\n    revision: Per-consumer counter, from 1.\n    is_current: Whether this is the consumer's current revision.\n    source: ``pact``, ``manual`` or ``agent`` (CDG-5.2).\n    version_id: The specification revision the pointers were resolved against.\n    version_label: That revision's version label, snapshotted.\n    surface: The declared surface.\n    operation_count: How many operations it declares.\n    field_count: How many fields it declares.\n    unresolved: Interactions that could not be placed.\n    unresolved_count: How many of those there are.\n    source_metadata: Pact provenance; empty for a manual declaration.\n    source_digest: ``sha256:<hex>`` of the uploaded Pact document, when there was one.\n    note: Free text explaining the revision.\n    actor_label: Who declared it, at the time.\n    created_at: When it was declared (ISO-8601)."
+        "description": "One stored contract revision.\n\nAttributes:\n    id: Row id.\n    consumer_id: The consumer this revision belongs to.\n    revision: Per-consumer counter, from 1.\n    is_current: Whether this is the consumer's current revision.\n    source: ``pact``, ``manual``, ``agent`` (CDG-5.2) or ``contract`` (SCT-7.4).\n    version_id: The specification revision the pointers were resolved against.\n    version_label: That revision's version label, snapshotted.\n    surface: The declared surface.\n    operation_count: How many operations it declares.\n    field_count: How many fields it declares.\n    unresolved: Interactions that could not be placed.\n    unresolved_count: How many of those there are.\n    source_metadata: Pact provenance; empty for a manual declaration.\n    source_digest: ``sha256:<hex>`` of the uploaded Pact document, when there was one.\n    note: Free text explaining the revision.\n    actor_label: Who declared it, at the time.\n    created_at: When it was declared (ISO-8601).\n    saved_contract_id: The saved contract whose run declared it, for source ``contract``."
       },
       "ConsumerContractSurface": {
         "properties": {
@@ -194799,7 +195001,16 @@
                 "description": "Response payload for consumer detail."
               }
             ],
-            "description": "The current contract revision, or null when none is declared."
+            "description": "The revision the consumer last declared or published itself, or null when there is none."
+          },
+          "saved_contracts": {
+            "items": {
+              "$ref": "#/components/schemas/SavedContractUse"
+            },
+            "type": "array",
+            "title": "Saved Contracts",
+            "description": "The saved contracts (Contracts) that name this consumer, each with the surface its runs declared (SCT-7.4). Handles and names are null without `contracts:view`.",
+            "maxItems": 1000
           }
         },
         "additionalProperties": false,
@@ -195386,6 +195597,15 @@
             ],
             "description": "Contract."
           },
+          "saved_contracts": {
+            "items": {
+              "$ref": "#/components/schemas/SavedContractUse"
+            },
+            "type": "array",
+            "title": "Saved Contracts",
+            "description": "The saved contracts (Contracts) that name this consumer, each with the surface its runs declared. They add to `contract`, never replace it.",
+            "maxItems": 1000
+          },
           "owner": {
             "anyOf": [
               {
@@ -195417,7 +195637,7 @@
           "consumer"
         ],
         "title": "ConsumerSummary",
-        "description": "A consumer plus its current contract \u2014 the project page's row.\n\nAttributes:\n    consumer: The consumer.\n    contract: Its current contract revision, or ``None`` when it has declared nothing yet.\n    owner: Its owner team, or ``None``."
+        "description": "A consumer plus its current contract \u2014 the project page's row.\n\nAttributes:\n    consumer: The consumer.\n    contract: The revision it last declared or published itself, or ``None``.\n    saved_contracts: The live saved contracts that name it, each with the surface it declares.\n    owner: Its owner team, or ``None``."
       },
       "ConsumerThresholds": {
         "properties": {
@@ -195761,6 +195981,15 @@
               }
             ],
             "description": "Broker."
+          },
+          "savedContracts": {
+            "items": {
+              "$ref": "#/components/schemas/ConsumerSavedContract"
+            },
+            "type": "array",
+            "title": "Savedcontracts",
+            "description": "Saved Contracts.",
+            "maxItems": 1000
           }
         },
         "additionalProperties": false,
@@ -195772,7 +196001,7 @@
           "verdict"
         ],
         "title": "ConsumerVerdict",
-        "description": "What a single change set does to a single registered consumer.\n\nAttributes:\n    consumer_id: Registry id.\n    consumer_slug: The stable handle CI jobs and Pact files use.\n    consumer_name: Display name.\n    owner: Accountable team or person, so a breaking verdict names someone to tell.\n    contact: Where to reach them.\n    declared: Whether the consumer has a current contract at all.\n    verdict: ``breaking`` / ``non-breaking`` / ``docs-only`` / ``unaffected`` / ``undeclared``.\n    contract_id: The contract revision the verdict was computed against.\n    contract_revision: Its per-consumer revision number.\n    contract_version_label: The specification version its pointers were resolved against.\n    contract_matches_base: Whether that is the same revision as the diff's base. When false\n        the surface was resolved against a different document and a pointer may have moved;\n        the verdict is still the best available answer, but it is not silently equated.\n    operations_declared: How many operations the contract declares.\n    fields_declared: How many fields it declares.\n    operations_affected: How many declared operations the change set touches.\n    counts: Distinct changes per severity, plus ``unclassified`` and ``total``.\n    impacts: The attributed changes, most severe first (bounded, see ``truncated``).\n    truncated: True when ``impacts`` was cut at :data:`MAX_IMPACTS_PER_CONSUMER`.\n    broker: The Pact Broker pacticipant behind this consumer, or ``None`` for a consumer that\n        is registered by hand and has no pacticipant bound (PFX-7.4)."
+        "description": "What a single change set does to a single registered consumer.\n\nAttributes:\n    consumer_id: Registry id.\n    consumer_slug: The stable handle CI jobs and Pact files use.\n    consumer_name: Display name.\n    owner: Accountable team or person, so a breaking verdict names someone to tell.\n    contact: Where to reach them.\n    declared: Whether the consumer has a current contract at all.\n    verdict: ``breaking`` / ``non-breaking`` / ``docs-only`` / ``unaffected`` / ``undeclared``.\n    contract_id: The contract revision the verdict was computed against.\n    contract_revision: Its per-consumer revision number.\n    contract_version_label: The specification version its pointers were resolved against.\n    contract_matches_base: Whether that is the same revision as the diff's base. When false\n        the surface was resolved against a different document and a pointer may have moved;\n        the verdict is still the best available answer, but it is not silently equated.\n    operations_declared: How many operations the contract declares.\n    fields_declared: How many fields it declares.\n    operations_affected: How many declared operations the change set touches.\n    counts: Distinct changes per severity, plus ``unclassified`` and ``total``.\n    impacts: The attributed changes, most severe first (bounded, see ``truncated``).\n    truncated: True when ``impacts`` was cut at :data:`MAX_IMPACTS_PER_CONSUMER`.\n    broker: The Pact Broker pacticipant behind this consumer, or ``None`` for a consumer that\n        is registered by hand and has no pacticipant bound (PFX-7.4).\n    saved_contracts: The saved contracts whose runs declare part of this consumer's surface, each\n        with its own verdict (SCT-7.4). ``contract_id`` and its siblings describe the surface the\n        consumer declared or published itself, and are empty when only saved contracts declare one."
       },
       "ConsumptionEdgeOut": {
         "properties": {
@@ -267583,6 +267812,54 @@
         ],
         "title": "SaveCdnProviderRequest",
         "description": "Attach or update a lane's CDN provider."
+      },
+      "SavedContractUse": {
+        "properties": {
+          "slug": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Saved Contract Use schema."
+              },
+              {
+                "type": "null",
+                "description": "Saved Contract Use schema."
+              }
+            ],
+            "title": "Slug",
+            "description": "Contract handle; null without `contracts:view`."
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Saved Contract Use schema."
+              },
+              {
+                "type": "null",
+                "description": "Saved Contract Use schema."
+              }
+            ],
+            "title": "Name",
+            "description": "Contract name; null without `contracts:view`."
+          },
+          "surface": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ConsumerContractRecord"
+              },
+              {
+                "type": "null",
+                "description": "Saved Contract Use schema."
+              }
+            ],
+            "description": "The surface its runs declared (source `contract`), or null before a run declared one."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "SavedContractUse",
+        "description": "A saved contract that names a consumer, with the surface its runs declared (SCT-7.4, #7415).\n\nAttributes:\n    slug: The contract's handle, or ``None`` when the reader may not see contracts.\n    name: The contract's name, or ``None`` when the reader may not see contracts.\n    surface: The current revision it declares for the consumer, or ``None`` before a run declared\n        one."
       },
       "SchemaByIdOut": {
         "properties": {

@@ -74,6 +74,7 @@ def consumer_impact_for_diff(
     diff: ClassifiedDiff,
     *,
     base_version_id: Optional[str] = None,
+    name_contracts: bool = False,
 ) -> ConsumerImpactReport:
     """Per-consumer verdicts for a classified diff against a project's registered consumers.
 
@@ -88,11 +89,13 @@ def consumer_impact_for_diff(
         diff: The CTG-1.1 classification of the base→head pair.
         base_version_id: Revision id of the base side, when known, so each verdict can say
             whether the consumer's surface was resolved against that same revision.
+        name_contracts: Whether the reader may see saved contracts (``contracts:view``); without it
+            their surfaces still count, unnamed (SCT-7.4).
 
     Returns:
         The report, with one verdict per live consumer.
     """
-    summaries = list_consumer_summaries(tenant_id, project_id)
+    summaries = list_consumer_summaries(tenant_id, project_id, name_contracts=name_contracts)
     return analyze_consumer_impact(
         diff,
         summaries,

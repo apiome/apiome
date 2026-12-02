@@ -8437,6 +8437,34 @@ class BreakingPublishChangeOut(BaseModel):
         exclude_if=lambda value: value is None,
         description="That revision's version label.",
     )
+    consumers: Optional[List[str]] = Field(
+        None,
+        exclude_if=lambda value: value is None,
+        description="Handles of the consumers this change breaks (SCT-7.4). Absent when they are not named.",
+    )
+    contracts: Optional[List[str]] = Field(
+        None,
+        exclude_if=lambda value: value is None,
+        description="Handles of the saved contracts whose cases touch what this change breaks (SCT-7.4).",
+    )
+
+
+class BreakingPublishContractOut(BaseModel):
+    """A saved contract a breaking publish would break (SCT-7.4, #7415)."""
+
+    slug: str
+    name: str
+
+
+class BreakingPublishConsumerOut(BaseModel):
+    """A registered consumer a breaking publish would break (SCT-7.4, #7415)."""
+
+    slug: str
+    name: str
+    contracts: List[BreakingPublishContractOut] = Field(
+        default_factory=list,
+        description="Its saved contracts whose surface breaks; empty without `contracts:view`.",
+    )
 
 
 class BreakingPublishGuardrailOut(BaseModel):
@@ -8502,6 +8530,14 @@ class BreakingPublishGuardrailOut(BaseModel):
         description=(
             "What the comparison was graded under: the project's compatibility mode, transitivity "
             "and Protobuf category, and the published revisions compared (XPC-4.5)."
+        ),
+    )
+    consumers: Optional[List[BreakingPublishConsumerOut]] = Field(
+        None,
+        description=(
+            "The registered consumers the breaking changes break, with the saved contracts that show it "
+            "(SCT-7.4). Null when nothing breaks, without `consumer_contracts:view`, or when the registry "
+            "could not be read."
         ),
     )
     message: str

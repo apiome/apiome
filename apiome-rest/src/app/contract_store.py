@@ -726,6 +726,7 @@ def _row_fields(row: Mapping[str, Any]) -> ContractFields:
 
 
 def _apply_settings(
+    db: Any,
     cursor: Any,
     tenant_id: str,
     row: Mapping[str, Any],
@@ -737,6 +738,7 @@ def _apply_settings(
     """Write a locked contract's changed settings (inside the caller's transaction).
 
     Args:
+        db: The database.
         cursor: The transaction's cursor.
         tenant_id: The caller's tenant.
         row: The contract row, locked by :func:`_lock_live`.
@@ -793,6 +795,9 @@ def _apply_settings(
             tenant_id,
         ),
     )
+    if (clean.consumer_id, clean.project_id) != (current.consumer_id, current.project_id):
+        # SCT-7.4: the surface it declared belongs to the consumer it no longer names.
+        db.sync_saved_contract_surface(cursor, tenant_id, str(row["id"]))
     return True
 
 
@@ -826,7 +831,7 @@ def update_contract(
 
     def work(cursor: Any) -> Dict[str, Any]:
         row = _lock_live(cursor, tenant_id, slug)
-        _apply_settings(cursor, tenant_id, row, changes, actor)
+        _apply_settings(db, cursor, tenant_id, row, changes, actor)
         return read_contract(_cursor_query(cursor), tenant_id, contract_id=str(row["id"]))
 
     return db._guarded_tx(work)
@@ -1000,7 +1005,7 @@ def import_contract(
         created = _replace_cases(
             cursor, tenant_id, contract_id, stored, actor=actor, note=note, expected_hash=expected_hash
         )
-        changed = _apply_settings(cursor, tenant_id, row, changes, actor, only_if_changed=True)
+        changed = _apply_settings(db, cursor, tenant_id, row, changes, actor, only_if_changed=True)
         return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id), changed, created
 
     return db._guarded_tx(work)
@@ -1039,6 +1044,7 @@ def delete_contract(
             """,
             (_user_id(actor), actor.label or "unknown", why, contract_id, tenant_id),
         )
+        db.sync_saved_contract_surface(cursor, tenant_id, contract_id)
         return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id, include_deleted=True)
 
     return db._guarded_tx(work)
@@ -1086,6 +1092,7 @@ def restore_contract(db: Any, tenant_id: str, contract_id: str, *, actor: Consum
             raise ContractNotFoundError(f"No deleted contract '{contract_id}' in this workspace.") from exc
         if row is None:
             raise ContractNotFoundError(f"No deleted contract '{contract_id}' in this workspace.")
+        db.sync_saved_contract_surface(cursor, tenant_id, contract_id)
         return read_contract(_cursor_query(cursor), tenant_id, contract_id=contract_id)
 
     return db._guarded_tx(work)

@@ -25,6 +25,7 @@ import { LoadingState } from '../../ui/LoadingState';
 import { ErrorBanner } from '../../ui/ErrorState';
 import type { StatusTone } from '../../ui/statusVocabulary';
 import {
+  breakingChangeConsumers,
   fetchBreakingPublishGuardrail,
   guardrailStatusLabel,
   type BreakingPublishGuardrail,
@@ -202,6 +203,11 @@ export function BreakingPublishGuardrailPanel({
                     <span className="ver-gate__tag mono">{change.ruleId}</span>
                     <span className="ver-gate__path mono">{change.pointer}</span>
                     <span className="ver-gate__message">{change.summary}</span>
+                    {breakingChangeConsumers(change) && (
+                      <span className="ver-gate__message" data-testid="breaking-publish-change-consumers">
+                        {breakingChangeConsumers(change)}
+                      </span>
+                    )}
                   </li>
                 ))}
               </ul>
