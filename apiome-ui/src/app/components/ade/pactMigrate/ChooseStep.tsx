@@ -86,6 +86,7 @@ function Chips<T extends string>({
             className="pcx-chip"
             aria-pressed={value === choice.value}
             disabled={disabled || choice.disabled}
+            title={disabled ? 'This choice cannot be changed now' : choice.disabled ? 'Not available with the other choices made here' : undefined}
             onClick={() => onChange(choice.value)}
             data-testid={`${id}-${choice.value}`}
           >
@@ -169,7 +170,7 @@ export function ChooseStep({
           <div className="pcx-callout" role="alert" data-testid="pmg-count-failed">
             <span className="pmg-strong">The source could not be counted.</span>{' '}
             {counting.error ?? 'The dry run did not finish.'}{' '}
-            <Button variant="outline" size="sm" onClick={onRecount} disabled={!canMigrate}>
+            <Button variant="outline" size="sm" onClick={onRecount} disabled={!canMigrate} title={!canMigrate ? 'Your role can look but not migrate' : undefined}>
               Count again
             </Button>
           </div>
@@ -357,7 +358,7 @@ export function ChooseStep({
         <Button variant="ghost" onClick={onBack} data-testid="pmg-back">
           Back
         </Button>
-        <Button onClick={onStart} disabled={locked || busy || problem !== null} data-testid="pmg-start">
+        <Button onClick={onStart} disabled={locked || busy || problem !== null} title={!canMigrate ? 'Your role can look but not migrate' : busy ? 'Starting the copy…' : locked ? 'Wait for the source to be read' : (problem ?? undefined)} data-testid="pmg-start">
           {busy ? 'Starting…' : 'Start copying'}
         </Button>
       </div>

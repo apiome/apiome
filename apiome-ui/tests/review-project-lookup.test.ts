@@ -40,8 +40,8 @@ describe('resolveReviewProject', () => {
 
   it('binds both the review and its project to the tenant, and skips deleted projects', () => {
     expect(REVIEW_PROJECT_SQL).toContain('r.id = $1::uuid');
-    expect(REVIEW_PROJECT_SQL).toContain('r.tenant_id::text = $2');
-    expect(REVIEW_PROJECT_SQL).toContain('p.tenant_id::text = $2');
+    expect(REVIEW_PROJECT_SQL).toContain('r.tenant_id = $2::uuid');
+    expect(REVIEW_PROJECT_SQL).toContain('p.tenant_id = $2::uuid');
     expect(REVIEW_PROJECT_SQL).toContain('p.deleted_at IS NULL');
   });
 

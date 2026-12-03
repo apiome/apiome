@@ -288,7 +288,7 @@ export function SwitchOverStep({ run, log, broker, canMigrate, form, onForm, onB
             <p className="pmg-subtle">The credentials were not kept after the copy; keeping on copying needs them.</p>
             <CredentialFields form={form} onChange={onForm} idPrefix="pmg-sync" kept />
             <div>
-              <Button size="sm" onClick={() => void flip(true)} disabled={switching || !signedIn} data-testid="pmg-sync-on">
+              <Button size="sm" onClick={() => void flip(true)} disabled={switching || !signedIn} title={switching ? 'Switching on…' : !signedIn ? 'Enter the source credentials again first' : undefined} data-testid="pmg-sync-on">
                 {switching ? 'Switching on…' : 'Keep copying'}
               </Button>
             </div>

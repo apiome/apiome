@@ -75,7 +75,7 @@ export default function WebhooksClient() {
           { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Webhooks' },
         ]}
-        description="Tell your CI when a pact needs verifying and when a verification finishes — and see every delivery."
+        description="Tell your CI when a pact needs verifying or was verified."
         actions={
           <div className="ppx__actions">
             <Button variant="outline" onClick={() => void load()}>

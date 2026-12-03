@@ -265,10 +265,10 @@ export function RecordDeploymentDialog({
           </form>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             Cancel
           </Button>
-          <Button onClick={() => void record()} disabled={busy || !sendable} data-testid="penv-deploy-record">
+          <Button onClick={() => void record()} disabled={busy || !sendable} title={busy ? 'Recording the deployment…' : formProblem ? formProblem : !sendable ? 'can-i-deploy must allow this, or tick to record it anyway' : undefined} data-testid="penv-deploy-record">
             <Rocket aria-hidden />
             {busy ? 'Recording…' : 'Record deployment'}
           </Button>

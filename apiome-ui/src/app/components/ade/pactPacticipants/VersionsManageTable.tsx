@@ -84,6 +84,7 @@ function AddTag({
         variant="link"
         size="sm"
         disabled={disabled}
+        title={disabled ? 'Wait for the current action to finish' : undefined}
         onClick={() => setOpen(true)}
         aria-label={`Add a tag to ${number}`}
         data-testid={`ppx-add-tag-${number}`}
@@ -139,7 +140,7 @@ function AddTag({
         }}
         data-testid={`ppx-tag-input-${number}`}
       />
-      <Button type="submit" size="sm" variant="outline" disabled={sending}>
+      <Button type="submit" size="sm" variant="outline" disabled={sending} title={sending ? 'Adding the tag…' : undefined}>
         {sending ? 'Adding…' : 'Add'}
       </Button>
       <Button type="button" size="sm" variant="ghost" onClick={() => setOpen(false)}>
@@ -300,6 +301,7 @@ export function VersionsManageTable({
                           size="sm"
                           variant="outline"
                           disabled={rowBusy}
+                          title={rowBusy ? 'Wait for the current action to finish' : undefined}
                           onClick={() => onRestore(number)}
                           data-testid={`ppx-restore-${number}`}
                         >
@@ -315,6 +317,7 @@ export function VersionsManageTable({
                           variant="ghost"
                           size="sm"
                           disabled={rowBusy}
+                          title={rowBusy ? 'Wait for the current action to finish' : undefined}
                           aria-label={`Actions for ${number}`}
                           data-testid={`ppx-version-menu-${number}`}
                         >

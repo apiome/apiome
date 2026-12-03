@@ -633,11 +633,11 @@ export function RunDialog({
             {run ? <RunOutcome run={run} /> : null}
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy} data-testid="pvx-run-close">
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="pvx-run-close">
               {run ? 'Done' : 'Cancel'}
             </Button>
             {run ? null : (
-              <Button type="submit" disabled={!ready} data-testid="pvx-run-submit">
+              <Button type="submit" disabled={!ready} title={busy ? 'Wait for the verification to finish' : !target ? 'Choose a verification target first' : !ready ? 'Give the provider version first' : undefined} data-testid="pvx-run-submit">
                 <Play aria-hidden />
                 {busy ? 'Verifying…' : request.mode === 'stale' ? 'Verify stale pacts' : 'Re-run verification'}
               </Button>

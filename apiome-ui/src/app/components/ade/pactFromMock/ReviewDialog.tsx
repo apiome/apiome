@@ -182,6 +182,7 @@ export function ReviewDialog(props: ReviewDialogProps) {
             <Button
               onClick={props.onPublish}
               disabled={publishing || Boolean(blocked)}
+              title={publishing ? 'Publishing the pact…' : (blocked ?? undefined)}
               data-testid="pfm-publish"
             >
               <FileUp aria-hidden />

@@ -54,7 +54,7 @@ export function EndSupportDialog({ open, onClose, onEnded, pacticipant, version,
     if (open) setProblem(null);
   }, [open]);
 
-  const confirm = async () => {
+  const onConfirm = async () => {
     setBusy(true);
     setProblem(null);
     const answer = await endSupport(environment, { pacticipant: pacticipant.slug, version });
@@ -87,10 +87,10 @@ export function EndSupportDialog({ open, onClose, onEnded, pacticipant, version,
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void confirm()} disabled={busy} data-testid="penv-end-confirm">
+          <Button variant="danger" onClick={() => void onConfirm()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="penv-end-confirm">
             <CircleMinus aria-hidden />
             {busy ? 'Ending…' : 'End support'}
           </Button>

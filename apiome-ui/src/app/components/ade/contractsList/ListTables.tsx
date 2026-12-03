@@ -296,6 +296,7 @@ export function DeletedTable({
                       size="sm"
                       variant="outline"
                       disabled={restoring !== null}
+                      title={restoring !== null ? 'Wait for the restore to finish' : undefined}
                       onClick={() => onRestore(row)}
                       data-testid={`ctc-restore-${row.slug}`}
                     >

@@ -269,7 +269,7 @@ export function CheckResultCard({ pair, state, onRecheck, onOpen }: CheckResultC
     <section className="ppub-card" aria-label={`Result of the check: ${pair}`} data-testid="ppub-check-result">
       <div className="ppub-card__head">
         <span className="ppub-caps">{pair}</span>
-        <Button type="button" variant="ghost" size="sm" onClick={onRecheck} disabled={state.status === 'loading'}>
+        <Button type="button" variant="ghost" size="sm" onClick={onRecheck} disabled={state.status === 'loading'} title={state.status === 'loading' ? 'Wait for the check to finish' : undefined}>
           <RefreshCw aria-hidden />
           Re-check
         </Button>

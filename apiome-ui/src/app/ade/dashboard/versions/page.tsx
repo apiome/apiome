@@ -4989,7 +4989,7 @@ const Versions = () => {
                         <EmptyState
                           icon={<GitCompareArrows />}
                           title="Identical documents"
-                          description="These two versions have the same OpenAPI document, byte for byte. Switch to Original to compare the files they were imported from."
+                          description="Both versions have the same OpenAPI document. Switch to Original to compare imported files."
                         />
                       </div>
                     ) : (

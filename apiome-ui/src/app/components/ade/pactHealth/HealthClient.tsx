@@ -137,7 +137,7 @@ export default function HealthClient({
           { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Pact health' },
         ]}
-        description="Each consumer and provider pair, rolled up into one state from its verification results, staleness, re-publish requests and webhook deliveries."
+        description="Each consumer and provider pair, rolled up into one state."
         actions={
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw aria-hidden />

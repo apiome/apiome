@@ -437,7 +437,7 @@ export default function PacticipantDetailClient({ slug }: { slug: string }) {
                     ) : null}
                     {versions.data.nextCursor ? (
                       <div className="ppx__more">
-                        <Button variant="outline" onClick={() => void loadMoreVersions()} disabled={loadingMore}>
+                        <Button variant="outline" onClick={() => void loadMoreVersions()} disabled={loadingMore} title={loadingMore ? 'Wait for the next page to load' : undefined}>
                           {loadingMore ? 'Loading…' : 'Load more'}
                         </Button>
                       </div>

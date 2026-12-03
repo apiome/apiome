@@ -362,6 +362,12 @@ const HONEY_BRAND_RULES: Record<string, string> = {
   '.home-hex__cell[data-on="true"]': 'the first-run checklist',
   '.home-step--next': 'the first-run checklist',
   '.home-step--next .home-step__mark': 'the first-run checklist',
+  '.ctx-first-run': 'the pact first-run checklist',
+  '.ctx-first-run__progress': 'the pact first-run checklist',
+  ".pset-section[data-state='next']": 'the pact set-up checklist',
+  ".pset-section[data-state='next'] .pset-section__step": 'the pact set-up checklist',
+  ".pset-badge[data-state='next']": 'the pact set-up checklist',
+  '.pset-progress__bar': 'the pact set-up checklist',
   '.vt__row--head': 'the HEAD node on the Versions timeline',
   '.vt__node--head': 'the HEAD node on the Versions timeline',
 };

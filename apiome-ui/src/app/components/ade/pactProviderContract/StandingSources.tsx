@@ -183,12 +183,12 @@ export function StandingSourcesNote({
       </ul>
       <div className="ppub-row-actions">
         {sources.onProjectPublish ? (
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onStopProject} data-testid="ppc-stop-project">
+          <Button type="button" variant="outline" size="sm" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onStopProject} data-testid="ppc-stop-project">
             Stop publishing each version
           </Button>
         ) : null}
         {sources.repository ? (
-          <Button type="button" variant="outline" size="sm" disabled={busy} onClick={onStopRepository} data-testid="ppc-stop-repository">
+          <Button type="button" variant="outline" size="sm" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onStopRepository} data-testid="ppc-stop-repository">
             Stop following {sources.repository.path}
           </Button>
         ) : null}

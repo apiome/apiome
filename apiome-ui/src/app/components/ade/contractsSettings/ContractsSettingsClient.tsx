@@ -133,7 +133,7 @@ export function ContractsSettingsClient() {
               <span className="ppx__muted" data-testid="cts-save-note">
                 {blocker ?? ''}
               </span>
-              <Button onClick={() => void save()} disabled={busy || blocker !== null} data-testid="cts-save">
+              <Button onClick={() => void save()} disabled={busy || blocker !== null} title={busy ? 'Saving your changes…' : (blocker ?? undefined)} data-testid="cts-save">
                 {busy ? 'Saving…' : 'Save changes'}
               </Button>
             </div>
@@ -269,7 +269,7 @@ export function ContractsSettingsClient() {
                       Ignore everywhere
                     </h2>
                     {!readOnly && !adding ? (
-                      <Button size="sm" variant="outline" onClick={() => setAdding({ ...BLANK_RULE })} disabled={busy} data-testid="cts-add-rule">
+                      <Button size="sm" variant="outline" onClick={() => setAdding({ ...BLANK_RULE })} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="cts-add-rule">
                         Add a rule
                       </Button>
                     ) : null}
@@ -290,6 +290,7 @@ export function ContractsSettingsClient() {
                               variant="ghost"
                               onClick={() => change({ ignore: draft.ignore.filter((_, at) => at !== index) })}
                               disabled={busy}
+                              title={busy ? 'Wait for the current action to finish' : undefined}
                               aria-label={`Remove the rule: ${rule.reason}`}
                               data-testid="cts-remove-rule"
                             >
@@ -356,7 +357,7 @@ export function ContractsSettingsClient() {
                         />
                       </label>
                       <div className="ppx__actions cts-add__actions">
-                        <Button type="submit" size="sm" disabled={addProblem !== null} data-testid="cts-add-confirm">
+                        <Button type="submit" size="sm" disabled={addProblem !== null} title={addProblem ?? undefined} data-testid="cts-add-confirm">
                           Add rule
                         </Button>
                         <Button type="button" size="sm" variant="ghost" onClick={() => setAdding(null)} data-testid="cts-add-cancel">

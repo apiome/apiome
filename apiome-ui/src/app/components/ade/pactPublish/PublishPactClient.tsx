@@ -558,7 +558,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
       <PageHeader
         title="Publish a consumer pact"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Publish a pact' }]}
-        description="Bring pacts in, check them against what is published, then publish. Nothing is saved until you do."
+        description="Bring pacts in and check them. Nothing is saved until you publish."
         tabs={<PactsTabs active="overview" />}
         actions={
           canWrite ? (
@@ -574,7 +574,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
         }
         primaryAction={
           canWrite ? (
-            <Button onClick={() => void publish()} disabled={busy !== null} data-testid="ppub-publish">
+            <Button onClick={() => void publish()} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="ppub-publish">
               <FileUp aria-hidden />
               {busy === 'publish' ? 'Publishing…' : 'Publish pact'}
             </Button>
@@ -764,7 +764,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                           <>
                             <FileTable rows={[writtenRow]} verdicts={verdicts} checkedVersion={checkedVersion} />
                             <div className="ppub-row-actions">
-                              <Button type="button" variant="outline" size="sm" onClick={downloadWritten} disabled={Boolean(writtenRow.problem)} data-testid="ppub-download-written">
+                              <Button type="button" variant="outline" size="sm" onClick={downloadWritten} disabled={Boolean(writtenRow.problem)} title={writtenRow.problem ?? undefined} data-testid="ppub-download-written">
                                 <Download aria-hidden />
                                 Download the pact
                               </Button>
@@ -857,7 +857,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                         </span>
                         Whose version this is
                       </h2>
-                      <Button type="button" variant="outline" size="sm" onClick={() => void fillFromRepository()} disabled={busy !== null}>
+                      <Button type="button" variant="outline" size="sm" onClick={() => void fillFromRepository()} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined}>
                         <GitCommitHorizontal aria-hidden />
                         Fill from the linked repository
                       </Button>
@@ -961,6 +961,7 @@ export default function PublishPactClient({ prefill }: PublishPactClientProps) {
                         size="sm"
                         onClick={() => void checkOnly()}
                         disabled={busy !== null || !chosen.length}
+                        title={busy !== null ? 'Wait for the current action to finish' : !chosen.length ? 'Choose what to compare with first' : undefined}
                         data-testid="ppub-compare"
                       >
                         <ShieldCheck aria-hidden />

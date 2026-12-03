@@ -425,7 +425,7 @@ export function ProviderContractClient() {
       <PageHeader
         title="Publish a provider contract"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Publish a provider contract' }]}
-        description="Say what a provider promises, show that it is true, and see which consumers it would break — before it is recorded."
+        description="Record what a provider promises, with evidence, and see which consumers it would break."
         tabs={<PactsTabs active="overview" />}
         actions={
           canWrite ? (
@@ -447,7 +447,7 @@ export function ProviderContractClient() {
         }
         primaryAction={
           canWrite ? (
-            <Button onClick={() => void publish()} disabled={busy !== null || Boolean(detected?.problem)} data-testid="ppc-publish">
+            <Button onClick={() => void publish()} disabled={busy !== null || Boolean(detected?.problem)} title={busy !== null ? 'Wait for the current action to finish' : (detected?.problem ?? undefined)} data-testid="ppc-publish">
               {following ? <GitBranch aria-hidden /> : <FileCheck2 aria-hidden />}
               {following
                 ? busy === 'publish'

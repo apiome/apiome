@@ -149,7 +149,7 @@ export function RunLiveDialog({ open, slug, targets, busy, error, onClose, onRun
               {why}
             </span>
           ) : null}
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -238,7 +238,7 @@ export function RunAgainstDialog({ open, slug, versions, busy, onClose, onRun }:
               {why}
             </span>
           ) : null}
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onClose}>
             Cancel
           </Button>
           <Button
@@ -319,10 +319,10 @@ export function DeleteDialog({ request, slug, busy, error, onClose, onConfirm }:
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onClose}>
             Cancel
           </Button>
-          <Button variant="danger" disabled={busy} onClick={() => onConfirm(request)} data-testid="ctd-delete-confirm">
+          <Button variant="danger" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={() => onConfirm(request)} data-testid="ctd-delete-confirm">
             {busy ? 'Deleting…' : contract ? 'Delete contract' : 'Delete case'}
           </Button>
         </DialogFooter>

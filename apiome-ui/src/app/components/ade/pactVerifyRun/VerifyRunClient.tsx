@@ -279,7 +279,7 @@ export function VerifyRunClient({ initialProvider }: VerifyRunClientProps) {
                 Show the run
               </Button>
             ) : (
-              <Button onClick={() => void run()} disabled={busy || blocked || nothing || going} data-testid="pvr-run">
+              <Button onClick={() => void run()} disabled={busy || blocked || nothing || going} title={busy ? 'Starting the run…' : going ? 'A run is already going' : blocked ? 'Allow requests that change data on this target first' : nothing ? 'Every pact is already verified' : undefined} data-testid="pvr-run">
                 <Play aria-hidden />
                 {busy ? 'Starting…' : going ? 'Verifying…' : 'Run verification'}
               </Button>

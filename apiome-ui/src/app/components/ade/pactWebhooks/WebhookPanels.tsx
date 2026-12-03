@@ -352,6 +352,7 @@ export function DeliveryLog({
                 variant="outline"
                 onClick={() => void loadMore()}
                 disabled={loadingMore}
+                title={loadingMore ? 'Wait for the next page to load' : undefined}
                 data-testid="pwx-deliveries-more"
               >
                 {loadingMore ? 'Loading…' : 'Load more'}
@@ -438,7 +439,7 @@ function SecretField({
       {stored ? (
         <span id={noteId} className="ppx__muted pwx-secret-note">
           The stored value is kept.{' '}
-          <button type="button" className="pwx-text-button" onClick={() => onChange('')} disabled={disabled}>
+          <button type="button" className="pwx-text-button" onClick={() => onChange('')} disabled={disabled} title={disabled ? 'Wait for the current action to finish' : undefined}>
             Remove it
           </button>
         </span>
@@ -775,7 +776,7 @@ export function WebhookEditor({
             <WebhookCommandBlock form={form} webhookId={webhook?.uuid ?? null} />
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={disabled}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={disabled} title={disabled ? 'Wait for the current action to finish' : undefined}>
               Cancel
             </Button>
             {onTest ? (
@@ -784,13 +785,14 @@ export function WebhookEditor({
                 variant="outline"
                 onClick={() => void test()}
                 disabled={Boolean(problem) || disabled}
+                title={disabled ? 'Wait for the current action to finish' : (problem ?? undefined)}
                 data-testid="pwx-editor-test"
               >
                 <Send aria-hidden />
                 {busy === 'test' ? 'Testing…' : 'Test'}
               </Button>
             ) : null}
-            <Button type="submit" disabled={Boolean(problem) || disabled} data-testid="pwx-editor-save">
+            <Button type="submit" disabled={Boolean(problem) || disabled} title={disabled ? 'Wait for the current action to finish' : (problem ?? undefined)} data-testid="pwx-editor-save">
               {busy === 'save' ? 'Saving…' : webhook ? 'Save changes' : 'Create webhook'}
             </Button>
           </DialogFooter>

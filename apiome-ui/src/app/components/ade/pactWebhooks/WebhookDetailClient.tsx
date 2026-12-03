@@ -132,11 +132,11 @@ export default function WebhookDetailClient({ id }: { id: string }) {
         actions={
           webhook ? (
             <div className="ppx__actions">
-              <Button variant="outline" onClick={() => void test()} disabled={busy !== null} data-testid="pwx-test">
+              <Button variant="outline" onClick={() => void test()} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="pwx-test">
                 <Send aria-hidden />
                 {busy === 'test' ? 'Testing…' : 'Test'}
               </Button>
-              <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null} data-testid="pwx-edit">
+              <Button variant="outline" onClick={() => setEditing(true)} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="pwx-edit">
                 <Pencil aria-hidden />
                 Edit
               </Button>

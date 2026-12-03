@@ -149,6 +149,7 @@ function RuleRow({
             onClick={onRemove}
             aria-label={removeLabel}
             disabled={disabled}
+            title={disabled ? 'The rules cannot be changed now' : undefined}
             data-testid={`pcx-remove-${id}`}
           >
             <X aria-hidden />
@@ -184,7 +185,7 @@ function PreviewCard({
         <h2 id="pcx-preview-title" className="pcx-caps">
           If it ran now
         </h2>
-        <Button variant="ghost" size="sm" onClick={onRefresh} disabled={loading} data-testid="pcx-preview-refresh">
+        <Button variant="ghost" size="sm" onClick={onRefresh} disabled={loading} title={loading ? 'Wait for the preview to load' : undefined} data-testid="pcx-preview-refresh">
           <RefreshCw aria-hidden />
           Preview
         </Button>
@@ -362,6 +363,7 @@ function RecentlyDeleted({
                           size="sm"
                           onClick={() => onRestore(item)}
                           disabled={restoring !== null}
+                          title={restoring !== null ? 'Wait for the restore to finish' : undefined}
                           aria-label={`Restore ${deletedTitle(item)}`}
                           data-testid={`pcx-restore-${item.id}`}
                         >
@@ -523,6 +525,7 @@ function RulesCard({
                       setAdding(false);
                     }}
                     disabled={disabled}
+                    title={disabled ? 'The rules cannot be changed now' : undefined}
                     data-testid={`pcx-add-${rule}`}
                   >
                     {RULE_LABELS[rule]}
@@ -535,6 +538,7 @@ function RulesCard({
                 size="sm"
                 onClick={() => setAdding(true)}
                 disabled={disabled || off.length === 0}
+                title={disabled ? 'The rules cannot be changed now' : off.length === 0 ? 'Every rule is already on' : undefined}
                 data-testid="pcx-add-rule"
               >
                 <Plus aria-hidden />
@@ -597,10 +601,10 @@ function RulesCard({
       ) : null}
       {!readOnly ? (
         <div className="ppx__actions">
-          <Button onClick={onSave} disabled={saving || unchanged || 'error' in checked} data-testid="pcx-save">
+          <Button onClick={onSave} disabled={saving || unchanged || 'error' in checked} title={saving ? 'Saving the rules…' : unchanged ? 'Nothing has changed' : 'error' in checked ? checked.error : undefined} data-testid="pcx-save">
             {saving ? 'Saving…' : 'Save rules'}
           </Button>
-          <Button variant="outline" onClick={onDiscard} disabled={saving || unchanged} data-testid="pcx-discard">
+          <Button variant="outline" onClick={onDiscard} disabled={saving || unchanged} title={saving ? 'Saving the rules…' : unchanged ? 'Nothing has changed' : undefined} data-testid="pcx-discard">
             Discard
           </Button>
         </div>

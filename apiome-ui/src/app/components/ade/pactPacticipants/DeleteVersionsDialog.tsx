@@ -152,13 +152,14 @@ export function DeleteVersionsDialog({
           ) : null}
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onCancel} disabled={deleting}>
+          <Button variant="outline" onClick={onCancel} disabled={deleting} title={deleting ? 'Wait for the versions to be deleted' : undefined}>
             {deletable.length ? 'Cancel' : 'Close'}
           </Button>
           {deletable.length ? (
             <Button
               variant="danger"
               disabled={deleting || tooLong}
+              title={deleting ? 'Deleting the versions…' : tooLong ? `A reason is at most ${MAX_VERSION_REASON_LENGTH} characters` : undefined}
               onClick={() => onConfirm(deletable, reason.trim())}
               data-testid="ppx-delete-versions-confirm"
             >

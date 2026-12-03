@@ -140,6 +140,7 @@ export default function DocumentStoreClient() {
               type="button"
               onClick={() => void load()}
               disabled={loading}
+              title={loading ? 'Wait for the status to load' : undefined}
               className={SECONDARY_BUTTON_CLASSES}
             >
               {loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}
@@ -149,6 +150,7 @@ export default function DocumentStoreClient() {
               type="button"
               onClick={() => void runTest()}
               disabled={testing || status === null}
+              title={testing ? 'Wait for the test to finish' : status === null ? 'Wait for the status to load' : undefined}
               className={PRIMARY_BUTTON_CLASSES}
             >
               {testing ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <PlugZap className="h-3.5 w-3.5" />}

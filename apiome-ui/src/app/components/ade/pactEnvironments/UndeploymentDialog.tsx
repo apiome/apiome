@@ -181,10 +181,10 @@ export function UndeploymentDialog({ open, onClose, onRecorded, board, environme
           </form>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             Cancel
           </Button>
-          <Button variant="danger" onClick={() => void record()} disabled={busy || !service} data-testid="penv-undeploy-record">
+          <Button variant="danger" onClick={() => void record()} disabled={busy || !service} title={busy ? 'Recording the undeployment…' : !service ? 'Choose the service that was removed' : undefined} data-testid="penv-undeploy-record">
             <CircleMinus aria-hidden />
             {busy ? 'Recording…' : 'Record undeployment'}
           </Button>

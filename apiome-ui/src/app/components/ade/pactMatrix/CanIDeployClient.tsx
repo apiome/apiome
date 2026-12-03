@@ -197,7 +197,7 @@ export default function CanIDeployClient({ initialQuery }: { initialQuery: strin
                 variant="compact"
                 titleAs="h2"
                 title="No pacticipants yet"
-                description="can-i-deploy reads pacts and their verification results. Publishing a pact registers its consumer and its provider. From the consumer's build, run:"
+                description="can-i-deploy reads published pacts and their results. From the consumer's build, run:"
               />
               <CliSnippet label="Publish pacts" command={PUBLISH_SNIPPET} />
             </div>
@@ -314,6 +314,7 @@ export default function CanIDeployClient({ initialQuery }: { initialQuery: strin
                 type="button"
                 onClick={addIgnored}
                 disabled={!ignoreDraft.trim()}
+                title={!ignoreDraft.trim() ? 'Name the pacticipant to ignore first' : undefined}
               >
                 Ignore
               </Button>
@@ -344,7 +345,7 @@ export default function CanIDeployClient({ initialQuery }: { initialQuery: strin
               ) : null}
             </div>
             <div className="ppx__toolbar">
-              <Button variant="primary" type="submit" disabled={loading}>
+              <Button variant="primary" type="submit" disabled={loading} title={loading ? 'Wait for the check to finish' : undefined}>
                 {loading ? 'Checking…' : 'Check'}
               </Button>
             </div>
@@ -363,7 +364,7 @@ export default function CanIDeployClient({ initialQuery }: { initialQuery: strin
                   variant="compact"
                   titleAs="h2"
                   title="Ask about one version"
-                  description="Name the pacticipant, its version and where it is going, then Check. A pipeline asks the same question with:"
+                  description="Name the pacticipant, version and target, then Check. From a pipeline, run:"
                 />
                 <CliSnippet
                   label="Ask can-i-deploy from a pipeline"

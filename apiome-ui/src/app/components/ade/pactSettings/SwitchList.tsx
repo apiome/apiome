@@ -88,7 +88,7 @@ export function SwitchList<K extends string>({
       ) : null}
       {!readOnly ? (
         <div className="ppx__actions">
-          <Button onClick={() => void save()} disabled={busy || !changed} data-testid={`${id}-save`}>
+          <Button onClick={() => void save()} disabled={busy || !changed} title={busy ? 'Saving your changes…' : !changed ? 'Nothing has changed' : undefined} data-testid={`${id}-save`}>
             {busy ? 'Saving…' : saveLabel}
           </Button>
         </div>

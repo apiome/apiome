@@ -405,12 +405,6 @@ export default function MembersClient() {
         description="Who can sign in to this workspace, and what they may do."
         actions={
           <>
-            <Button variant="outline" asChild>
-              <a href={ROLES_ROUTE}>
-                <Shield aria-hidden />
-                Roles
-              </a>
-            </Button>
             {/* The roster as CSV (EID-2.5): readable by anyone who can read the page. */}
             <Button variant="outline" asChild>
               <a href={MEMBERS_EXPORT_URL} download data-testid="members-export">
@@ -425,15 +419,18 @@ export default function MembersClient() {
                 Import CSV
               </Button>
             )}
-            {/* Offered only when it can work (HIVE-11.9): with every seat taken the facts
-                line's warning says why there is no invite, rather than a disabled button. */}
-            {canInviteNow && (
-              <Button kbd="N" data-testid="members-invite" onClick={() => setOverlay('invite')}>
-                <UserPlus aria-hidden />
-                Invite member
-              </Button>
-            )}
           </>
+        }
+        overflow={{ items: [{ id: 'roles', label: 'Roles', icon: Shield, href: ROLES_ROUTE }] }}
+        primaryAction={
+          /* Offered only when it can work (HIVE-11.9): with every seat taken the facts line's
+             warning says why there is no invite, rather than a disabled button. */
+          canInviteNow ? (
+            <Button kbd="N" data-testid="members-invite" onClick={() => setOverlay('invite')}>
+              <UserPlus aria-hidden />
+              Invite member
+            </Button>
+          ) : undefined
         }
       />
 

@@ -229,10 +229,10 @@ export function EnvironmentDialog({ open, onClose, onSaved, editing = null, take
           </form>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             Cancel
           </Button>
-          <Button onClick={() => void save()} disabled={busy} data-testid="penv-env-save">
+          <Button onClick={() => void save()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="penv-env-save">
             {editing ? <Save aria-hidden /> : <Plus aria-hidden />}
             {busy ? 'Saving…' : editing ? 'Save environment' : 'Create environment'}
           </Button>

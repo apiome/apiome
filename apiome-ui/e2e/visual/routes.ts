@@ -431,6 +431,19 @@ export const UNCOVERED_MOCKUPS: readonly UncoveredMockup[] = [
   // All of them, the compare viewer and the two overlays included, are `awaiting-redesign` until a
   // ticket lands a route: any other reason marks the mockup redesigned, and the a11y ledger
   // (tests/a11y-routes.test.ts) then requires a route that does not exist yet.
+  // The Pacts area: the screens are built, but no parity pairing has been drawn up for them yet.
+  // Like the Contracts entries above, each one moves into PARITY_ROUTES when its pairing lands.
+  { mockup: 'pacts/environments.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/export.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/migrate.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/overview.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/pact-from-mock.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/pacticipant.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/provider-contract.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/publish-pact.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/settings.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/setup.html', reason: 'awaiting-redesign' },
+  { mockup: 'pacts/verify.html', reason: 'awaiting-redesign' },
   { mockup: 'proposals/catalog-quiet.html', reason: 'adopted' },
   { mockup: 'proposals/facelift-admin.html', reason: 'awaiting-redesign' },
   { mockup: 'proposals/facelift-catalog-item.html', reason: 'awaiting-redesign' },

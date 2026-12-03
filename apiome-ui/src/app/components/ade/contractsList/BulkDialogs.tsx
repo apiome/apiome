@@ -107,7 +107,7 @@ export function BulkDialogs({
     onClose();
   };
 
-  const confirm = async () => {
+  const onConfirm = async () => {
     if (why || busy) return;
     setBusy(true);
     setProblems([]);
@@ -230,7 +230,7 @@ export function BulkDialogs({
               {why}
             </span>
           ) : null}
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onClose}>
             {problems.length > 0 ? 'Close' : 'Cancel'}
           </Button>
           <Button
@@ -238,7 +238,7 @@ export function BulkDialogs({
             disabled={why !== null || busy}
             title={why ?? undefined}
             aria-describedby={why ? 'ctc-bulk-why' : undefined}
-            onClick={() => void confirm()}
+            onClick={() => void onConfirm()}
             data-testid="ctc-bulk-confirm"
           >
             {busy ? 'Working…' : action === 'run' ? 'Run' : action === 'label' ? 'Save labels' : 'Delete'}

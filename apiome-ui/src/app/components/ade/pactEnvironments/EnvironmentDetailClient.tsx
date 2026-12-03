@@ -274,6 +274,7 @@ export default function EnvironmentDetailClient({ name }: { name: string }) {
                     <Button
                       variant="outline"
                       disabled={history.loading}
+                      title={history.loading ? 'Wait for the next page to load' : undefined}
                       onClick={() => void loadHistory(pacticipant, history.nextCursor)}
                       data-testid="penv-history-more"
                     >

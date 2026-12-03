@@ -139,7 +139,7 @@ export default function VerificationResultClient({ slug, resultId }: { slug: str
           { label: 'Verification', href: verificationRoute(slug) },
           { label: result ? `Result ${result.number}` : 'Result' },
         ]}
-        description="One verification result: each interaction's expected and actual values, the requests sent, and the log."
+        description="Each interaction's expected and actual values, the requests sent, and the log."
         actions={
           <>
             <Button variant="outline" onClick={() => void load()}>

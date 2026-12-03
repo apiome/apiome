@@ -448,6 +448,7 @@ export function UploadResultsDialog({
                 <Button
                   onClick={() => void submit()}
                   disabled={busy || !provider}
+                  title={busy ? 'Uploading the results…' : !provider ? 'Choose the provider first' : undefined}
                   data-testid="pvu-submit"
                 >
                   {busy ? 'Uploading…' : 'Upload results'}

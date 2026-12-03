@@ -148,7 +148,7 @@ export function PipelinesSection({ state, onChanged, brokerBaseUrl, secret, onSe
       <p className="ppx__muted">Scopes: publish pacts, read verdicts, record deployments. Shown once.</p>
       {state.can_edit && !secret ? (
         <div className="ppx__actions">
-          <Button variant={saved ? 'outline' : 'default'} onClick={() => void createKey()} disabled={busy !== null} data-testid="pset-create-key">
+          <Button variant={saved ? 'outline' : 'default'} onClick={() => void createKey()} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="pset-create-key">
             {busy === 'key' ? 'Creating…' : saved ? 'Create another key' : 'Create a key'}
           </Button>
         </div>
@@ -208,6 +208,7 @@ export function PipelinesSection({ state, onChanged, brokerBaseUrl, secret, onSe
                   variant="outline"
                   onClick={() => void write()}
                   disabled={busy !== null || picked.size === 0 || token.length < 8}
+                  title={busy !== null ? 'Wait for the current action to finish' : picked.size === 0 ? 'Choose a repository first' : token.length < 8 ? 'Create or paste an API key first' : undefined}
                   data-testid="pset-write-secrets"
                 >
                   {busy === 'secrets' ? 'Writing…' : `Write secrets to ${picked.size} ${picked.size === 1 ? 'repository' : 'repositories'}`}
@@ -242,7 +243,7 @@ export function PipelinesSection({ state, onChanged, brokerBaseUrl, secret, onSe
       {state.can_edit ? (
         !saved || marked ? (
           <div className="ppx__actions">
-            <Button variant="ghost" onClick={() => void mark(!marked)} disabled={busy !== null} data-testid="pset-pipelines-mark">
+            <Button variant="ghost" onClick={() => void mark(!marked)} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="pset-pipelines-mark">
               {marked ? 'Not connected after all' : 'I connected them myself'}
             </Button>
           </div>

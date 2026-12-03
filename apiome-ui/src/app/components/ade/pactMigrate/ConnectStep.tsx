@@ -165,6 +165,7 @@ export function ConnectStep({ form, onChange, test, onTest, problem, canMigrate,
                 className="pcx-chip"
                 aria-pressed={form.auth === value}
                 disabled={!canMigrate}
+                title={!canMigrate ? 'Your role can look but not migrate' : undefined}
                 onClick={() => onChange({ ...form, auth: value })}
                 data-testid={`pmg-auth-${value}`}
               >
@@ -182,6 +183,7 @@ export function ConnectStep({ form, onChange, test, onTest, problem, canMigrate,
             size="sm"
             onClick={onTest}
             disabled={!canMigrate || problem !== null || test.kind === 'testing'}
+            title={!canMigrate ? 'Your role can look but not migrate' : test.kind === 'testing' ? 'Wait for the test to finish' : (problem ?? undefined)}
             data-testid="pmg-test"
           >
             {test.kind === 'testing' ? 'Testing…' : 'Test connection'}
@@ -212,7 +214,7 @@ export function ConnectStep({ form, onChange, test, onTest, problem, canMigrate,
         <Button variant="ghost" asChild>
           <Link href={PACTS_ROUTE}>Cancel</Link>
         </Button>
-        <Button onClick={onContinue} disabled={!canMigrate || test.kind !== 'ok' || busy} data-testid="pmg-continue">
+        <Button onClick={onContinue} disabled={!canMigrate || test.kind !== 'ok' || busy} title={!canMigrate ? 'Your role can look but not migrate' : busy ? 'Reading the source…' : test.kind !== 'ok' ? 'Test the connection first' : undefined} data-testid="pmg-continue">
           {busy ? 'Reading…' : 'Continue'}
         </Button>
       </div>

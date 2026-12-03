@@ -352,6 +352,7 @@ export function RunDrawer({
               variant="danger-soft"
               onClick={onStop}
               disabled={stopping || run.stopRequested}
+              title={stopping || run.stopRequested ? 'The run is already stopping' : undefined}
               data-testid="pvl-stop"
             >
               <Square aria-hidden />

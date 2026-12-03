@@ -241,10 +241,10 @@ export function NewPacticipantDialog({
           </form>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy}>
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             Cancel
           </Button>
-          <Button onClick={() => void create()} disabled={busy} data-testid="ppx-new-create">
+          <Button onClick={() => void create()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="ppx-new-create">
             <Plus aria-hidden />
             {busy ? 'Creating…' : 'Create pacticipant'}
           </Button>

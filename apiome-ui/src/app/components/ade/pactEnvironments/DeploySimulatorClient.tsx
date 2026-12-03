@@ -195,7 +195,7 @@ export default function DeploySimulatorClient({ name, initialQuery }: { name: st
               </label>
             </div>
             <div className="ppx__toolbar">
-              <Button variant="primary" type="submit" disabled={loading}>
+              <Button variant="primary" type="submit" disabled={loading} title={loading ? 'Wait for the simulation to finish' : undefined}>
                 {loading ? 'Simulating…' : 'Simulate'}
               </Button>
             </div>
@@ -234,7 +234,7 @@ export default function DeploySimulatorClient({ name, initialQuery }: { name: st
             <>
               <SimulationResult simulation={result.simulation} />
               <div className="ppx__toolbar">
-                <Button variant="outline" onClick={() => void ask(result.form)} disabled={loading} data-testid="psim-recheck">
+                <Button variant="outline" onClick={() => void ask(result.form)} disabled={loading} title={loading ? 'Wait for the simulation to finish' : undefined} data-testid="psim-recheck">
                   <RefreshCw aria-hidden />
                   {loading ? 'Checking…' : 'Check again'}
                 </Button>

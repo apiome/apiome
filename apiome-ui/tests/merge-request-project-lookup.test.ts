@@ -42,8 +42,8 @@ describe('resolveMergeRequestProject', () => {
       metadata: null,
     });
     expect(calls).toEqual([{ sql: MERGE_REQUEST_PROJECT_SQL, params: [MR, TENANT] }]);
-    expect(MERGE_REQUEST_PROJECT_SQL).toMatch(/mr\.tenant_id::text = \$2/);
-    expect(MERGE_REQUEST_PROJECT_SQL).toMatch(/p\.tenant_id::text = \$2/);
+    expect(MERGE_REQUEST_PROJECT_SQL).toMatch(/mr\.tenant_id = \$2::uuid/);
+    expect(MERGE_REQUEST_PROJECT_SQL).toMatch(/p\.tenant_id = \$2::uuid/);
   });
 
   it('never queries for a non-UUID id or a missing tenant, and answers null for no row', async () => {

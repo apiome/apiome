@@ -181,6 +181,7 @@ export function RecordPanel(props: RecordPanelProps) {
             className="pfm-link"
             onClick={props.onStartClean}
             disabled={busy !== null}
+            title={busy !== null ? 'Wait for the current action to finish' : undefined}
             data-testid="pfm-clean"
           >
             {busy === 'clean' ? 'Deleting…' : 'Start clean'}
@@ -232,6 +233,7 @@ export function RecordPanel(props: RecordPanelProps) {
                 size="sm"
                 onClick={props.onCreateLink}
                 disabled={busy !== null}
+                title={busy !== null ? 'Wait for the current action to finish' : undefined}
                 data-testid="pfm-create-link"
               >
                 <Link2 aria-hidden />
@@ -695,6 +697,7 @@ export function StrictnessCard({
                 size="sm"
                 onClick={() => setAdding(true)}
                 disabled={!operations.length}
+                title={!operations.length ? 'No operations recorded yet' : undefined}
                 data-testid="pfm-override-open"
               >
                 <Plus aria-hidden />

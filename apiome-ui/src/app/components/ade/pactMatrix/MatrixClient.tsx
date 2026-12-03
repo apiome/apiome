@@ -282,7 +282,7 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
                 variant="compact"
                 titleAs="h2"
                 title="No pacticipants yet"
-                description="The matrix lists pacts and their verification results. Publishing a pact registers its consumer and its provider. From the consumer's build, run:"
+                description="The matrix lists published pacts and their results. From the consumer's build, run:"
               />
               <CliSnippet label="Publish pacts" command={PUBLISH_SNIPPET} />
             </div>
@@ -317,6 +317,7 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
                 type="button"
                 onClick={addSelector}
                 disabled={draft.selectors.length >= MAX_SELECTORS}
+                title={draft.selectors.length >= MAX_SELECTORS ? `At most ${MAX_SELECTORS} selectors` : undefined}
               >
                 <Plus aria-hidden />
                 Add selector
@@ -361,7 +362,7 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
                   ))}
                 </select>
               </label>
-              <Button variant="primary" type="submit" disabled={loading}>
+              <Button variant="primary" type="submit" disabled={loading} title={loading ? 'Wait for the matrix to load' : undefined}>
                 {loading ? 'Reading…' : 'Show matrix'}
               </Button>
             </div>
@@ -379,7 +380,7 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
                 variant="compact"
                 titleAs="h2"
                 title="Choose the versions to look at"
-                description="Pick a pacticipant and which of its versions, then Show matrix. Add a second selector to ask whether two versions work together."
+                description="Pick a pacticipant and its versions, then Show matrix. Add a selector to compare."
               />
             )
           ) : result.error ? (
@@ -411,8 +412,8 @@ export default function MatrixClient({ initialQuery }: { initialQuery: string })
                 <EmptyState
                   variant="compact"
                   titleAs="h2"
-                  title="No rows"
-                  description="No pact matches these selectors. Check the names and versions, or choose All versions."
+                  title="No matching pacts"
+                  description="Check the names and versions, or choose All versions."
                 />
               ) : (
                 <>

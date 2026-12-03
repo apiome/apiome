@@ -306,7 +306,7 @@ export default function EnvironmentsClient({ initialBoard, initialTopology, init
                 variant="compact"
                 titleAs="h2"
                 title="No environments yet"
-                description="Add production and staging so can-i-deploy has somewhere to look. Then record each deployment to them — here, or from your pipeline:"
+                description="Add production and staging, then record each deployment here or from your pipeline:"
               />
               <CliSnippet label="Create an environment and record a deployment" command={CREATE_ENVIRONMENT_SNIPPET} />
             </div>

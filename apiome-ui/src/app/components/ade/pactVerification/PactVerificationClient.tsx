@@ -245,7 +245,7 @@ export default function PactVerificationClient({ slug, consumer }: { slug: strin
           { label: name, href: pacticipantRoute(slug) },
           { label: 'Verification' },
         ]}
-        description="Verification results of the pacts this provider must honour: re-run one, verify the stale ones, read each result."
+        description="Verification results of the pacts this provider must honour."
         actions={
           <Button variant="outline" onClick={refreshAll}>
             <RefreshCw aria-hidden />
@@ -264,6 +264,7 @@ export default function PactVerificationClient({ slug, consumer }: { slug: strin
                   variant={stale > 0 ? 'default' : 'outline'}
                   size="sm"
                   disabled={stale === 0}
+                  title={stale === 0 ? 'No pact is stale' : undefined}
                   onClick={() => {
                     ranRef.current = false;
                     openRun({
@@ -377,6 +378,7 @@ export default function PactVerificationClient({ slug, consumer }: { slug: strin
                       variant="outline"
                       onClick={() => void loadHistory(history.next)}
                       disabled={history.loading}
+                      title={history.loading ? 'Wait for the next page to load' : undefined}
                       data-testid="pvx-history-more"
                     >
                       {history.loading ? 'Loading…' : 'Load more'}

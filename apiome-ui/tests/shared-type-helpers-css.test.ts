@@ -101,7 +101,13 @@ const RETIRED: Record<string, keyof typeof HELPERS> = {
 const NOT_IDENTICAL = [
   'aud-quiet', // `--fs-sm`, not `--fs-xs`
   'cid-meta', // a flex row, not a type step
+  'ctc-label', // a bordered, clickable label chip, not a type step
+  'ctk-caps', // resets the margin of the heading it sits on
   'lw-quiet', // adds `min-width: 0`
+  'pcx-caps', // `--fs-xs` and 0.04em tracking
+  'pmg-label', // adds a margin above its chips
+  'ppub-caps', // `--fs-xs` and 0.04em tracking
+  'pvl-caps', // `--fs-xs`, 0.04em tracking and a margin
   'rail-label', // a display toggle for the collapsible rail
   'vdlg-caps', // inline-flex with a gap and 0.06em tracking
   'xdlv-quiet', // `--fs-sm`, not `--fs-xs`

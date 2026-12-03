@@ -121,7 +121,7 @@ export function EnvironmentTimeline({ initial }: EnvironmentTimelineProps) {
         </p>
       ) : null}
       {cursor ? (
-        <Button variant="outline" size="sm" onClick={() => void load(cursor)} disabled={busy} data-testid="penv-history-more">
+        <Button variant="outline" size="sm" onClick={() => void load(cursor)} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="penv-history-more">
           {busy ? 'Reading…' : 'Show older'}
         </Button>
       ) : null}

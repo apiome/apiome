@@ -257,25 +257,17 @@ describe('linkable-provider vocabulary', () => {
     expect(LINKABLE_PROVIDERS.has('azure-ad')).toBe(false);
   });
 
-  test('every linkable provider is within the V204 DB vocabulary', () => {
-    // Widened by V204__auth_provider_vocabulary_wechat_5056.sql (adds wechat; keeps V203 set).
-    const dbVocabulary = new Set([
-      'github',
-      'gitlab',
-      'azure',
-      'aws',
-      'gcp',
-      'bitbucket',
-      'google',
-      'okta',
-      'keycloak',
-      'auth0',
-      'oidc',
-      'atlassian',
-      'line',
-      'vk',
-      'wechat',
-    ]);
+  test('every linkable provider is within the DB vocabulary', () => {
+    // The newest migration that sets the vocabulary. When another one widens it, name that here.
+    const migration = fs.readFileSync(
+      path.resolve(
+        __dirname,
+        '../../apiome-db/scripts/V395__auth_provider_vocabulary_full_catalog_5029.sql'
+      ),
+      'utf8'
+    );
+    const dbVocabulary = new Set([...migration.matchAll(/'([a-z0-9]+)'/g)].map(([, name]) => name));
+    expect(dbVocabulary.has('github')).toBe(true);
     for (const provider of LINKABLE_PROVIDERS) {
       expect(dbVocabulary.has(provider)).toBe(true);
     }

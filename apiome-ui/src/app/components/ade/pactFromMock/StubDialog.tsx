@@ -257,6 +257,7 @@ export function StubDialog(props: StubDialogProps) {
           <Button
             onClick={() => void create()}
             disabled={busy || Boolean(blocked)}
+            title={busy ? 'Saving the stub…' : (blocked ?? undefined)}
             data-testid="pfm-stub-create"
           >
             {busy ? 'Creating…' : answer ? 'Update stub' : 'Create stub'}

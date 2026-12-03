@@ -142,7 +142,7 @@ export function VerdictPanel({
             — <code className="ppx__mono">can-i-deploy --retry-while-unknown</code> waits the same
             way.
           </span>
-          <Button variant="soft" onClick={onRecheck} disabled={rechecking}>
+          <Button variant="soft" onClick={onRecheck} disabled={rechecking} title={rechecking ? 'Wait for the check to finish' : undefined}>
             <RefreshCw aria-hidden />
             {rechecking ? 'Checking…' : 'Check again'}
           </Button>

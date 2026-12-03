@@ -697,7 +697,7 @@ export function FromMockClient({ prefill }: { prefill: FromMockPrefill }) {
       <PageHeader
         title="Generate a pact from a mock"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Pact from a mock' }]}
-        description="Run your consumer against the hosted mock. Apiome watches what it asks for and writes the pact — no Pact library, no test rewrite."
+        description="Run your consumer against the hosted mock; Apiome writes the pact from its requests."
         tabs={<PactsTabs active="overview" />}
         actions={
           <>

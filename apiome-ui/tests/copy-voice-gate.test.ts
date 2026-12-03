@@ -79,7 +79,7 @@ const SONNER_ALLOWED = new Set([
  * must equal the source exactly: a new reason-less disabled button fails, and a page that
  * gives its buttons reasons lowers this number in the same change.
  */
-const DISABLED_WITHOUT_REASON_BASELINE = 281;
+const DISABLED_WITHOUT_REASON_BASELINE = 277;
 
 /**
  * The released screens that may hold **no** reason-less disabled button (#6263).

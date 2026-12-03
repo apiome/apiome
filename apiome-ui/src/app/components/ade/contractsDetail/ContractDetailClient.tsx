@@ -437,7 +437,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
                 variant="compact"
                 titleAs="h2"
                 title={`No contract has the handle ${slug}.`}
-                description="It may have been deleted: a deleted contract waits in the Deleted view of All contracts."
+                description="If it was deleted, it waits in the Deleted view of All contracts."
                 action={
                   <Button asChild variant="outline" data-testid="ctd-back">
                     <Link href={CONTRACTS_LIST_ROUTE}>All contracts</Link>

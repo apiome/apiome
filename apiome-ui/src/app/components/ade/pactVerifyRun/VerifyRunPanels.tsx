@@ -130,7 +130,7 @@ export function SelectorRules({
             <Label htmlFor="pvr-add-consumer">Consumer (optional)</Label>
             <Input id="pvr-add-consumer" value={consumer} maxLength={255} onChange={(event) => setConsumer(event.target.value)} />
           </div>
-          <Button variant="outline" onClick={add} disabled={Boolean(field?.required && !value.trim())} data-testid="pvr-add-rule-button">
+          <Button variant="outline" onClick={add} disabled={Boolean(field?.required && !value.trim())} title={field?.required && !value.trim() ? `Fill in “${field.label}” first` : undefined} data-testid="pvr-add-rule-button">
             <Plus aria-hidden />
             Add
           </Button>
@@ -386,7 +386,7 @@ export function AddTargetDialog({
             <Button variant="outline" onClick={onClose}>
               Cancel
             </Button>
-            <Button onClick={() => void save()} disabled={busy} data-testid="pvr-add-target-save">
+            <Button onClick={() => void save()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="pvr-add-target-save">
               {busy ? 'Adding…' : 'Add target'}
             </Button>
           </DialogFooter>
@@ -472,7 +472,7 @@ export function ScheduleDialog({
             <Button variant="outline" onClick={onClose}>
               Close
             </Button>
-            <Button onClick={() => void save()} disabled={state.busy} data-testid="pvr-schedule-save">
+            <Button onClick={() => void save()} disabled={state.busy} title={state.busy ? 'Saving the schedule…' : undefined} data-testid="pvr-schedule-save">
               <Clock aria-hidden />
               {state.busy ? 'Saving…' : 'Save schedule'}
             </Button>

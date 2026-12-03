@@ -560,7 +560,7 @@ export default function PacticipantVersionsClient({ slug }: PacticipantVersionsC
                     {rows.data.nextCursor ? '+' : ''} versions
                   </span>
                   {rows.data.nextCursor ? (
-                    <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore}>
+                    <Button variant="outline" size="sm" onClick={() => void loadMore()} disabled={loadingMore} title={loadingMore ? 'Wait for the next page to load' : undefined}>
                       {loadingMore ? 'Loading…' : 'Load more'}
                     </Button>
                   ) : null}
@@ -572,7 +572,7 @@ export default function PacticipantVersionsClient({ slug }: PacticipantVersionsC
                   <span className="ppx-versions__bulk-count">{selected.size} selected</span>
                   {deleted ? (
                     canDelete ? (
-                      <Button size="sm" variant="outline" disabled={bulkBusy} onClick={() => void restore([...selected])}>
+                      <Button size="sm" variant="outline" disabled={bulkBusy} title={bulkBusy ? 'Wait for the current action to finish' : undefined} onClick={() => void restore([...selected])}>
                         <Undo2 aria-hidden />
                         Restore
                       </Button>
@@ -603,7 +603,7 @@ export default function PacticipantVersionsClient({ slug }: PacticipantVersionsC
                             }}
                             data-testid="ppx-bulk-tag-input"
                           />
-                          <Button type="submit" size="sm" variant="outline" disabled={bulkBusy}>
+                          <Button type="submit" size="sm" variant="outline" disabled={bulkBusy} title={bulkBusy ? 'Wait for the current action to finish' : undefined}>
                             <Tag aria-hidden />
                             Add a tag
                           </Button>
@@ -619,6 +619,7 @@ export default function PacticipantVersionsClient({ slug }: PacticipantVersionsC
                           size="sm"
                           variant="outline"
                           disabled={bulkBusy}
+                          title={bulkBusy ? 'Wait for the current action to finish' : undefined}
                           onClick={() => setConfirming([...selected])}
                           data-testid="ppx-bulk-delete"
                         >

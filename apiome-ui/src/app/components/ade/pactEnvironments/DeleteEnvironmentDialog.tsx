@@ -56,7 +56,7 @@ export function DeleteEnvironmentDialog({ open, onClose, onDeleted, environment 
 
   const blocked = deleteBlockSentence(environment.displayName, runningCount(environment));
 
-  const confirm = async () => {
+  const onConfirm = async () => {
     setBusy(true);
     setProblem(null);
     const answer = await deleteEnvironment(environment.name);
@@ -93,11 +93,11 @@ export function DeleteEnvironmentDialog({ open, onClose, onDeleted, environment 
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose} disabled={busy} data-testid="penv-delete-cancel">
+          <Button variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="penv-delete-cancel">
             {blocked ? 'Close' : 'Cancel'}
           </Button>
           {blocked ? null : (
-            <Button variant="danger" onClick={() => void confirm()} disabled={busy} data-testid="penv-delete-confirm">
+            <Button variant="danger" onClick={() => void onConfirm()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="penv-delete-confirm">
               <Trash2 aria-hidden />
               {busy ? 'Deleting…' : `Delete ${environment.displayName}`}
             </Button>

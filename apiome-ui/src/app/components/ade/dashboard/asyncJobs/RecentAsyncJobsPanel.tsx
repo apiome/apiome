@@ -206,6 +206,7 @@ export function RecentAsyncJobsPanel({
                 size="sm"
                 data-testid={`${id}-prev-page`}
                 disabled={first || loading}
+                title={loading ? 'Wait for the jobs to load' : first ? 'Already on the first page' : undefined}
                 onClick={trail.previous}
               >
                 Previous
@@ -215,6 +216,7 @@ export function RecentAsyncJobsPanel({
                 size="sm"
                 data-testid={`${id}-next-page`}
                 disabled={!hasNext || loading}
+                title={loading ? 'Wait for the jobs to load' : !hasNext ? 'Already on the last page' : undefined}
                 onClick={() => trail.next(pageInfo.nextCursor)}
               >
                 Next

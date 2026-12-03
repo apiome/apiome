@@ -323,7 +323,9 @@ describe('the members page', () => {
     expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toBeInTheDocument();
     // The counts moved from the header into the facts line (HIVE-11.9).
     expect(screen.getByRole('list', { name: 'Members summary' })).toHaveTextContent(/5 members/);
-    expect(screen.getByRole('link', { name: /Roles/ })).toHaveAttribute(
+    // Roles sits in the ⋯ menu, so the header keeps to two secondaries (HIVE-13.2).
+    await userEvent.setup().click(screen.getByTestId('page-header-overflow'));
+    expect(screen.getByTestId('page-header-overflow-roles')).toHaveAttribute(
       'href',
       '/ade/dashboard/roles'
     );

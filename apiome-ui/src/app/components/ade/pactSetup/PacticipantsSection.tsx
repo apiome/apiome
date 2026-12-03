@@ -148,7 +148,7 @@ export function PacticipantsSection({ state, onChanged }: SectionBodyProps) {
       {state.can_edit ? (
         <div className="ppx__actions">
           {fresh.length > 0 ? (
-            <Button onClick={() => void create()} disabled={busy || chosen.length === 0} data-testid="pset-create-pacticipants">
+            <Button onClick={() => void create()} disabled={busy || chosen.length === 0} title={busy ? 'Creating the pacticipants…' : chosen.length === 0 ? 'Choose at least one pacticipant' : undefined} data-testid="pset-create-pacticipants">
               {busy ? 'Creating…' : `Create ${chosen.length} ${chosen.length === 1 ? 'pacticipant' : 'pacticipants'}`}
             </Button>
           ) : null}

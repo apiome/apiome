@@ -284,6 +284,7 @@ export default function PacticipantSettingsClient({
                         <Button
                           type="submit"
                           disabled={saving || !isDirty(form, original)}
+                          title={saving ? 'Saving your changes…' : !isDirty(form, original) ? 'Nothing has changed' : undefined}
                           data-testid="ppx-settings-save"
                         >
                           {saving ? 'Saving…' : 'Save changes'}
@@ -292,6 +293,7 @@ export default function PacticipantSettingsClient({
                           type="button"
                           variant="outline"
                           disabled={saving || !isDirty(form, original)}
+                          title={saving ? 'Saving your changes…' : !isDirty(form, original) ? 'Nothing has changed' : undefined}
                           onClick={() => {
                             setForm(original);
                             setSent(false);

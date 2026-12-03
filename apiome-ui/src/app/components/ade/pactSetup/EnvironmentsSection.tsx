@@ -130,7 +130,7 @@ export function EnvironmentsSection({ state, onChanged }: SectionBodyProps) {
               disabled={busy}
               data-testid="pset-env-another"
             />
-            <Button variant="outline" onClick={add} disabled={busy || !another.trim()} data-testid="pset-env-add">
+            <Button variant="outline" onClick={add} disabled={busy || !another.trim()} title={busy ? 'Wait for the current action to finish' : !another.trim() ? 'Type a name first' : undefined} data-testid="pset-env-add">
               Add another
             </Button>
           </div>
@@ -151,7 +151,7 @@ export function EnvironmentsSection({ state, onChanged }: SectionBodyProps) {
       <SectionMessage message={message} testId="pset-environments-message" />
       {state.can_edit ? (
         <div className="ppx__actions">
-          <Button onClick={() => void create()} disabled={busy || chosen.length === 0} data-testid="pset-create-environments">
+          <Button onClick={() => void create()} disabled={busy || chosen.length === 0} title={busy ? 'Creating the environments…' : chosen.length === 0 ? 'Choose at least one environment' : undefined} data-testid="pset-create-environments">
             {busy ? 'Creating…' : `Create ${chosen.length} ${chosen.length === 1 ? 'environment' : 'environments'}`}
           </Button>
         </div>

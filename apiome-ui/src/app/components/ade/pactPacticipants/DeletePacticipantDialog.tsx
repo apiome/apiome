@@ -181,7 +181,7 @@ export function DeletePacticipantDialog({
     void read();
   }, [initialStage, open, read]);
 
-  const confirm = async (impact: DeletionImpact) => {
+  const onConfirm = async (impact: DeletionImpact) => {
     setBusy(true);
     setProblem(null);
     const answer = await deletePacticipant(pacticipant.slug, reason);
@@ -261,6 +261,7 @@ export function DeletePacticipantDialog({
                 variant="outline"
                 onClick={() => void restore()}
                 disabled={busy}
+                title={busy ? 'Wait for the current action to finish' : undefined}
                 data-testid="ppx-delete-restore"
               >
                 <Undo2 aria-hidden />
@@ -274,7 +275,7 @@ export function DeletePacticipantDialog({
             <Button onClick={() => onClose(false)}>Close</Button>
           ) : (
             <>
-              <Button variant="outline" onClick={() => onClose(false)} disabled={busy}>
+              <Button variant="outline" onClick={() => onClose(false)} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
                 Cancel
               </Button>
               {stage.kind === 'unreadable' ? (
@@ -285,8 +286,9 @@ export function DeletePacticipantDialog({
               ) : stage.kind === 'confirm' && !stage.impact.blocked ? (
                 <Button
                   variant="danger"
-                  onClick={() => void confirm(stage.impact)}
+                  onClick={() => void onConfirm(stage.impact)}
                   disabled={busy || !confirmMatches(typed, pacticipant.slug)}
+                  title={busy ? 'Deleting…' : !confirmMatches(typed, pacticipant.slug) ? `Type ${pacticipant.slug} to confirm` : undefined}
                   data-testid="ppx-delete-confirm"
                 >
                   <Trash2 aria-hidden />

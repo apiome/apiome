@@ -491,7 +491,7 @@ export function NewContractDialog({
               {why}
             </span>
           ) : null}
-          <Button variant="outline" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={saving} title={saving ? 'Wait for your changes to save' : undefined} onClick={onClose}>
             Cancel
           </Button>
           <Button

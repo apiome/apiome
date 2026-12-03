@@ -46,7 +46,7 @@ function runner(rowsBySql: Map<string, Array<Record<string, unknown>>> = new Map
 describe('SQL scoping', () => {
   it.each(ALL_SQL.map((sql, index) => [index, sql]))('statement %i is bound to the tenant and project', (_i, sql) => {
     const text = String(sql);
-    expect(text).toContain('p.tenant_id::text = $1');
+    expect(text).toContain('p.tenant_id = $1::uuid');
     expect(text).toContain('(p.id::text = $2 OR p.slug = $2)');
     expect(text).toMatch(/= ANY\(\$3::uuid\[\]\)/);
     expect(text).not.toContain('{versionColumn}');

@@ -228,7 +228,7 @@ describe('MatrixClient', () => {
     expect(screen.getByTestId('pmx-passing')).toHaveTextContent(
       'There are no missing dependencies',
     );
-    expect(screen.getByText('No rows')).toBeInTheDocument();
+    expect(screen.getByText('No matching pacts')).toBeInTheDocument();
     expect(screen.queryByTestId('pmx-grid')).not.toBeInTheDocument();
   });
 });

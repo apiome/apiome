@@ -84,7 +84,7 @@ function AcknowledgeForm({
         />
       </label>
       <div className="prx-form__actions">
-        <Button type="submit" disabled={busy} data-testid="prx-acknowledge">
+        <Button type="submit" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="prx-acknowledge">
           <CheckCircle2 aria-hidden />
           {busy ? 'Acknowledging…' : request.state === 'acknowledged' ? 'Update note' : 'Acknowledge'}
         </Button>
@@ -141,7 +141,7 @@ export default function RepublishRequestClient({ id }: { id: string }) {
           { label: 'Re-publish requests', href: REQUESTS_ROUTE },
           { label: 'Request' },
         ]}
-        description="A request to the consumer to re-publish a pact that went unverified past its stale threshold."
+        description="Asks the consumer to re-publish a pact left unverified past its stale threshold."
         actions={
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw aria-hidden />

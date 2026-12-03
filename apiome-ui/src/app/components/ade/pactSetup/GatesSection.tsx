@@ -214,12 +214,12 @@ export function GatesSection({ state, onChanged }: SectionBodyProps) {
 
       <div className="ppx__actions">
         {state.can_edit && state.github.linked ? (
-          <Button onClick={() => void send(false)} disabled={busy !== null || writable.length === 0 || unnamed.length > 0 || !stepsChosen || !environment.trim()} data-testid="pset-open-pull-requests">
+          <Button onClick={() => void send(false)} disabled={busy !== null || writable.length === 0 || unnamed.length > 0 || !stepsChosen || !environment.trim()} title={busy !== null ? 'Wait for the current action to finish' : writable.length === 0 ? 'Choose a linked repository first' : unnamed.length > 0 ? 'Give every chosen repository its pacticipant' : !stepsChosen ? 'Tick at least one step' : !environment.trim() ? 'Name the environment first' : undefined} data-testid="pset-open-pull-requests">
             {busy === 'open' ? 'Opening…' : `Open ${writable.length} pull ${writable.length === 1 ? 'request' : 'requests'}`}
           </Button>
         ) : null}
         {repositories.length > 0 ? (
-          <Button variant="outline" onClick={() => void send(true)} disabled={busy !== null || chosen.length === 0 || unnamed.length > 0 || !stepsChosen || !environment.trim()} data-testid="pset-show-workflow">
+          <Button variant="outline" onClick={() => void send(true)} disabled={busy !== null || chosen.length === 0 || unnamed.length > 0 || !stepsChosen || !environment.trim()} title={busy !== null ? 'Wait for the current action to finish' : chosen.length === 0 ? 'Choose a repository first' : unnamed.length > 0 ? 'Give every chosen repository its pacticipant' : !stepsChosen ? 'Tick at least one step' : !environment.trim() ? 'Name the environment first' : undefined} data-testid="pset-show-workflow">
             {busy === 'preview' ? 'Reading…' : 'Show the workflow'}
           </Button>
         ) : null}
@@ -285,7 +285,7 @@ export function GatesSection({ state, onChanged }: SectionBodyProps) {
       <SectionMessage message={message} testId="pset-gates-message" />
       {state.can_edit ? (
         <div className="ppx__actions">
-          <Button variant={marked ? 'ghost' : 'outline'} onClick={() => void mark()} disabled={busy !== null} data-testid="pset-finish">
+          <Button variant={marked ? 'ghost' : 'outline'} onClick={() => void mark()} disabled={busy !== null} title={busy !== null ? 'Wait for the current action to finish' : undefined} data-testid="pset-finish">
             {marked ? 'Reopen this section' : 'Finish set-up'}
           </Button>
         </div>

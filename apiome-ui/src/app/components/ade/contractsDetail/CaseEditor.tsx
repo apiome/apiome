@@ -288,7 +288,7 @@ export function CaseEditor(props: CaseEditorProps) {
         </DrawerBody>
         <DrawerFooter>
           {item && canEdit ? (
-            <Button variant="ghost" size="sm" className="ctd-editor__duplicate" disabled={props.saving} onClick={() => props.onDuplicate(item.id)} data-testid="ctd-editor-duplicate">
+            <Button variant="ghost" size="sm" className="ctd-editor__duplicate" disabled={props.saving} title={props.saving ? 'Wait for your changes to save' : undefined} onClick={() => props.onDuplicate(item.id)} data-testid="ctd-editor-duplicate">
               Duplicate
             </Button>
           ) : null}

@@ -267,7 +267,7 @@ export function ImportContractsDialog({
               {tally.note}
             </span>
           ) : null}
-          <Button variant="outline" disabled={saving} onClick={onClose}>
+          <Button variant="outline" disabled={saving} title={saving ? 'Wait for your changes to save' : undefined} onClick={onClose}>
             {done ? 'Close' : 'Cancel'}
           </Button>
           <Button

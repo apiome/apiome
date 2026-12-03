@@ -56,8 +56,8 @@ function runner(rows: Array<Record<string, unknown>>) {
 
 describe('the statement', () => {
   it('binds the tenant on both the review and its project', () => {
-    expect(OPEN_REVIEWS_SQL).toContain('r.tenant_id::text = $1');
-    expect(OPEN_REVIEWS_SQL).toContain('p.tenant_id::text = $1');
+    expect(OPEN_REVIEWS_SQL).toContain('r.tenant_id = $1::uuid');
+    expect(OPEN_REVIEWS_SQL).toContain('p.tenant_id = $1::uuid');
   });
 
   it('excludes deleted projects, deleted revisions and withdrawn reviews', () => {

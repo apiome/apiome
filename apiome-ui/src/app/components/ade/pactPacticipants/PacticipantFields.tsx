@@ -107,6 +107,7 @@ function LabelsEditor({
                 aria-label={`Remove the label ${label}`}
                 onClick={() => onChange(labels.filter((item) => item !== label))}
                 disabled={disabled}
+                title={disabled ? 'This field cannot be changed now' : undefined}
               >
                 <X aria-hidden />
               </button>
@@ -138,6 +139,7 @@ function LabelsEditor({
           size="sm"
           onClick={add}
           disabled={disabled || !draft.trim()}
+          title={disabled ? 'This field cannot be changed now' : !draft.trim() ? 'Type a value to add first' : undefined}
         >
           Add
         </Button>

@@ -153,7 +153,7 @@ describe('roles', () => {
     routes['/api/pact/environment-topology'] = ok({ environments: [], truncated: false });
     routes['/api/pact/environment-board'] = ok({ environments: [], rows: [], truncated: false, checks: 0, notChecked: 0 });
     render(<EnvironmentsClient />);
-    expect(await screen.findByTestId('penv-empty')).toHaveTextContent('Add production and staging so can-i-deploy has somewhere to look');
+    expect(await screen.findByTestId('penv-empty')).toHaveTextContent('Add production and staging, then record each deployment');
     expect(await screen.findByTestId('penv-action-new')).toBeInTheDocument();
     expect(screen.queryByTestId('penv-action-deploy')).toBeNull();
   });

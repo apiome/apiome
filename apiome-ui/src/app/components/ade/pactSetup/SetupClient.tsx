@@ -103,7 +103,7 @@ export function SetupClient() {
       <PageHeader
         title="Set up pacts"
         breadcrumb={[...PACTS_CRUMBS, { label: 'Set-up' }]}
-        description="From nothing to a yes-or-no before every deploy. Six steps; stop and resume whenever you like."
+        description="Six steps to a yes-or-no before every deploy. Stop and resume any time."
         tabs={<PactsTabs active="overview" />}
         actions={
           <>

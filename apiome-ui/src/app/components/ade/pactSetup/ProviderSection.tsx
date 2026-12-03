@@ -75,6 +75,7 @@ export function ProviderSection({ state, onChanged }: SectionBodyProps) {
                   variant="outline"
                   size="sm"
                   disabled={busy !== null}
+                  title={busy !== null ? 'Wait for the current action to finish' : undefined}
                   onClick={() =>
                     void run(
                       provider.pacticipant as string,
@@ -115,6 +116,7 @@ export function ProviderSection({ state, onChanged }: SectionBodyProps) {
           <Button
             variant="ghost"
             disabled={busy !== null}
+            title={busy !== null ? 'Wait for the current action to finish' : undefined}
             onClick={() => void run('mark', async () => void (await saveSetup({ mark: { provider: !marked } })), marked ? 'Unmarked.' : 'Marked as handled.')}
             data-testid="pset-provider-mark"
           >

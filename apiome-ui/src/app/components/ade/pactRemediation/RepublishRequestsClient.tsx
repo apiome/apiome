@@ -176,7 +176,7 @@ export default function RepublishRequestsClient({ state }: { state: string }) {
           { label: 'Pacts', href: PACTS_ROUTE },
           { label: 'Re-publish requests' },
         ]}
-        description="When a pact goes unverified past its stale threshold, its consumer is asked to re-publish it. Each request is tracked until it is answered or expires."
+        description="Requests to consumers to re-publish pacts left unverified past their stale threshold."
         actions={
           <Button variant="outline" onClick={() => void load()}>
             <RefreshCw aria-hidden />
@@ -223,7 +223,7 @@ export default function RepublishRequestsClient({ state }: { state: string }) {
                 variant="compact"
                 titleAs="h3"
                 title={filter === 'open' ? 'No open re-publish requests' : 'No re-publish requests'}
-                description="A request opens when a pact has not been verified for longer than its stale threshold. Change the threshold, or turn requests off, on Verification settings."
+                description="One opens when a pact goes stale. Change the threshold on Verification settings."
                 data-testid="prx-requests-empty"
               />
             ) : (
@@ -236,6 +236,7 @@ export default function RepublishRequestsClient({ state }: { state: string }) {
                       variant="outline"
                       onClick={() => void load(list.next)}
                       disabled={list.loading}
+                      title={list.loading ? 'Wait for the next page to load' : undefined}
                       data-testid="prx-requests-more"
                     >
                       {list.loading ? 'Loading…' : 'Load more'}

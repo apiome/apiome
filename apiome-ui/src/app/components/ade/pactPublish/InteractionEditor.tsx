@@ -166,7 +166,7 @@ export function InteractionEditor({ draft, onChange, problems, spec, onLoadSpec,
             <span className="ppub-caps" id="ppub-ix-heading">
               Interactions
             </span>
-            <Button type="button" variant="ghost" size="sm" aria-label={`Add ${KIND_LABELS[kind]} interaction`} onClick={add} disabled={draft.interactions.length >= MAX_INTERACTIONS} data-testid="ppub-add-interaction">
+            <Button type="button" variant="ghost" size="sm" aria-label={`Add ${KIND_LABELS[kind]} interaction`} onClick={add} disabled={draft.interactions.length >= MAX_INTERACTIONS} title={draft.interactions.length >= MAX_INTERACTIONS ? `A pact written here holds at most ${MAX_INTERACTIONS} interactions` : undefined} data-testid="ppub-add-interaction">
               <Plus aria-hidden />
             </Button>
           </div>

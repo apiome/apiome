@@ -246,6 +246,7 @@ export function CopyStep({
             className="pmg-footer__start"
             onClick={onStop}
             disabled={!canMigrate || stopping || run.stop_requested}
+            title={!canMigrate ? 'Your role can look but not migrate' : stopping || run.stop_requested ? 'The copy is already stopping' : undefined}
             data-testid="pmg-stop"
           >
             <Square aria-hidden />
@@ -261,12 +262,12 @@ export function CopyStep({
           </Button>
         ) : null}
         {needsResume ? (
-          <Button onClick={onResume} disabled={busy || needsCredentials} data-testid="pmg-resume">
+          <Button onClick={onResume} disabled={busy || needsCredentials} title={busy ? 'Starting the copy…' : needsCredentials ? 'Enter the source credentials again first' : undefined} data-testid="pmg-resume">
             <RotateCw aria-hidden />
             {busy ? 'Starting…' : retry ? `Retry the ${formatCount(failed)} that failed` : 'Resume'}
           </Button>
         ) : (
-          <Button onClick={onContinue} disabled={!over || run.status !== 'completed'} data-testid="pmg-continue">
+          <Button onClick={onContinue} disabled={!over || run.status !== 'completed'} title={!over ? 'Wait for the copy to finish' : run.status !== 'completed' ? 'The copy did not complete — resume it first' : undefined} data-testid="pmg-continue">
             Continue
           </Button>
         )}

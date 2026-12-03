@@ -558,10 +558,10 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
                   </span>
                   {pages > 1 ? (
                     <div className="ctx-pager">
-                      <Button size="sm" variant="outline" disabled={page === 0} onClick={() => setPage(page - 1)}>
+                      <Button size="sm" variant="outline" disabled={page === 0} title={page === 0 ? 'Already on the first page' : undefined} onClick={() => setPage(page - 1)}>
                         Previous
                       </Button>
-                      <Button size="sm" variant="outline" disabled={page >= pages - 1} onClick={() => setPage(page + 1)}>
+                      <Button size="sm" variant="outline" disabled={page >= pages - 1} title={page >= pages - 1 ? 'Already on the last page' : undefined} onClick={() => setPage(page + 1)}>
                         Next
                       </Button>
                     </div>

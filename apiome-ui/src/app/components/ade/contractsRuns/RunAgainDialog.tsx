@@ -128,10 +128,10 @@ export function RunAgainDialog({ open, slug, current, profile, versions, busy, e
           </div>
         </DialogBody>
         <DialogFooter>
-          <Button variant="outline" disabled={busy} onClick={onClose}>
+          <Button variant="outline" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={onClose}>
             Cancel
           </Button>
-          <Button disabled={busy} onClick={() => onRun(version, strictness)} data-testid="crn-again-run">
+          <Button disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} onClick={() => onRun(version, strictness)} data-testid="crn-again-run">
             {busy ? 'Starting…' : 'Run'}
           </Button>
         </DialogFooter>

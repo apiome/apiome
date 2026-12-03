@@ -100,6 +100,7 @@ function DeletedTable({
                     size="sm"
                     onClick={() => onRestore(row)}
                     disabled={restoring !== null}
+                    title={restoring !== null ? 'Wait for the restore to finish' : undefined}
                     aria-label={`Restore ${row.name}`}
                     data-testid={`ppx-restore-${row.slug}`}
                   >
@@ -321,7 +322,7 @@ export default function PacticipantsListClient() {
               ) : null}
               {list.nextCursor ? (
                 <div className="ppx__more">
-                  <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore}>
+                  <Button variant="outline" onClick={() => void loadMore()} disabled={loadingMore} title={loadingMore ? 'Wait for the next page to load' : undefined}>
                     {loadingMore ? 'Loading…' : 'Load more'}
                   </Button>
                 </div>

@@ -166,10 +166,10 @@ function SecretDialog({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy} data-testid="psx-secret-save">
+            <Button type="submit" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="psx-secret-save">
               {busy ? 'Saving…' : secret ? (secret.has_value ? 'Replace value' : 'Set value') : 'Save secret'}
             </Button>
           </DialogFooter>
@@ -226,11 +226,11 @@ function DeleteDialog({ secret, onDeleted, onClose }: { secret: SecretRecord; on
           ) : null}
         </DialogBody>
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
             {using.length ? 'Close' : 'Cancel'}
           </Button>
           {!using.length ? (
-            <Button variant="danger" onClick={() => void remove()} disabled={busy} data-testid="psx-delete-confirm">
+            <Button variant="danger" onClick={() => void remove()} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="psx-delete-confirm">
               {busy ? 'Deleting…' : 'Delete secret'}
             </Button>
           ) : null}
@@ -304,6 +304,7 @@ export default function SecretsTab() {
                   size="sm"
                   onClick={() => setDraft({ kind: 'new' })}
                   disabled={limit !== null && secrets !== null && secrets.length >= limit}
+                  title={limit !== null && secrets !== null && secrets.length >= limit ? `At most ${limit} secrets — delete one first` : undefined}
                   data-testid="psx-new"
                 >
                   <Plus aria-hidden />

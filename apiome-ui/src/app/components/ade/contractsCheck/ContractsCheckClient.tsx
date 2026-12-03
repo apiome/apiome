@@ -589,7 +589,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
       <PageHeader
         title="Check a payload"
         breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Check' }]}
-        description="See whether a request, a response or a payload on its own fits your spec."
+        description="See whether a request, a response or a lone payload fits your spec."
         tabs={<ContractTestingTabs active="check" />}
         actions={saveButton('ctk-save')}
         primaryAction={

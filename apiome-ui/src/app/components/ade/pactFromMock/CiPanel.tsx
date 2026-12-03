@@ -477,6 +477,7 @@ export function HeldDialog({ held, canPublish, canEdit, onClose, onDecided }: He
             </Button>
             <Button
               disabled={!canPublish || busy !== null || !detail}
+              title={!canPublish ? 'Your role cannot publish pacts' : busy !== null ? 'Wait for the current action to finish' : !detail ? 'Wait for the pact to load' : undefined}
               onClick={() => void decide('approve')}
               data-testid="pfm-held-approve"
             >

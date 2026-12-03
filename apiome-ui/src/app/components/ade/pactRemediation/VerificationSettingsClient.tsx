@@ -259,7 +259,7 @@ function SettingsPanel({
         <span>Ask the consumer to re-publish a pact when it goes stale</span>
       </label>
       <div className="prx-form__actions">
-        <Button type="submit" disabled={busy} data-testid="prx-settings-save">
+        <Button type="submit" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="prx-settings-save">
           {busy ? 'Saving…' : 'Save'}
         </Button>
         {message ? (
@@ -466,10 +466,10 @@ function OverrideDialog({
             </div>
           </DialogBody>
           <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+            <Button type="button" variant="outline" onClick={onClose} disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined}>
               Cancel
             </Button>
-            <Button type="submit" disabled={busy} data-testid="prx-override-save">
+            <Button type="submit" disabled={busy} title={busy ? 'Wait for the current action to finish' : undefined} data-testid="prx-override-save">
               {busy ? 'Saving…' : 'Save override'}
             </Button>
           </DialogFooter>

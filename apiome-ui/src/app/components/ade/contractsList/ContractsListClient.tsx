@@ -486,7 +486,7 @@ function ListEmpty({
         variant="compact"
         titleAs="h2"
         title="No deleted contracts"
-        description="A contract you delete waits here, with its cases and runs, until you restore it."
+        description="Deleted contracts wait here, with their cases and runs, until you restore them."
         data-testid="ctc-deleted-empty"
       />
     );
