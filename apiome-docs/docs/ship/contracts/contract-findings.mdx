@@ -210,10 +210,11 @@ and what does not fit is reported with these rules. Their `exchangePointer` poin
 Protobuf, XSD, a registry type — is checked [in its own way](contracts-other-protocols.mdx#schemas-that-are-not-openapi)
 and reports the same rules.
 
-:::note
-The REST API reports these rules: see
-[Against a schema](check-a-payload.mdx#against-a-schema). The CLI and the **Check** tab do not yet.
-:::
+You meet these rules wherever a payload is checked against a schema: on the
+[**Check** tab](check-a-payload.mdx#check-against-a-schema), in the **Test bench**, with
+[`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema), in the
+[REST API](check-a-payload.mdx#against-a-schema), and in a run of a contract with
+[schema cases](saved-contracts.mdx#schema-cases).
 
 | Code | What it means |
 | --- | --- |
