@@ -1364,7 +1364,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Check payloads, run contract suites and manage saved contracts with apiome contract.',
     page: 'apiome-docs/docs/ship/contracts/contracts-cli.mdx',
     section: 'reference',
-    keywords: ['apiome contract check', 'apiome contract test', 'terminal', 'HAR', 'curl', 'suite', 'JUnit', 'SARIF', 'Markdown', 'exit codes', '--record', '--tag', 'saved', 'pipeline', 'apiome contract push', 'apiome contract pull', 'list', 'show', 'runs', 'delete', 'restore', 'dry run', 'diff', 'apiome contract trace', 'workflow trace', 'Arazzo'],
+    keywords: ['apiome contract check', 'apiome contract test', 'terminal', 'HAR', 'curl', 'suite', 'JUnit', 'SARIF', 'Markdown', 'exit codes', '--record', '--tag', 'saved', 'pipeline', 'apiome contract push', 'apiome contract pull', 'list', 'show', 'runs', 'delete', 'restore', 'dry run', 'diff', 'apiome contract trace', 'workflow trace', 'Arazzo', 'apiome schema test', 'payload against a schema', '--spec-file', 'JSON Schema file', '--pointer'],
   },
   {
     id: 'contracts-ci',
@@ -1372,7 +1372,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: "Run your repository's contract files in a pipeline and fail the build.",
     page: 'apiome-docs/docs/ship/contracts/contracts-ci.mdx',
     section: 'reference',
-    keywords: ['pipeline', 'GitHub Actions', 'GitLab', 'JUnit', 'pull request', 'comment', 'draft', 'record', 'exit code', 'build', 'apiome contract test', 'contract-action', 'sticky comment', 'Bitbucket', 'Jenkins', 'Azure Pipelines', 'profile'],
+    keywords: ['pipeline', 'GitHub Actions', 'GitLab', 'JUnit', 'pull request', 'comment', 'draft', 'record', 'exit code', 'build', 'apiome contract test', 'contract-action', 'sticky comment', 'Bitbucket', 'Jenkins', 'Azure Pipelines', 'profile', 'apiome schema test', 'fixtures', 'code scanning'],
   },
   {
     id: 'workflow-traces',

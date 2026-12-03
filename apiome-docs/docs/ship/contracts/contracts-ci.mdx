@@ -83,6 +83,44 @@ A monorepo that runs several suites gives each step its own `comment-id` and `ar
 each keeps its own comment and its own JUnit file. Every input and output is on the
 [contract action](../../reference/ci/contract-action.md) page.
 
+## Check fixtures against a schema
+
+Fixtures and sample payloads in your repository can break when the spec changes. Check them with
+[`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema) and send the result to code scanning,
+which marks each payload file:
+
+```yaml title=".github/workflows/fixtures.yml"
+name: Fixtures
+on: pull_request
+permissions:
+  contents: read
+  security-events: write
+jobs:
+  fixtures:
+    runs-on: ubuntu-latest
+    container:
+      image: ghcr.io/apiome/diff-action:latest
+    env:
+      APIOME_API_KEY: ${{ secrets.APIOME_SCHEMAS_KEY }}
+      APIOME_TENANT_ID: acme
+      APIOME_BASE_URL: https://api.apiome.dev
+    steps:
+      - uses: actions/checkout@v4
+      - run: >
+          apiome schema test --schema project/shop/latest/Order
+          --suite fixtures/orders --no-generate --profile strict
+          --format sarif --out fixtures.sarif
+      - uses: github/codeql-action/upload-sarif@v3
+        if: always()
+        with:
+          sarif_file: fixtures.sarif
+```
+
+The step fails with `6` when a fixture does not fit the schema, and with `1` when one could not be checked.
+The **CI: contract tests** preset cannot call this check: use a **full access** API key of a user with **view**
+on **Types**. To check against the
+spec in the same repository, use `--spec-file openapi.yaml --schema Order` instead of the version.
+
 ## GitLab, Bitbucket, Jenkins and Azure Pipelines
 
 These pipelines run the same command in the `ghcr.io/apiome/diff-action` image, which carries the

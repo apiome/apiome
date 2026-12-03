@@ -99,6 +99,7 @@ __all__ = [
     "resolve_revision_model",
     "resolve_schema_reference",
     "revision_spec_document",
+    "schema_at_pointer",
 ]
 
 logger = logging.getLogger(__name__)
@@ -186,6 +187,8 @@ class ResolvedSchema:
             holds (SCT-9.1) rather than a projection of the canonical model.
         spec_document: The rendered OpenAPI document that schema is in, when ``as_written``; its
             pointer is ``coordinates["schema_pointer"]``.
+        pointer_prefix: Where in ``spec_document`` the file the user wrote starts (SCT-9.4: a JSON
+            Schema file is read as a component schema), so that pointers can be told in that file.
     """
 
     reference: SchemaReference
@@ -199,6 +202,7 @@ class ResolvedSchema:
     diagnostics: List[ValidationDiagnostic] = field(default_factory=list)
     as_written: bool = False
     spec_document: Optional[Mapping[str, Any]] = None
+    pointer_prefix: str = ""
 
     @property
     def projected(self) -> bool:
@@ -579,12 +583,7 @@ def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str
             "`catalog/{item}/{version}`, without a type segment.",
             status_code=400,
         )
-    if not _JSON_POINTER.fullmatch(pointer):
-        raise SchemaReferenceError(
-            f"`pointer` {pointer!r} is not an RFC 6901 JSON Pointer such as "
-            "`/components/schemas/Order` (no leading `#`; write `/` inside a name as `~1`, `~` as `~0`).",
-            status_code=400,
-        )
+    _require_pointer(pointer)
     revision = resolve_revision_model(reference, tenant_id=tenant_id)
     document = revision_spec_document(revision, tenant_id=tenant_id)
     if document is None:
@@ -592,19 +591,52 @@ def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str
             "`pointer` names a schema of an OpenAPI 3.x or Swagger 2.0 document, and this version has none.",
             status_code=422,
         )
-    schemas = SpecSchemas(document)
-    if not schemas.is_schema(pointer):
-        if schemas.schemas.node(pointer) is None:
-            raise SchemaReferenceError(f"The version's OpenAPI document holds nothing at {pointer!r}.", status_code=404)
+    return _as_written(revision, schema_at_pointer(SpecSchemas(document), pointer), document)
+
+
+def _require_pointer(pointer: str) -> None:
+    """Refuse (400) a ``pointer`` that is not an RFC 6901 pointer to something inside a document."""
+    if not _JSON_POINTER.fullmatch(pointer):
         raise SchemaReferenceError(
-            f"{pointer!r} is not a schema of the version's OpenAPI document. Name a schema object: a "
-            "component schema, or the `schema` of a body.",
+            f"`pointer` {pointer!r} is not an RFC 6901 JSON Pointer such as "
+            "`/components/schemas/Order` (no leading `#`; write `/` inside a name as `~1`, `~` as `~0`).",
+            status_code=400,
+        )
+
+
+def schema_at_pointer(schemas: SpecSchemas, pointer: str, *, prefix: str = "") -> SpecSchema:
+    """The schema a ``pointer`` names in an OpenAPI document.
+
+    Args:
+        schemas: The document.
+        pointer: The pointer as requested.
+        prefix: The place in the document ``pointer`` starts from (SCT-9.4: the root of a JSON Schema
+            file).
+
+    Returns:
+        The schema.
+
+    Raises:
+        SchemaReferenceError: ``400`` when ``pointer`` is malformed, ``404`` when the document holds
+            nothing there, ``422`` when what it holds is not a schema.
+    """
+    _require_pointer(pointer)
+    at = f"{prefix}{pointer}"
+    kind = "JSON Schema file" if prefix else "OpenAPI document"
+    examples = "a component schema, or the `schema` of a body"
+    if prefix:
+        examples = "a definition, or the schema of a property"
+    if not schemas.is_schema(at):
+        if schemas.schemas.node(at) is None:
+            raise SchemaReferenceError(f"The {kind} holds nothing at {pointer!r}.", status_code=404)
+        raise SchemaReferenceError(
+            f"{pointer!r} is not a schema of the {kind}. Name a schema object: {examples}.",
             status_code=422,
         )
-    found = schemas.at(pointer)
+    found = schemas.at(at)
     if found is None:  # pragma: no cover - is_schema() answered for an object
         raise SchemaReferenceError(f"{pointer!r} is not a schema.", status_code=422)
-    return _as_written(revision, found, document)
+    return found
 
 
 def revision_spec_document(revision: ResolvedRevisionModel, *, tenant_id: str) -> Optional[Mapping[str, Any]]:

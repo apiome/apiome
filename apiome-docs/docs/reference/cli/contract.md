@@ -26,6 +26,8 @@ Check recorded exchanges against a version (POST /v1/tenants/{tenant}/contracts/
 
 Reads each file — exchange JSON, a HAR capture, raw HTTP messages or a curl command — sends them as one batch, and prints one block per exchange with its findings. Nothing is stored.
 
+A payload on its own, with no request or response around it, is checked against a schema: apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
+
 Exit codes: 0 passed, 9 an exchange failed its contract, 8 an exchange was unchecked (with --fail-on-unchecked), 1 the check could not run, 2 usage, input or credential problems.
 
 ```text

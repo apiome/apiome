@@ -1,0 +1,29 @@
+---
+slug: schema-test-with-contract-rules
+title: "apiome schema test: strictness, reports and local files"
+description: "Check a payload against a schema from the CLI with the contract rules."
+authors: [apiome]
+---
+
+`apiome schema test` can now judge a payload the way a
+[contract check](/ship/contracts/check-a-payload) does, and check it against a file you have not imported. See
+[Check a payload against a schema](/ship/contracts/contracts-cli#check-a-payload-against-a-schema).
+
+```bash
+apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
+```
+
+{/* truncate */}
+
+- **Strictness and reading.** `--profile`, `--mode` and `--ignore` give the verdict and findings of a contract
+  check. The workspace's ignore rules apply.
+- **Local files.** `--spec-file` checks against an OpenAPI, Swagger or JSON Schema file in your working tree.
+  Nothing is stored. In the REST API this is `spec_document` on the schema validate call.
+- **Schemas without a name.** `--pointer` names a schema written in place.
+- **Reports.** `--format junit`, `md` or `sarif`, with `--out` to write a file. SARIF marks the payload file.
+- **Standard input.** `--payload -` reads the payload from a pipe.
+- **Partly checked payloads.** `--fail-on-unchecked` exits `1` when a payload passed but part of it could not be
+  checked.
+- **Existing commands are unchanged**, exit codes included: `6` a case failed, `1` one could not be checked, `2` a
+  usage problem.
+- **`apiome contract check`** shows this command when a file is a payload and not an exchange.

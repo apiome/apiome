@@ -19,6 +19,8 @@ reason — never a header or a body.
 
 from __future__ import annotations
 
+import json
+import shlex
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Mapping, Optional, Sequence, Tuple
 
@@ -49,6 +51,7 @@ __all__ = [
     "exit_code_for_refusal",
     "exit_code_for_report",
     "format_finding",
+    "is_bare_json",
     "operation_hint",
     "parse_har_filters",
     "parse_ignore_rules",
@@ -172,14 +175,17 @@ def operation_hint(value: Optional[str]) -> Optional[Dict[str, str]]:
     return {"method": method.upper(), "path": path}
 
 
-def parse_ignore_rules(values: Optional[Sequence[str]]) -> Optional[List[Dict[str, str]]]:
+def parse_ignore_rules(
+    values: Optional[Sequence[str]], *, default_reason: str = DEFAULT_IGNORE_REASON
+) -> Optional[List[Dict[str, str]]]:
     """Read ``--ignore CODE[:reason]`` values into the route's ignore rules.
 
     Args:
         values: The repeated option values.
+        default_reason: The reason of a value without one, naming the command.
 
     Returns:
-        ``[{"code", "reason"}, …]`` (a value without a reason gets :data:`DEFAULT_IGNORE_REASON`),
+        ``[{"code", "reason"}, …]`` (a value without a reason gets ``default_reason``),
         or ``None`` when there are none.
 
     Raises:
@@ -193,7 +199,7 @@ def parse_ignore_rules(values: Optional[Sequence[str]]) -> Optional[List[Dict[st
         code = code.strip()
         if not code:
             raise CheckInputError(f"--ignore {value!r}: give a rule code, e.g. request.header.undeclared:the gateway adds it.")
-        rules.append({"code": code, "reason": reason.strip() or DEFAULT_IGNORE_REASON})
+        rules.append({"code": code, "reason": reason.strip() or default_reason})
     return rules
 
 
@@ -253,6 +259,33 @@ def _parse_error(label: str, exc: ExchangeParseError) -> CheckInputError:
     return CheckInputError(f"{label}: {exc}{suffix} [{exc.code}]")
 
 
+#: Keys that mark a JSON object as an exchange (or a document of them) rather than a payload.
+_EXCHANGE_KEYS = frozenset({"exchanges", "request", "response", "format", "protocol", "log"})
+
+#: What to run for a payload that has no request or response around it (SCT-9.4).
+PAYLOAD_HINT = (
+    "To check a payload on its own against a schema, run: "
+    "apiome schema test --schema project/PROJECT/VERSION/SCHEMA --payload {file}"
+)
+
+
+def is_bare_json(data: bytes) -> bool:
+    """Whether an input is a JSON value with nothing of an exchange in it: a payload on its own.
+
+    Args:
+        data: The input.
+
+    Returns:
+        True for a scalar, an object without any exchange key, or a list that holds no object with one.
+    """
+    try:
+        value = json.loads(data)
+    except (ValueError, RecursionError):
+        return False
+    items = value if isinstance(value, list) else [value]
+    return not any(isinstance(item, dict) and _EXCHANGE_KEYS & item.keys() for item in items)
+
+
 def read_inputs(
     inputs: Sequence[CheckInput],
     *,
@@ -284,7 +317,11 @@ def read_inputs(
             filters = har_filters if item_source == "har" else None
             document = parse_exchange_input(item.data, source=item_source, har_filters=filters)
         except ExchangeParseError as exc:
-            raise _parse_error(item.label, exc) from exc
+            error = _parse_error(item.label, exc)
+            if source in (None, "json") and is_bare_json(item.data):
+                file = "-" if item.label == "stdin" else shlex.quote(item.label)
+                error = CheckInputError(f"{error}\n{PAYLOAD_HINT.format(file=file)}")
+            raise error from exc
         exchanges = list(document["exchanges"])
         result.sources.append((item.label, item_source, len(exchanges)))
         result.exchanges.extend(exchanges)

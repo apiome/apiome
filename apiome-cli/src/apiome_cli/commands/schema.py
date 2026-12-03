@@ -25,6 +25,10 @@ Three case sources, combinable in one run:
   of payload files, or an IXH-1.1 corpus manifest whose ``instance-payload`` entries are
   run. Suite mode also runs the generated set unless ``--no-generate``.
 
+``--profile``, ``--mode``, ``--ignore`` and ``--fail-on-unchecked`` judge each payload by the Contracts
+rules (SCT-9.4, #7479), ``--pointer`` names a schema that has no name, ``--spec-file`` checks against a
+file that is not imported, and ``--format`` renders the run (:mod:`apiome_cli.schema_test_report`).
+
 All judging, rendering, and exit-code logic lives in :mod:`apiome_cli.schema_test`;
 this module owns only the flags and the HTTP calls.
 """
@@ -32,6 +36,7 @@ this module owns only the flags and the HTTP calls.
 from __future__ import annotations
 
 import json
+import sys
 from dataclasses import replace
 from pathlib import Path
 from typing import Any, Optional
@@ -45,6 +50,15 @@ from apiome_cli.client import api_paths
 from apiome_cli.client.http import RestClient
 from apiome_cli.client.spec_download import SpecFormat
 from apiome_cli.client.version_scope import tenant_scoped_client
+from apiome_cli.contract_check import (
+    MODES,
+    PROFILES,
+    CheckInputError,
+    exit_code_for_refusal,
+    parse_ignore_rules,
+    refusal_message,
+)
+from apiome_cli.contract_local_spec import read_local_document
 from apiome_cli.exit_codes import EXIT_CHECKSUM_MISMATCH, EXIT_DIFFERENCES, EXIT_ERROR, EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
 from apiome_cli.output import emit_json, json_mode_from_context
@@ -71,9 +85,11 @@ from apiome_cli.schema_test import (
     exit_code_for_cases,
     load_payload_file,
     load_suite,
+    payload_from_stdin,
     render_human,
     render_junit,
 )
+from apiome_cli.schema_test_report import FORMATS as SCHEMA_TEST_FORMATS
 
 app = typer.Typer(
     name="schema",
@@ -359,20 +375,21 @@ def schema_diff(
 @app.command("test")
 def schema_test(
     ctx: typer.Context,
-    schema_ref: str = typer.Option(
-        ...,
+    schema: Optional[str] = typer.Option(
+        None,
         "--schema",
         help=(
             "Path-shaped schema reference: project/{slug}/{version}/{type}, "
             "catalog/{item}/{version}/{type}, or registry/{namespace}/{name}; the "
             "trailing /{type} segment is optional. {version} is a version label, a "
-            "revision id, or 'latest'."
+            "revision id, or 'latest'. With --spec-file: the name of a schema in that file, or "
+            "left out."
         ),
     ),
     payload: Optional[list[Path]] = typer.Option(
         None,
         "--payload",
-        help="Payload file to validate (repeatable). JSON by default; *.xml is sent as XML.",
+        help="Payload file to validate (repeatable), or '-' for stdin. JSON by default; *.xml is sent as XML.",
     ),
     generate: Optional[bool] = typer.Option(
         None,
@@ -389,7 +406,7 @@ def schema_test(
             "Suite mode: a directory of saved payload files (all expected valid), or an "
             "IXH-1.1 corpus manifest whose 'instance-payload' entries are run with "
             "expectations from validity_class. Also runs the generated set unless "
-            "--no-generate."
+            "--no-generate, --pointer or --spec-file."
         ),
     ),
     seed: int = typer.Option(
@@ -403,15 +420,82 @@ def schema_test(
         "--junit",
         help="Write the run as JUnit XML to this file ('-' for stdout).",
     ),
+    pointer: Optional[str] = typer.Option(
+        None,
+        "--pointer",
+        help=(
+            "JSON Pointer to a schema that has no name, e.g. "
+            "/paths/~1orders/post/requestBody/content/application~1json/schema. Goes with a "
+            "--schema that names a whole version, or with --spec-file."
+        ),
+    ),
+    spec_file: Optional[str] = typer.Option(
+        None,
+        "--spec-file",
+        help=(
+            "Check against this OpenAPI, Swagger or JSON Schema file (or folder, or .zip / .tar.gz) "
+            "instead of an imported version. Read in memory on the server; nothing is stored."
+        ),
+    ),
+    profile: Optional[str] = typer.Option(
+        None,
+        "--profile",
+        help=f"Judge payloads by the Contracts rules at this strictness: {', '.join(PROFILES)}.",
+    ),
+    mode: Optional[str] = typer.Option(
+        None,
+        "--mode",
+        help="How a payload is read: provider (must satisfy the schema) or consumer (fields relied on).",
+    ),
+    ignore: Optional[list[str]] = typer.Option(
+        None, "--ignore", help="Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable."
+    ),
+    fail_on_unchecked: bool = typer.Option(
+        False,
+        "--fail-on-unchecked",
+        help="Exit 1 when a payload passed but part of it could not be checked.",
+    ),
+    output_format: Optional[str] = typer.Option(
+        None,
+        "--format",
+        help="Render the run as junit, md or sarif (to --out, or stdout instead of the summary).",
+    ),
+    out: Optional[Path] = typer.Option(None, "--out", help="Write the --format rendering to this file."),
 ) -> None:
     """Run schema tests server-side and gate on the verdicts.
+
+    --profile, --mode, --ignore and --fail-on-unchecked judge each payload the way
+    apiome contract check does (balanced and provider unless you say otherwise), with the
+    workspace's ignore rules. Generated cases are always judged by plain validation.
 
     Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did
     not match its expectation, or a mutant did not violate its intended constraint); 1 a
     case could not be checked at all, a transport/server fault, or an empty run; 2 bad
-    usage, rejected credentials, or a schema reference the server refused (any 4xx).
+    usage, rejected credentials, or a schema reference the server refused (any 4xx; a
+    --spec-file that is too large, or over the check budget, is 1).
     """
-    run_generated = generate if generate is not None else suite is not None
+    _refuse_schema_test_options(
+        schema=schema,
+        spec_file=spec_file,
+        pointer=pointer,
+        payloads=payload or [],
+        has_suite=suite is not None,
+        generate=generate,
+        profile=profile,
+        mode=mode,
+        contract_options={
+            "--profile": profile,
+            "--mode": mode,
+            "--ignore": ignore,
+            "--fail-on-unchecked": fail_on_unchecked,
+            "--pointer": pointer,
+        },
+        output_format=output_format,
+        out=out,
+        junit=junit,
+        as_json=json_mode_from_context(ctx),
+    )
+    run_generated = generate if generate is not None else suite is not None and pointer is None and spec_file is None
     if not payload and not run_generated and suite is None:
         raise typer.BadParameter(
             "nothing to test: provide --payload, --generate, and/or --suite",
@@ -424,12 +508,35 @@ def schema_test(
         )
 
     try:
-        payload_files = [load_payload_file(p) for p in payload or []]
+        rules = parse_ignore_rules(ignore, default_reason="Ignored on the command line (apiome schema test --ignore).")
+        spec_document = read_local_document(spec_file, option="--spec-file") if spec_file is not None else None
+        payload_files = [
+            payload_from_stdin(sys.stdin.buffer.read()) if str(p) == "-" else load_payload_file(p) for p in payload or []
+        ]
         suite_payloads = load_suite(suite) if suite is not None else []
-    except SuiteLoadError as exc:
+    except (CheckInputError, SuiteLoadError) as exc:
         raise typer.BadParameter(str(exc)) from exc
 
+    wants_report = bool(profile or mode or rules or fail_on_unchecked)
+    options: dict[str, Any] = {}
+    if wants_report:
+        options = {"profile": profile or "balanced", "mode": mode or "provider"}
+        if rules:
+            options["ignore"] = rules
+    if pointer is not None:
+        options["pointer"] = pointer
+    if spec_document is not None:
+        options["spec_document"] = spec_document
+    schema_ref = schema or ""
+    if spec_document is not None:
+        schema_ref = f"local/{spec_document['name']}" + (f"#{schema}" if schema else "")
+
     client, tenant_slug = tenant_scoped_client(ctx)
+    path = (
+        api_paths.schema_validate_local(tenant_slug, schema)
+        if spec_document is not None
+        else api_paths.schema_validate(tenant_slug, schema_ref)
+    )
 
     cases: list[SchemaTestCase] = []
     source_echo: Optional[dict[str, Any]] = None
@@ -439,13 +546,19 @@ def schema_test(
     def _validate(entry: SuitePayload, source: str) -> None:
         """Validate one payload file and record its judged case."""
         nonlocal source_echo
-        response = client.post(
-            api_paths.schema_validate(tenant_slug, schema_ref),
-            json={"instance_text": entry.payload_text, "media_type": entry.media_type},
-        ).json()
+        body = {"instance_text": entry.payload_text, "media_type": entry.media_type, **options}
+        if spec_document is None:
+            response = client.post(path, json=body).json()
+        else:
+            # As `contract check --spec`: over a size limit or the check budget it could not run (1).
+            answer = client.post_raw(path, json=body)
+            if not answer.is_success:
+                typer.echo(refusal_message(answer), err=True)
+                raise typer.Exit(exit_code_for_refusal(answer.status_code))
+            response = answer.json()
         source_echo = source_echo or response.get("source")
         _collect_diagnostics(diagnostics, response)
-        cases.append(case_from_validation(entry, response, source=source))
+        cases.append(case_from_validation(entry, response, source=source, fail_on_unchecked=fail_on_unchecked))
 
     for entry in payload_files:
         _validate(entry, SOURCE_PAYLOAD)
@@ -470,7 +583,11 @@ def schema_test(
         source=source_echo,
         rejected_mutants=rejected_mutants,
         diagnostics=diagnostics,
+        profile=options.get("profile"),
+        mode=options.get("mode"),
     )
+    if pointer is not None:
+        report["pointer"] = pointer
 
     if junit is not None:
         junit_text = render_junit(report)
@@ -479,15 +596,93 @@ def schema_test(
         else:
             junit.write_text(junit_text, encoding="utf-8")
 
+    if output_format is not None:
+        rendered = SCHEMA_TEST_FORMATS[output_format](report)
+        if out is not None:
+            out.write_text(rendered, encoding="utf-8")
+        else:
+            typer.echo(rendered, nl=False)
+
     if json_mode_from_context(ctx):
         emit_json(report)
+    elif output_format is not None and out is None:
+        pass  # The rendering took the summary's place on stdout.
     elif junit is None or str(junit) != "-":
         for line in render_human(report):
             typer.echo(line)
         if junit is not None:
             typer.echo(f"  wrote junit artifact to {junit}")
+        if out is not None:
+            typer.echo(f"  wrote {output_format} report to {out}")
 
     raise typer.Exit(exit_code_for_cases(cases))
+
+
+def _refuse_schema_test_options(
+    *,
+    schema: Optional[str],
+    spec_file: Optional[str],
+    pointer: Optional[str],
+    payloads: list[Path],
+    has_suite: bool,
+    generate: Optional[bool],
+    profile: Optional[str],
+    mode: Optional[str],
+    contract_options: dict[str, Any],
+    output_format: Optional[str],
+    out: Optional[Path],
+    junit: Optional[Path],
+    as_json: bool,
+) -> None:
+    """Refuse ``schema test`` options that cannot go together, before anything is read or sent.
+
+    Args:
+        schema: ``--schema``.
+        spec_file: ``--spec-file``.
+        pointer: ``--pointer``.
+        payloads: ``--payload`` values.
+        has_suite: Whether ``--suite`` was given.
+        generate: ``--generate`` / ``--no-generate``, or ``None``.
+        profile: ``--profile``.
+        mode: ``--mode``.
+        contract_options: Every option that changes only how payload files are judged, by name.
+        output_format: ``--format``.
+        out: ``--out``.
+        junit: ``--junit``.
+        as_json: Whether the report is printed as JSON.
+
+    Raises:
+        typer.BadParameter: Exit 2, naming the option.
+    """
+
+    def refuse(message: str, option: str) -> None:
+        """Stop with a usage error about one option."""
+        raise typer.BadParameter(message, param_hint=option)
+
+    if spec_file is None and not schema:
+        refuse("name the schema to test against, or give --spec-file", "--schema")
+    if pointer is not None and spec_file is not None and schema:
+        refuse("name the schema with --schema or with --pointer, not both", "--pointer")
+    if generate and pointer is not None:
+        refuse("payloads are generated from a named schema; leave out --generate", "--pointer")
+    if generate and spec_file is not None:
+        refuse("payloads are generated from an imported schema; leave out --generate", "--spec-file")
+    if not payloads and not has_suite:
+        for option, given in contract_options.items():
+            if given:
+                refuse("applies to --payload and --suite; generated cases are judged by plain validation", option)
+    if profile is not None and profile not in PROFILES:
+        refuse(f"must be one of {', '.join(PROFILES)}", "--profile")
+    if mode is not None and mode not in MODES:
+        refuse(f"must be one of {', '.join(MODES)}", "--mode")
+    if output_format is not None and output_format not in SCHEMA_TEST_FORMATS:
+        refuse(f"must be one of {', '.join(SCHEMA_TEST_FORMATS)}", "--format")
+    if out is not None and output_format is None:
+        refuse("writes the --format rendering; give --format junit, md or sarif", "--out")
+    if output_format is not None and out is None and (as_json or str(junit) == "-"):
+        refuse("would share stdout with --json or --junit -; write it to a file with --out", "--format")
+    if [str(item) for item in payloads].count("-") > 1:
+        refuse("stdin ('-') can be read once", "--payload")
 
 
 def _collect_diagnostics(collected: list[dict[str, Any]], response: dict[str, Any]) -> None:

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.755.0
+  version: 1.756.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -99294,6 +99294,18 @@ paths:
         and is always JSON.
 
 
+        **A file that is not imported.** With ``spec_document`` (``{name, content}``,
+        or a base64 ``archive`` with a ``root``) the payload is checked against that
+        OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 to 2020-12) document, and
+        ``schema_ref`` is ``local`` or ``local/{schema name}``: a component schema,
+        or one under ``$defs`` / ``definitions``; ``local`` alone is the JSON Schema
+        file''s own schema, or the document''s only component. ``pointer`` may take
+        the name''s place. An OpenAPI file gives the verdicts of the same file imported
+        as a version. The document is read in memory and never stored, may be as large
+        as one sent to ``POST …/contracts/check``, and the request counts once against
+        the workspace''s check budget (SCT-9.4).
+
+
         **Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe,
         and resolves only against this tenant''s registry — validation performs no network
         fetch, and a reference that cannot be resolved is reported as a diagnostic,
@@ -99401,7 +99413,15 @@ paths:
         '422':
           description: No schema can be derived from the reference; `pointer` names
             something other than a schema, or the version has no OpenAPI document; `contracts-check-policy-invalid`
-            (an ignore rule that cannot be used); or a request field is wrong.
+            (an ignore rule that cannot be used); `contracts-check-spec-document-invalid`
+            (a `spec_document` that is not OpenAPI, Swagger or JSON Schema, or cannot
+            be read); or a request field is wrong.
+        '413':
+          description: '`contracts-check-spec-too-large`: a `spec_document` over its
+            limit.'
+        '429':
+          description: A request with a `spec_document` is over the workspace's check
+            budget.
   /v1/tenants/{tenant_slug}/schemas/{schema_ref}/synthesize:
     post:
       tags:
@@ -202364,6 +202384,15 @@ components:
           description: 'Ask for a Contracts `report` with these ignore rules: `code`,
             `pointer`, `schema` (a component name or a pointer), a required `reason` and
             an optional `expires`. They change the report only.'
+        spec_document:
+          anyOf:
+          - $ref: '#/components/schemas/LocalDocument'
+          - type: 'null'
+            description: Request body for schema instance validation.
+          description: 'A spec file to check against that is not imported: an OpenAPI
+            3.x, Swagger 2.0 or JSON Schema document, as `POST …/contracts/check` takes
+            it. The reference is then `local` or `local/{schema name}`. It is read in
+            memory for this request and never stored.'
       additionalProperties: false
       type: object
       title: SchemaInstanceValidationRequest
@@ -202558,7 +202587,7 @@ components:
         kind:
           type: string
           title: Kind
-          description: '``project``, ``catalog``, or ``registry``.'
+          description: '``project``, ``catalog``, ``registry``, or ``local`` (a ``spec_document``).'
           example: example
         source_format:
           anyOf:
@@ -202580,10 +202609,10 @@ components:
           type: boolean
           title: Projected
           description: Whether the schema was projected from the canonical model rather
-            than used as stored. `false` for a registry type, and for a type of an
-            OpenAPI 3.x or Swagger 2.0 revision, which is checked against the schema
-            the revision's OpenAPI document holds (every keyword the spec writes is
-            enforced). `true` for other formats.
+            than used as stored. `false` for a registry type, and for a type of an OpenAPI
+            3.x or Swagger 2.0 revision, which is checked against the schema the revision's
+            OpenAPI document holds (every keyword the spec writes is enforced). `true`
+            for other formats.
           example: false
         coordinates:
           additionalProperties: true
@@ -202597,8 +202626,8 @@ components:
       - kind
       - projected
       title: SchemaSourceInfo
-      description: What the reference actually resolved to, echoed back so a caller
-        can confirm it.
+      description: What the reference actually resolved to, echoed back so a caller can
+        confirm it.
     SchemaSubjectRef:
       properties:
         subject:
@@ -241724,6 +241753,56 @@ components:
       - pointer
       title: SchemaInlineBodyTarget
       description: One body whose schema is written in place, addressable by pointer only.
+    LocalDocument:
+      properties:
+        name:
+          type: string
+          maxLength: 255
+          minLength: 1
+          title: Name
+          description: The file's name (`openapi.yaml`); labels the report.
+          examples:
+          - openapi.yaml
+        content:
+          anyOf:
+          - type: string
+            description: Local Document schema.
+          - type: 'null'
+            description: Local Document schema.
+          title: Content
+          description: The document's text (JSON or YAML). Exactly one of `content` and
+            `archive`.
+        archive:
+          anyOf:
+          - type: string
+            description: Local Document schema.
+          - type: 'null'
+            description: Local Document schema.
+          title: Archive
+          description: A base64 zip or tar(.gz) archive of a document split across files
+            (relative `$ref`s).
+        root:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            minLength: 1
+            description: Local Document schema.
+          - type: 'null'
+            description: Local Document schema.
+          title: Root
+          description: The root member of `archive` (`api/openapi.yaml`); detected when
+            left out.
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: LocalDocument
+      description: "A spec (or Arazzo workflow) document sent with the request.\n\nAttributes:\n\
+        \    name: The file's name, as the developer knows it (``openapi.yaml``); it labels\
+        \ the report\n        and its messages.\n    content: The text of a one-file document\
+        \ (JSON or YAML).\n    archive: A base64 zip or tar(.gz) archive of a multi-file\
+        \ document.\n    root: The root member inside ``archive``; detected when left\
+        \ out."
   securitySchemes:
     Bearer:
       type: http
