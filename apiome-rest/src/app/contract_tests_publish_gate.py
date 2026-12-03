@@ -43,6 +43,7 @@ from dataclasses import dataclass, field
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
 from .contract_automation import enqueue_for_gate
+from .contract_case_schema import case_schema
 from .contract_check_service import CheckError, load_spec
 from .contract_model import POLICY_PINNED_PREFIX
 from .contract_run_service import spec_stamp
@@ -137,12 +138,17 @@ WHERE c.tenant_id = %(tenant)s::uuid AND c.project_id = %(project)s::uuid AND c.
 ORDER BY c.name, c.slug
 """
 
+#: Whether a contract is bound at all, and whether any bound one holds a schema case (that row first).
 _BOUND_SQL = """
-SELECT 1 FROM apiome.contract c
+SELECT EXISTS (SELECT 1 FROM apiome.contract_case s
+               WHERE s.contract_id = c.id AND s.tenant_id = c.tenant_id AND s.enabled AND s.kind = 'schema')
+       AS schema_cases
+FROM apiome.contract c
 WHERE c.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
   AND c.version_policy IN ('latest-published', 'every-version', %s)
   AND EXISTS (SELECT 1 FROM apiome.contract_case k
               WHERE k.contract_id = c.id AND k.tenant_id = c.tenant_id AND k.enabled)
+ORDER BY schema_cases DESC
 LIMIT 1
 """
 
@@ -262,13 +268,16 @@ def _first_finding(name: Any, entry: Any) -> Dict[str, Any]:
         entry: The case's stored report entry.
 
     Returns:
-        ``{case, code, message}``; a case that fails without an error finding (it expected the
-        exchange to be refused) says so.
+        ``{case, schema, code, message}``: ``schema`` is ``{name, pointer}`` for a schema case and
+        ``None`` for any other. A case that fails without an error finding (it expected the exchange
+        or the payload to be refused) says so.
     """
-    for finding in (_loads(entry) or {}).get("findings") or []:
+    entry = _loads(entry) or {}
+    case = {"case": name, "schema": case_schema(entry)}
+    for finding in entry.get("findings") or []:
         if finding.get("severity") == "error" and finding.get("ignored") is None:
-            return {"case": name, "code": finding.get("code"), "message": finding.get("message") or ""}
-    return {"case": name, "code": None, "message": "The case did not end as it expects."}
+            return {**case, "code": finding.get("code"), "message": finding.get("message") or ""}
+    return {**case, "code": None, "message": "The case did not end as it expects."}
 
 
 def _listed(execute_query: Any, tenant_id: str, rows: Sequence[Tuple[str, Mapping[str, Any]]]) -> List[Dict[str, Any]]:
@@ -343,14 +352,18 @@ def _read_bound(
     execute_query = database.execute_query
     pinned = f"{POLICY_PINNED_PREFIX}{version.get('version_id') or ''}"
     # Most projects have no contract: do not render the version for them.
-    if not execute_query(_BOUND_SQL, (tenant_id, project_id, pinned)):
+    bound = execute_query(_BOUND_SQL, (tenant_id, project_id, pinned))
+    if not bound:
         return BoundContracts()
+    # As a run reads it (`resolve_target`): a version with nothing to call still has schemas to check,
+    # so a broken schema case is judged there too.
+    options: Dict[str, Any] = {"require_operations": False} if bound[0].get("schema_cases") else {}
 
     version_id = str(version["id"])
     project = execute_query(
         "SELECT slug FROM apiome.projects WHERE id = %s::uuid AND tenant_id = %s::uuid", (project_id, tenant_id)
     )
-    spec = loader(f"project/{project[0]['slug']}/{version_id}", tenant_id=tenant_id, database=database)
+    spec = loader(f"project/{project[0]['slug']}/{version_id}", tenant_id=tenant_id, database=database, **options)
     rows = [
         dict(row)
         for row in execute_query(

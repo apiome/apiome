@@ -18,6 +18,12 @@ consumer-aware diff, the breaking-publish guardrail and the usage views then cou
 A case that expects a violation (``expect: invalid``) says nothing about use and declares nothing. Each
 step of a trace case counts as a case, superseded attempts excepted.
 
+**A schema case declares nothing, and the surface says so** (SCT-9.11, #7486). It names a schema and no
+operation, and a declared surface (:class:`app.consumer_contract.ConsumerContractSurface`) holds operations
+only: a field is one of an operation's, and change analysis matches through them. So the case is left out
+and its schema is kept as unresolved, with the reason ``schema-without-operation``. A contract of schema
+cases only therefore declares no use (:func:`app.consumer_contract.declares_use`).
+
 **Which run declares** (:func:`declare_run_surface`): one that checked every enabled case of its revision.
 A passed run replaces the contract's surface. A failed or unchecked run declares only while no passed run
 has — otherwise the run that fails against a breaking draft would erase the very use it breaks.
@@ -35,6 +41,7 @@ from typing import Any, Dict, Iterable, Iterator, List, Mapping, Optional, Seque
 from urllib.parse import urlsplit
 
 from .consumer_contract import (
+    REASON_SCHEMA_WITHOUT_OPERATION,
     SOURCE_CONTRACT,
     ConsumerContractField,
     ConsumerContractOperation,
@@ -45,6 +52,7 @@ from .consumer_contract import (
     sort_operations,
 )
 from .consumer_surface import SpecIndex
+from .contract_case_schema import case_schema, schema_label
 from .contract_check_styles import parse_cookie_header, split_query_string
 from .contract_exchange import media_type
 from .contract_model import KIND_SCHEMA, KIND_TRACE
@@ -96,8 +104,7 @@ def _checked_exchanges(
 
     Yields:
         ``(exchange, entry)`` per exchange case and per counting step of a trace case. A schema case
-        (SCT-9.6) is left out: it names a schema and no operation, and the surface a consumer
-        declares is made of operations (SCT-9.11 decides whether it can hold a schema).
+        (SCT-9.6) is left out: it names a schema and no operation (see :func:`_left_out_schemas`).
     """
     for case, entry in zip(cases, entries):
         if case.kind == KIND_SCHEMA:
@@ -111,6 +118,25 @@ def _checked_exchanges(
             if step.get("superseded") or not isinstance(position, int) or not 0 <= position < len(steps):
                 continue
             yield steps[position], step
+
+
+def _left_out_schemas(cases: Sequence[Any], entries: Sequence[Mapping[str, Any]]) -> List[str]:
+    """The schemas of the cases a surface cannot hold, in order and once each.
+
+    Args:
+        cases: The run's cases.
+        entries: Their report entries, in the same order.
+
+    Returns:
+        Schema names, or pointers for schemas without one. A case that expects a violation says nothing
+        about use, so its schema is not left out of anything.
+    """
+    labels = [
+        schema_label(case_schema(entry)) or str(case.exchange.get("schema") or "")
+        for case, entry in zip(cases, entries)
+        if case.kind == KIND_SCHEMA and entry.get("expect") != "invalid"
+    ]
+    return [label for label in dict.fromkeys(labels) if label]
 
 
 def _query_names(request: Mapping[str, Any]) -> List[str]:
@@ -205,7 +231,7 @@ class _Collector:
     ) -> None:
         """Keep something that could not be placed."""
         self._unresolved.setdefault(
-            (reason, method, path, status, field),
+            (reason, method, path, status, field, message),
             UnresolvedInteraction(
                 reason=reason,
                 message=message,
@@ -315,6 +341,9 @@ def surface_of_run(
             paths, content_type = _json_paths(response)
             status = str(entry.get("responseKey") or response.get("status") or "") or None
             collector.fields(operation, "response", paths, status=status, content_type=content_type)
+    for schema in _left_out_schemas(cases, entries):
+        message = f"payloads checked against schema '{schema}' reach no operation, so they are not part of the surface"
+        collector.fail(REASON_SCHEMA_WITHOUT_OPERATION, message, "", "")
     surface = ConsumerContractSurface(operations=sort_operations(list(collector.operations.values())))
     return surface, collector.unresolved
 

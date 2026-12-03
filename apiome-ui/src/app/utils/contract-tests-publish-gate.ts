@@ -25,8 +25,13 @@ export interface ContractTestsGateContract {
   owner: { slug: string; name: string } | null;
   state: ContractTestsContractState;
   run: number | null;
-  /** A failing contract's first finding. */
-  finding: { case: string; code: string | null; message: string } | null;
+  /** A failing contract's first finding; `schema` is set when its case checks a payload against a schema. */
+  finding: {
+    case: string;
+    code: string | null;
+    message: string;
+    schema?: { name: string | null; pointer: string | null } | null;
+  } | null;
   uncheckedCases: number;
   /** Why a `not-run` contract could not be run. */
   detail: string | null;
@@ -59,6 +64,17 @@ const STATUS_LABELS: Record<ContractTestsGateStatus, string> = {
 /** The badge label for a gate status. */
 export function contractTestsGateStatusLabel(status: string): string {
   return STATUS_LABELS[status as ContractTestsGateStatus] ?? 'Not checked';
+}
+
+/**
+ * A failing contract's first finding, in one line.
+ *
+ * @param finding The finding.
+ * @returns `One order (schema Order) — id is missing.`; the schema only for a schema case (SCT-9.11).
+ */
+export function contractTestsFindingText(finding: NonNullable<ContractTestsGateContract['finding']>): string {
+  const schema = finding.schema?.name ?? finding.schema?.pointer;
+  return `${finding.case}${schema ? ` (schema ${schema})` : ''} — ${finding.message}`;
 }
 
 /**

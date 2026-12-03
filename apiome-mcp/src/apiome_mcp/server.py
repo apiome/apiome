@@ -24,6 +24,7 @@ from apiome_mcp.contract_tools import (
     build_contract_list_response,
     build_contract_run_get_response,
     build_contract_run_start_response,
+    build_contract_schema_check_response,
     build_contract_trace_check_response,
 )
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY, create_async_pool, get_db_pool, ping_pool
@@ -615,10 +616,10 @@ async def pact_record_deployment(
     )
 
 
-# SCT-5.6 (#7401): the workspace's Contracts. The checks need what a check over REST needs
-# (versions:view), the reads contracts:view, starting a run contracts:create plus the workspace's agents
-# switch (Contracts -> Settings; off by default). Contracts are workspace-wide: a project-limited key is
-# refused. The acting identity is the person who created the key.
+# SCT-5.6 (#7401): the workspace's Contracts. The checks need what a check over REST needs (versions:view;
+# types:view for the schema check), the reads contracts:view, starting a run contracts:create plus the
+# workspace's agents switch (Contracts -> Settings; off by default). Contracts are workspace-wide: a
+# project-limited key is refused. The acting identity is the person who created the key.
 _CONTRACT_READ = ToolAnnotations(readOnlyHint=True, idempotentHint=True, openWorldHint=False)
 
 
@@ -707,6 +708,49 @@ async def contract_trace_check(
         ignore=ignore,
         base_path=base_path,
         max_entries=max_entries,
+    )
+
+
+@mcp.tool(
+    name="contract_schema_check",
+    description=(
+        "Prove a payload fits a schema before suggesting it: check one JSON (or XML) payload, with no request or "
+        "response around it, against one schema and get a verdict (passed / failed / unchecked) with findings. "
+        "Stores nothing. schema is 'project/{slug}/{version}/{Schema}', 'catalog/{item}/{version}/{Schema}' or "
+        "'registry/{namespace}/{name}' ({version}: a label, a revision id or 'latest'); for a schema without a "
+        "name leave the last segment out and give pointer, its JSON Pointer in the version's OpenAPI document. "
+        "Give exactly one of payload (the JSON value itself: an object stays an object, not a string) and "
+        "payload_text (raw text; media_type json|xml says which). profile strict|balanced|lenient; mode "
+        "provider|consumer; ignore [{code?, pointer?, schema?, reason, expires?}]. Answers valid, source and "
+        "report: verdict, target, counts and at most max_findings (1-100, default 25) findings, errors first, "
+        "with findingsTotal / findingsTruncated. Requires an MCP API key without a project limit whose owner can "
+        "view types."
+    ),
+    annotations=_CONTRACT_READ,
+)
+async def contract_schema_check(
+    schema: str,
+    payload: Any = None,
+    payload_text: str | None = None,
+    media_type: str | None = None,
+    pointer: str | None = None,
+    profile: str | None = None,
+    mode: str | None = None,
+    ignore: list[Any] | None = None,
+    max_findings: int | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
+) -> dict[str, Any]:
+    return await build_contract_schema_check_response(
+        auth_ctx=auth,
+        schema=schema,
+        payload=payload,
+        payload_text=payload_text,
+        media_type=media_type,
+        pointer=pointer,
+        profile=profile,
+        mode=mode,
+        ignore=ignore,
+        max_findings=max_findings,
     )
 
 

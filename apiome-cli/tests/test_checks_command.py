@@ -83,9 +83,20 @@ def test_run_exits_with_the_verdict(httpx_mock: HTTPXMock, state: str, code: int
     assert result.exit_code == code
 
 
-@pytest.mark.parametrize("finding", [{"message": "receiptUrl is not declared."}, None])
+@pytest.mark.parametrize(
+    ("finding", "said"),
+    [
+        ({"message": "receiptUrl is not declared."}, ": receiptUrl is not declared."),
+        (
+            {"message": "id is missing.", "schema": {"name": "Order", "pointer": "/components/schemas/Order"}},
+            " on schema Order: id is missing.",
+        ),
+        ({"message": "", "schema": {"name": None, "pointer": "/a/schema"}}, " on schema /a/schema"),
+        (None, ""),
+    ],
+)
 def test_failing_saved_contracts_are_printed_and_keep_the_exit_code(
-    httpx_mock: HTTPXMock, finding: object
+    httpx_mock: HTTPXMock, finding: object, said: str
 ) -> None:
     payload = _detail("pass")
     payload["run"]["components"].append(
@@ -105,8 +116,7 @@ def test_failing_saved_contracts_are_printed_and_keep_the_exit_code(
     # Advisory: the verdict, and so the exit code, stay the server's.
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert "contract-tests  advisory  fail" in result.output
-    expected = "contract checkout failed in run #148" + (": receiptUrl is not declared." if finding else "")
-    assert f"  {expected}" in result.output.splitlines()
+    assert f"  contract checkout failed in run #148{said}" in result.output.splitlines()
 
 
 def test_a_replay_is_still_a_verdict(httpx_mock: HTTPXMock) -> None:

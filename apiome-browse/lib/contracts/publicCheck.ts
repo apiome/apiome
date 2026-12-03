@@ -16,7 +16,10 @@ export interface PublicVersionCoords {
   versionSlug: string;
 }
 
-/** The outcome of a check: the exchange's result, or one sentence saying why there is none. */
+/** What one check sends: an exchange, or a payload and the schema it is checked against (SCT-9.11). */
+export type PublicCheckInput = { exchange: Json } | { payload: Json };
+
+/** The outcome of a check: the result of what was sent, or one sentence saying why there is none. */
 export type PublicCheckOutcome = { ok: true; entry: ReportEntry } | { ok: false; message: string };
 
 /**
@@ -54,6 +57,25 @@ export function operationExchange(form: ExchangeForm, path: string): { exchange:
 }
 
 /**
+ * The payload document a typed payload makes for a schema (SCT-9.11).
+ *
+ * @param schema - The schema's name; empty when none was chosen.
+ * @param text - The payload as typed.
+ * @returns The `apiome.contract.payload/v1` document, or every reason it cannot be built.
+ */
+export function schemaPayload(schema: string, text: string): { payload: Json | null; problems: string[] } {
+  const problems = schema ? [] : ['Choose a schema first.'];
+  if (!text.trim()) return { payload: null, problems: [...problems, 'Type a payload first.'] };
+  let value: unknown;
+  try {
+    value = JSON.parse(text);
+  } catch (error) {
+    problems.push(`The payload is not JSON: ${error instanceof Error ? error.message : 'it could not be read'}.`);
+  }
+  return problems.length > 0 ? { payload: null, problems } : { payload: { schema, body: { json: value } }, problems };
+}
+
+/**
  * Why a check was refused, as the panel shows it.
  *
  * @param status - The HTTP status.
@@ -75,25 +97,25 @@ export function publicCheckFailure(status: number, body: unknown, retryAfter: st
 }
 
 /**
- * Check one exchange against a published version. Never throws.
+ * Check one exchange or one payload against a published version. Never throws.
  *
  * @param restBase - The browser-reachable REST root.
  * @param coords - The published version.
- * @param exchange - The exchange.
+ * @param input - The exchange, or the payload and its schema.
  * @param fetchImpl - `fetch`, injectable for tests.
- * @returns The exchange's result, or why there is none.
+ * @returns Its result, or why there is none.
  */
 export async function checkPublicPayload(
   restBase: string,
   coords: PublicVersionCoords,
-  exchange: Json,
+  input: PublicCheckInput,
   fetchImpl: typeof fetch = fetch
 ): Promise<PublicCheckOutcome> {
   try {
     const response = await fetchImpl(publicCheckUrl(restBase, coords), {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ exchange }),
+      body: JSON.stringify(input),
       cache: 'no-store',
     });
     const body: unknown = await response.json().catch(() => null);

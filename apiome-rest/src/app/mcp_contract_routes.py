@@ -1,13 +1,16 @@
 """Contracts for the MCP server — SCT-5.6 (#7401).
 
-``apiome-mcp`` serves six tools over the workspace's Contracts — ``contract_check``,
-``contract_trace_check``, ``contract_list``, ``contract_get``, ``contract_run_get`` and, only when the
-workspace allows it, ``contract_run_start``. The work happens here, behind internal routes the MCP server
-calls after it has authenticated the caller's MCP API key and checked its scope:
+``apiome-mcp`` serves seven tools over the workspace's Contracts — ``contract_check``,
+``contract_trace_check``, ``contract_schema_check``, ``contract_list``, ``contract_get``,
+``contract_run_get`` and, only when the workspace allows it, ``contract_run_start``. The work happens here,
+behind internal routes the MCP server calls after it has authenticated the caller's MCP API key and checked
+its scope:
 
 * ``POST /v1/internal/mcp/contracts/check`` — :func:`app.contract_check_routes._run`: exchanges against a
   version of a spec. Stores nothing; counted and budgeted exactly like ``POST …/contracts/check``.
 * ``POST /v1/internal/mcp/contracts/check-trace`` — the same for an Arazzo workflow trace.
+* ``POST /v1/internal/mcp/contracts/check-schema`` — a payload against a schema: the validate route
+  (``POST …/schemas/{ref}/validate``), always with its Contracts report (SCT-9.11, #7486).
 * ``POST /v1/internal/mcp/contracts/list`` — one page of saved contracts.
 * ``POST /v1/internal/mcp/contracts/get`` — one contract and a payload-free summary of its cases.
 * ``POST /v1/internal/mcp/contracts/run-get`` — one run and its report.
@@ -18,7 +21,8 @@ calls after it has authenticated the caller's MCP API key and checked its scope:
 The routes reuse the REST handlers, so the answer, the validation and the refusal codes are the ones the
 UI, the CLI and CI see.
 
-**What agents may do.** The two checks need the key owner's ``versions:view`` (a check reads the version);
+**What agents may do.** The checks of exchanges and traces need the key owner's ``versions:view`` (a check reads the
+version), the schema check ``types:view``, as the validate route does;
 the reads need ``contracts:view``; starting a run needs ``contracts:create`` *and* the workspace switch.
 A switched-off tool is refused with ``403 mcp-contract-agent-action-off`` and one ``contracts.agent.refused``
 ``access_audit`` row (:mod:`app.contracts_audit`); a run that starts is audited as ``contracts.run.create``
@@ -27,7 +31,8 @@ like any other, by the key's owner, and its message says an agent started it.
 **Bounded output.** A report holds one entry per exchange (up to 5,000). The verdict and summary always
 read every entry; at most ``maxEntries`` entries (default :data:`DEFAULT_MAX_ENTRIES`, at most
 :data:`MAX_ENTRIES`) are returned, failures first, with ``entriesTotal`` / ``entriesTruncated`` saying what
-was left out. A check report's coverage lists only the operations no exchange reached.
+was left out. A schema check's report lists at most ``maxFindings`` findings, errors first, with
+``findingsTotal`` / ``findingsTruncated``. A check report's coverage lists only the operations no exchange reached.
 
 **RBAC as the key's owner.** An MCP API key is minted by a person (``mcp_api_keys.created_by``); every
 route applies that person's role in the key's tenant. A key whose owner is gone is refused with
@@ -44,14 +49,23 @@ import json
 from typing import Any, Dict, List, Literal, Mapping, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Response
+from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, ConfigDict, Field
 
-from . import contract_check_routes, contract_routes, contract_run_routes, contract_trace_routes
+from . import (
+    contract_check_routes,
+    contract_routes,
+    contract_run_routes,
+    contract_trace_routes,
+    schema_validation_routes,
+)
 from .auth_provider_resolved_routes import require_internal_service
+from .contract_check_findings import DEFAULT_PROFILE
 from .contract_run_routes import ContractRunBody
 from .contracts_audit import record_contract_audit
 from .database import db
 from .revision_deprecation import is_uuid_string
+from .schema_instance_service import SchemaInstanceValidationRequest
 
 __all__ = ["router"]
 
@@ -75,6 +89,9 @@ CODE_AGENT_ACTION_OFF = "mcp-contract-agent-action-off"
 
 #: The verdicts, worst first, for ordering a bounded report.
 _VERDICT_ORDER = {"failed": 0, "unchecked": 1, "passed": 2}
+
+#: Severities, worst first, for ordering a bounded schema check.
+_SEVERITY_ORDER = {"error": 0, "warning": 1, "info": 2}
 
 #: What the run's message says, so a reader of the run history sees an agent started it.
 _RUN_MESSAGE = "Started by an agent through MCP ({key})"
@@ -111,6 +128,27 @@ class McpContractTraceRequest(_McpContractRequest):
     check: Dict[str, Any] = Field(description="The body of `POST …/contracts/check-trace`.")
     max_entries: int = Field(
         default=DEFAULT_MAX_ENTRIES, alias="maxEntries", ge=1, le=MAX_ENTRIES, description="Steps returned."
+    )
+
+
+class McpContractSchemaRequest(_McpContractRequest):
+    """``contract_schema_check``: a payload and the schema it is checked against."""
+
+    schema_ref: str = Field(
+        alias="schemaRef",
+        min_length=1,
+        max_length=1000,
+        description=(
+            "The validate route's reference: `project/{slug}/{version}/{type}`, `registry/{namespace}/{name}`, …."
+        ),
+    )
+    check: SchemaInstanceValidationRequest = Field(
+        description=(
+            "The body of `POST …/schemas/{ref}/validate`. Without `profile`, `mode` and `ignore` it is `balanced`."
+        )
+    )
+    max_findings: int = Field(
+        default=DEFAULT_MAX_ENTRIES, alias="maxFindings", ge=1, le=MAX_ENTRIES, description="Findings returned."
     )
 
 
@@ -290,6 +328,38 @@ def bound_report(report: Dict[str, Any], key: str, limit: int) -> Dict[str, Any]
     return bounded
 
 
+def bound_schema_answer(answer: Mapping[str, Any], limit: int) -> Dict[str, Any]:
+    """The validate route's answer as an agent reads it: the Contracts report, cut to ``limit``.
+
+    The plain JSON Schema findings say the same thing a second time, so only ``valid`` is kept of them.
+
+    Args:
+        answer: The route's JSON answer, with its ``report``.
+        limit: The most findings, and the most unchecked parts, to return.
+
+    Returns:
+        A copy without ``findings``, ``total_findings`` and ``truncated``. ``report.findings`` holds the
+        errors first, then what an ignore rule accepted last; ``findingsTotal`` / ``findingsTruncated`` and
+        ``uncheckedTotal`` / ``uncheckedTruncated`` say what was left out. ``counts`` is not cut.
+    """
+    out = {key: value for key, value in answer.items() if key not in ("findings", "total_findings", "truncated")}
+    report = dict(answer.get("report") or {})
+    findings, unchecked = list(report.get("findings") or []), list(report.get("unchecked") or [])
+    findings.sort(
+        key=lambda item: (item.get("ignored") is not None, _SEVERITY_ORDER.get(str(item.get("severity")), 3))
+    )
+    report.update(
+        findings=findings[:limit],
+        findingsTotal=len(findings),
+        findingsTruncated=len(findings) > limit,
+        unchecked=unchecked[:limit],
+        uncheckedTotal=len(unchecked),
+        uncheckedTruncated=len(unchecked) > limit,
+    )
+    out["report"] = report
+    return out
+
+
 def _json_body(response: Response) -> Dict[str, Any]:
     """The JSON object a REST handler's ``Response`` carries."""
     body = response.body
@@ -337,6 +407,29 @@ def check_trace(body: McpContractTraceRequest) -> Dict[str, Any]:
     payload = json.dumps(body.check, ensure_ascii=False).encode()
     report = _json_body(contract_trace_routes._run(payload, auth_data, "json"))
     return bound_report(report, "steps", body.max_entries)
+
+
+@router.post("/check-schema", summary="contract_schema_check: check a payload against a schema")
+async def check_schema(body: McpContractSchemaRequest) -> Dict[str, Any]:
+    """Check one payload against a schema; nothing is stored.
+
+    Args:
+        body: The key, the schema's reference and the validate request.
+
+    Returns:
+        The validate route's answer with its Contracts ``report``, bounded (:func:`bound_schema_answer`).
+
+    Raises:
+        HTTPException: 403 for the key; otherwise the refusals of ``POST …/schemas/{ref}/validate``.
+    """
+    auth_data = await run_in_threadpool(key_auth_data, body.tenant_id, body.key_id)
+    request = body.check
+    if not request.wants_report:
+        request = request.model_copy(update={"profile": DEFAULT_PROFILE})
+    answer = await schema_validation_routes.validate_instance_against_schema(
+        "", body.schema_ref, request, auth_data, None
+    )
+    return bound_schema_answer(_json_body(answer), body.max_findings)
 
 
 @router.post("/list", summary="contract_list: list saved contracts")

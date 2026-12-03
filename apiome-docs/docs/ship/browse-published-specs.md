@@ -358,9 +358,23 @@ To share an operation with its panel open, add `-check` to its link:
 `/tenant/acme-corp/petstore/1.0.0#op-get-pets-petid-check`. The payload is never part of the
 link.
 
+### Against a schema {#check-a-payload-schema}
+
+A payload with no request or response around it, such as an event or a stored document, is checked against one
+of the version's schemas:
+
+1. **Click "Check a payload"** beside **Schemas**. On an operation's panel, pick **A schema** under **Against**.
+2. **Choose a schema**, for example `Pet`.
+3. **Type the "Payload (JSON)"**: `{"id": "one"}`.
+4. **Click "Check"**.
+
+The result names the schema and lists the findings under **Payload**. A version with no operations has the
+button beside **Schemas** too. A version that is not an OpenAPI document answers that its schemas cannot be
+checked here. To share a page with this panel open, add `#schemas-check` to its link.
+
 ### What it does not do
 
-- It checks **one** exchange at a time. For batches, HAR files, ignore rules and saved contracts, use
+- It checks **one** exchange or payload at a time. For batches, HAR files, ignore rules and saved contracts, use
   [Contracts](contracts/contracts-overview.mdx) in a workspace.
 - **Private** and **unpublished** versions cannot be checked here, and neither can operations marked
   `x-private`.
@@ -467,7 +481,14 @@ curl -X POST http://localhost:8000/v1/browse/tenants/acme-corp/projects/petstore
 ```
 
 The answer is the [check report](contracts/check-a-payload.mdx) of that one exchange, without the summary
-and coverage.
+and coverage. To check a payload against a schema, send `payload` in place of `exchange`. `schema` is a
+component schema's name or the JSON Pointer of a schema in the document:
+
+```bash
+curl -X POST http://localhost:8000/v1/browse/tenants/acme-corp/projects/petstore/versions/1.0.0/check \
+  -H 'Content-Type: application/json' \
+  -d '{"payload": {"schema": "Pet", "body": {"json": {"id": "one"}}}}'
+```
 
 | Status | `code` | When |
 |---|---|---|

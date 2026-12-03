@@ -10,6 +10,7 @@ transaction:
 * body values are redacted before they are stored, with pointers under ``/body``;
 * runs: valid and invalid payloads, a removed and a renamed schema, a mixed contract, a contract of
   schema cases only against a version with nothing to call, and the same result on a second run;
+* the publish gate and the ``contract-tests`` signal fail on a broken schema case as on an exchange (SCT-9.11);
 * another workspace never reads a schema case or its run;
 * a contract file is refused for a contract that holds schema cases.
 
@@ -29,11 +30,14 @@ import psycopg2
 import pytest
 from fastapi.testclient import TestClient
 
-from app import contract_file_routes, contract_routes, contract_run_routes
+from app import contract_file_routes, contract_routes, contract_run_routes, contract_run_service
 from app.auth import validate_authentication
+from app.contract_automation import claim_queued, process_queue_item
 from app.contract_check_service import NO_OPERATIONS, CheckError, CheckSpec
 from app.contract_run_store import reset_prune_cursor
 from app.contract_service import BoundVersion
+from app.contract_tests_publish_gate import assess_contract_tests_gate, read_contract_tests
+from app.deploy_gate import evaluate_contract_tests
 from app.main import app
 from tests import test_usage_index_db as index_db
 
@@ -132,7 +136,8 @@ def env(tx: Tuple[Any, Any], monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[s
         """The fixed document of a version label, refused as the real reader refuses."""
         asked.append({"ref": ref, "require_operations": require_operations})
         token = ref.rsplit("/", 1)[-1]
-        label = {"latest-published": "1.0.0", "latest": "4.0.0"}.get(token, token)
+        by_id = {revision: name for name, revision in versions.items()}
+        label = {"latest-published": "1.0.0", "latest": "4.0.0", **by_id}.get(token, token)
         if label not in versions:
             raise CheckError(404, "contracts-check-reference-not-found", f"Version {token!r} was not found.")
         document = json.loads(json.dumps(DOCUMENTS[label]))
@@ -617,3 +622,52 @@ def test_a_refused_payload_names_its_place_in_the_file(env: Dict[str, Any]) -> N
     refused = client.put(f"{env['base']}/orders/file", json=document)
     assert refused.status_code == 422, refused.text
     assert refused.json()["detail"]["pointer"] == "/cases/0/body/jsn"
+
+
+# ------------------------------------------------------------------------- the gates (SCT-9.11)
+
+
+def _gates(env: Dict[str, Any], label: str) -> Tuple[Any, Any]:
+    """The publish gate's verdict on a draft and the ``contract-tests`` signal, as publish and deploy read them."""
+    tenant, project = env["tenant"]["tenant"], env["tenant"]["project"]
+    version = {"id": env["versions"][label], "version_id": label, "published": False}
+    loader = contract_run_service.load_spec
+    publish = assess_contract_tests_gate(
+        database=env["db"], tenant_id=tenant, project_id=project, version=version, permitted=True, loader=loader
+    )
+    bound = read_contract_tests(env["db"], tenant, project, version, loader=loader)
+    return publish, evaluate_contract_tests(bound=bound)
+
+
+@pytest.mark.parametrize(
+    ("case", "label", "schema"),
+    [
+        (exchange_case(order_id="one"), "1.0.0", None),
+        (schema_case(body={"id": "one", "total": 1}, name="One order"), "1.0.0", "Order"),
+        (schema_case(name="One order"), "2.0.0", "Order"),  # renamed there
+        (schema_case(name="One order"), "3.0.0", "Order"),  # removed, from a version with nothing to call
+        (schema_case(body={"id": "one", "total": 1}, name="One order"), "4.0.0", "Order"),  # broken, nothing to call
+    ],
+    ids=["exchange", "schema", "renamed", "removed", "no operations"],
+)
+def test_a_broken_schema_case_holds_back_publish_and_deploy_as_an_exchange_does(
+    env: Dict[str, Any], case: Dict[str, Any], label: str, schema: Any
+) -> None:
+    env["cursor"].execute(
+        "INSERT INTO apiome.contract_settings (tenant_id, gate_policy) VALUES (%s, 'block')",
+        (env["tenant"]["tenant"],),
+    )
+    _contract(env, [case], version_policy="every-version")
+    # The gate judges drafts: 1.0.0, the version the cases fit, is one here.
+    env["cursor"].execute(
+        "UPDATE apiome.versions SET published = FALSE, published_at = NULL WHERE id = %s", (env["versions"][label],)
+    )
+    publish, signal = _gates(env, label)
+    assert (publish.status, signal.reason) == ("checking", "contract-tests-pending")
+    assert [process_queue_item(env["db"], row) for row in claim_queued(env["db"], limit=50)] == ["done"]
+
+    publish, signal = _gates(env, label)
+    assert publish.blocked and (signal.status, signal.satisfied) == ("fail", False)
+    finding = publish.as_payload()["contracts"][0]["finding"]
+    assert finding == signal.data["failingContracts"][0]["finding"]
+    assert finding["case"] == "One order" and (finding["schema"] or {}).get("name") == schema

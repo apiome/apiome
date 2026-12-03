@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.760.0
+  version: 1.761.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -14787,6 +14787,61 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for contracttracecheckcheckaworkflowtraceresponse422.
+  /v1/internal/mcp/contracts/check-schema:
+    post:
+      tags:
+      - internal-mcp-contracts
+      summary: 'contract_schema_check: check a payload against a schema'
+      description: "Check one payload against a schema; nothing is stored.\n\nArgs:\n\
+        \    body: The key, the schema's reference and the validate request.\n\nReturns:\n\
+        \    The validate route's answer with its Contracts ``report``, bounded (:func:`bound_schema_answer`).\n\
+        \nRaises:\n    HTTPException: 403 for the key; otherwise the refusals of ``POST\
+        \ …/schemas/{ref}/validate``."
+      operationId: check_schema_v1_internal_mcp_contracts_check_schema_post
+      parameters:
+      - name: X-Internal-Service-Token
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Contractschemacheckcheckapayloadagainsta Xinternal Service
+              Toke schema.
+          - type: 'null'
+            description: Contractschemacheckcheckapayloadagainsta Xinternal Service
+              Toke schema.
+          title: X-Internal-Service-Token
+          description: X-Internal-Service-Token schema.
+        description: 'Header parameter: X Internal Service Token.'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/McpContractSchemaRequest'
+              description: Request body for contractschemacheckcheckapayloadagainstarequest.
+        description: 'Request body for contract_schema_check: check a payload against
+          a schema.'
+      responses:
+        '200':
+          description: 'Successful response for contract_schema_check: check a payload
+            against a schema.'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: true
+                title: Response Check Schema V1 Internal Mcp Contracts Check Schema
+                  Post
+                description: Response Check Schema V1 Internal Mcp Contracts Check Schema
+                  Post schema.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for contractschemacheckcheckapayloadagainstaresponse422.
   /v1/internal/mcp/contracts/list:
     post:
       tags:
@@ -123869,22 +123924,26 @@ paths:
       tags:
       - browse
       summary: Check a payload against a published public version (no auth)
-      description: 'Check **one** exchange — a request, a response or both — against
-        a published, public version, without an account. Nothing is stored. The anonymous
-        counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; Browse''s
-        **Check a payload** calls it.
+      description: 'Check **one** exchange — a request, a response or both — or **one**
+        payload for a schema against a published, public version, without an account.
+        Nothing is stored. The anonymous counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`;
+        Browse''s **Check a payload** calls it.
 
 
-        The exchange is checked against the document `GET /v1/schema` serves (operations
-        marked `x-private` are not in it), with the `balanced` profile and the `provider`
-        reading. There is no batch, raw text, spec upload, ignore rule or base path.
-        The report is the check report with `exchanges` (one entry) and `verdict`,
-        without the summary and coverage.
+        Send exactly one of `exchange` and `payload`. `payload` (SCT-9.11) is an `apiome.contract.payload/v1`
+        document: the payload and the schema''s name or JSON Pointer; the version must
+        be OpenAPI and needs no operations. Both spend the same limits.
 
 
-        Limits: `contracts_public_check_rate_limit_per_minute` checks per address,
-        `contracts_public_check_project_rate_limit_per_minute` per project, a body
-        of `contracts_public_check_max_bytes`, and `contracts_public_check_time_budget_seconds`
+        It is checked against the document `GET /v1/schema` serves (operations marked
+        `x-private` are not in it), with the `balanced` profile and the `provider` reading.
+        There is no batch, raw text, spec upload, ignore rule or base path. The report
+        is the check report with `exchanges` (one entry) and `verdict`, without the
+        summary and coverage.
+
+
+        Limits: `contracts_public_check_rate_limit_per_minute` checks per address, `contracts_public_check_project_rate_limit_per_minute`
+        per project, a body of `contracts_public_check_max_bytes`, and `contracts_public_check_time_budget_seconds`
         of validation. The project''s owner can turn the check off (`publicPayloadCheck`
         on the project).'
       operationId: check_public_payload_v1_browse_tenants__tenant_slug__projects__project_slug__versions__version_slug__check_post
@@ -123915,7 +123974,7 @@ paths:
         description: Semantic version label or version slug (for example ``1.0.0``).
       responses:
         '200':
-          description: The check report of the one exchange.
+          description: The check report of the one exchange or payload.
           content:
             application/json:
               schema:
@@ -123926,14 +123985,15 @@ paths:
           description: '`contracts-public-check-disabled`: the project''s owner turned
             the check off.'
         '404':
-          description: '`contracts-check-reference-not-found`: no published public
-            version matches the slugs (private, draft and unknown versions are indistinguishable).'
+          description: '`contracts-check-reference-not-found`: no published public version
+            matches the slugs (private, draft and unknown versions are indistinguishable).'
         '413':
           description: '`contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded`
             or `contracts-check-over-time-budget`.'
         '422':
-          description: '`contracts-check-request-invalid` (not one exchange), `contracts-check-input-unreadable`
-            or `contracts-check-spec-unreadable` (the version has no HTTP operations).'
+          description: '`contracts-check-request-invalid` (not one exchange or one payload),
+            `contracts-check-input-unreadable` or `contracts-check-spec-unreadable`
+            (the version has no HTTP operations or, for a payload, is not OpenAPI).'
         '429':
           description: '`contracts-check-rate-limited`: over a budget; see `Retry-After`.'
       requestBody:
@@ -123942,18 +124002,33 @@ paths:
           application/json:
             schema:
               additionalProperties: false
-              description: 'The body of the public check: one exchange.'
+              description: 'The body of the public check: one exchange, or one payload
+                for a schema.'
               properties:
                 exchange:
-                  additionalProperties: true
+                  anyOf:
+                  - additionalProperties: true
+                    type: object
+                    description: Request body for checkapayloadagainstapublishedpublicversrequest.
+                  - type: 'null'
+                    description: Request body for checkapayloadagainstapublishedpublicversrequest.
                   description: 'One exchange, as in an `apiome.contract.exchange/v1`
                     document: a `request`, a `response` or both. `operation` (`operationId`,
                     or `method` and `path`) names the operation when the request does
                     not.'
                   title: Exchange
-                  type: object
-              required:
-              - exchange
+                payload:
+                  anyOf:
+                  - additionalProperties: true
+                    type: object
+                    description: Request body for checkapayloadagainstapublishedpublicversrequest.
+                  - type: 'null'
+                    description: Request body for checkapayloadagainstapublishedpublicversrequest.
+                  description: 'Instead of `exchange`, one `apiome.contract.payload/v1`
+                    document: a payload and the schema it is checked against. `schema`
+                    is a component schema''s name, or the JSON Pointer of a schema in
+                    the document; `body` holds the payload as `json`, `text` or `base64`.'
+                  title: Payload
               title: PublicCheckBody
               type: object
             example:
@@ -220885,7 +220960,7 @@ components:
           title: Reason
           description: 'One of: operation-not-found, method-not-declared, status-not-declared,
             media-type-not-declared, field-not-found, parameter-not-declared, interaction-not-http,
-            interaction-malformed.'
+            interaction-malformed, schema-without-operation.'
           example: example
         message:
           type: string
@@ -220939,12 +221014,12 @@ components:
       - message
       title: UnresolvedInteraction
       description: "Something the importer could not place, kept rather than dropped.\n\
-        \nAttributes:\n    reason: One of :data:`UNRESOLVED_REASONS`.\n    message:\
-        \ What specifically could not be resolved.\n    description: The interaction's\
-        \ own description, when it had one.\n    method: The method as the source\
-        \ named it.\n    path: The path as the source named it (concrete, not templated).\n\
-        \    status: The response status the source named, when relevant.\n    field_path:\
-        \ The data path that could not be resolved, for a field-level failure."
+        \nAttributes:\n    reason: One of :data:`UNRESOLVED_REASONS`.\n    message: What\
+        \ specifically could not be resolved.\n    description: The interaction's own\
+        \ description, when it had one.\n    method: The method as the source named it.\n\
+        \    path: The path as the source named it (concrete, not templated).\n    status:\
+        \ The response status the source named, when relevant.\n    field_path: The data\
+        \ path that could not be resolved, for a field-level failure."
     UnresolvedRefPrimitive:
       properties:
         id:
@@ -241926,6 +242001,48 @@ components:
         \ (JSON or YAML).\n    archive: A base64 zip or tar(.gz) archive of a multi-file\
         \ document.\n    root: The root member inside ``archive``; detected when left\
         \ out."
+    McpContractSchemaRequest:
+      properties:
+        tenantId:
+          type: string
+          title: Tenantid
+          description: 'The MCP key''s tenant (trusted: internal route).'
+          example: example
+        keyId:
+          type: string
+          title: Keyid
+          description: The MCP key; its owner's role is applied.
+          example: example
+        schemaRef:
+          type: string
+          maxLength: 1000
+          minLength: 1
+          title: Schemaref
+          description: 'The validate route''s reference: `project/{slug}/{version}/{type}`,
+            `registry/{namespace}/{name}`, ….'
+          example: example
+        check:
+          $ref: '#/components/schemas/SchemaInstanceValidationRequest'
+          description: The body of `POST …/schemas/{ref}/validate`. Without `profile`,
+            `mode` and `ignore` it is `balanced`.
+        maxFindings:
+          type: integer
+          maximum: 100.0
+          minimum: 1.0
+          title: Maxfindings
+          description: Findings returned.
+          default: 25
+          example: 1
+      additionalProperties: false
+      type: object
+      required:
+      - tenantId
+      - keyId
+      - schemaRef
+      - check
+      title: McpContractSchemaRequest
+      description: '``contract_schema_check``: a payload and the schema it is checked
+        against.'
   securitySchemes:
     Bearer:
       type: http

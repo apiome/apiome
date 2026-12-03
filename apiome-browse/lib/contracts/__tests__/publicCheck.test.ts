@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
-import { checkPublicPayload, initialForm, operationExchange, publicCheckFailure, publicCheckUrl } from '../publicCheck';
+import { checkPublicPayload, initialForm, operationExchange, publicCheckFailure, publicCheckUrl, schemaPayload } from '../publicCheck';
 import { groupFindings, specFragment } from '../report';
 
 const COORDS = { tenantSlug: 'acme corp', projectSlug: 'pets', versionSlug: '1.0.0+b' };
@@ -70,7 +70,7 @@ describe('the public payload check', () => {
 
   it('posts one exchange without credentials and reads its result', async () => {
     const send = answer(200, REPORT);
-    const outcome = await checkPublicPayload('https://rest.example/v1', COORDS, { request: {} }, send);
+    const outcome = await checkPublicPayload('https://rest.example/v1', COORDS, { exchange: { request: {} } }, send);
     const [, init] = vi.mocked(send).mock.calls[0];
     expect(JSON.parse(String(init?.body))).toEqual({ exchange: { request: {} } });
     expect(init?.headers).toEqual({ 'Content-Type': 'application/json' });
@@ -84,6 +84,25 @@ describe('the public payload check', () => {
     ).toContain('"name"');
   });
 
+  it('builds a payload for a schema, or says everything that is missing', () => {
+    expect(schemaPayload('Pet', ' {"id":1} ')).toEqual({ payload: { schema: 'Pet', body: { json: { id: 1 } } }, problems: [] });
+    expect(schemaPayload('Pet', 'null').payload).toEqual({ schema: 'Pet', body: { json: null } });
+    expect(schemaPayload('', '')).toEqual({ payload: null, problems: ['Choose a schema first.', 'Type a payload first.'] });
+    const broken = schemaPayload('Pet', '{');
+    expect(broken.payload).toBeNull();
+    expect(broken.problems[0]).toMatch(/^The payload is not JSON: /);
+  });
+
+  it('posts one payload for a schema and reads the schema it was checked against', async () => {
+    const target = { name: 'Pet', pointer: '/components/schemas/Pet' };
+    const entry = { index: 0, kind: 'schema', target, verdict: 'failed', findings: [], unchecked: [] };
+    const send = answer(200, { ...REPORT, exchanges: [entry] });
+    const payload = { schema: 'Pet', body: { json: {} } };
+    const outcome = await checkPublicPayload('https://rest.example/v1', COORDS, { payload }, send);
+    expect(JSON.parse(String(vi.mocked(send).mock.calls[0][1]?.body))).toEqual({ payload });
+    expect(outcome).toMatchObject({ ok: true, entry: { schema: target, verdict: 'failed' } });
+  });
+
   it('words each refusal', async () => {
     const off = { detail: { code: 'contracts-public-check-disabled', message: 'The publisher turned this off.' } };
     expect(publicCheckFailure(403, off, null)).toBe('The publisher turned this off.');
@@ -91,8 +110,8 @@ describe('the public payload check', () => {
     expect(publicCheckFailure(429, null, '1')).toBe('Too many checks. Try again in 1 second.');
     expect(publicCheckFailure(429, null, null)).toMatch(/Wait a minute/);
     expect(publicCheckFailure(500, { detail: { message: 'internal' } }, null)).toMatch(/could not run/);
-    expect(await checkPublicPayload('x', COORDS, {}, answer(200, { verdict: 'nope' }))).toMatchObject({ ok: false });
+    expect(await checkPublicPayload('x', COORDS, { exchange: {} }, answer(200, { verdict: 'nope' }))).toMatchObject({ ok: false });
     const down = vi.fn(async () => Promise.reject(new Error('offline'))) as unknown as typeof fetch;
-    expect(await checkPublicPayload('x', COORDS, {}, down)).toMatchObject({ ok: false });
+    expect(await checkPublicPayload('x', COORDS, { exchange: {} }, down)).toMatchObject({ ok: false });
   });
 });

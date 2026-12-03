@@ -30,6 +30,7 @@ from apiome_mcp.contract_tools import (
     build_contract_list_response,
     build_contract_run_get_response,
     build_contract_run_start_response,
+    build_contract_schema_check_response,
     build_contract_trace_check_response,
 )
 from apiome_mcp.mcp_auth import McpAuthContext
@@ -52,6 +53,7 @@ OTHER_TENANT = str(uuid.uuid4())
 KEY = str(uuid.uuid4())
 TOKEN = "internal-token-0123456789"
 SPEC = "project/petstore/1.0.0"
+SCHEMA = f"{SPEC}/Pet"
 EXCHANGE = {"request": {"method": "GET", "url": "https://api.example.com/pets/1"}, "response": {"status": 200}}
 REPORT = {
     "verdict": "passed",
@@ -189,6 +191,61 @@ async def test_contract_trace_check_har_input_carries_the_workflow_id() -> None:
 
 
 @_sync
+async def test_contract_schema_check_sends_the_validate_body() -> None:
+    """SCT-9.11: the validate route's fields, and a falsy payload is still a payload."""
+    answer = {"valid": False, "report": {"verdict": "failed", "findings": []}}
+    rest = _Rest(payload=answer)
+    kwargs: dict[str, Any] = dict(auth_ctx=_auth(), settings=_settings(), transport=rest.transport)
+    ignore = [{"code": "payload.undeclared", "schema": "Pet", "reason": "Known."}]
+    result = await build_contract_schema_check_response(
+        schema=SCHEMA, payload={"id": 1}, profile="strict", mode="consumer", ignore=ignore, max_findings=5, **kwargs
+    )
+    assert result == answer
+    assert rest.requests[0].url.path == "/v1/internal/mcp/contracts/check-schema"
+    assert rest.body() == {
+        "tenantId": TENANT,
+        "keyId": KEY,
+        "schemaRef": SCHEMA,
+        "check": {"instance": {"id": 1}, "profile": "strict", "mode": "consumer", "ignore": ignore},
+        "maxFindings": 5,
+    }
+    for falsy in (0, False, "", [], {}):
+        await build_contract_schema_check_response(schema=SCHEMA, payload=falsy, **kwargs)
+        assert rest.body()["check"] == {"instance": falsy} and rest.body()["maxFindings"] == 25
+    await build_contract_schema_check_response(
+        schema=SPEC, pointer="/paths/~1pets/post", payload_text=" <pet/>", media_type="xml", **kwargs
+    )
+    assert rest.body()["check"] == {
+        "instance_text": " <pet/>",
+        "media_type": "application/xml",
+        "pointer": "/paths/~1pets/post",
+    }
+
+
+@pytest.mark.parametrize(
+    ("kwargs", "message"),
+    [
+        ({}, "exactly one"),
+        ({"payload": {}, "payload_text": "{}"}, "exactly one"),
+        ({"payload_text": 3}, "must be a string"),
+        ({"payload": {}, "media_type": "json"}, "leave it out"),
+        ({"payload_text": "{}", "media_type": "yaml"}, "media_type must be one of"),
+        ({"payload": {}, "schema": " "}, "schema is required"),
+        ({"payload": {}, "profile": "loose"}, "profile must be one of"),
+        ({"payload": {}, "ignore": [{"code": "payload.schema"}]}, "reason is required"),
+        ({"payload": {}, "max_findings": 101}, "max_findings must be from 1 to 100"),
+    ],
+)
+@_sync
+async def test_contract_schema_check_refuses_bad_arguments_before_sending(kwargs: dict[str, Any], message: str) -> None:
+    rest = _Rest()
+    call = {"schema": SCHEMA, "auth_ctx": _auth(), "settings": _settings(), "transport": rest.transport, **kwargs}
+    with pytest.raises(ToolError, match=message):
+        await build_contract_schema_check_response(**call)
+    assert rest.requests == []
+
+
+@_sync
 async def test_contract_list_sends_filters_and_page() -> None:
     page = {"items": [{"slug": "orders"}], "next_cursor": "c1"}
     rest = _Rest(payload=page)
@@ -262,6 +319,7 @@ async def test_a_project_limited_key_is_refused_by_every_tool() -> None:
     calls = [
         build_contract_check_response(auth_ctx=limited, spec=SPEC, exchange=EXCHANGE, **kw),
         build_contract_trace_check_response(auth_ctx=limited, workflow=SPEC, trace={}, **kw),
+        build_contract_schema_check_response(auth_ctx=limited, schema=SCHEMA, payload={}, **kw),
         build_contract_list_response(auth_ctx=limited, **kw),
         build_contract_get_response(auth_ctx=limited, contract="a", **kw),
         build_contract_run_get_response(auth_ctx=limited, contract="a", run=1, **kw),
@@ -363,6 +421,7 @@ async def test_an_unconfigured_server_says_so() -> None:
 NAMES = {
     "contract_check",
     "contract_trace_check",
+    "contract_schema_check",
     "contract_list",
     "contract_get",
     "contract_run_get",

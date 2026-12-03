@@ -36,6 +36,7 @@ from urllib.parse import quote
 
 from . import mailer
 from .catalog_drift_email import EmailMessage, absolute_link, user_emails
+from .contract_case_schema import case_schema, schema_label
 from .contract_run_store import VERDICT_CHANGED
 from .contract_store import ContractNotFoundError, read_contract
 from .owner_routing import (
@@ -72,6 +73,8 @@ CLAIM_SECONDS = 600
 MAX_ATTEMPTS = 5
 #: Failing cases named in a notification or payload; ``counts.failed`` always has them all.
 MAX_FAILING_CASES = 10
+#: Schemas named in the one-sentence summary.
+MAX_SUMMARY_SCHEMAS = 3
 #: Emails for one event stop after this many failed sends in a row (the mail provider is down).
 _MAX_MAIL_FAILURES = 3
 
@@ -139,7 +142,7 @@ def event_payload(
     Args:
         event: The outbox row (``id``, ``event_type``, ``created_at``, ``payload``).
         contract: The contract.
-        failing: The first failing cases, ``{name, code}``.
+        failing: The first failing cases, ``{name, schema, code}``.
         base_url: The public app address; defaults to the setting.
 
     Returns:
@@ -176,21 +179,45 @@ def event_payload(
     return body
 
 
-def change_summary(contract: Mapping[str, Any], data: Mapping[str, Any]) -> str:
+def _failing_schemas(failing: Sequence[Mapping[str, Any]]) -> Optional[str]:
+    """The schemas of the failing schema cases, for the summary.
+
+    Args:
+        failing: The first failing cases.
+
+    Returns:
+        E.g. ``schema Order``, ``schemas Order, Pet``, or ``None`` when no schema case fails.
+    """
+    labels = [label for label in (schema_label(case.get("schema")) for case in failing) if label]
+    names = list(dict.fromkeys(labels))
+    if not names:
+        return None
+    shown, more = names[:MAX_SUMMARY_SCHEMAS], len(names) - MAX_SUMMARY_SCHEMAS
+    return f"schema{'' if len(names) == 1 else 's'} {', '.join(shown)}{f' and {more} more' if more > 0 else ''}"
+
+
+def change_summary(
+    contract: Mapping[str, Any], data: Mapping[str, Any], failing: Sequence[Mapping[str, Any]] = ()
+) -> str:
     """One sentence for the inbox, the chat post and the email subject.
 
     Args:
         contract: The contract.
         data: The outbox payload of a verdict change.
+        failing: The first failing cases, ``{name, schema, code}``; the schemas they check are named.
 
     Returns:
-        E.g. ``Mobile checkout now fails on Payments API 2.0.0 (2 failing cases; it passed before)``.
+        E.g. ``Mobile checkout now fails on Payments API 2.0.0 (2 failing cases; schema Order; it passed
+        before)``.
     """
     project = contract["project"].get("name") or contract["project"].get("slug") or "its project"
     version = f" {data['version_label']}" if data.get("version_label") else ""
     verdict = str(data.get("verdict"))
     failed = int((data.get("counts") or {}).get("failed") or 0)
     details = [f"{failed} failing case{'' if failed == 1 else 's'}"] if verdict == "failed" else []
+    schemas = _failing_schemas(failing)
+    if schemas:
+        details.append(schemas)
     previous = str(data.get("previous_verdict"))
     details.append(f"it {_BEFORE.get(previous, f'was {previous}')} before")
     return f"{contract['name']} now {_NOW.get(verdict, verdict)} on {project}{version} ({'; '.join(details)})"
@@ -208,7 +235,7 @@ def change_email(
     Args:
         contract: The contract.
         data: The outbox payload of the change.
-        failing: The first failing cases, ``{name, code}``.
+        failing: The first failing cases, ``{name, schema, code}``.
         base_url: The public app address; defaults to the setting.
 
     Returns:
@@ -216,10 +243,14 @@ def change_email(
     """
     from html import escape
 
-    summary = change_summary(contract, data)
+    summary = change_summary(contract, data, failing)
     link = absolute_link(_run_link(contract["slug"], data.get("run")), base_url)
     version = data.get("version_label") or "unknown"
-    cases = [f"{case['name']}{' — ' + case['code'] if case.get('code') else ''}" for case in failing]
+    cases = []
+    for case in failing:
+        schema = schema_label(case.get("schema"))
+        code = case.get("code")
+        cases.append(f"{case['name']}{f' (schema {schema})' if schema else ''}{f' — {code}' if code else ''}")
     more = int((data.get("counts") or {}).get("failed") or 0) - len(cases)
     if cases and more > 0:
         cases.append(f"and {more} more")
@@ -242,7 +273,8 @@ def change_email(
 
 
 _FAILING_SQL = """
-SELECT name, entry->'findings' AS findings
+SELECT name, entry->'findings' AS findings,
+       jsonb_build_object('kind', entry->'kind', 'target', entry->'target') AS about
 FROM apiome.contract_run_case
 WHERE tenant_id = %s::uuid AND run_id = %s::uuid AND verdict = 'failed'
 ORDER BY position LIMIT %s
@@ -250,15 +282,18 @@ ORDER BY position LIMIT %s
 
 
 def _failing_cases(db: Any, event: Mapping[str, Any]) -> List[Json]:
-    """The run's first failing cases: ``{name, code}``, the code of the first error that counts."""
+    """The run's first failing cases: ``{name, schema, code}``, the code of the first error that counts.
+
+    ``schema`` is ``{name, pointer}`` for a schema case (SCT-9.11) and ``None`` for any other.
+    """
     if not event.get("run_id"):
         return []
     out: List[Json] = []
     for row in db.execute_query(_FAILING_SQL, (event["tenant_id"], event["run_id"], MAX_FAILING_CASES)) or []:
-        findings = row["findings"]
-        findings = json.loads(findings) if isinstance(findings, str) else findings
+        findings, about = (json.loads(v) if isinstance(v, str) else v for v in (row["findings"], row.get("about")))
         errors = [f for f in findings or [] if f.get("severity") == "error" and f.get("ignored") is None]
-        out.append({"name": row["name"], "code": errors[0].get("code") if errors else None})
+        code = errors[0].get("code") if errors else None
+        out.append({"name": row["name"], "schema": case_schema(about), "code": code})
     return out
 
 
@@ -279,7 +314,7 @@ def _notify_owner(
             entity_kind=KIND_CONTRACT,
             entity_id=contract["id"],
             finding_type=TYPE_OWNER_VERIFICATION_DRIFT,
-            summary=change_summary(contract, data),
+            summary=change_summary(contract, data, failing),
             link=_run_link(contract["slug"], data.get("run")),
             finding_id=event.get("run_id"),
             entity_name=contract["name"],

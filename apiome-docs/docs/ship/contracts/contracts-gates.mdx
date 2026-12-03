@@ -21,6 +21,9 @@ and the contract's owner [hears when its verdict changes](#who-is-told). A contr
    run in a new tab.
 4. **Click "Other contracts"** to see the ones that do not fail.
 
+A [schema case](saved-contracts.mdx) counts exactly as a recorded request or response does, also on a version
+with no HTTP operations. Its finding names the schema: *One order (schema Order) — id is missing.*
+
 | The card reads | What it means | Can you publish? |
 | --- | --- | --- |
 | **Passed** | No bound contract fails. Cases that could not be checked are counted beside the contract. | Yes |
@@ -89,6 +92,7 @@ and starts a missing run. `{version}` is the version's record id. It needs **Ver
       "run": 148,
       "finding": {
         "case": "Create a card payment",
+        "schema": null,
         "code": "response.body.undeclared",
         "message": "receiptUrl is not declared on Payment."
       },
@@ -102,7 +106,8 @@ and starts a missing run. `{version}` is the version's record id. It needs **Ver
 ```
 
 `status` is `disabled`, `no-contracts`, `ok`, `warning`, `blocked`, `checking` or `unavailable`. At most 50
-contracts are listed, failing ones first; `counts` covers all of them.
+contracts are listed, failing ones first; `counts` covers all of them. `finding.schema` is `{name, pointer}`
+when the failing case checks a payload against a schema, and `null` for any other case.
 
 `POST …/publish` applies the same verdict. A blocked publish answers **422** with the same object in
 `detail.contractTestsPublishGate`; send `"skipPublishChecks": true` and a `forcePublishReason` to go past
@@ -145,6 +150,8 @@ apiome checks run --project payments-api --version 2.0.0 --commit "$GITHUB_SHA"
   contract mobile-checkout failed in run #148: receiptUrl is not declared on Payment.
 ```
 
+A failing schema case names its schema: *contract order-events failed in run #12 on schema Order: id is missing.*
+
 1. Run the suite. A draft's missing runs are started, and the check reads `pending` until they finish.
 2. Run it again when they have. The pull request's `apiome/api-change` check is updated.
 3. To let a failing contract fail the suite, make the component required. It is `advisory` by default:
@@ -181,6 +188,7 @@ The gate's `contract-tests` signal lists the failing contracts in `data.failingC
         "run": 148,
         "finding": {
           "case": "Create a card payment",
+          "schema": null,
           "code": "response.body.undeclared",
           "message": "receiptUrl is not declared on Payment."
         }
@@ -221,9 +229,9 @@ The first of these that exists is told:
 
 | Channel | What arrives |
 | --- | --- |
-| **Notifications** | One row per member, of the type **Verification drift**: *Mobile checkout now fails on Payments API 2.0.0 (2 failing cases; it passed before)*. **Click it** to open the run. |
+| **Notifications** | One row per member, of the type **Verification drift**: *Mobile checkout now fails on Payments API 2.0.0 (2 failing cases; it passed before)*. When schema cases fail it names up to three schemas: *(1 failing case; schema Order; it passed before)*. **Click it** to open the run. |
 | **The team's chat channel** | The same sentence, once. |
-| **Email** | The version, the first 10 failing cases and a link to the run, to each member of the owner team. Only when the server [can send mail](../../admin/operating-apiome.mdx); an unowned contract is emailed to nobody. |
+| **Email** | The version, the first 10 failing cases (a schema case with its schema) and a link to the run, to each member of the owner team. Only when the server [can send mail](../../admin/operating-apiome.mdx); an unowned contract is emailed to nobody. |
 
 - The person who started the run is not told about it.
 - Every change is told, however soon after the last one.
@@ -260,13 +268,14 @@ events. They are signed, retried and dead-lettered like any other.
     "policyTarget": "latest-published",
     "specSha256": "ab12…"
   },
-  "failingCases": [{ "name": "Create a card payment", "code": "response.body.undeclared" }],
+  "failingCases": [{ "name": "Create a card payment", "schema": null, "code": "response.body.undeclared" }],
   "link": "https://app.example.com/ade/dashboard/contracts/runs/mobile-checkout/148",
   "previous": { "run": 147, "verdict": "passed", "versionLabel": "1.9.0" }
 }
 ```
 
-`failingCases` names at most 10 cases; `run.counts` covers all of them. No request, response or credential is
+`failingCases` names at most 10 cases; `run.counts` covers all of them. `schema` is `{name, pointer}` for a
+schema case and `null` for any other. No request, response or credential is
 sent. An event can arrive twice after a server restart: drop one whose `eventId` you have seen.
 
 ## Consumers
@@ -294,6 +303,20 @@ contract** that shows it.
 
 A case that expects a violation declares nothing. Each step of a trace counts as a case. An operation, body
 key or query parameter the specification does not have is kept under **Could not be resolved**.
+
+### Schema cases declare nothing
+
+A schema case names a schema and no operation. A consumer's surface is a list of operations and the fields
+used on each, and a breaking change is matched through those operations, so there is no place in it for a
+schema on its own. The case is left out, and the consumer's surface says so: **Could not be resolved** lists
+**Schema checked without an operation** with the schema's name.
+
+- The contract's other cases declare what they always did.
+- A contract of schema cases only declares no use. It does not make its consumer read as *unaffected* by a
+  change: without another source the consumer is reported as having declared nothing.
+- The case still [holds back publish and deploy](#read-the-card) when it fails.
+
+To have a change to the schema name the consumer, add a case of a request or response that carries it.
 
 ### Which run counts
 

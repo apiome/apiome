@@ -18,6 +18,7 @@ import { Alert } from '../../ui/Alert';
 import { Button } from '../../ui/Button';
 import type { StatusTone } from '../../ui/statusVocabulary';
 import {
+  contractTestsFindingText,
   contractTestsGateIsVisible,
   contractTestsGateStatusLabel,
   fetchContractTestsPublishGate,
@@ -217,7 +218,7 @@ function ContractRow({ contract }: { contract: ContractTestsGateContract }) {
         </Link>
       ) : null}
       <span className="ver-gate__message">
-        {contract.finding ? `${contract.finding.case} — ${contract.finding.message}` : stateText(contract)}
+        {contract.finding ? contractTestsFindingText(contract.finding) : stateText(contract)}
       </span>
     </li>
   );

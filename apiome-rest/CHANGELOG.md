@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.940.0] - 2026-12-02
+
+### Added
+- **Schema checks for agents, published pages, gates and consumers (SCT-9.11, #7486).** OpenAPI 1.761.0.
+  - `POST /v1/internal/mcp/contracts/check-schema` for the MCP tool `contract_schema_check`: the validate route as the
+    key's owner (`types:view`), always with its Contracts `report`, whose findings are bounded (errors first,
+    `findingsTotal` / `findingsTruncated`).
+  - `POST /v1/browse/…/versions/{v}/check` takes `payload` (an `apiome.contract.payload/v1` document) in place of
+    `exchange`. The project's switch, the address, project, body and time limits are shared by both. The version must
+    be OpenAPI and needs no operations (`422 contracts-check-spec-unreadable` otherwise).
+  - `finding.schema` (`{name, pointer}`, `null` for any case but a schema case) in the Contracts publish gate and the
+    `contract-tests` signal, and `failingCases[].schema` in the `contract.*` webhooks and notifications. The pull
+    request's summary, the notification's sentence and the email name the schema.
+  - Consumer surfaces: a schema case is kept as unresolved with the new reason `schema-without-operation`, because a
+    surface is made of operations. A saved contract that declares nothing else is not read as a declared surface.
+
+### Fixed
+- **A broken schema case holds back publish and deploy on a version with no HTTP operations (SCT-9.11, #7486).** The
+  gates asked for operations and read the version as unavailable; they now read it as a run does.
+
 ## [1.939.0] - 2026-12-02
 
 ### Added

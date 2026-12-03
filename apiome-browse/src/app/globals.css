@@ -1291,7 +1291,7 @@ a.table-row:hover {
 }
 
 /*
- * Check a payload on a published operation (SCT-7.5, #7416): the form and the findings. Tokens only,
+ * Check a payload on a published version (SCT-7.5, #7416): the form and the findings. Tokens only,
  * so both themes follow the palette.
  */
 .cpl-panel,
@@ -1322,6 +1322,18 @@ a.table-row:hover {
   font-weight: 600;
   letter-spacing: 0.04em;
   text-transform: uppercase;
+}
+
+.cpl-choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem 1rem;
+}
+
+.cpl-choice {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
 }
 
 .cpl-sides,
@@ -1375,6 +1387,10 @@ a.table-row:hover {
 .cpl-input::placeholder {
   color: var(--text-secondary);
   opacity: 0.75;
+}
+
+.cpl-choice input {
+  accent-color: var(--brand);
 }
 
 .cpl-input:focus-visible,

@@ -21,9 +21,14 @@ import {
   type ReportEntry,
 } from '../../../../lib/contracts/report';
 
+/** The spec fragment apiome-rest sent with a schema check's finding (SCT-9.3), as text. */
+function fragmentSent(finding: Finding): string | null {
+  return finding.specFragment === undefined ? null : shownValue(finding.specFragment);
+}
+
 /** One finding: what differs, where, and the spec beside what was sent. */
 function FindingRow({ finding, spec }: { finding: Finding; spec: unknown }) {
-  const expected = specFragment(spec, finding.specPointer) ?? ('expected' in finding ? shownValue(finding.expected) : null);
+  const expected = specFragment(spec, finding.specPointer) ?? fragmentSent(finding) ?? ('expected' in finding ? shownValue(finding.expected) : null);
   const sent = 'actual' in finding ? shownValue(finding.actual) : null;
   return (
     <li className="cpl-finding" data-testid="payload-finding">
@@ -57,16 +62,20 @@ function FindingRow({ finding, spec }: { finding: Finding; spec: unknown }) {
 }
 
 /**
- * Draw one exchange's result.
+ * Draw the result of one exchange, or of one payload checked against a schema (SCT-9.11).
  *
- * @param props.entry - The exchange's report entry.
+ * @param props.entry - Its report entry.
  * @param props.spec - The version's loaded document, for spec fragments.
  * @returns The result.
  */
 export function PayloadFindings({ entry, spec }: { entry: ReportEntry; spec: unknown }) {
   const tiles = resultTiles(entry);
   const { operation } = entry.resolution;
-  const groups = groupFindings(entry.findings);
+  const { schema } = entry;
+  // A payload has no request or response side, so its findings are one group.
+  const payloadGroups = entry.findings.length > 0 ? [{ title: 'Payload', findings: entry.findings }] : [];
+  const groups = schema ? payloadGroups : groupFindings(entry.findings);
+  const checked = schema !== null || operation !== null;
   return (
     <div className="cpl-result" data-testid="payload-result">
       <p className="cpl-result__head">
@@ -76,18 +85,19 @@ export function PayloadFindings({ entry, spec }: { entry: ReportEntry; spec: unk
         <span className="cpl-hint">
           {tiles.errors} {tiles.errors === 1 ? 'error' : 'errors'} · {tiles.warnings}{' '}
           {tiles.warnings === 1 ? 'warning' : 'warnings'} · {tiles.unchecked} unchecked
+          {schema ? ` · schema ${schema.name ?? schema.pointer ?? ''}` : ''}
           {operation ? ` · ${operationName(operation)}, ${resolutionText(entry.resolution)}` : ''}
         </span>
       </p>
-      {!operation && (
+      {!checked && (
         <p data-testid="payload-unresolved">
           No operation was checked: {entry.resolution.reason || entry.reason || 'the request matches none of this version'}.
         </p>
       )}
-      {operation && entry.verdict === 'passed' && groups.length === 0 && (
+      {checked && entry.verdict === 'passed' && groups.length === 0 && (
         <p>Every part that was sent fits the published spec.</p>
       )}
-      {entry.verdict !== 'passed' && operation && entry.reason && <p className="cpl-hint">{entry.reason}</p>}
+      {entry.verdict !== 'passed' && checked && entry.reason && <p className="cpl-hint">{entry.reason}</p>}
       {groups.map((group) => (
         <section key={group.title} aria-label={group.title}>
           <h6 className="cpl-caps">{group.title}</h6>

@@ -358,6 +358,7 @@ export const UNRESOLVED_REASON_LABEL: Readonly<Record<string, string>> = {
   'parameter-not-declared': 'Parameter not declared',
   'interaction-not-http': 'Not an HTTP interaction',
   'interaction-malformed': 'Interaction could not be read',
+  'schema-without-operation': 'Schema checked without an operation',
 };
 
 /**

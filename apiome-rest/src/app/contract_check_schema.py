@@ -35,7 +35,7 @@ from urllib.parse import unquote
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 
-from .bounded_validation import ValidationBudgetError
+from .bounded_validation import ValidationBudgetError, check_validation_budget
 from .change_taxonomy_enum import json_pointer_escape
 from .contract_check_extras import ExtraProperties, ObjectExtras
 from .contract_check_findings import Finding, Unchecked
@@ -196,6 +196,9 @@ def _first_invalid(schemas: ProviderSchemas, site: str) -> Optional[str]:
 
     Returns:
         What is wrong and where, or ``None``.
+
+    Raises:
+        ValidationBudgetError: When a time budget is active and runs out.
     """
     seen: Set[str] = set()
     pending = [site]
@@ -204,6 +207,7 @@ def _first_invalid(schemas: ProviderSchemas, site: str) -> Optional[str]:
         if current in seen:
             continue
         seen.add(current)
+        check_validation_budget()
         node = schemas.node(current, normalized=True)
         try:
             Draft202012Validator.check_schema(node)

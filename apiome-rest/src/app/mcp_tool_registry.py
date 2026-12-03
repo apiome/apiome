@@ -218,6 +218,14 @@ _REGISTRY: Final[Tuple[McpToolDescriptor, ...]] = (
         toolset="contract",
     ),
     McpToolDescriptor(
+        id="contract_schema_check",
+        description=(
+            "Check a payload against one schema of a spec version or the type registry: verdict and findings. "
+            "Stores nothing (SCT-9.11)."
+        ),
+        toolset="contract",
+    ),
+    McpToolDescriptor(
         id="contract_list",
         description="List the workspace's saved contracts with their latest verdict (cursor-paginated; SCT-5.6).",
         toolset="contract",
