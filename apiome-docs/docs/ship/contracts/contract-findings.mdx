@@ -21,8 +21,8 @@ Run a check on the [**Check** tab](check-a-payload.mdx#in-the-app) of **Contract
 | --- | --- |
 | `code` | The rule that was broken, for example `request.query.undeclared`. Codes never change meaning, so a pipeline can rely on them. |
 | `severity` | `error`, `warning` or `info`. Only an `error` fails the exchange. |
-| `part` | The part of the exchange: `path`, `query`, `header`, `cookie`, `security` or `body` — and `status` for a response. A [workflow rule](#workflow-rules) names `step`, `criteria`, `dataflow`, `outputs` or `order`. |
-| `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id`, `/request/headers/2` or `/response/status`. |
+| `part` | The part of the exchange: `path`, `query`, `header`, `cookie`, `security` or `body` — and `status` for a response. A [workflow rule](#workflow-rules) names `step`, `criteria`, `dataflow`, `outputs` or `order`. The [payload rules](#payload-rules) name `body` or `schema`. |
+| `exchangePointer` | Where in the [exchange](exchange-format.mdx) the problem is, as a JSON Pointer — for example `/request/body/json/owner/id`, `/request/headers/2` or `/response/status`. For a [payload rule](#payload-rules), into the payload itself: `/owner/id`. |
 | `specPointer` | Where in the spec the broken rule is written — for example `/components/schemas/Pet/properties/name/minLength`. For a Swagger 2.0 spec it points into the Swagger document you wrote. |
 | `expected` | What the spec asks for, shortened to 200 characters. |
 | `actual` | What was sent, shortened to 200 characters. Never shown for a credential: the `Authorization`, `Cookie` and `Set-Cookie` headers and the other credential headers, every cookie, credential query parameters such as `api_key` or `access_token`, and anything a security scheme of the spec names. |
@@ -201,12 +201,62 @@ about a type. In a list, the item at each position is compared with the answer's
 position; stored items beyond the answer's length are left alone. A GraphQL response is compared
 under `data` only. At most 50 differences are kept per case.
 
+## Payload rules
+
+Some payloads have no request or response around them: an object you built, a fixture, a message
+on a queue. Checked against **one schema** of the spec, such a payload is validated as JSON Schema,
+and what does not fit is reported with these rules. Their `exchangePointer` points into the payload:
+`/total` for a wrong value, `/id` for a missing property.
+
+:::note
+These are the rules the check engine applies. The REST API, the CLI and the **Check** tab do not
+report them yet.
+:::
+
+| Code | What it means |
+| --- | --- |
+| `payload.schema` | The payload breaks a keyword of the schema: a `required` property is missing, a value has the wrong `type` or is not in the `enum`, a property is refused by `additionalProperties`, and so on. An `error` in every profile. |
+| `payload.undeclared` | The payload has a property the schema neither declares nor rules on. *`strict` and provider only.* |
+| `payload.target` | A saved case names a schema the version no longer has. |
+
+A missing property is named together with the type the schema expects. If the payload has an
+undeclared property spelled almost the same, the message names that one too: *the payload leaves
+out 'total' (number), which the schema requires; it has 'totl', which the schema does not declare*.
+
+### Extra properties
+
+The schema decides what happens to a property it does not list:
+
+| The schema says | An extra property is | `strict` | `balanced`, `lenient` |
+| --- | --- | --- | --- |
+| `additionalProperties: true` | allowed | nothing | nothing |
+| `additionalProperties: {schema}` | allowed when its value fits that schema | `payload.schema` error if it does not fit | `payload.schema` error if it does not fit |
+| `additionalProperties: false` or `unevaluatedProperties: false` | refused | `payload.schema` error | `payload.schema` error |
+| Nothing | refused by `strict`, otherwise allowed (the JSON Schema default) | `payload.undeclared` error | nothing |
+
+- Under `strict`, **every** undeclared property is listed, at every level of the payload (up to 500).
+- `allOf`, `anyOf` and `oneOf` are read together for each value, so a property that another branch
+  declares is not reported.
+- An empty schema, `additionalProperties: {}`, means the same as `true`.
+
+### Provider and consumer reading of a payload
+
+- **provider** (the default) — the schema as written.
+- **consumer** — the payload lists what the consumer relies on. `required` is lifted, and a property
+  the schema neither declares nor explicitly allows is a `payload.schema` error in every profile.
+
+`readOnly` and `writeOnly` change nothing here: a bare payload is neither a request nor a response.
+A `oneOf` that two branches satisfy is broken in the provider reading, even with a `discriminator`.
+
+A schema that cannot be used — it is not valid JSON Schema, or a `$ref` leaves the document — leaves
+the payload **unchecked** with the reason. It never passes.
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
 **strictness profile** maps every code to a severity, and only an `error` fails an exchange.
 
-- **`strict`** — every finding is an `error`.
+- **`strict`** — every finding is an `error`. Only `strict` reports `payload.undeclared`.
 - **`balanced`** (the default) — what breaks a client is an `error`; an undeclared query parameter
   or header, an unencoded reserved character and a missing `Content-Type` are warnings.
 - **`lenient`** — what breaks a client stays an `error`; the warnings of `balanced` become `info`,
@@ -215,7 +265,8 @@ Teams disagree on what counts: is an undeclared query parameter a failure, or no
   declared — become warnings.
 
 Changing the profile changes the `severity` of findings and nothing else: the same findings are
-reported, in the same order, with the same pointers and messages.
+reported, in the same order, with the same pointers and messages. The one exception is a code the
+table marks **off** for a profile: that profile does not report it.
 
 The table below is generated from the check engine. The same table is published as JSON for
 pipelines, at [`contract-check-rules.json`](/contracts/contract-check-rules.json): each code with
@@ -261,6 +312,9 @@ its `part`, its summary and its severity per profile. A code never changes meani
 | `message.key.schema` | error | error | warning |
 | `message.payload.missing` | error | error | error |
 | `message.payload.schema` | error | error | error |
+| `payload.schema` | error | error | error |
+| `payload.target` | error | error | error |
+| `payload.undeclared` | error | off | off |
 | `request.body.encoding` | error | error | warning |
 | `request.body.read-only` | error | error | warning |
 | `request.body.required` | error | error | error |
@@ -328,11 +382,12 @@ the report**, marked `ignored` with the rule's reason, but no longer fails the e
 | --- | --- |
 | `code` | A rule code, or a pattern over codes such as `request.query.*`. It must match at least one code. |
 | `pointer` | A pattern over the finding's `exchangePointer`: `*` matches within one segment, `**` across segments, `?` one character. For example `/response/body/json/**`. |
-| `operation` | The operation's `operationId`, or its method and path template: `GET /pets/{petId}`. |
+| `operation` | The operation's `operationId`, or its method and path template: `GET /pets/{petId}`. It never matches a [payload rule](#payload-rules). |
+| `schema` | For [payload rules](#payload-rules) only: the component name (`Order`) or the JSON Pointer (`/components/schemas/Order`) of the schema the payload was checked against. |
 | `reason` | **Required.** Why the finding is accepted, up to 500 characters. It is shown on every finding the rule ignores. |
 | `expires` | Optional. The last day the rule ignores, written `YYYY-MM-DD` (UTC). |
 
-- A rule needs at least one of `code`, `pointer` or `operation`, and **every** one it gives must
+- A rule needs at least one of `code`, `pointer`, `operation` or `schema`, and **every** one it gives must
   match. `{"code": "request.query.undeclared", "operation": "listPets"}` ignores undeclared query
   parameters on `listPets` only.
 - When several rules match a finding, the first one in the list is the one shown.

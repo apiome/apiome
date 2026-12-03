@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.933.0] - 2026-12-02
+
+### Added
+- **JSON Schema verdict, strictness and reading for a bare payload (SCT-9.2, #7477).** OpenAPI 1.754.0 (version
+  only: no route changes; the validate route answers with this in SCT-9.3).
+  - `app.contract_check_schema.SchemaChecker` validates a payload against a component schema (by name) or an
+    inline one (by pointer) and `app.contract_check_policy.judge_schema` gives the verdict under a strictness
+    profile and ignore rules.
+  - Three rule codes: `payload.schema` (any violated keyword, an error in every profile), `payload.undeclared` (a
+    property the schema is silent about: an error under `strict`, `off` — not reported — otherwise) and
+    `payload.target` (a saved case whose schema the version no longer has).
+  - Two readings: `provider` (the schema as written) and `consumer` (`required` lifted; a property the schema neither
+    declares nor explicitly allows is `payload.schema`). `readOnly` / `writeOnly` are annotations.
+  - A schema that cannot be used — a malformed one behind a `$ref` included — is `unchecked` with the reason.
+  - Ignore rules take `schema` (a component name or a JSON Pointer), in contract files too. `operation` never matches a
+    schema finding, and `schema` never matches an exchange's.
+  - `contract-check-rules.json` lists `off` among its `severities`.
+
+### Changed
+- The closest-branch reporting of a failed `oneOf` / `anyOf` moved from the response check to
+  `app.contract_check_schema_report`, shared by both checks; response findings are unchanged.
+
 ## [1.932.0] - 2026-12-02
 
 ### Fixed

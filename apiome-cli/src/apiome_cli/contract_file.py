@@ -120,7 +120,7 @@ TRACE_CASE_KEYS = ("name", "kind", "tags", "enabled", "trace")
 TRACE_KIND = "trace"
 
 #: Keys of an ignore rule (the check request's own).
-IGNORE_KEYS = ("code", "pointer", "operation", "reason", "expires")
+IGNORE_KEYS = ("code", "pointer", "operation", "schema", "reason", "expires")
 
 #: Check strictness profiles (``app.contract_check_findings.PROFILES``).
 PROFILES = ("strict", "balanced", "lenient")

@@ -524,6 +524,11 @@
           "minLength": 1,
           "description": "An operationId, or `METHOD /path`."
         },
+        "schema": {
+          "type": "string",
+          "minLength": 1,
+          "description": "The component name or JSON Pointer of the schema a payload was checked against."
+        },
         "reason": {
           "type": "string",
           "minLength": 1,
@@ -549,6 +554,11 @@
         {
           "required": [
             "operation"
+          ]
+        },
+        {
+          "required": [
+            "schema"
           ]
         }
       ]

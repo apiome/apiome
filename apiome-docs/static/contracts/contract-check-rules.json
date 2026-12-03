@@ -9,7 +9,8 @@
   "severities": [
     "error",
     "warning",
-    "info"
+    "info",
+    "off"
   ],
   "rules": [
     {
@@ -370,6 +371,36 @@
         "strict": "error",
         "balanced": "error",
         "lenient": "error"
+      }
+    },
+    {
+      "code": "payload.schema",
+      "part": "body",
+      "summary": "The payload does not satisfy the schema it is checked against.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "payload.target",
+      "part": "schema",
+      "summary": "The version no longer has the schema the saved case checks.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "payload.undeclared",
+      "part": "body",
+      "summary": "The payload has a property the schema neither declares nor rules on (`strict`, provider reading only).",
+      "severities": {
+        "strict": "error",
+        "balanced": "off",
+        "lenient": "off"
       }
     },
     {

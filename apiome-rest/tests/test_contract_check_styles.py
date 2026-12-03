@@ -7,6 +7,7 @@ import pytest
 from app.contract_check_findings import (
     RULES,
     SEVERITIES,
+    SEVERITY_OFF,
     VERDICT_FAILED,
     VERDICT_PASSED,
     VERDICT_UNCHECKED,
@@ -276,9 +277,9 @@ def test_registry_is_well_formed() -> None:
     """Every rule has a known severity, a namespaced code and a summary."""
     for code, rule in RULES.items():
         assert rule.code == code
-        assert rule.severity in SEVERITIES
-        prefixes = ("request.", "response.", "workflow.", "message.", "graphql.", "grpc.")
-        assert code.count(".") >= 2 and code.startswith(prefixes)
+        assert rule.severity in (*SEVERITIES, SEVERITY_OFF)
+        prefixes = ("request.", "response.", "workflow.", "message.", "graphql.", "grpc.", "live.")
+        assert (code.count(".") >= 2 and code.startswith(prefixes)) or code.startswith("payload.")
         assert rule.summary.endswith(".")
     assert [row["code"] for row in rule_table()] == list(RULES)
 

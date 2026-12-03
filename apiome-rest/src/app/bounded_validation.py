@@ -18,6 +18,7 @@ nothing changes.
 from __future__ import annotations
 
 import json
+import re
 import time
 from contextlib import contextmanager
 from contextvars import ContextVar
@@ -33,6 +34,7 @@ __all__ = [
     "ValidationBudgetError",
     "bounded_validation",
     "bounded_validator",
+    "pattern_found",
 ]
 
 #: The longest one regular-expression match may run.
@@ -128,6 +130,23 @@ def _canonical(value: Any) -> Any:
     if isinstance(value, dict):
         return {key: _canonical(item) for key, item in value.items()}
     return value
+
+
+def pattern_found(pattern: str, text: str) -> bool:
+    """Whether a schema's pattern matches somewhere in a text, within the active budget if any.
+
+    Args:
+        pattern: The regular expression.
+        text: The text.
+
+    Returns:
+        Whether it matches.
+
+    Raises:
+        ValidationBudgetError: When a budget is active and runs out.
+    """
+    budget = _active.get()
+    return re.search(pattern, text) is not None if budget is None else budget.search(pattern, text)
 
 
 def bounded_validator(validator_cls: Any) -> Any:

@@ -186,6 +186,7 @@ def test_an_expired_rule_falls_through_to_a_live_one() -> None:
 @pytest.mark.parametrize(
     ("rule", "ignored"),
     [
+        ({"schema": "Pet"}, False),
         ({"code": "response.body.*"}, True),
         ({"code": "request.*"}, False),
         ({"pointer": "/response/body/json/id"}, True),
@@ -230,7 +231,7 @@ def test_a_rule_built_directly_compiles_its_pointer() -> None:
         ([{"code": "request.body.schema"}], "reason is required"),
         ([{"code": "request.body.schema", "reason": "  "}], "reason is required"),
         ([{"code": "request.body.schema", "reason": "x" * 501}], "longer than 500"),
-        ([{"reason": "r"}], "at least one of code, pointer or operation"),
+        ([{"reason": "r"}], "at least one of code, pointer, operation or schema"),
         ([{"code": "request.bodyy.*", "reason": "r"}], "matches no rule code"),
         ([{"pointer": "request/body", "reason": "r"}], "starting with '/'"),
         ([{"code": "request.body.schema", "reason": "r", "expires": "31/03/2027"}], "YYYY-MM-DD"),
