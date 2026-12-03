@@ -220,41 +220,44 @@ def test_report_records_every_case(in_process_report: Any) -> None:
 
 
 @pytest.fixture(scope="module")
-def running_runtime() -> Iterator[str]:
+def running_runtime(tmp_path_factory: pytest.TempPathFactory) -> Iterator[str]:
     """Launch ``apiome-mock run`` as a real subprocess and yield its base URL.
 
     This is the process the official image runs and the process ``apiome mock run`` launches, so
     passing the corpus here is what makes the CLI/image parity claim concrete.
+
+    Its output goes to a file, not a pipe: nothing reads a pipe while the corpus runs, and the
+    runtime blocks once it is full (as little as 4 KB when the user has many pipes open).
     """
     port = _free_port()
-    process = subprocess.Popen(
-        [
-            sys.executable,
-            "-m",
-            "apiome_mock",
-            "run",
-            "--bundle",
-            str(DEFAULT_BUNDLE_PATH),
-            "--host",
-            "127.0.0.1",
-            "--port",
-            str(port),
-        ],
-        stdout=subprocess.PIPE,
-        stderr=subprocess.STDOUT,
-        text=True,
-    )
+    log_path = tmp_path_factory.mktemp("runtime") / "runtime.log"
+    with log_path.open("wb") as log:
+        process = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "apiome_mock",
+                "run",
+                "--bundle",
+                str(DEFAULT_BUNDLE_PATH),
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+            ],
+            stdout=log,
+            stderr=subprocess.STDOUT,
+        )
     base_url = f"http://127.0.0.1:{port}"
     try:
         if not wait_for_ready(base_url, timeout=60.0):
-            process.terminate()
-            output = process.communicate(timeout=30)[0]
+            output = log_path.read_text(errors="replace")
             pytest.fail(f"apiome-mock run did not become ready:\n{output}")
         yield base_url
     finally:
         process.terminate()
         try:
-            process.communicate(timeout=30)
+            process.wait(timeout=30)
         except subprocess.TimeoutExpired:  # pragma: no cover - defensive
             process.kill()
 
