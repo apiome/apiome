@@ -96,6 +96,13 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "the same file imported as a version. The document is read in memory and never stored, may be as large "
         "as one sent to ``POST …/contracts/check``, and the request counts once against the workspace's check "
         "budget (SCT-9.4).\n\n"
+        "**Find the schema.** With ``detect`` the reference names a whole version — or is ``local``, with a "
+        "``spec_document`` — and the JSON payload is tried against every named schema. ``suggestions`` ranks them, "
+        "deterministically: schemas that accept nearly anything come last and are marked; otherwise no errors "
+        "first, then fewest findings, then most of the payload's properties declared. Nothing is picked: ``valid`` "
+        "is ``null`` and ``report`` is ``unchecked`` until you name one. All schemas are tried within the time "
+        "budget of a contract check, or the request is refused whole (``413 contracts-check-over-time-budget``). It "
+        "counts once against the workspace's check budget (SCT-9.12).\n\n"
         "**Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and "
         "resolves only against this tenant's registry — validation performs no network fetch, "
         "and a reference that cannot be resolved is reported as a diagnostic, never ignored. "
@@ -117,18 +124,28 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
                 "application/sarif+json": {"schema": {"type": "object"}},
             },
         },
-        400: {"description": "A malformed reference or `pointer`, or a `pointer` with a type or registry reference."},
+        400: {
+            "description": (
+                "A malformed reference or `pointer`, a `pointer` with a type or registry reference, or `detect` with "
+                "a schema named."
+            )
+        },
         404: {"description": "The reference names nothing visible, or the document holds nothing at `pointer`."},
         422: {
             "description": (
                 "No schema can be derived from the reference; `pointer` names something other than a schema, or "
-                "the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that "
-                "cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, "
+                "the version has no OpenAPI document; `detect` on a version with no named schema; "
+                "`contracts-check-policy-invalid` (an ignore rule that cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, "
                 "Swagger or JSON Schema, or cannot be read); or a request field is wrong."
             )
         },
-        413: {"description": "`contracts-check-spec-too-large`: a `spec_document` over its limit."},
-        429: {"description": "A request with a `spec_document` is over the workspace's check budget."},
+        413: {
+            "description": (
+                "`contracts-check-spec-too-large`: a `spec_document` over its limit. "
+                "`contracts-check-over-time-budget`: `detect` did not try every schema in time."
+            )
+        },
+        429: {"description": "A request with a `spec_document` or `detect` is over the workspace's check budget."},
     },
 )
 async def validate_instance_against_schema(

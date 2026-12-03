@@ -59,8 +59,13 @@ describe('POST /api/schemas/validate', () => {
     expect(forwardSchemaRequest.mock.calls[0][4]).toEqual({ instance: { total: 1 } });
   });
 
+  it('forwards a request to find the schema of a whole version (SCT-9.12)', async () => {
+    await send({ ref: 'project/shop/2.0.0', instance_text: '{}', detect: true });
+    expect(forwardSchemaRequest).toHaveBeenCalledWith({ id: 'u1' }, 'acme', 'project/shop/2.0.0', 'validate', { instance_text: '{}', detect: true });
+  });
+
   it('leaves behind what it does not know and options of the wrong type', async () => {
-    await send({ ref: 'project/shop/2.0.0/Order', instance_text: '{}', profile: 3, mode: null, ignore: 'all', spec_document: { openapi: '3.1.0' }, tenant: 'other' });
+    await send({ ref: 'project/shop/2.0.0/Order', instance_text: '{}', profile: 3, mode: null, ignore: 'all', detect: 'yes', spec_document: { openapi: '3.1.0' }, tenant: 'other' });
     expect(forwardSchemaRequest.mock.calls[0][4]).toEqual({ instance_text: '{}' });
   });
 

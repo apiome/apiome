@@ -214,14 +214,43 @@ and shows this command.
 | `--fail-on-unchecked` | Exits `1` when a payload passed but part of it could not be checked. |
 | `--pointer POINTER` | Names a schema that has no name, by [JSON Pointer](check-a-payload.mdx#find-the-schema). `--schema` then ends at the version. |
 | `--spec-file PATH` | Checks against [a local file](#a-local-schema). |
+| `--detect` | [Finds the schema](#find-the-schema-a-payload-fits). `--schema` then ends at the version. |
 | `--format junit\|md\|sarif` | Prints the run in that format instead of the summary. With `--out FILE`, writes it there. |
 | `--junit FILE` | Writes JUnit as well. |
 
 `--suite` runs a folder of payloads, and your options apply to each. `--generate` makes payloads from the
 schema; those are always judged by plain validation, and cannot be used with `--pointer` or `--spec-file`.
 
-The contract rules read OpenAPI and Swagger schemas and JSON payloads. An XML payload, or a schema of another
-format, could not be checked under them (exit `1`). Leave the options out to validate it.
+The contract rules read every kind of schema: see
+[Schemas that are not OpenAPI](contracts-other-protocols.mdx#schemas-that-are-not-openapi).
+
+### Find the schema a payload fits
+
+When you do not know the schema, name the version only and add `--detect`:
+
+```bash
+apiome schema test --schema project/shop/2.0.0 --payload from-the-log.json --detect
+```
+
+```text
+Schema test for project/shop/2.0.0 — no schema named, so nothing was checked
+  profile balanced, provider reading
+  cases: 1 total, 0 passed, 0 failed, 1 errors
+  non-passing cases (1):
+    [error] payload:from-the-log — could not be checked: No schema was named. Of 4 schemas tried, the payload fits 'Order'. Name one to check against it.
+      1. Order [likely] — passed, declares 2 of 2 properties (--schema project/shop/2.0.0/Order)
+      2. OrderPatch — passed, declares 1 of 2 properties (--schema project/shop/2.0.0/OrderPatch)
+      3. Customer — 1 error, declares 0 of 2 properties (--schema project/shop/2.0.0/Customer)
+      4. Metadata [accepts nearly anything] — passed, declares 0 of 2 properties (--schema project/shop/2.0.0/Metadata)
+```
+
+Each line ends with the option that checks against that schema. The order and the marks are
+[those of the app](check-a-payload.mdx#suggest-a-schema). `--detect` suggests and never picks, so the payload is
+unchecked and the command exits `1`.
+
+`--detect` takes `--payload` files, `--profile`, `--mode` and `--ignore`. With `--spec-file`, leave `--schema` out. It
+cannot be used with `--pointer`, `--suite` or `--generate`. Each payload counts once against the workspace's check
+budget, and a version with too many schemas to try in time is refused whole (exit `1`).
 
 ### A local schema
 

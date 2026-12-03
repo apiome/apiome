@@ -16,6 +16,7 @@ OpenAPI document, or into the JSON Schema file. Nothing is stored.
 from __future__ import annotations
 
 import re
+from dataclasses import dataclass, field
 from pathlib import PurePosixPath
 from typing import Any, Dict, List, Mapping, Optional, Union
 
@@ -35,7 +36,7 @@ from .jsonschema_import_source import JSON_SCHEMA_FORMAT, is_jsonschema_document
 from .openapi_spec_schema import SpecSchema, SpecSchemas
 from .schema_reference import ResolvedSchema, SchemaReference, SchemaReferenceError, schema_at_pointer
 
-__all__ = ["resolve_local_schema"]
+__all__ = ["LocalSchemas", "local_schema_name", "read_local_schemas", "resolve_local_schema"]
 
 #: What ``spec_document`` may hold here, for messages.
 _WHAT = "an OpenAPI, Swagger or JSON Schema document"
@@ -75,7 +76,7 @@ def _json_schema_root(source: Union[str, IntakeFileset], document: LocalDocument
     return source.root
 
 
-def _name(schema_ref: str) -> Optional[str]:
+def local_schema_name(schema_ref: str) -> Optional[str]:
     """The schema a ``local[/{name}]`` reference names.
 
     Args:
@@ -102,6 +103,55 @@ def _missing(name: str, document: LocalDocument, names: List[str]) -> SchemaRefe
     return SchemaReferenceError(f"{document.name} has no schema named {name!r}.", status_code=404, candidates=names)
 
 
+@dataclass(frozen=True)
+class LocalSchemas:
+    """The schemas of a document sent with a request.
+
+    Attributes:
+        spec: The OpenAPI document they are read in.
+        json_schema: Whether the document is a JSON Schema file.
+        prefix: Where a JSON Schema file starts in ``spec``; ``""`` for an OpenAPI document.
+        title: What a JSON Schema file's own schema is called; ``""`` for an OpenAPI document.
+        definitions: Name to pointer (in ``spec``) of each definition of a JSON Schema file.
+    """
+
+    spec: Mapping[str, Any]
+    json_schema: bool = False
+    prefix: str = ""
+    title: str = ""
+    definitions: Mapping[str, str] = field(default_factory=dict)
+
+
+def read_local_schemas(document: LocalDocument) -> LocalSchemas:
+    """Read the document a request carries.
+
+    Args:
+        document: The ``spec_document``.
+
+    Returns:
+        Its schemas.
+
+    Raises:
+        CheckError: 413 or 422 for a document that is too large or cannot be read.
+    """
+    source = read_local_source(document, what=_WHAT, location="spec_document")
+    root = _json_schema_root(source, document)
+    if root is not None:
+        members = {root: source} if isinstance(source, str) else source.members
+        title = _SCHEMA_SUFFIXES.sub("", PurePosixPath(root).name) or "Schema"
+        try:
+            files = as_openapi(root, members, title=title)
+        except JsonSchemaError as exc:
+            raise invalid_document(document, _WHAT, str(exc), "spec_document") from exc
+        return LocalSchemas(files.document, True, files.root, title, files.definitions)
+    if isinstance(source, str):
+        parsed = _parsed(source, document.name)
+        if parsed is not None and not any(marker in parsed for marker in _OPENAPI_MARKERS):
+            why = "it has no `openapi` or `swagger` version marker and does not look like a JSON Schema"
+            raise invalid_document(document, _WHAT, why, "spec_document")
+    return LocalSchemas(render_local_openapi(source, document))
+
+
 def resolve_local_schema(schema_ref: str, document: LocalDocument, *, pointer: Optional[str] = None) -> ResolvedSchema:
     """The schema a request names in the document it carries.
 
@@ -120,30 +170,16 @@ def resolve_local_schema(schema_ref: str, document: LocalDocument, *, pointer: O
             named and the document has several, or ``pointer`` names something else.
         CheckError: 413 or 422 for a document that is too large or cannot be read.
     """
-    name = _name(schema_ref)
+    name = local_schema_name(schema_ref)
     if name is not None and pointer is not None:
         raise SchemaReferenceError("Name the schema in the reference or by `pointer`, not both.", status_code=400)
-    source = read_local_source(document, what=_WHAT, location="spec_document")
-    root = _json_schema_root(source, document)
-    prefix = ""
-    if root is not None:
-        members = {root: source} if isinstance(source, str) else source.members
-        title = _SCHEMA_SUFFIXES.sub("", PurePosixPath(root).name) or "Schema"
-        try:
-            files = as_openapi(root, members, title=title)
-        except JsonSchemaError as exc:
-            raise invalid_document(document, _WHAT, str(exc), "spec_document") from exc
-        spec: Mapping[str, Any] = files.document
-        prefix = files.root
-        found = _json_schema_target(files.definitions, SpecSchemas(spec), document, name, pointer, prefix)
-        type_name = name if name is not None else title if pointer is None else None
+    local = read_local_schemas(document)
+    spec, prefix = local.spec, local.prefix
+    type_name: Optional[str]
+    if local.json_schema:
+        found = _json_schema_target(local.definitions, SpecSchemas(spec), document, name, pointer, prefix)
+        type_name = name if name is not None else local.title if pointer is None else None
     else:
-        if isinstance(source, str):
-            parsed = _parsed(source, document.name)
-            if parsed is not None and not any(marker in parsed for marker in _OPENAPI_MARKERS):
-                why = "it has no `openapi` or `swagger` version marker and does not look like a JSON Schema"
-                raise invalid_document(document, _WHAT, why, "spec_document")
-        spec = render_local_openapi(source, document)
         found = _openapi_target(SpecSchemas(spec), document, name, pointer)
         type_name = found.name
     coordinates = local_coordinates(document, spec)
@@ -155,7 +191,7 @@ def resolve_local_schema(schema_ref: str, document: LocalDocument, *, pointer: O
         document=found.document,
         dialect=found.dialect,
         retrieve=found.retrieve,
-        source_format=JSON_SCHEMA_FORMAT if root is not None else "openapi",
+        source_format=JSON_SCHEMA_FORMAT if local.json_schema else "openapi",
         coordinates=coordinates,
         as_written=True,
         spec_document=spec,

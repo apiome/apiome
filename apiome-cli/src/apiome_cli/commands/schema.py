@@ -26,7 +26,8 @@ Three case sources, combinable in one run:
   run. Suite mode also runs the generated set unless ``--no-generate``.
 
 ``--profile``, ``--mode``, ``--ignore`` and ``--fail-on-unchecked`` judge each payload by the Contracts
-rules (SCT-9.4, #7479), ``--pointer`` names a schema that has no name, ``--spec-file`` checks against a
+rules (SCT-9.4, #7479), ``--pointer`` names a schema that has no name, ``--detect`` (SCT-9.12, #7487) names none and
+lists the ones each payload fits, ``--spec-file`` checks against a
 file that is not imported, and ``--format`` renders the run (:mod:`apiome_cli.schema_test_report`).
 
 All judging, rendering, and exit-code logic lives in :mod:`apiome_cli.schema_test`;
@@ -437,6 +438,15 @@ def schema_test(
             "instead of an imported version. Read in memory on the server; nothing is stored."
         ),
     ),
+    detect: bool = typer.Option(
+        False,
+        "--detect",
+        help=(
+            "Find the schema: try each --payload against every named schema and list the ones it fits, "
+            "best first. --schema then names a whole version; with --spec-file, leave it out. Nothing is "
+            "picked, so the payload is unchecked and the exit code is 1."
+        ),
+    ),
     profile: Optional[str] = typer.Option(
         None,
         "--profile",
@@ -476,9 +486,13 @@ def schema_test(
     their JSON form, an XSD with an XML payload. Where part of a schema constrains nothing
     (a scalar with no JSON Schema equivalent), the payload is unchecked, never passed.
 
+    --detect is for a payload whose schema you do not know. Every named schema of the version is
+    tried within the server's time budget, or the request is refused (1). Schemas that accept
+    nearly anything come last and are marked.
+
     Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did
     not match its expectation, or a mutant did not violate its intended constraint); 1 a
-    case could not be checked at all, a transport/server fault, or an empty run; 2 bad
+    case could not be checked at all (always, with --detect), a transport/server fault, or an empty run; 2 bad
     usage, rejected credentials, or a schema reference the server refused (any 4xx; a
     --spec-file that is too large, or over the check budget, is 1).
     """
@@ -489,6 +503,7 @@ def schema_test(
         payloads=payload or [],
         has_suite=suite is not None,
         generate=generate,
+        detect=detect,
         profile=profile,
         mode=mode,
         contract_options={
@@ -525,12 +540,14 @@ def schema_test(
     except (CheckInputError, SuiteLoadError) as exc:
         raise typer.BadParameter(str(exc)) from exc
 
-    wants_report = bool(profile or mode or rules or fail_on_unchecked)
+    wants_report = bool(detect or profile or mode or rules or fail_on_unchecked)
     options: dict[str, Any] = {}
     if wants_report:
         options = {"profile": profile or "balanced", "mode": mode or "provider"}
         if rules:
             options["ignore"] = rules
+    if detect:
+        options["detect"] = True
     if pointer is not None:
         options["pointer"] = pointer
     if spec_document is not None:
@@ -555,7 +572,7 @@ def schema_test(
         """Validate one payload file and record its judged case."""
         nonlocal source_echo
         body = {"instance_text": entry.payload_text, "media_type": entry.media_type, **options}
-        if spec_document is None:
+        if spec_document is None and not detect:
             response = client.post(path, json=body).json()
         else:
             # As `contract check --spec`: over a size limit or the check budget it could not run (1).
@@ -634,6 +651,7 @@ def _refuse_schema_test_options(
     payloads: list[Path],
     has_suite: bool,
     generate: Optional[bool],
+    detect: bool,
     profile: Optional[str],
     mode: Optional[str],
     contract_options: dict[str, Any],
@@ -651,6 +669,7 @@ def _refuse_schema_test_options(
         payloads: ``--payload`` values.
         has_suite: Whether ``--suite`` was given.
         generate: ``--generate`` / ``--no-generate``, or ``None``.
+        detect: ``--detect``.
         profile: ``--profile``.
         mode: ``--mode``.
         contract_options: Every option that changes only how payload files are judged, by name.
@@ -667,6 +686,10 @@ def _refuse_schema_test_options(
         """Stop with a usage error about one option."""
         raise typer.BadParameter(message, param_hint=option)
 
+    if detect and (pointer is not None or (spec_file is not None and schema)):
+        refuse("looks for the schema; leave out --pointer, and --schema with --spec-file", "--detect")
+    if detect and (has_suite or generate or not payloads):
+        refuse("applies to --payload; leave out --suite and --generate", "--detect")
     if spec_file is None and not schema:
         refuse("name the schema to test against, or give --spec-file", "--schema")
     if pointer is not None and spec_file is not None and schema:

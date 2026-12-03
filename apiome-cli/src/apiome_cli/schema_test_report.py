@@ -12,7 +12,7 @@ from typing import Any, Callable, Dict, List, Mapping, Optional
 from urllib.parse import quote
 
 from apiome_cli.contract_check import format_finding
-from apiome_cli.schema_test import STATUS_ERROR, STATUS_FAILED, STATUS_PASSED, render_junit
+from apiome_cli.schema_test import STATUS_ERROR, STATUS_FAILED, STATUS_PASSED, render_junit, suggestion_lines
 
 __all__ = ["FORMATS", "render_markdown", "render_sarif"]
 
@@ -97,6 +97,9 @@ def render_markdown(report: Mapping[str, Any]) -> str:
             lines += ["", f"### {heading}"]
         for case in cases:
             lines += ["", f"#### {_cell(case['id'])}", "", _cell(case["message"])]
+            suggested = suggestion_lines(case.get("suggestions"))
+            if suggested:
+                lines += ["", *(f"- {_cell(line)}" for line in suggested)]
             findings = _findings(case)
             if findings:
                 lines += ["", "| Severity | Rule | Where | Finding |", "| --- | --- | --- | --- |"]

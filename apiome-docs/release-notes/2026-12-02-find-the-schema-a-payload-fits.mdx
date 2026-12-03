@@ -1,0 +1,24 @@
+---
+slug: find-the-schema-a-payload-fits
+title: "Find the schema a payload fits"
+description: "Give a payload and a version, and see which schemas it fits, best first."
+authors: [apiome]
+---
+
+You have a payload from a log and do not know which schema it is. Apiome can now tell you which ones it fits.
+
+{/* truncate */}
+
+- **In the app**: on **Contracts → Check**, with **A schema** chosen, **Suggest a schema** tries the payload against
+  every named schema of the version and ranks them. See
+  [Suggest a schema](/ship/contracts/check-a-payload#suggest-a-schema).
+- **In the CLI**: `apiome schema test --schema project/shop/2.0.0 --payload order.json --detect`. See
+  [Find the schema a payload fits](/ship/contracts/contracts-cli#find-the-schema-a-payload-fits).
+- **In the REST API**: `detect: true` on the validate route answers with `suggestions`. See
+  [When you do not know the schema](/ship/contracts/check-a-payload#when-you-do-not-know-the-schema).
+
+Schemas with no errors come first, then those with the fewest findings, then those that declare the most of the
+payload's properties. A schema that accepts nearly anything comes last and is marked. Apiome suggests and never picks:
+the payload stays unchecked until you choose a schema.
+
+A version is tried whole, within the time budget of a contract check, or the request is refused.

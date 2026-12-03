@@ -12,8 +12,11 @@
  * * both hosts: the page and the Test bench send the same call and draw the same result;
  * * every disabled action carries its reason; the first-row gate; axe.
  *
- * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `contracts-check-schema` and
- * `contracts-check-schema-result`.
+ * * **Suggest a schema** (SCT-9.12, #7487): ranked, marked, chosen only by the user, and dropped once
+ *   what it was asked for changes.
+ *
+ * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `contracts-check-schema`,
+ * `contracts-check-schema-result` and `contracts-check-schema-suggest`.
  */
 
 import React from 'react';
@@ -356,6 +359,128 @@ describe('Against: An operation or A schema', () => {
     fireEvent.click(within(banner).getByRole('button', { name: 'Try again' }));
     await schemasListed();
     expect(screen.queryByTestId('ctk-schema-targets-error')).toBeNull();
+  });
+});
+
+describe('Suggest a schema (SCT-9.12)', () => {
+  const type = (name: string) => ({ key: `shop.${name}`, name, kind: 'record' });
+  const ask = () => screen.getByTestId('ctk-suggest-ask');
+  const rows = () => screen.getAllByTestId('ctk-suggestion');
+
+  /** Open with no schema picked and a payload typed; validate answers with the recorded suggestions. */
+  async function openUnnamed() {
+    answers['/api/schemas/targets'] = () => ({
+      status: 200,
+      body: { ...fixture.targets, types: ['Metadata', 'Order', 'OrderLine', 'OrderPatch'].map(type) },
+    });
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.detected });
+    const view = open({ ...AT, against: 'schema' });
+    await ready();
+    await schemasListed();
+    return view;
+  }
+
+  const typePayload = (text: string) => fireEvent.change(screen.getByLabelText('Payload editor'), { target: { value: text } });
+
+  it('says why it cannot ask yet', async () => {
+    await openUnnamed();
+    expect(ask()).toBeDisabled();
+    expect(ask()).toHaveAttribute('title', 'Type, paste or upload a payload first.');
+    expect(screen.getByTestId('ctk-suggest')).toHaveTextContent('Type, paste or upload a payload first.');
+    typePayload(fixture.detectPayload);
+    expect(ask()).toBeEnabled();
+  });
+
+  it('lists the schemas best first, picks none, and uses the one the user chooses', async () => {
+    const { container } = await openUnnamed();
+    typePayload(fixture.detectPayload);
+    fireEvent.click(ask());
+    expect(ask()).toBeDisabled();
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(validations()).toEqual([
+      expect.objectContaining({ ref: 'project/payments-api/3.1.0', instance_text: fixture.detectPayload, detect: true, profile: 'balanced', mode: 'provider' }),
+    ]);
+
+    expect(rows().map((row) => row.textContent)).toEqual([
+      'OrderLikelyDeclares 2 of 3 propertiesUse this schema',
+      'OrderPatchNo errorsDeclares 1 of 3 propertiesUse this schema',
+      'OrderLine2 errorsDeclares 0 of 3 propertiesUse this schema',
+      'MetadataNo errorsAccepts nearly anythingDeclares 0 of 3 propertiesUse this schema',
+    ]);
+    expect(screen.getByTestId('ctk-suggest-reason')).toHaveTextContent('the payload fits \'Order\'');
+    expect(screen.getByTestId('ctk-suggest-command')).toHaveTextContent(
+      'apiome schema test --schema project/payments-api/3.1.0 --payload payload.json --profile balanced --mode provider --detect',
+    );
+    // Nothing was picked and nothing has a verdict.
+    expect(screen.queryByTestId('ctk-schema-ref')).toBeNull();
+    expect(screen.getByTestId('ctk-check')).toHaveAttribute('title', 'Choose a schema first.');
+    expect(screen.getByTestId('ctk-result-empty')).toBeInTheDocument();
+    expect(pageGateViolations(container)).toEqual([]);
+    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
+    writeA11yFixture('contracts-check-schema-suggest', liveMarkup(container.firstElementChild!));
+
+    fireEvent.click(screen.getByRole('button', { name: 'Use Order' }));
+    expect(screen.getByTestId('ctk-schema-ref')).toHaveTextContent(fixture.ref);
+    expect(screen.getByRole('button', { name: 'Order is chosen' })).toBeDisabled();
+    expect(validations()).toHaveLength(1);
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.passed });
+    fireEvent.click(screen.getByTestId('ctk-check'));
+    await waitFor(() => expect(validations()).toHaveLength(2));
+    expect(validations()[1]).toMatchObject({ ref: fixture.ref });
+    expect(validations()[1]).not.toHaveProperty('detect');
+  });
+
+  it('drops the list when the payload or the strictness changes', async () => {
+    await openUnnamed();
+    typePayload(fixture.detectPayload);
+    fireEvent.click(ask());
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    fireEvent.click(screen.getByTestId('ctk-profile-strict'));
+    expect(screen.queryByTestId('ctk-suggestion')).toBeNull();
+    fireEvent.click(ask());
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(validations()[1]).toMatchObject({ profile: 'strict' });
+    typePayload('{}');
+    expect(screen.queryByTestId('ctk-suggestion')).toBeNull();
+  });
+
+  it('drops an answer to a payload that changed while the schemas were tried', async () => {
+    await openUnnamed();
+    let answer: (value: Answer) => void = () => undefined;
+    answers[VALIDATE] = () => new Promise<Answer>((resolve) => (answer = resolve));
+    typePayload(fixture.detectPayload);
+    fireEvent.click(ask());
+    expect(ask()).toHaveTextContent('Trying the schemas…');
+    typePayload('{"id": 1}');
+    answer({ status: 200, body: fixture.detected });
+    await waitFor(() => expect(ask()).toBeEnabled());
+    expect(screen.queryByTestId('ctk-suggestion')).toBeNull();
+  });
+
+  it('says a refusal in apiome-rest’s words, and tries again', async () => {
+    await openUnnamed();
+    const message = 'The payload was not tried against all 1,000 schemas within 25 seconds; nothing is answered.';
+    answers[VALIDATE] = () => ({ status: 413, body: { success: false, detail: { code: 'contracts-check-over-time-budget', message } } });
+    typePayload(fixture.detectPayload);
+    fireEvent.click(ask());
+    const banner = await screen.findByTestId('ctk-suggest-error');
+    expect(banner).toHaveTextContent(message);
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.detected });
+    fireEvent.click(within(banner).getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(rows()).toHaveLength(4));
+  });
+
+  it('says how many schemas are not listed, and does not offer one the version’s list lacks', async () => {
+    await openUnnamed();
+    const [first] = fixture.detected.suggestions.schemas;
+    answers[VALIDATE] = () => ({
+      status: 200,
+      body: { ...fixture.detected, suggestions: { tried: 1200, schemas: [{ ...first, name: 'Inner', ref: null }] } },
+    });
+    typePayload(fixture.detectPayload);
+    fireEvent.click(ask());
+    expect(await screen.findByTestId('ctk-suggest-more')).toHaveTextContent('The best 1 of 1,200 schemas are listed.');
+    expect(screen.getByTestId('ctk-suggestion-use')).toHaveAttribute('title', 'The Schema list of this version does not have it.');
   });
 });
 

@@ -99,6 +99,7 @@ class SchemaChecker:
         self.spec = SpecSchemas(document)
         self._swagger = SwaggerPointers(document) if is_swagger2(document) else None
         self._unusable: Dict[str, Optional[str]] = {}
+        self._read: Dict[str, Tuple[Optional[str], List[str]]] = {}
 
     def spec_pointer(self, pointer: str) -> str:
         """A pointer of the checked document, in the document the user wrote."""
@@ -183,16 +184,20 @@ class SchemaChecker:
             The reason, or ``None`` when every schema it reaches is valid.
         """
         if site not in self._unusable:
-            self._unusable[site] = _first_invalid(self.spec.schemas, site)
+            self._unusable[site] = _first_invalid(self.spec.schemas, site, self._read)
         return self._unusable[site]
 
 
-def _first_invalid(schemas: ProviderSchemas, site: str) -> Optional[str]:
+def _first_invalid(
+    schemas: ProviderSchemas, site: str, read: Dict[str, Tuple[Optional[str], List[str]]]
+) -> Optional[str]:
     """The first schema, through local references, that is not valid JSON Schema 2020-12.
 
     Args:
         schemas: The document's schemas.
         site: Where to start.
+        read: What was found at each schema already read, by pointer (what is wrong with it, and the
+            schemas it refers to). Filled in place, so schemas that share others read them once.
 
     Returns:
         What is wrong and where, or ``None``.
@@ -208,13 +213,19 @@ def _first_invalid(schemas: ProviderSchemas, site: str) -> Optional[str]:
             continue
         seen.add(current)
         check_validation_budget()
-        node = schemas.node(current, normalized=True)
-        try:
-            Draft202012Validator.check_schema(node)
-        except SchemaError as exc:
-            inside = "".join(f"/{json_pointer_escape(str(token))}" for token in exc.absolute_path)
-            return f"{current}{inside} is not valid JSON Schema ({exc.message})"
-        pending.extend(_local_refs(node))
+        if current not in read:
+            node = schemas.node(current, normalized=True)
+            wrong = None
+            try:
+                Draft202012Validator.check_schema(node)
+            except SchemaError as exc:
+                inside = "".join(f"/{json_pointer_escape(str(token))}" for token in exc.absolute_path)
+                wrong = f"{current}{inside} is not valid JSON Schema ({exc.message})"
+            read[current] = (wrong, _local_refs(node))
+        problem, refs = read[current]
+        if problem is not None:
+            return problem
+        pending.extend(refs)
     return None
 
 

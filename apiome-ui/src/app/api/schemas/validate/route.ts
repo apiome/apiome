@@ -4,9 +4,10 @@
  * IXH-5.3 Test Bench).
  *
  * Body: `{ ref, instance_text | instance, media_type?, max_findings?, assert_formats?, profile?,
- * mode?, ignore? }`. With `profile`, `mode` or `ignore` (SCT-9.3, #7478) apiome-rest also answers a
+ * mode?, ignore?, detect? }`. With `profile`, `mode` or `ignore` (SCT-9.3, #7478) apiome-rest also answers a
  * Contracts `report`: the payload judged as a contract check judges one, which the Test bench and
  * Check a payload → A schema both read (SCT-9.5, #7480).
+ * With `detect` (SCT-9.12, #7487) `ref` is a whole version and the answer ranks its schemas.
  * Only the known request fields are forwarded (the REST model is `extra="forbid"`); the REST
  * response — findings, diagnostics, or a structured 4xx `detail` — passes through verbatim.
  */
@@ -47,6 +48,7 @@ export async function POST(request: NextRequest) {
     if (typeof body.profile === 'string') forwarded.profile = body.profile;
     if (typeof body.mode === 'string') forwarded.mode = body.mode;
     if (Array.isArray(body.ignore)) forwarded.ignore = body.ignore;
+    if (body.detect === true) forwarded.detect = true;
 
     return await forwardSchemaRequest(
       ctx.user,

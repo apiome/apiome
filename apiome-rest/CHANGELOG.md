@@ -6,6 +6,24 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.941.0] - 2026-12-02
+
+### Added
+- **Find the schema a payload fits (SCT-9.12, #7487).** OpenAPI 1.762.0. `detect: true` on
+  `POST /v1/tenants/{tenant}/schemas/{ref}/validate`, with a reference that names a whole version (or `local` with a
+  `spec_document`), tries the JSON payload against every named schema and answers with `suggestions`: `tried`, and
+  the best 20 with their verdict, errors, findings, declared properties, `accepts_nearly_anything` and `confident`.
+  - The order is deterministic: schemas that accept nearly anything last, then no errors first, fewest findings, most
+    of the payload's properties declared, name.
+  - Nothing is picked: `valid` is `null` and `report`, always present, is `unchecked`. An empty object never has a
+    confident suggestion.
+  - Every schema is tried within `contracts_check_time_budget_seconds`, or the request is refused whole
+    (`413 contracts-check-over-time-budget`). It counts once against the workspace's check budget (`429`).
+  - Works for every format a schema check reads but XML grammars (`422`).
+
+### Changed
+- A `SchemaChecker` reads each schema's validity once, however many schemas of the document refer to it.
+
 ## [1.940.0] - 2026-12-02
 
 ### Added

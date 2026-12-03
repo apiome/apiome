@@ -1,5 +1,5 @@
 {
-  "$comment": "Answers of POST /api/schemas/validate for Check a payload \u2192 A schema and the Test bench (SCT-9.5, #7480). failed / passed / unchecked are the answers apiome-rest gave the CLI (apiome-cli/tests/fixtures/schema_test_reports.json), told for a project version; registry is a registry type and heldBack a GraphQL type with a scalar the projection cannot constrain, as apiome-rest answers them since SCT-9.10 (#7485).",
+  "$comment": "Answers of POST /api/schemas/validate for Check a payload \u2192 A schema and the Test bench (SCT-9.5, #7480). failed / passed / unchecked are the answers apiome-rest gave the CLI (apiome-cli/tests/fixtures/schema_test_reports.json), told for a project version; registry is a registry type and heldBack a GraphQL type with a scalar the projection cannot constrain, as apiome-rest answers them since SCT-9.10 (#7485). detected is a detect answer (SCT-9.12, #7487) for detectPayload.",
   "ref": "project/payments-api/3.1.0/shop.Order",
   "payload": "{\n  \"total\": \"12.50\",\n  \"note\": 1\n}",
   "targets": {
@@ -571,5 +571,118 @@
     ],
     "rejected_mutants": 0,
     "diagnostics": []
+  },
+  "detectPayload": "{\n  \"id\": 7,\n  \"total\": 12.5,\n  \"note\": \"leave at the door\"\n}",
+  "detected": {
+    "success": true,
+    "ok": true,
+    "valid": null,
+    "validated": false,
+    "validator": null,
+    "schema_ref": "project/payments-api/3.1.0",
+    "media_type": "application/json",
+    "source": {
+      "kind": "project",
+      "source_format": "openapi",
+      "dialect": null,
+      "projected": false,
+      "coordinates": {
+        "kind": "project",
+        "artifact_slug": "payments-api",
+        "version_label": "3.1.0"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": null,
+        "pointer": null
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "No schema was named. Of 4 schemas tried, the payload fits 'Order'. Name one to check against it."
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "No schema was named. Of 4 schemas tried, the payload fits 'Order'. Name one to check against it.",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    },
+    "suggestions": {
+      "tried": 4,
+      "schemas": [
+        {
+          "name": "Order",
+          "ref": "project/payments-api/3.1.0/shop.Order",
+          "pointer": "/components/schemas/Order",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 2,
+          "payload_properties": 3,
+          "accepts_nearly_anything": false,
+          "confident": true,
+          "reason": null
+        },
+        {
+          "name": "OrderPatch",
+          "ref": "project/payments-api/3.1.0/shop.OrderPatch",
+          "pointer": "/components/schemas/OrderPatch",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 1,
+          "payload_properties": 3,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "OrderLine",
+          "ref": "project/payments-api/3.1.0/shop.OrderLine",
+          "pointer": "/components/schemas/OrderLine",
+          "verdict": "failed",
+          "errors": 2,
+          "findings": 2,
+          "declared_properties": 0,
+          "payload_properties": 3,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Metadata",
+          "ref": "project/payments-api/3.1.0/shop.Metadata",
+          "pointer": "/components/schemas/Metadata",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 0,
+          "payload_properties": 3,
+          "accepts_nearly_anything": true,
+          "confident": false,
+          "reason": null
+        }
+      ]
+    }
   }
 }

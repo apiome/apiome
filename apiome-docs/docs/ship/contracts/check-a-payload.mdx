@@ -185,6 +185,35 @@ operations.
 [**Ignore with a reason**](#ignore-a-finding) and [**Save as a contract case**](#keep-the-check) work here
 too.
 
+### Suggest a schema
+
+Use this when you have a payload, for example from a log, and do not know which schema it is.
+
+<Screenshot id="contracts-check-schema-suggest" alt="Suggest a schema: the version's schemas ranked for a payload, with Order marked Likely and Metadata marked Accepts nearly anything" />
+
+1. In **Against**, **click "A schema"**, then **choose the "Project"** and the **"Version"**. Leave **Schema**
+   as it is.
+2. In **Your payload**, **type or paste the payload**. It must be JSON. With several files, the one in the editor
+   is used.
+3. In **Against**, **click "Suggest a schema"**. Apiome tries the payload against every named schema of the
+   version, with the strictness, the reading and the ignore rules of the page, and lists the best 20.
+4. **Click "Use this schema"** on the one you recognise, then **click "Check"**.
+
+Apiome suggests and never picks: the payload has no verdict until you choose a schema and check. The list goes away
+when you change the payload, the version, the strictness, the reading or an ignore rule.
+
+| The list says | What it means |
+| --- | --- |
+| **Likely** | The payload has no errors, and the schema declares more than half of its properties. More than one schema can be likely. |
+| **No errors** | The schema lets the payload through but declares half of its properties or fewer. |
+| **2 errors** | The payload breaks the schema. |
+| **Unchecked** | The schema could not be used, or part of it constrains nothing. |
+| **Accepts nearly anything** | The schema constrains nothing beyond being an object or an array. It is listed last. |
+
+Schemas with no errors come first, then those with the fewest findings, then those that declare the most of the
+payload's properties. The same payload always gives the same order. An empty object is never **Likely** for any
+schema.
+
 ### Ignore a finding
 
 To leave a finding out of this check, **click "Ignore with a reason"** on it. Choose **Where** —
@@ -658,6 +687,7 @@ Your account needs **view** on **Types**, as for any call to this route. Nothing
 | `ignore` | [Ignore rules](contract-findings.mdx#ignore-rules), each with a `reason`. `schema` limits a rule to one schema. The workspace's own rules apply too. |
 | `pointer` | A schema that has no name: see [below](#find-the-schema). |
 | `spec_document` | A spec file to check against that is not imported: see [below](#against-a-schema-file). |
+| `detect` | `true` to find the schema: see [below](#when-you-do-not-know-the-schema). |
 
 ### Find the schema
 
@@ -677,6 +707,36 @@ place, leave that part out and send a `pointer` instead:
 webhook body written in place, with its operation, media type and pointer).
 
 A pointer is an RFC 6901 JSON Pointer into the version's OpenAPI document. It must name a schema.
+
+### When you do not know the schema
+
+Send `detect: true` with a reference that names the whole version. The payload is tried against every named schema:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/schemas/project/shop/2.0.0/validate" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "instance": { "id": 7, "total": 12.5 }, "detect": true }'
+```
+
+`suggestions` holds `tried`, how many schemas there are, and `schemas`, the best 20 in
+[the order the app shows](#suggest-a-schema):
+
+| Field | What it holds |
+| --- | --- |
+| `name`, `ref`, `pointer` | The schema. Put `ref` in the path to check against it. When `ref` is `null`, send the `pointer` with the version's reference. |
+| `verdict`, `errors`, `findings` | What a check against it gives, under the request's `profile`, `mode` and `ignore` rules. |
+| `declared_properties`, `payload_properties` | How many of the payload's properties the schema declares, of how many. |
+| `confident` | `true` for a schema the app marks **Likely**. |
+| `accepts_nearly_anything` | `true` for a schema that constrains nothing beyond being an object or an array. |
+| `reason` | For `unchecked`: what could not be checked. |
+
+Nothing is picked: `valid` is `null`, and `report` is always there and `unchecked`.
+
+All the schemas are tried within the time budget of a contract check (25 seconds by default), or the request is
+refused whole with `413` and the code `contracts-check-over-time-budget`. A request counts once against the
+workspace's check budget. `detect` also works with a [schema file](#against-a-schema-file), with the reference
+`local`. It does not read XML payloads or XML grammars.
 
 ### Against a schema file
 
@@ -728,10 +788,10 @@ always JSON.
 
 | Status | When |
 | --- | --- |
-| 400 | The reference or the `pointer` is malformed, a `pointer` comes with a named schema or a registry type, or a `spec_document` comes with a reference that is not `local`. |
+| 400 | The reference or the `pointer` is malformed, a `pointer` comes with a named schema or a registry type, `detect` comes with a schema named, or a `spec_document` comes with a reference that is not `local`. |
 | 404 | The version is not visible to you, it has no schema of that name, or the document holds nothing at the `pointer`. |
 | 422 | The `pointer` names something other than a schema, the version has no OpenAPI document, or a field is wrong. An ignore rule that cannot be used has the code `contracts-check-policy-invalid`; a `spec_document` that cannot be read has `contracts-check-spec-document-invalid`. |
-| 413, 429 | A `spec_document` is over its size limit, or the request is over the workspace's check budget. |
+| 413, 429 | A `spec_document` is over its size limit, `detect` did not try every schema in time, or the request is over the workspace's check budget. |
 
 To keep a payload together with its schema in a file, see [the payload format](payload-format.mdx).
 

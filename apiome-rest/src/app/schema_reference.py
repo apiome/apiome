@@ -62,7 +62,7 @@ from __future__ import annotations
 
 import logging
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .canonical_json_schema import (
@@ -100,9 +100,11 @@ __all__ = [
     "SchemaReference",
     "SchemaReferenceError",
     "JSON_SCHEMA_SOURCE_FORMATS",
+    "json_schema_files",
     "load_reference_artifact",
     "parse_schema_reference",
     "resolve_revision_model",
+    "resolve_revision_type",
     "resolve_schema_reference",
     "revision_spec_document",
     "schema_at_pointer",
@@ -548,7 +550,7 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
     if spec_document is not None and spec_schema is not None:
         # The spec's own schema replaces the projection, and the projection's diagnostics with it.
         return _as_written(revision, spec_schema, spec_document)
-    files = _json_schema_files(revision) if document is not None else None
+    files = json_schema_files(revision) if document is not None else None
     file_schema = _file_schema(revision, files) if files is not None else None
     if files is not None and file_schema is not None:
         return _as_written(revision, file_schema, files.document, prefix=files.root)
@@ -561,6 +563,39 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
         base_uri="",
         retrieve=None,
         xml_schema_text=revision.xml_schema_text,
+        source_format=revision.source_format,
+        coordinates=coordinates,
+        diagnostics=diagnostics,
+        model=revision.api,
+        source_text=revision.source_text,
+    )
+
+
+def resolve_revision_type(revision: ResolvedRevisionModel, type_key: str) -> ResolvedSchema:
+    """One type of a revision by its canonical projection — SCT-9.12 (#7487).
+
+    For a revision whose schemas no document writes as JSON Schema; trying every type of a revision
+    would otherwise load the revision once per type.
+
+    Args:
+        revision: The resolved revision. Its coordinates are copied, not changed.
+        type_key: The type's stable key.
+
+    Returns:
+        The schema, as a reference to the type resolves.
+
+    Raises:
+        SchemaReferenceError: ``404`` when the revision has no such type.
+    """
+    reference = replace(revision.reference, type_name=type_key)
+    coordinates = dict(revision.coordinates)
+    document, dialect, diagnostics = _project_document(revision.api, reference, coordinates, has_xml_grammar=False)
+    if _written_as_json_schema(revision.source_format):
+        diagnostics = [*diagnostics, _NOT_AS_WRITTEN]
+    return ResolvedSchema(
+        reference=reference,
+        document=document,
+        dialect=dialect,
         source_format=revision.source_format,
         coordinates=coordinates,
         diagnostics=diagnostics,
@@ -618,7 +653,7 @@ def _written_as_json_schema(source_format: Optional[str]) -> bool:
     return is_decomposed_openapi(source_format) or (source_format or "").lower() in JSON_SCHEMA_SOURCE_FORMATS
 
 
-def _json_schema_files(revision: ResolvedRevisionModel) -> Optional[SchemaFiles]:
+def json_schema_files(revision: ResolvedRevisionModel) -> Optional[SchemaFiles]:
     """A revision's JSON Schema source as an OpenAPI document — SCT-9.10 (#7485).
 
     Args:
@@ -649,7 +684,7 @@ def _file_schema(revision: ResolvedRevisionModel, files: SchemaFiles) -> Optiona
 
     Args:
         revision: The resolved revision; its coordinates name the selected type.
-        files: The file (:func:`_json_schema_files`).
+        files: The file (:func:`json_schema_files`).
 
     Returns:
         The schema, or ``None`` when the file does not write the type under its name.
@@ -689,7 +724,7 @@ def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str
     revision = resolve_revision_model(reference, tenant_id=tenant_id)
     document = revision_spec_document(revision, tenant_id=tenant_id)
     if document is None:
-        files = _json_schema_files(revision)
+        files = json_schema_files(revision)
         if files is not None:
             found = schema_at_pointer(SpecSchemas(files.document), pointer, prefix=files.root)
             return _as_written(revision, found, files.document, prefix=files.root)

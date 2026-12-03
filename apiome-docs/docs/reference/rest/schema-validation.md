@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.761.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.762.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-validation` · 3 operations
 
@@ -115,6 +115,8 @@ Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH
 
 **A file that is not imported.** With ``spec_document`` (``{name, content}``, or a base64 ``archive`` with a ``root``) the payload is checked against that OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 to 2020-12) document, and ``schema_ref`` is ``local`` or ``local/{schema name}``: a component schema, or one under ``$defs`` / ``definitions``; ``local`` alone is the JSON Schema file's own schema, or the document's only component. ``pointer`` may take the name's place. An OpenAPI file gives the verdicts of the same file imported as a version. The document is read in memory and never stored, may be as large as one sent to ``POST …/contracts/check``, and the request counts once against the workspace's check budget (SCT-9.4).
 
+**Find the schema.** With ``detect`` the reference names a whole version — or is ``local``, with a ``spec_document`` — and the JSON payload is tried against every named schema. ``suggestions`` ranks them, deterministically: schemas that accept nearly anything come last and are marked; otherwise no errors first, then fewest findings, then most of the payload's properties declared. Nothing is picked: ``valid`` is ``null`` and ``report`` is ``unchecked`` until you name one. All schemas are tried within the time budget of a contract check, or the request is refused whole (``413 contracts-check-over-time-budget``). It counts once against the workspace's check budget (SCT-9.12).
+
 **Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and resolves only against this tenant's registry — validation performs no network fetch, and a reference that cannot be resolved is reported as a diagnostic, never ignored. The instance is bounded by the import resource guards (size, alias expansion, nesting depth); XML documents additionally pass the hardened XML parser, so no DTD, entity, or external reference is ever expanded.
 
 A payload that cannot be checked is **not** an HTTP error: the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only addressing faults are HTTP errors — 400 for a malformed reference, 404 for one that names nothing visible, 422 for one that resolves to material no schema can be derived from — and an ignore rule that cannot be used.
@@ -142,11 +144,11 @@ Request body for validate a json or xml payload against a cataloged schema.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | The verdict; with a report option, in the format `Accept` asks for. | `application/json` [`SchemaInstanceValidationResponse`](#schema-schemainstancevalidationresponse); `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
-| 400 | A malformed reference or `pointer`, or a `pointer` with a type or registry reference. | — |
+| 400 | A malformed reference or `pointer`, a `pointer` with a type or registry reference, or `detect` with a schema named. | — |
 | 404 | The reference names nothing visible, or the document holds nothing at `pointer`. | — |
-| 413 | `contracts-check-spec-too-large`: a `spec_document` over its limit. | — |
-| 422 | No schema can be derived from the reference; `pointer` names something other than a schema, or the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, Swagger or JSON Schema, or cannot be read); or a request field is wrong. | — |
-| 429 | A request with a `spec_document` is over the workspace's check budget. | — |
+| 413 | `contracts-check-spec-too-large`: a `spec_document` over its limit. `contracts-check-over-time-budget`: `detect` did not try every schema in time. | — |
+| 422 | No schema can be derived from the reference; `pointer` names something other than a schema, or the version has no OpenAPI document; `detect` on a version with no named schema; `contracts-check-policy-invalid` (an ignore rule that cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, Swagger or JSON Schema, or cannot be read); or a request field is wrong. | — |
+| 429 | A request with a `spec_document` or `detect` is over the workspace's check budget. | — |
 
 ## Schemas used {#schemas-used}
 
@@ -178,6 +180,7 @@ the exact-bytes form, and the only form an XML payload can take.
 | `mode` | enum `"provider"`, `"consumer"` or null | no | Ask for a Contracts `report` with this reading: `provider` (the schema as written, the default) or `consumer` (the payload lists what the consumer relies on: `required` is lifted, and a property the schema neither declares nor allows is an error). |
 | `ignore` | array of object or null | no | Ask for a Contracts `report` with these ignore rules: `code`, `pointer`, `schema` (a component name or a pointer), a required `reason` and an optional `expires`. They change the report only. |
 | `spec_document` | `LocalDocument` or null | no | A spec file to check against that is not imported: an OpenAPI 3.x, Swagger 2.0 or JSON Schema document, as `POST …/contracts/check` takes it. The reference is then `local` or `local/{schema name}`. It is read in memory for this request and never stored. |
+| `detect` | boolean | no | Find the schema (SCT-9.12): try the JSON payload against every named schema and answer with a ranked `suggestions`. The reference then names a whole version (`project/{project_slug}/{version}`, `catalog/{item}/{version}`, or `local` with `spec_document`), without a type segment or `pointer`. Nothing is picked: `valid` is `null` and the `report`, which is always there, is `unchecked`. |
 
 ### `SchemaInstanceValidationResponse` {#schema-schemainstancevalidationresponse}
 
@@ -198,6 +201,7 @@ The verdict on one payload.
 | `diagnostics` | array of `ValidationDiagnostic` | no | Conditions that limited the check — an unresolvable ``$ref``, a bound that tripped, a source scalar with no JSON Schema equivalent, a missing toolchain. Never failures of the instance itself. |
 | `error` | `SpecImportJobError` or null | no | Populated when ``ok`` is false: stable taxonomy code plus remediation. |
 | `report` | object or null | no | The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` (`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), `unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. Every kind of schema is judged: one of an OpenAPI document or a JSON Schema file and a registry type as written; an Avro type and a Protobuf message in their JSON form, by the schema's own language (`specPointer` is then a path through its parts: `/types/shop.Order/fields/2/type`, `/messages/shop.Order/fields/id`); an XML payload by its XSD; any other format through a projection. Where part of a schema constrained nothing — a source scalar with no JSON Schema equivalent, a type set cut short — that part is listed in `unchecked` and the verdict is `unchecked`, never `passed`. Messages and reasons of these formats start with the format's name. |
+| `suggestions` | `SchemaSuggestions` or null | no | The schemas the payload fits. Present only with ``detect``. |
 
 ### `SchemaSynthesisRequest` {#schema-schemasynthesisrequest}
 

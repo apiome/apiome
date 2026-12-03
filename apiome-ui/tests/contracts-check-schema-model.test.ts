@@ -14,10 +14,12 @@ import {
   MAX_SCHEMA_FILES,
   MISSING_TEXT,
   answerVerdict,
+  detectCommand,
   judgedEntry,
   missingProperty,
   missingRequired,
   readSchemaEntry,
+  readSuggestions,
   schemaCommandSurfaces,
   schemaExpectation,
   schemaParam,
@@ -26,6 +28,7 @@ import {
   schemaTargetName,
   schemaSaveBlock,
   schemaTiles,
+  suggestionOutcome,
 } from '../lib/contracts-check-schema';
 import { buildSchemaRef, schemaTargetOptions, selectionForRef } from '../src/app/utils/schema-test-bench';
 
@@ -195,6 +198,47 @@ describe('Spec expects beside You sent', () => {
     expect(ignoreRule(undeclared, 'schema', null, 'r', 'Order')).toEqual({ code: 'payload.undeclared', schema: 'Order', reason: 'r' });
     expect(ignoreRule(undeclared, 'schema', null, 'r')).toEqual({ code: 'payload.undeclared', reason: 'r' });
     expect(ignoreRule(undeclared, 'everywhere', null, 'r', 'Order')).toEqual({ code: 'payload.undeclared', reason: 'r' });
+  });
+});
+
+describe('which schema is it? (SCT-9.12)', () => {
+  it('reads the suggestions in the order they came', () => {
+    const found = readSuggestions(fixture.detected)!;
+    expect(found.tried).toBe(4);
+    expect(found.schemas.map((item) => item.name)).toEqual(['Order', 'OrderPatch', 'OrderLine', 'Metadata']);
+    expect(found.schemas[0]).toEqual({
+      name: 'Order',
+      ref: 'project/payments-api/3.1.0/shop.Order',
+      pointer: '/components/schemas/Order',
+      verdict: 'passed',
+      errors: 0,
+      declared: 2,
+      properties: 3,
+      acceptsNearlyAnything: false,
+      confident: true,
+      reason: null,
+    });
+  });
+
+  it('has none for a check against a schema, and leaves out what it cannot read', () => {
+    expect(readSuggestions(fixture.failed)).toBeNull();
+    expect(readSuggestions({ suggestions: 'Order' })).toBeNull();
+    expect(readSuggestions({ suggestions: { tried: 2, schemas: [null, { name: 'A' }] } })).toEqual({ tried: 2, schemas: [] });
+  });
+
+  it('calls only a confident one likely', () => {
+    const [order] = readSuggestions(fixture.detected)!.schemas;
+    const outcome = (patch: Partial<typeof order>) => suggestionOutcome({ ...order, confident: false, ...patch });
+    expect(suggestionOutcome(order)).toEqual({ label: 'Likely', tone: 'ok' });
+    expect(outcome({})).toEqual({ label: 'No errors', tone: 'neutral' });
+    expect(outcome({ verdict: 'failed', errors: 1 })).toEqual({ label: '1 error', tone: 'danger' });
+    expect(outcome({ verdict: 'unchecked' })).toEqual({ label: 'Unchecked', tone: 'warn' });
+  });
+
+  it('prints the question as a command', () => {
+    expect(detectCommand('project/shop/2.0.0', 'strict', 'consumer')).toBe(
+      'apiome schema test --schema project/shop/2.0.0 --payload payload.json --profile strict --mode consumer --detect',
+    );
   });
 });
 

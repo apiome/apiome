@@ -20,7 +20,8 @@
  * (`useSchemaPayloadTest` and its parts, laid out by `./SchemaCheck`), not a second one: the same
  * picker, editor, validate call, **Generate** and findings list, so the same payload gets the same
  * result here and in the Test bench tab. The page adds several files, **Ignore with a reason** and
- * the command card (`apiome schema test`). A version with no HTTP operations opens on it.
+ * the command card (`apiome schema test`), and **Suggest a schema** for a payload whose schema is not
+ * known (SCT-9.12, #7487, `./SchemaSuggestions`). A version with no HTTP operations opens on it.
  *
  * Beside them: **The same, from anywhere** (the `apiome contract check` command, a curl of the REST
  * call and the GitHub Action step, built from the page's state) and **Keep this check** (save the
@@ -105,13 +106,14 @@ import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
 import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
-import { selectionForRef, selectionForName } from '@/app/utils/schema-test-bench';
+import { selectionForRef, selectionForName, type BenchSchemaSelection } from '@/app/utils/schema-test-bench';
 import { payloadBody, schemaCaseOf } from '@lib/contracts-schema-case';
 import type { BenchPayloadEditorHandle } from '../dashboard/test-bench/BenchPayloadEditor';
 import { useSchemaPayloadTest } from '../dashboard/test-bench/useSchemaPayloadTest';
 import { IgnoreDialog, SaveCaseDialog, type IgnoreRequest, type SaveRequest } from './CheckDialogs';
 import { CheckOptions } from './CheckOptions';
 import { SchemaDetail, SchemaPayloadPanel, SchemaPicker, SchemaResultCard, useSchemaFiles } from './SchemaCheck';
+import { SchemaSuggestions } from './SchemaSuggestions';
 import { AgainstCard, FormSource, PasteSource, UploadSource } from './PayloadPanels';
 import { ResultCard, firstToShow, type ResultState } from './ResultCard';
 import { failed, fetchProjects, fetchSpecDocument, fetchVersions, runCheck, type ProjectChoice, type VersionChoice } from './checkApi';
@@ -446,6 +448,14 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const reason = onSchema ? schemaReason : (targetReason ?? draft.reason);
   const checking = onSchema ? test.validating || files.checking !== null : result.phase === 'checking';
 
+  /** Pick a schema: in the list, or from the suggested ones. */
+  const pickSchema = (next: BenchSchemaSelection | null) => {
+    selectSchema(next);
+    setSchema(next ? schemaParam(next.ref, revisionRef) : '');
+    files.forget();
+  };
+  const schemaWaitsFor = !chosenProject || !chosenVersion ? 'Choose a project and a version first.' : null;
+
   /** Check the payload — or each uploaded file — against the picked schema. */
   const checkSchema = (changed: { ignore?: IgnoreRule[] } = {}) => {
     setSaved(null);
@@ -648,15 +658,16 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
                 schemaPicker={
                   <SchemaPicker
                     test={test}
-                    waitingFor={!chosenProject || !chosenVersion ? 'Choose a project and a version first.' : null}
-                    onSelect={(next) => {
-                      selectSchema(next);
-                      setSchema(next ? schemaParam(next.ref, revisionRef) : '');
-                      files.forget();
-                    }}
+                    waitingFor={schemaWaitsFor}
+                    onSelect={pickSchema}
                   />
                 }
-                schemaDetail={<SchemaDetail test={test} document={document} />}
+                schemaDetail={
+                  <>
+                    <SchemaDetail test={test} document={document} />
+                    <SchemaSuggestions test={test} profile={profile} mode={mode} ignore={schemaIgnore} waitingFor={schemaWaitsFor} onPick={pickSchema} />
+                  </>
+                }
               />
 
               <section className="ppub-card" aria-labelledby="ctk-payload-h" data-testid="ctk-payload">

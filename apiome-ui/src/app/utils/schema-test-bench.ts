@@ -96,6 +96,8 @@ export interface BenchValidationPayload {
    * strictness, a reading or ignore rules. Read it with `readSchemaEntry` (`@lib/contracts-check-schema`).
    */
   report?: unknown;
+  /** The schemas the payload fits: present when the call asked to `detect` one (SCT-9.12). Read it with `readSuggestions`. */
+  suggestions?: unknown;
 }
 
 /** One generated payload (REST `SynthesizedInstance`, trimmed to what the bench shows). */

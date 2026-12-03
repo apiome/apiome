@@ -193,7 +193,7 @@ def test_an_old_request_gets_the_same_response_shape(body: Dict[str, Any], accep
         response = _post(accept=accept, **body)
     assert response.status_code == 200
     assert response.headers["content-type"] == "application/json"
-    assert set(response.json()) == set(SchemaInstanceValidationResponse.model_fields) - {"report"}
+    assert set(response.json()) == set(SchemaInstanceValidationResponse.model_fields) - {"report", "suggestions"}
 
 
 def test_an_old_request_reads_no_workspace_settings() -> None:

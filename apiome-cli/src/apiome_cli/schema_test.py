@@ -18,6 +18,9 @@ is judged by its verdict instead of ``valid``: *passed* or *failed* against the 
 is an error. A payload that passed while part of it could not be checked is an error only with
 ``--fail-on-unchecked``. Generated cases are never judged this way.
 
+**Find the schema (SCT-9.12, #7487).** With ``--detect`` no schema is named, so every payload is *unchecked*: an
+error case that carries the server's ranked ``suggestions``.
+
 **Exit code.** Failures dominate: any failed case exits
 :data:`~apiome_cli.exit_codes.EXIT_SCHEMA_TEST_FAILED` (6); otherwise any error case
 exits :data:`~apiome_cli.exit_codes.EXIT_ERROR` (1); otherwise
@@ -30,6 +33,7 @@ not run" in CI.
 from __future__ import annotations
 
 import json
+import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
@@ -110,6 +114,8 @@ class SchemaTestCase:
             validator actually reported).
         report: The server's Contracts report entry, when one was asked for; ``--json`` leaves the
             key out without one.
+        suggestions: With ``--detect``, the schemas the server tried: ``tried`` and the best of them in
+            ``schemas``. ``--json`` leaves the key out without it.
     """
 
     id: str
@@ -125,6 +131,7 @@ class SchemaTestCase:
     findings: list[dict[str, Any]] = field(default_factory=list)
     mutation: Optional[dict[str, Any]] = None
     report: Optional[dict[str, Any]] = None
+    suggestions: Optional[dict[str, Any]] = None
 
     def as_dict(self) -> dict[str, Any]:
         """The stable ``--json`` shape of this case."""
@@ -144,6 +151,8 @@ class SchemaTestCase:
         }
         if self.report is not None:
             shape["report"] = self.report
+        if self.suggestions is not None:
+            shape["suggestions"] = self.suggestions
         return shape
 
 
@@ -439,6 +448,7 @@ def _case_from_report(
         status = STATUS_PASSED
         message = "valid" if verdict == "passed" else "invalid, as expected"
     valid = response.get("valid")
+    suggestions = response.get("suggestions")
     return SchemaTestCase(
         id=f"{source}:{payload.name}",
         name=payload.name,
@@ -452,7 +462,45 @@ def _case_from_report(
         message=message,
         findings=_findings_list(response.get("findings")),
         report=contract,
+        suggestions=suggestions if isinstance(suggestions, dict) else None,
     )
+
+
+def suggestion_lines(suggestions: Any) -> list[str]:
+    """The schemas a payload was tried against, best first, as ``--detect`` prints them.
+
+    Args:
+        suggestions: A case's ``suggestions`` (anything else gives no lines).
+
+    Returns:
+        One line per schema — its place, its name, how the payload did, what to type to check against it —
+        and one for those the server did not list.
+    """
+    if not isinstance(suggestions, Mapping):
+        return []
+    listed = [item for item in suggestions.get("schemas") or [] if isinstance(item, Mapping)]
+    lines = []
+    for place, item in enumerate(listed, start=1):
+        errors = item.get("errors") or 0
+        outcome = f"{errors} error{'' if errors == 1 else 's'}" if errors else str(item.get("verdict"))
+        declares = f"declares {item.get('declared_properties')} of {item.get('payload_properties')} properties"
+        likely = " [likely]" if item.get("confident") else ""
+        anything = " [accepts nearly anything]" if item.get("accepts_nearly_anything") else ""
+        lines.append(f"{place}. {item.get('name')}{likely}{anything} — {outcome}, {declares} ({_how_to_name(item)})")
+    more = int(suggestions.get("tried") or 0) - len(listed)
+    if more > 0:
+        lines.append(f"and {more:,} more")
+    return lines
+
+
+def _how_to_name(item: Mapping[str, Any]) -> str:
+    """The option that checks against a suggested schema."""
+    ref = item.get("ref")
+    if ref == "local":
+        return "leave out --schema"
+    if isinstance(ref, str):
+        return f"--schema {shlex.quote(ref.removeprefix('local/'))}"
+    return f"--pointer {shlex.quote(str(item.get('pointer')))}"
 
 
 def _contract_findings_summary(errors: Sequence[Mapping[str, Any]]) -> str:
@@ -723,6 +771,7 @@ def _case_detail_text(case: Mapping[str, Any]) -> str:
         for finding in _findings_list(contract.get("findings")):
             if not finding.get("ignored"):
                 lines.append(f"{finding.get('severity')} {finding.get('code')} {format_finding(finding)}")
+        lines.extend(suggestion_lines(case.get("suggestions")))
         return "\n".join(lines)
     for finding in case.get("findings") or []:
         if not isinstance(finding, dict):
@@ -740,6 +789,8 @@ def render_human(report: Mapping[str, Any]) -> list[str]:
     failed = int(summary.get("failed", 0))
     errors = int(summary.get("errors", 0))
     verdict = "passed" if failed == 0 and errors == 0 else "FAILED"
+    if any(case.get("suggestions") for case in report.get("cases") or []):
+        verdict = "no schema named, so nothing was checked"
     lines = [
         f"Schema test for {report.get('schema_ref')} — {verdict}",
         (

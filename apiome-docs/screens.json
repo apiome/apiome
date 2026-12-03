@@ -3302,6 +3302,31 @@
       ]
     },
     {
+      "id": "contracts-check-schema-suggest",
+      "route": "/ade/dashboard/contracts/check",
+      "waitFor": "[data-testid=\"ctk-suggestion\"]",
+      "scrollTo": "[data-testid=\"ctk-suggest-reason\"]",
+      "data": "fixture:hive-a11y/contracts-check-schema-suggest.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsCheck/ContractsCheckClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/SchemaCheck.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/SchemaSuggestions.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/PayloadPanels.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/CheckOptions.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/WindowedRows.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/useSchemaPayloadTest.ts",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/SchemaTargetPicker.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchPayloadEditor.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchGeneratedPanel.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchFindingsList.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/SchemaEntryResult.tsx",
+        "apiome-ui/lib/contracts-check.ts",
+        "apiome-ui/lib/contracts-check-schema.ts"
+      ]
+    },
+    {
       "id": "contracts-check-har",
       "route": "/ade/dashboard/contracts/check",
       "waitFor": "[data-testid=\"ctk-entries\"]",
