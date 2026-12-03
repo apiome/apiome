@@ -2,7 +2,7 @@
 title: "Check a payload"
 description: Check a request or response against a version, in the app, CLI or API.
 sidebar_position: 3
-tags: [contracts, testing, openapi, servers, path templates, provider, consumer, rest api, cli, junit, sarif, markdown, xml, ndjson, server-sent events, binary]
+tags: [contracts, testing, schema, payload test, openapi, servers, path templates, provider, consumer, rest api, cli, junit, sarif, markdown, xml, ndjson, server-sent events, binary]
 ---
 
 import Screenshot from '@site/src/components/Screenshot';
@@ -12,6 +12,9 @@ of this project version? Before anything is checked, each [exchange](exchange-fo
 land on exactly one operation of the spec. This page explains how to run a check
 [in the app](#in-the-app), [from the CLI](#from-the-cli) or [from the API](#from-the-api), how each
 exchange finds its operation, and what you see when it does not.
+
+A payload with no request or response around it — an object you built, a fixture, a message body —
+is checked against **one schema** instead: see [Check against a schema](#check-against-a-schema).
 
 ## In the app
 
@@ -41,10 +44,13 @@ item, the **Project** list offers that item too.
 
 In **Against**:
 
-1. **Choose the "Project"**.
-2. **Choose the "Version"**. Drafts are listed too, marked **— draft**. The first version is chosen
+1. Keep **An operation** to check a request, a response or both. **Click "A schema"** for a payload
+   on its own, and continue with [Check against a schema](#check-against-a-schema). A version with
+   no HTTP operations opens on **A schema**, and a line under the choice says why.
+2. **Choose the "Project"**.
+3. **Choose the "Version"**. Drafts are listed too, marked **— draft**. The first version is chosen
    for you.
-3. Leave **Operation** empty to **Detect from the request**: the method and URL find the operation.
+4. Leave **Operation** empty to **Detect from the request**: the method and URL find the operation.
    To pick one yourself, **type in "Operation"** to search the version's operations and choose one —
    by its `operationId`, or as `METHOD /path` when it has none. You need this when you only have a
    body.
@@ -106,10 +112,62 @@ the first failed one. **Click a verdict** in the list to read that exchange.
 | *No operation was checked … This path has POST* | The path exists but not with that method. | Change the method, or pick the **Operation**. |
 | **The check could not run.** | The version could not be read, or a limit was reached. The banner says which. | **Click "Try again"**. |
 
+### Check against a schema
+
+Use **A schema** when you have a payload and no request or response around it. It is the same
+payload test as the [**Test bench**](../../build/versions.mdx#test-bench) tab of a version or a
+Catalog item: the same payload gets the same result in both. The version needs schemas, not
+operations.
+
+<Screenshot id="contracts-check-schema" alt="Check a payload with A schema chosen: the project, version and schema pickers, a payload in the editor, and the apiome schema test command" />
+
+1. In **Against**, **click "A schema"**, then **choose the "Project"** and the **"Version"**.
+2. **Choose the "Schema"**. The list has the version's **Operation bodies** (the body of a request
+   or a response), its **Component schemas** and the workspace's **Registry types**. The schema's
+   reference is shown under the pickers; for a schema of the version, **click "Preview of …"** to
+   read it.
+3. In **Your payload**, **type or paste the payload** in the editor. Or:
+   - **Click "Upload files"** to check several files at once — up to 50. Each file is checked on its
+     own. Click a file's name to see it in the editor; **click "Remove the files"** to go back to
+     one payload.
+   - **Click "Generate payloads"** to get payloads made from the schema — ones that fit, and ones
+     that must not. Click one to load it. It is marked **Synthetic**.
+4. Choose the **Strictness**, and how to **Read the payload as**: **Provider** (the payload must
+   satisfy the schema) or **Consumer** (the payload lists the fields you rely on). See
+   [Provider and consumer reading of a payload](contract-findings.mdx#provider-and-consumer-reading-of-a-payload).
+5. **Click "Check"**. While the check cannot run, the button is disabled and says why: *Choose a
+   schema first.* or *Type, paste or upload a payload first.*
+
+<Screenshot id="contracts-check-schema-result" alt="A failed schema check: the verdict for the schema Order, four tiles, the required property that is missing, and findings with Spec expects beside You sent" />
+
+**Result** shows:
+
+- The **verdict** — **Passed**, **Failed** or **Unchecked** — with the schema, the strictness and
+  the reading it was judged under.
+- Four tiles: **Errors**, **Warnings**, **Unchecked** and **Ignored**.
+- **Required, and missing** — the required properties the payload leaves out, by name.
+- The **findings**, each with its [rule code](contract-findings.mdx#payload-rules), where it is in
+  the payload and in the spec, and **Spec expects** beside **You sent**. **Click the place** (for
+  example *at /total*) to show it in the editor, where each finding is also marked.
+- For several files, a list of the files with each verdict. It opens on the first file that
+  failed; **click a verdict** to read another file.
+
+| The result says | What it means | What to do |
+| --- | --- | --- |
+| **Passed** — *The payload fits …* | No error was found. | Nothing. |
+| **Failed** | At least one error. | Read the findings; fix the payload or the schema. |
+| **Unchecked**, with the reason under **Not checked** | The payload could not be read, for example it is not JSON. | Fix the payload and check again. |
+| *Strictness and reading were not applied.* | The schema is not from an OpenAPI or Swagger document — a registry type, or an XML grammar. The payload is still validated as plain JSON Schema or XML. | Read **Payload is valid** or **Payload is invalid** and its findings. |
+| **The check could not run.** | The schema or the version could not be read. The banner says why. | **Click "Try again"**. |
+
+[**Ignore with a reason**](#ignore-a-finding) works here too. **Save as a contract case** does not
+yet: a contract case holds a request or a response, and the button says so.
+
 ### Ignore a finding
 
 To leave a finding out of this check, **click "Ignore with a reason"** on it. Choose **Where** —
-only at that place, anywhere in the operation, or everywhere — **type a "Reason"** (required) and
+only at that place, anywhere in the operation (or, for a schema check, anywhere in the schema), or
+everywhere — **type a "Reason"** (required) and
 **click "Ignore"**. The check runs again and the finding is counted under **Ignored**. **Click
 "Stop ignoring"** to bring it back. The rule lasts for this check only: saved contracts keep their
 own ignore rules.
@@ -132,12 +190,17 @@ contract yet, the dialog gives the `apiome contract push` command that creates o
 ### The same, from anywhere
 
 The card beside the form shows the same check as an `apiome contract check` command, a `curl` of
-the REST call and a GitHub Action step. It follows what you choose on the page.
+the REST call and a GitHub Action step. It follows what you choose on the page. For
+**A schema** it shows [`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema), a
+`curl` of the [schema call](#against-a-schema) and a pipeline step that runs the command. One
+`curl` checks one payload; the command takes every file you uploaded.
 
 ### What the page keeps
 
 The project, version, operation, strictness, reading and tab are kept in the address, so you can
-share or bookmark a check's set-up. **Your payload is never kept**: it is not in the address, not
+share or bookmark a check's set-up. A schema check keeps `against=schema` and the schema in
+`schema`, with the strictness in `profile` and the reading in `mode`. An address saved before
+**A schema** existed opens as it always did. **Your payload is never kept**: it is not in the address, not
 in the browser's storage and not in the command card. It leaves the page only in the check call
 itself, and Apiome stores nothing from that call. Credential values are never shown in findings.
 
@@ -524,11 +587,10 @@ audit.
 
 Some payloads have no request or response around them: an object you built, a fixture, a message
 body. Check such a payload against **one schema** of a version. The version needs schemas, not
-operations. This is in the REST API and, as
-[`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema), in the CLI. The **Check** tab does
-not offer it yet.
+operations. This is in the app as [**A schema**](#check-against-a-schema) on the **Check** tab, in the
+REST API and, as [`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema), in the CLI.
 
-`POST /v1/tenants/{tenant}/schemas/{ref}/validate` is the call the
+`POST /v1/tenants/{tenant}/schemas/{ref}/validate` is the call the **Check** tab, the
 [**Test bench**](../../build/versions.mdx#test-bench) and `apiome schema test` make. Add a `profile`,
 a `mode` or `ignore` rules to it, and the answer carries a contract `report` as well:
 

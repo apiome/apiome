@@ -2,7 +2,7 @@
 
 /**
  * The cards a check is built on (SCT-6.2, #7404), to `docs/mockups/contract-testing/check.html`:
- * **Against** (project, version, operation) and the three payload tabs of **Your payload** —
+ * **Against** (project, version, and an operation or — SCT-9.5 — a schema) and the three payload tabs of **Your payload** —
  * {@link FormSource} (a request and a response, typed), {@link PasteSource} (raw HTTP, a curl
  * command or exchange JSON, detected) and {@link UploadSource} (a HAR capture or exchange files,
  * listed, filtered and chosen). They hold no state of their own beyond a filter box: the page owns
@@ -11,8 +11,8 @@
 
 import * as React from 'react';
 import { FileUp, Filter } from 'lucide-react';
-import { Badge, Button, Input, MethodChip, Textarea } from '@/app/components/ui';
-import type { BodyMarker, SpecOperation } from '@lib/contracts-check';
+import { Badge, Button, Input, MethodChip, Segmented, SegmentedItem, Textarea } from '@/app/components/ui';
+import { AGAINST, AGAINST_LABEL, type Against, type BodyMarker, type SpecOperation } from '@lib/contracts-check';
 import {
   FORM_METHODS,
   MAX_EXCHANGES,
@@ -57,6 +57,15 @@ export interface AgainstCardProps {
   onProject: (slug: string) => void;
   onVersion: (label: string) => void;
   onOperation: (value: string) => void;
+  /** What the payload is checked against (SCT-9.5). */
+  against: Against;
+  onAgainst: (against: Against) => void;
+  /** Why the page chose what it is checked against, or `null` when the user or the address did. */
+  againstNote?: string | null;
+  /** The schema picker, drawn in the operation's place under **A schema**. */
+  schemaPicker?: React.ReactNode;
+  /** What belongs under the pickers for the picked schema (its reference, a preview, a failed read). */
+  schemaDetail?: React.ReactNode;
 }
 
 /**
@@ -76,6 +85,21 @@ export function AgainstCard(props: AgainstCardProps) {
         </span>
         Against
       </h2>
+      {/* Its own row, so the control keeps its width in the card's column. */}
+      <div>
+        <Segmented size="sm" aria-labelledby="ctk-against-h" value={props.against} onValueChange={(value) => props.onAgainst(value as Against)}>
+          {AGAINST.map((item) => (
+            <SegmentedItem key={item} value={item} data-testid={`ctk-against-${item}`}>
+              {AGAINST_LABEL[item]}
+            </SegmentedItem>
+          ))}
+        </Segmented>
+      </div>
+      {props.againstNote ? (
+        <p className="ppub-hint" data-testid="ctk-against-note">
+          {props.againstNote}
+        </p>
+      ) : null}
       <div className="ctk-grid3">
         <div className="ppub-field">
           <label className="ppub-field__label" htmlFor="ctk-project">
@@ -118,6 +142,9 @@ export function AgainstCard(props: AgainstCardProps) {
             ))}
           </select>
         </div>
+        {props.against === 'schema' ? (
+          props.schemaPicker
+        ) : (
         <div className="ppub-field">
           <label className="ppub-field__label" htmlFor="ctk-operation">
             Operation
@@ -148,7 +175,9 @@ export function AgainstCard(props: AgainstCardProps) {
                 : `Type to search ${count(operations.length, 'operation')}. Pick one when you only have a body.`)}
           </p>
         </div>
+        )}
       </div>
+      {props.against === 'schema' ? props.schemaDetail : null}
     </section>
   );
 }

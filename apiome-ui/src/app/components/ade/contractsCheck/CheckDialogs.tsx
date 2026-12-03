@@ -5,7 +5,8 @@
  * `docs/mockups/contract-testing/check.html`:
  *
  * * {@link IgnoreDialog} — ignore one finding **for this check only**: the rule, where it applies
- *   (only at the finding's place, anywhere in its operation, or everywhere) and a required reason.
+ *   (only at the finding's place, anywhere in its operation or its schema, or everywhere) and a
+ *   required reason.
  * * {@link SaveCaseDialog} — keep what was checked as a case of a saved contract: the contract
  *   picker (the project's contracts), the case's name and, for an exchange, whether the spec must
  *   accept or reject it. The workflow trace page (SCT-6.6) saves a whole trace with it. apiome-rest
@@ -44,10 +45,12 @@ import type { ContractRow } from '@lib/contracts-overview';
 import { NEW_CONTRACT_ROUTE } from '@lib/contracts-list';
 import { failed, fetchProjectContracts, saveCase } from './checkApi';
 
-/** The finding an ignore is asked for, with its exchange's operation. */
+/** The finding an ignore is asked for, with its exchange's operation or — for a payload checked against a schema — its schema. */
 export interface IgnoreRequest {
   finding: Finding;
   operation: OperationRef | null;
+  /** The schema's name (SCT-9.5); the rule can then apply anywhere in that schema. */
+  schema?: string | null;
 }
 
 /**
@@ -101,6 +104,7 @@ export function IgnoreDialog({
               >
                 {finding?.exchangePointer ? <option value="pointer">Only at {finding.exchangePointer}</option> : null}
                 {request?.operation ? <option value="operation">Anywhere in {operationName(request.operation)}</option> : null}
+                {request?.schema ? <option value="schema">Anywhere in the schema {request.schema}</option> : null}
                 <option value="everywhere">Everywhere</option>
               </select>
             </div>
@@ -132,7 +136,7 @@ export function IgnoreDialog({
             disabled={why !== null}
             title={why ?? undefined}
             aria-describedby={why ? 'ctk-ignore-why' : undefined}
-            onClick={() => finding && onIgnore(ignoreRule(finding, scope, request?.operation ?? null, reason))}
+            onClick={() => finding && onIgnore(ignoreRule(finding, scope, request?.operation ?? null, reason, request?.schema ?? null))}
             data-testid="ctk-ignore-confirm"
           >
             Ignore

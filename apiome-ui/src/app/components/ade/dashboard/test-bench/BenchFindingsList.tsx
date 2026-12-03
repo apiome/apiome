@@ -8,6 +8,12 @@
  * payload editor), and the diagnostics that limited the check, kept visually distinct from
  * failures of the payload itself.
  *
+ * Since SCT-9.5 (#7480) a result that the contract rules judged — the validate call named a
+ * strictness and a reading, and the schema is from an OpenAPI document — reads as a contract check
+ * does ({@link SchemaEntryResult}): a verdict, **Spec expects** beside **You sent**, and the
+ * required properties the payload leaves out, by name. Any other schema (a registry type, an XML
+ * grammar) keeps the plain validation below, and says why strictness and reading did not apply.
+ *
  * Bounded per IXH-3.6: above {@link TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE} rows the list is
  * windowed (`computeWindowedRange`, spacer rows keep the scrollbar honest, a "windowed" note
  * makes the behavior discoverable), and a server-side `truncated` report states
@@ -20,6 +26,9 @@ import { TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE } from '@/app/utils/preview-budget
 import { computeWindowedRange } from '@/app/utils/windowed-rows';
 import { Badge } from '@/app/components/ui/Badge';
 import type { BenchFinding, BenchValidationPayload } from '@/app/utils/schema-test-bench';
+import type { Finding, IgnoreRule } from '@lib/contracts-check';
+import { judgedEntry, notJudgedReason } from '@lib/contracts-check-schema';
+import { SchemaEntryResult } from './SchemaEntryResult';
 
 /** Uniform row height for the windowed list (px). */
 const FINDING_ROW_HEIGHT = 56;
@@ -31,6 +40,12 @@ export interface BenchFindingsListProps {
   result: BenchValidationPayload | null;
   /** Called when a finding row is activated (click/Enter) — reveals it in the editor. */
   onSelectFinding: (finding: BenchFinding) => void;
+  /** This check's ignore rules, for a judged result (the Contracts page only). */
+  ignore?: readonly IgnoreRule[];
+  /** Ignore a judged finding; without it no finding offers **Ignore with a reason**. */
+  onIgnore?: (finding: Finding) => void;
+  /** Stop ignoring by rule index. */
+  onStopIgnoring?: (rule: number) => void;
 }
 
 /** The status line: valid / invalid / not-validated, with the honest `valid: null` case. */
@@ -126,7 +141,7 @@ function FindingRow({
 /**
  * Render a validation result. Renders nothing before the first run so the bench opens quiet.
  */
-export function BenchFindingsList({ result, onSelectFinding }: BenchFindingsListProps) {
+export function BenchFindingsList({ result, onSelectFinding, ignore, onIgnore, onStopIgnoring }: BenchFindingsListProps) {
   const [scrollTop, setScrollTop] = useState(0);
   const [focusedIndex, setFocusedIndex] = useState<number | null>(null);
 
@@ -168,12 +183,30 @@ export function BenchFindingsList({ result, onSelectFinding }: BenchFindingsList
   );
 
   const diagnostics = result.diagnostics ?? [];
+  const entry = judgedEntry(result);
+  const notJudged = notJudgedReason(result);
 
   return (
     <section data-testid="test-bench-findings" className="vdlg-stack" aria-label="Validation result">
-      <StatusLine result={result} />
+      {entry ? (
+        <SchemaEntryResult
+          entry={entry}
+          onReveal={(finding) => onSelectFinding({ pointer: finding.exchangePointer, keyword: finding.keyword ?? finding.code, message: finding.message })}
+          ignore={ignore}
+          onIgnore={onIgnore}
+          onStopIgnoring={onStopIgnoring}
+        />
+      ) : (
+        <StatusLine result={result} />
+      )}
 
-      {result.truncated ? (
+      {notJudged ? (
+        <p className="hive-quiet" data-testid="test-bench-not-judged">
+          Strictness and reading were not applied. {notJudged}
+        </p>
+      ) : null}
+
+      {!entry && result.truncated ? (
         <p
           data-testid="test-bench-findings-truncated"
           className="vdlg-bench__truncated"
@@ -183,7 +216,7 @@ export function BenchFindingsList({ result, onSelectFinding }: BenchFindingsList
         </p>
       ) : null}
 
-      {findings.length > 0 ? (
+      {!entry && findings.length > 0 ? (
         <div
           className={windowed ? 'overflow-y-auto' : undefined}
           style={windowed ? { height: FINDINGS_VIEWPORT_HEIGHT } : undefined}

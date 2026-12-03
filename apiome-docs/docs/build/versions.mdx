@@ -188,9 +188,24 @@ See [External references and cycles](./external-references.mdx).
 
 ## Test bench
 
-The **Test bench** tab checks a payload against any schema in the project: pick a schema, paste or
-generate a payload, and **click “Validate”**. Findings point at the line that failed; saved
-payloads become a test suite. It needs a project with a slug.
+The **Test bench** tab checks a payload against any schema in the project. It needs a project with
+a slug.
+
+1. **Choose the "Schema"**: an operation body, a component schema or a registry type.
+2. **Type or paste the payload**, or **click “Generate payloads”** and load one.
+3. Choose the **Strictness** (**Strict**, **Balanced** or **Lenient**) and how to **Read the payload
+   as**: **Provider** or **Consumer**. They are the ones a
+   [contract check](../ship/contracts/contract-findings.mdx#strictness-profiles) uses.
+4. **Click “Validate”**.
+
+The result gives the verdict (**Passed**, **Failed** or **Unchecked**), the required properties the
+payload leaves out by name, and each finding with **Spec expects** beside **You sent**. **Click a
+finding's place** (for example *at /total*) to show it in the editor, where each finding is also
+marked. Saved payloads become a test suite.
+
+For a schema that is not from an OpenAPI or Swagger document — a registry type, or an XML grammar —
+strictness and reading do not apply, and the result says so. The payload is still validated, and
+the result reads **Payload is valid** or **Payload is invalid** with the findings.
 
 A schema is checked **as the spec writes it**: the Test bench reads the schema from the version's
 OpenAPI document, the same document a [contract check](../ship/contracts/check-a-payload.mdx) reads,
@@ -218,8 +233,12 @@ a regression. Read the finding, then fix the payload or change what the suite ex
 
 The Test bench checks one body against one schema. For a whole request or response, **click “Use
 Contracts”** to open [Check a payload](../ship/contracts/check-a-payload.mdx#where-to-start-from).
+The same payload test is on that page as
+[**A schema**](../ship/contracts/check-a-payload.mdx#check-against-a-schema), where you can also check
+several files at once, ignore a finding with a reason and copy the `apiome schema test` command. The
+same payload gets the same result in both places.
 
-<Screenshot id="versions-test-bench" alt="The Test bench tab: a schema picker, a payload editor with one finding, generated payloads and saved test payloads" />
+<Screenshot id="versions-test-bench" alt="The Test bench tab: a schema picker, a payload editor, Strictness and reading, a failed result with Spec expects beside You sent, generated payloads and saved test payloads" />
 
 ## Discussion
 

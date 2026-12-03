@@ -17,7 +17,7 @@
         <div class="min-w-0">
           <div class="crumbs"><a href="../home/overview.html">Acme Corp</a><i data-lucide="chevron-right"></i><a href="overview.html">Contracts</a><i data-lucide="chevron-right"></i><span>Check</span></div>
           <h1 class="page-title">Check a payload</h1>
-          <p class="page-desc">See whether a request or response fits an operation of your spec.</p>
+          <p class="page-desc">See whether a request, a response or a payload on its own fits your spec.</p>
         </div>
         <div class="page-actions">
           <button class="btn" data-action="open" data-target="save-dialog"><i data-lucide="bookmark-plus"></i>Save as a contract case</button>
@@ -37,10 +37,12 @@
 
   <div class="page-body">
     <div class="ctr-split">
-      <div class="col gap-4">
+      <div id="ag">
+      <div class="col gap-4" data-tab-panel="ag-0">
 
         <section class="card card--pad col gap-3" aria-labelledby="s1">
           <div class="ctr-step"><span class="step__num">1</span><h2 class="t-h4" id="s1">Against</h2></div>
+          <div class="field"><label>Check against</label><div class="segmented segmented--sm" role="group" aria-label="Check against" data-tabs="ag"><button class="is-active" data-action="tab" data-target="ag-0">An operation</button><button data-action="tab" data-target="ag-1">A schema</button></div></div>
           <div class="grid grid-3">
             <div class="field"><label for="proj">Project</label><select class="select" id="proj"><option>Payments API</option><option>Ledger API</option></select></div>
             <div class="field"><label for="ver">Version</label><select class="select" id="ver"><option>3.1.0 — draft</option><option>3.0.2 — latest published</option><option>3.0.1</option></select></div>
@@ -143,6 +145,68 @@ Location: /v3/payments/pay_9f31</textarea></div>
         </section>
       </div>
 
+      <!-- Against: A schema (SCT-9.5, #7480). The Test bench's payload test, behind this page's pickers. -->
+      <div class="col gap-4" data-tab-panel="ag-1" hidden>
+
+        <section class="card card--pad col gap-3" aria-labelledby="k1">
+          <div class="ctr-step"><span class="step__num">1</span><h2 class="t-h4" id="k1">Against</h2></div>
+          <div class="field"><label>Check against</label><div class="segmented segmented--sm" role="group" aria-label="Check against" data-tabs="ag"><button data-action="tab" data-target="ag-0">An operation</button><button class="is-active" data-action="tab" data-target="ag-1">A schema</button></div></div>
+          <div class="grid grid-3">
+            <div class="field"><label for="kproj">Project</label><select class="select" id="kproj"><option>Shop API</option><option>Payments API</option></select></div>
+            <div class="field"><label for="kver">Version</label><select class="select" id="kver"><option>2.0.0</option><option>1.4.1</option></select></div>
+            <div class="field"><label for="ksch">Schema</label><select class="select" id="ksch"><option>Select a schema…</option><optgroup label="Operation bodies"><option>POST /orders — request body (Order)</option></optgroup><optgroup label="Component schemas"><option selected>Order (record)</option><option>OrderLine (record)</option></optgroup><optgroup label="Registry types"><option>std/v0/primitives/email</option></optgroup></select></div>
+          </div>
+          <details><summary class="t-xs t-subtle">Preview of Order</summary><pre class="code code--dark"><span>{ "type": "object", "required": ["id"],</span>
+<span>  "properties": { "id": { "type": "integer" }, "total": { "type": "number", "minimum": 0 } } }</span></pre></details>
+        </section>
+
+        <section class="card card--pad col gap-3" aria-labelledby="k2">
+          <div class="ctr-step"><span class="step__num">2</span><h2 class="t-h4" id="k2">Your payload</h2></div>
+          <div class="field"><label>Payload</label><textarea class="textarea input--mono" style="min-height:140px">{
+  "total": "12.50",
+  "note": "leave at the door"
+}</textarea></div>
+          <div class="row wrap gap-2"><button class="btn btn--sm"><i data-lucide="file-up"></i>Upload files</button><span class="t-xs t-subtle">Several JSON files are checked one by one, up to 50. Read in this page: nothing is sent until you check.</span></div>
+          <div class="row wrap gap-2 t-xs"><span class="badge badge--outline">order-1.json</span><span class="badge badge--outline">order-2.json</span><span class="badge badge--outline">order-3.json</span><button class="btn btn--link btn--sm">Remove the files</button></div>
+          <div class="row wrap gap-2"><button class="btn btn--sm"><i data-lucide="sparkles"></i>Generate payloads</button><span class="t-xs t-subtle">Payloads made from the schema: ones that fit, and ones that must not.</span></div>
+          <div class="row wrap gap-4">
+            <div class="field"><label>Strictness</label><div class="segmented segmented--sm" role="group" aria-label="Strictness"><button class="is-active">Strict</button><button>Balanced</button><button>Lenient</button></div></div>
+            <div class="field"><label>Read the payload as</label><div class="segmented segmented--sm" role="group" aria-label="Reading"><button class="is-active" title="The payload must satisfy the schema">Provider</button><button title="The payload lists the fields you rely on; missing optional fields are fine">Consumer</button></div></div>
+          </div>
+        </section>
+
+        <section class="card card--pad col gap-3" aria-labelledby="kres-h" aria-live="polite">
+          <div class="row-between wrap gap-2">
+            <div class="row gap-2"><h2 class="t-h4" id="kres-h">Result</h2><span class="badge badge--dot" data-status="failed">Failed</span></div>
+            <div class="row gap-2 t-sm"><span class="mono t-xs t-subtle">schema Order · strict · provider reading</span></div>
+          </div>
+          <div class="ctr-tiles">
+            <div class="ctr-tile"><div class="t-caps">Errors</div><div class="ctr-tile__v">3</div></div>
+            <div class="ctr-tile"><div class="t-caps">Warnings</div><div class="ctr-tile__v">0</div></div>
+            <div class="ctr-tile"><div class="t-caps">Unchecked</div><div class="ctr-tile__v">0</div></div>
+            <div class="ctr-tile"><div class="t-caps">Ignored</div><div class="ctr-tile__v">0</div></div>
+          </div>
+          <div class="t-xs t-subtle">Required, and missing: <span class="mono">id</span></div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">the payload at /total does not satisfy its schema (type)</span><span class="ctr-code">payload.schema</span></div>
+            <div class="t-xs t-subtle mono">at /total · spec #/components/schemas/Order/properties/total/type</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span class="diff-del">"total": { "type": "number", "minimum": 0 }</span></pre></div><div><div class="t-caps mb-1">You sent</div><pre class="code code--dark"><span class="diff-add">"12.50"</span></pre></div></div>
+            <div class="row gap-2"><button class="btn btn--sm" data-action="open" data-target="ignore-dialog"><i data-lucide="eye-off"></i>Ignore with a reason</button></div>
+          </div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">the payload leaves out 'id' (integer), which the schema requires</span><span class="ctr-code">payload.schema</span></div>
+            <div class="t-xs t-subtle mono">at /id · spec #/components/schemas/Order/required</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span class="diff-del">"id": { "type": "integer" }</span></pre></div><div><div class="t-caps mb-1">You sent</div><pre class="code code--dark"><span>Required, and missing</span></pre></div></div>
+          </div>
+          <div class="ctr-finding">
+            <div class="ctr-finding__head"><span class="badge badge--danger">Error</span><span class="t-600">the payload has 'note', which the schema does not declare</span><span class="ctr-code">payload.undeclared</span></div>
+            <div class="t-xs t-subtle mono">at /note · spec #/components/schemas/Order</div>
+            <div class="ctr-ea"><div><div class="t-caps mb-1">Spec expects</div><pre class="code code--dark"><span>Declares id, total</span></pre></div></div>
+          </div>
+        </section>
+      </div>
+      </div>
+
       <aside class="ctr-aside" aria-label="This check">
         <section class="card card--pad ctr-cli" aria-label="The same from anywhere">
           <div class="row-between mb-2"><div class="t-caps">The same, from anywhere</div><button class="btn btn--ghost btn--sm btn--icon" aria-label="Copy" data-tip="Copy"><i data-lucide="copy"></i></button></div>
@@ -215,6 +279,15 @@ Location: /v3/payments/pay_9f31</textarea></div>
     <li>Failed: findings grouped by part (request path / query / headers / body, response status / headers / body), each with the spec fragment beside what was sent; body findings are also marked in the body editor’s gutter, and the operation links to the spec viewer.</li>
     <li>Error: one inline banner — “The check could not run: version 3.1.0 is not readable — try again.” Problem details from REST are shown as text, never as JSON.</li>
     <li>Read-only: checking needs only <code>contracts:check</code>; <i>Save as a contract case</i> is hidden without <code>contracts:edit</code>.</li>
+  </ul>
+  <h4>Against: A schema (SCT-9.5, #7480)</h4>
+  <ul>
+    <li><b>Against</b> has <i>An operation</i> | <i>A schema</i>. An operation is the default; a version with no HTTP operations opens on <i>A schema</i> and says why. The address keeps <code>against</code>, <code>schema</code>, <code>profile</code> and <code>mode</code>, never the payload.</li>
+    <li><i>A schema</i> is the Test bench's own payload test (the same picker, editor, validate call, <i>Generate</i> and findings list), behind this page's project and version pickers. It reads <code>GET /v1/tenants/{t}/schemas/{ref}/targets</code> and sends <code>POST /v1/tenants/{t}/schemas/{ref}/validate</code> with <code>profile</code>, <code>mode</code> and <code>ignore</code> (SCT-9.3); <i>Generate</i> sends <code>POST …/schemas/{ref}/synthesize</code>.</li>
+    <li>Both this page and the Test bench tab of a version or a Catalog item show <i>Strictness</i> and <i>Provider</i> / <i>Consumer</i>, each finding with <i>Spec expects</i> beside <i>You sent</i>, and the required properties the payload leaves out, by name. The same payload gets the same result in both.</li>
+    <li>Only this page has: upload of several files (each checked on its own, listed with its verdict), <i>Ignore with a reason</i> (only here, anywhere in this schema, or everywhere) and the command card.</li>
+    <li>Equivalent command: <code>apiome schema test --schema project/P/V/S --payload FILE --profile … --mode … --ignore CODE[:reason]</code> (SCT-9.4); the card also has the curl of the validate call and a pipeline step.</li>
+    <li>States: no schema picked or no payload — <i>Check</i> is disabled with the reason. Passed, failed and unchecked read as for an operation. A schema that is not from an OpenAPI document (a registry type, an XML grammar) is validated as plain JSON Schema, and the result says that strictness and reading do not apply. <i>Save as a contract case</i> is disabled with its reason until schema cases ship (SCT-9.6, SCT-9.7).</li>
   </ul>
   <h4>Out of MVP</h4>
   <ul>

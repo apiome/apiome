@@ -106,8 +106,8 @@ function VerdictBadge({ verdict }: { verdict: ReportEntry['verdict'] }) {
   );
 }
 
-/** One tile of a result. */
-function Tile({ label, value }: { label: string; value: number | null }) {
+/** One tile of a result (`null` draws a skeleton while the check runs). */
+export function Tile({ label, value }: { label: string; value: number | null }) {
   return (
     <div className="ctk-tile">
       <span className="ctk-caps">{label}</span>
@@ -116,27 +116,53 @@ function Tile({ label, value }: { label: string; value: number | null }) {
   );
 }
 
-/** One finding: what differs, where, and the spec beside what was sent. */
-function FindingBlock({
+/**
+ * What **Spec expects** and **You sent** show for a finding of an exchange.
+ *
+ * @param finding - The finding.
+ * @param document - The version's parsed document, or `null`.
+ * @returns The spec fragment (else what the rule expected) and what was sent; `null` for a side the
+ *   report says nothing about.
+ */
+function exchangeSides(finding: Finding, document: Json | null): { expects: string | null; sent: string | null } {
+  // A message's finding points into the version's AsyncAPI document, which this page does not hold:
+  // the OpenAPI document must not answer for it.
+  const pointsAtMessage = sideOf(finding.exchangePointer) === 'message';
+  return {
+    expects: (pointsAtMessage ? null : specFragment(document, finding.specPointer)) ?? ('expected' in finding ? shownValue(finding.expected) : null),
+    sent: 'actual' in finding ? shownValue(finding.actual) : null,
+  };
+}
+
+/**
+ * One finding: what differs, where, and the spec beside what was sent. Shared with the payload test
+ * (SCT-9.5), which says itself what each side shows and lets the place be shown in its editor.
+ *
+ * @param props - The finding; `expects` and `sent` (the two sides, `null` to leave one out); the
+ *   ignore rule that covers it; and what it can do — `null` handlers draw no button, and `onReveal`
+ *   makes the finding's place a button.
+ * @returns The list item.
+ */
+export function FindingBlock({
   finding,
-  document,
+  expects: fragment,
+  sent,
   rule,
   sentLabel,
   onIgnore,
   onStopIgnoring,
+  onReveal,
 }: {
   finding: Finding;
-  document: Json | null;
+  expects: string | null;
+  sent: string | null;
   rule: IgnoreRule | null;
   sentLabel: string;
   onIgnore: (() => void) | null;
   onStopIgnoring: (() => void) | null;
+  onReveal?: () => void;
 }) {
-  // A message's finding points into the version's AsyncAPI document, which this page does not hold:
-  // the OpenAPI document must not answer for it.
-  const pointsAtMessage = sideOf(finding.exchangePointer) === 'message';
-  const fragment = (pointsAtMessage ? null : specFragment(document, finding.specPointer)) ?? ('expected' in finding ? shownValue(finding.expected) : null);
-  const sent = 'actual' in finding ? shownValue(finding.actual) : null;
+  const where = `at ${finding.exchangePointer || '/'}${finding.specPointer ? ` · spec #${finding.specPointer}` : ''}`;
   return (
     <li className={finding.ignored ? 'ctk-finding ctk-finding--ignored' : 'ctk-finding'} data-testid="ctk-finding">
       <div className="ctk-finding__head">
@@ -144,10 +170,13 @@ function FindingBlock({
         <span className="ctk-finding__message">{finding.message}</span>
         <code className="ctk-code">{finding.code}</code>
       </div>
-      <p className="ctk-finding__where">
-        at {finding.exchangePointer || '/'}
-        {finding.specPointer ? ` · spec #${finding.specPointer}` : ''}
-      </p>
+      {onReveal ? (
+        <button type="button" className="ctk-finding__where ctk-finding__reveal" title="Show in the payload editor" onClick={onReveal} data-testid="ctk-finding-reveal">
+          {where}
+        </button>
+      ) : (
+        <p className="ctk-finding__where">{where}</p>
+      )}
       {fragment !== null || sent !== null ? (
         <div className="ctk-compare">
           {fragment !== null ? (
@@ -280,7 +309,7 @@ export function EntryResult({ entry, props }: { entry: ReportEntry; props: Entry
               <FindingBlock
                 key={`${finding.code}${finding.exchangePointer}${position}`}
                 finding={finding}
-                document={props.document}
+                {...exchangeSides(finding, props.document)}
                 rule={finding.ignored ? (props.ignore[finding.ignored.rule] ?? null) : null}
                 sentLabel={props.sentLabel ?? 'You sent'}
                 onIgnore={props.onIgnore ? () => props.onIgnore?.(finding, operation) : null}

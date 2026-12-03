@@ -6,8 +6,9 @@
  *
  * Built to `docs/mockups/contract-testing/check.html`:
  *
- * 1. **Against** — the project, the version (drafts included) and, optionally, the operation
- *    (*Detect from the request* by default);
+ * 1. **Against** — **An operation** or **A schema** (SCT-9.5, #7480), the project, the version
+ *    (drafts included) and, for an operation, optionally which one (*Detect from the request* by
+ *    default); for a schema, which one;
  * 2. **Your payload** — *Request and response* (a structured form), *Paste* (raw HTTP, curl,
  *    exchange JSON or event messages, detected) or *Upload* (a HAR capture, exchange files or
  *    event messages, listed and chosen), with the strictness and how the response is read. An
@@ -15,12 +16,18 @@
  * 3. **Result** — the verdict, the resolved operation and the findings grouped by part, each with
  *    the spec fragment beside what was sent; body findings are also marked in the body editor.
  *
+ * **A schema** checks a payload on its own. It is the Test bench's payload test
+ * (`useSchemaPayloadTest` and its parts, laid out by `./SchemaCheck`), not a second one: the same
+ * picker, editor, validate call, **Generate** and findings list, so the same payload gets the same
+ * result here and in the Test bench tab. The page adds several files, **Ignore with a reason** and
+ * the command card (`apiome schema test`). A version with no HTTP operations opens on it.
+ *
  * Beside them: **The same, from anywhere** (the `apiome contract check` command, a curl of the REST
  * call and the GitHub Action step, built from the page's state) and **Keep this check** (save the
  * checked exchange as a case of a contract).
  *
- * **What is kept where.** Project, version, operation, strictness, reading and the payload tab live
- * in the address. Payloads live in this component's state only: they are sent to the check call
+ * **What is kept where.** Project, version, what it is checked against, the operation or the schema,
+ * strictness, reading and the payload tab live in the address. Payloads live in this component's state only: they are sent to the check call
  * (`POST /api/contracts/check`) and nowhere else — not the address, not browser storage, not the
  * command block. One exception comes *in*: **Check against the spec** on a mock response leaves its
  * exchange in the tab's session storage; `?from=` names it, and this page takes it, deletes it and
@@ -42,8 +49,6 @@ import {
   Button,
   CommandBlock,
   ErrorBanner,
-  Segmented,
-  SegmentedItem,
   Tabs,
   TabsContent,
   TabsList,
@@ -53,9 +58,6 @@ import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import {
-  MODES,
-  MODE_HINT,
-  PROFILES,
   SOURCE_LABEL,
   SOURCE_TABS,
   bodyMarkers,
@@ -68,8 +70,10 @@ import {
   operationHint,
   operationProblem,
   operationsOf,
+  type Against,
   type CheckQuery,
   type CheckReport,
+  type Finding,
   type IgnoreRule,
   type Mode,
   type OperationRef,
@@ -94,12 +98,18 @@ import {
   type Upload,
   type UploadedFile,
 } from '@lib/contracts-check-payload';
+import { PAYLOAD_MODE_HINT, schemaCommandSurfaces, schemaParam, schemaRefCandidates } from '@lib/contracts-check-schema';
 import { exchangeForm } from '@lib/contracts-detail';
 import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
 import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
+import { selectionForRef } from '@/app/utils/schema-test-bench';
+import type { BenchPayloadEditorHandle } from '../dashboard/test-bench/BenchPayloadEditor';
+import { useSchemaPayloadTest } from '../dashboard/test-bench/useSchemaPayloadTest';
 import { IgnoreDialog, SaveCaseDialog, type IgnoreRequest, type SaveRequest } from './CheckDialogs';
+import { CheckOptions } from './CheckOptions';
+import { SchemaDetail, SchemaPayloadPanel, SchemaPicker, SchemaResultCard, useSchemaFiles } from './SchemaCheck';
 import { AgainstCard, FormSource, PasteSource, UploadSource } from './PayloadPanels';
 import { ResultCard, firstToShow, type ResultState } from './ResultCard';
 import { failed, fetchProjects, fetchSpecDocument, fetchVersions, runCheck, type ProjectChoice, type VersionChoice } from './checkApi';
@@ -149,6 +159,13 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const [profile, setProfile] = React.useState<Profile>(query.profile);
   const [mode, setMode] = React.useState<Mode>(query.mode);
   const [source, setSource] = React.useState<SourceTab>(query.source);
+  // What the payload is checked against. `null` leaves it to the page: an operation, or a schema for
+  // a version that has none. An address that names an operation, a tab or a handed-over exchange was
+  // made for an operation, and opens as it always did.
+  const [againstChoice, setAgainstChoice] = React.useState<Against | null>(
+    query.against || (query.operation || query.from || query.source !== 'form' ? 'operation' : null),
+  );
+  const [schema, setSchema] = React.useState(query.schema);
   const [notices, setNotices] = React.useState<string[]>(query.problems);
 
   // The workspace's defaults (Contracts settings, SCT-6.8) fill the strictness and reading the address
@@ -167,13 +184,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
     };
   }, []);
 
-  const address = checkRoute({ project, version, operation, profile, mode, source });
   const lastAddress = React.useRef(checkRoute({ ...query, from: undefined }));
-  React.useEffect(() => {
-    if (address === lastAddress.current) return;
-    lastAddress.current = address;
-    router.replace(address);
-  }, [address, router]);
 
   // --- what the page keeps to itself: the payloads ---
   const [form, setForm] = React.useState<ExchangeForm>(EMPTY_FORM);
@@ -182,6 +193,8 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const [uploadProblem, setUploadProblem] = React.useState<string | null>(null);
   const [selected, setSelected] = React.useState<ReadonlySet<number>>(new Set());
   const [ignore, setIgnore] = React.useState<IgnoreRule[]>([]);
+  // A schema check's ignore rules are its own: an exchange's pointers mean nothing in a payload.
+  const [schemaIgnore, setSchemaIgnore] = React.useState<IgnoreRule[]>([]);
 
   // --- reads ---
   const [projects, setProjects] = React.useState<ProjectChoice[] | null>(null);
@@ -222,9 +235,11 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
     if (filled) {
       setForm(filled);
       setSource('form');
+      setAgainstChoice('operation');
     } else {
       setPasteText(text);
       setSource('paste');
+      setAgainstChoice('operation');
     }
   }, [query.from, router, note]);
 
@@ -316,6 +331,58 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const badOperation = operationProblem(operation, operations);
   const pasteReading = React.useMemo(() => readPaste(pasteText), [pasteText]);
 
+  // --- against a schema (SCT-9.5): the Test bench's payload test, behind this page's pickers ---
+  const noOperations = operations !== null && operations.length === 0;
+  const against: Against = againstChoice ?? (noOperations ? 'schema' : 'operation');
+  const onSchema = against === 'schema';
+  const schemaEditor = React.useRef<BenchPayloadEditorHandle | null>(null);
+  const test = useSchemaPayloadTest({
+    surface: catalog ? 'catalog' : 'project',
+    artifact: chosenProject ? project : '',
+    version: chosenVersion ? version : '',
+    active: onSchema,
+    profile,
+    mode,
+    ignore: schemaIgnore,
+    editorRef: schemaEditor,
+  });
+  const files = useSchemaFiles(test);
+  const { select: selectSchema, selection, options: schemaOptions, revisionRef, targets, targetsLoading, registryRead } = test;
+
+  // The schema the address names is picked once this version's schemas are read; the same name is
+  // looked for again in each version chosen after it.
+  React.useEffect(() => {
+    if (!onSchema || !schema || !revisionRef || targets === null || targetsLoading) return;
+    if (selection && schemaParam(selection.ref, revisionRef) === schema) return;
+    if (schema.startsWith('registry/') && !registryRead) return;
+    const found = schemaRefCandidates(schema, revisionRef)
+      .map((ref) => selectionForRef(schemaOptions, ref))
+      .find((item) => item !== null);
+    if (found) {
+      selectSchema(found);
+      return;
+    }
+    note(`This version has no schema called “${schema}”.`);
+    setSchema('');
+  }, [onSchema, schema, revisionRef, targets, targetsLoading, registryRead, selection, schemaOptions, selectSchema, note]);
+
+  const address = checkRoute({
+    project,
+    version,
+    // An operation is the default, so it is named only where the page would otherwise choose a schema.
+    against: onSchema ? 'schema' : againstChoice === 'operation' && noOperations ? 'operation' : '',
+    schema,
+    operation,
+    profile,
+    mode,
+    source,
+  });
+  React.useEffect(() => {
+    if (address === lastAddress.current) return;
+    lastAddress.current = address;
+    router.replace(address);
+  }, [address, router]);
+
   /** What a state would check. */
   const draftFor = React.useCallback(
     (picked: OperationHint | null): Draft => {
@@ -355,8 +422,25 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
     : !project || !version
       ? 'Choose a project and a version first.'
       : badOperation;
-  const reason = targetReason ?? draft.reason;
-  const checking = result.phase === 'checking';
+  const schemaReason = resolving
+    ? 'Wait for the project to load.'
+    : !project || !version
+      ? 'Choose a project and a version first.'
+      : !selection
+        ? 'Choose a schema first.'
+        : files.files.length === 0 && test.payloadText.trim() === ''
+          ? 'Type, paste or upload a payload first.'
+          : null;
+  const reason = onSchema ? schemaReason : (targetReason ?? draft.reason);
+  const checking = onSchema ? test.validating || files.checking !== null : result.phase === 'checking';
+
+  /** Check the payload — or each uploaded file — against the picked schema. */
+  const checkSchema = (changed: { ignore?: IgnoreRule[] } = {}) => {
+    setSaved(null);
+    const rules = changed.ignore ?? schemaIgnore;
+    if (files.files.length > 0) void files.check({ profile, mode, ignore: rules });
+    else void test.validate({ ignore: rules });
+  };
 
   /**
    * Run the check with the page's state, or with what a result's action just changed (the state
@@ -399,11 +483,13 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   }, [entry, sent.form, form.requestBody, form.responseBody]);
 
   const savedExchange = entry && sent.exchanges ? (sent.exchanges[entry.index] ?? null) : null;
-  const saveReason = !report
-    ? 'Check a payload first.'
-    : !savedExchange
-      ? 'Only a check built on Request and response, or from exchange JSON, can be saved from this page.'
-      : null;
+  const saveReason = onSchema
+    ? 'A contract case holds a request or a response. A payload checked against a schema cannot be saved as one yet.'
+    : !report
+      ? 'Check a payload first.'
+      : !savedExchange
+        ? 'Only a check built on Request and response, or from exchange JSON, can be saved from this page.'
+        : null;
   const openSave = () => {
     if (!savedExchange || !entry) return;
     setSaveRequest({
@@ -424,18 +510,20 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   };
 
   const pasteSource = source === 'paste' ? pasteReading.source : source === 'upload' && upload?.kind === 'har' ? 'har' : null;
-  const surfaces = checkCommandSurfaces({
-    project,
-    version,
-    catalog,
-    // `--operation` hints HTTP exchanges; a file of messages has none to hint.
-    operation: badOperation || pasteSource === 'message' ? '' : operation.trim(),
-    profile,
-    mode,
-    ignore,
-    file: commandFile(pasteSource, source === 'upload' ? (upload?.label ?? null) : null),
-    from: pasteSource,
-  });
+  const surfaces = onSchema
+    ? schemaCommandSurfaces({ ref: selection?.ref ?? '', profile, mode, ignore: schemaIgnore, files: files.files.map((file) => file.name) })
+    : checkCommandSurfaces({
+        project,
+        version,
+        catalog,
+        // `--operation` hints HTTP exchanges; a file of messages has none to hint.
+        operation: badOperation || pasteSource === 'message' ? '' : operation.trim(),
+        profile,
+        mode,
+        ignore,
+        file: commandFile(pasteSource, source === 'upload' ? (upload?.label ?? null) : null),
+        from: pasteSource,
+      });
 
   const saveButton = (testId: string, size?: 'sm') =>
     canSave ? (
@@ -450,11 +538,16 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
       <PageHeader
         title="Check a payload"
         breadcrumb={[...CONTRACTS_CRUMBS, { label: 'Check' }]}
-        description="See whether a request or response fits an operation of your spec."
+        description="See whether a request, a response or a payload on its own fits your spec."
         tabs={<ContractTestingTabs active="check" />}
         actions={saveButton('ctk-save')}
         primaryAction={
-          <Button disabled={reason !== null || checking} title={reason ?? undefined} onClick={() => void check()} data-testid="ctk-check">
+          <Button
+            disabled={reason !== null || checking}
+            title={reason ?? undefined}
+            onClick={() => (onSchema ? checkSchema() : void check())}
+            data-testid="ctk-check"
+          >
             <ScanSearch aria-hidden />
             {checking ? 'Checking…' : 'Check'}
           </Button>
@@ -493,13 +586,36 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
                   setProject(slug);
                   setVersion('');
                   setOperation('');
+                  setSchema('');
                   forget();
+                  files.forget();
                 }}
                 onVersion={(label) => {
                   setVersion(label);
                   forget();
+                  files.forget();
                 }}
                 onOperation={setOperation}
+                against={against}
+                onAgainst={(next) => {
+                  setAgainstChoice(next);
+                  setSaved(null);
+                }}
+                againstNote={
+                  againstChoice === null && noOperations ? 'This version has no HTTP operations, so the payload is checked against a schema.' : null
+                }
+                schemaPicker={
+                  <SchemaPicker
+                    test={test}
+                    waitingFor={!chosenProject || !chosenVersion ? 'Choose a project and a version first.' : null}
+                    onSelect={(next) => {
+                      selectSchema(next);
+                      setSchema(next ? schemaParam(next.ref, revisionRef) : '');
+                      files.forget();
+                    }}
+                  />
+                }
+                schemaDetail={<SchemaDetail test={test} document={document} />}
               />
 
               <section className="ppub-card" aria-labelledby="ctk-payload-h" data-testid="ctk-payload">
@@ -509,78 +625,71 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
                   </span>
                   Your payload
                 </h2>
-                <Tabs value={source} onValueChange={(value) => setSource(value as SourceTab)}>
-                  <TabsList aria-label="Where the payload comes from">
-                    {SOURCE_TABS.map((tab) => {
-                      const Icon = SOURCE_ICON[tab];
-                      return (
-                        <TabsTrigger key={tab} value={tab} data-testid={`ctk-source-${tab}`}>
-                          <Icon className="ppub-tab__glyph" aria-hidden />
-                          {SOURCE_LABEL[tab]}
-                        </TabsTrigger>
-                      );
-                    })}
-                  </TabsList>
-                  <TabsContent value="form">
-                    <FormSource form={form} onChange={(patch) => setForm((before) => ({ ...before, ...patch }))} markers={markers} />
-                  </TabsContent>
-                  <TabsContent value="paste">
-                    <PasteSource text={pasteText} reading={pasteReading} onChange={setPasteText} />
-                  </TabsContent>
-                  <TabsContent value="upload">
-                    <UploadSource
-                      upload={upload}
-                      problem={uploadProblem}
-                      selected={selected}
-                      reason={source === 'upload' ? reason : null}
-                      busy={checking}
-                      onFiles={(files: UploadedFile[]) => {
-                        const read = readUpload(files);
-                        setUpload(read.upload);
-                        setUploadProblem(read.problem);
-                        setSelected(new Set());
-                      }}
-                      onRefused={(problem) => {
-                        setUpload(null);
-                        setUploadProblem(problem);
-                        setSelected(new Set());
-                      }}
-                      onSelected={setSelected}
-                      onCheck={() => void check()}
-                    />
-                  </TabsContent>
-                </Tabs>
-                <div className="ctk-options">
-                  <div className="ppub-field">
-                    <span className="ppub-field__label" id="ctk-profile-label">
-                      Strictness
-                    </span>
-                    <Segmented size="sm" aria-labelledby="ctk-profile-label" value={profile} onValueChange={(value) => setProfile(value as Profile)}>
-                      {PROFILES.map((item) => (
-                        <SegmentedItem key={item} value={item} data-testid={`ctk-profile-${item}`}>
-                          {item[0].toUpperCase() + item.slice(1)}
-                        </SegmentedItem>
-                      ))}
-                    </Segmented>
-                  </div>
-                  <div className="ppub-field">
-                    <span className="ppub-field__label" id="ctk-mode-label">
-                      Read the response as
-                    </span>
-                    <Segmented size="sm" aria-labelledby="ctk-mode-label" value={mode} onValueChange={(value) => setMode(value as Mode)}>
-                      {MODES.map((item) => (
-                        <SegmentedItem key={item} value={item} title={MODE_HINT[item]} data-testid={`ctk-mode-${item}`}>
-                          {item[0].toUpperCase() + item.slice(1)}
-                        </SegmentedItem>
-                      ))}
-                    </Segmented>
-                  </div>
-                  {reason && source !== 'upload' ? (
+                {onSchema ? (
+                  <SchemaPayloadPanel test={test} files={files} editorRef={schemaEditor} />
+                ) : (
+                  <Tabs value={source} onValueChange={(value) => setSource(value as SourceTab)}>
+                    <TabsList aria-label="Where the payload comes from">
+                      {SOURCE_TABS.map((tab) => {
+                        const Icon = SOURCE_ICON[tab];
+                        return (
+                          <TabsTrigger key={tab} value={tab} data-testid={`ctk-source-${tab}`}>
+                            <Icon className="ppub-tab__glyph" aria-hidden />
+                            {SOURCE_LABEL[tab]}
+                          </TabsTrigger>
+                        );
+                      })}
+                    </TabsList>
+                    <TabsContent value="form">
+                      <FormSource form={form} onChange={(patch) => setForm((before) => ({ ...before, ...patch }))} markers={markers} />
+                    </TabsContent>
+                    <TabsContent value="paste">
+                      <PasteSource text={pasteText} reading={pasteReading} onChange={setPasteText} />
+                    </TabsContent>
+                    <TabsContent value="upload">
+                      <UploadSource
+                        upload={upload}
+                        problem={uploadProblem}
+                        selected={selected}
+                        reason={source === 'upload' ? reason : null}
+                        busy={checking}
+                        onFiles={(files: UploadedFile[]) => {
+                          const read = readUpload(files);
+                          setUpload(read.upload);
+                          setUploadProblem(read.problem);
+                          setSelected(new Set());
+                        }}
+                        onRefused={(problem) => {
+                          setUpload(null);
+                          setUploadProblem(problem);
+                          setSelected(new Set());
+                        }}
+                        onSelected={setSelected}
+                        onCheck={() => void check()}
+                      />
+                    </TabsContent>
+                  </Tabs>
+                )}
+                <CheckOptions
+                  profile={profile}
+                  mode={mode}
+                  onProfile={setProfile}
+                  onMode={setMode}
+                  modeLabel={onSchema ? 'Read the payload as' : 'Read the response as'}
+                  modeHint={onSchema ? PAYLOAD_MODE_HINT : undefined}
+                >
+                  {reason && (onSchema || source !== 'upload') ? (
                     <p className="ctk-why ctk-why--end" data-testid="ctk-why">
                       {reason}
                     </p>
                   ) : null}
-                </div>
+                </CheckOptions>
+                {/* Screen-reader-audible progress of the payload test. */}
+                {onSchema ? (
+                  <p aria-live="polite" className="sr-only" data-testid="ctk-schema-status">
+                    {test.status}
+                  </p>
+                ) : null}
               </section>
 
               {saved ? (
@@ -589,7 +698,21 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
                 </Alert>
               ) : null}
 
-              <ResultCard
+              {onSchema ? (
+                <SchemaResultCard
+                  test={test}
+                  files={files}
+                  ignore={schemaIgnore}
+                  onIgnore={(finding: Finding) => setIgnoreRequest({ finding, operation: null, schema: test.entry?.target.name ?? null })}
+                  onStopIgnoring={(rule) => {
+                    const next = schemaIgnore.filter((_, index) => index !== rule);
+                    setSchemaIgnore(next);
+                    checkSchema({ ignore: next });
+                  }}
+                  onRetry={() => checkSchema()}
+                />
+              ) : (
+                <ResultCard
                 state={result}
                 shown={shown}
                 onShow={setShown}
@@ -605,6 +728,7 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
                 onPickOperation={pickOperation}
                 onRetry={() => void check()}
               />
+              )}
             </div>
 
             <aside className="ppub__aside" aria-label="This check">
@@ -636,9 +760,15 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
           request={ignoreRequest}
           onClose={() => setIgnoreRequest(null)}
           onIgnore={(rule) => {
+            setIgnoreRequest(null);
+            if (onSchema) {
+              const next = [...schemaIgnore, rule];
+              setSchemaIgnore(next);
+              checkSchema({ ignore: next });
+              return;
+            }
             const next = [...ignore, rule];
             setIgnore(next);
-            setIgnoreRequest(null);
             void check({ ignore: next });
           }}
         />

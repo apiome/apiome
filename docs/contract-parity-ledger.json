@@ -3,6 +3,7 @@
     "The CLI <-> UI parity ledger for Contracts (SCT-6.9, #7411). Every `apiome contract` command has a screen, and every Contracts write route has a command.",
     "commands: one row per command in apiome-cli/contract-commands.json (regenerate it with `cd apiome-cli && uv run python scripts/export_contract_commands.py`). `ui` is the page (an App Router route under apiome-ui/src/app) where the same action is done; when there is none yet, `ui` is null and `reason` says why. A sub-group's command is listed as `<group> <command>` (`runs list`).",
     "writeRoutes: one row per POST / PUT / PATCH / DELETE handler under apiome-ui/src/app/api/contracts. `ui` is the page that sends it; `cli` is the `apiome contract` command that does the same, or null with a `reason`.",
+    "otherCommands: commands outside `apiome contract` that a Contracts page does too (SCT-9.5, #7480). `command` is the command after `apiome`, `ui` the page, `bff` the route the page sends and `rest` what both reach. The gate holds each to a real page, a real route and the CLI reference.",
     "apiome-ui/tests/contract-parity-ledger.test.ts enforces both directions, with the same checker as the Pacts ledger (docs/pact-parity-ledger.json). See apiome-docs/docs/admin/contribute-to-the-docs.mdx (The CLI <-> UI parity ledger)."
   ],
   "commands": [
@@ -173,6 +174,14 @@
       "ui": "/ade/dashboard/contracts/contracts/[slug]",
       "cli": null,
       "reason": "Deletes one case. In the CLI a case is removed from the contract file, and `apiome contract push` sends the whole file."
+    }
+  ],
+  "otherCommands": [
+    {
+      "command": "schema test",
+      "ui": "/ade/dashboard/contracts/check",
+      "bff": "POST /api/schemas/validate",
+      "rest": "POST /v1/tenants/{tenant}/schemas/{ref}/validate"
     }
   ]
 }

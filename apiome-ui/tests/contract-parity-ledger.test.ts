@@ -10,9 +10,23 @@
  * The checker is the Pacts one (`helpers/pact-parity.ts`, PFX-8.2) given the Contracts group, and
  * its failure paths are tested in `pact-parity-ledger.test.ts`; here, the real tree, and one proof
  * per direction that a missing row fails with the Contracts wording.
+ *
+ * `otherCommands` (SCT-9.5, #7480) lists commands of another group that a Contracts page does too:
+ * `apiome schema test` is the Check page's **A schema**.
  */
 
-import { checkParity, CONTRACT_GROUP, readParityInputs, type ParityInputs } from './helpers/pact-parity';
+import { existsSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { schemaCommandSurfaces } from '../lib/contracts-check-schema';
+import {
+  checkParity,
+  CONTRACT_GROUP,
+  exportedWriteMethods,
+  MONOREPO_ROOT,
+  PACKAGE_ROOT,
+  readParityInputs,
+  type ParityInputs,
+} from './helpers/pact-parity';
 
 const REAL = readParityInputs(CONTRACT_GROUP);
 
@@ -37,6 +51,48 @@ describe('the Contracts parity ledger', () => {
   it('keeps Pacts and Contracts apart: no ledger names the other area', () => {
     for (const row of REAL.ledger.commands) expect(`${row.ui} ${row.rest}`).not.toMatch(/pact/i);
     for (const row of REAL.ledger.writeRoutes) expect(`${row.bff} ${row.ui} ${row.rest}`).not.toMatch(/pact/i);
+  });
+});
+
+describe('commands outside `apiome contract` that a Contracts page does too (SCT-9.5, #7480)', () => {
+  /** A row of the ledger's `otherCommands`. */
+  interface OtherCommandRow {
+    command: string;
+    ui: string;
+    bff: string;
+    rest: string;
+  }
+  const rows = (REAL.ledger as unknown as { otherCommands?: OtherCommandRow[] }).otherCommands ?? [];
+
+  it('lists `apiome schema test` on the Check page', () => {
+    expect(rows).toContainEqual({
+      command: 'schema test',
+      ui: '/ade/dashboard/contracts/check',
+      bff: 'POST /api/schemas/validate',
+      rest: 'POST /v1/tenants/{tenant}/schemas/{ref}/validate',
+    });
+  });
+
+  it('holds each row to a real page, a real route, the CLI reference and its own group', () => {
+    for (const row of rows) {
+      expect(REAL.pages).toContain(row.ui);
+      expect(row.rest).toMatch(/^(GET|POST|PUT|PATCH|DELETE) \/v1\//);
+      const [method, bff] = row.bff.split(' ');
+      const route = join(PACKAGE_ROOT, 'src', 'app', ...bff.split('/').filter(Boolean), 'route.ts');
+      expect(existsSync(route)).toBe(true);
+      expect(exportedWriteMethods(readFileSync(route, 'utf8'))).toContain(method);
+      // An `apiome contract` command belongs in `commands`, where the gate checks it in both directions.
+      const [group, ...name] = row.command.split(' ');
+      expect(group).not.toBe(CONTRACT_GROUP.name);
+      const reference = join(MONOREPO_ROOT, 'apiome-docs', 'docs', 'reference', 'cli', `${group}.md`);
+      expect(readFileSync(reference, 'utf8')).toContain(`## apiome ${[group, ...name].join(' ')} `);
+      expect(`${row.ui} ${row.bff} ${row.rest}`).not.toMatch(/pact/i);
+    }
+  });
+
+  it('is the command the Check page prints for a schema check', () => {
+    const [apiome] = schemaCommandSurfaces({ ref: 'project/shop/2.0.0/Order', profile: 'strict', mode: 'provider', ignore: [], files: [] });
+    expect(apiome.text.startsWith('apiome schema test ')).toBe(true);
   });
 });
 
