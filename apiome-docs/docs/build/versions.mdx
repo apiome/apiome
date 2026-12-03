@@ -203,9 +203,10 @@ payload leaves out by name, and each finding with **Spec expects** beside **You 
 finding's place** (for example *at /total*) to show it in the editor, where each finding is also
 marked. Saved payloads become a test suite.
 
-For a schema that is not from an OpenAPI or Swagger document — a registry type, or an XML grammar —
-strictness and reading do not apply, and the result says so. The payload is still validated, and
-the result reads **Payload is valid** or **Payload is invalid** with the findings.
+A schema that is not from an OpenAPI or Swagger document is judged the same way: a registry type,
+and a Catalog item's JSON Schema, Avro, Protobuf, XSD or GraphQL type. Where part of such a schema
+constrains nothing, the result is **Unchecked** and names that part. See
+[Schemas that are not OpenAPI](../ship/contracts/contracts-other-protocols.mdx#schemas-that-are-not-openapi).
 
 A schema is checked **as the spec writes it**: the Test bench reads the schema from the version's
 OpenAPI document, the same document a [contract check](../ship/contracts/check-a-payload.mdx) reads,

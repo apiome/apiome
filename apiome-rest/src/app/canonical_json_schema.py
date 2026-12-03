@@ -37,6 +37,10 @@ it out. The alternative — reading the permissive *default* as "``null`` is an 
 would widen every scalar to ``["string", "null"]`` across the whole adapter fleet, which erases
 the type constraint that makes validation worth running. A source that genuinely accepts ``null``
 says so through its own constraints, and those are projected verbatim.
+
+**GraphQL is the exception** (SCT-9.10 #7485). There the type system itself says a field or a list
+item without ``!`` may hold ``null``, and answers carry such ``null``s all the time, so a GraphQL
+model projects an optional member as its type **or** ``null`` (:data:`NULL_WHEN_OPTIONAL_FORMATS`).
 """
 
 from __future__ import annotations
@@ -59,6 +63,7 @@ from .schema_validation import DRAFT_2020_12, DRAFT_2020_12_META_URI
 __all__ = [
     "CANONICAL_SCALAR_SCHEMAS",
     "MAX_PROJECTED_DEFS",
+    "NULL_WHEN_OPTIONAL_FORMATS",
     "CanonicalSchemaBundle",
     "CanonicalSchemaProjection",
     "CanonicalTypeNotFoundError",
@@ -148,6 +153,10 @@ CANONICAL_SCALAR_SCHEMAS: Dict[str, Dict[str, Any]] = {
     "void": {"type": "null"},
     "none": {"type": "null"},
 }
+
+#: Model formats in which an optional member or list item also accepts ``null`` (see the module
+#: docstring): the source's type system says so itself.
+NULL_WHEN_OPTIONAL_FORMATS = frozenset({"graphql"})
 
 #: Characters permitted in a ``$defs`` key. Everything else collapses to ``_`` so a canonical
 #: key like ``acme.pets.v1/Pet`` cannot inject a JSON Pointer separator into a ``$ref``.
@@ -244,6 +253,8 @@ class _Walk:
     used_defs_keys: Set[str] = field(default_factory=set)
     unmapped: Set[str] = field(default_factory=set)
     truncated: bool = False
+    #: Whether an optional member or list item also accepts ``null`` (a GraphQL model).
+    null_when_optional: bool = False
 
 
 def list_projectable_types(api: CanonicalApi) -> List[str]:
@@ -287,7 +298,10 @@ def build_type_json_schema(
         CanonicalTypeNotFoundError: When ``type_name`` matches no type, or matches more than one.
     """
     root = _lookup_type(api, type_name)
-    walk = _Walk(types_by_key={t.key: t for t in api.types if t.key})
+    walk = _Walk(
+        types_by_key={t.key: t for t in api.types if t.key},
+        null_when_optional=(api.format or "").lower() in NULL_WHEN_OPTIONAL_FORMATS,
+    )
 
     root_schema = _type_to_schema(root, walk)
 
@@ -548,6 +562,8 @@ def _record_to_schema(type_: Type, walk: _Walk) -> Dict[str, Any]:
         if not member.name:
             continue
         properties[member.name] = _field_to_schema(member, walk)
+        if walk.null_when_optional and member.type.nullable is not False:
+            properties[member.name] = _or_null(properties[member.name])
         # ``nullable=False`` is the canonical spelling of GraphQL's ``!`` / protobuf's
         # ``required`` / an OpenAPI ``required`` entry, and it is the *only* required signal
         # the canonical model carries.
@@ -602,7 +618,10 @@ def _ref_to_schema(ref: TypeRef, walk: _Walk) -> Dict[str, Any]:
     """Project a type reference — list wrappers, named-type ``$ref``s, and scalars."""
     if ref.is_list():
         item = ref.item or TypeRef(name="string")
-        return {"type": "array", "items": _ref_to_schema(item, walk)}
+        items = _ref_to_schema(item, walk)
+        if walk.null_when_optional and item.nullable is not False:
+            items = _or_null(items)
+        return {"type": "array", "items": items}
 
     name = ref.name or ""
     if name in walk.types_by_key:
@@ -617,6 +636,24 @@ def _ref_to_schema(ref: TypeRef, walk: _Walk) -> Dict[str, Any]:
     # ``ref.nullable`` is deliberately *not* projected here — see the module docstring: it is
     # consumed by _record_to_schema as the ``required`` signal and nowhere else.
     return _scalar_to_schema(name, walk)
+
+
+def _or_null(schema: Dict[str, Any]) -> Dict[str, Any]:
+    """A subschema that also accepts ``null``.
+
+    Args:
+        schema: The projected subschema of an optional member or list item.
+
+    Returns:
+        ``schema`` with ``null`` added to a plain ``type`` (a clearer finding than a failed
+        ``anyOf``), else ``{"anyOf": [schema, {"type": "null"}]}``. A schema that constrains
+        nothing already accepts ``null`` and is returned as it is.
+    """
+    if not schema:
+        return schema
+    if isinstance(schema.get("type"), str) and "enum" not in schema and "const" not in schema:
+        return {**schema, "type": [schema["type"], "null"]}
+    return {"anyOf": [schema, {"type": "null"}]}
 
 
 def _scalar_to_schema(name: str, walk: _Walk) -> Dict[str, Any]:

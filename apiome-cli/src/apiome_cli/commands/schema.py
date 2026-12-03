@@ -440,7 +440,10 @@ def schema_test(
     profile: Optional[str] = typer.Option(
         None,
         "--profile",
-        help=f"Judge payloads by the Contracts rules at this strictness: {', '.join(PROFILES)}.",
+        help=(
+            f"Judge payloads by the Contracts rules at this strictness: {', '.join(PROFILES)}. "
+            "Works for every kind of schema: OpenAPI, JSON Schema, Avro, Protobuf, XSD, registry types."
+        ),
     ),
     mode: Optional[str] = typer.Option(
         None,
@@ -467,6 +470,11 @@ def schema_test(
     --profile, --mode, --ignore and --fail-on-unchecked judge each payload the way
     apiome contract check does (balanced and provider unless you say otherwise), with the
     workspace's ignore rules. Generated cases are always judged by plain validation.
+
+    Any schema can be judged this way, not only one of an OpenAPI document: a JSON Schema
+    file and a registry type as they are written, an Avro type and a Protobuf message in
+    their JSON form, an XSD with an XML payload. Where part of a schema constrains nothing
+    (a scalar with no JSON Schema equivalent), the payload is unchecked, never passed.
 
     Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did
     not match its expectation, or a mutant did not violate its intended constraint); 1 a

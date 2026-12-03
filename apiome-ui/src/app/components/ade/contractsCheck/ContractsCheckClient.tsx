@@ -99,7 +99,7 @@ import {
   type Upload,
   type UploadedFile,
 } from '@lib/contracts-check-payload';
-import { PAYLOAD_MODE_HINT, schemaCommandSurfaces, schemaParam, schemaRefCandidates } from '@lib/contracts-check-schema';
+import { PAYLOAD_MODE_HINT, schemaCommandSurfaces, schemaParam, schemaRefCandidates, schemaSaveBlock } from '@lib/contracts-check-schema';
 import { exchangeForm } from '@lib/contracts-detail';
 import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
@@ -499,13 +499,17 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const checkedEntry = onSchema ? test.entry : null;
   const checkedSchema = checkedEntry?.target.name ?? checkedEntry?.target.pointer ?? null;
   const checkedBody = checkedEntry && test.checkedText !== null ? payloadBody(test.checkedText) : null;
+  // A registry type, or a type that is not a schema of the version's OpenAPI document (SCT-9.10).
+  const schemaBlock = test.validation ? schemaSaveBlock(test.validation) : null;
   const schemaSaveReason = !test.validation
     ? 'Check a payload first.'
-    : !checkedSchema
-      ? 'Only a payload checked against a schema of the version’s OpenAPI document can be saved.'
-      : test.checkedText !== test.payloadText
-        ? 'The payload changed since it was checked. Check it again.'
-        : (checkedBody?.problem ?? null);
+    : schemaBlock
+      ? schemaBlock
+      : !checkedSchema
+        ? 'Only a payload checked against a schema of the version’s OpenAPI document can be saved.'
+        : test.checkedText !== test.payloadText
+          ? 'The payload changed since it was checked. Check it again.'
+          : (checkedBody?.problem ?? null);
   const saveReason = catalog
     ? 'A contract belongs to a project. A Catalog item can be checked, not saved as a case.'
     : onSchema

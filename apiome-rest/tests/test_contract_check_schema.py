@@ -419,9 +419,10 @@ def test_an_empty_schema_selector_is_refused() -> None:
 
 
 def test_the_payload_codes_are_registered() -> None:
-    """Exactly three."""
+    """Exactly four (``payload.convention`` came with the Protobuf types of SCT-9.10)."""
     assert [code for code in RULES if code.startswith("payload.")] == [
         "payload.schema",
         "payload.undeclared",
+        "payload.convention",
         "payload.target",
     ]

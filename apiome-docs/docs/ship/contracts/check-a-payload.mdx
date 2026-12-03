@@ -179,8 +179,7 @@ operations.
 | --- | --- | --- |
 | **Passed** — *The payload fits …* | No error was found. | Nothing. |
 | **Failed** | At least one error. | Read the findings; fix the payload or the schema. |
-| **Unchecked**, with the reason under **Not checked** | The payload could not be read, for example it is not JSON. | Fix the payload and check again. |
-| *Strictness and reading were not applied.* | The schema is not from an OpenAPI or Swagger document — a registry type, or an XML grammar. The payload is still validated as plain JSON Schema or XML. | Read **Payload is valid** or **Payload is invalid** and its findings. |
+| **Unchecked**, with the reason under **Not checked** | The payload could not be read, for example it is not JSON. Or part of the schema constrains nothing, such as a custom scalar of a GraphQL type: the reason starts with the format's name. | Fix the payload and check again, or read [What a projection cannot check](contracts-other-protocols.mdx#what-a-projection-cannot-check). |
 | **The check could not run.** | The schema or the version could not be read. The banner says why. | **Click "Try again"**. |
 
 [**Ignore with a reason**](#ignore-a-finding) and [**Save as a contract case**](#keep-the-check) work here
@@ -694,9 +693,12 @@ Pointers in the report are into the JSON Schema file. One into another file of t
 can differ: under `strict`, a property the schema does not mention fails the report and leaves `valid`
 true.
 
-**Unchecked is never a pass.** A payload that is not JSON, a schema that cannot be used, and a schema
-of another format (Avro, Protobuf, a registry type, …) are `unchecked` with the reason. The last kind
-is still validated: read `valid`.
+**Unchecked is never a pass.** A payload that is not JSON and a schema that cannot be used are
+`unchecked` with the reason. A schema that is not OpenAPI is judged too: a JSON Schema file and a
+registry type as written, an Avro type and a Protobuf message in their JSON form, an XML payload by
+its XSD. Where part of such a schema constrains nothing, that part is in `unchecked` and the verdict
+is `unchecked`, even when `valid` is true. See
+[Schemas that are not OpenAPI](contracts-other-protocols.mdx#schemas-that-are-not-openapi).
 
 With `profile`, `mode` or `ignore`, the `Accept` header gives the report as
 [JUnit, Markdown or SARIF](#junit-markdown-and-sarif). Without them the response has no `report` and is

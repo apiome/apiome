@@ -9,10 +9,11 @@
  * failures of the payload itself.
  *
  * Since SCT-9.5 (#7480) a result that the contract rules judged — the validate call named a
- * strictness and a reading, and the schema is from an OpenAPI document — reads as a contract check
- * does ({@link SchemaEntryResult}): a verdict, **Spec expects** beside **You sent**, and the
- * required properties the payload leaves out, by name. Any other schema (a registry type, an XML
- * grammar) keeps the plain validation below, and says why strictness and reading did not apply.
+ * strictness and a reading — reads as a contract check does ({@link SchemaEntryResult}): a verdict,
+ * **Spec expects** beside **You sent**, and the required properties the payload leaves out, by
+ * name. Since SCT-9.10 (#7485) that is every kind of schema: a registry type, an Avro or Protobuf
+ * type and an XML grammar are judged too. An answer without a report keeps the plain validation
+ * below.
  *
  * Bounded per IXH-3.6: above {@link TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE} rows the list is
  * windowed (`computeWindowedRange`, spacer rows keep the scrollbar honest, a "windowed" note
@@ -27,7 +28,7 @@ import { computeWindowedRange } from '@/app/utils/windowed-rows';
 import { Badge } from '@/app/components/ui/Badge';
 import type { BenchFinding, BenchValidationPayload } from '@/app/utils/schema-test-bench';
 import type { Finding, IgnoreRule } from '@lib/contracts-check';
-import { judgedEntry, notJudgedReason } from '@lib/contracts-check-schema';
+import { judgedEntry } from '@lib/contracts-check-schema';
 import { SchemaEntryResult } from './SchemaEntryResult';
 
 /** Uniform row height for the windowed list (px). */
@@ -184,7 +185,6 @@ export function BenchFindingsList({ result, onSelectFinding, ignore, onIgnore, o
 
   const diagnostics = result.diagnostics ?? [];
   const entry = judgedEntry(result);
-  const notJudged = notJudgedReason(result);
 
   return (
     <section data-testid="test-bench-findings" className="vdlg-stack" aria-label="Validation result">
@@ -199,12 +199,6 @@ export function BenchFindingsList({ result, onSelectFinding, ignore, onIgnore, o
       ) : (
         <StatusLine result={result} />
       )}
-
-      {notJudged ? (
-        <p className="hive-quiet" data-testid="test-bench-not-judged">
-          Strictness and reading were not applied. {notJudged}
-        </p>
-      ) : null}
 
       {!entry && result.truncated ? (
         <p

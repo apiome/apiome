@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.939.0] - 2026-12-02
+
+### Added
+- **Schema checks for schemas that are not OpenAPI (SCT-9.10, #7485).** OpenAPI 1.760.0.
+  - The `report` of `POST …/schemas/{ref}/validate` (sent with `profile`, `mode` or `ignore`) judges every kind of
+    schema. It was `unchecked` for anything but a schema of an OpenAPI document.
+  - **Registry types** are checked as stored, with the registry types their `$ref`s reach (at most 100). Check-only:
+    a registry type belongs to no version, so no contract follows it.
+  - **Avro** types are checked in their JSON form against the `.avsc` source, by the reader a message check uses
+    (SCT-8.1): enum symbols by name, `null` branches, logical types as their base type, a union value written plainly
+    or as `{"string": "x"}`.
+  - **Protobuf** messages are checked in the proto3 JSON mapping against the descriptors the version was imported
+    from, by the reader a gRPC check uses (SCT-8.3): JSON names, 64-bit numbers as strings, `oneof`, well-known types.
+  - **XSD and WSDL**: an XML payload is judged by the grammar's validator, one `payload.schema` finding per finding.
+    A JSON payload is `unchecked`: an XML grammar says nothing about JSON.
+  - **Other formats** (GraphQL, Thrift, …) are checked through the projection. Each of its diagnostics — a source
+    scalar with no JSON Schema equivalent, a type set cut short — is an unchecked part, and the verdict is then
+    `unchecked`, never `passed`.
+  - New rule `payload.convention` (`error` under `strict`, `warning` under `balanced`, `info` under `lenient`): a field
+    Protovalidate requires is not set, or an enum field holds a number its enum does not declare.
+  - Messages and unchecked reasons of these formats start with the format's name (`Avro: …`, `Protobuf: …`).
+
+### Changed
+- **A version imported from a JSON Schema file validates against that file (SCT-9.10, #7485).** `…/validate` and
+  `…/synthesize` read the type from the file as written (drafts 04 to 2020-12) and answer `source.projected: false`;
+  `pointer` names any schema inside it. The projection dropped `additionalProperties`, `allOf`, `pattern`, numeric
+  bounds and `["string", "null"]`, so a payload that passed on a dropped keyword can now fail.
+- **A GraphQL field or list item without `!` accepts `null`** in plain validation and in the report. It was refused.
+- An OpenAPI or JSON Schema type that still falls back to the projection says so with an `INPUT_SEMANTIC_INVALID`
+  diagnostic, and its report is `unchecked` where no rule failed.
+
 ## [1.938.0] - 2026-12-02
 
 ### Added

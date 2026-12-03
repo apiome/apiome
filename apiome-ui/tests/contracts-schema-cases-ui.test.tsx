@@ -417,10 +417,13 @@ describe('Save as a contract case, for a schema check', () => {
   });
 
   it('says why there is nothing to save: a registry type, and a check that could not run', async () => {
-    answers[VALIDATE] = () => ({ status: 200, body: benchFixture.notJudged });
+    answers[VALIDATE] = () => ({ status: 200, body: benchFixture.registry });
     const save = await checked('{}');
     expect(save).toBeDisabled();
-    expect(screen.getByTestId('ctk-save-why-line')).toHaveTextContent('Only a payload checked against a schema of the version’s OpenAPI document can be saved.');
+    expect(screen.getByTestId('ctk-save-why-line')).toHaveTextContent('A registry type belongs to no version, so no contract can follow it. It can be checked, not saved as a case.');
+    answers[VALIDATE] = () => ({ status: 200, body: benchFixture.heldBack });
+    fireEvent.click(screen.getByTestId('ctk-check'));
+    await waitFor(() => expect(screen.getByTestId('ctk-save-why-line')).toHaveTextContent('Only a payload checked against a schema of the version’s OpenAPI document can be saved.'));
     answers[VALIDATE] = () => refusal(503, { detail: 'apiome-rest is not answering.' }) as Answer;
     fireEvent.click(screen.getByTestId('ctk-check'));
     await screen.findByTestId('ctk-result-error');

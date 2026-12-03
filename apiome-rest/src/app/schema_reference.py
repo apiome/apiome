@@ -40,6 +40,10 @@ document** — the document a contract check reads — with its ``$ref``s resolv
 ``nullable``, ``allOf`` and every other keyword the spec writes is enforced, and
 :attr:`ResolvedSchema.projected` is ``False``.
 
+A revision imported from a **JSON Schema** file is read the same way (SCT-9.10 #7485): the file
+itself is placed in an OpenAPI 3.1 document (:mod:`app.jsonschema_as_openapi`) and the named type is
+the schema the file writes under that name, every keyword kept.
+
 For every other format the JSON schema is **projected from the canonical model**
 (:mod:`app.canonical_json_schema`) rather than replayed from the captured source. That is the one
 choice that behaves identically for all thirty-odd import formats — a Thrift revision and an
@@ -76,6 +80,7 @@ from .export_source import (
     is_decomposed_openapi,
     resolve_revision_id,
 )
+from .jsonschema_as_openapi import JsonSchemaError, SchemaFiles, as_openapi
 from .openapi_spec_schema import SpecSchema, SpecSchemas, is_openapi_document
 from .primitives_scope import resolve_registry_uri
 from .rendered_documents import KIND_OPENAPI_MEMBERS, rendered_document
@@ -94,6 +99,7 @@ __all__ = [
     "ResolvedSchema",
     "SchemaReference",
     "SchemaReferenceError",
+    "JSON_SCHEMA_SOURCE_FORMATS",
     "load_reference_artifact",
     "parse_schema_reference",
     "resolve_revision_model",
@@ -113,6 +119,17 @@ SCHEMA_REFERENCE_KINDS: Tuple[str, ...] = (KIND_PROJECT, KIND_CATALOG, KIND_REGI
 
 #: ``version`` value meaning "the artifact's newest revision".
 LATEST_VERSION_TOKEN = "latest"
+
+#: The source formats whose captured source is a JSON Schema file, validated as written.
+JSON_SCHEMA_SOURCE_FORMATS = frozenset({"json-schema", "jsonschema", "json-schema-2020-12"})
+
+#: The name the JSON Schema importer gives a root schema without a ``title`` or an ``$id``, and the
+#: identity it gives such a document.
+_ROOT_SCHEMA_NAME = "Schema"
+_UNTITLED_IDENTITY = "JSON Schema"
+
+#: The path a revision's JSON Schema source is read under.
+_SOURCE_PATH = "schema.json"
 
 #: An RFC 6901 pointer that names something inside a document.
 _JSON_POINTER = re.compile(r"(?:/(?:[^~/]|~[01])*)+")
@@ -189,6 +206,10 @@ class ResolvedSchema:
             pointer is ``coordinates["schema_pointer"]``.
         pointer_prefix: Where in ``spec_document`` the file the user wrote starts (SCT-9.4: a JSON
             Schema file is read as a component schema), so that pointers can be told in that file.
+        model: The revision's canonical model, for a ``project`` / ``catalog`` reference. A check in
+            the schema's own language reads it (SCT-9.10: protobuf descriptors).
+        source_text: The revision's captured source document, when it has one (SCT-9.10: an Avro
+            schema is checked as written).
     """
 
     reference: SchemaReference
@@ -203,6 +224,8 @@ class ResolvedSchema:
     as_written: bool = False
     spec_document: Optional[Mapping[str, Any]] = None
     pointer_prefix: str = ""
+    model: Optional[CanonicalApi] = field(default=None, repr=False, compare=False)
+    source_text: Optional[str] = field(default=None, repr=False, compare=False)
 
     @property
     def projected(self) -> bool:
@@ -390,6 +413,7 @@ class ResolvedRevisionModel:
         source_format: The import-source format key the revision derives from.
         xml_schema_text: The XML-schema grammar backing the revision when its source format
             is one (``xsd`` …), else ``None``.
+        source_text: The revision's captured source document, or ``None`` when it has none.
     """
 
     reference: SchemaReference
@@ -397,6 +421,7 @@ class ResolvedRevisionModel:
     coordinates: Dict[str, Any]
     source_format: Optional[str]
     xml_schema_text: Optional[str]
+    source_text: Optional[str] = None
 
 
 def resolve_revision_model(
@@ -479,6 +504,7 @@ def resolve_revision_model(
         coordinates=coordinates,
         source_format=source_format,
         xml_schema_text=xml_schema_text,
+        source_text=source.source_text,
     )
 
 
@@ -522,6 +548,12 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
     if spec_document is not None and spec_schema is not None:
         # The spec's own schema replaces the projection, and the projection's diagnostics with it.
         return _as_written(revision, spec_schema, spec_document)
+    files = _json_schema_files(revision) if document is not None else None
+    file_schema = _file_schema(revision, files) if files is not None else None
+    if files is not None and file_schema is not None:
+        return _as_written(revision, file_schema, files.document, prefix=files.root)
+    if document is not None and _written_as_json_schema(revision.source_format):
+        diagnostics = [*diagnostics, _NOT_AS_WRITTEN]
     return ResolvedSchema(
         reference=reference,
         document=document,
@@ -532,11 +564,13 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
         source_format=revision.source_format,
         coordinates=coordinates,
         diagnostics=diagnostics,
+        model=revision.api,
+        source_text=revision.source_text,
     )
 
 
 def _as_written(
-    revision: ResolvedRevisionModel, schema: SpecSchema, spec_document: Mapping[str, Any]
+    revision: ResolvedRevisionModel, schema: SpecSchema, spec_document: Mapping[str, Any], *, prefix: str = ""
 ) -> ResolvedSchema:
     """A schema of the revision's OpenAPI document as the resolved reference.
 
@@ -544,11 +578,13 @@ def _as_written(
         revision: The resolved revision. Its coordinates gain ``schema_pointer``.
         schema: The schema.
         spec_document: The document it is in.
+        prefix: Where the revision's JSON Schema file starts in ``spec_document`` (SCT-9.10);
+            ``schema_pointer`` is then told in that file.
 
     Returns:
         The :class:`ResolvedSchema`.
     """
-    revision.coordinates["schema_pointer"] = schema.pointer
+    revision.coordinates["schema_pointer"] = schema.pointer[len(prefix) :]
     return ResolvedSchema(
         reference=revision.reference,
         document=schema.document,
@@ -560,7 +596,73 @@ def _as_written(
         coordinates=revision.coordinates,
         as_written=True,
         spec_document=spec_document,
+        pointer_prefix=prefix,
+        model=revision.api,
+        source_text=revision.source_text,
     )
+
+
+#: Said when a type whose source writes JSON Schema is validated by the projection after all.
+_NOT_AS_WRITTEN = ValidationDiagnostic(
+    code="INPUT_SEMANTIC_INVALID",
+    message=(
+        "This type could not be read from the source as it is written, so it was validated against a "
+        "projection that does not carry every keyword (`additionalProperties`, `allOf`, `pattern` and "
+        "numeric bounds among them). Values those keywords would refuse are accepted."
+    ),
+)
+
+
+def _written_as_json_schema(source_format: Optional[str]) -> bool:
+    """Whether a revision's source writes its types as JSON Schema (OpenAPI, Swagger, JSON Schema)."""
+    return is_decomposed_openapi(source_format) or (source_format or "").lower() in JSON_SCHEMA_SOURCE_FORMATS
+
+
+def _json_schema_files(revision: ResolvedRevisionModel) -> Optional[SchemaFiles]:
+    """A revision's JSON Schema source as an OpenAPI document — SCT-9.10 (#7485).
+
+    Args:
+        revision: The resolved revision.
+
+    Returns:
+        The file as :func:`app.jsonschema_as_openapi.as_openapi` reads it, or ``None`` when the
+        revision was not imported from a JSON Schema file, has no captured source, or the file
+        cannot be read that way (the caller then keeps the projection).
+    """
+    if (revision.source_format or "").lower() not in JSON_SCHEMA_SOURCE_FORMATS or not revision.source_text:
+        return None
+    identity = revision.api.identity.name if revision.api.identity is not None else None
+    title = identity if identity and identity != _UNTITLED_IDENTITY else _ROOT_SCHEMA_NAME
+    try:
+        return as_openapi(_SOURCE_PATH, {_SOURCE_PATH: revision.source_text}, title=title)
+    except JsonSchemaError as exc:
+        revision_id = revision.coordinates.get("revision_id")
+        logger.warning("spec schema: JSON Schema source not readable revision_id=%s: %s", revision_id, exc)
+        return None
+
+
+def _file_schema(revision: ResolvedRevisionModel, files: SchemaFiles) -> Optional[SpecSchema]:
+    """The selected type as the revision's JSON Schema file writes it.
+
+    The importer names one type per entry of ``$defs`` / ``definitions``, and one more for the
+    file's own schema.
+
+    Args:
+        revision: The resolved revision; its coordinates name the selected type.
+        files: The file (:func:`_json_schema_files`).
+
+    Returns:
+        The schema, or ``None`` when the file does not write the type under its name.
+    """
+    name = str(revision.coordinates.get("type_name") or "")
+    root_name = pointer_name(files.root)
+    pointer = files.definitions.get(name) or (files.root if name == root_name else None)
+    return SpecSchemas(files.document).at(pointer) if pointer else None
+
+
+def pointer_name(pointer: str) -> str:
+    """The last token of a JSON Pointer, unescaped (``/components/schemas/a~1b`` → ``a/b``)."""
+    return pointer.rsplit("/", 1)[-1].replace("~1", "/").replace("~0", "~")
 
 
 def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str) -> ResolvedSchema:
@@ -587,8 +689,13 @@ def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str
     revision = resolve_revision_model(reference, tenant_id=tenant_id)
     document = revision_spec_document(revision, tenant_id=tenant_id)
     if document is None:
+        files = _json_schema_files(revision)
+        if files is not None:
+            found = schema_at_pointer(SpecSchemas(files.document), pointer, prefix=files.root)
+            return _as_written(revision, found, files.document, prefix=files.root)
         raise SchemaReferenceError(
-            "`pointer` names a schema of an OpenAPI 3.x or Swagger 2.0 document, and this version has none.",
+            "`pointer` names a schema of an OpenAPI 3.x or Swagger 2.0 document or of a JSON Schema file, and this "
+            "version has none.",
             status_code=422,
         )
     return _as_written(revision, schema_at_pointer(SpecSchemas(document), pointer), document)

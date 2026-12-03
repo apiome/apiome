@@ -458,6 +458,13 @@ RULES: Dict[str, Rule] = _rules(
         "The payload has a property the schema neither declares nor rules on (`strict`, provider reading only).",
     ),
     Rule(
+        "payload.convention",
+        "body",
+        SEVERITY_WARNING,
+        "The payload breaks a rule its schema's language keeps by convention: a field Protovalidate requires is "
+        "not set, or an enum field holds a number its enum does not declare (Protobuf types).",
+    ),
+    Rule(
         "payload.target",
         "schema",
         SEVERITY_ERROR,
@@ -578,6 +585,7 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "live.field.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
     "payload.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "payload.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _O, PROFILE_LENIENT: _O},
+    "payload.convention": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
     "payload.target": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
