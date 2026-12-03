@@ -707,6 +707,23 @@ message that holds secrets as JSON.
 - Streaming methods, metadata, and whether the status is one the method should return.
 - Protovalidate rules other than `required`.
 
+## In a live run
+
+A [live run](contract-runs.mdx#run-live) sends the stored requests of a saved contract to a
+verification target and checks what it answers today. Not every kind of case on this page can be
+sent:
+
+| Case | In a live run |
+| --- | --- |
+| A GraphQL query | **Sent**, to a `graphql` target. |
+| A GraphQL mutation | Sent only when you allow requests that change data, and never to a `production` target. |
+| A GraphQL subscription | Not sent. |
+| An event message | Not sent. |
+| A gRPC call | Not sent. |
+
+A case that is not sent is **Unchecked** in that run, with the reason — never **Failed**. See
+[What is sent, and what is not](contract-runs.mdx#what-is-sent-and-what-is-not).
+
 ## Related
 
 - [Check a payload](check-a-payload.mdx) — the same page for HTTP requests and responses.

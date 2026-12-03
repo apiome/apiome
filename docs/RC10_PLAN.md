@@ -164,7 +164,7 @@ is this feature. Roadmap: [`ROADMAP_CONTRACT_TESTING.md`](ROADMAP_CONTRACT_TESTI
 | ✅ SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370), done 2026-12-01) | `apiome contract check | test | trace`, GitHub Action, MCP | 7 | 5.1, 5.2, 5.4, 5.5 |
 | ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371), done 2026-12-02) | Contracts workspace UI and the UI ↔ CLI parity ledger | 9 | 6.1–6.6, 6.9 |
 | SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Publish card, gate signals, notifications, consumer registry, demo data and hub | 6 | 7.6 |
-| SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | AsyncAPI, GraphQL, gRPC and live mode | 4 | — |
+| ✅ SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373), done 2026-12-02) | AsyncAPI, GraphQL, gRPC and live mode | 4 | — |
 | SCT-EPIC-9 ([#7475](https://github.com/apiome/apiome/issues/7475), added 2026-12-02) | Check a payload against a schema, with no operation: fix and reuse `apiome schema test`, payload test on the Contracts page, schema cases | 12 | 9.1–9.8 |
 
 57 tickets (#7365–#7421): 30 MVP issues, 18 V2. SCT-EPIC-9 adds 13 more (#7475–#7487: 8 MVP issues, 4 V2, the epic), ranked 254–265. In the RC10 milestone and project, ranked 206–253 in the
