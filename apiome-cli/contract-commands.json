@@ -159,6 +159,8 @@
         "--spec",
         "--arazzo",
         "--profile",
+        "--live",
+        "--allow-mutating",
         "--tag",
         "--case",
         "--junit",

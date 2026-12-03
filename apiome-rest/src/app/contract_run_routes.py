@@ -46,7 +46,8 @@ from .contract_automation import policy_target_key
 from .contract_check_report import negotiate_format, render_report
 from .contract_check_service import CheckError
 from .contract_model import ContractInvalidError, pinned_version
-from .contract_settings_service import workspace_ignore_rules
+from .contract_redaction import build_redactor
+from .contract_run_live import LivePlan, LiveRefusedError, live_out, refuse_live
 from .contract_run_service import (
     RunPlan,
     RunRefusedError,
@@ -69,14 +70,22 @@ from .contract_run_store import (
     run_settings,
     start_run,
 )
+from .contract_runner import AuthResolutionError
 from .contract_schedule import ContractScheduleError, delete_schedule, put_schedule, read_schedule, schedule_out
-from .contract_service import resolve_project_id
+from .contract_service import resolve_project_id, version_mock_settings
+from .contract_settings_service import workspace_ignore_rules
 from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
 from .contracts_audit import record_contract_audit
 from .database import db
 from .gate_report_emit import GATE_FORMAT_JSON
+from .intake_scrub_policy import load_tenant_scrub_policy
 from .permissions import Action, Resource, enforce_permission
 from .revision_deprecation import is_uuid_string
+from .target_credentials import target_auth_headers
+from .verification_target import CODE_NOT_FOUND as CODE_TARGET_NOT_FOUND
+from .verification_target import TargetValidationError
+from .verification_target_store import actor_from_auth as target_actor_from_auth
+from .verification_target_store import resolve_target as resolve_live_target
 
 __all__ = ["router", "workspace_router"]
 
@@ -92,6 +101,8 @@ DEFAULT_RUNS_PAGE = 50
 CODE_RUN_BUSY = "contracts-run-busy"
 #: ``contracts-schedule-not-found``: the contract has no schedule (SCT-3.4).
 CODE_SCHEDULE_NOT_FOUND = "contracts-schedule-not-found"
+#: ``contracts-run-live-auth``: the live target's credential could not be opened (SCT-8.4).
+CODE_LIVE_AUTH = "contracts-run-live-auth"
 #: ``contracts-run-not-finished``: an export of a run still checking.
 CODE_RUN_NOT_FINISHED = "contracts-run-not-finished"
 
@@ -103,6 +114,55 @@ RunVerdictFilter = Literal["passed", "failed", "unchecked", "running", "error"]
 
 
 # ------------------------------------------------------------------------------------- models
+
+
+class ContractRunLive(BaseModel):
+    """The ``live`` option of a run: send each case's request and check the answer (SCT-8.4)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    target: str = Field(
+        min_length=1,
+        max_length=200,
+        description=(
+            "The verification target the requests are sent to: its slug or id. A deployment, or the hosted "
+            "mock registered as a target of environment `mock`."
+        ),
+        examples=["staging"],
+    )
+    allow_mutating: bool = Field(
+        default=False,
+        description=(
+            "Also send requests that change data (`POST`, `PUT`, `PATCH`, `DELETE`, a GraphQL mutation). Without "
+            "it those cases are refused (`unchecked`). The target's policy must allow mutating methods too, and "
+            "a `production` target never takes them: the run is refused."
+        ),
+    )
+
+
+class ContractRunLiveTarget(BaseModel):
+    """The verification target a live run sent its requests to, as it was when the run started."""
+
+    id: Optional[str] = None
+    slug: str
+    name: Optional[str] = None
+    environment: Optional[str] = None
+    protocol: Optional[str] = None
+    base_url: Optional[str] = None
+
+
+class ContractRunLiveOut(BaseModel):
+    """What a run stores about its ``live`` option."""
+
+    target: ContractRunLiveTarget
+    allow_mutating: bool = False
+    outcome: Optional[Literal["could-not-connect"]] = Field(
+        default=None,
+        description=(
+            "`could-not-connect` when the target did not answer the run's first request: the run ends in state "
+            "`error` — it could not be run, which is not a failed verdict."
+        ),
+    )
 
 
 class ContractRunBody(BaseModel):
@@ -132,6 +192,14 @@ class ContractRunBody(BaseModel):
         default="manual", description="What started the run: `manual` (a person) or `cli` (a pipeline)."
     )
     message: Optional[str] = Field(default=None, max_length=1000, description="A note kept with the run.")
+    live: Optional[ContractRunLive] = Field(
+        default=None,
+        description=(
+            "Run live: send each case's stored request to this verification target and check the answer — "
+            "against the version, and against the response the case stores. Left out, the run checks the "
+            "stored cases."
+        ),
+    )
 
 
 class ContractRunOut(BaseModel):
@@ -166,6 +234,14 @@ class ContractRunOut(BaseModel):
             "The policy target the run answers for: `latest-published`, `pinned:<version>`, or `version:<id>` "
             "(an `every-version` contract, a draft, or a `version` override). A verdict that differs from the "
             "previous run's for the same target raises `contract.verdict.changed`."
+        ),
+    )
+    live: Optional[ContractRunLiveOut] = Field(
+        default=None,
+        description=(
+            "Set for a live run: where its requests were sent. A live run is in the history and never the "
+            "contract's verdict for a version (status, badge, gates, `contract.verdict.changed`); its "
+            "`policy_target` is `null`."
         ),
     )
 
@@ -507,6 +583,53 @@ def read_project_contract_verdicts(
     }
 
 
+def _live_plan(
+    tenant_id: str, live: ContractRunLive, spec: Any, auth_data: Dict[str, Any], user_id: Optional[str]
+) -> LivePlan:
+    """Resolve a run's ``live`` option: the target, its credential and the redactor for the answers.
+
+    Nothing is sent here; a live run that may not start fails before the run is opened. Resolving the
+    target is audited in the target ledger (ECA-1.2), refusals included.
+
+    Args:
+        tenant_id: The caller's tenant.
+        live: The run's ``live`` option.
+        spec: The version the run checks against (its document and revision feed the redactor).
+        auth_data: The authenticated principal.
+        user_id: The acting user, as the permission check resolved it.
+
+    Returns:
+        The live plan.
+
+    Raises:
+        HTTPException: 404 ``target-not-found``; 400 for a target that cannot be used (disabled, a URL
+            that no longer passes its network policy); 422 ``contracts-run-live-protocol``,
+            ``contracts-run-live-mutating-production`` or ``contracts-run-live-auth``.
+    """
+    try:
+        target = resolve_live_target(tenant_id, live.target, actor=target_actor_from_auth(auth_data, user_id))
+        refuse_live(target, allow_mutating=live.allow_mutating)
+        auth_headers = target_auth_headers(tenant_id, target.auth)
+    except TargetValidationError as exc:
+        raise HTTPException(
+            status_code=404 if exc.code == CODE_TARGET_NOT_FOUND else 400,
+            detail={"code": exc.code, "message": str(exc), "location": "live.target"},
+        ) from exc
+    except LiveRefusedError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+    except AuthResolutionError as exc:
+        raise HTTPException(
+            status_code=422, detail={"code": CODE_LIVE_AUTH, "message": str(exc), "location": "live.target"}
+        ) from exc
+    revision_id = str(spec.coordinates.get("revisionId") or "")
+    redact = build_redactor(
+        document=spec.document,
+        mock_settings=version_mock_settings(db.execute_query, tenant_id, revision_id) if revision_id else None,
+        entropy_detection=bool(load_tenant_scrub_policy(tenant_id).entropy_detection),
+    )
+    return LivePlan(target=target, auth_headers=auth_headers, allow_mutating=live.allow_mutating, redact=redact)
+
+
 @router.post(
     "/{tenant_slug}/contracts/{contract_slug}/runs",
     status_code=201,
@@ -516,6 +639,16 @@ def read_project_contract_verdicts(
         "`version` — and store the run: the revision, the version and the spec's content stamp, the verdict, the "
         "counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only "
         "the cases named (ids or names); disabled cases are counted, not checked.\n\n"
+        "**Live** — with `live: {target}` each HTTP and GraphQL case's stored request is sent to that verification "
+        "target through its guarded client (SSRF policy, timeouts, the target's own credential) and the answer is "
+        "checked against the version *and* compared with the stored response: the same status and every field the "
+        "stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`, "
+        "`live.field.type`). Each case's entry has a `live` block with both responses. A request that changes data "
+        "is refused unless `live.allow_mutating` is set and the target's policy allows it; gRPC calls, event "
+        "messages and workflow traces are not sent. A case that is refused, not sent or not answered is "
+        "`unchecked`. When the target does not answer the first request the run ends in state `error` with "
+        "`live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It "
+        "also requires `verification_evidence:create`.\n\n"
         "A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. "
         "A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never "
         "change once finished. Requires `contracts:create`; API keys need `contracts:write`."
@@ -523,9 +656,17 @@ def read_project_contract_verdicts(
     response_model=ContractRunOut,
     responses={
         202: {"description": "The run started as a job (state `running`).", "model": ContractRunOut},
-        404: {"description": "No such contract, or the version does not exist."},
+        400: {"description": "The live target cannot be used: it is turned off, or its URL fails its network policy."},
+        404: {"description": "No such contract, the version does not exist, or `target-not-found` for `live.target`."},
         409: {"description": "`contracts-run-project-deleted`: the contract's project is deleted."},
-        422: {"description": "`contracts-run-invalid`, or the version declares no operations."},
+        422: {
+            "description": (
+                "`contracts-run-invalid`, or the version declares no operations. For a live run: "
+                "`contracts-run-live-protocol` (the target speaks gRPC or Connect), "
+                "`contracts-run-live-mutating-production` (`allow_mutating` against a production target) or "
+                "`contracts-run-live-auth` (the target's credential cannot be opened)."
+            )
+        },
         503: {"description": "`contracts-run-busy`: too many large runs on this server; retry shortly."},
     },
 )
@@ -549,9 +690,12 @@ def start_contract_run(
         The run.
 
     Raises:
-        HTTPException: 404, 409, 422 or 503.
+        HTTPException: 400, 404, 409, 422 or 503.
     """
     user_id = enforce_permission(db, auth_data, Resource.CONTRACTS, Action.CREATE)
+    if body.live is not None:
+        # A live run sends traffic to a target, as `apiome verify contract` does.
+        enforce_permission(db, auth_data, Resource.VERIFICATION_EVIDENCE, Action.CREATE)
     tenant_id = _tenant_id(auth_data)
     contract = _contract(tenant_id, contract_slug)
     try:
@@ -567,8 +711,9 @@ def start_contract_run(
         raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
     except CheckError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
+    live = _live_plan(tenant_id, body.live, spec, auth_data, user_id) if body.live is not None else None
     plan = RunPlan(
-        spec=spec, target=target, policy=policy, policy_out=policy_out, cases=tuple(cases), disabled=disabled
+        spec=spec, target=target, policy=policy, policy_out=policy_out, cases=tuple(cases), disabled=disabled, live=live
     )
     as_job = len(cases) > settings.contracts_run_inline_max_cases
     if as_job and not run_jobs.try_reserve():
@@ -593,9 +738,13 @@ def start_contract_run(
             trigger=body.trigger,
             actor=actor_from_auth(auth_data, user_id),
             message=body.message,
-            policy_target=policy_target_key(
+            # A live run answers for a deployment, not for a policy target: it raises no verdict change.
+            policy_target=None
+            if live is not None
+            else policy_target_key(
                 contract["version_policy"], target.get("version_id"), follows_policy=body.version is None
             ),
+            live=live_out(live.target, allow_mutating=live.allow_mutating) if live is not None else None,
         )
     except Exception:
         if as_job:
@@ -614,6 +763,11 @@ def start_contract_run(
             "trigger": body.trigger,
             "case_count": len(cases),
             "route": "contracts",
+            **(
+                {"live_target": live.target.slug, "live_allow_mutating": str(live.allow_mutating).lower()}
+                if live is not None
+                else {}
+            ),
         },
     )
     response.headers["Location"] = f"/v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run['number']}"

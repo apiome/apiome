@@ -9,6 +9,9 @@ Two ways to run a suite, both ending in a :class:`~apiome_cli.contract_test.Suit
   (SCT-4.3). Nothing is stored.
 * **Saved contracts** (:func:`run_saved_contract`): ``POST …/contracts/{slug}/runs`` (SCT-3.3,
   trigger ``cli``) starts a stored run; a run answered ``202`` is read again until it finishes.
+  With ``--live TARGET`` (SCT-8.4) the run is a **live run**: the server sends each case's stored
+  request to that verification target and checks the answer. A target that never answers ends the
+  run *could not connect* — the contract's ``error`` (exit 1), never a failed case.
 
 ``--record`` (:func:`record_contract_file`) stores a contract file's check as a run of the saved
 contract with the same project and name: the server runs that contract's saved cases (trigger
@@ -70,6 +73,9 @@ __all__ = [
 #: Statuses that end the whole command: the credential is wrong for every contract alike.
 _FATAL = frozenset({401, 403})
 
+#: ``live.outcome`` of a live run whose target never answered (SCT-8.4).
+LIVE_COULD_NOT_CONNECT = "could-not-connect"
+
 #: The largest page of saved contracts the list route answers.
 _PAGE = 100
 
@@ -108,6 +114,9 @@ class SuiteOptions:
             of a version; ``None`` to follow each contract's policy.
         workflow_document: ``--arazzo FILE`` (SCT-5.7): trace cases read their workflow from it.
         profile: ``--profile`` (overrides each contract's strictness), or ``None``.
+        live: ``--live TARGET`` (SCT-8.4): the verification target saved contracts' requests are sent
+            to, or ``None`` to check the stored cases.
+        allow_mutating: ``--allow-mutating``: a live run also sends requests that change data.
         tags: ``--tag`` values.
         names: ``--case`` values.
         commit: The commit stored runs are tagged with, or ``None``.
@@ -123,6 +132,8 @@ class SuiteOptions:
     spec_document: dict[str, Any] | None = None
     workflow_document: dict[str, Any] | None = None
     profile: str | None = None
+    live: str | None = None
+    allow_mutating: bool = False
     tags: Sequence[str] = ()
     names: Sequence[str] = ()
     commit: str | None = None
@@ -467,6 +478,10 @@ def _saved_case_ids(client: Any, tenant: str, slug: str, options: SuiteOptions) 
 def run_saved_contract(client: Any, tenant: str, slug: str, options: SuiteOptions) -> ContractResult:
     """Run a saved contract on the server (trigger ``cli``) and wait for it to finish.
 
+    With ``options.live`` the run is live: its requests are sent to that target. A run that ended
+    because the target never answered (``live.outcome: could-not-connect``) is the contract's
+    ``error`` with the server's sentence — it could not run, which is not a failed case.
+
     Args:
         client: The REST client.
         tenant: The tenant slug.
@@ -490,12 +505,14 @@ def run_saved_contract(client: Any, tenant: str, slug: str, options: SuiteOption
             body["version"] = options.version
         if options.profile:
             body["profile"] = options.profile
+        if options.live:
+            body["live"] = {"target": options.live, "allow_mutating": bool(options.allow_mutating)}
         case_ids = _saved_case_ids(client, tenant, slug, options)
         if case_ids is not None:
             if not case_ids:
                 return result
             body["cases"] = case_ids
-        options.progress(f"Running {slug}…")
+        options.progress(f"Running {slug} live against {options.live}…" if options.live else f"Running {slug}…")
         run = _post_json(client, api_paths.saved_contract_runs(tenant, slug), body).json()
         detail = _wait(client, tenant, slug, int(run["number"]), options)
     except _Refused as exc:
@@ -504,10 +521,17 @@ def run_saved_contract(client: Any, tenant: str, slug: str, options: SuiteOption
     run = detail.get("run") or {}
     report = detail.get("report") or {}
     result.run = {key: run.get(key) for key in ("number", "state", "verdict", "trigger", "revision_number", "counts")}
+    live = run.get("live")
+    if live:
+        result.run["live"] = live
     result.spec = str(run.get("spec_ref") or "")
     result.version_label = run.get("version_label")
     result.name = str((report.get("contract") or {}).get("name") or slug)
     if run.get("state") == "error":
+        if (live or {}).get("outcome") == LIVE_COULD_NOT_CONNECT:
+            target = ((live or {}).get("target") or {}).get("slug") or options.live
+            result.error = str(run.get("error") or f"Could not connect to target '{target}'.")
+            return result
         result.error = f"run #{run.get('number')} ended in error: {run.get('error') or 'no reason given'}"
         return result
     for index, entry in enumerate(report.get("exchanges") or []):

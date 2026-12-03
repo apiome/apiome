@@ -132,7 +132,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 #: response rules, SCT-8.1 the ``message.*`` rules of an event message
 #: (:mod:`app.contract_check_message`), SCT-8.2 the ``graphql.*`` rules of a GraphQL call
 #: (:mod:`app.contract_check_graphql`), SCT-8.3 the ``grpc.*`` rules of a gRPC call
-#: (:mod:`app.contract_check_grpc`) and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: (:mod:`app.contract_check_grpc`), SCT-8.4 the ``live.*`` rules of a live run
+#: (:mod:`app.contract_live_compare`) and SCT-4.2 the ``workflow.*`` rules of a trace check
 #: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
@@ -422,6 +423,24 @@ RULES: Dict[str, Rule] = _rules(
         "An enum field holds a number its enum does not declare.",
     ),
     Rule(
+        "live.status.changed",
+        "status",
+        SEVERITY_ERROR,
+        "The target answers with another status than the response the case stores.",
+    ),
+    Rule(
+        "live.field.missing",
+        "body",
+        SEVERITY_ERROR,
+        "A field of the stored response is not in the target's answer.",
+    ),
+    Rule(
+        "live.field.type",
+        "body",
+        SEVERITY_ERROR,
+        "A value of the target's answer has another JSON type than in the stored response.",
+    ),
+    Rule(
         "workflow.step.operation",
         "step",
         SEVERITY_ERROR,
@@ -530,6 +549,9 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "grpc.field.expected": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
     "grpc.oneof.multiple": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "grpc.enum.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _W, PROFILE_LENIENT: _I},
+    "live.status.changed": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "live.field.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "live.field.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},

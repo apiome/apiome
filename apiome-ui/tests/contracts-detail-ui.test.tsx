@@ -595,6 +595,124 @@ describe('Run now', () => {
   });
 });
 
+describe('Run live… (SCT-8.4)', () => {
+  const TARGETS = {
+    success: true,
+    targets: [
+      { slug: 'staging', name: 'Staging', base_url: 'https://staging.acme.dev', environment: 'staging', protocol: 'http', enabled: true, policy: { allow_mutating_methods: true } },
+      { slug: 'prod', name: 'Production', base_url: 'https://api.acme.dev', environment: 'production', protocol: 'http', enabled: true, policy: { allow_mutating_methods: true } },
+      { slug: 'rpc', name: 'Orders RPC', base_url: 'https://rpc.acme.dev', environment: 'staging', protocol: 'grpc', enabled: true, policy: {} },
+    ],
+  };
+  const LIVE = { target: { slug: 'staging', name: 'Staging', environment: 'staging', protocol: 'http', base_url: 'https://staging.acme.dev' }, allow_mutating: false, outcome: null };
+
+  async function openLive() {
+    openMenu(screen.getByTestId('page-header-overflow'));
+    fireEvent.click(await screen.findByTestId('page-header-overflow-run-live'));
+    return screen.findByTestId('ctd-live-dialog');
+  }
+
+  it('sends the cases to the chosen target, with the command that does the same, and passes axe', async () => {
+    answers['/api/verification-targets'] = () => ({ status: 200, body: TARGETS });
+    answers[`POST ${API}/runs`] = () => bff('run', { live: LIVE });
+    const { container } = open();
+    await loaded();
+    const dialog = await openLive();
+    expect(within(dialog).getByTestId('ctd-live-confirm')).toBeDisabled();
+    const select = within(dialog).getByTestId('ctd-live-target') as HTMLSelectElement;
+    await waitFor(() => expect(within(select).getByRole('option', { name: 'Staging — https://staging.acme.dev' })).toBeInTheDocument());
+    // A target that speaks gRPC is listed and cannot be chosen.
+    expect(within(select).getByRole('option', { name: 'Orders RPC — https://rpc.acme.dev — grpc' })).toBeDisabled();
+    expect(within(dialog).getByTestId('ctd-live-command')).toHaveTextContent('apiome contract test --contract mobile-checkout --live <target>');
+    expect(within(dialog).getByRole('switch')).toBeDisabled();
+
+    fireEvent.change(select, { target: { value: 'staging' } });
+    expect(within(dialog).getByTestId('ctd-live-command')).toHaveTextContent('apiome contract test --contract mobile-checkout --live staging');
+    expect(within(dialog).getByTestId('ctd-live-apart')).toHaveTextContent('It does not change the contract’s status or any gate.');
+    expect(await axe(container.ownerDocument.body, AXE_OPTIONS)).toHaveNoViolations();
+    writeA11yFixture('contract-run-live-dialog', bodyMarkup());
+
+    fireEvent.click(within(dialog).getByTestId('ctd-live-confirm'));
+    await waitFor(() => expect(writes('POST', `${API}/runs`)).toHaveLength(1));
+    expect(writes('POST', `${API}/runs`)[0].body).toEqual({ live: { target: 'staging', allow_mutating: false } });
+    await waitFor(() => expect(screen.queryByTestId('ctd-live-dialog')).toBeNull());
+    expect(await screen.findByTestId('ctd-notice')).toHaveTextContent('Live · Staging — run #');
+  });
+
+  it('sends requests that change data only with the switch, and never to production', async () => {
+    answers['/api/verification-targets'] = () => ({ status: 200, body: TARGETS });
+    answers[`POST ${API}/runs`] = () => bff('run', { live: { ...LIVE, allow_mutating: true } });
+    open();
+    await loaded();
+    const dialog = await openLive();
+    const select = within(dialog).getByTestId('ctd-live-target');
+    await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.change(select, { target: { value: 'prod' } });
+    expect(within(dialog).getByRole('switch')).toBeDisabled();
+    expect(dialog).toHaveTextContent('Requests that change data are never sent to a production target.');
+    fireEvent.change(select, { target: { value: 'staging' } });
+    fireEvent.click(within(dialog).getByRole('switch'));
+    expect(within(dialog).getByTestId('ctd-live-command')).toHaveTextContent('--live staging --allow-mutating');
+    fireEvent.click(within(dialog).getByTestId('ctd-live-confirm'));
+    await waitFor(() => expect(writes('POST', `${API}/runs`)).toHaveLength(1));
+    expect(writes('POST', `${API}/runs`)[0].body).toEqual({ live: { target: 'staging', allow_mutating: true } });
+  });
+
+  it('keeps the dialog open with REST’s words when the run is refused, and says when there is no target', async () => {
+    answers['/api/verification-targets'] = () => ({ status: 200, body: TARGETS });
+    answers[`POST ${API}/runs`] = () => refusal(422, { detail: { code: 'contracts-run-live-auth', message: 'secret staging-token is missing; the runner cannot authorize' } });
+    const { unmount } = open();
+    await loaded();
+    let dialog = await openLive();
+    const select = within(dialog).getByTestId('ctd-live-target');
+    await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.change(select, { target: { value: 'staging' } });
+    fireEvent.click(within(dialog).getByTestId('ctd-live-confirm'));
+    expect(await within(dialog).findByTestId('ctd-live-error')).toHaveTextContent('secret staging-token is missing');
+    expect(screen.getByTestId('ctd-live-dialog')).toBeInTheDocument();
+    unmount();
+
+    answers['/api/verification-targets'] = () => ({ status: 200, body: { success: true, targets: [] } });
+    open();
+    await loaded();
+    dialog = await openLive();
+    expect(await within(dialog).findByTestId('ctd-live-none')).toHaveTextContent('A verification target is a deployment, or the hosted mock');
+    expect(within(dialog).getByTestId('ctd-live-confirm')).toBeDisabled();
+  });
+
+  it('says a target never answered, and marks live runs in the Runs tab', async () => {
+    answers['/api/verification-targets'] = () => ({ status: 200, body: TARGETS });
+    answers[`POST ${API}/runs`] = () =>
+      bff('run', { state: 'error', verdict: null, error: 'Could not connect to target', live: { ...LIVE, outcome: 'could-not-connect' } });
+    answers[`GET ${API}/runs?limit=10`] = () => {
+      const page = recorded.runs.body as { items: Record<string, unknown>[] };
+      return { status: 200, body: { success: true, items: [{ ...page.items[0], number: 9, state: 'error', verdict: null, live: { ...LIVE, outcome: 'could-not-connect' } }, ...page.items] } };
+    };
+    open();
+    await loaded();
+    const dialog = await openLive();
+    const select = within(dialog).getByTestId('ctd-live-target');
+    await waitFor(() => expect(within(select).getAllByRole('option').length).toBeGreaterThan(1));
+    fireEvent.change(select, { target: { value: 'staging' } });
+    fireEvent.click(within(dialog).getByTestId('ctd-live-confirm'));
+    expect(await screen.findByTestId('ctd-notice')).toHaveTextContent('could not connect to its target, so no case was checked.');
+    openTab('runs');
+    const runs = await screen.findByTestId('ctd-runs');
+    expect(await within(runs).findByTestId('ctd-run-live-9')).toHaveTextContent('Live · Staging');
+    expect(within(runs).getByTestId('ctd-run-9')).toHaveTextContent('Could not connect');
+    expect(within(runs).queryByTestId('ctd-run-live-2')).toBeNull();
+  });
+
+  it('is not offered to a role that cannot run', async () => {
+    as(VIEWER);
+    open();
+    await screen.findByTestId(`ctd-row-${READ.id}`);
+    openMenu(screen.getByTestId('page-header-overflow'));
+    await screen.findByTestId('page-header-overflow-download');
+    expect(screen.queryByTestId('page-header-overflow-run-live')).toBeNull();
+  });
+});
+
 describe('the Runs and Revisions tabs', () => {
   it('lists the newest runs and keeps the tab in the address', async () => {
     open();

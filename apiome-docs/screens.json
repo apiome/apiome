@@ -3381,6 +3381,32 @@
       ]
     },
     {
+      "id": "contract-run-live",
+      "route": "/ade/dashboard/contracts/runs/mobile-checkout/4",
+      "waitFor": "[data-testid=\"crn-live\"]",
+      "scrollTo": "[data-testid=\"crn-live-outcome\"]",
+      "data": "fixture:hive-a11y/contract-run-live.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsRuns/RunClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsCheck/ResultCard.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-runs.ts",
+        "apiome-ui/lib/contracts-live.ts"
+      ]
+    },
+    {
+      "id": "contract-run-live-dialog",
+      "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
+      "waitFor": "[data-testid=\"ctd-live-dialog\"]",
+      "data": "fixture:hive-a11y/contract-run-live-dialog.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsDetail/ContractDetailClient.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/DetailDialogs.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-live.ts"
+      ]
+    },
+    {
       "id": "contract-runs",
       "route": "/ade/dashboard/contracts/runs",
       "waitFor": "[data-testid=\"crs-table\"]",

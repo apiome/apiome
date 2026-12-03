@@ -2,7 +2,7 @@
 title: "Contract runs"
 description: Run a saved contract, read its history and status, and export the evidence.
 sidebar_position: 6
-tags: [contracts, testing, runs, evidence, history, junit, sarif, retention, reference]
+tags: [contracts, testing, runs, live, evidence, history, junit, sarif, retention, reference]
 ---
 
 A [saved contract](saved-contracts.mdx) keeps the cases you rely on. A **run** checks them against a
@@ -27,8 +27,8 @@ Each row shows:
 | **Run** | The run's number. **Click it** to open [the run's page](#a-runs-page). |
 | **Contract** | The contract, and its project. |
 | **Version** | The version checked. |
-| **Trigger** | What started it — **Manual**, **CLI**, **On publish**, **Schedule** or **Draft change** — and who. |
-| **Verdict** | **Passed**, **Failed**, **Passed, 2 unchecked**, **Running** or **Could not run**. |
+| **Trigger** | What started it — **Manual**, **CLI**, **On publish**, **Schedule** or **Draft change** — and who. A [live run](#run-live) adds **Live ·** and its target, for example *Live · Staging*. |
+| **Verdict** | **Passed**, **Failed**, **Passed, 2 unchecked**, **Running**, **Could not run** or — for a live run whose target never answered — **Could not connect**. |
 | **Cases** | Cases passed of those checked; while a run is checking, the cases checked so far. |
 | **Duration** and **When** | How long it took, and when it started (UTC). |
 
@@ -113,6 +113,107 @@ again**, **Compare with the previous run** and **Download** wait for it.
 
 A run removed by the [retention rule](#how-long-runs-are-kept) says so instead.
 
+## Run live
+
+A stored response shows what the consumer got on the day the case was written. A **live run** sends
+each case's stored request to a running copy of the API and checks what it answers **today**:
+
+- against the **version**, as every run does, and
+- against the **response the case stores**: the same status, and every field the stored response
+  has, with the same JSON type. Values are not compared — an id or a date differs from one day to
+  the next — and a field the answer adds is not reported.
+
+The requests go to a **verification target**: a deployment Apiome may send requests to, or the
+hosted mock registered as a target of environment `mock`. They are sent through the target's own
+network policy, timeout and retries, and sign in with the target's credential; the placeholders a
+stored case holds where its credentials were are never replayed.
+
+### Start a live run
+
+1. **Open the contract** on **All contracts**.
+2. **Click ⋯** in the page header, then **"Run live…"**.
+3. **Pick the "Target"**. A target that is turned off, or that speaks gRPC, is listed and cannot be
+   picked.
+4. To send requests that change data too, **turn on "Also send requests that change data"**. The
+   switch is off, with the reason, for a production target and for a target whose policy forbids
+   them.
+5. **Click "Run live"**. A notice says how the run went and links its page.
+
+<Screenshot id="contract-run-live-dialog" alt="The Run live dialog over the page of the contract Mobile checkout: it says each case's request is sent to the target and that what it answers is checked against the version and against the response the case stores; a Target select reading Staging — https://staging.acme.dev, with the note that requests go through the target's own network policy and sign in with its credential; the switch Also send requests that change data, off, with the note that POST, PUT, PATCH and DELETE are sent and that off those cases are refused and read Unchecked; a line saying a live run is kept in the contract's runs, marked Live, and does not change the contract's status or any gate; a Command block starting apiome contract test --contract mobile-checkout; and the buttons Cancel and Run live." />
+
+From a terminal, [`apiome contract test --contract <slug> --live <target>`](contracts-cli.mdx#run-a-saved-contract-live)
+starts the same run. Both need **Contracts: create** and **Verification evidence: create**.
+
+### Read a live run
+
+A live run's page reads like [any run's](#a-runs-page), with three differences.
+
+<Screenshot id="contract-run-live" alt="The lower half of the page of live run #4 of the contract Mobile checkout: the cases worst first — Read a pet with a text id Failed with 2 errors, Wallet top-up Unchecked with no operation, Read a pet Passed, and Reject an id that is not a number Passed, rejected as expected; beside them the opened case with Errors 2 and two findings — response.body.schema, the response body leaves out id, which the schema requires, with what the spec expects, and live.field.missing, the stored response has field id and the target's answer does not; under them a Live block reading Answered, 12 ms, with two panels — The case stores · 200 with the body id two, and The target answered · 200 with the body name Tom; and the command block, whose command to run again ends in --live staging." />
+
+- **The banner** says what the target answered — *Failed — for 1 of 4 cases, what Staging answers
+  does not fit 1.0.0 or the stored response* — and that a live run does not change the contract's
+  status.
+- **The line under it** starts with **Live against** and the target.
+- **An opened case** ends with a **Live** block. An answered case reads **Answered**, with how long
+  the request took and both responses side by side: **The case stores** and **The target
+  answered**, each with its status and body. Its findings are the spec's and, in the same list, the
+  comparison's: `live.status.changed`, `live.field.missing` and `live.field.type` (see
+  [Findings](contract-findings.mdx#live-runs)). A case that was not sent, or not answered, says why.
+
+**Compare with the previous run** is off for a live run, and a live run is never "the previous run"
+of another one: it checked a target's answers, not the stored cases.
+
+### What is sent, and what is not
+
+| Case | In a live run |
+| --- | --- |
+| An HTTP case whose request lands on an operation | **Sent.** The path after the spec's server base path is joined to the target's base URL. Needs an `http` target. |
+| A GraphQL query | **Sent**, posted to the URL of a `graphql` target. |
+| `POST`, `PUT`, `PATCH`, `DELETE`, or a GraphQL mutation | **Refused** unless you turned on **Also send requests that change data** *and* the target's policy allows mutating methods. Never sent to a `production` target: with the switch on, the run is refused whole. |
+| A case with no request, or a request that lands on no operation | Not sent. |
+| A gRPC call, an event message, a workflow trace, a GraphQL subscription | Not sent. |
+
+A case that is refused, not sent or not answered is **Unchecked**, with the reason — never **Failed**.
+Use `--fail-on-unchecked` in a pipeline that must not let them pass.
+
+### A target that does not answer
+
+When the target does not answer the run's **first** request — connection refused, a timeout — the
+run stops there and reads **Could not connect**, with the target, the case and the reason. No case
+is checked and nothing is called failed: the run ends in state `error` with
+`live.outcome: could-not-connect`, and `apiome contract test` exits **1** (could not run), not **9**.
+
+When the target answers and a later request gets no answer, only that case is **Unchecked**.
+
+### A live run is kept apart
+
+A live run says what a deployment answers, not how a version stands. It is in the run history,
+marked **Live**, and raises `contract.run.completed` (its payload names `live_target`). It is never:
+
+- the contract's verdict on **All contracts**, its tiles or its [status](#status) and badge;
+- what a [gate](contracts-gates.mdx) reads;
+- the run `contract.verdict.changed` compares with, nor a reason to raise it;
+- the "newest run against each version" that [retention](#how-long-runs-are-kept) always keeps.
+
+So an outage of staging cannot turn a version red or block a publish.
+
+### What a live run keeps
+
+Each case's entry in the run has a `live` block:
+
+| Field | What it is |
+| --- | --- |
+| `sent`, `outcome` | Whether the request left, and how it ended: `answered`, `no-answer`, `mutating-refused`, `mutating-blocked` (the target's policy) or `not-sent`. |
+| `reason` | Why a case was not sent or not answered. |
+| `status`, `durationMs`, `attempts` | The answer's status, how long the request took and how many tries it needed. |
+| `response` | The target's answer: status, headers and body. It is [redacted](saved-contracts.mdx) like a stored case before it is kept. |
+| `storedResponse` | The response the case stores, or `null` when it stores none. |
+| `redactions` | Where the answer was redacted. |
+
+A body over 256 KiB is kept as its size only (`omitted`, `bytes`); the check still read all of it.
+An answer that holds something credential-shaped the redactor cannot make safe is left out
+(`responseOmitted`).
+
 ## What a run checks
 
 A run checks **every enabled case** of the contract's current revision with the same engine as a
@@ -146,14 +247,16 @@ failed, and **unchecked** when no case could be placed on an operation.
 | **Spec stamp** | `spec_sha256`: the SHA-256 of the document the cases were checked against. |
 | **Trigger** | What started it: `manual`, `cli`, or — for a run the contract started itself — `publish`, `schedule` or `draft-change` (see [When a contract runs](saved-contracts.mdx#when-a-contract-runs)). |
 | **Who** | The person or API key that started it, and an optional message; *Apiome (on publish)* and so on for an automatic run. |
-| **Policy target** | `policy_target`: the target of the version policy the run answers for — `latest-published`, `pinned:<version>` or `version:<id>`. A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. |
+| **Policy target** | `policy_target`: the target of the version policy the run answers for — `latest-published`, `pinned:<version>` or `version:<id>`. A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. `null` for a live run. |
+| **Live** | `live`, for a [live run](#run-live) only: the verification target as it was (`slug`, `name`, `environment`, `protocol`, `base_url`), `allow_mutating`, and `outcome: could-not-connect` when the target never answered. |
 | **Policy** | The profile, reading mode and ignore rules it used. |
 | **Verdict and counts** | Cases passed, failed, unchecked and disabled. |
 | **Duration** | When it started and finished, and how long it took. |
 | **Cases** | Each checked case: its verdict, the operation it landed on and every finding. |
 
 A run never changes once it has finished. The same revision checked against the same spec stamp,
-with the same policy, gives the same verdicts and findings.
+with the same policy, gives the same verdicts and findings. A live run is the exception to the
+second sentence: it records what the target answered at that moment.
 
 ## Start a run
 
@@ -173,13 +276,15 @@ Every field is optional; an empty body runs the contract as its policy says.
 | `cases` | Check only these cases (ids or names). |
 | `trigger` | `manual` (the default) or `cli` for a pipeline. |
 | `message` | A note kept with the run, at most 1,000 characters. |
+| `live` | `{ "target": "staging", "allow_mutating": false }`: [run live](#run-live) against that verification target (its slug or id). |
 
 A contract of up to 100 enabled cases answers **201** with the finished run. A larger one starts as
 a **job**: it answers **202** with `state: running`, and `cases_done` counts the cases checked so far.
 Read the run again until `state` is `complete` (or `error`, with the reason). The `Location` header
 names the run either way.
 
-Starting a run needs the **Contracts: create** permission; API keys need `contracts:write`.
+Starting a run needs the **Contracts: create** permission; API keys need `contracts:write`. A live
+run also needs **Verification evidence: create**.
 
 ## Read runs
 
@@ -224,7 +329,7 @@ covers:
 | `every-version` | Every version the contract was run against. |
 
 `verdict` is the worst target's: `failed`, then `unchecked`, then `never-run` (a target with no run
-yet), else `passed`.
+yet), else `passed`. [Live runs](#a-live-run-is-kept-apart) are not read.
 
 ## Export the evidence
 
@@ -252,7 +357,7 @@ Each contract keeps its newest **200** runs and every run younger than **180 day
 removed a few at a time in the background. Change the numbers in
 [Contracts settings](contracts-settings.mdx#run-history). Two kinds of run are never removed:
 
-- the newest finished run of the contract against each version;
+- the newest finished run of the contract against each version ([live runs](#run-live) aside);
 - a run a gate relied on, such as a [publish, a check suite or a deployment](contracts-gates.mdx).
 
 A removed run answers **404** with `contracts-run-pruned`: *This run was removed by the retention
@@ -265,8 +370,13 @@ rule (keep 200 runs, 180 days).*
 | 404 | `contracts-contract-not-found` | No such contract in this workspace. |
 | 404 | `contracts-check-reference-not-found` | The version does not exist, or the project has no published version yet. |
 | 404 | `contracts-run-not-found` / `contracts-run-pruned` | No such run, or retention removed it. |
+| 404 | `target-not-found` | `live.target` names no verification target of this workspace. |
+| 400 | `target-disabled` and the target's URL codes | The live target is turned off, or its URL no longer passes its network policy. |
 | 409 | `contracts-run-project-deleted` | The contract's project was deleted; bind the contract to another project. |
 | 409 | `contracts-run-not-finished` | An export of a run that is still checking. |
 | 422 | `contracts-run-invalid` | A `cases` entry that names no case, or ignore rules the engine refuses. |
+| 422 | `contracts-run-live-protocol` | The live target speaks gRPC or Connect; live runs send HTTP and GraphQL cases. |
+| 422 | `contracts-run-live-mutating-production` | `live.allow_mutating` against a `production` target. |
+| 422 | `contracts-run-live-auth` | The live target's credential cannot be opened. |
 | 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf. |
 | 503 | `contracts-run-busy` | Too many large runs are checking on this server; retry after `Retry-After` seconds. |

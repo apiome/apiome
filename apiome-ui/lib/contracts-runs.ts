@@ -12,6 +12,7 @@ import { readReport, type CheckReport, type ReportEntry, type Verdict } from '@l
 import { isObject, type Json } from '@lib/contracts-check-payload';
 import { revisionName, runTrigger, type RunRow, type VerdictBadge } from '@lib/contracts-detail';
 import type { Picked } from '@lib/contracts-list';
+import { couldNotConnect, liveTargetText, readCaseLive, readRunLive, type CaseLive } from '@lib/contracts-live';
 import { CONTRACTS_ROUTE, formatRunWhen } from '@lib/contracts-overview';
 import { isContractSlug } from '@lib/contracts-proxy';
 
@@ -314,6 +315,8 @@ export interface RunDetail {
   report: CheckReport | null;
   /** The case id of each report entry, in report order (`null` for a case deleted since). */
   caseIds: (string | null)[];
+  /** For a live run (SCT-8.4): what happened to each entry's request, in report order (`null` otherwise). */
+  live: (CaseLive | null)[];
 }
 
 /**
@@ -330,6 +333,7 @@ export function readRunDetail(body: unknown): RunDetail | null {
     run: body.run as unknown as RunFull,
     report,
     caseIds: raw.map((item) => (isObject(item) && typeof item.caseId === 'string' ? item.caseId : null)),
+    live: raw.map((item) => readCaseLive(item)),
   };
 }
 
@@ -378,6 +382,7 @@ export function runCasesCell(run: RunRow): string {
  */
 export function historyVerdict(run: RunRow): VerdictBadge {
   if (run.state === 'running') return { label: 'Running', status: 'running' };
+  if (couldNotConnect(run)) return { label: 'Could not connect', status: 'warn' };
   if (run.state === 'error') return { label: 'Could not run', status: 'failed' };
   const unchecked = run.counts?.unchecked ?? 0;
   if (run.verdict === 'failed') return { label: 'Failed', status: 'failed' };
@@ -400,7 +405,8 @@ export interface RunBanner {
  * @param run - The run.
  * @param report - Its report, once finished.
  * @param previous - The run before it, when read (its verdict is named when it differs).
- * @returns The banner. A run that could not run is never called a failed contract.
+ * @returns The banner. A run that could not run is never called a failed contract — nor is a live
+ *   run whose target never answered: it reads *Could not connect*.
  */
 export function runBanner(
   run: RunFull,
@@ -408,8 +414,20 @@ export function runBanner(
   previous: Pick<RunRow, 'state' | 'verdict' | 'version_label'> | null = null,
 ): RunBanner {
   const version = run.version_label ?? 'the version';
+  const live = readRunLive(run.live);
   if (run.state === 'running') {
-    return { tone: 'accent', title: `Checking ${run.cases_done} of ${run.case_count} cases…`, body: 'The page follows the run until it ends.' };
+    return {
+      tone: 'accent',
+      title: live ? `Sending ${run.cases_done} of ${run.case_count} cases to ${live.target.name}…` : `Checking ${run.cases_done} of ${run.case_count} cases…`,
+      body: 'The page follows the run until it ends.',
+    };
+  }
+  if (live && couldNotConnect(run)) {
+    return {
+      tone: 'warn',
+      title: `Could not connect to ${live.target.name}.`,
+      body: `${run.error || 'The target did not answer the first request.'} No case was checked, so this run says nothing about the contract.`,
+    };
   }
   if (run.state === 'error') {
     return { tone: 'danger', title: 'The run could not finish.', body: run.error || 'apiome-rest stopped the run before every case was checked.' };
@@ -422,6 +440,7 @@ export function runBanner(
     previous && previous.state === 'complete' && previous.verdict !== run.verdict
       ? ` The previous run, against ${previous.version_label ?? 'another version'}, ${previous.verdict === 'passed' ? 'passed' : previous.verdict === 'failed' ? 'failed' : 'left cases unchecked'}.`
       : '';
+  if (live) return liveBanner(run, report, live.target.name, version);
   if (run.verdict === 'failed') {
     return {
       tone: 'danger',
@@ -437,6 +456,38 @@ export function runBanner(
     };
   }
   return { tone: 'ok', title: `Passed — every enabled case fits ${version}.`, body: before.trim() || null };
+}
+
+/**
+ * The banner of a finished live run: what the target answered, not what the cases store.
+ *
+ * @param run - The run.
+ * @param report - Its report.
+ * @param target - The target's name.
+ * @param version - The version label.
+ * @returns The banner. A live run is never compared with the run before it: that one checked stored cases.
+ */
+function liveBanner(run: RunFull, report: CheckReport | null, target: string, version: string): RunBanner {
+  const counts = run.counts ?? {};
+  const failed = counts.failed ?? 0;
+  const unchecked = counts.unchecked ?? 0;
+  const checked = run.case_count;
+  const apart = 'A live run does not change the contract’s status.';
+  if (run.verdict === 'failed') {
+    return {
+      tone: 'danger',
+      title: `Failed — for ${failed} of ${checked} ${checked === 1 ? 'case' : 'cases'}, what ${target} answers does not fit ${version} or the stored response.`,
+      body: `${failedSummary(report)} ${apart}`.trim(),
+    };
+  }
+  if (unchecked > 0 || run.verdict === 'unchecked') {
+    return {
+      tone: 'warn',
+      title: `${unchecked} of ${checked} ${checked === 1 ? 'case was' : 'cases were'} not sent to ${target}, or not answered.`,
+      body: `Open a case to read why. ${apart}`,
+    };
+  }
+  return { tone: 'ok', title: `Passed — what ${target} answers fits ${version} and the stored responses.`, body: apart };
 }
 
 /** The failed cases' errors, counted, as a sentence. */
@@ -469,10 +520,15 @@ export interface RunStamp {
  * The stamps line: exactly what the run checked, so it can be repeated.
  *
  * @param run - The run.
- * @returns Version, spec stamp, contract revision, trigger, strictness and reading, duration, when.
+ * @returns Version, spec stamp, contract revision, trigger, strictness and reading, duration, when —
+ *   and, first, the target of a live run (SCT-8.4).
  */
 export function runStamps(run: RunFull): RunStamp[] {
+  const live = readRunLive(run.live);
   return [
+    ...(live
+      ? [{ id: 'live', label: 'Live against', value: `${liveTargetText(live)}${live.allowMutating ? ' · requests that change data allowed' : ''}` }]
+      : []),
     { id: 'version', label: 'Version', value: run.version_label ?? 'a deleted version' },
     { id: 'stamp', label: 'Spec stamp', value: shortStamp(run.spec_sha256) },
     { id: 'revision', label: 'Contract', value: revisionName(run.revision_number) },
@@ -691,10 +747,11 @@ export function runAgainCommand(slug: string, version: string, profile: RunAgain
  * @param slug - The contract's handle.
  * @param number - The run.
  * @param version - Its version label (`''` when gone).
+ * @param liveTarget - For a live run, its target's slug: the command to run again is then live too.
  * @returns The `apiome` and REST surfaces.
  */
-export function runCommandSurfaces(slug: string, number: number, version: string): { id: string; label: string; text: string }[] {
-  const again = runAgainCommand(slug, version, '');
+export function runCommandSurfaces(slug: string, number: number, version: string, liveTarget = ''): { id: string; label: string; text: string }[] {
+  const again = `${runAgainCommand(slug, version, '')}${liveTarget ? ` --live ${liveTarget}` : ''}`;
   const show = `apiome contract runs show ${slug} ${number} --format junit --out run-${number}.xml`;
   const width = Math.max(again.length, show.length) + 2;
   return [

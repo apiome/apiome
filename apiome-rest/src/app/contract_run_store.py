@@ -73,7 +73,7 @@ _RUN_COLUMNS = """
     r.revision_number, r.version_id::text AS version_id, r.version_label, r.spec_ref, r.spec_sha256,
     r.trigger, r.actor_label, r.message, r.profile, r.mode, r.ignore_rules, r.state, r.verdict, r.counts,
     r.case_count, r.cases_done, r.error, r.report_extra, r.started_at, r.finished_at, r.duration_ms,
-    r.gate_referenced_at, r.created_at, r.policy_target
+    r.gate_referenced_at, r.created_at, r.policy_target, r.live
 """
 
 
@@ -94,6 +94,7 @@ def _run(row: Mapping[str, Any]) -> Dict[str, Any]:
     run["ignore_rules"] = _json(run.get("ignore_rules")) or []
     run["counts"] = _json(run.get("counts")) or {}
     run["report_extra"] = _json(run.get("report_extra")) or {}
+    run["live"] = _json(run.get("live")) or None
     if run.get("spec_sha256"):
         run["spec_sha256"] = str(run["spec_sha256"]).strip()
     return run
@@ -143,6 +144,7 @@ def start_run(
     actor: ConsumerActor,
     message: Optional[str] = None,
     policy_target: Optional[str] = None,
+    live: Optional[Mapping[str, Any]] = None,
 ) -> Dict[str, Any]:
     """Open a run (state ``running``) with the next number of its contract.
 
@@ -161,6 +163,10 @@ def start_run(
         policy_target: The policy target the run answers for (SCT-3.4,
             :func:`app.contract_automation.policy_target_key`); a run's verdict is compared with the
             previous finished run for the same target.
+        live: For a live run (SCT-8.4), ``{target: {id, slug, name, environment, protocol, base_url},
+            allow_mutating}`` (:func:`app.contract_run_live.live_out`); ``None`` for a run that
+            checks the stored cases. A live run is kept apart: it is in the history, and never the
+            contract's verdict for a version (status, badge, gates, ``contract.verdict.changed``).
 
     Returns:
         The run (see :func:`read_run`).
@@ -182,9 +188,9 @@ def start_run(
             INSERT INTO apiome.contract_run
               (tenant_id, contract_id, number, revision_id, revision_number, version_id, version_label,
                spec_ref, spec_sha256, trigger, actor_id, actor_label, message, profile, mode, ignore_rules,
-               state, counts, case_count, policy_target)
+               state, counts, case_count, policy_target, live)
             VALUES (%s::uuid, %s::uuid, %s, %s::uuid, %s, %s::uuid, %s, %s, %s, %s, %s::uuid, %s, %s, %s, %s,
-                    %s::jsonb, 'running', %s::jsonb, %s, %s)
+                    %s::jsonb, 'running', %s::jsonb, %s, %s, %s::jsonb)
             RETURNING {_RUN_COLUMNS.replace("r.", "")}
             """,
             (
@@ -207,6 +213,7 @@ def start_run(
                 json.dumps({"disabled": int(disabled)}),
                 int(case_count),
                 policy_target,
+                json.dumps(dict(live)) if live is not None else None,
             ),
         )
         return _run(dict(cursor.fetchone()))
@@ -296,7 +303,15 @@ def finish_run(
     )
 
 
-def fail_run(db: Any, tenant_id: str, run_id: str, error: str, *, duration_ms: Optional[int] = None) -> None:
+def fail_run(
+    db: Any,
+    tenant_id: str,
+    run_id: str,
+    error: str,
+    *,
+    duration_ms: Optional[int] = None,
+    live_outcome: Optional[str] = None,
+) -> None:
     """Close a run that could not finish (state ``error``, no verdict).
 
     Args:
@@ -305,15 +320,20 @@ def fail_run(db: Any, tenant_id: str, run_id: str, error: str, *, duration_ms: O
         run_id: The running run.
         error: What went wrong (one sentence; at most 2,000 characters are kept).
         duration_ms: How long it ran, when known.
+        live_outcome: For a live run, why it ended, written to ``live.outcome``
+            (``could-not-connect`` when the target never answered, SCT-8.4). Ignored for a run
+            that is not live.
     """
     db.execute_query(
         """
         UPDATE apiome.contract_run SET state = 'error', error = %s, finished_at = CURRENT_TIMESTAMP,
-               duration_ms = %s
+               duration_ms = %s,
+               live = CASE WHEN live IS NOT NULL AND %s::text IS NOT NULL
+                           THEN live || jsonb_build_object('outcome', %s::text) ELSE live END
         WHERE id = %s::uuid AND tenant_id = %s::uuid AND state = 'running'
         RETURNING id
         """,
-        (str(error)[:2000], duration_ms, run_id, tenant_id),
+        (str(error)[:2000], duration_ms, live_outcome, live_outcome, run_id, tenant_id),
     )
 
 
@@ -352,7 +372,8 @@ def pair_already_run(
 
     A run still checking counts; a run that ended in ``error`` does not, so a pair whose run was
     cut short (its server restarted) can be run again. Neither does a run that answered another
-    question: one of only some cases, or with another profile, mode or ignore rules (SCT-7.1).
+    question: one of only some cases, with another profile, mode or ignore rules (SCT-7.1), or a
+    live run, which checked a deployment's answers (SCT-8.4).
 
     Args:
         execute_query: ``db.execute_query``.
@@ -369,6 +390,7 @@ def pair_already_run(
         """
         SELECT 1 FROM apiome.contract_run
         WHERE revision_id = %s::uuid AND spec_sha256 = %s AND tenant_id = %s::uuid AND state <> 'error'
+          AND live IS NULL
           AND profile = %s AND mode = %s AND ignore_rules = %s::jsonb AND case_count = %s
         LIMIT 1
         """,
@@ -396,7 +418,8 @@ SELECT tenant_id, contract_id, id, %s, jsonb_build_object(
            'version_id', version_id::text,
            'version_label', version_label,
            'spec_sha256', btrim(spec_sha256),
-           'counts', counts
+           'counts', counts,
+           'live_target', live->'target'->>'slug'
        )
 FROM apiome.contract_run
 WHERE id = %s::uuid AND tenant_id = %s::uuid AND state = 'complete'
@@ -425,12 +448,14 @@ WITH cur AS (
            spec_sha256, revision_number, trigger, counts
     FROM apiome.contract_run
     WHERE id = %s::uuid AND tenant_id = %s::uuid AND state = 'complete' AND policy_target IS NOT NULL
+      AND live IS NULL
 ),
 prev AS (
     SELECT r.number, r.verdict, r.version_id, r.version_label
     FROM apiome.contract_run r, cur
     WHERE r.tenant_id = cur.tenant_id AND r.contract_id = cur.contract_id
-      AND r.policy_target = cur.policy_target AND r.state = 'complete' AND r.number < cur.number
+      AND r.policy_target = cur.policy_target AND r.state = 'complete' AND r.live IS NULL
+      AND r.number < cur.number
     ORDER BY r.number DESC
     LIMIT 1
 )
@@ -668,6 +693,8 @@ def latest_runs_by_version(
 ) -> List[Dict[str, Any]]:
     """The newest finished run of a contract against each version it was run against.
 
+    Live runs are left out: they say what a deployment answers, not how the version stands (SCT-8.4).
+
     Args:
         execute_query: ``db.execute_query``.
         tenant_id: The caller's tenant.
@@ -684,6 +711,7 @@ def latest_runs_by_version(
                    {_RUN_COLUMNS}
             FROM apiome.contract_run r
             WHERE r.tenant_id = %s::uuid AND r.contract_id = %s::uuid AND r.state = 'complete'
+              AND r.live IS NULL
             ORDER BY COALESCE(r.version_id::text, 'label:' || COALESCE(r.version_label, '')), r.number DESC
         ) latest
         ORDER BY number DESC LIMIT %s
@@ -717,7 +745,7 @@ def project_contract_verdicts(
         FROM apiome.contract c
         LEFT JOIN LATERAL (
             SELECT verdict FROM apiome.contract_run
-            WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete'
+            WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete' AND live IS NULL
             ORDER BY number DESC LIMIT 1
         ) latest ON true
         WHERE c.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
@@ -736,7 +764,7 @@ def project_contract_verdicts(
             FROM apiome.contract_run r
             INNER JOIN apiome.contract c ON c.id = r.contract_id AND c.tenant_id = r.tenant_id
             WHERE r.tenant_id = %s::uuid AND c.project_id = %s::uuid AND c.deleted_at IS NULL
-              AND r.state = 'complete' AND r.version_id IS NOT NULL
+              AND r.state = 'complete' AND r.version_id IS NOT NULL AND r.live IS NULL
             ORDER BY r.version_id, r.contract_id, r.number DESC
         ) latest
         INNER JOIN apiome.versions v ON v.id = latest.version_id AND v.project_id = %s::uuid
@@ -807,12 +835,14 @@ doomed AS (
              WHERE m.tenant_id = r.tenant_id AND m.contract_id = r.contract_id) - r.number
             >= COALESCE(s.run_keep_count, %s)
       )
-      -- The newest finished run of the contract against this version always stays.
+      -- The newest finished run of the contract against this version always stays (a live run is
+      -- neither kept by this rule nor a reason to let the run before it go, SCT-8.4).
       AND NOT (
-            r.state = 'complete'
+            r.state = 'complete' AND r.live IS NULL
         AND NOT EXISTS (
             SELECT 1 FROM apiome.contract_run n
             WHERE n.tenant_id = r.tenant_id AND n.contract_id = r.contract_id AND n.state = 'complete'
+              AND n.live IS NULL
               AND n.number > r.number
               AND n.version_id IS NOT DISTINCT FROM r.version_id
               AND n.version_label IS NOT DISTINCT FROM r.version_label

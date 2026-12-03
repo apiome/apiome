@@ -311,6 +311,30 @@ could not run; it carries on in Apiome.
 Runs started by the command carry the commit and the CI build in their message. Both are read from
 the CI's variables; give `--commit` and `--build-url` to set them.
 
+### Run a saved contract live
+
+`--live TARGET` makes each saved contract's run a [live run](contract-runs.mdx#run-live): Apiome
+sends every HTTP and GraphQL case's stored request to that verification target and checks what it
+answers, against the version and against the response the case stores.
+
+```bash
+apiome contract test --contract checkout-flow --live staging
+apiome contract test --all --project petstore --live staging --allow-mutating
+```
+
+- `TARGET` is a verification target's slug or id. Its own credential, timeout and network policy
+  are used.
+- A request that changes data (`POST`, `PUT`, `PATCH`, `DELETE`, a GraphQL mutation) is refused and
+  reads **unchecked** unless you add `--allow-mutating` and the target's policy allows it. Such
+  requests are never sent to a production target: the run is refused.
+- A case that was refused, not sent or not answered is **unchecked**, never **failed**; add
+  `--fail-on-unchecked` to exit 8 on them.
+- A target that does not answer the first request ends the run *could not connect*: the command
+  exits **1** (could not run), not **9**.
+
+`--live` runs saved contracts, so it goes with `--contract` or `--all`; push a contract file first
+to run it live. A live run is stored and marked **Live**, and does not change the contract's status.
+
 ### Record a run of a contract file
 
 `--record` checks your contract files as usual, then stores a run of each file's saved contract — the

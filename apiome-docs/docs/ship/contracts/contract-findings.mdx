@@ -183,6 +183,24 @@ descriptors reports these rules. Their `specPointer` is a path through the descr
 | `grpc.oneof.multiple` | Two members of one `oneof` are set. |
 | `grpc.enum.undeclared` | An enum field holds a number its enum does not declare. |
 
+## Live runs
+
+A [live run](contract-runs.mdx#run-live) sends a case's stored request to a verification target and
+checks the answer against the spec — the rules above — and against the **response the case
+stores**. That comparison reports these rules. Their `exchangePointer` points into the answer
+(`/response/body/json/items/0/id`); they have no `specPointer`, because they compare two responses.
+
+| Code | What it means |
+| --- | --- |
+| `live.status.changed` | The target answers with another status than the stored response has. |
+| `live.field.missing` | A field of the stored response is not in the target's answer. |
+| `live.field.type` | A value of the answer has another JSON type than in the stored response — or the stored response has a JSON body and the answer has none. |
+
+Values are not compared, and a field the answer adds is not reported. A stored `null` says nothing
+about a type. In a list, the item at each position is compared with the answer's item at the same
+position; stored items beyond the answer's length are left alone. A GraphQL response is compared
+under `data` only. At most 50 differences are kept per case.
+
 ## Strictness profiles
 
 Teams disagree on what counts: is an undeclared query parameter a failure, or noise? A
@@ -232,6 +250,9 @@ its `part`, its summary and its severity per profile. A code never changes meani
 | `grpc.message.encoding` | error | error | error |
 | `grpc.message.missing` | error | error | warning |
 | `grpc.oneof.multiple` | error | error | error |
+| `live.field.missing` | error | error | error |
+| `live.field.type` | error | error | warning |
+| `live.status.changed` | error | error | error |
 | `message.content-type.undeclared` | error | error | warning |
 | `message.correlation-id.missing` | error | warning | info |
 | `message.header.required` | error | error | warning |

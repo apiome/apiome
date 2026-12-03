@@ -18,6 +18,11 @@ into stored rows, and stored rows back into a report:
   workflow it names, and its entry keeps every step's result. The same
   revision against the same stamp with the same policy on the same day gives the same verdicts and
   findings: the engine is deterministic and the day (for ignore-rule expiry) is the run's.
+* **Live runs** (SCT-8.4, #7421): a plan with ``live`` set sends each exchange case's stored request
+  to a verification target and checks the answer instead of the stored response
+  (:mod:`app.contract_run_live`). Such a run is not deterministic — it says what the target answers
+  today — and is kept apart: it never stands for the version's verdict. When the target does not
+  answer the first request, the run ends in ``error`` with ``live.outcome: could-not-connect``.
 * **The report** (:func:`run_report`): rebuilt from the stored run and its cases — never recomputed —
   and rendered as JSON, JUnit, Markdown or SARIF by :func:`app.contract_check_report.render_report`.
 """
@@ -46,6 +51,13 @@ from .contract_check_service import (
 )
 from .contract_consumer_sync import declare_run_surface
 from .contract_model import KIND_EXCHANGE, KIND_TRACE, ContractInvalidError
+from .contract_run_live import (
+    LIVE_OUTCOME_COULD_NOT_CONNECT,
+    LiveNoAnswerError,
+    LivePlan,
+    check_live_cases,
+    trace_entry,
+)
 from .contract_run_store import fail_run, finish_run, record_run_cases, record_run_completed, record_verdict_change
 from .contract_service import policy_reference
 from .contract_trace_check import check_trace
@@ -141,6 +153,8 @@ class RunPlan:
         today: The day ignore-rule expiry is judged on.
         workflows: Reads the stored workflow a trace case names (:func:`database_workflow_loader`
             when ``None``, which needs the database :func:`execute_run` is given).
+        live: For a live run (SCT-8.4), the resolved target and its opt-ins: each exchange case's
+            request is sent and the answer checked. ``None`` checks the stored cases.
     """
 
     spec: CheckSpec
@@ -151,6 +165,7 @@ class RunPlan:
     disabled: int
     today: date = field(default_factory=lambda: datetime.now(timezone.utc).date())
     workflows: Optional[WorkflowLoader] = None
+    live: Optional[LivePlan] = None
 
 
 # ----------------------------------------------------------------------------------- planning
@@ -408,6 +423,8 @@ def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[
     """Check some of a run's cases and return their stored rows.
 
     Exchange cases are checked together by the check engine; each trace case by the trace engine.
+    In a live run (``plan.live``) each exchange case's request is sent to the target and the answer
+    is checked (:func:`app.contract_run_live.check_live_cases`); a trace case is not sent.
 
     Args:
         plan: The run's plan.
@@ -418,12 +435,21 @@ def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[
         ``{position, case_id, name, verdict, operation, entry}`` per case, in order; ``entry`` is the
         report entry with ``index`` set to the case's position in the run and ``caseIndex`` to its
         position in the revision. A trace case's ``operation`` is ``None``.
+
+    Raises:
+        LiveNoAnswerError: In a live run, when the first request sent got no answer.
     """
     if not cases:
         return []
     exchanges = [case for case in cases if case.kind != KIND_TRACE]
     checked: Dict[int, Json] = {}
-    if exchanges:
+    if exchanges and plan.live is not None:
+        sent = check_live_cases(
+            exchanges, plan.spec, plan.live, policy=plan.policy, mode=plan.policy_out["mode"], today=plan.today
+        )
+        for case, entry in zip(exchanges, sent):
+            checked[case.position] = entry
+    elif exchanges:
         report = check_exchanges(
             plan.spec,
             [case.exchange for case in exchanges],
@@ -436,7 +462,12 @@ def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[
     reader = workflows or plan.workflows
     rows: List[Json] = []
     for case in cases:
-        entry = checked[case.position] if case.kind != KIND_TRACE else _trace_entry(plan, case, reader)
+        if case.kind != KIND_TRACE:
+            entry = checked[case.position]
+        elif plan.live is not None:
+            entry = trace_entry(case)
+        else:
+            entry = _trace_entry(plan, case, reader)
         entry = {**entry, "index": case.position, "caseIndex": case.index}
         if case.case_id:
             entry["caseId"] = case.case_id
@@ -611,7 +642,9 @@ def execute_run(
 ) -> None:
     """Check a run's cases chunk by chunk, record them, and close the run.
 
-    Never raises: a failure closes the run as ``error`` with the reason.
+    Never raises: a failure closes the run as ``error`` with the reason. A live run whose target
+    does not answer the first request ends the same way, with ``live.outcome: could-not-connect`` —
+    it could not be run, which is not a failed verdict.
 
     Args:
         db: The database.
@@ -640,6 +673,20 @@ def execute_run(
             report_extra=extra,
             duration_ms=int((clock() - started) * 1000),
         )
+    except LiveNoAnswerError as exc:
+        log.warning("contract run %s: %s", run_id, exc)
+        try:
+            fail_run(
+                db,
+                tenant_id,
+                run_id,
+                str(exc),
+                duration_ms=int((clock() - started) * 1000),
+                live_outcome=LIVE_OUTCOME_COULD_NOT_CONNECT,
+            )
+        except Exception:  # noqa: BLE001 - the stale-run sweep closes it later
+            log.exception("could not close contract run %s", run_id)
+        return
     except Exception as exc:  # noqa: BLE001 - a run that cannot finish is closed, never left running
         _close_failed(db, tenant_id, run_id, exc, int((clock() - started) * 1000))
         return
@@ -651,6 +698,9 @@ def execute_run(
             record(db, tenant_id, run_id)
         except Exception:  # noqa: BLE001 - the events are best-effort, the run is not
             log.exception("could not record an event of contract run %s", run_id)
+    if plan.live is not None:
+        # A live run says what a deployment answers, not what the consumer's stored cases use.
+        return
     # A contract that names a consumer also says what the consumer uses (SCT-7.4, #7415).
     try:
         declare_run_surface(db, tenant_id, run_id, plan.spec.document, plan.cases, entries)
@@ -682,11 +732,12 @@ def run_report(contract: Mapping[str, Any], run: Mapping[str, Any], cases: Seque
     Returns:
         The report shape of :func:`app.contract_check_service.check_exchanges` (``format``, ``spec``,
         ``profile``, ``mode``, ``basePath``, ``verdict``, ``summary``, ``coverage``,
-        ``expiredIgnores``, ``exchanges``) plus ``run`` and ``contract``.
+        ``expiredIgnores``, ``exchanges``) plus ``run`` and ``contract`` — and, for a live run,
+        ``live`` (the target the requests went to and the opt-in).
     """
     extra = run.get("report_extra") or {}
     entries = [case["entry"] for case in cases]
-    return {
+    report: Json = {
         "format": REPORT_FORMAT,
         "spec": {
             "ref": run["spec_ref"],
@@ -711,6 +762,9 @@ def run_report(contract: Mapping[str, Any], run: Mapping[str, Any], cases: Seque
             "counts": run.get("counts") or {},
         },
     }
+    if run.get("live"):
+        report["live"] = run["live"]
+    return report
 
 
 # ---------------------------------------------------------------------------------------- jobs

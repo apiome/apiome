@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.751.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.752.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -824,6 +824,8 @@ Operation id: `list_contract_runs_v1_tenants__tenant_slug__contracts__contract_s
 
 Check every enabled case of the contract's current revision against the version its policy names — or `version` — and store the run: the revision, the version and the spec's content stamp, the verdict, the counts and each case's findings. `profile` overrides the contract's for this run; `cases` checks only the cases named (ids or names); disabled cases are counted, not checked.
 
+**Live** — with `live: {target}` each HTTP and GraphQL case's stored request is sent to that verification target through its guarded client (SSRF policy, timeouts, the target's own credential) and the answer is checked against the version *and* compared with the stored response: the same status and every field the stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`, `live.field.type`). Each case's entry has a `live` block with both responses. A request that changes data is refused unless `live.allow_mutating` is set and the target's policy allows it; gRPC calls, event messages and workflow traces are not sent. A case that is refused, not sent or not answered is `unchecked`. When the target does not answer the first request the run ends in state `error` with `live.outcome: could-not-connect`. A live run never counts as the contract's verdict for a version. It also requires `verification_evidence:create`.
+
 A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default) answers **201** finished. A larger one answers **202** in state `running`; read it again for `cases_done` until it ends. Runs never change once finished. Requires `contracts:create`; API keys need `contracts:write`.
 
 Operation id: `start_contract_run_v1_tenants__tenant_slug__contracts__contract_slug__runs_post`
@@ -849,9 +851,10 @@ Request body for run a contract.
 | --- | --- | --- |
 | 201 | Successful response for run a contract. | `application/json` [`ContractRunOut`](#schema-contractrunout) |
 | 202 | The run started as a job (state `running`). | `application/json` [`ContractRunOut`](#schema-contractrunout) |
-| 404 | No such contract, or the version does not exist. | — |
+| 400 | The live target cannot be used: it is turned off, or its URL fails its network policy. | — |
+| 404 | No such contract, the version does not exist, or `target-not-found` for `live.target`. | — |
 | 409 | `contracts-run-project-deleted`: the contract's project is deleted. | — |
-| 422 | `contracts-run-invalid`, or the version declares no operations. | — |
+| 422 | `contracts-run-invalid`, or the version declares no operations. For a live run: `contracts-run-live-protocol` (the target speaks gRPC or Connect), `contracts-run-live-mutating-production` (`allow_mutating` against a production target) or `contracts-run-live-auth` (the target's credential cannot be opened). | — |
 | 503 | `contracts-run-busy`: too many large runs on this server; retry shortly. | — |
 
 ## `GET /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs/{run_number}` {#read-contract-run-v1-tenants-tenant-slug-contracts-contract-slug-runs-run-number-get}
@@ -1213,6 +1216,7 @@ The body of ``POST …/runs`` (every field optional).
 | `cases` | array of string or null | no | Check only these cases (ids or names); every enabled case when left out. |
 | `trigger` | enum `"manual"`, `"cli"` | no | What started the run: `manual` (a person) or `cli` (a pipeline). |
 | `message` | string or null | no | A note kept with the run. |
+| `live` | `ContractRunLive` or null | no | Run live: send each case's stored request to this verification target and check the answer — against the version, and against the response the case stores. Left out, the run checks the stored cases. |
 
 ### `ContractRunCaseOut` {#schema-contractruncaseout}
 
@@ -1264,6 +1268,7 @@ One run of a contract.
 | `duration_ms` | integer or null | no | Duration Ms. |
 | `gate_referenced_at` | string (date-time) or null | no | Gate Referenced At timestamp (ISO 8601). |
 | `policy_target` | string or null | no | The policy target the run answers for: `latest-published`, `pinned:<version>`, or `version:<id>` (an `every-version` contract, a draft, or a `version` override). A verdict that differs from the previous run's for the same target raises `contract.verdict.changed`. |
+| `live` | `ContractRunLiveOut` or null | no | Set for a live run: where its requests were sent. A live run is in the history and never the contract's verdict for a version (status, badge, gates, `contract.verdict.changed`); its `policy_target` is `null`. |
 
 ### `ContractRunPage` {#schema-contractrunpage}
 

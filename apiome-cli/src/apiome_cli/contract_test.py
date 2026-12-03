@@ -126,7 +126,8 @@ class ContractResult:
         cases: The checked and disabled cases, by position.
         error: Why the contract could not be checked, or ``None``.
         error_exit: The exit code ``error`` stands for (1 could not run, 2 refused).
-        run: The stored run (``number``, ``state``, ``verdict``…) for a saved contract.
+        run: The stored run (``number``, ``state``, ``verdict``…) for a saved contract; ``live``
+            (the target and the opt-in) when it was a live run.
         recorded: What ``--record`` did for a file (``slug``, ``run``, ``state``, ``warning``…).
     """
 
@@ -474,6 +475,9 @@ def _heading(contract: ContractResult) -> str:
         text += f" (version {contract.version_label})"
     if contract.run and contract.run.get("number") is not None:
         text += f", run #{contract.run['number']}"
+    live = ((contract.run or {}).get("live") or {}).get("target") or {}
+    if live.get("slug"):
+        text += f", live against {live['slug']}"
     return f"{text}: {contract.verdict}"
 
 

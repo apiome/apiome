@@ -68,20 +68,25 @@ export async function fetchRunDetail(slug: string, number: number): Promise<RunD
   return detail ?? failureOf(answer, 'Could not load the run');
 }
 
+/** How many earlier runs are read to find the one before a run (live runs among them are passed over). */
+export const PREVIOUS_LOOKBACK = 10;
+
 /**
  * The run of the same contract just before this one.
  *
  * @param slug - The contract's handle.
  * @param number - The run number.
- * @returns The run before it, `null` when this is the first, or the failure.
+ * @returns The run before it, `null` when this is the first, or the failure. Live runs (SCT-8.4) are
+ *   passed over: they checked what a target answered, not the stored cases, so they are no "before".
  */
 export async function fetchPreviousRun(slug: string, number: number): Promise<RunRow | null | CallFailure> {
   if (number <= 1) return null;
-  const answer = await send(api(slug, `/runs?before=${number}&limit=1`));
+  const answer = await send(api(slug, `/runs?before=${number}&limit=${PREVIOUS_LOOKBACK}`));
   if (!answer || answer.status >= 400 || !isObject(answer.body) || !Array.isArray(answer.body.items)) {
     return failureOf(answer, 'Could not load the run before this one');
   }
-  return (answer.body.items[0] as unknown as RunRow | undefined) ?? null;
+  const rows = answer.body.items as unknown as RunRow[];
+  return rows.find((row) => !row.live) ?? null;
 }
 
 /**

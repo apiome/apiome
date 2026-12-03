@@ -722,6 +722,17 @@ def test_contracts(
         "--profile",
         help=f"Check with this strictness instead of each contract's own: {', '.join(PROFILES)}.",
     ),
+    live: str | None = typer.Option(
+        None,
+        "--live",
+        metavar="TARGET",
+        help="Run saved contracts live: send each case's stored request to this verification target (its slug or id) and check the answer. With --contract or --all.",
+    ),
+    allow_mutating: bool = typer.Option(
+        False,
+        "--allow-mutating",
+        help="With --live, also send requests that change data (POST, PUT, PATCH, DELETE, GraphQL mutations). The target's policy must allow them; never sent to a production target.",
+    ),
     tag: list[str] | None = typer.Option(None, "--tag", help="Check only cases with this tag. Repeatable (any matches)."),
     case: list[str] | None = typer.Option(None, "--case", help="Check only the case with this name. Repeatable."),
     junit: Path | None = typer.Option(None, "--junit", help="Also write the results as a JUnit XML file."),
@@ -755,6 +766,12 @@ def test_contracts(
     each saved contract is run on the server (a stored run, trigger cli) and the command waits
     for it.
 
+    With --live TARGET a saved contract's run is live: the server sends each HTTP and GraphQL
+    case's stored request to that verification target and checks the answer against the version
+    and against the response the case stores. A request that changes data is refused (unchecked)
+    without --allow-mutating. A target that never answers ends the run "could not connect"
+    (exit 1), not failed. A live run is stored and never changes a contract's status.
+
     Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names
     stay the same across runs.
 
@@ -785,6 +802,15 @@ def test_contracts(
         _test_usage("--record stores runs against imported versions; leave out --spec and --arazzo.")
     if profile is not None and profile not in PROFILES:
         _test_usage(f"--profile must be one of {', '.join(PROFILES)}.")
+    if live is not None and not live.strip():
+        _test_usage("--live must name a verification target.")
+    if live and not saved_mode:
+        _test_usage(
+            "--live sends a saved contract's requests from the server; give --contract SLUG or --all --project P "
+            "(push a contract file first with 'apiome contract push')."
+        )
+    if allow_mutating and not live:
+        _test_usage("--allow-mutating goes with --live.")
 
     suite_files = []
     if not saved_mode:
@@ -807,6 +833,8 @@ def test_contracts(
         spec_document=spec_document,
         workflow_document=workflow_document,
         profile=profile,
+        live=live.strip() if live else None,
+        allow_mutating=allow_mutating,
         tags=tuple(tag or ()),
         names=tuple(case or ()),
         commit=(commit or detect_commit(os.environ)) if needs_ci else None,

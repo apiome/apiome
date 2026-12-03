@@ -233,7 +233,7 @@ describe('compare with the previous run', () => {
     expect(changes.map((item) => item.textContent)).toEqual(['Read a petPassed→Failed', 'Read a pet with a text idFailed→Passed']);
     expect(within(changes[0]).getByRole('link')).toHaveAttribute('href', '/ade/dashboard/contracts/runs/mobile-checkout/2?case=0');
     expect(within(panel).getByTestId('crn-compare-kept')).toHaveTextContent('2 cases kept their verdict.');
-    expect(calls.some((call) => call.url === `${MOBILE}/runs?before=2&limit=1`)).toBe(true);
+    expect(calls.some((call) => call.url === `${MOBILE}/runs?before=2&limit=10`)).toBe(true);
     expect(screen.getByTestId('crn-compare')).toHaveTextContent('Hide the comparison');
     fireEvent.click(screen.getByTestId('crn-compare'));
     expect(screen.queryByTestId('crn-comparison')).toBeNull();
@@ -489,6 +489,87 @@ describe('the Runs page', () => {
 
 afterAll(() => {
   act(() => undefined);
+});
+
+describe('a live run (SCT-8.4)', () => {
+  beforeEach(() => {
+    answers[`GET ${MOBILE}/runs/4`] = () => bff('run-live');
+    answers[`GET ${MOBILE}/runs/5`] = () => bff('run-live-down');
+    answers[`GET ${MOBILE}/runs?before=`] = () => bff('runs-live');
+  });
+
+  it('names its target, says what it answered, shows both responses, and passes axe', async () => {
+    const { container } = openRun('mobile-checkout', 4, 1);
+    expect(await screen.findByTestId('crn-banner')).toHaveTextContent(
+      'Failed — for 1 of 4 cases, what Staging answers does not fit 1.0.0 or the stored response.',
+    );
+    expect(screen.getByTestId('crn-banner')).toHaveTextContent('A live run does not change the contract’s status.');
+    expect(screen.getByTestId('crn-stamp-live')).toHaveTextContent('Live against Staging');
+    await waitFor(() => expect(screen.getByTestId('crn-run-again')).toBeInTheDocument());
+    expect(pageGateViolations(container)).toEqual([]);
+    // A live run is not compared with the run before it.
+    expect(screen.getByTestId('crn-compare')).toBeDisabled();
+    expect(document.getElementById('crn-compare-why')).toHaveTextContent('A live run checks what a target answers');
+
+    // The failing case: the spec's finding and the comparison's, then both responses.
+    const result = screen.getByTestId('crn-case-result');
+    expect(result).toHaveTextContent('Read a pet with a text id');
+    expect(within(result).getAllByTestId('ctk-finding').map((item) => item.textContent)).toEqual(
+      expect.arrayContaining([expect.stringContaining('live.field.missing'), expect.stringContaining('response.body.schema')]),
+    );
+    const live = within(result).getByTestId('crn-live');
+    expect(within(live).getByTestId('crn-live-outcome')).toHaveTextContent('Answered');
+    expect(within(live).getByTestId('crn-live-stored')).toHaveTextContent('The case stores · 200');
+    expect(within(live).getByTestId('crn-live-stored')).toHaveTextContent('"id": "two"');
+    expect(within(live).getByTestId('crn-live-answer')).toHaveTextContent('The target answered · 200');
+    expect(within(live).getByTestId('crn-live-answer')).toHaveTextContent('"name": "Tom"');
+    expect(screen.getByTestId('crn-commands')).toHaveTextContent('apiome contract test --contract mobile-checkout --version 1.0.0 --live staging');
+    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
+    writeA11yFixture('contract-run-live', liveMarkup(container.firstElementChild!));
+  });
+
+  it('says why a case was not sent', async () => {
+    openRun('mobile-checkout', 4, 3);
+    const result = await screen.findByTestId('crn-case-result');
+    expect(result).toHaveTextContent('Wallet top-up');
+    expect(within(result).getByTestId('crn-live-outcome')).toHaveTextContent('Not sent');
+    expect(within(result).getByTestId('crn-live-reason')).toHaveTextContent('Not sent: no path template fits /wallet/top-ups');
+    expect(within(result).queryByTestId('crn-live-answer')).toBeNull();
+  });
+
+  it('reads Could not connect when the target never answered — not Failed', async () => {
+    openRun('mobile-checkout', 5);
+    const banner = await screen.findByTestId('crn-banner');
+    expect(banner).toHaveTextContent('Could not connect');
+    expect(banner).toHaveTextContent('Could not connect to Down.');
+    expect(banner).toHaveTextContent('No case was checked, so this run says nothing about the contract.');
+    expect(banner).not.toHaveTextContent('Failed');
+    expect(screen.getByTestId('crn-stamp-live')).toHaveTextContent('Live against Down');
+    expect(screen.queryByTestId('crn-cases')).toBeNull();
+  });
+
+  it('is passed over as the run before a run of the stored cases', async () => {
+    // Run #3 is followed back past nothing; run #6 would look back past the live runs #5 and #4.
+    answers[`GET ${MOBILE}/runs/6`] = () => runWith('run-failed', { number: 6 });
+    openRun('mobile-checkout', 6);
+    await screen.findByTestId('crn-banner');
+    await waitFor(() => expect(calls.some((call) => call.url === `${MOBILE}/runs?before=6&limit=10`)).toBe(true));
+    await waitFor(() => expect(screen.getByTestId('crn-compare')).toBeEnabled());
+    fireEvent.click(screen.getByTestId('crn-compare'));
+    // The run before #6 is #3: the live runs #5 and #4 are not read.
+    await waitFor(() => expect(calls.some((call) => call.url === `${MOBILE}/runs/3`)).toBe(true));
+    expect(calls.some((call) => call.url === `${MOBILE}/runs/5` || call.url === `${MOBILE}/runs/4`)).toBe(false);
+  });
+
+  it('is marked Live in the Runs page', async () => {
+    const page = recorded['runs-live'].body as { items: Record<string, unknown>[] };
+    const rows = page.items.map((item) => ({ ...item, contract_slug: 'mobile-checkout', contract_name: 'Mobile checkout', project_id: 'p1', project_name: 'Pets' }));
+    answers['GET /api/contracts/runs?'] = () => ({ status: 200, body: { success: true, items: rows, next_cursor: null } });
+    openRuns();
+    expect(await screen.findByTestId('crs-live-mobile-checkout-4')).toHaveTextContent('Live · Staging');
+    expect(screen.getByTestId('crs-row-mobile-checkout-5')).toHaveTextContent('Live · DownCould not connect');
+    expect(screen.queryByTestId('crs-live-mobile-checkout-3')).toBeNull();
+  });
 });
 
 describe('under Strict Mode, which mounts every effect twice (as `next dev` does)', () => {

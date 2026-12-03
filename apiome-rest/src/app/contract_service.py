@@ -75,6 +75,7 @@ __all__ = [
     "resolve_project_id",
     "resolve_team_id",
     "update_case",
+    "version_mock_settings",
 ]
 
 #: ``contracts-contract-precondition-failed``: ``If-Match`` is not the latest revision's hash.
@@ -194,8 +195,17 @@ def policy_reference(contract: Mapping[str, Any]) -> Optional[str]:
     return f"project/{project['slug']}/{version}"
 
 
-def _mock_settings(execute_query: ExecuteQuery, tenant_id: str, revision_id: str) -> Any:
-    """A version's raw ``mock_settings`` (``None`` when it has none or is not the tenant's)."""
+def version_mock_settings(execute_query: ExecuteQuery, tenant_id: str, revision_id: str) -> Any:
+    """A version's raw ``mock_settings``: its capture redaction rules, for a redactor.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        revision_id: The version (a UUID).
+
+    Returns:
+        The stored value, or ``None`` when the version has none or is not the tenant's.
+    """
     rows = execute_query(
         """
         SELECT v.mock_settings FROM apiome.versions v
@@ -232,7 +242,7 @@ def load_bound_version(contract: Mapping[str, Any], tenant_id: str, database: An
     return BoundVersion(
         reference=reference,
         document=spec.document,
-        mock_settings=_mock_settings(database.execute_query, tenant_id, revision_id) if revision_id else None,
+        mock_settings=version_mock_settings(database.execute_query, tenant_id, revision_id) if revision_id else None,
         version={"revision_id": revision_id or None, "version_label": spec.coordinates.get("versionLabel")},
         spec=spec,
     )

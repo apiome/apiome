@@ -6,6 +6,36 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.931.0] - 2026-12-02
+
+### Added
+- **Live mode: send a contract's requests and check the answers (SCT-8.4, #7421).** OpenAPI 1.752.0.
+  apiome-db V478 (`contract_run.live`).
+  - `POST /v1/tenants/{tenant}/contracts/{slug}/runs` takes `live: {target, allow_mutating}`. Each HTTP
+    and GraphQL case's stored request is sent to that verification target by the shared contract runner
+    (the target's guarded client, timeout, retries, concurrency and credential) and the answer is checked
+    against the version **and** compared with the response the case stores, in the consumer reading: the
+    same status and every stored field, with the same JSON type. Three rule codes, `live.status.changed`,
+    `live.field.missing` and `live.field.type`, with a severity in every profile; ignore rules apply.
+  - Each case's entry has a `live` block with **both responses** — `response` (redacted like a stored
+    case) and `storedResponse` — and the status, attempts and duration. A body over 256 KiB is named by
+    its size.
+  - A request that changes data (`POST`, `PUT`, `PATCH`, `DELETE`, a GraphQL mutation) is refused unless
+    the run sets `live.allow_mutating` and the target's policy allows mutating methods; an opt-in against
+    a `production` target is refused whole (422 `contracts-run-live-mutating-production`). gRPC calls,
+    event messages, workflow traces and requests that resolve to no operation are not sent. A case that
+    is refused, not sent or not answered is `unchecked` — never `failed`.
+  - A target that does not answer the run's first request ends the run in state `error` with
+    `live.outcome: could-not-connect` and no verdict.
+  - A run answers `live` (the target as it was, the opt-in, the outcome). **A live run is kept apart**:
+    it is in the history and raises `contract.run.completed` (payload `live_target`), and it is never the
+    contract's verdict for a version — status, badge, publish gate, `latest_verdict`, the project's
+    verdicts, retention's keep-the-latest rule and `contract.verdict.changed` skip it. Its
+    `policy_target` is `null`.
+  - A live run also needs `verification_evidence:create`. New refusals: 404 `target-not-found`, 422
+    `contracts-run-live-protocol` (a gRPC or Connect target), 422 `contracts-run-live-auth`.
+  - `check_exchanges(extra_checks=…)` and `run_suite(on_response=…)` are the two seams the live run uses.
+
 ## [1.930.0] - 2026-12-02
 
 ### Added
