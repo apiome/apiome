@@ -88,6 +88,14 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "the reason. With one of the three options, ``Accept: application/junit+xml``, ``text/markdown`` or "
         "``application/sarif+json`` answers with the report alone in that format. Without them the response "
         "has no ``report`` and is always JSON.\n\n"
+        "**A file that is not imported.** With ``spec_document`` (``{name, content}``, or a base64 ``archive`` "
+        "with a ``root``) the payload is checked against that OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 "
+        "to 2020-12) document, and ``schema_ref`` is ``local`` or ``local/{schema name}``: a component schema, "
+        "or one under ``$defs`` / ``definitions``; ``local`` alone is the JSON Schema file's own schema, or the "
+        "document's only component. ``pointer`` may take the name's place. An OpenAPI file gives the verdicts of "
+        "the same file imported as a version. The document is read in memory and never stored, may be as large "
+        "as one sent to ``POST …/contracts/check``, and the request counts once against the workspace's check "
+        "budget (SCT-9.4).\n\n"
         "**Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and "
         "resolves only against this tenant's registry — validation performs no network fetch, "
         "and a reference that cannot be resolved is reported as a diagnostic, never ignored. "
@@ -115,9 +123,12 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
             "description": (
                 "No schema can be derived from the reference; `pointer` names something other than a schema, or "
                 "the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that "
-                "cannot be used); or a request field is wrong."
+                "cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, "
+                "Swagger or JSON Schema, or cannot be read); or a request field is wrong."
             )
         },
+        413: {"description": "`contracts-check-spec-too-large`: a `spec_document` over its limit."},
+        429: {"description": "A request with a `spec_document` is over the workspace's check budget."},
     },
 )
 async def validate_instance_against_schema(
@@ -143,7 +154,8 @@ async def validate_instance_against_schema(
 
     Raises:
         HTTPException: 400/404/422 for an addressing fault or an ignore rule that cannot be used, 403
-            without ``types:view``.
+            without ``types:view``; 413, 422 or 429 for a ``spec_document`` that is too large, cannot be
+            read, or is over the check budget.
     """
     # ``types:view`` rather than a write action: this reads a schema and checks a payload
     # against it. A caller who may not see types has no business validating against them.

@@ -1,15 +1,16 @@
 ---
 title: "Contracts from the CLI"
-description: Check payloads and traces, run contract suites and manage saved contracts with apiome contract.
+description: Check payloads and traces, run suites and manage saved contracts.
 sidebar_position: 9
 tags: [contracts, testing, cli, trace, arazzo, workflow, ci, har, curl, http, junit, sarif, markdown, exit codes, suite, record, push, pull, runs, delete, restore]
 ---
 
-`apiome contract` brings Contracts to a terminal and a pipeline:
+`apiome contract`, with `apiome schema test`, brings Contracts to a terminal and a pipeline:
 
 | Command | What it does |
 | --- | --- |
 | [`apiome contract check`](#check-a-payload) | Checks recorded requests and responses against a project version. Stores nothing. |
+| [`apiome schema test`](#check-a-payload-against-a-schema) | Checks a payload on its own against one schema. Stores nothing. |
 | [`apiome contract trace`](#check-a-workflow-trace) | Checks a recorded run of an [Arazzo workflow](workflow-traces.mdx) — a trace file or a HAR — step by step. Stores nothing. |
 | [`apiome contract test`](#run-a-suite-of-contracts) | Runs a folder of [contract files](contract-files.mdx), or saved contracts, as one suite with JUnit and exit codes for CI. |
 | [`apiome contract list`, `show`](#list-and-read-saved-contracts) | Lists [saved contracts](saved-contracts.mdx) and shows one with its cases and latest verdicts. |
@@ -173,6 +174,84 @@ same file the API gives for that `Accept` header.
 
 All codes are listed in [Exit codes](../../reference/cli/exit-codes.md); every option is in the
 [`apiome contract` reference](../../reference/cli/contract.md#contract-check).
+
+## Check a payload against a schema
+
+Some payloads have no request or response around them: an object you built, a fixture, a message from a
+queue. `apiome schema test` checks such a payload against **one schema**:
+
+```bash
+apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict
+```
+
+1. **Name the schema.** Give `--schema` as `project/{project}/{version}/{schema}` or
+   `catalog/{item}/{version}/{schema}`. The version is a label, a revision id or `latest`.
+2. **Give the payload.** Repeat `--payload` for several files, or give `-` to read stdin.
+3. **Choose how it is judged.** With `--profile`, `--mode`, `--ignore` or `--fail-on-unchecked`, the payload
+   gets the same kind of verdict and [findings](contract-findings.mdx#payload-rules) as a contract check, and the
+   workspace's ignore rules apply. Without them it gets plain JSON Schema validation.
+
+```text
+Schema test for project/shop/2.0.0/Order — FAILED
+  profile strict, provider reading
+  cases: 1 total, 0 passed, 1 failed, 0 errors
+  non-passing cases (1):
+    [failed] payload:order — expected valid but payload.schema: expected number but got "12.50" at /total
+      error payload.schema expected number but got "12.50" at /total
+```
+
+Your account needs **view** on **Types**, and an API key needs **full access**: the **CI: contract tests**
+preset covers `apiome contract`, not this command. If you give `apiome contract check` a payload like this, it stops
+and shows this command.
+
+### Schema test options
+
+| Option | What it does |
+| --- | --- |
+| `--profile strict\|balanced\|lenient` | [Strictness](contract-findings.mdx#strictness-profiles). `balanced` when you give only another of these options. |
+| `--mode provider\|consumer` | [How the payload is read](contract-findings.mdx#provider-and-consumer-reading-of-a-payload). Default: `provider`. |
+| `--ignore CODE[:reason]` | Ignores a rule code. Repeat it for more. |
+| `--fail-on-unchecked` | Exits `1` when a payload passed but part of it could not be checked. |
+| `--pointer POINTER` | Names a schema that has no name, by [JSON Pointer](check-a-payload.mdx#find-the-schema). `--schema` then ends at the version. |
+| `--spec-file PATH` | Checks against [a local file](#a-local-schema). |
+| `--format junit\|md\|sarif` | Prints the run in that format instead of the summary. With `--out FILE`, writes it there. |
+| `--junit FILE` | Writes JUnit as well. |
+
+`--suite` runs a folder of payloads, and your options apply to each. `--generate` makes payloads from the
+schema; those are always judged by plain validation, and cannot be used with `--pointer` or `--spec-file`.
+
+The contract rules read OpenAPI and Swagger schemas and JSON payloads. An XML payload, or a schema of another
+format, could not be checked under them (exit `1`). Leave the options out to validate it.
+
+### A local schema
+
+`--spec-file` checks against a file in your working tree. Apiome reads it in memory and **stores nothing**.
+
+```bash
+apiome schema test --spec-file openapi.yaml --schema Order --payload order.json --profile strict
+apiome schema test --spec-file order.schema.json --payload order.json
+```
+
+| The file | `--schema` |
+| --- | --- |
+| OpenAPI 3.x or Swagger 2.0 | The name of a component schema. You can leave it out when there is only one. |
+| JSON Schema, draft 04 to 2020-12 | Left out: the file's own schema. Or the name of one under `$defs` or `definitions`. |
+
+An OpenAPI file gives the same verdicts as the same file imported as a version. Files that reach other
+files, folders and archives are sent as [for `--spec`](#check-against-a-local-file), with the same 5 MiB limit.
+Each payload counts once against the workspace's check budget (60 a minute by default). A JSON Schema that
+uses `$dynamicRef` or `$recursiveRef` is refused.
+
+### Schema test exit codes
+
+| Code | When |
+| --- | --- |
+| `0` | Every case passed. |
+| `6` | A case failed. |
+| `1` | A case could not be checked, or the command could not run. |
+| `2` | A usage problem, a rejected credential, or a schema that was not found. |
+
+An unchecked payload always exits `1`, with or without `--fail-on-unchecked`.
 
 ## Check a workflow trace
 

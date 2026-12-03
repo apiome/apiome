@@ -36,6 +36,7 @@ from typing import Any, Dict, List, Literal, Optional
 from pydantic import BaseModel, ConfigDict, Field
 
 from .bounded_validation import ValidationBudgetError
+from .contract_local_document import LocalDocument
 from .import_source_pipeline import build_job_error
 from .intake_resource_guard import (
     IntakeLimitError,
@@ -52,6 +53,7 @@ from .schema_instance_validation import (
     ValidationDiagnostic,
     validate_json_instance,
 )
+from .schema_local_document import resolve_local_schema
 from .schema_reference import (
     ResolvedSchema,
     SchemaReferenceError,
@@ -157,6 +159,15 @@ class SchemaInstanceValidationRequest(BaseModel):
         ),
     )
 
+    spec_document: Optional[LocalDocument] = Field(
+        default=None,
+        description=(
+            "A spec file to check against that is not imported: an OpenAPI 3.x, Swagger 2.0 or JSON Schema "
+            "document, as `POST …/contracts/check` takes it. The reference is then `local` or "
+            "`local/{schema name}`. It is read in memory for this request and never stored."
+        ),
+    )
+
     @property
     def wants_report(self) -> bool:
         """Whether the request asks for a Contracts report (SCT-9.3): any of its three options is set."""
@@ -168,7 +179,7 @@ class SchemaSourceInfo(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    kind: str = Field(description="``project``, ``catalog``, or ``registry``.")
+    kind: str = Field(description="``project``, ``catalog``, ``registry``, or ``local`` (a ``spec_document``).")
     source_format: Optional[str] = Field(
         default=None, description="Import-source format key the schema derives from."
     )
@@ -292,7 +303,7 @@ def resolve_instance_schema(
 
     Args:
         schema_ref: The reference from the URL path.
-        request: The request (only ``pointer`` is read).
+        request: The request (only ``pointer`` and ``spec_document`` are read).
         tenant_id: The caller's authenticated tenant.
 
     Returns:
@@ -300,7 +311,10 @@ def resolve_instance_schema(
 
     Raises:
         SchemaReferenceError: As :func:`validate_schema_instance`.
+        CheckError: 413 or 422 for a ``spec_document`` that is too large or cannot be read.
     """
+    if request.spec_document is not None:
+        return resolve_local_schema(schema_ref, request.spec_document, pointer=request.pointer)
     reference = parse_schema_reference(schema_ref)
     return resolve_schema_reference(reference, tenant_id=tenant_id, pointer=request.pointer)
 

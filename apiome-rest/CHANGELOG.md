@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.935.0] - 2026-12-02
+
+### Added
+- **Validate against a spec file that is not imported (SCT-9.4, #7479).** OpenAPI 1.756.0.
+  - `POST /v1/tenants/{tenant}/schemas/{ref}/validate` takes `spec_document`, in the form `…/contracts/check` takes
+    it: an OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 to 2020-12) document, one file or an archive. The
+    reference is `local` or `local/{schema name}`; `pointer` may take the name's place. `apiome schema test
+    --spec-file` sends it.
+  - An OpenAPI file gives the verdicts of the same file imported as a version. It needs no operations.
+  - A JSON Schema file is judged by its own draft, with references to the files sent, `$id` and `$anchor` resolved
+    (`app.jsonschema_as_openapi`). `$dynamicRef` and `$recursiveRef` are refused; any other reference that cannot be
+    resolved makes the payload `unchecked`.
+  - `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`, and `429` over the workspace's
+    check budget, which a request with a `spec_document` counts against. Nothing is stored.
+
 ## [1.934.0] - 2026-12-02
 
 ### Added

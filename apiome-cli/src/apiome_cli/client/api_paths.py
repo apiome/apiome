@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from typing import Optional
 from urllib.parse import quote
 from uuid import UUID
 
@@ -663,6 +664,15 @@ def schema_validate(tenant_slug: str, schema_ref: str) -> str:
     by the ASGI server before routing).
     """
     return f"{V1}/tenants/{tenant_slug}/schemas/{schema_ref}/validate"
+
+
+def schema_validate_local(tenant_slug: str, name: Optional[str]) -> str:
+    """POST one payload for validation against a spec sent with the request (SCT-9.4).
+
+    The reference is ``local``, or ``local/{name}`` with the name percent-encoded: a definition of a
+    JSON Schema file may hold any character.
+    """
+    return schema_validate(tenant_slug, f"local/{quote(name, safe='')}" if name else "local")
 
 
 def schema_synthesize(tenant_slug: str, schema_ref: str) -> str:

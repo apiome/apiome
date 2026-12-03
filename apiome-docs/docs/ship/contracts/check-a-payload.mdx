@@ -524,7 +524,9 @@ audit.
 
 Some payloads have no request or response around them: an object you built, a fixture, a message
 body. Check such a payload against **one schema** of a version. The version needs schemas, not
-operations. This is in the REST API; the **Check** tab and the CLI do not offer it yet.
+operations. This is in the REST API and, as
+[`apiome schema test`](contracts-cli.mdx#check-a-payload-against-a-schema), in the CLI. The **Check** tab does
+not offer it yet.
 
 `POST /v1/tenants/{tenant}/schemas/{ref}/validate` is the call the
 [**Test bench**](../../build/versions.mdx#test-bench) and `apiome schema test` make. Add a `profile`,
@@ -546,6 +548,7 @@ Your account needs **view** on **Types**, as for any call to this route. Nothing
 | `mode` | `provider` (the default) or `consumer` — see [Provider and consumer reading of a payload](contract-findings.mdx#provider-and-consumer-reading-of-a-payload). |
 | `ignore` | [Ignore rules](contract-findings.mdx#ignore-rules), each with a `reason`. `schema` limits a rule to one schema. The workspace's own rules apply too. |
 | `pointer` | A schema that has no name: see [below](#find-the-schema). |
+| `spec_document` | A spec file to check against that is not imported: see [below](#against-a-schema-file). |
 
 ### Find the schema
 
@@ -565,6 +568,27 @@ place, leave that part out and send a `pointer` instead:
 webhook body written in place, with its operation, media type and pointer).
 
 A pointer is an RFC 6901 JSON Pointer into the version's OpenAPI document. It must name a schema.
+
+### Against a schema file
+
+Send the file in `spec_document` and use the reference `local`, or `local/{schema name}`:
+
+```json
+{
+  "instance": { "total": "12.50" },
+  "profile": "strict",
+  "spec_document": { "name": "order.schema.json", "content": "{ \"type\": \"object\" }" }
+}
+```
+
+The file is OpenAPI 3.x, Swagger 2.0, or JSON Schema from draft 04 to 2020-12. `local` alone is a JSON Schema
+file's own schema, or an OpenAPI document's only component. A name is a component schema, or one under `$defs`
+or `definitions`. For a schema split across files, send `archive` (base64 zip or tar) and its `root` in place of
+`content`. The file is read in memory and never stored, may be at most 5 MiB, and the request counts once
+against the workspace's check budget.
+
+Pointers in the report are into the JSON Schema file. One into another file of the archive starts with
+`/components/schemas/` and that file's path.
 
 ### Read the report
 
@@ -592,8 +616,9 @@ always JSON.
 
 | Status | When |
 | --- | --- |
-| 400 | The reference or the `pointer` is malformed, or a `pointer` comes with a named schema or a registry type. |
+| 400 | The reference or the `pointer` is malformed, a `pointer` comes with a named schema or a registry type, or a `spec_document` comes with a reference that is not `local`. |
 | 404 | The version is not visible to you, it has no schema of that name, or the document holds nothing at the `pointer`. |
-| 422 | The `pointer` names something other than a schema, the version has no OpenAPI document, or a field is wrong. An ignore rule that cannot be used has the code `contracts-check-policy-invalid`. |
+| 422 | The `pointer` names something other than a schema, the version has no OpenAPI document, or a field is wrong. An ignore rule that cannot be used has the code `contracts-check-policy-invalid`; a `spec_document` that cannot be read has `contracts-check-spec-document-invalid`. |
+| 413, 429 | A `spec_document` is over its size limit, or the request is over the workspace's check budget. |
 
 To keep a payload together with its schema in a file, see [the payload format](payload-format.mdx).

@@ -108,7 +108,9 @@ apiome schema json [OPTIONS] TENANT/PROJECT/VERSION
 
 Run schema tests server-side and gate on the verdicts.
 
-Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did not match its expectation, or a mutant did not violate its intended constraint); 1 a case could not be checked at all, a transport/server fault, or an empty run; 2 bad usage, rejected credentials, or a schema reference the server refused (any 4xx).
+--profile, --mode, --ignore and --fail-on-unchecked judge each payload the way apiome contract check does (balanced and provider unless you say otherwise), with the workspace's ignore rules. Generated cases are always judged by plain validation.
+
+Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did not match its expectation, or a mutant did not violate its intended constraint); 1 a case could not be checked at all, a transport/server fault, or an empty run; 2 bad usage, rejected credentials, or a schema reference the server refused (any 4xx; a --spec-file that is too large, or over the check budget, is 1).
 
 ```text
 apiome schema test [OPTIONS]
@@ -118,9 +120,17 @@ apiome schema test [OPTIONS]
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--schema` | text |  | yes | Path-shaped schema reference: project/{slug}/{version}/{type}, catalog/{item}/{version}/{type}, or registry/{namespace}/{name}; the trailing /{type} segment is optional. {version} is a version label, a revision id, or 'latest'. |
-| `--payload` | path (repeatable) |  |  | Payload file to validate (repeatable). JSON by default; *.xml is sent as XML. |
+| `--schema` | text |  |  | Path-shaped schema reference: project/{slug}/{version}/{type}, catalog/{item}/{version}/{type}, or registry/{namespace}/{name}; the trailing /{type} segment is optional. {version} is a version label, a revision id, or 'latest'. With --spec-file: the name of a schema in that file, or left out. |
+| `--payload` | path (repeatable) |  |  | Payload file to validate (repeatable), or '-' for stdin. JSON by default; *.xml is sent as XML. |
 | `--generate` / `--no-generate` | flag | `--no-generate` |  | Run the generated set: valid instances plus single-constraint mutants, each verified server-side. Default: off, except in --suite mode where it is on. |
-| `--suite` | path |  |  | Suite mode: a directory of saved payload files (all expected valid), or an IXH-1.1 corpus manifest whose 'instance-payload' entries are run with expectations from validity_class. Also runs the generated set unless --no-generate. |
+| `--suite` | path |  |  | Suite mode: a directory of saved payload files (all expected valid), or an IXH-1.1 corpus manifest whose 'instance-payload' entries are run with expectations from validity_class. Also runs the generated set unless --no-generate, --pointer or --spec-file. |
 | `--seed` | integer range | `0` |  | Synthesis seed: the same schema and seed generate byte-identical payloads. |
 | `--junit` | path |  |  | Write the run as JUnit XML to this file ('-' for stdout). |
+| `--pointer` | text |  |  | JSON Pointer to a schema that has no name, e.g. /paths/~1orders/post/requestBody/content/application~1json/schema. Goes with a --schema that names a whole version, or with --spec-file. |
+| `--spec-file` | text |  |  | Check against this OpenAPI, Swagger or JSON Schema file (or folder, or .zip / .tar.gz) instead of an imported version. Read in memory on the server; nothing is stored. |
+| `--profile` | text |  |  | Judge payloads by the Contracts rules at this strictness: strict, balanced, lenient. |
+| `--mode` | text |  |  | How a payload is read: provider (must satisfy the schema) or consumer (fields relied on). |
+| `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |
+| `--fail-on-unchecked` | flag |  |  | Exit 1 when a payload passed but part of it could not be checked. |
+| `--format` | text |  |  | Render the run as junit, md or sarif (to --out, or stdout instead of the summary). |
+| `--out` | path |  |  | Write the --format rendering to this file. |

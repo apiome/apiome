@@ -46,6 +46,7 @@ from .contract_check_response import PROVIDER
 from .contract_check_schema import SchemaChecker
 from .contract_check_service import CODE_POLICY_INVALID, REPORT_FORMAT, CheckError
 from .contract_settings_service import with_workspace_ignore
+from .contracts_limits import enforce_contract_check_budget
 from .openapi_document_walk import is_missing, resolve_pointer
 from .schema_instance_service import (
     MEDIA_TYPE_XML,
@@ -273,9 +274,38 @@ def _entry(
         )
         name = resolved.coordinates.get("type_name") or resolved.coordinates.get("name")
         return schema_entry(unchecked, mode=mode, target={"name": name, "pointer": pointer})
-    check = SchemaChecker(document).check(str(pointer), instance, mode=mode)
-    target = {"name": check.schema.name, "pointer": check.schema.pointer}
-    return schema_entry(judge_schema(check, policy), mode=mode, target=target, document=document)
+    check = SchemaChecker(document).check(f"{resolved.pointer_prefix}{pointer}", instance, mode=mode)
+    name = check.schema.name
+    if name is None and resolved.pointer_prefix:
+        name = resolved.coordinates.get("type_name")
+    target = {"name": name, "pointer": check.schema.pointer}
+    entry = schema_entry(judge_schema(check, policy), mode=mode, target=target, document=document)
+    return _in_file(entry, resolved.pointer_prefix) if resolved.pointer_prefix else entry
+
+
+def _in_file(entry: Dict[str, Any], prefix: str) -> Dict[str, Any]:
+    """Tell an entry's pointers in the JSON Schema file it was checked against (SCT-9.4).
+
+    Args:
+        entry: The entry.
+        prefix: Where the file starts in the document that was checked
+            (:attr:`app.schema_reference.ResolvedSchema.pointer_prefix`).
+
+    Returns:
+        ``entry``, changed in place. A pointer into another file the schema reaches is kept: it starts
+        with ``/components/schemas/`` and that file's path.
+    """
+
+    def told(pointer: Any) -> Any:
+        """A pointer, without the prefix when it is inside the file."""
+        inside = isinstance(pointer, str) and (pointer == prefix or pointer.startswith(f"{prefix}/"))
+        return pointer[len(prefix) :] if inside else pointer
+
+    entry["target"]["pointer"] = told(entry["target"]["pointer"])
+    for item in [*entry["findings"], *entry["unchecked"]]:
+        if "specPointer" in item:
+            item["specPointer"] = told(item["specPointer"])
+    return entry
 
 
 async def check_schema_instance(
@@ -299,10 +329,17 @@ async def check_schema_instance(
 
     Raises:
         SchemaReferenceError: As :func:`app.schema_instance_service.validate_schema_instance`.
-        CheckError: 422 ``contracts-check-policy-invalid`` for an ignore rule that cannot be used.
+        CheckError: 422 ``contracts-check-policy-invalid`` for an ignore rule that cannot be used; 413
+            or 422 for a ``spec_document`` that is too large or cannot be read.
+        HTTPException: 429 when a request with a ``spec_document`` is over the workspace's check budget.
     """
     policy = _policy(request) if request.wants_report else None
-    resolved = resolve_instance_schema(schema_ref, request, tenant_id=tenant_id)
+    if request.spec_document is not None:
+        # Reading a sent document costs what a check of one costs, so it counts as one (SCT-5.7).
+        enforce_contract_check_budget(tenant_id, "check")
+        resolved = await run_in_threadpool(resolve_instance_schema, schema_ref, request, tenant_id=tenant_id)
+    else:
+        resolved = resolve_instance_schema(schema_ref, request, tenant_id=tenant_id)
     response = await validate_resolved_instance(schema_ref, request, resolved)
     if policy is None:
         return response, None

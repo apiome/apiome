@@ -1,0 +1,284 @@
+{
+  "failed": {
+    "ok": true,
+    "valid": false,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "local/Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "local",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "local",
+        "name": "openapi.json",
+        "sha256": "f6d1a2bd262f66de5ce09596a93304a6f9738adea3c2c9bd02a286f9d14480ec",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [
+      {
+        "pointer": "",
+        "keyword": "required",
+        "schema_pointer": "/required",
+        "expected": [
+          "id"
+        ],
+        "actual": {
+          "total": "12.50",
+          "note": 1
+        },
+        "message": "'id' is a required property",
+        "line": null,
+        "column": null,
+        "truncated": false
+      },
+      {
+        "pointer": "/total",
+        "keyword": "type",
+        "schema_pointer": "/properties/total/type",
+        "expected": "number",
+        "actual": "12.50",
+        "message": "'12.50' is not of type 'number'",
+        "line": null,
+        "column": null,
+        "truncated": false
+      }
+    ],
+    "total_findings": 2,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/id",
+          "specPointer": "/components/schemas/Order/required",
+          "message": "the payload leaves out 'id' (integer), which the schema requires",
+          "expected": {
+            "required": "id",
+            "type": [
+              "integer"
+            ]
+          },
+          "keyword": "required",
+          "specFragment": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "code": "payload.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/note",
+          "specPointer": "/components/schemas/Order",
+          "message": "the payload has 'note', which the schema does not declare; it declares 'id', 'total'",
+          "expected": [
+            "id",
+            "total"
+          ],
+          "specFragment": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/total",
+          "specPointer": "/components/schemas/Order/properties/total/type",
+          "message": "the payload at /total does not satisfy its schema (type): '12.50' is not of type 'number'",
+          "expected": "number",
+          "actual": "12.50",
+          "keyword": "type",
+          "specFragment": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [
+        {
+          "rule": 0,
+          "reason": "later",
+          "code": "payload.undeclared",
+          "expires": "2020-01-01"
+        }
+      ],
+      "counts": {
+        "findings": 3,
+        "errors": 3,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": [
+          {
+            "code": "payload.schema",
+            "count": 2,
+            "errors": 2,
+            "ignored": 0
+          },
+          {
+            "code": "payload.undeclared",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          }
+        ]
+      }
+    }
+  },
+  "passed": {
+    "ok": true,
+    "valid": true,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "local/Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "local",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "local",
+        "name": "openapi.json",
+        "sha256": "f6d1a2bd262f66de5ce09596a93304a6f9738adea3c2c9bd02a286f9d14480ec",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    }
+  },
+  "unchecked": {
+    "ok": false,
+    "valid": null,
+    "validated": false,
+    "validator": null,
+    "schema_ref": "local/Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "local",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "local",
+        "name": "openapi.json",
+        "sha256": "f6d1a2bd262f66de5ce09596a93304a6f9738adea3c2c9bd02a286f9d14480ec",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": {
+      "code": "INPUT_MALFORMED",
+      "category": "input",
+      "message": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "remediation": "The document is not syntactically valid for the selected format. Check the reported location for the syntax fault (or validate the file with the format's own tooling), fix it, and re-import.",
+      "retriable": false,
+      "correlation_id": null
+    },
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    }
+  }
+}

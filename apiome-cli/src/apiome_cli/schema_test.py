@@ -12,6 +12,12 @@ out invalid). It *fails* when a validator ran and the verdict does not match. It
 payload) or ``valid: null`` (no validator ran, e.g. a missing XML toolchain) — because an
 unchecked payload is evidence of nothing, neither pass nor failure.
 
+**Contracts verdict (SCT-9.4, #7479).** With ``--profile``, ``--mode``, ``--ignore`` or
+``--fail-on-unchecked`` the server adds a Contracts ``report`` to each payload's answer, and the case
+is judged by its verdict instead of ``valid``: *passed* or *failed* against the expectation, *unchecked*
+is an error. A payload that passed while part of it could not be checked is an error only with
+``--fail-on-unchecked``. Generated cases are never judged this way.
+
 **Exit code.** Failures dominate: any failed case exits
 :data:`~apiome_cli.exit_codes.EXIT_SCHEMA_TEST_FAILED` (6); otherwise any error case
 exits :data:`~apiome_cli.exit_codes.EXIT_ERROR` (1); otherwise
@@ -29,6 +35,7 @@ from pathlib import Path
 from typing import Any, Mapping, Optional, Sequence
 from xml.sax.saxutils import escape, quoteattr
 
+from apiome_cli.contract_check import format_finding
 from apiome_cli.exit_codes import EXIT_ERROR, EXIT_SCHEMA_TEST_FAILED, EXIT_SUCCESS
 from apiome_cli.taxonomy_exit import format_taxonomy_error
 
@@ -67,14 +74,14 @@ class SuitePayload:
 
     Attributes:
         name: Display name (file stem for directories, entry path for manifests).
-        path: Where the payload text was read from.
+        path: Where the payload text was read from (``None`` for stdin).
         payload_text: The payload exactly as the file held it.
         media_type: How the server should read it (by file suffix: ``.xml`` → XML).
         expected_valid: Whether the payload is expected to satisfy the schema.
     """
 
     name: str
-    path: str
+    path: Optional[str]
     payload_text: str
     media_type: str
     expected_valid: bool
@@ -101,6 +108,8 @@ class SchemaTestCase:
         mutation: For a mutant, the server's mutation detail — including ``keyword`` (the
             constraint the mutant was built to violate) and ``reported_keyword`` (what the
             validator actually reported).
+        report: The server's Contracts report entry, when one was asked for; ``--json`` leaves the
+            key out without one.
     """
 
     id: str
@@ -115,10 +124,11 @@ class SchemaTestCase:
     message: str
     findings: list[dict[str, Any]] = field(default_factory=list)
     mutation: Optional[dict[str, Any]] = None
+    report: Optional[dict[str, Any]] = None
 
     def as_dict(self) -> dict[str, Any]:
         """The stable ``--json`` shape of this case."""
-        return {
+        shape = {
             "id": self.id,
             "name": self.name,
             "source": self.source,
@@ -132,6 +142,9 @@ class SchemaTestCase:
             "findings": self.findings,
             "mutation": self.mutation,
         }
+        if self.report is not None:
+            shape["report"] = self.report
+        return shape
 
 
 # ===========================================================================
@@ -167,6 +180,33 @@ def load_payload_file(path: Path, *, expected_valid: bool = True) -> SuitePayloa
         payload_text=text,
         media_type=media_type_for_path(path),
         expected_valid=expected_valid,
+    )
+
+
+def payload_from_stdin(data: bytes) -> SuitePayload:
+    """Read ``--payload -``.
+
+    Args:
+        data: What stdin held.
+
+    Returns:
+        The payload, named ``stdin`` and expected valid. Text that starts with ``<``, which no JSON
+        value does, is sent as XML.
+
+    Raises:
+        SuiteLoadError: When it is not UTF-8 text.
+    """
+    try:
+        text = data.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise SuiteLoadError("cannot read the payload on stdin: it is not UTF-8 text") from exc
+    is_xml = text.lstrip().startswith("<")
+    return SuitePayload(
+        name="stdin",
+        path=None,
+        payload_text=text,
+        media_type=MEDIA_TYPE_XML if is_xml else MEDIA_TYPE_JSON,
+        expected_valid=True,
     )
 
 
@@ -278,17 +318,25 @@ def case_from_validation(
     response: Mapping[str, Any],
     *,
     source: str,
+    fail_on_unchecked: bool = False,
 ) -> SchemaTestCase:
     """Judge one IXH-5.1 validate response against a payload's expectation.
+
+    A response with a Contracts ``report`` is judged by it (see the module docstring).
 
     Args:
         payload: The payload that was submitted.
         response: The parsed ``…/validate`` response body.
         source: :data:`SOURCE_PAYLOAD` or :data:`SOURCE_SUITE`.
+        fail_on_unchecked: Whether a payload that passed, but not in full, is an error. Only a
+            response with a ``report`` can say so.
 
     Returns:
         The judged :class:`SchemaTestCase`.
     """
+    contract = response.get("report")
+    if isinstance(contract, dict):
+        return _case_from_report(payload, response, contract, source=source, fail_on_unchecked=fail_on_unchecked)
     case_id = f"{source}:{payload.name}"
     findings = _findings_list(response.get("findings"))
     valid = response.get("valid")
@@ -346,6 +394,73 @@ def case_from_validation(
         message=message,
         findings=findings,
     )
+
+
+def _case_from_report(
+    payload: SuitePayload,
+    response: Mapping[str, Any],
+    contract: dict[str, Any],
+    *,
+    source: str,
+    fail_on_unchecked: bool,
+) -> SchemaTestCase:
+    """Judge a payload by the Contracts report the server gave it (SCT-9.4).
+
+    Args:
+        payload: The payload that was submitted.
+        response: The parsed ``…/validate`` response body.
+        contract: Its ``report``.
+        source: :data:`SOURCE_PAYLOAD` or :data:`SOURCE_SUITE`.
+        fail_on_unchecked: Whether a payload that passed, but not in full, is an error.
+
+    Returns:
+        The judged case. ``valid`` and ``findings`` stay the plain validation's.
+    """
+    verdict = contract.get("verdict")
+    parts = [part for part in contract.get("unchecked") or [] if isinstance(part, dict)]
+    errors = [
+        finding
+        for finding in _findings_list(contract.get("findings"))
+        if finding.get("severity") == "error" and not finding.get("ignored")
+    ]
+    if verdict not in ("passed", "failed"):
+        status = STATUS_ERROR
+        message = f"could not be checked: {contract.get('reason') or 'the server gave no reason'}"
+    elif (verdict == "passed") != payload.expected_valid:
+        status = STATUS_FAILED
+        message = "expected invalid but the payload passed"
+        if payload.expected_valid:
+            message = f"expected valid but {_contract_findings_summary(errors)}"
+    elif verdict == "passed" and parts and fail_on_unchecked:
+        status = STATUS_ERROR
+        more = f" (+{len(parts) - 1} more)" if len(parts) > 1 else ""
+        message = f"passed, but not all of it could be checked: {parts[0].get('reason')}{more}"
+    else:
+        status = STATUS_PASSED
+        message = "valid" if verdict == "passed" else "invalid, as expected"
+    valid = response.get("valid")
+    return SchemaTestCase(
+        id=f"{source}:{payload.name}",
+        name=payload.name,
+        source=source,
+        kind="payload",
+        path=payload.path,
+        expected_valid=payload.expected_valid,
+        valid=valid if valid is None else bool(valid),
+        validated=bool(response.get("validated")),
+        status=status,
+        message=message,
+        findings=_findings_list(response.get("findings")),
+        report=contract,
+    )
+
+
+def _contract_findings_summary(errors: Sequence[Mapping[str, Any]]) -> str:
+    """One clause naming the first error of a Contracts report and how many more there are."""
+    if not errors:
+        return "the check failed"
+    more = f" (+{len(errors) - 1} more)" if len(errors) > 1 else ""
+    return f"{errors[0].get('code')}: {format_finding(errors[0])}{more}"
 
 
 def cases_from_synthesis(response: Mapping[str, Any]) -> list[SchemaTestCase]:
@@ -508,6 +623,8 @@ def build_report(
     source: Optional[Mapping[str, Any]],
     rejected_mutants: int,
     diagnostics: Sequence[Mapping[str, Any]],
+    profile: Optional[str] = None,
+    mode: Optional[str] = None,
 ) -> dict[str, Any]:
     """Assemble the stable ``--json`` report.
 
@@ -520,11 +637,13 @@ def build_report(
         rejected_mutants: The server's count of mutant candidates dropped for failing
             with the wrong keyword — surfaced so a shrinking mutant set is visible.
         diagnostics: Conditions that limited the run, aggregated across responses.
+        profile: The strictness profile of the payload cases, when a Contracts report was asked for.
+        mode: Their reading; given with ``profile``.
 
     Returns:
         The report dict, JSON-serializable and stable across runs of the same inputs.
     """
-    return {
+    report = {
         "command": "schema test",
         "schema_ref": schema_ref,
         "seed": seed,
@@ -534,6 +653,9 @@ def build_report(
         "source": dict(source) if source else None,
         "diagnostics": [dict(d) for d in diagnostics],
     }
+    if profile is not None:
+        report.update({"profile": profile, "mode": mode})
+    return report
 
 
 def render_junit(report: Mapping[str, Any]) -> str:
@@ -596,6 +718,12 @@ def _case_detail_text(case: Mapping[str, Any]) -> str:
     mutation = case.get("mutation")
     if isinstance(mutation, dict) and mutation.get("description"):
         lines.append(str(mutation["description"]))
+    contract = case.get("report")
+    if isinstance(contract, dict):
+        for finding in _findings_list(contract.get("findings")):
+            if not finding.get("ignored"):
+                lines.append(f"{finding.get('severity')} {finding.get('code')} {format_finding(finding)}")
+        return "\n".join(lines)
     for finding in case.get("findings") or []:
         if not isinstance(finding, dict):
             continue
@@ -623,6 +751,8 @@ def render_human(report: Mapping[str, Any]) -> list[str]:
             )
         ),
     ]
+    if report.get("profile"):
+        lines.insert(1, f"  profile {report['profile']}, {report['mode']} reading")
     rejected = int(report.get("rejected_mutants", 0) or 0)
     if rejected:
         lines.append(
@@ -638,4 +768,18 @@ def render_human(report: Mapping[str, Any]) -> list[str]:
             lines.append(
                 f"    [{case.get('status')}] {case.get('id')} — {case.get('message')}"
             )
+            if isinstance(case.get("report"), dict):
+                lines.extend(f"      {line}" for line in _case_detail_text(case).splitlines())
+    lines.extend(_expired_ignores(report.get("cases") or []))
+    return lines
+
+
+def _expired_ignores(cases: Sequence[Mapping[str, Any]]) -> list[str]:
+    """One line per ignore rule the Contracts reports say has expired, without repeats."""
+    lines: list[str] = []
+    for case in cases:
+        for rule in (case.get("report") or {}).get("expiredIgnores") or []:
+            line = f"  expired ignore rule ({rule.get('code') or 'any code'}, expired {rule.get('expires')}): {rule.get('reason')}"
+            if line not in lines:
+                lines.append(line)
     return lines
