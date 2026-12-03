@@ -62,7 +62,9 @@ on:
 jobs:
   test:
     name: Run Apiome UI Test and Build
-    runs-on: self-hosted
+    # Only the runners labelled high-memory (the ai-server ones). On node-14-runner-1 the OOM killer
+    # took 6–8 jest workers in every run (8 of 8, Dec 3 2026); the ai-server runners lost none in 17.
+    runs-on: [self-hosted, high-memory]
     # A healthy run takes about 5 minutes. A step the runner stops following (an 8 MB line of
     # jest output did this, #7301) otherwise holds the self-hosted runner for hours.
     timeout-minutes: 30
