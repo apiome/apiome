@@ -91,7 +91,9 @@ The same variables as Garage, with the service's endpoint. For MinIO use
 ### The bundled MinIO (local development)
 
 `docker compose up` always starts a **MinIO** service (API on `localhost:9000`, web console on
-`localhost:9001`) and a one-shot `minio-init` service that creates the bucket, then exits. REST
+`localhost:9001`) and a one-shot `minio-init` service that creates the bucket, then exits. Both run
+`pgsty/minio`, the community-maintained build of MinIO, because `minio/minio` and `minio/mc` can no
+longer be pulled from Docker Hub. REST
 keeps using the database until you switch, so nothing changes by default. To use the bundled
 MinIO, add one line to the `.env` next to `docker-compose.yml` and restart:
 

@@ -1,6 +1,6 @@
 [project]
 name = "apiome-rest"
-version = "1.941.0"
+version = "1.941.1"
 description = "REST API for serving OpenAPI specifications from the Apiome database"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -38,7 +38,8 @@ dependencies = [
     "chevron>=0.14.0",
     "jsonschema>=4.21.0",
     "structlog>=24.4.0",
-    "graphql-core>=3.2.3",
+    # Capped: 3.3 removed graphql.execution.execute.get_field_def, which contract_check_graphql imports.
+    "graphql-core>=3.2.3,<3.3",
     "fastavro>=1.9.0",
     "protobuf>=5.28.0",
     "grpcio>=1.66.0",

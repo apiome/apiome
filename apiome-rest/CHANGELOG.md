@@ -6,6 +6,12 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.941.1] - 2026-12-03
+
+### Fixed
+- **A freshly built REST image starts again.** OpenAPI 1.762.1. `graphql-core` is capped at `<3.3`: the image installs
+  `requirements.txt`, which resolved to 3.3, and that release removed `get_field_def`, so REST stopped at import.
+
 ## [1.941.0] - 2026-12-02
 
 ### Added

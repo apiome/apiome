@@ -1,0 +1,16 @@
+---
+slug: compose-stack-starts-again
+title: "The Docker Compose stack starts again"
+description: "A new MinIO image and a graphql-core cap: a fresh docker compose up works again."
+authors: [apiome]
+---
+
+A fresh `docker compose up` failed twice: the MinIO images could not be pulled, and a newly built REST image stopped
+at start. Both are fixed. See [The bundled MinIO](/admin/document-store#the-bundled-minio-local-development).
+
+{/* truncate */}
+
+- **MinIO:** `minio` and `minio-init` use `pgsty/minio`, the community-maintained build, because `minio/minio` and
+  `minio/mc` can no longer be pulled. Ports, credentials and the `apiome_minio_data` volume keep their names.
+- **REST image:** `graphql-core` stays below 3.3, which removed a function the GraphQL contract check uses. Rebuild an
+  image that stops with `cannot import name 'get_field_def'`: `docker compose build rest`.
