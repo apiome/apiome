@@ -211,6 +211,18 @@ export function selectionForRef(options: Map<string, BenchSchemaSelection>, ref:
 }
 
 /**
+ * The type of the revision with a name, as its document spells it.
+ *
+ * @param options - The picker's options ({@link schemaTargetOptions}).
+ * @param name - A schema's name (`Order`), which need not be its key (`shop.Order`).
+ * @returns The selection, or `null` when no type, or more than one, has that name.
+ */
+export function selectionForName(options: Map<string, BenchSchemaSelection>, name: string): BenchSchemaSelection | null {
+  const named = [...options.values()].filter((selection) => selection.source === 'type' && selection.name === name);
+  return named.length === 1 ? named[0] : null;
+}
+
+/**
  * Build the path-shaped schema reference the REST endpoints address (IXH-5.1 grammar).
  *
  * @param surface - `catalog` or `project`.

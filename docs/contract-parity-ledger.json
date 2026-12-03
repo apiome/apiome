@@ -149,7 +149,7 @@
       "rest": "POST /v1/tenants/{tenant}/contracts/{contract}/cases/from",
       "ui": "/ade/dashboard/contracts/contracts/[slug]",
       "cli": null,
-      "reason": "Answers candidate cases from the spec's examples, a HAR, a capture session or a Try-it call, for a review in the Add cases dialog. It saves nothing, and no command asks for candidates."
+      "reason": "Answers candidate cases from the spec's examples, a HAR, a capture session, a Test bench suite or a Try-it call, for a review in the Add cases dialog. It saves nothing, and no command asks for candidates."
     },
     {
       "method": "POST",

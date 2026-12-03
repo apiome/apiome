@@ -78,6 +78,7 @@ jest.mock('@/app/utils/revision-document', () => ({
 import ContractsCheckClient from '../src/app/components/ade/contractsCheck/ContractsCheckClient';
 import { SchemaTestBench } from '../src/app/components/ade/dashboard/test-bench/SchemaTestBench';
 import { readCheckQuery } from '../lib/contracts-check';
+import { stashExchange, takeExchange } from '../lib/contracts-handoff';
 import { BENCH_MARKER_OWNER } from '../src/app/utils/schema-test-bench';
 import { TEST_BENCH_PAYLOAD_MAX_BYTES } from '../src/app/utils/preview-budgets';
 import { countHeaderActions, pageGateViolations } from './helpers/page-gates';
@@ -170,6 +171,47 @@ async function pressCheck() {
   await waitFor(() => expect(validations().length).toBeGreaterThan(0));
   await waitFor(() => expect(screen.queryByTestId('ctk-result-checking')).toBeNull());
 }
+
+describe('opened from where a schema is shown (SCT-9.9)', () => {
+  const FROM = 'ab'.repeat(16);
+
+  it('fills in the schema and the payload another page handed over, once', async () => {
+    stashExchange(FROM, fixture.payload);
+    open({ ...ON_SCHEMA, from: FROM });
+    await ready();
+    await waitFor(() => expect(screen.getByTestId('ctk-schema-ref')).toHaveTextContent(fixture.ref));
+    expect(screen.getByLabelText('Payload editor')).toHaveValue(fixture.payload);
+    expect(takeExchange(FROM)).toBeNull();
+    expect(replace).toHaveBeenCalledWith('/ade/dashboard/contracts/check?project=payments-api&version=3.1.0&against=schema&schema=shop.Order');
+    expect(validations()).toEqual([]);
+    await pressCheck();
+    expect(validations()[0]).toMatchObject({ ref: fixture.ref, instance_text: fixture.payload });
+  });
+
+  it('keeps a payload that is not JSON as it is', async () => {
+    stashExchange(FROM, '{"id": ');
+    open({ ...ON_SCHEMA, from: FROM });
+    await ready();
+    expect(await screen.findByLabelText('Payload editor')).toHaveValue('{"id": ');
+    expect(screen.getByTestId('ctk-against-schema')).toHaveAttribute('aria-checked', 'true');
+  });
+
+  it('says so when the payload is no longer there', async () => {
+    open({ ...ON_SCHEMA, from: FROM });
+    await ready();
+    expect(screen.getByTestId('ctk-notices')).toHaveTextContent('The payload that was to be filled in is no longer here.');
+  });
+
+  it('picks a schema by the name the spec gives it', async () => {
+    open({ ...AT, against: 'schema', schema: 'Order' });
+    await ready();
+    await waitFor(() => expect(screen.getByTestId('ctk-schema-ref')).toHaveTextContent(fixture.ref));
+    expect(screen.queryByTestId('ctk-notices')).toBeNull();
+    await waitFor(() =>
+      expect(replace).toHaveBeenLastCalledWith('/ade/dashboard/contracts/check?project=payments-api&version=3.1.0&against=schema&schema=shop.Order'),
+    );
+  });
+});
 
 describe('Against: An operation or A schema', () => {
   it('opens on An operation, and A schema swaps the operation for the schema picker', async () => {

@@ -61,6 +61,7 @@ import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
 import { SchemaTestBench } from '../src/app/components/ade/dashboard/test-bench/SchemaTestBench';
 import { BENCH_MARKER_OWNER } from '../src/app/utils/schema-test-bench';
+import { takeExchange } from '../lib/contracts-handoff';
 import { loadSavedBenchPayloads } from '../src/app/utils/schema-test-bench-saved-payloads';
 import { TEST_BENCH_PAYLOAD_MAX_BYTES } from '../src/app/utils/preview-budgets';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
@@ -307,6 +308,32 @@ describe('SchemaTestBench', () => {
     expect(link).toHaveTextContent('Use Contracts');
     expect(link).toHaveAttribute('href', '/ade/dashboard/contracts/check?project=legacy-soap');
     await screen.findByRole('option', { name: 'POST /orders — request body (Order)' });
+  });
+
+  it('hands the picked schema and the payload to Contracts (SCT-9.9)', async () => {
+    mockFetch();
+    renderBench();
+    const link = await screen.findByTestId('test-bench-contracts-link');
+    const option = (await screen.findByRole('option', { name: 'POST /orders — request body (Order)' })) as HTMLOptionElement;
+    fireEvent.change(screen.getByTestId('test-bench-schema-select'), { target: { value: option.value } });
+    expect(link).toHaveAttribute('href', '/ade/dashboard/contracts/check?project=legacy-soap&against=schema&schema=acme.Order');
+
+    fireEvent.change(screen.getByLabelText('Payload editor'), { target: { value: '{"id": 7}' } });
+    const from = new URL(link.getAttribute('href') ?? '', 'http://x').searchParams.get('from') ?? '';
+    expect(from).toMatch(/^[0-9a-f]{32}$/);
+    // The payload is never in the address, and only a click hands it over.
+    expect(link.getAttribute('href')).not.toContain('7}');
+    expect(takeExchange(from)).toBeNull();
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'opener');
+    fireEvent.click(link);
+    expect(takeExchange(from)).toBe('{"id": 7}');
+  });
+
+  it('sends a Catalog item with named schemas and no HTTP operations to Contracts (SCT-9.9)', async () => {
+    mockFetch({ targets: { ...TARGETS_PAYLOAD, operation_bodies: [], component_schemas: [{ name: 'Order', pointer: '/components/schemas/Order' }] } });
+    renderBench();
+    expect(await screen.findByTestId('test-bench-contracts-link')).toBeInTheDocument();
   });
 
   it('does not send a Catalog item without HTTP operations to Contracts (SCT-6.7)', async () => {

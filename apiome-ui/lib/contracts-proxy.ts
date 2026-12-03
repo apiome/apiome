@@ -15,7 +15,7 @@
  */
 
 /** The sources REST reads candidate cases from. */
-export const SEED_SOURCES = ['examples', 'har', 'capture', 'tryit'] as const;
+export const SEED_SOURCES = ['examples', 'har', 'capture', 'suite', 'tryit'] as const;
 
 /** The most cases one save sends (a contract holds 500). */
 export const MAX_SAVED_CASES = 500;
@@ -65,11 +65,12 @@ export function contractPath(slug: string, suffix = ''): string {
 /**
  * Read the query of a **cases from a source** request.
  *
- * @param search - The browser's query: `source`, then `url` / `method` / `status` (HAR) or `session`.
+ * @param search - The browser's query: `source`, then `url` / `method` / `status` (HAR), `session`
+ *   (capture), or `suite` and `schema` (Test bench suite).
  * @returns The query to send to REST, or why the request is refused.
  */
 export function pickSeedQuery(search: URLSearchParams): { ok: true; query: string } | { ok: false; error: string } {
-  const allowed = ['source', 'url', 'method', 'status', 'session'];
+  const allowed = ['source', 'url', 'method', 'status', 'session', 'suite', 'schema'];
   const extra = [...search.keys()].find((key) => !allowed.includes(key));
   if (extra) return { ok: false, error: `${extra} is not a parameter of this request.` };
   const source = search.get('source') ?? '';
@@ -93,6 +94,18 @@ export function pickSeedQuery(search: URLSearchParams): { ok: true; query: strin
     query.set('session', session);
   } else if (source === 'capture') {
     return { ok: false, error: 'source=capture needs a session.' };
+  }
+  const suite = search.get('suite');
+  const schema = search.get('schema');
+  if (source !== 'suite') {
+    if (suite !== null || schema !== null) return { ok: false, error: 'suite and schema name a Test bench suite (source=suite).' };
+  } else {
+    if (!/^[0-9a-f-]{36}$/i.test(suite ?? '')) return { ok: false, error: 'source=suite needs a suite id.' };
+    query.set('suite', suite as string);
+    if (schema !== null) {
+      if (!schema.trim() || schema.length > MAX_FILTER_CHARS) return { ok: false, error: 'schema is empty or too long.' };
+      query.set('schema', schema.trim());
+    }
   }
   return { ok: true, query: query.toString() };
 }

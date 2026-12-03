@@ -105,7 +105,7 @@ import { takeExchange } from '@lib/contracts-handoff';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
 import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
-import { selectionForRef } from '@/app/utils/schema-test-bench';
+import { selectionForRef, selectionForName } from '@/app/utils/schema-test-bench';
 import { payloadBody, schemaCaseOf } from '@lib/contracts-schema-case';
 import type { BenchPayloadEditorHandle } from '../dashboard/test-bench/BenchPayloadEditor';
 import { useSchemaPayloadTest } from '../dashboard/test-bench/useSchemaPayloadTest';
@@ -216,35 +216,6 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
 
   const note = React.useCallback((message: string) => setNotices((before) => (before.includes(message) ? before : [...before, message])), []);
 
-  // The exchange another page handed over. Taken once: the ref outlives React's double effect run.
-  const taken = React.useRef(false);
-  React.useEffect(() => {
-    if (!query.from || taken.current) return;
-    taken.current = true;
-    router.replace(lastAddress.current);
-    const text = takeExchange(query.from);
-    if (text === null) {
-      note('The exchange that was to be filled in is no longer here. Open the check again from where you were.');
-      return;
-    }
-    let parsed: unknown = null;
-    try {
-      parsed = JSON.parse(text);
-    } catch {
-      // Shown as it is on the Paste tab, which says what is wrong with it.
-    }
-    const filled = exchangeForm(isObject(parsed) ? parsed : null);
-    if (filled) {
-      setForm(filled);
-      setSource('form');
-      setAgainstChoice('operation');
-    } else {
-      setPasteText(text);
-      setSource('paste');
-      setAgainstChoice('operation');
-    }
-  }, [query.from, router, note]);
-
   const asked = query.project;
   const loadProjects = React.useCallback(async () => {
     setProjectsError(null);
@@ -351,17 +322,56 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   const files = useSchemaFiles(test);
   const { select: selectSchema, selection, options: schemaOptions, revisionRef, targets, targetsLoading, registryRead } = test;
 
+  // What another page handed over. Taken once: the ref outlives React's double effect run. An address
+  // against a schema hands over a payload's text (SCT-9.9); any other, an exchange.
+  const { show: showPayload } = test;
+  const taken = React.useRef(false);
+  React.useEffect(() => {
+    if (!query.from || taken.current) return;
+    taken.current = true;
+    router.replace(lastAddress.current);
+    const text = takeExchange(query.from);
+    const toSchema = query.against === 'schema';
+    if (text === null) {
+      note(`The ${toSchema ? 'payload' : 'exchange'} that was to be filled in is no longer here. Open the check again from where you were.`);
+      return;
+    }
+    if (toSchema) {
+      showPayload(text);
+      return;
+    }
+    let parsed: unknown = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch {
+      // Shown as it is on the Paste tab, which says what is wrong with it.
+    }
+    const filled = exchangeForm(isObject(parsed) ? parsed : null);
+    if (filled) {
+      setForm(filled);
+      setSource('form');
+      setAgainstChoice('operation');
+    } else {
+      setPasteText(text);
+      setSource('paste');
+      setAgainstChoice('operation');
+    }
+  }, [query.from, query.against, router, note, showPayload]);
+
   // The schema the address names is picked once this version's schemas are read; the same name is
   // looked for again in each version chosen after it.
   React.useEffect(() => {
     if (!onSchema || !schema || !revisionRef || targets === null || targetsLoading) return;
     if (selection && schemaParam(selection.ref, revisionRef) === schema) return;
     if (schema.startsWith('registry/') && !registryRead) return;
-    const found = schemaRefCandidates(schema, revisionRef)
-      .map((ref) => selectionForRef(schemaOptions, ref))
-      .find((item) => item !== null);
+    // A link from a spec names the schema as the document does, which need not be its key here.
+    const found =
+      schemaRefCandidates(schema, revisionRef)
+        .map((ref) => selectionForRef(schemaOptions, ref))
+        .find((item) => item !== null) ?? selectionForName(schemaOptions, schema);
     if (found) {
       selectSchema(found);
+      setSchema(schemaParam(found.ref, revisionRef));
       return;
     }
     note(`This version has no schema called “${schema}”.`);

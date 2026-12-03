@@ -231,8 +231,12 @@ anything. A saved payload that passed only because of that now fails, and its te
 a regression. Read the finding, then fix the payload or change what the suite expects.
 :::
 
-The Test bench checks one body against one schema. For a whole request or response, **click “Use
-Contracts”** to open [Check a payload](../ship/contracts/check-a-payload.mdx#where-to-start-from).
+The Test bench checks one body against one schema. For a whole request or response, or to keep the payload
+as a contract case, **click “Use Contracts”**.
+[Check a payload](../ship/contracts/check-a-payload.mdx#where-to-start-from) opens in a new tab with the
+version, the schema, the payload, the **Strictness** and the reading you chose.
+[Test bench or Contracts?](../ship/contracts/check-a-payload.mdx#test-bench-or-contracts) says which to use,
+and a suite can be [copied into a contract](../ship/contracts/saved-contracts.mdx#from-a-test-bench-suite).
 The same payload test is on that page as
 [**A schema**](../ship/contracts/check-a-payload.mdx#check-against-a-schema), where you can also check
 several files at once, ignore a finding with a reason and copy the `apiome schema test` command. The
@@ -365,11 +369,11 @@ keeps it in the [document store](../admin/document-store.mdx#rendered-documents)
 again only after the version changes. So the first time a large version is opened it can take a
 moment, and after that it opens at once.
 
-To check a request or response against one of its operations, **choose the “Operation”** above the code
-and **click “Check a payload”**. [Contracts](../ship/contracts/check-a-payload.mdx#where-to-start-from)
-opens with the project, version and operation set.
+To check a request, a response or a payload, **choose an operation or a schema in “Check against”** above
+the code and **click “Check a payload”**. [Contracts](../ship/contracts/check-a-payload.mdx#where-to-start-from)
+opens with the project, the version, and the operation or the schema set.
 
-<Screenshot id="versions-spec-viewer" alt="The spec viewer: JSON and YAML, an Operation box with getOrder chosen, Check a payload, and the document" />
+<Screenshot id="versions-spec-viewer" alt="The spec viewer: JSON and YAML, a Check against box with getOrder chosen, Check a payload, and the document" />
 
 What the document holds:
 

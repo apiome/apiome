@@ -1,0 +1,404 @@
+{
+  "format": "apiome.contract.cases-from/v1",
+  "source": "suite",
+  "reference": "project/petstore/latest-published",
+  "version": {
+    "revision_id": "r1",
+    "version_label": "1.0.0"
+  },
+  "revision_hash": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+  "reading": {
+    "mode": "provider",
+    "contract_mode": "provider",
+    "from_field_usage": false
+  },
+  "summary": {
+    "read": 6,
+    "candidates": 5,
+    "by_verdict": {
+      "passed": 3,
+      "failed": 1,
+      "unchecked": 1
+    },
+    "trimmed": 0,
+    "skipped": [
+      {
+        "reason": "xml",
+        "count": 1,
+        "message": "An XML payload. A schema case holds JSON."
+      }
+    ]
+  },
+  "candidates": [
+    {
+      "index": 0,
+      "case": {
+        "kind": "schema",
+        "payload": {
+          "format": "apiome.contract.payload/v1",
+          "name": "A cat",
+          "schema": "Pet",
+          "body": {
+            "json": {
+              "name": "Tom",
+              "age": 3
+            }
+          },
+          "expect": "valid"
+        }
+      },
+      "redactions": [],
+      "verdict": "passed",
+      "operation": null,
+      "check": {
+        "index": 0,
+        "kind": "schema",
+        "target": {
+          "name": "Pet",
+          "pointer": "/components/schemas/Pet"
+        },
+        "mode": "provider",
+        "verdict": "passed",
+        "expect": "valid",
+        "profile": "balanced",
+        "findings": [],
+        "unchecked": [],
+        "expiredIgnores": [],
+        "counts": {
+          "findings": 0,
+          "errors": 0,
+          "warnings": 0,
+          "info": 0,
+          "ignored": 0,
+          "byCode": []
+        }
+      },
+      "calls": 1,
+      "in_contract": false,
+      "origin": {
+        "kind": "suite",
+        "suite": "00000000-0000-4000-8000-00000000f001",
+        "payload": "A cat",
+        "validity_class": "valid",
+        "synthetic": false
+      }
+    },
+    {
+      "index": 1,
+      "case": {
+        "kind": "schema",
+        "payload": {
+          "format": "apiome.contract.payload/v1",
+          "name": "A pet without a name",
+          "schema": "Pet",
+          "body": {
+            "json": {
+              "age": 3
+            }
+          },
+          "expect": "invalid"
+        }
+      },
+      "redactions": [],
+      "verdict": "passed",
+      "operation": null,
+      "check": {
+        "index": 1,
+        "kind": "schema",
+        "target": {
+          "name": "Pet",
+          "pointer": "/components/schemas/Pet"
+        },
+        "mode": "provider",
+        "verdict": "passed",
+        "expect": "invalid",
+        "profile": "balanced",
+        "findings": [
+          {
+            "code": "payload.schema",
+            "severity": "error",
+            "part": "body",
+            "exchangePointer": "/name",
+            "specPointer": "/components/schemas/Pet/required",
+            "message": "the payload leaves out 'name' (string), which the schema requires",
+            "expected": {
+              "required": "name",
+              "type": [
+                "string"
+              ]
+            },
+            "keyword": "required",
+            "specFragment": {
+              "type": "object",
+              "required": [
+                "name"
+              ],
+              "properties": {
+                "name": {
+                  "type": "string"
+                },
+                "age": {
+                  "type": "integer",
+                  "minimum": 0
+                }
+              }
+            }
+          }
+        ],
+        "unchecked": [],
+        "expiredIgnores": [],
+        "rejectedBy": [
+          {
+            "code": "payload.schema",
+            "exchangePointer": "/name"
+          }
+        ],
+        "reason": "The spec rejects this negative case, as expected: payload.schema.",
+        "counts": {
+          "findings": 1,
+          "errors": 1,
+          "warnings": 0,
+          "info": 0,
+          "ignored": 0,
+          "byCode": [
+            {
+              "code": "payload.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "in_contract": false,
+      "origin": {
+        "kind": "suite",
+        "suite": "00000000-0000-4000-8000-00000000f001",
+        "payload": "A pet without a name",
+        "validity_class": "invalid",
+        "synthetic": false
+      }
+    },
+    {
+      "index": 2,
+      "case": {
+        "kind": "schema",
+        "payload": {
+          "format": "apiome.contract.payload/v1",
+          "name": "A negative age",
+          "schema": "Pet",
+          "body": {
+            "json": {
+              "name": "Tom",
+              "age": -1
+            }
+          },
+          "expect": "invalid"
+        }
+      },
+      "redactions": [],
+      "verdict": "passed",
+      "operation": null,
+      "check": {
+        "index": 2,
+        "kind": "schema",
+        "target": {
+          "name": "Pet",
+          "pointer": "/components/schemas/Pet"
+        },
+        "mode": "provider",
+        "verdict": "passed",
+        "expect": "invalid",
+        "profile": "balanced",
+        "findings": [
+          {
+            "code": "payload.schema",
+            "severity": "error",
+            "part": "body",
+            "exchangePointer": "/age",
+            "specPointer": "/components/schemas/Pet/properties/age/minimum",
+            "message": "the payload at /age does not satisfy its schema (minimum): -1 is less than the minimum of 0",
+            "expected": 0,
+            "actual": -1,
+            "keyword": "minimum",
+            "specFragment": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        ],
+        "unchecked": [],
+        "expiredIgnores": [],
+        "rejectedBy": [
+          {
+            "code": "payload.schema",
+            "exchangePointer": "/age"
+          }
+        ],
+        "reason": "The spec rejects this negative case, as expected: payload.schema.",
+        "counts": {
+          "findings": 1,
+          "errors": 1,
+          "warnings": 0,
+          "info": 0,
+          "ignored": 0,
+          "byCode": [
+            {
+              "code": "payload.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "in_contract": false,
+      "origin": {
+        "kind": "suite",
+        "suite": "00000000-0000-4000-8000-00000000f001",
+        "payload": "A negative age",
+        "validity_class": "adversarial",
+        "synthetic": true
+      }
+    },
+    {
+      "index": 3,
+      "case": {
+        "kind": "schema",
+        "payload": {
+          "format": "apiome.contract.payload/v1",
+          "name": "A pet that should fit",
+          "schema": "Pet",
+          "body": {
+            "json": {
+              "name": 7
+            }
+          },
+          "expect": "valid"
+        }
+      },
+      "redactions": [],
+      "verdict": "failed",
+      "operation": null,
+      "check": {
+        "index": 3,
+        "kind": "schema",
+        "target": {
+          "name": "Pet",
+          "pointer": "/components/schemas/Pet"
+        },
+        "mode": "provider",
+        "verdict": "failed",
+        "expect": "valid",
+        "profile": "balanced",
+        "findings": [
+          {
+            "code": "payload.schema",
+            "severity": "error",
+            "part": "body",
+            "exchangePointer": "/name",
+            "specPointer": "/components/schemas/Pet/properties/name/type",
+            "message": "the payload at /name does not satisfy its schema (type): 7 is not of type 'string'",
+            "expected": "string",
+            "actual": 7,
+            "keyword": "type",
+            "specFragment": {
+              "type": "string"
+            }
+          }
+        ],
+        "unchecked": [],
+        "expiredIgnores": [],
+        "counts": {
+          "findings": 1,
+          "errors": 1,
+          "warnings": 0,
+          "info": 0,
+          "ignored": 0,
+          "byCode": [
+            {
+              "code": "payload.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ]
+        }
+      },
+      "calls": 1,
+      "in_contract": false,
+      "origin": {
+        "kind": "suite",
+        "suite": "00000000-0000-4000-8000-00000000f001",
+        "payload": "A pet that should fit",
+        "validity_class": "valid",
+        "synthetic": false
+      }
+    },
+    {
+      "index": 4,
+      "case": {
+        "kind": "schema",
+        "payload": {
+          "format": "apiome.contract.payload/v1",
+          "name": "Cut off",
+          "schema": "Pet",
+          "body": {
+            "text": "{\"name\": "
+          },
+          "expect": "invalid"
+        }
+      },
+      "redactions": [],
+      "verdict": "unchecked",
+      "operation": null,
+      "check": {
+        "index": 4,
+        "kind": "schema",
+        "target": {
+          "name": "Pet",
+          "pointer": null
+        },
+        "mode": "provider",
+        "verdict": "unchecked",
+        "expect": "invalid",
+        "profile": "balanced",
+        "findings": [],
+        "unchecked": [
+          {
+            "part": "body",
+            "exchangePointer": "",
+            "reason": "The payload's `text` body is not JSON, so it cannot be checked against a schema."
+          }
+        ],
+        "expiredIgnores": [],
+        "rejectedBy": [],
+        "reason": "The payload's `text` body is not JSON, so it cannot be checked against a schema.",
+        "counts": {
+          "findings": 0,
+          "errors": 0,
+          "warnings": 0,
+          "info": 0,
+          "ignored": 0,
+          "byCode": []
+        }
+      },
+      "calls": 1,
+      "in_contract": false,
+      "origin": {
+        "kind": "suite",
+        "suite": "00000000-0000-4000-8000-00000000f001",
+        "payload": "Cut off",
+        "validity_class": "invalid",
+        "synthetic": false
+      }
+    }
+  ],
+  "notes": [
+    "Payloads of the Test bench suite “Pets”, attached to project/petstore/Pet. The suite is not changed.",
+    "Not JSON, so kept as text: 1. A run leaves such a payload unchecked.",
+    "Payloads with notes: 1. A contract case keeps no notes; they stay in the suite."
+  ]
+}

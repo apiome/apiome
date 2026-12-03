@@ -4,15 +4,17 @@
  * A contract's first cases rarely need writing by hand: the spec has examples, a browser recorded a
  * HAR, a consumer called the hosted mock, or someone just ran a Try-it call. The dialog asks REST
  * (`POST …/contracts/{slug}/cases/from`) for **candidate cases** from one of those sources, shows
- * each with its operation and verdict, and saves only the ones a person keeps.
+ * each with its operation (or, for a Test bench suite's payload, its schema) and verdict, and saves only the ones a person keeps.
  *
  * This module is the pure half: the sources, the review's shape, the wording of its summary, which
  * candidates start ticked, and the two requests (the review, and the explicit save). Nothing is
  * saved by asking for a review.
  */
 
+import { caseSchema } from './contracts-schema-case';
+
 /** Where candidate cases come from. */
-export type SeedSource = 'examples' | 'har' | 'capture' | 'tryit';
+export type SeedSource = 'examples' | 'har' | 'capture' | 'suite' | 'tryit';
 
 /** A verdict of the check engine. */
 export type SeedVerdict = 'passed' | 'failed' | 'unchecked';
@@ -44,6 +46,11 @@ export const SEED_SOURCES: readonly SeedSourceOption[] = [
     hint: 'The calls one consumer made to the hosted mock, with the mock’s answers.',
   },
   {
+    id: 'suite',
+    label: 'Test bench suite',
+    hint: 'The payloads of a saved suite, as schema cases with the same names and expectations. The suite is copied, not changed.',
+  },
+  {
     id: 'tryit',
     label: 'Try-it call',
     hint: 'The request and response of the call you just made.',
@@ -71,8 +78,8 @@ export interface SeedFinding {
 /** One candidate case, redacted and checked. */
 export interface SeedCandidate {
   index: number;
-  /** The redacted exchange with its name: what the save sends. */
-  case: Record<string, unknown> & { name: string };
+  /** The redacted exchange with its name, or `{ kind: 'schema', payload }`: what the save sends. */
+  case: Record<string, unknown>;
   redactions: string[];
   verdict: SeedVerdict;
   operation: SeedOperation | null;
@@ -81,7 +88,7 @@ export interface SeedCandidate {
   calls: number;
   /** The contract already holds this exact exchange. */
   in_contract: boolean;
-  origin: { kind: string; synthesized?: string[]; restored?: string[]; fields_removed?: number } & Record<string, unknown>;
+  origin: { kind: string; synthesized?: string[]; restored?: string[]; fields_removed?: number; synthetic?: boolean } & Record<string, unknown>;
 }
 
 /** Something the source held that is not a candidate. */
@@ -118,6 +125,13 @@ export interface CaptureSessionOption {
   label: string;
 }
 
+/** A Test bench suite the dialog can pick. */
+export interface SuiteOption {
+  id: string;
+  /** `Pets · project/petstore/Pet · 6 payloads`. */
+  label: string;
+}
+
 /** What a review is asked with. */
 export interface SeedRequest {
   source: SeedSource;
@@ -127,6 +141,9 @@ export interface SeedRequest {
   statuses?: string;
   /** `capture`: the session's id. */
   session?: string;
+  /** `suite`: the suite's id, and the schema to check against when the suite names none. */
+  suite?: string;
+  schema?: string;
   /** `har`: the file. `tryit`: the exchange JSON. */
   body?: Blob | string;
 }
@@ -174,7 +191,8 @@ export function statusFilterProblem(text: string | undefined): string | null {
  * The query of a review request.
  *
  * @param request - The source and its options.
- * @returns `source`, then `url` / `method` / `status` (HAR) or `session` (capture).
+ * @returns `source`, then `url` / `method` / `status` (HAR) `session` (capture) or `suite` / `schema`
+ *   (Test bench suite).
  */
 export function reviewQuery(request: SeedRequest): URLSearchParams {
   const query = new URLSearchParams({ source: request.source });
@@ -184,6 +202,10 @@ export function reviewQuery(request: SeedRequest): URLSearchParams {
     for (const value of filterValues(request.statuses)) query.append('status', value.toLowerCase());
   }
   if (request.source === 'capture' && request.session) query.set('session', request.session);
+  if (request.source === 'suite') {
+    if (request.suite) query.set('suite', request.suite);
+    if (request.schema?.trim()) query.set('schema', request.schema.trim());
+  }
   return query;
 }
 
@@ -200,6 +222,7 @@ export function requestBlocker(request: SeedRequest): string | null {
     return statusFilterProblem(request.statuses);
   }
   if (request.source === 'capture' && !request.session) return 'Choose a capture session';
+  if (request.source === 'suite' && !request.suite) return 'Choose a suite';
   if (request.source === 'tryit' && !request.body) return 'There is no call to read';
   return null;
 }
@@ -209,6 +232,7 @@ const READ_NOUN: Record<SeedSource, [string, string]> = {
   examples: ['example', 'examples'],
   har: ['HAR entry', 'HAR entries'],
   capture: ['captured call', 'captured calls'],
+  suite: ['payload', 'payloads'],
   tryit: ['call', 'calls'],
 };
 
@@ -243,6 +267,27 @@ export function defaultSelection(review: SeedReview): number[] {
 }
 
 /**
+ * A candidate's name. A schema case keeps it in its payload document.
+ *
+ * @param candidate - The candidate.
+ * @returns The name.
+ */
+export function candidateName(candidate: SeedCandidate): string {
+  const payload = candidate.case.payload as { name?: unknown } | undefined;
+  return String(candidate.case.name ?? payload?.name ?? `Case ${candidate.index + 1}`);
+}
+
+/**
+ * The schema a candidate's payload is checked against.
+ *
+ * @param candidate - The candidate.
+ * @returns Its name or pointer, or `null` for a candidate that is not a schema case.
+ */
+export function candidateSchema(candidate: SeedCandidate): string | null {
+  return caseSchema(candidate.case as { kind: string; payload?: Record<string, unknown> | null });
+}
+
+/**
  * Why a candidate did not pass, in one line.
  *
  * @param candidate - The candidate.
@@ -267,6 +312,9 @@ export function candidateProblem(candidate: SeedCandidate): string | null {
  */
 export function candidateNotes(candidate: SeedCandidate): string[] {
   const notes: string[] = [];
+  const payload = candidate.case.payload as { expect?: unknown } | undefined;
+  if (payload?.expect === 'invalid') notes.push('must be rejected');
+  if (candidate.origin.synthetic) notes.push('generated');
   if (candidate.calls > 1) notes.push(`${NUMBER.format(candidate.calls)} calls`);
   if (candidate.redactions.length) notes.push(`${counted(candidate.redactions.length, 'value')} redacted`);
   if (candidate.origin.fields_removed) notes.push(`${counted(candidate.origin.fields_removed, 'field')} not read, removed`);
@@ -435,4 +483,42 @@ export async function listCaptureSessions(project: string): Promise<CaptureSessi
   const body = (await response.json().catch(() => null)) as { sessions?: CaptureSessionOption[] } | null;
   if (!response.ok) throw new Error(refusal(body, `The capture sessions could not be listed (${response.status}).`));
   return body?.sessions ?? [];
+}
+
+/**
+ * The workspace's Test bench suites, the contract's project first.
+ *
+ * Suites on a Catalog item or another project are listed too: a review of one says why its payloads
+ * cannot be brought.
+ *
+ * @param project - The project's handle.
+ * @returns The suites.
+ * @throws Error with REST's message when they cannot be listed.
+ */
+export async function listSuites(project: string): Promise<SuiteOption[]> {
+  const response = await fetch('/api/schemas/suites');
+  const body = (await response.json().catch(() => null)) as { items?: unknown } | null;
+  if (!response.ok) throw new Error(refusal(body, `The suites could not be listed (${response.status}).`));
+  const suites = (Array.isArray(body?.items) ? body.items : []) as { id: string; name: string; ref: string; payload_count: number }[];
+  const mine = (ref: string) => ref === `project/${project}` || ref.startsWith(`project/${project}/`);
+  return [...suites]
+    .sort((a, b) => Number(mine(b.ref)) - Number(mine(a.ref)))
+    .map((suite) => ({ id: suite.id, label: `${suite.name} · ${suite.ref} · ${counted(suite.payload_count, 'payload')}` }));
+}
+
+/**
+ * The schemas a contract of a project can name, to suggest them.
+ *
+ * @param project - The project's handle.
+ * @param version - The version's label, or `latest`.
+ * @returns The component schemas' names; none when they cannot be read (a name can still be typed).
+ */
+export async function listSchemas(project: string, version: string): Promise<string[]> {
+  try {
+    const response = await fetch(`/api/schemas/targets?ref=${encodeURIComponent(`project/${project}/${version}`)}`);
+    const body = (await response.json()) as { component_schemas?: { name: string }[] };
+    return response.ok ? (body.component_schemas ?? []).map((item) => item.name) : [];
+  } catch {
+    return [];
+  }
 }

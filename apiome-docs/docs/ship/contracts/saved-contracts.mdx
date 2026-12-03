@@ -581,7 +581,7 @@ seconds from 300 (5 minutes) to 2,592,000 (30 days). Send `"enabled": false` to 
 ## Start from examples, a recording or the mock
 
 Writing exchanges by hand is the slow part of a first contract, and the data usually exists
-already. `POST /contracts/{contract}/cases/from` reads one of five sources and answers **candidate
+already. `POST /contracts/{contract}/cases/from` reads one of six sources and answers **candidate
 cases for review**. Nothing is saved until you send the ones you keep to
 `POST /contracts/{contract}/cases`.
 
@@ -591,6 +591,7 @@ cases for review**. Nothing is saved until you send the ones you keep to
 | `har` | A HAR recording from browser devtools or a proxy. | The file as the request body; optional `url`, `method` and `status` filters. |
 | `capture` | The calls one consumer made to the hosted mock, with the mock's answers. | `session`: the id of a [capture session](../../reference/mock-runtime/mock-consumer-capture.md). |
 | `tryit` | The request and response of a **Try it** or mock try-out call. | The call as [exchange JSON](exchange-format.mdx) in the request body. |
+| `suite` | The payloads of a [Test bench suite](#from-a-test-bench-suite): one [schema case](#schema-cases) each. | `suite`: the suite's id; optional `schema`. |
 | `workflow-run` | The evidence of an `apiome arazzo run`: one [trace case](workflow-traces.mdx#from-a-workflow-runs-evidence). | `run`: the run's evidence id. |
 
 Add `workflow` (a workflow id) to a `capture` request and the session becomes one
@@ -633,7 +634,7 @@ as it would be stored.
 
 | Field | What it tells you |
 | --- | --- |
-| `summary.read` | How many examples, HAR entries, captured calls or exchanges were looked at. |
+| `summary.read` | How many examples, HAR entries, captured calls, exchanges or payloads were looked at. |
 | `summary.candidates`, `summary.by_verdict` | How many candidates came back, and how many are `passed`, `failed` or `unchecked`. |
 | `summary.skipped` | Everything that was read and not kept, as `reason`, `count` and a sentence. |
 | `candidates[].case` | The redacted exchange with its `name`, `expect` and `operation`: what you send to save it. |
@@ -658,6 +659,9 @@ as it would be stored.
 | `no-status` | A response example under `default` or a status range such as `2XX`, which names no status to record. |
 | `unsupported-media` | An example that cannot be written as a body: a structured value under a media type that is neither JSON nor a form. |
 | `unstorable` | A candidate that could not be stored as a case; `notes` says why. |
+| `registry-type`, `other-artifact` | A Test bench suite on a registry type, a Catalog item or another project. |
+| `no-schema` | A Test bench suite that names no schema the contract's version has. Send `schema`. |
+| `xml` | An XML payload of a Test bench suite. |
 | `over-limit` | Past the 500 candidates one review returns. |
 
 ### 4. Save the ones you keep
@@ -750,14 +754,37 @@ curl -X PATCH "$APIOME_URL/v1/tenants/acme/contracts/checkout" \
 Send the request and response of the call as one [exchange](exchange-format.mdx) in the request
 body. It comes back as one candidate, redacted and checked, ready to save.
 
+### From a Test bench suite
+
+A [Test bench](../../build/versions.mdx#test-bench) suite keeps payloads and what each must do. `source=suite`
+copies them into [schema cases](#schema-cases):
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases/from?source=suite&suite=$SUITE_ID&schema=Order" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+- **The name stays.** The **expectation** stays too: a payload of class `valid` expects `valid`; one of class
+  `invalid`, `adversarial` or `scale` expects `invalid`, as a suite run reads them.
+- **The schema** is the one the suite names. A suite made on the **Test bench** tab names none, so send
+  `schema`: a component schema's name or a JSON Pointer. You can leave it out when the version has one schema.
+- **The suite is only read.** It is not moved, changed or deleted, and it keeps its runs. A later change to
+  the suite does not reach the contract.
+- **What cannot be brought is counted** in `summary.skipped`, with the reason. A suite on a registry type, a
+  Catalog item or another project gives no case: a contract checks the schemas of its own project's versions.
+  An XML payload is left out. A payload that is not JSON is brought as text, and a run leaves it **Unchecked**.
+- A payload's notes stay in the suite: a case has none.
+
+Besides `contracts:edit` this needs `types:view`, as reading a suite does.
+
 ### The review dialog
 
 The app shows the same review as a dialog. On [a contract's page](#a-contracts-page), **click "Add cases from a
 source…"** in the **⋯** menu of the header:
 
 1. Choose the **Source**. A **HAR file** takes the file and its filters, a **Mock capture** the
-   capture session.
-2. Select **Find cases**. The dialog lists the candidates with their operation and verdict, and
+   capture session, and a **Test bench suite** the **Suite** and, when it names none, the **Schema**.
+2. Select **Find cases**. The dialog lists the candidates with their operation (or schema) and verdict, and
    says what was skipped.
 3. Tick the cases to keep. Cases that pass and are not in the contract yet start ticked; a failed
    case shows its first finding and starts unticked. **Change source** goes back without saving.
@@ -767,6 +794,8 @@ source…"** in the **⋯** menu of the header:
 **The mock** as the first cases.
 
 <Screenshot id="contract-from-source" alt="The Add cases from what you already have dialog for the Checkout flow contract, showing the review of a HAR file: Source: HAR file with a Change source button; 5 candidate cases from 10 HAR entries, 4 passed and 1 failed; what was skipped (1 unreadable entry, 2 on no operation, 2 duplicates); and a table of candidates with a tick box, the case name, its operation and its verdict. Four passed cases are ticked; the failed DELETE case is unticked and says the request carries none of the credentials the operation requires. Cancel and Add 4 cases are below."/>
+
+<Screenshot id="contract-from-suite" alt="The same dialog with the review of a Test bench suite: 5 candidate cases from 6 payloads, one XML payload skipped, and a table with each payload's name, its schema Pet and its verdict. Payloads that must be rejected say so." />
 
 ### Limits
 
