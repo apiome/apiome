@@ -65,9 +65,13 @@ __all__ = [
     "MEDIA_TYPE_XML",
     # Re-exported so a route can catch the addressing fault without a second import.
     "SchemaReferenceError",
+    "RequestFaultError",
     "SchemaInstanceValidationRequest",
     "SchemaInstanceValidationResponse",
     "SchemaSourceInfo",
+    "json_instance",
+    "resolve_instance_schema",
+    "validate_resolved_instance",
     "validate_schema_instance",
 ]
 
@@ -119,6 +123,44 @@ class SchemaInstanceValidationRequest(BaseModel):
             "weaker evidence than a keyword pass."
         ),
     )
+    pointer: Optional[str] = Field(
+        default=None,
+        max_length=2000,
+        description=(
+            "An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document, for a schema that has "
+            "no name: `/paths/~1orders/post/requestBody/content/application~1json/schema`. It goes with a "
+            "version reference (`project/{project_slug}/{version}`, `catalog/{item}/{version}`) in place of the "
+            "type segment. `GET …/targets` lists them. A pointer to anything but a schema is refused."
+        ),
+    )
+    profile: Optional[Literal["strict", "balanced", "lenient"]] = Field(
+        default=None,
+        description=(
+            "Ask for a Contracts `report` under this strictness profile. `balanced` when only `mode` or "
+            "`ignore` is sent."
+        ),
+    )
+    mode: Optional[Literal["provider", "consumer"]] = Field(
+        default=None,
+        description=(
+            "Ask for a Contracts `report` with this reading: `provider` (the schema as written, the default) or "
+            "`consumer` (the payload lists what the consumer relies on: `required` is lifted, and a property the "
+            "schema neither declares nor allows is an error)."
+        ),
+    )
+    ignore: Optional[List[Dict[str, Any]]] = Field(
+        default=None,
+        max_length=500,
+        description=(
+            "Ask for a Contracts `report` with these ignore rules: `code`, `pointer`, `schema` (a component name "
+            "or a pointer), a required `reason` and an optional `expires`. They change the report only."
+        ),
+    )
+
+    @property
+    def wants_report(self) -> bool:
+        """Whether the request asks for a Contracts report (SCT-9.3): any of its three options is set."""
+        return self.profile is not None or self.mode is not None or self.ignore is not None
 
 
 class SchemaSourceInfo(BaseModel):
@@ -201,6 +243,20 @@ class SchemaInstanceValidationResponse(BaseModel):
         default=None,
         description="Populated when ``ok`` is false: stable taxonomy code plus remediation.",
     )
+    report: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An "
+            "entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in "
+            "place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` "
+            "(`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), "
+            "`unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`."
+        ),
+    )
+
+    def to_json(self) -> Dict[str, Any]:
+        """The response body: ``report`` is left out, not ``null``, when none was asked for."""
+        return self.model_dump(mode="json", by_alias=True, exclude={"report"} if self.report is None else None)
 
 
 async def validate_schema_instance(
@@ -225,8 +281,44 @@ async def validate_schema_instance(
             its ``status_code`` straight through; every *other* failure is a 200 with
             ``ok = false``.
     """
+    resolved = resolve_instance_schema(schema_ref, request, tenant_id=tenant_id)
+    return await validate_resolved_instance(schema_ref, request, resolved)
+
+
+def resolve_instance_schema(
+    schema_ref: str, request: SchemaInstanceValidationRequest, *, tenant_id: str
+) -> ResolvedSchema:
+    """The schema a request names: its reference, and its ``pointer`` when it has one.
+
+    Args:
+        schema_ref: The reference from the URL path.
+        request: The request (only ``pointer`` is read).
+        tenant_id: The caller's authenticated tenant.
+
+    Returns:
+        The resolved schema.
+
+    Raises:
+        SchemaReferenceError: As :func:`validate_schema_instance`.
+    """
     reference = parse_schema_reference(schema_ref)
-    resolved = resolve_schema_reference(reference, tenant_id=tenant_id)
+    return resolve_schema_reference(reference, tenant_id=tenant_id, pointer=request.pointer)
+
+
+async def validate_resolved_instance(
+    schema_ref: str, request: SchemaInstanceValidationRequest, resolved: ResolvedSchema
+) -> SchemaInstanceValidationResponse:
+    """Validate one payload against a schema that is already resolved.
+
+    Args:
+        schema_ref: The reference as requested, echoed back.
+        request: The payload and options.
+        resolved: The schema (:func:`resolve_instance_schema`).
+
+    Returns:
+        The response, without a Contracts ``report`` (:mod:`app.schema_check_service` adds it).
+    """
+    reference = resolved.reference
     source = SchemaSourceInfo(
         kind=reference.kind,
         source_format=resolved.source_format,
@@ -253,8 +345,8 @@ def _validate_json(
 ) -> SchemaInstanceValidationResponse:
     """Run the JSON path: guard, parse if needed, validate, and shape the response."""
     try:
-        instance = _json_instance(request)
-    except _RequestFaultError as fault:
+        instance = json_instance(request)
+    except RequestFaultError as fault:
         return _not_serviceable(schema_ref, request, source, fault.code, str(fault))
 
     if resolved.document is None:
@@ -336,7 +428,7 @@ async def _validate_xml(
         )
     try:
         _guard_text(text)
-    except _RequestFaultError as fault:
+    except RequestFaultError as fault:
         return _not_serviceable(schema_ref, request, source, fault.code, str(fault))
 
     if not resolved.xml_schema_text:
@@ -373,7 +465,7 @@ async def _validate_xml(
 # ===========================================================================
 
 
-class _RequestFaultError(Exception):
+class RequestFaultError(Exception):
     """A payload-level fault that becomes a 200 with ``ok = false``, not an HTTP error."""
 
     def __init__(self, code: str, message: str) -> None:
@@ -381,7 +473,7 @@ class _RequestFaultError(Exception):
         self.code = code
 
 
-def _json_instance(request: SchemaInstanceValidationRequest) -> Any:
+def json_instance(request: SchemaInstanceValidationRequest) -> Any:
     """Return the JSON value to validate, applying the intake guards on the way.
 
     Args:
@@ -391,19 +483,19 @@ def _json_instance(request: SchemaInstanceValidationRequest) -> Any:
         The parsed JSON instance.
 
     Raises:
-        _RequestFaultError: When neither or both instance forms were supplied, when the text is not
+        RequestFaultError: When neither or both instance forms were supplied, when the text is not
             JSON, or when an intake guard trips.
     """
     supplied = request.model_fields_set
     has_value = "instance" in supplied
     has_text = "instance_text" in supplied and request.instance_text is not None
     if has_value and has_text:
-        raise _RequestFaultError(
+        raise RequestFaultError(
             "INPUT_SEMANTIC_INVALID",
             "Send either `instance` or `instance_text`, not both.",
         )
     if not has_value and not has_text:
-        raise _RequestFaultError(
+        raise RequestFaultError(
             "INPUT_EMPTY",
             "Send the payload to validate as either `instance` or `instance_text`.",
         )
@@ -416,7 +508,7 @@ def _json_instance(request: SchemaInstanceValidationRequest) -> Any:
         try:
             serialized = json.dumps(request.instance, default=str)
         except (TypeError, ValueError) as exc:
-            raise _RequestFaultError(
+            raise RequestFaultError(
                 "INPUT_MALFORMED", f"The instance is not JSON-serializable: {exc}"
             ) from exc
         try:
@@ -424,7 +516,7 @@ def _json_instance(request: SchemaInstanceValidationRequest) -> Any:
                 serialized, source_label="instance", limits=resolve_guard_profile()
             )
         except IntakeLimitError as exc:
-            raise _RequestFaultError(exc.code, str(exc)) from exc
+            raise RequestFaultError(exc.code, str(exc)) from exc
         _guard_value(request.instance)
         return request.instance
 
@@ -433,7 +525,7 @@ def _json_instance(request: SchemaInstanceValidationRequest) -> Any:
     try:
         parsed = json.loads(text)
     except ValueError as exc:
-        raise _RequestFaultError(
+        raise RequestFaultError(
             "INPUT_MALFORMED", f"The instance text is not valid JSON: {exc}"
         ) from exc
     _guard_value(parsed)
@@ -445,7 +537,7 @@ def _guard_text(text: str) -> None:
     try:
         guard_document_text(text, source_label="instance", limits=resolve_guard_profile())
     except IntakeLimitError as exc:
-        raise _RequestFaultError(exc.code, str(exc)) from exc
+        raise RequestFaultError(exc.code, str(exc)) from exc
 
 
 def _guard_value(parsed: Any) -> None:
@@ -453,7 +545,7 @@ def _guard_value(parsed: Any) -> None:
     try:
         guard_parsed_document(parsed, source_label="instance", limits=resolve_guard_profile())
     except IntakeLimitError as exc:
-        raise _RequestFaultError(exc.code, str(exc)) from exc
+        raise RequestFaultError(exc.code, str(exc)) from exc
 
 
 def _not_serviceable(

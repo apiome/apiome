@@ -10,6 +10,12 @@ that question for a whole revision:
   named type, so "the request body of ``POST /orders``" can be picked and validated against the
   very type it references.
 
+For an OpenAPI 3.x or Swagger 2.0 revision it also lists, by JSON Pointer into the revision's OpenAPI
+document (SCT-9.3, #7478), what the validate route's ``pointer`` takes:
+
+* **component_schemas** — every named schema of the document;
+* **inline_bodies** — every request, response and webhook body whose schema is written in place.
+
 The reference grammar is the IXH-5.1 one *without* the trailing type segment —
 ``project/{slug}/{version}`` or ``catalog/{item}/{version}`` — because the targets of a revision
 are exactly what the trailing segment selects from. A ``registry/…`` reference is rejected: a
@@ -22,20 +28,25 @@ same revision are byte-identical.
 
 from __future__ import annotations
 
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Mapping, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from .canonical_model import CanonicalApi, MessageRole, Operation, Type, TypeRef
+from .openapi_document_walk import HTTP_METHODS, join_pointer
+from .openapi_spec_schema import COMPONENT_SCHEMAS_POINTER, SpecSchemas
 from .schema_instance_service import SchemaSourceInfo
 from .schema_instance_validation import ValidationDiagnostic
 from .schema_reference import (
     SchemaReferenceError,
     parse_schema_reference,
     resolve_revision_model,
+    revision_spec_document,
 )
 
 __all__ = [
+    "SchemaComponentTarget",
+    "SchemaInlineBodyTarget",
     "SchemaOperationBodyTarget",
     "SchemaTargetType",
     "SchemaTargetsResponse",
@@ -85,6 +96,37 @@ class SchemaOperationBodyTarget(BaseModel):
     )
 
 
+class SchemaComponentTarget(BaseModel):
+    """One named schema of the revision's OpenAPI document."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(description="The component schema's name (``Order``).")
+    pointer: str = Field(description="Its JSON Pointer in the document (``/components/schemas/Order``).")
+
+
+class SchemaInlineBodyTarget(BaseModel):
+    """One body whose schema is written in place, addressable by pointer only."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    operation_key: str = Field(
+        description="``POST /orders``, or ``POST webhook:orderCreated`` for a webhook."
+    )
+    operation_id: Optional[str] = Field(default=None, description="The ``operationId``, when there is one.")
+    role: str = Field(description="``request`` or ``response``.")
+    status_code: Optional[str] = Field(
+        default=None, description="Response status code (``200``, ``4XX``, ``default``)."
+    )
+    media_type: str = Field(description="The media type the body is declared under.")
+    pointer: str = Field(
+        description=(
+            "JSON Pointer of the schema in the document: send it as ``pointer`` to the validate "
+            "endpoint, with this listing's reference."
+        )
+    )
+
+
 class SchemaTargetsResponse(BaseModel):
     """Everything one revision offers the Test Bench to validate against."""
 
@@ -103,6 +145,21 @@ class SchemaTargetsResponse(BaseModel):
             "role, then status code."
         ),
     )
+    component_schemas: List[SchemaComponentTarget] = Field(
+        default_factory=list,
+        description=(
+            "The named schemas of the revision's OpenAPI document by pointer, sorted by name. Empty "
+            "for other formats."
+        ),
+    )
+    inline_bodies: List[SchemaInlineBodyTarget] = Field(
+        default_factory=list,
+        description=(
+            "The request, response and webhook bodies of the OpenAPI document whose schema is "
+            "written in place, by pointer, sorted by operation, role, status code and media type. "
+            "Empty for other formats."
+        ),
+    )
     xml_document: bool = Field(
         default=False,
         description=(
@@ -114,7 +171,8 @@ class SchemaTargetsResponse(BaseModel):
         default_factory=list,
         description=(
             "Conditions that limited the listing — e.g. bodies defined inline rather than as "
-            "named types, which the reference grammar cannot address. Never an error."
+            "named types, which the reference grammar cannot address (an OpenAPI revision lists "
+            "them in ``inline_bodies``). Never an error."
         ),
     )
 
@@ -202,6 +260,78 @@ def _operation_bodies(
     return targets, unaddressable
 
 
+def _component_schemas(schemas: SpecSchemas) -> List[SchemaComponentTarget]:
+    """The document's named schemas, by name.
+
+    Args:
+        schemas: The document's schemas.
+
+    Returns:
+        The targets; a name holding something other than a schema is left out.
+    """
+    named = schemas.schemas.node(COMPONENT_SCHEMAS_POINTER)
+    return [
+        SchemaComponentTarget(name=name, pointer=join_pointer(COMPONENT_SCHEMAS_POINTER, name))
+        for name in schemas.names()
+        if isinstance(named, Mapping) and isinstance(named.get(name), Mapping)
+    ]
+
+
+def _inline_bodies(schemas: SpecSchemas) -> List[SchemaInlineBodyTarget]:
+    """The bodies whose schema is written in place.
+
+    A body that is only a ``$ref`` to a schema is left out: the schema it names is listed itself. A
+    referenced request body, response, path item or media type is followed, so a pointer always names
+    where the schema is written.
+
+    Args:
+        schemas: The document's schemas.
+
+    Returns:
+        The targets, sorted.
+    """
+    found: List[SchemaInlineBodyTarget] = []
+    spec = schemas.schemas
+
+    def entries(pointer: str) -> List[str]:
+        """The keys of the mapping at a pointer."""
+        node = spec.node(pointer)
+        return [str(key) for key in node] if isinstance(node, Mapping) else []
+
+    def add(owner: str, **where: Any) -> None:
+        """List the inline schemas of a request body or response."""
+        content = join_pointer(spec.follow(owner), "content")
+        for media_type in entries(content):
+            media = spec.follow(join_pointer(content, media_type))
+            for key in ("schema", "itemSchema"):
+                pointer = join_pointer(media, key)
+                node = spec.node(pointer)
+                if isinstance(node, Mapping) and node and set(node) != {"$ref"}:
+                    found.append(SchemaInlineBodyTarget(media_type=media_type, pointer=pointer, **where))
+
+    for section, prefix in (("paths", ""), ("webhooks", "webhook:")):
+        for path in entries(f"/{section}"):
+            item = spec.follow(join_pointer("", section, path))
+            for method in entries(item):
+                if method not in HTTP_METHODS:
+                    continue
+                pointer = join_pointer(item, method)
+                operation = spec.node(pointer)
+                if not isinstance(operation, Mapping):
+                    continue
+                operation_id = operation.get("operationId")
+                where = {
+                    "operation_key": f"{method.upper()} {prefix}{path}",
+                    "operation_id": operation_id if isinstance(operation_id, str) else None,
+                }
+                add(join_pointer(pointer, "requestBody"), role="request", **where)
+                responses = join_pointer(pointer, "responses")
+                for status in entries(responses):
+                    add(join_pointer(responses, status), role="response", status_code=status, **where)
+    found.sort(key=lambda body: (body.operation_key, body.role, body.status_code or "", body.media_type, body.pointer))
+    return found
+
+
 def list_schema_targets(schema_ref: str, *, tenant_id: str) -> SchemaTargetsResponse:
     """List every schema target a revision offers.
 
@@ -240,8 +370,17 @@ def list_schema_targets(schema_ref: str, *, tenant_id: str) -> SchemaTargetsResp
     operations = api.operations()
     bodies, unaddressable = _operation_bodies(operations, _type_lookup(api))
 
+    document = revision_spec_document(revision, tenant_id=tenant_id)
+    schemas = SpecSchemas(document) if document is not None else None
+    inline = _inline_bodies(schemas) if schemas is not None else []
+
     diagnostics: List[ValidationDiagnostic] = []
     if unaddressable:
+        instead = (
+            "`inline_bodies` lists the inline ones: send a `pointer` with this reference."
+            if inline
+            else "Validate against the named component types instead."
+        )
         diagnostics.append(
             ValidationDiagnostic(
                 code="INPUT_SEMANTIC_INVALID",
@@ -249,7 +388,7 @@ def list_schema_targets(schema_ref: str, *, tenant_id: str) -> SchemaTargetsResp
                     f"{unaddressable} operation bod"
                     f"{'y is' if unaddressable == 1 else 'ies are'} defined inline or "
                     "reference no single named type, so they cannot be addressed as a "
-                    "validation target. Validate against the named component types instead."
+                    f"`{{type}}` segment. {instead}"
                 ),
             )
         )
@@ -266,6 +405,8 @@ def list_schema_targets(schema_ref: str, *, tenant_id: str) -> SchemaTargetsResp
         ),
         types=types,
         operation_bodies=bodies,
+        component_schemas=_component_schemas(schemas) if schemas is not None else [],
+        inline_bodies=inline,
         xml_document=revision.xml_schema_text is not None,
         diagnostics=diagnostics,
     )

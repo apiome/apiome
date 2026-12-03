@@ -21,6 +21,9 @@ A contract run's report can hold **trace cases** (SCT-4.3): an entry with ``kind
 ``steps`` and its findings flattened into ``findings``. It is one test case (named after the case,
 grouped under its workflow), its Markdown section adds the step table, and its SARIF results point
 the ``workflow.*`` findings into the Arazzo document (:mod:`app.contract_trace_report`).
+
+An entry with ``kind: "schema"`` (SCT-9.3) is a payload checked against a schema: ``target`` names the
+schema where an exchange names its operation. A report made only of those has no ``coverage``.
 """
 
 from __future__ import annotations
@@ -98,6 +101,8 @@ def _exchange_label(entry: Mapping[str, Any]) -> str:
     """
     if entry.get("name"):
         return f"#{entry['index'] + 1} {entry['name']}"
+    if _is_schema(entry):
+        return f"#{entry['index'] + 1} payload"
     request = entry.get("request") or {}
     target = f" {request.get('method')} {request.get('target')}" if request else ""
     return f"#{entry['index'] + 1}{target}"
@@ -108,8 +113,23 @@ def _is_trace(entry: Mapping[str, Any]) -> bool:
     return entry.get("kind") == "trace"
 
 
+def _is_schema(entry: Mapping[str, Any]) -> bool:
+    """Whether a report entry is a payload checked against a schema."""
+    return entry.get("kind") == "schema"
+
+
 def _entry_operation(entry: Mapping[str, Any]) -> str:
-    """What an entry was checked against: ``METHOD /path``, or ``workflow <id>`` for a trace case."""
+    """What an entry was checked against.
+
+    Args:
+        entry: The report entry.
+
+    Returns:
+        ``METHOD /path``; ``workflow <id>`` for a trace case; ``schema <name or pointer>`` for a payload.
+    """
+    if _is_schema(entry):
+        target = entry.get("target") or {}
+        return f"schema {target.get('name') or target.get('pointer') or 'unknown'}"
     if _is_trace(entry):
         return f"workflow {(entry.get('workflow') or {}).get('id')}"
     return operation_label((entry.get("resolution") or {}).get("operation"))
@@ -235,20 +255,23 @@ def render_markdown(report: Mapping[str, Any]) -> str:
     """
     spec = report["spec"]
     summary = report["summary"]
-    coverage = report["coverage"]
+    coverage = report.get("coverage")
+    payloads = bool(report["exchanges"]) and all(_is_schema(entry) for entry in report["exchanges"])
+    noun = "Payloads" if payloads else "Exchanges"
     version = f" (version {spec['versionLabel']})" if spec.get("versionLabel") else ""
     lines = [
         f"## Contract check: {report['verdict']}",
         "",
         f"**Spec:** `{spec['ref']}`{version} · **Profile:** {report['profile']} · **Reading:** {report['mode']}",
         "",
-        "| Verdict | Exchanges |",
+        f"| Verdict | {noun} |",
         "| --- | --- |",
     ]
     for verdict, count in summary["byVerdict"].items():
         lines.append(f"| {verdict} | {count} |")
-    percent = f"{coverage['ratio'] * 100:.0f}%"
-    lines += ["", f"**Coverage:** {coverage['touched']} of {coverage['total']} operations ({percent})."]
+    if coverage is not None:
+        percent = f"{coverage['ratio'] * 100:.0f}%"
+        lines += ["", f"**Coverage:** {coverage['touched']} of {coverage['total']} operations ({percent})."]
     if report.get("expiredIgnores"):
         lines += ["", "**Expired ignore rules** (no longer ignoring):"]
         for rule in report["expiredIgnores"]:
@@ -293,7 +316,7 @@ def render_sarif(report: Mapping[str, Any]) -> str:
                 result["properties"]["exchangeIndex"] = entry["index"]
                 findings.append(result)
             continue
-        operation = operation_label(entry["resolution"].get("operation"))
+        operation = _entry_operation(entry)
         for finding in entry.get("findings", []):
             if "ignored" in finding:
                 continue

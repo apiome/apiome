@@ -519,3 +519,81 @@ answered in part. Every refusal carries a `code` in its `detail`.
 
 Checks are counted, not written to the access audit: nothing is stored, so there is nothing to
 audit.
+
+## Against a schema
+
+Some payloads have no request or response around them: an object you built, a fixture, a message
+body. Check such a payload against **one schema** of a version. The version needs schemas, not
+operations. This is in the REST API; the **Check** tab and the CLI do not offer it yet.
+
+`POST /v1/tenants/{tenant}/schemas/{ref}/validate` is the call the
+[**Test bench**](../../build/versions.mdx#test-bench) and `apiome schema test` make. Add a `profile`,
+a `mode` or `ignore` rules to it, and the answer carries a contract `report` as well:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/schemas/project/shop/2.0.0/Order/validate" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "instance": { "total": "12.50" }, "profile": "strict" }'
+```
+
+Your account needs **view** on **Types**, as for any call to this route. Nothing is stored.
+
+| Field | What it holds |
+| --- | --- |
+| `instance` or `instance_text` | The payload, as a JSON value or as text. |
+| `profile` | `strict`, `balanced` (the default) or `lenient` — see [Strictness profiles](contract-findings.mdx#strictness-profiles). |
+| `mode` | `provider` (the default) or `consumer` — see [Provider and consumer reading of a payload](contract-findings.mdx#provider-and-consumer-reading-of-a-payload). |
+| `ignore` | [Ignore rules](contract-findings.mdx#ignore-rules), each with a `reason`. `schema` limits a rule to one schema. The workspace's own rules apply too. |
+| `pointer` | A schema that has no name: see [below](#find-the-schema). |
+
+### Find the schema
+
+A named schema is the last part of the reference: `project/shop/2.0.0/Order`. For a schema written in
+place, leave that part out and send a `pointer` instead:
+
+```json
+{
+  "instance": { "sku": "A-1" },
+  "pointer": "/paths/~1orders/post/requestBody/content/application~1json/schema",
+  "profile": "balanced"
+}
+```
+
+`GET /v1/tenants/{tenant}/schemas/project/shop/2.0.0/targets` lists what a version offers:
+`component_schemas` (each name with its pointer) and `inline_bodies` (each request, response and
+webhook body written in place, with its operation, media type and pointer).
+
+A pointer is an RFC 6901 JSON Pointer into the version's OpenAPI document. It must name a schema.
+
+### Read the report
+
+`report` is one entry of the [check report](#what-you-get-back), with `kind: schema`:
+
+| Field | What it holds |
+| --- | --- |
+| `verdict` | `passed`, `failed` or `unchecked`. |
+| `target` | The schema: its `name` (`null` for a schema written in place) and its `pointer`. |
+| `findings` | The [payload rules](contract-findings.mdx#payload-rules) that were broken. `specFragment` is the part of the spec each one points at, shortened to 200 characters. |
+| `unchecked`, `reason` | What could not be checked, and why. |
+| `counts` | `findings`, `errors`, `warnings`, `info`, `ignored` and `byCode`. |
+
+`valid` and `findings` beside `report` are plain JSON Schema validation, whatever the options. The two
+can differ: under `strict`, a property the schema does not mention fails the report and leaves `valid`
+true.
+
+**Unchecked is never a pass.** A payload that is not JSON, a schema that cannot be used, and a schema
+of another format (Avro, Protobuf, a registry type, …) are `unchecked` with the reason. The last kind
+is still validated: read `valid`.
+
+With `profile`, `mode` or `ignore`, the `Accept` header gives the report as
+[JUnit, Markdown or SARIF](#junit-markdown-and-sarif). Without them the response has no `report` and is
+always JSON.
+
+| Status | When |
+| --- | --- |
+| 400 | The reference or the `pointer` is malformed, or a `pointer` comes with a named schema or a registry type. |
+| 404 | The version is not visible to you, it has no schema of that name, or the document holds nothing at the `pointer`. |
+| 422 | The `pointer` names something other than a schema, the version has no OpenAPI document, or a field is wrong. An ignore rule that cannot be used has the code `contracts-check-policy-invalid`. |
+
+To keep a payload together with its schema in a file, see [the payload format](payload-format.mdx).

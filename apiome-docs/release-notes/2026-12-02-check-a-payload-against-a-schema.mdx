@@ -1,0 +1,29 @@
+---
+slug: check-a-payload-against-a-schema
+title: "Check a payload against a schema, with a contract report"
+description: "The schema validate API takes a strictness profile, a reading and ignore rules."
+authors: [apiome]
+---
+
+A payload with no request or response around it — an object you built, a fixture, a message body — can
+now get the verdict a [contract check](/ship/contracts/check-a-payload) gives.
+`POST /v1/tenants/{tenant}/schemas/{ref}/validate` takes `profile`, `mode` and `ignore`, and answers with a
+`report`. See [Against a schema](/ship/contracts/check-a-payload#against-a-schema).
+
+{/* truncate */}
+
+- **The report.** `passed`, `failed` or `unchecked`, with the
+  [payload rules](/ship/contracts/contract-findings#payload-rules) that were broken, the part of the spec each
+  one points at, and counts. Under `strict`, a property the schema does not mention is an error. With
+  `mode: consumer`, the payload lists only what you rely on.
+- **Missing properties are named.** A property left out is reported with its type; a misspelled one is
+  named beside it.
+- **JUnit, Markdown and SARIF** through the `Accept` header, when a report is asked for.
+- **Schemas without a name.** `pointer` names a schema written in place. `GET …/schemas/{ref}/targets` lists the
+  pointers of every component schema and every inline body.
+- **The payload format.** [`apiome.contract.payload/v1`](/ship/contracts/payload-format) holds a payload and
+  the schema it must fit. Its JSON Schema is published with the docs.
+- **Existing calls are unchanged.** Without the new options the response has the same shape, and the same
+  permission (**view** on **Types**) covers both. Nothing is stored.
+
+This release has it in the REST API. The **Check** tab, `apiome schema test` and saved contracts follow.

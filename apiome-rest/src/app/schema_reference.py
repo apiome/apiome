@@ -57,8 +57,9 @@ type composed of other registry types validates as its author wrote it.
 from __future__ import annotations
 
 import logging
+import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from .canonical_json_schema import (
     CanonicalSchemaProjection,
@@ -97,6 +98,7 @@ __all__ = [
     "parse_schema_reference",
     "resolve_revision_model",
     "resolve_schema_reference",
+    "revision_spec_document",
 ]
 
 logger = logging.getLogger(__name__)
@@ -110,6 +112,9 @@ SCHEMA_REFERENCE_KINDS: Tuple[str, ...] = (KIND_PROJECT, KIND_CATALOG, KIND_REGI
 
 #: ``version`` value meaning "the artifact's newest revision".
 LATEST_VERSION_TOKEN = "latest"
+
+#: An RFC 6901 pointer that names something inside a document.
+_JSON_POINTER = re.compile(r"(?:/(?:[^~/]|~[01])*)+")
 
 
 class SchemaReferenceError(Exception):
@@ -179,6 +184,8 @@ class ResolvedSchema:
             truncated ``$defs`` set. Never failures of the instance.
         as_written: Whether ``document`` is the schema an OpenAPI revision's rendered document
             holds (SCT-9.1) rather than a projection of the canonical model.
+        spec_document: The rendered OpenAPI document that schema is in, when ``as_written``; its
+            pointer is ``coordinates["schema_pointer"]``.
     """
 
     reference: SchemaReference
@@ -191,6 +198,7 @@ class ResolvedSchema:
     coordinates: Dict[str, Any] = field(default_factory=dict)
     diagnostics: List[ValidationDiagnostic] = field(default_factory=list)
     as_written: bool = False
+    spec_document: Optional[Mapping[str, Any]] = None
 
     @property
     def projected(self) -> bool:
@@ -274,21 +282,30 @@ def _grammar_help(problem: str) -> str:
 # ===========================================================================
 
 
-def resolve_schema_reference(reference: SchemaReference, *, tenant_id: str) -> ResolvedSchema:
+def resolve_schema_reference(
+    reference: SchemaReference, *, tenant_id: str, pointer: Optional[str] = None
+) -> ResolvedSchema:
     """Resolve a parsed reference to a validatable schema, scoped to one tenant.
 
     Args:
         reference: The parsed reference.
         tenant_id: The caller's authenticated tenant. Every lookup is scoped by it, so a
             reference can never reach another tenant's artifact or private registry type.
+        pointer: An RFC 6901 pointer to a schema of the revision's OpenAPI document (SCT-9.3). It
+            takes the place of the reference's type segment.
 
     Returns:
         The :class:`ResolvedSchema`.
 
     Raises:
         SchemaReferenceError: When the reference names nothing visible (``404``), or names a
-            revision from which no schema can be derived (``422``).
+            revision from which no schema can be derived (``422``). For ``pointer``: ``400`` when
+            it is malformed or the reference does not name a whole version, ``404`` when the
+            document holds nothing there, ``422`` when what it holds is not a schema or the
+            revision has no OpenAPI document.
     """
+    if pointer is not None:
+        return _resolve_pointer(reference, pointer, tenant_id=tenant_id)
     if reference.kind == KIND_REGISTRY:
         return _resolve_registry(reference, tenant_id=tenant_id)
     return _resolve_artifact(reference, tenant_id=tenant_id)
@@ -496,21 +513,11 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
         coordinates,
         has_xml_grammar=revision.xml_schema_text is not None,
     )
-    spec_schema = _spec_schema(revision, tenant_id=tenant_id) if document is not None else None
-    if spec_schema is not None:
+    spec_document = revision_spec_document(revision, tenant_id=tenant_id) if document is not None else None
+    spec_schema = _spec_schema(revision, spec_document) if spec_document is not None else None
+    if spec_document is not None and spec_schema is not None:
         # The spec's own schema replaces the projection, and the projection's diagnostics with it.
-        coordinates["schema_pointer"] = spec_schema.pointer
-        return ResolvedSchema(
-            reference=reference,
-            document=spec_schema.document,
-            dialect=spec_schema.dialect,
-            base_uri="",
-            retrieve=spec_schema.retrieve,
-            xml_schema_text=revision.xml_schema_text,
-            source_format=revision.source_format,
-            coordinates=coordinates,
-            as_written=True,
-        )
+        return _as_written(revision, spec_schema, spec_document)
     return ResolvedSchema(
         reference=reference,
         document=document,
@@ -524,18 +531,92 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
     )
 
 
-def _spec_schema(revision: ResolvedRevisionModel, *, tenant_id: str) -> Optional[SpecSchema]:
-    """The selected type as the revision's rendered OpenAPI document writes it — SCT-9.1 (#7476).
+def _as_written(
+    revision: ResolvedRevisionModel, schema: SpecSchema, spec_document: Mapping[str, Any]
+) -> ResolvedSchema:
+    """A schema of the revision's OpenAPI document as the resolved reference.
 
     Args:
-        revision: The resolved revision; its coordinates name the selected type (``type_name``,
-            ``type_key``) and the revision.
+        revision: The resolved revision. Its coordinates gain ``schema_pointer``.
+        schema: The schema.
+        spec_document: The document it is in.
+
+    Returns:
+        The :class:`ResolvedSchema`.
+    """
+    revision.coordinates["schema_pointer"] = schema.pointer
+    return ResolvedSchema(
+        reference=revision.reference,
+        document=schema.document,
+        dialect=schema.dialect,
+        base_uri="",
+        retrieve=schema.retrieve,
+        xml_schema_text=revision.xml_schema_text,
+        source_format=revision.source_format,
+        coordinates=revision.coordinates,
+        as_written=True,
+        spec_document=spec_document,
+    )
+
+
+def _resolve_pointer(reference: SchemaReference, pointer: str, *, tenant_id: str) -> ResolvedSchema:
+    """Resolve a version reference and a pointer to the schema it names — SCT-9.3 (#7478).
+
+    Args:
+        reference: The parsed reference.
+        pointer: An RFC 6901 pointer into the revision's OpenAPI document.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The :class:`ResolvedSchema`, always ``as_written``.
+
+    Raises:
+        SchemaReferenceError: As :func:`resolve_schema_reference` says for ``pointer``.
+    """
+    if reference.kind == KIND_REGISTRY or reference.type_name is not None:
+        raise SchemaReferenceError(
+            "`pointer` goes with a whole version: `project/{project_slug}/{version}` or "
+            "`catalog/{item}/{version}`, without a type segment.",
+            status_code=400,
+        )
+    if not _JSON_POINTER.fullmatch(pointer):
+        raise SchemaReferenceError(
+            f"`pointer` {pointer!r} is not an RFC 6901 JSON Pointer such as "
+            "`/components/schemas/Order` (no leading `#`; write `/` inside a name as `~1`, `~` as `~0`).",
+            status_code=400,
+        )
+    revision = resolve_revision_model(reference, tenant_id=tenant_id)
+    document = revision_spec_document(revision, tenant_id=tenant_id)
+    if document is None:
+        raise SchemaReferenceError(
+            "`pointer` names a schema of an OpenAPI 3.x or Swagger 2.0 document, and this version has none.",
+            status_code=422,
+        )
+    schemas = SpecSchemas(document)
+    if not schemas.is_schema(pointer):
+        if schemas.schemas.node(pointer) is None:
+            raise SchemaReferenceError(f"The version's OpenAPI document holds nothing at {pointer!r}.", status_code=404)
+        raise SchemaReferenceError(
+            f"{pointer!r} is not a schema of the version's OpenAPI document. Name a schema object: a "
+            "component schema, or the `schema` of a body.",
+            status_code=422,
+        )
+    found = schemas.at(pointer)
+    if found is None:  # pragma: no cover - is_schema() answered for an object
+        raise SchemaReferenceError(f"{pointer!r} is not a schema.", status_code=422)
+    return _as_written(revision, found, document)
+
+
+def revision_spec_document(revision: ResolvedRevisionModel, *, tenant_id: str) -> Optional[Mapping[str, Any]]:
+    """The OpenAPI document of a revision, as a workspace member reads it.
+
+    Args:
+        revision: The resolved revision.
         tenant_id: The caller's tenant, which must own the revision.
 
     Returns:
-        The schema, or ``None`` when the revision is not OpenAPI 3.x / Swagger 2.0, its document
-        cannot be rendered, or the document names no such schema. The caller then keeps the
-        projection.
+        The rendered document, or ``None`` when the revision is not OpenAPI 3.x / Swagger 2.0 or its
+        document cannot be rendered.
     """
     if not is_decomposed_openapi(revision.source_format):
         return None
@@ -546,8 +627,21 @@ def _spec_schema(revision: ResolvedRevisionModel, *, tenant_id: str) -> Optional
     except Exception as exc:  # noqa: BLE001 - a document that cannot be rendered leaves the projection
         logger.warning("spec schema: no rendered document revision_id=%s: %s", revision_id, type(exc).__name__)
         return None
-    if not is_openapi_document(document):
-        return None
+    return document if is_openapi_document(document) else None
+
+
+def _spec_schema(revision: ResolvedRevisionModel, document: Mapping[str, Any]) -> Optional[SpecSchema]:
+    """The selected type as the revision's rendered OpenAPI document writes it — SCT-9.1 (#7476).
+
+    Args:
+        revision: The resolved revision; its coordinates name the selected type (``type_name``,
+            ``type_key``).
+        document: The revision's document (:func:`revision_spec_document`).
+
+    Returns:
+        The schema, or ``None`` when the document names no such schema. The caller then keeps the
+        projection.
+    """
     schemas = SpecSchemas(document)
     for name in (revision.coordinates.get("type_name"), revision.coordinates.get("type_key")):
         found = schemas.named(str(name)) if name else None

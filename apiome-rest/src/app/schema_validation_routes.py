@@ -9,24 +9,29 @@ That is deliberate: an ASGI server percent-decodes ``scope["path"]`` before rout
 grammar avoids ``#`` for the same class of reason — a fragment is never transmitted to a server.
 
 The endpoint is read-only and gated on ``types:view``: validating a payload reads a schema and
-writes nothing at all — no job, no revision, no audit row.
+writes nothing at all — no job, no revision, no audit row. A Contracts report (SCT-9.3, #7478) needs no
+other role: ``profile``, ``mode`` or ``ignore`` adds it to the same answer (:mod:`app.schema_check_service`).
 """
 
 from __future__ import annotations
 
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException
 from fastapi.concurrency import run_in_threadpool
+from fastapi.responses import JSONResponse, Response
 
 from .auth import validate_authentication
+from .contract_check_report import negotiate_format, render_report
+from .contract_check_service import CheckError
 from .database import db
+from .gate_report_emit import GATE_FORMAT_JSON
 from .permissions import Action, Resource, enforce_permission
+from .schema_check_service import check_schema_instance
 from .schema_instance_service import (
     SchemaInstanceValidationRequest,
     SchemaInstanceValidationResponse,
     SchemaReferenceError,
-    validate_schema_instance,
 )
 
 __all__ = ["router"]
@@ -71,6 +76,18 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "whenever no validator ran — for instance on a deployment without the XML toolchain, "
         "which reports ``validated: false`` with an ``ADAPTER_UNAVAILABLE`` diagnostic rather "
         "than passing an unchecked payload.\n\n"
+        "**A schema without a name.** ``pointer`` with a version reference (no ``{type}``) names any schema "
+        "of the version's OpenAPI document by RFC 6901 pointer; ``GET …/targets`` lists the component schemas "
+        "and the inline bodies. A pointer to anything but a schema is refused (SCT-9.3).\n\n"
+        "**A Contracts report.** With ``profile``, ``mode`` or ``ignore`` the response adds ``report``: the "
+        "verdict of a contract check (``passed``, ``failed`` or ``unchecked``) with ``payload.*`` findings, as "
+        "one entry of ``apiome.contract.check-report/v1`` with ``kind: schema`` and ``target``. The workspace's "
+        "ignore rules apply after the request's. ``valid`` and ``findings`` stay the plain JSON Schema "
+        "validation, whatever the options; so do ``max_findings`` and ``assert_formats``, which never change "
+        "the report. A payload that cannot be checked, and a schema that is not OpenAPI, is ``unchecked`` with "
+        "the reason. With one of the three options, ``Accept: application/junit+xml``, ``text/markdown`` or "
+        "``application/sarif+json`` answers with the report alone in that format. Without them the response "
+        "has no ``report`` and is always JSON.\n\n"
         "**Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and "
         "resolves only against this tenant's registry — validation performs no network fetch, "
         "and a reference that cannot be resolved is reported as a diagnostic, never ignored. "
@@ -81,15 +98,35 @@ router = APIRouter(prefix="/v1/tenants", tags=["schema-validation"])
         "``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only "
         "addressing faults are HTTP errors — 400 for a malformed reference, 404 for one that "
         "names nothing visible, 422 for one that resolves to material no schema can be derived "
-        "from."
+        "from — and an ignore rule that cannot be used."
     ),
+    responses={
+        200: {
+            "description": "The verdict; with a report option, in the format `Accept` asks for.",
+            "content": {
+                "application/junit+xml": {"schema": {"type": "string"}},
+                "text/markdown": {"schema": {"type": "string"}},
+                "application/sarif+json": {"schema": {"type": "object"}},
+            },
+        },
+        400: {"description": "A malformed reference or `pointer`, or a `pointer` with a type or registry reference."},
+        404: {"description": "The reference names nothing visible, or the document holds nothing at `pointer`."},
+        422: {
+            "description": (
+                "No schema can be derived from the reference; `pointer` names something other than a schema, or "
+                "the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that "
+                "cannot be used); or a request field is wrong."
+            )
+        },
+    },
 )
 async def validate_instance_against_schema(
     tenant_slug: str,
     schema_ref: str,
     body: SchemaInstanceValidationRequest,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
-) -> SchemaInstanceValidationResponse:
+    accept: Optional[str] = Header(default=None),
+) -> Response:
     """Validate ``body``'s payload against the schema named by ``schema_ref``.
 
     Args:
@@ -99,12 +136,14 @@ async def validate_instance_against_schema(
         body: The payload and validation options.
         auth_data: The authenticated principal, injected by
             :func:`app.auth.validate_authentication`.
+        accept: The ``Accept`` header: the format of a Contracts report, when one was asked for.
 
     Returns:
-        The validation report.
+        The validation response, or the Contracts report in the format asked for.
 
     Raises:
-        HTTPException: 400/404/422 for an addressing fault, 403 without ``types:view``.
+        HTTPException: 400/404/422 for an addressing fault or an ignore rule that cannot be used, 403
+            without ``types:view``.
     """
     # ``types:view`` rather than a write action: this reads a schema and checks a payload
     # against it. A caller who may not see types has no business validating against them.
@@ -115,11 +154,16 @@ async def validate_instance_against_schema(
     _ = tenant_slug
 
     try:
-        return await validate_schema_instance(
-            schema_ref, body, tenant_id=str(tenant_id)
-        )
+        response, report = await check_schema_instance(schema_ref, body, tenant_id=str(tenant_id), database=db)
+    except CheckError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
     except SchemaReferenceError as exc:
         detail: Dict[str, Any] = {"message": str(exc)}
         if exc.candidates:
             detail["candidates"] = exc.candidates
         raise HTTPException(status_code=exc.status_code, detail=detail) from exc
+    fmt = negotiate_format(accept) if report is not None else GATE_FORMAT_JSON
+    if report is not None and fmt != GATE_FORMAT_JSON:
+        text, media_type = render_report(report, fmt)
+        return Response(content=text, media_type=media_type)
+    return JSONResponse(content=response.to_json())

@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://docs.apiome.dev/contracts/contract-payload.v1.json",
+  "title": "apiome.contract.payload/v1",
+  "description": "A bare payload and the schema of the spec it is checked against.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schema", "body"],
+  "properties": {
+    "format": {
+      "const": "apiome.contract.payload/v1",
+      "description": "The document format and its version. Always written; may be left out when you write one by hand."
+    },
+    "name": {
+      "type": "string",
+      "maxLength": 200,
+      "pattern": "\\S",
+      "description": "A label for the payload."
+    },
+    "schema": {
+      "type": "string",
+      "maxLength": 2000,
+      "pattern": "^(?:/(?:[^~/]|~[01])*)+$|^\\s*[^/\\s]",
+      "description": "A component schema's name (`Order`), or - when it starts with `/` - an RFC 6901 JSON Pointer to a schema of the version's OpenAPI document."
+    },
+    "body": { "$ref": "#/$defs/body" },
+    "expect": {
+      "enum": ["valid", "invalid"],
+      "default": "valid",
+      "description": "`invalid` asserts that the schema rejects this payload (a negative case)."
+    }
+  },
+  "$defs": {
+    "body": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "The payload: exactly one of `json`, `text` and `base64`. At most 2 MiB, decoded.",
+      "properties": {
+        "contentType": { "type": "string", "pattern": "\\S", "description": "The payload's media type, when it is known." },
+        "json": { "description": "Any JSON value." },
+        "text": { "type": "string", "description": "UTF-8 text." },
+        "base64": { "type": "string", "contentEncoding": "base64", "pattern": "^[A-Za-z0-9+/]*={0,2}$", "description": "Bytes, base64-encoded." }
+      },
+      "oneOf": [{ "required": ["json"] }, { "required": ["text"] }, { "required": ["base64"] }]
+    }
+  }
+}

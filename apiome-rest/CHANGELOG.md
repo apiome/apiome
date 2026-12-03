@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.934.0] - 2026-12-02
+
+### Added
+- **The schema validate route speaks Contracts (SCT-9.3, #7478).** OpenAPI 1.755.0.
+  - `POST /v1/tenants/{tenant}/schemas/{ref}/validate` takes `profile`, `mode` and `ignore`. With any of them the
+    response adds `report`: an entry of `apiome.contract.check-report/v1` with `kind: schema` and `target`, its
+    findings (each with the `specFragment` it points at), `unchecked` parts and `counts`. The workspace's ignore
+    rules apply. `Accept` then gives JUnit, Markdown or SARIF. An unusable ignore rule is `422
+    contracts-check-policy-invalid`.
+  - Without them the response has no `report` and is always JSON, as before.
+  - `pointer`, with a version reference, names a schema of the version's OpenAPI document by RFC 6901 pointer:
+    `400` malformed or with a type / registry reference, `404` nothing there, `422` not a schema or no OpenAPI
+    document.
+  - A payload that cannot be read, a schema that cannot be used and a schema that is not OpenAPI are `unchecked`
+    with the reason, never passed.
+  - `GET …/schemas/{ref}/targets` adds `component_schemas` and `inline_bodies`, each with its pointer.
+  - `app.contract_payload` reads `apiome.contract.payload/v1` (`name`, `schema`, `body`, `expect`); its JSON Schema
+    is published with the docs site. Saved cases and files use it from SCT-9.6 / 9.7.
+  - Permission stays `types:view`, and nothing is stored.
+
 ## [1.933.0] - 2026-12-02
 
 ### Added

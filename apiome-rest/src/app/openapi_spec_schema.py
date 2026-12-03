@@ -25,6 +25,7 @@ from typing import Any, Dict, List, Mapping, Optional
 
 from .change_taxonomy_enum import json_pointer_escape
 from .contract_check_swagger import is_swagger2, upgrade_for_check
+from .openapi_document_walk import walk_document
 from .pact_oas_schema import REQUEST, ProviderSchemas
 from .schema_instance_validation import SchemaRetriever
 from .schema_validation import DRAFT_2020_12
@@ -110,6 +111,19 @@ class SpecSchemas:
         return SpecSchema(
             name=name, pointer=found.pointer, document=found.document, dialect=found.dialect, retrieve=found.retrieve
         )
+
+    def is_schema(self, pointer: str) -> bool:
+        """Whether a JSON Pointer names a schema — not just an object — of the document (SCT-9.3).
+
+        Args:
+            pointer: RFC 6901 pointer into the document as it is read.
+
+        Returns:
+            True for a Schema Object anywhere the OpenAPI grammar puts one (a component, a body, a
+            parameter, a property, a branch). False for any other object, for example data under
+            ``example`` or an extension, and for a boolean schema, which describes nothing.
+        """
+        return any(node.kind == "schema" and node.pointer == pointer for node in walk_document(self.document))
 
     def at(self, pointer: str) -> Optional[SpecSchema]:
         """The schema at a JSON Pointer of the document.
