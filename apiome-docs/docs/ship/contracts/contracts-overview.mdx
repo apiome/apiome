@@ -10,8 +10,8 @@ import Screenshot from '@site/src/components/Screenshot';
 **Contracts** checks the requests, responses and payloads you rely on against your project's spec. You
 choose what to check against: an [operation or a schema](#an-operation-or-a-schema), or the steps of an
 Arazzo workflow. A **contract** is a set of these, called **cases**, that you expect to keep working.
-Apiome checks each case and shows what differs, finding by finding. Nothing is sent to your API: Contracts reads what you already
-have.
+Apiome checks each case and shows what differs, finding by finding. It reads what you already have and sends
+nothing to your API, unless you start a [live run](contract-runs.mdx#run-live).
 
 ## When to use it
 
@@ -32,6 +32,7 @@ apart and deployed together. If that is your question, read
 | You have | Check it against | What is checked |
 | --- | --- | --- |
 | A request, a response or both | **An operation** | The operation is found from the method and path. Then its parameters, headers, status and bodies. |
+| An event message, a GraphQL call or a gRPC call | **An operation** | The AsyncAPI channel, the GraphQL fields or the gRPC method it names. See [Event messages, GraphQL and gRPC](contracts-other-protocols.mdx). |
 | A payload with nothing around it | **A schema** | The payload, against one schema of the version. No method, path or status. |
 
 Both give the same kind of [findings](contract-findings.mdx), under the same strictness, reading and
