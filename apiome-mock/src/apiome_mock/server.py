@@ -340,7 +340,9 @@ def create_app() -> FastAPI:
         return response
 
     @app.websocket("/{tenant}/{project}/{version}/events/ws/{channel_key:path}")
-    @app.websocket(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/events/ws/{{channel_key:path}}")
+    @app.websocket(
+        f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/events/ws/{{channel_key:path}}"
+    )
     async def event_websocket(
         websocket: WebSocket,
         tenant: str,
@@ -533,7 +535,9 @@ def create_app() -> FastAPI:
         return preflight()
 
     @app.post(f"/{{tenant}}/{{project}}/{{version}}/{FIELD_USAGE_SEGMENT}/{REPORT_FILE}")
-    @app.post(f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/{FIELD_USAGE_SEGMENT}/{REPORT_FILE}")
+    @app.post(
+        f"/{{tenant}}/{{project}}/{{version}}/{CAPTURE_URL_SEGMENT}/{{token}}/{FIELD_USAGE_SEGMENT}/{REPORT_FILE}"
+    )
     async def field_usage_report(
         request: Request, tenant: str, project: str, version: str, token: str | None = None
     ) -> Response:

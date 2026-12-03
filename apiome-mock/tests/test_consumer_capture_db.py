@@ -58,7 +58,8 @@ async def _seed(pool: AsyncConnectionPool) -> dict[str, Any]:
     project = (
         await _fetch(
             pool,
-            "INSERT INTO apiome.projects (tenant_id, creator_id, name, slug) VALUES (%s, %s, 'Billing', %s) RETURNING id",
+            "INSERT INTO apiome.projects (tenant_id, creator_id, name, slug) "
+            "VALUES (%s, %s, 'Billing', %s) RETURNING id",
             (tenant, user, f"billing-{suffix}"),
         )
     )[0]["id"]
@@ -183,7 +184,8 @@ def test_an_expired_session_is_closed_before_its_key_is_used_again() -> None:
         await recorder.flush()
         await _fetch(
             pool,
-            "UPDATE apiome.mock_consumer_capture_session SET expires_at = now() - interval '1 minute' WHERE tenant_id = %s",
+            "UPDATE apiome.mock_consumer_capture_session "
+            "SET expires_at = now() - interval '1 minute' WHERE tenant_id = %s",
             (seed["tenant"],),
         )
         recorder.submit(_call(seed, path="/new"))
