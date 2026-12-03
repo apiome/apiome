@@ -73,6 +73,10 @@ Each background job (webhook delivery, repository refresh, usage roll-up and the
 handle for as long as the API runs. Its connection goes back to the pool between runs, so a job
 does not reconnect every time it runs.
 
+A connection that the database or a proxy closed while it was idle (a restart, a failover, an idle
+timeout) is replaced before its next use. A connection lost in the middle of a statement or a
+transaction still fails that request or that run of a job; the next one gets a new connection.
+
 `DB_POOL_MAX_IN_USE` (default `80`) caps the connections one API instance can have in use at once,
 counting worker threads and background jobs together. A request that needs a connection past the
 cap fails at once with `503` and error type `database_busy`, instead of opening another connection.

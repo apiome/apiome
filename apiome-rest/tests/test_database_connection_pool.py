@@ -274,3 +274,30 @@ def test_a_failed_rollback_does_not_hide_the_query_error(opened) -> None:
     conn.rollback = _dead_rollback
     with pytest.raises(psycopg2.OperationalError, match="server closed"):
         db.execute_query("SELECT 1")
+
+
+def test_a_threads_connection_lost_while_idle_is_replaced(opened, monkeypatch) -> None:
+    db = Database()
+    first = db.connect()
+    monkeypatch.setattr(database_module, "_lost_while_idle", lambda conn: conn is first)
+    second = db.connect()
+    assert second is not first
+    assert first.closed
+    assert db.connect() is second
+
+
+def test_a_pooled_connection_lost_while_idle_is_not_handed_out(opened, monkeypatch) -> None:
+    db = Database()
+    first = _in_thread(db.connect)
+    monkeypatch.setattr(database_module, "_lost_while_idle", lambda conn: conn is first)
+    assert _in_thread(db.connect) is not first
+    assert first.closed
+
+
+def test_replacing_a_lost_connection_keeps_the_in_use_count(opened, monkeypatch) -> None:
+    db = Database()
+    first = db.connect()
+    before = database_module.connections_in_use()
+    monkeypatch.setattr(database_module, "_lost_while_idle", lambda conn: conn is first)
+    db.connect()
+    assert database_module.connections_in_use() == before

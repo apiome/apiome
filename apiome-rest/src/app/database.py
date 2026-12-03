@@ -3,6 +3,7 @@ import json
 import logging
 import re
 import secrets
+import select
 import threading
 import time
 import weakref
@@ -612,8 +613,11 @@ class _ConnectionPool:
                 if not self._idle:
                     return None
                 conn = self._idle.pop()
-            if not conn.closed:
+            if conn.closed:
+                continue
+            if not _lost_while_idle(conn):
                 return conn
+            _close_quietly(conn)
 
     def release(self, conn: Any) -> None:
         """Take back a connection its thread no longer needs; close it if it cannot be reused."""
@@ -644,6 +648,42 @@ def _close_quietly(conn: Any) -> None:
         conn.close()
     except Exception:
         pass
+
+
+def _lost_while_idle(conn: Any) -> bool:
+    """Whether the server (or a proxy in between) dropped ``conn`` while nothing was using it.
+
+    psycopg2 only sets ``conn.closed`` after a statement has failed, so a connection that a
+    restart, a failover or an idle timeout ended still looks open. Nothing arrives on a healthy
+    idle connection's socket, so a socket with nothing to read costs no round trip. One with
+    something to read is either gone or holds a harmless message (a notice, a changed setting);
+    a probe on a plain cursor, which the statement budget does not count, tells them apart.
+
+    A connection inside a transaction is never reported lost: replacing it would silently drop
+    the transaction's earlier statements, so the caller's next statement must fail instead.
+
+    Args:
+        conn: An open connection; anything but a psycopg2 connection is left alone.
+    """
+    if not isinstance(conn, psycopg2.extensions.connection):
+        return False
+    try:
+        if conn.info.transaction_status == psycopg2.extensions.TRANSACTION_STATUS_UNKNOWN:
+            return True
+        if conn.info.transaction_status != psycopg2.extensions.TRANSACTION_STATUS_IDLE:
+            return False
+        poller = select.poll()
+        poller.register(conn.fileno(), select.POLLIN)
+        if not poller.poll(0):
+            return False
+        previous = conn.autocommit
+        conn.autocommit = True
+        with conn.cursor(cursor_factory=psycopg2.extensions.cursor) as cursor:
+            cursor.execute("SELECT 1")
+        conn.autocommit = previous
+    except (psycopg2.Error, OSError, ValueError):
+        return True
+    return False
 
 
 def _connection_options(database_url: str) -> Dict[str, Any]:
@@ -856,7 +896,12 @@ class Database:
             self.__dict__["_pinned_connection"] = None
         local, pool = self._conn_state()
         lease = getattr(local, "lease", None)
-        if lease is not None and lease.conn is not None and not lease.conn.closed:
+        if (
+            lease is not None
+            and lease.conn is not None
+            and not lease.conn.closed
+            and not _lost_while_idle(lease.conn)
+        ):
             apply_statement_timeout(lease.conn)
             return lease.conn
         if lease is not None:

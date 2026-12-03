@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.941.2] - 2026-12-03
+
+### Fixed
+- **A database connection dropped while idle is replaced before it is used.** OpenAPI 1.762.2. After a database
+  restart, a failover or an idle timeout, the next statement on each idle connection failed with
+  `SSL connection has been closed unexpectedly`, for example in the auto-export sweep. The connection's socket is now
+  checked, without a round trip, when the connection is handed out. A connection lost inside a transaction still fails.
+
 ## [1.941.1] - 2026-12-03
 
 ### Fixed
