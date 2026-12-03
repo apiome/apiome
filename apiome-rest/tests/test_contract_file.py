@@ -127,7 +127,7 @@ def test_json_and_yaml_and_zip_hold_the_same_cases() -> None:
 
 def test_canonical_form_leaves_defaults_out_and_orders_keys() -> None:
     document = build_document(
-        {"name": "C", "project": "pets", "labels": [], "ignore": [{"reason": "r", "code": "x.*"}]},
+        {"name": "C", "project": "pets", "labels": [], "ignore": [{"reason": "r", "schema": "Pet", "code": "x.*"}]},
         [
             {
                 "name": "Get",
@@ -140,7 +140,7 @@ def test_canonical_form_leaves_defaults_out_and_orders_keys() -> None:
         ],
     )
     assert list(document) == ["format", "name", "project", "versionPolicy", "profile", "mode", "ignore", "cases"]
-    assert document["ignore"] == [{"code": "x.*", "reason": "r"}]
+    assert document["ignore"] == [{"code": "x.*", "schema": "Pet", "reason": "r"}]
     assert document["cases"] == [{"name": "Get", "request": {"method": "GET", "path": "/p"}}]
 
 

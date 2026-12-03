@@ -29,6 +29,7 @@ from app.contract_check_findings import (
     RULES,
     SEVERITIES,
     SEVERITY_ERROR,
+    SEVERITY_OFF,
     SEVERITY_WARNING,
     VERDICT_FAILED,
     VERDICT_PASSED,
@@ -78,14 +79,14 @@ def test_profile_row_is_complete_and_balanced_is_the_default(code: str) -> None:
     """Each row gives every profile a known severity; balanced is the rule's default severity."""
     row = PROFILE_SEVERITIES[code]
     assert set(row) == set(PROFILES)
-    assert set(row.values()) <= set(SEVERITIES)
+    assert set(row.values()) <= {*SEVERITIES, SEVERITY_OFF}
     assert row[PROFILE_BALANCED] == RULES[code].severity
 
 
 @pytest.mark.parametrize("code", sorted(RULES))
 def test_profiles_are_ordered_by_strictness(code: str) -> None:
     """strict is never less severe than balanced, and balanced never less severe than lenient."""
-    rank = {severity: index for index, severity in enumerate(SEVERITIES)}
+    rank = {severity: index for index, severity in enumerate((*SEVERITIES, SEVERITY_OFF))}
     row = PROFILE_SEVERITIES[code]
     assert rank[row[PROFILE_STRICT]] <= rank[row[PROFILE_BALANCED]] <= rank[row[PROFILE_LENIENT]]
 
@@ -102,9 +103,10 @@ def test_every_code_has_a_hand_written_docs_entry(code: str) -> None:
 
 
 def test_codes_are_namespaced_by_side_and_part() -> None:
-    """Every code reads ``<request|response|workflow|message|graphql|grpc|live>.<part-ish>.<rule>``."""
+    """Every code reads ``<side>.<part-ish>.<rule>``, or ``payload.<rule>``."""
     for code in RULES:
-        assert re.fullmatch(r"(request|response|workflow|message|graphql|grpc|live)\.[a-z-]+\.[a-z-]+", code), code
+        sided = r"(request|response|workflow|message|graphql|grpc|live)\.[a-z-]+\.[a-z-]+"
+        assert re.fullmatch(sided + r"|payload\.[a-z-]+", code), code
 
 
 # ===========================================================================

@@ -49,6 +49,7 @@ __all__ = [
     "SEVERITIES",
     "SEVERITY_ERROR",
     "SEVERITY_INFO",
+    "SEVERITY_OFF",
     "SEVERITY_WARNING",
     "VERDICTS",
     "VERDICT_FAILED",
@@ -70,7 +71,10 @@ __all__ = [
 SEVERITY_ERROR = "error"
 SEVERITY_WARNING = "warning"
 SEVERITY_INFO = "info"
-#: Every severity, most severe first.
+#: A profile's cell for a code it does not report at all (``payload.undeclared`` outside ``strict``).
+#: No reported finding has it: :meth:`app.contract_check_policy.CheckPolicy.apply` drops such findings.
+SEVERITY_OFF = "off"
+#: Every severity a reported finding can have, most severe first.
 SEVERITIES = (SEVERITY_ERROR, SEVERITY_WARNING, SEVERITY_INFO)
 
 VERDICT_PASSED = "passed"
@@ -133,7 +137,8 @@ def _rules(*rules: Rule) -> Dict[str, Rule]:
 #: (:mod:`app.contract_check_message`), SCT-8.2 the ``graphql.*`` rules of a GraphQL call
 #: (:mod:`app.contract_check_graphql`), SCT-8.3 the ``grpc.*`` rules of a gRPC call
 #: (:mod:`app.contract_check_grpc`), SCT-8.4 the ``live.*`` rules of a live run
-#: (:mod:`app.contract_live_compare`) and SCT-4.2 the ``workflow.*`` rules of a trace check
+#: (:mod:`app.contract_live_compare`), SCT-9.2 the ``payload.*`` rules of a bare payload checked against
+#: a schema (:mod:`app.contract_check_schema`) and SCT-4.2 the ``workflow.*`` rules of a trace check
 #: (:mod:`app.contract_trace_check`). A test fails when a code is used without being registered here, or when a
 #: registered code is missing from the docs page (``ship/contracts/contract-findings.mdx``).
 RULES: Dict[str, Rule] = _rules(
@@ -441,6 +446,24 @@ RULES: Dict[str, Rule] = _rules(
         "A value of the target's answer has another JSON type than in the stored response.",
     ),
     Rule(
+        "payload.schema",
+        "body",
+        SEVERITY_ERROR,
+        "The payload does not satisfy the schema it is checked against.",
+    ),
+    Rule(
+        "payload.undeclared",
+        "body",
+        SEVERITY_OFF,
+        "The payload has a property the schema neither declares nor rules on (`strict`, provider reading only).",
+    ),
+    Rule(
+        "payload.target",
+        "schema",
+        SEVERITY_ERROR,
+        "The version no longer has the schema the saved case checks.",
+    ),
+    Rule(
         "workflow.step.operation",
         "step",
         SEVERITY_ERROR,
@@ -481,13 +504,14 @@ RULES: Dict[str, Rule] = _rules(
 )
 
 
-_E, _W, _I = SEVERITY_ERROR, SEVERITY_WARNING, SEVERITY_INFO
+_E, _W, _I, _O = SEVERITY_ERROR, SEVERITY_WARNING, SEVERITY_INFO, SEVERITY_OFF
 
 #: Code → severity in each profile (``strict``, ``balanced``, ``lenient``). One row per code of
 #: :data:`RULES`; the ``balanced`` column is each rule's default severity. ``strict`` fails every
 #: finding; ``lenient`` keeps what breaks a client an error and turns what a client usually
 #: tolerates (undeclared parameters, a missing Content-Type, extra or access-marked properties)
-#: into a warning or an info. A registry test fails when a code has no row here.
+#: into a warning or an info. ``off`` means the profile does not report the code. A registry test
+#: fails when a code has no row here.
 PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "request.path.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "request.query.required": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
@@ -552,6 +576,9 @@ PROFILE_SEVERITIES: Dict[str, Dict[str, str]] = {
     "live.status.changed": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "live.field.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "live.field.type": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _W},
+    "payload.schema": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
+    "payload.undeclared": {PROFILE_STRICT: _E, PROFILE_BALANCED: _O, PROFILE_LENIENT: _O},
+    "payload.target": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.operation": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.unknown": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
     "workflow.step.missing": {PROFILE_STRICT: _E, PROFILE_BALANCED: _E, PROFILE_LENIENT: _E},
@@ -571,7 +598,7 @@ def severity_for(code: str, profile: str = DEFAULT_PROFILE) -> str:
         profile: One of :data:`PROFILES`.
 
     Returns:
-        ``error``, ``warning`` or ``info``.
+        ``error``, ``warning``, ``info`` or ``off`` (the profile does not report the code).
 
     Raises:
         ValueError: When ``profile`` is not one of :data:`PROFILES`.
@@ -862,7 +889,7 @@ def profile_table() -> Dict[str, Any]:
         "schema": RULE_TABLE_SCHEMA,
         "profiles": list(PROFILES),
         "defaultProfile": DEFAULT_PROFILE,
-        "severities": list(SEVERITIES),
+        "severities": [*SEVERITIES, SEVERITY_OFF],
         "rules": [
             {"code": row["code"], "part": row["part"], "summary": row["summary"], "severities": row["profiles"]}
             for row in rows

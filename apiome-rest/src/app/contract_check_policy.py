@@ -6,7 +6,7 @@ A contract check (SCT-2.2 / 2.3) reports findings at their ``balanced`` severity
 1. **Profile.** Every finding is re-read under the policy's strictness profile
    (:func:`app.contract_check_findings.apply_profile`): only ``severity`` changes.
 2. **Ignore rules.** An :class:`IgnoreRule` selects findings by ``code``, by exchange pointer
-   glob (``pointer``) and by ``operation``; every selector it gives must match. Each rule has a
+   glob (``pointer``), by ``operation`` and by ``schema``; every selector it gives must match. Each rule has a
    required ``reason`` and an optional ``expires`` date. A finding a live rule matches stays in
    the report, marked ``ignored`` with the rule's reason, and no longer counts toward the verdict.
    A rule whose date has passed **stops ignoring** and is reported in ``expiredIgnores`` of every
@@ -25,7 +25,9 @@ Ignore rules in JSON (the form a saved contract and the check route accept)::
 
 ``pointer`` globs: ``*`` matches within one pointer segment, ``**`` across segments, ``?`` one
 character. ``code`` is a registered code or a glob over codes (``request.query.*``) that matches at
-least one. ``operation`` is an ``operationId`` or ``METHOD /path/template``. ``expires`` is the last
+least one. ``operation`` is an ``operationId`` or ``METHOD /path/template``; it never matches
+a finding of a schema check (SCT-9.2). ``schema`` is the component name or the JSON Pointer of the
+schema a payload was checked against; it never matches a finding of an exchange. ``expires`` is the last
 day the rule ignores (``YYYY-MM-DD``, read in UTC).
 """
 
@@ -42,6 +44,7 @@ from .contract_check_findings import (
     PROFILES,
     RULES,
     SEVERITY_ERROR,
+    SEVERITY_OFF,
     VERDICT_FAILED,
     VERDICT_PASSED,
     VERDICT_UNCHECKED,
@@ -49,6 +52,7 @@ from .contract_check_findings import (
     Ignored,
     Unchecked,
     apply_profile,
+    severity_for,
     sort_findings,
     verdict_of,
 )
@@ -62,7 +66,9 @@ __all__ = [
     "IgnoreRule",
     "PolicyError",
     "PolicyResult",
+    "SchemaRef",
     "judge_exchange",
+    "judge_schema",
     "parse_ignore_rules",
     "parse_policy",
 ]
@@ -73,7 +79,7 @@ EXPECT_VALID = "valid"
 EXPECT_INVALID = "invalid"
 
 #: The keys an ignore rule's JSON form may hold.
-_RULE_KEYS = ("code", "pointer", "operation", "reason", "expires")
+_RULE_KEYS = ("code", "pointer", "operation", "schema", "reason", "expires")
 #: The longest ignore-rule reason, in characters.
 _MAX_REASON = 500
 
@@ -129,6 +135,35 @@ def _operation_matches(selector: str, operation: Optional[OperationRef]) -> bool
 
 
 @dataclass(frozen=True)
+class SchemaRef:
+    """The schema a payload was checked against, as ignore rules and reports name it (SCT-9.2).
+
+    Attributes:
+        pointer: JSON Pointer of the schema in the document the user wrote.
+        name: Its component name, or ``None`` for an inline schema.
+    """
+
+    pointer: str
+    name: Optional[str] = None
+
+    @property
+    def label(self) -> str:
+        """How messages name the schema: its component name, else its pointer."""
+        return self.name if self.name is not None else self.pointer
+
+    def matches(self, selector: str) -> bool:
+        """Whether an ignore rule's ``schema`` selector names this schema.
+
+        Args:
+            selector: A component name or a JSON Pointer.
+
+        Returns:
+            True when it is the schema's name or its pointer.
+        """
+        return selector in (self.name, self.pointer)
+
+
+@dataclass(frozen=True)
 class IgnoreRule:
     """One ignore rule. Every selector it gives must match a finding; at least one is required.
 
@@ -137,6 +172,7 @@ class IgnoreRule:
         code: A rule code or a glob over codes.
         pointer: A glob over the finding's exchange pointer.
         operation: An ``operationId`` or ``METHOD /path/template``.
+        schema: The component name or JSON Pointer of a schema (schema checks only).
         expires: The last day the rule ignores, or ``None`` for no expiry.
         index: The rule's position in its policy (0-based), for reports.
     """
@@ -147,6 +183,7 @@ class IgnoreRule:
     operation: Optional[str] = None
     expires: Optional[date] = None
     index: int = 0
+    schema: Optional[str] = None
     _pointer: Optional[Pattern[str]] = field(default=None, init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
@@ -165,21 +202,27 @@ class IgnoreRule:
         """
         return self.expires is not None and today > self.expires
 
-    def matches(self, finding: Finding, operation: Optional[OperationRef]) -> bool:
+    def matches(
+        self, finding: Finding, operation: Optional[OperationRef], schema: Optional[SchemaRef] = None
+    ) -> bool:
         """Whether every selector of the rule matches a finding.
 
         Args:
             finding: The finding.
-            operation: The operation of the finding's exchange (``None`` when unresolved).
+            operation: The operation of the finding's exchange (``None`` when unresolved,
+                and for a schema check).
+            schema: The schema of a schema check, or ``None`` for an exchange.
 
         Returns:
-            True when the code, pointer and operation selectors that are set all match.
+            True when the code, pointer, operation and schema selectors that are set all match.
         """
         if self.code is not None and not fnmatchcase(finding.code, self.code):
             return False
         if self._pointer is not None and not self._pointer.match(finding.exchange_pointer):
             return False
         if self.operation is not None and not _operation_matches(self.operation, operation):
+            return False
+        if self.schema is not None and (schema is None or not schema.matches(self.schema)):
             return False
         return True
 
@@ -199,11 +242,11 @@ class IgnoreRule:
         """The JSON form (the same keys :func:`parse_ignore_rules` reads, plus ``rule``).
 
         Returns:
-            ``rule`` and ``reason`` always; ``code``, ``pointer``, ``operation`` and ``expires``
-            when set.
+            ``rule`` and ``reason`` always; ``code``, ``pointer``, ``operation``, ``schema`` and
+            ``expires`` when set.
         """
         data: Dict[str, Any] = {"rule": self.index, "reason": self.reason}
-        for key in ("code", "pointer", "operation"):
+        for key in ("code", "pointer", "operation", "schema"):
             value = getattr(self, key)
             if value is not None:
                 data[key] = value
@@ -279,8 +322,9 @@ def _parse_rule(value: Any, index: int) -> IgnoreRule:
     code = _optional_text(value, "code", where)
     pointer = _optional_text(value, "pointer", where)
     operation = _optional_text(value, "operation", where)
-    if code is None and pointer is None and operation is None:
-        raise PolicyError(f"{where} needs at least one of code, pointer or operation")
+    schema = _optional_text(value, "schema", where)
+    if code is None and pointer is None and operation is None and schema is None:
+        raise PolicyError(f"{where} needs at least one of code, pointer, operation or schema")
     if code is not None and not any(fnmatchcase(known, code) for known in RULES):
         raise PolicyError(f"{where}.code {code!r} matches no rule code")
     if pointer is not None and not pointer.startswith("/"):
@@ -296,6 +340,7 @@ def _parse_rule(value: Any, index: int) -> IgnoreRule:
         code=code,
         pointer=pointer,
         operation=operation,
+        schema=schema,
         expires=expires,
         index=index,
     )
@@ -367,9 +412,16 @@ class CheckPolicy:
         return [rule for rule in self.ignore if rule.expired(today)]
 
     def apply(
-        self, findings: Iterable[Finding], operation: Optional[OperationRef], *, today: Optional[date] = None
+        self,
+        findings: Iterable[Finding],
+        operation: Optional[OperationRef],
+        *,
+        today: Optional[date] = None,
+        schema: Optional[SchemaRef] = None,
     ) -> PolicyResult:
-        """Apply the profile, then the ignore rules, to one exchange's findings.
+        """Apply the profile, then the ignore rules, to the findings of one exchange or payload.
+
+        A finding the profile does not report (``off``) is dropped.
 
         The first live rule that matches a finding ignores it. An expired rule never ignores; it
         is reported when it would have matched.
@@ -378,6 +430,7 @@ class CheckPolicy:
             findings: The exchange's findings (any profile).
             operation: The exchange's operation, or ``None`` when it did not resolve.
             today: The day of the check (default: today in UTC).
+            schema: The schema of a schema check, or ``None`` for an exchange.
 
         Returns:
             The findings in deterministic order, and the expired rules that matched.
@@ -386,9 +439,11 @@ class CheckPolicy:
         out: List[Finding] = []
         expired: Dict[int, IgnoreRule] = {}
         for finding in sort_findings(apply_profile(findings, self.profile)):
+            if finding.severity == SEVERITY_OFF:
+                continue
             marker: Optional[Ignored] = None
             for rule in self.ignore:
-                if not rule.matches(finding, operation):
+                if not rule.matches(finding, operation, schema):
                     continue
                 if rule.expired(day):
                     expired.setdefault(rule.index, rule)
@@ -522,30 +577,103 @@ def judge_exchange(
         unchecked.extend(side_unchecked)
         checked = checked or side_checked
     result = active.apply(findings, resolution.operation if resolution.resolved else None, today=today)
-    errors = [f for f in result.findings if f.severity == SEVERITY_ERROR and f.ignored is None]
-    reason: Optional[str] = None
     if not resolution.resolved:
-        verdict = VERDICT_UNCHECKED
-        reason = resolution.reason
-    elif expect == EXPECT_VALID:
-        verdict = verdict_after_checks(resolution, verdict_of(result.findings, checked=checked))
-    elif errors:
-        verdict = VERDICT_PASSED
+        return _verdict(active, expect, result, unchecked, VERDICT_UNCHECKED, resolution.reason)
+    verdict, reason = _outcome(result, expect, checked, "exchange")
+    if expect == EXPECT_VALID:
+        verdict = verdict_after_checks(resolution, verdict)
+    return _verdict(active, expect, result, unchecked, verdict, reason)
+
+
+def judge_schema(
+    check: Any,
+    policy: Optional[CheckPolicy] = None,
+    *,
+    expect: str = EXPECT_VALID,
+    today: Optional[date] = None,
+) -> ExchangeVerdict:
+    """The verdict of one payload checked against a schema (SCT-9.2), from its check and a policy.
+
+    Args:
+        check: The :class:`app.contract_check_schema.SchemaCheck`.
+        policy: The profile and ignore rules (default: ``balanced``, no rules). A rule with an
+            ``operation`` never matches here; one with a ``schema`` may.
+        expect: ``valid``, or ``invalid`` for a negative case.
+        today: The day of the check, for ignore-rule expiry (default: today in UTC).
+
+    Returns:
+        The verdict, as :func:`judge_exchange` gives it. A negative case whose schema the version no
+        longer has (``payload.target``) fails: nothing rejected the payload. A schema that could not
+        be used is ``unchecked``, with the reason.
+    """
+    active = policy or CheckPolicy()
+    expected = EXPECT_INVALID if expect == EXPECT_INVALID else EXPECT_VALID
+    findings, unchecked, checked = _side(check)
+    if severity_for("payload.undeclared", active.profile) != SEVERITY_OFF:
+        unchecked.extend(check.undeclared_unchecked)
+    result = active.apply(findings, None, today=today, schema=check.schema)
+    if not check.found and expected == EXPECT_INVALID:
+        missing = any(finding.ignored is None for finding in result.findings)
+        reason = "This negative case could not be checked: the version does not have its schema."
+        verdict = VERDICT_FAILED if missing else VERDICT_UNCHECKED
+        judged = _verdict(active, expected, result, unchecked, verdict, reason)
+        return replace(judged, rejected_by=[])
+    verdict, why = _outcome(result, expected, checked, "payload")
+    if verdict == VERDICT_UNCHECKED and why is None and unchecked:
+        why = unchecked[0].reason
+    return _verdict(active, expected, result, unchecked, verdict, why)
+
+
+def _errors(result: PolicyResult) -> List[Finding]:
+    """The findings that count: errors no ignore rule matched."""
+    return [f for f in result.findings if f.severity == SEVERITY_ERROR and f.ignored is None]
+
+
+def _outcome(result: PolicyResult, expect: str, checked: bool, subject: str) -> Tuple[str, Optional[str]]:
+    """The verdict of findings a policy was applied to.
+
+    Args:
+        result: The findings.
+        expect: ``valid`` or ``invalid``.
+        checked: Whether anything was checked.
+        subject: What was checked, for messages (``exchange`` or ``payload``).
+
+    Returns:
+        The verdict, and for a negative case one sentence explaining it.
+    """
+    if expect == EXPECT_VALID:
+        return verdict_of(result.findings, checked=checked), None
+    errors = _errors(result)
+    if errors:
         codes = ", ".join(sorted({finding.code for finding in errors}))
-        reason = f"The spec rejects this negative case, as expected: {codes}."
-    elif checked:
-        verdict = VERDICT_FAILED
-        reason = "This negative case expects the spec to reject the exchange, but no error was found."
-    else:
-        verdict = VERDICT_UNCHECKED
-        reason = "This negative case could not be checked, so whether the spec rejects it is unknown."
+        return VERDICT_PASSED, f"The spec rejects this negative case, as expected: {codes}."
+    if checked:
+        return (
+            VERDICT_FAILED,
+            f"This negative case expects the spec to reject the {subject}, but no error was found.",
+        )
+    return (
+        VERDICT_UNCHECKED,
+        "This negative case could not be checked, so whether the spec rejects it is unknown.",
+    )
+
+
+def _verdict(
+    policy: CheckPolicy,
+    expect: str,
+    result: PolicyResult,
+    unchecked: List[Unchecked],
+    verdict: str,
+    reason: Optional[str],
+) -> ExchangeVerdict:
+    """Assemble an :class:`ExchangeVerdict` from its parts."""
     return ExchangeVerdict(
         verdict=verdict,
         expect=expect,
-        profile=active.profile,
+        profile=policy.profile,
         findings=result.findings,
         unchecked=unchecked,
         expired_ignores=result.expired,
-        rejected_by=errors if expect == EXPECT_INVALID else [],
+        rejected_by=_errors(result) if expect == EXPECT_INVALID else [],
         reason=reason,
     )

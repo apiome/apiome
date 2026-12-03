@@ -71,7 +71,7 @@ cases:
 | `owner` | The owner team: its slug or id. |
 | `consumer` | A consumer of the workspace's consumer registry: its id. |
 | `labels` | Free-form labels. |
-| `ignore` | Ignore rules, each with `reason` and at least one of `code`, `pointer` or `operation`, and an optional `expires` (`YYYY-MM-DD`). |
+| `ignore` | Ignore rules, each with `reason` and at least one of `code`, `pointer`, `operation` or `schema`, and an optional `expires` (`YYYY-MM-DD`). |
 | `cases` | The cases, in order — [inline](#inline-cases), [in files of their own](#cases-in-files-of-their-own) or [traces of a workflow](#trace-cases). |
 
 The contract's **handle** is not in the file: it is the `{contract}` in the URL you import to, and

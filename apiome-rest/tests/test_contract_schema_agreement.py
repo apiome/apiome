@@ -21,9 +21,12 @@ from typing import Any, Dict, List, Mapping, Optional
 import contract_check_corpus as corpus
 
 from app.change_taxonomy_enum import json_pointer_escape
+from app.contract_check_policy import judge_schema
+from app.contract_check_schema import SchemaChecker
 from app.contract_exchange import header_value, media_type
 from app.openapi_request_rules import pick_media
 from app.openapi_spec_schema import SpecSchemas
+from app.pact_oas_schema import REQUEST
 from app.schema_instance_validation import validate_json_instance
 
 #: The listed differences: ``<dialect>/<feature>#<case name>`` → ``{outcome, reason}``.
@@ -150,3 +153,24 @@ def test_a_difference_is_seen() -> None:
     compared = _all()
     case = compared["oas30/bodies#a body without its readOnly id"]
     assert case == {"outcome": DIFFERS, "operation": False, "schema": True}
+
+
+def test_the_schema_check_says_what_validation_says() -> None:
+    """SCT-9.2: for every request body of the corpus, the schema check (provider reading, ``balanced``)
+    fails exactly when the validator behind ``POST …/validate`` finds the body invalid."""
+    compared = 0
+    for fixture in corpus.load_fixtures():
+        schemas = SpecSchemas(fixture.data["spec"])
+        checker = SchemaChecker(fixture.data["spec"])
+        requests = [exchange.get("request") or {} for exchange in corpus.case_exchanges(fixture)]
+        bodies = [request["body"]["json"] for request in requests if "json" in (request.get("body") or {})]
+        for name in schemas.names():
+            target = schemas.named(name)
+            assert target is not None
+            for body in bodies:
+                outcome = schemas.schemas.validate(REQUEST, target.pointer, body)
+                verdict = judge_schema(checker.check(name, body)).verdict
+                expected = "unchecked" if outcome is None else "failed" if outcome[0] else "passed"
+                assert verdict == expected, (fixture.key, name, body)
+                compared += 1
+    assert compared > 20
