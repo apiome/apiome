@@ -1,7 +1,7 @@
 {
   "error": {
     "code": "INPUT_MALFORMED",
-    "message": "line 3, column 50: not valid JSON (Illegal trailing comma before end of object)",
+    "message": "line 3, column 15: not valid JSON (Expecting ':' delimiter)",
     "line": 3
   }
 }

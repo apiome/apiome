@@ -152,7 +152,7 @@ test("README documents install, configuration, and examples", () => {
   assert.match(raw, /apiome import arazzo/);
   assert.match(raw, /apiome paths list/);
   assert.match(raw, /apiome operations show/);
-  assert.match(raw, /apiome workflows list/);
+  assert.match(raw, /apiome arazzo list/);
   assert.match(raw, /import → inspect → export/);
 });
 

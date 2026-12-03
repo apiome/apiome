@@ -5,6 +5,7 @@ from __future__ import annotations
 from pathlib import Path
 
 import pytest
+import typer.rich_utils
 from pydantic_settings import SettingsConfigDict
 
 from apiome_cli import config as config_module
@@ -31,6 +32,16 @@ def isolate_user_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     isolated_cwd = tmp_path / "cwd"
     isolated_cwd.mkdir()
     monkeypatch.chdir(isolated_cwd)
+
+
+@pytest.fixture(autouse=True)
+def plain_help_and_usage_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Write help and usage errors without colour, in CI as on a developer's machine.
+
+    Typer forces colour when ``GITHUB_ACTIONS`` is set. The escape codes then split option names, so
+    a test that looks for ``--save-trace`` passes locally and fails in CI.
+    """
+    monkeypatch.setattr(typer.rich_utils, "FORCE_TERMINAL", False)
 
 
 @pytest.fixture

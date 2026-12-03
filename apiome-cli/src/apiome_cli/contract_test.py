@@ -755,7 +755,11 @@ def detect_build_url(environ: Mapping[str, str]) -> str | None:
         The build's URL (GitHub Actions, GitLab, Jenkins, Buildkite, CircleCI, Bitbucket, Azure
         Pipelines), or ``None`` outside CI.
     """
-    get = lambda name: (environ.get(name) or "").strip()
+
+    def get(name: str) -> str:
+        """The variable's value, trimmed; empty when it is not set."""
+        return (environ.get(name) or "").strip()
+
     if get("GITHUB_SERVER_URL") and get("GITHUB_REPOSITORY") and get("GITHUB_RUN_ID"):
         return f"{get('GITHUB_SERVER_URL')}/{get('GITHUB_REPOSITORY')}/actions/runs/{get('GITHUB_RUN_ID')}"
     for name in ("CI_JOB_URL", "BUILDKITE_BUILD_URL", "CIRCLE_BUILD_URL", "BUILD_URL"):
