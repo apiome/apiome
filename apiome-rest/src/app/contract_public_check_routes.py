@@ -16,12 +16,13 @@ from starlette.concurrency import run_in_threadpool
 
 from .config import settings
 from .contract_check_service import CheckError
+from .contract_payload import is_payload
 from .contract_public_check import (
     PublicCheckBody,
-    check_public_exchange,
+    check_public_input,
     find_public_version,
     public_spec,
-    read_public_exchange,
+    read_public_input,
 )
 from .contracts_limits import (
     KIND_PUBLIC_CHECK,
@@ -63,10 +64,10 @@ def _run(tenant_slug: str, project_slug: str, version_slug: str, body_bytes: byt
     try:
         row = find_public_version(db, tenant_slug, project_slug, version_slug)
         enforce_public_check_project_budget(str(row["id"]))
-        exchange = read_public_exchange(body_bytes)
-        report = check_public_exchange(
-            public_spec(db, row, tenant_slug),
-            exchange,
+        checked = read_public_input(body_bytes)
+        report = check_public_input(
+            public_spec(db, row, tenant_slug, for_payload=is_payload(checked)),
+            checked,
             time_budget_seconds=settings.contracts_public_check_time_budget_seconds,
         )
     except CheckError as exc:
@@ -80,10 +81,14 @@ def _run(tenant_slug: str, project_slug: str, version_slug: str, body_bytes: byt
     "/tenants/{tenant_slug}/projects/{project_slug}/versions/{version_slug}/check",
     summary="Check a payload against a published public version (no auth)",
     description=(
-        "Check **one** exchange — a request, a response or both — against a published, public version, without an "
-        "account. Nothing is stored. The anonymous counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; "
+        "Check **one** exchange — a request, a response or both — or **one** payload for a schema against a "
+        "published, public version, without an account. Nothing is stored. The anonymous counterpart of "
+        "`POST /v1/tenants/{tenant_slug}/contracts/check`; "
         "Browse's **Check a payload** calls it.\n\n"
-        "The exchange is checked against the document `GET /v1/schema` serves (operations marked `x-private` are "
+        "Send exactly one of `exchange` and `payload`. `payload` (SCT-9.11) is an `apiome.contract.payload/v1` "
+        "document: the payload and the schema's name or JSON Pointer; the version must be OpenAPI and needs no "
+        "operations. Both spend the same limits.\n\n"
+        "It is checked against the document `GET /v1/schema` serves (operations marked `x-private` are "
         "not in it), with the `balanced` profile and the `provider` reading. There is no batch, raw text, spec "
         "upload, ignore rule or base path. The report is the check report with `exchanges` (one entry) and "
         "`verdict`, without the summary and coverage.\n\n"
@@ -101,7 +106,7 @@ def _run(tenant_slug: str, project_slug: str, version_slug: str, body_bytes: byt
     response_class=JSONResponse,
     responses={
         200: {
-            "description": "The check report of the one exchange.",
+            "description": "The check report of the one exchange or payload.",
             "content": {"application/json": {"schema": {"type": "object", "additionalProperties": True}}},
         },
         403: {"description": "`contracts-public-check-disabled`: the project's owner turned the check off."},
@@ -119,8 +124,9 @@ def _run(tenant_slug: str, project_slug: str, version_slug: str, body_bytes: byt
         },
         422: {
             "description": (
-                "`contracts-check-request-invalid` (not one exchange), `contracts-check-input-unreadable` or "
-                "`contracts-check-spec-unreadable` (the version has no HTTP operations)."
+                "`contracts-check-request-invalid` (not one exchange or one payload), "
+                "`contracts-check-input-unreadable` or `contracts-check-spec-unreadable` (the version has no HTTP "
+                "operations or, for a payload, is not OpenAPI)."
             )
         },
         429: {"description": "`contracts-check-rate-limited`: over a budget; see `Retry-After`."},
@@ -132,7 +138,7 @@ async def check_public_payload(
     version_slug: str,
     body_bytes: bytes = Depends(read_public_check_body),
 ) -> JSONResponse:
-    """Check one exchange against a published, public version.
+    """Check one exchange, or one payload for a schema, against a published, public version.
 
     Args:
         tenant_slug: The organization's slug.

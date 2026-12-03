@@ -2,7 +2,8 @@
 
 ``mcpTools`` in ``docs/contracts-permission-matrix.json`` lists every MCP tool of the area. Each row must:
 
-* mirror a row of the REST table, so the tool needs the same permission as the same call over REST;
+* mirror a row of the REST table (or name the mounted route it mirrors), so the tool needs the same
+  permission as the same call over REST;
 * name an internal route that is mounted and fail-closed behind the internal service token;
 * name a tool apiome-mcp registers (and every ``contract_*`` tool apiome-mcp registers has a row);
 * never say *pact* in the tool's description (SCT-1.1 naming gate);
@@ -11,6 +12,7 @@
 
 from __future__ import annotations
 
+import inspect
 import json
 import re
 from pathlib import Path
@@ -20,6 +22,7 @@ import pytest
 
 from app.contracts_audit import AUDIT_ACTIONS
 from app.main import app
+from app.schema_validation_routes import validate_instance_against_schema
 
 _ROOT = Path(__file__).resolve().parents[2]
 MATRIX: Dict[str, Any] = json.loads((_ROOT / "docs" / "contracts-permission-matrix.json").read_text("utf-8"))
@@ -47,8 +50,21 @@ def test_rows_are_unique() -> None:
 
 @pytest.mark.parametrize("row", TOOLS, ids=lambda row: row["tool"])
 def test_each_tool_mirrors_a_rest_row_and_names_a_mounted_route(row: Dict[str, Any]) -> None:
-    assert row["mirrors"] in REST_ROWS
+    assert ("mirrors" in row) != ("mirrorsRoute" in row)
+    if "mirrors" in row:
+        assert row["mirrors"] in REST_ROWS
+    else:
+        assert row["mirrorsRoute"]["path"] in _MOUNTED
     assert row["route"] in _MOUNTED
+
+
+def test_the_schema_check_mirrors_the_validate_route_and_its_permission() -> None:
+    """SCT-9.11: the one tool over a route outside the Contracts table needs what that route enforces."""
+    [row] = [row for row in TOOLS if "mirrorsRoute" in row]
+    assert row["tool"] == "contract_schema_check"
+    assert row["mirrorsRoute"]["permission"] == "types:view"
+    source = inspect.getsource(validate_instance_against_schema)
+    assert "Resource.TYPES, Action.VIEW" in source
 
 
 @pytest.mark.parametrize("row", TOOLS, ids=lambda row: row["tool"])
@@ -71,5 +87,5 @@ def test_only_the_stored_write_sits_behind_the_agent_switch() -> None:
 
 def test_the_checks_mirror_the_stateless_check_rows() -> None:
     for row in TOOLS:
-        if row["mirrors"] in {"check", "check_trace"}:
+        if row.get("mirrors") in {"check", "check_trace"}:
             assert REST_ROWS[row["mirrors"]]["scope"] == "contracts:check"

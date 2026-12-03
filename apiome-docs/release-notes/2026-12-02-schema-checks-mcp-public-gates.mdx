@@ -1,0 +1,25 @@
+---
+slug: schema-checks-mcp-public-gates
+title: "Schema checks for agents, on published pages and in the gates"
+description: "Agents and readers without an account can check a payload against a schema, and the gates name it."
+authors: [apiome]
+---
+
+Checking a payload against a schema now works everywhere Contracts does.
+
+{/* truncate */}
+
+- **Agents** have `contract_schema_check`: one payload, one schema, the verdict and the findings. Nothing is
+  stored. See [From an AI agent](/ship/contracts/check-a-payload#from-an-ai-agent).
+- **Published pages**: **Check a payload** offers **A schema** on each operation, and has its own button beside
+  **Schemas**, so a version without operations has it too. The project's switch and the limits are the ones it
+  already had, and they count payloads and exchanges together. See
+  [Browse published specs](/ship/browse-published-specs#check-a-payload-schema).
+- **Publish and deploy**: the Contracts card, the `contract-tests` signal, the pull request and `apiome checks`
+  name the schema of a failing schema case. So do the notification, the email and the webhooks, where
+  `failingCases[].schema` and `finding.schema` are new.
+- **Fixed**: on a version with no HTTP operations, a failing schema case did not hold back publish or deploy. The
+  gate said the version could not be checked.
+- **Consumers**: a schema case names no operation, and a consumer's surface is made of operations, so the case
+  is left out and **Could not be resolved** says which schema. See
+  [Schema cases declare nothing](/ship/contracts/contracts-gates#schema-cases-declare-nothing).

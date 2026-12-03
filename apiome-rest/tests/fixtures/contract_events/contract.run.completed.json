@@ -33,10 +33,12 @@
   "failingCases": [
     {
       "name": "Create a card payment",
+      "schema": null,
       "code": "response.body.undeclared"
     },
     {
       "name": "Refund twice",
+      "schema": null,
       "code": null
     }
   ],

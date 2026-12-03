@@ -47,7 +47,7 @@ from .consumer_binding_store import (
     list_bindings,
     usage_by_consumer,
 )
-from .consumer_contract import ConsumerSummary, ConsumerValidationError, declared_records, merged_surface
+from .consumer_contract import ConsumerSummary, ConsumerValidationError, declared_records, declares_use, merged_surface
 from .consumer_contract_routes import _http_error, _tenant_id
 from .consumer_contract_store import (
     actor_from_auth,
@@ -481,7 +481,8 @@ def read_consumer_runtime(
             rows = usage_by_consumer(db, tenant_id, project_id, since=since, until=until)
         else:
             consumer = get_consumer(tenant_id, project_id, consumer_ref)
-            records = [use.surface for use in saved_contracts_of(tenant_id, consumer) if use.surface is not None]
+            saved = [use.surface for use in saved_contracts_of(tenant_id, consumer) if use.surface is not None]
+            records = [surface for surface in saved if declares_use(surface)]
             try:
                 records.insert(0, current_contract(tenant_id, consumer.id))
             except ConsumerValidationError:

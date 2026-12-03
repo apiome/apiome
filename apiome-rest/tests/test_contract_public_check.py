@@ -66,6 +66,21 @@ ROW: Dict[str, Any] = {
     "project_slug": "pets",
     "version_label": "1.0.0",
     "public_payload_check": True,
+    "source_format": "openapi",
+}
+
+#: The published document with named schemas; the second one has nothing to call.
+SCHEMAS: Dict[str, Any] = {
+    "Pet": {
+        "type": "object",
+        "required": ["name"],
+        "properties": {"name": {"type": "string"}, "slug": {"type": "string", "pattern": BACKTRACKING}},
+    }
+}
+TYPES_ONLY: Dict[str, Any] = {
+    "openapi": "3.1.0",
+    "info": {"title": "T", "version": "1"},
+    "components": {"schemas": SCHEMAS},
 }
 
 
@@ -82,6 +97,11 @@ def exchange(body: Any) -> Dict[str, Any]:
             },
         }
     }
+
+
+def payload(json_body: Any, schema: str = "Pet", **extra: Any) -> Dict[str, Any]:
+    """A request body for one payload against a schema."""
+    return {"payload": {"schema": schema, "body": {"json": json_body}, **extra}}
 
 
 @pytest.fixture(autouse=True)
@@ -266,6 +286,104 @@ def test_a_version_without_operations_is_unreadable(lookup: MagicMock) -> None:
     """Nothing to check against is 422."""
     lookup.render.return_value.json.return_value = {"openapi": "3.1.0", "paths": {}}
     assert code_of(client.post(URL, json=exchange({}))) == "contracts-check-spec-unreadable"
+
+
+# --- a payload against a schema (SCT-9.11) -------------------------------------------------------
+
+
+@pytest.mark.parametrize("document", [{**DOCUMENT, "components": {"schemas": SCHEMAS}}, TYPES_ONLY])
+def test_a_payload_is_checked_against_a_published_schema(lookup: MagicMock, document: Dict[str, Any]) -> None:
+    """By name or pointer, with or without operations; the report is the exchange's, and has no id."""
+    lookup.render.return_value.json.return_value = document
+    response = client.post(URL, json=payload({"name": 7}))
+    assert response.status_code == 200, response.text
+    report = response.json()
+    assert set(report) == {"format", "spec", "profile", "mode", "verdict", "exchanges"}
+    assert (report["verdict"], report["profile"], report["mode"]) == ("failed", "balanced", "provider")
+    [entry] = report["exchanges"]
+    assert entry["kind"] == "schema" and entry["target"] == {"name": "Pet", "pointer": "/components/schemas/Pet"}
+    assert [(f["code"], f["exchangePointer"]) for f in entry["findings"]] == [("payload.schema", "/name")]
+    assert "revision-id" not in response.text and "tenant-id" not in response.text
+    by_pointer = client.post(URL, json=payload({"name": "Rex"}, "/components/schemas/Pet"))
+    assert by_pointer.json()["verdict"] == "passed"
+    assert lookup.render.call_args.args[1] == KIND_OPENAPI
+    assert check_counts() == {"public-check": {"ok": 2}}
+
+
+def test_an_unknown_public_schema_fails_and_a_body_that_is_not_json_is_unchecked(lookup: MagicMock) -> None:
+    lookup.render.return_value.json.return_value = TYPES_ONLY
+    unknown = client.post(URL, json=payload({}, "Pat")).json()["exchanges"][0]
+    assert unknown["verdict"] == "failed" and unknown["findings"][0]["code"] == "payload.target"
+    text = client.post(URL, json={"payload": {"schema": "Pet", "body": {"text": "<pet/>"}}})
+    assert text.json()["verdict"] == "unchecked"
+
+
+def test_a_version_of_another_format_takes_no_payload(lookup: MagicMock) -> None:
+    """Its document can drop what the author wrote, so nothing may read as passed there."""
+    lookup.render.return_value.json.return_value = TYPES_ONLY
+    lookup.get_public_version_source_projection.return_value = {**ROW, "source_format": "avro"}
+    response = client.post(URL, json=payload({"name": "Rex"}))
+    assert response.status_code == 422 and code_of(response) == "contracts-check-spec-unreadable"
+
+
+@pytest.mark.parametrize(
+    "body",
+    [
+        {},
+        {**exchange({}), **payload({})},
+        {"payload": [payload({})["payload"]]},
+        {"payloads": [payload({})["payload"]]},
+        {"payload": {"schema": "Pet"}},
+        {"payload": {"body": {"json": {}}}},
+        {**payload({}), "ignore": [{"code": "payload.schema", "reason": "x"}]},
+        {**payload({}), "profile": "lenient"},
+    ],
+)
+def test_one_payload_only(lookup: MagicMock, body: Any) -> None:
+    """No batch, options or second input."""
+    response = client.post(URL, json=body)
+    assert response.status_code == 422, response.text
+    assert code_of(response) in {"contracts-check-request-invalid", "contracts-check-input-unreadable"}
+
+
+@pytest.mark.parametrize("switch", [False, None])
+def test_the_switch_covers_payloads(lookup: MagicMock, switch: Optional[bool]) -> None:
+    lookup.get_public_version_source_projection.return_value = {**ROW, "public_payload_check": switch}
+    assert code_of(client.post(URL, json=payload({}))) == "contracts-public-check-disabled"
+    lookup.render.assert_not_called()
+
+
+def test_payloads_and_exchanges_spend_the_same_budgets(lookup: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """The address's and the project's budgets, and the body limit, hold for payloads."""
+    lookup.render.return_value.json.return_value = {**DOCUMENT, "components": {"schemas": SCHEMAS}}
+    monkeypatch.setattr(settings, "contracts_public_check_rate_limit_per_minute", 2)
+    assert client.post(URL, json=exchange({"name": "Rex"})).status_code == 200
+    assert client.post(URL, json=payload({"name": "Rex"})).status_code == 200
+    limited = client.post(URL, json=payload({"name": "Rex"}))
+    assert code_of(limited) == "contracts-check-rate-limited" and int(limited.headers["retry-after"]) >= 1
+
+    reset_contract_check_state()
+    monkeypatch.setattr(settings, "contracts_public_check_rate_limit_per_minute", 100)
+    monkeypatch.setattr(settings, "contracts_public_check_project_rate_limit_per_minute", 1)
+    assert client.post(URL, json=payload({"name": "Rex"})).status_code == 200
+    assert code_of(client.post(URL, json=payload({"name": "Rex"}))) == "contracts-check-rate-limited"
+    assert code_of(client.post(URL, json=exchange({"name": "Rex"}))) == "contracts-check-rate-limited"
+
+    monkeypatch.setattr(settings, "contracts_public_check_max_bytes", 100)
+    assert code_of(client.post(URL, json=payload({"name": "x" * 200}))) == "contracts-check-too-large"
+
+
+def test_a_payload_has_the_time_budget(lookup: MagicMock, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A backtracking pattern, reading the schemas and a nesting bomb are all bounded."""
+    lookup.render.return_value.json.return_value = TYPES_ONLY
+    started = time.monotonic()
+    response = client.post(URL, json=payload({"name": "Rex", "slug": "a" * 5_000 + "!"}))
+    assert time.monotonic() - started < 10
+    assert response.status_code == 413 and code_of(response) == "contracts-check-over-time-budget"
+    nested = "[" * 60_000 + "]" * 60_000
+    assert client.post(URL, json={"payload": {"schema": "Pet", "body": {"text": nested}}}).status_code in (200, 422)
+    monkeypatch.setattr(settings, "contracts_public_check_time_budget_seconds", 1e-9)
+    assert code_of(client.post(URL, json=payload({"name": "Rex"}))) == "contracts-check-over-time-budget"
 
 
 # --- bounded validation -----------------------------------------------------------------------

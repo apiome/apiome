@@ -490,6 +490,7 @@ host](../../getting-started/connect-an-mcp-host.mdx)) and it gets these tools:
 | --- | --- |
 | `contract_check` | Checks one or more exchanges (`exchange`, or raw `input` such as a HAR or a curl command) against `spec`, for example `project/petstore/1.0.0`. Stores nothing. |
 | `contract_trace_check` | Checks a recorded run of an Arazzo workflow, step by step. Stores nothing. |
+| `contract_schema_check` | Checks one payload, with no request or response around it, against one `schema`, for example `project/shop/2.0.0/Order`. Stores nothing. |
 | `contract_list`, `contract_get` | List the workspace's saved contracts, and read one with a summary of its cases — never a case's recorded request or response. |
 | `contract_run_get` | Reads one run of a saved contract and its report. |
 | `contract_run_start` | Starts a run of a saved contract. Off unless the workspace allows it — see below. |
@@ -501,8 +502,14 @@ back, failures first, with `entriesTotal` and `entriesTruncated` saying what was
 unreadable input is refused with the same code as the API (for example
 `contracts-check-reference-not-found`).
 
-**Who the agent acts as.** The key acts as the person who created it. Checks need **view** on
-**Versions**, the reads need **view** on **Contracts**, and starting a run needs **create** on
+**A payload for a schema.** `contract_schema_check` asks the [validate route](#against-a-schema) and takes the
+same references, `pointer`, `profile`, `mode` and `ignore`. Give the JSON value as `payload`, or text as
+`payload_text` (for XML, and for the JSON value `null`). The answer holds `valid`, `source` and the Contracts
+`report`, with at most `max_findings` findings (25 by default, 100 at most), errors first; `findingsTotal` and
+`findingsTruncated` say what was left out.
+
+**Who the agent acts as.** The key acts as the person who created it. Checks of exchanges and traces need
+**view** on **Versions**, the schema check **view** on **Types**, the reads need **view** on **Contracts**, and starting a run needs **create** on
 **Contracts**. The key must not be limited to projects, because contracts belong to the whole
 workspace.
 
@@ -513,6 +520,21 @@ While it is off the tool is refused with `mcp-contract-agent-action-off`, and ea
 to the [access audit](../../govern/access-audit.mdx) as `contracts.agent.refused`. A run an agent
 starts is audited as `contracts.run.create` like any other, and its message says an agent started it.
 Checking and reading are never affected by the switch.
+
+## Published pages
+
+Anyone can check a payload on a public version's page in Browse or the portal, without an account: against an
+operation, or against **A schema** of the version.
+
+1. **Open a version page** and **click "Check a payload"** beside **Schemas**. On an operation, **click "Check a
+   payload"** and pick **A schema**.
+2. **Choose the schema** and **type the payload**.
+3. **Click "Check"**.
+
+The check uses **Balanced** and the **Provider** reading, keeps nothing, and takes one payload at a time.
+Payloads and exchanges share one switch and one set of limits: checks a minute per address and per project,
+body size, and time. Only a version that is an OpenAPI document offers its schemas. See
+[Browse published specs](../browse-published-specs.md#check-a-payload).
 
 ## From the API
 

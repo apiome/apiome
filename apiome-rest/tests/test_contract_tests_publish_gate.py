@@ -63,11 +63,11 @@ PASSING = _row("ledger")
 PENDING = _row("refunds", state=None)
 
 
-def _case(run: str = "run-checkout", findings: Any = None) -> Dict[str, Any]:
+def _case(run: str = "run-checkout", findings: Any = None, **about: Any) -> Dict[str, Any]:
     ignored = {"severity": "error", "ignored": {"reason": "x"}, "code": "a", "message": "Ignored."}
     warning = {"severity": "warning", "code": "b", "message": "A warning."}
     error = {"severity": "error", "code": "response.body.schema", "message": "id is not a string."}
-    entry = {"findings": [ignored, warning, error] if findings is None else findings}
+    entry = {"findings": [ignored, warning, error] if findings is None else findings, **about}
     return {"run_id": run, "name": "Create a payment", "entry": entry}
 
 
@@ -160,6 +160,7 @@ def test_failing_contracts_come_first_with_owner_run_and_first_counting_finding(
     assert first["run"] == 7
     assert first["finding"] == {
         "case": "Create a payment",
+        "schema": None,
         "code": "response.body.schema",
         "message": "id is not a string.",
     }
@@ -170,6 +171,35 @@ def test_failing_contracts_come_first_with_owner_run_and_first_counting_finding(
 def test_a_case_that_fails_without_an_error_finding_still_says_so():
     contract = _assess([FAILING], cases=[_case(findings=[])]).contracts[0]
     assert contract["finding"]["message"] == "The case did not end as it expects."
+
+
+def test_a_failing_schema_case_names_its_schema():
+    """SCT-9.11: the card, the signal and the refusal read the same finding."""
+    target = {"name": "Order", "pointer": "/components/schemas/Order"}
+    case = _case(kind="schema", target=target)
+    assert _assess([FAILING], cases=[case]).contracts[0]["finding"]["schema"] == target
+    unnamed = _case(kind="schema", target={"name": None, "pointer": "/paths/~1a/get"}, findings=[])
+    finding = _assess([FAILING], cases=[unnamed]).contracts[0]["finding"]
+    assert finding["schema"] == {"name": None, "pointer": "/paths/~1a/get"}
+    assert finding["message"] == "The case did not end as it expects."
+
+
+@pytest.mark.parametrize(("schema_cases", "options"), [(True, {"require_operations": False}), (False, {})])
+def test_a_version_with_nothing_to_call_is_read_for_schema_cases(schema_cases, options):
+    """As a run reads it, so a broken schema case is not lost as `unavailable`."""
+    database = _database([FAILING])
+    answer = database.execute_query.side_effect
+    database.execute_query.side_effect = lambda sql, params=None: (
+        [{"schema_cases": schema_cases}] if sql == gate._BOUND_SQL else answer(sql, params)
+    )
+    asked: List[Dict[str, Any]] = []
+
+    def loader(ref: str, *, tenant_id: str, database: Any, **kw: Any) -> Any:
+        asked.append(kw)
+        return SimpleNamespace(document=_SPEC)
+
+    assert _assess([], database=database, loader=loader).blocked
+    assert asked == [options]
 
 
 def test_only_missing_runs_are_queued():

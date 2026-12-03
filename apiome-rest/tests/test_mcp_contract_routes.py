@@ -1,6 +1,6 @@
 """Contracts for the MCP tools — SCT-5.6 (#7401).
 
-``POST /v1/internal/mcp/contracts/{check,check-trace,list,get,run-get,run-start}`` without a database:
+``POST /v1/internal/mcp/contracts/{check,check-trace,check-schema,list,get,run-get,run-start}`` without a database:
 
 * every route is fail-closed behind ``X-Internal-Service-Token`` and refuses unknown body fields;
 * the key is re-read and acts as its owner: an unknown, revoked or ownerless key is refused with its code,
@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import json
 from typing import Any, Dict, Iterator
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from fastapi import HTTPException, Response
@@ -24,6 +24,7 @@ from fastapi.testclient import TestClient
 from app import mcp_contract_routes as routes
 from app.config import settings
 from app.main import app
+from app.permissions import Action, Resource
 
 client = TestClient(app)
 
@@ -39,6 +40,7 @@ _IDS = {"tenantId": TENANT, "keyId": KEY}
 _BODIES: Dict[str, Dict[str, Any]] = {
     "check": {"check": {"spec": "project/pets/1.0.0", "exchanges": []}},
     "check-trace": {"check": {"workflow": "project/flows/1.0.0"}},
+    "check-schema": {"schemaRef": "project/pets/1.0.0/Pet", "check": {"instance": {"id": 1}}},
     "list": {},
     "get": {"contract": "orders"},
     "run-get": {"contract": "orders", "run": 3},
@@ -261,3 +263,66 @@ def test_the_switch_is_off_without_a_settings_row() -> None:
         assert routes.agents_may_start_runs(TENANT) is False
     with patch.object(routes.db, "execute_query", return_value=[{"agent_run_start": True}]):
         assert routes.agents_may_start_runs(TENANT) is True
+
+
+# ------------------------------------------------------------------------------- the schema check
+
+
+def _schema_answer(errors: int = 3) -> Response:
+    findings = [{"code": "payload.undeclared", "severity": "info", "ignored": None}]
+    findings += [{"code": "payload.schema", "severity": "error", "ignored": {"reason": "known"}}]
+    findings += [{"code": "payload.schema", "severity": "error", "ignored": None, "n": n} for n in range(errors)]
+    counts = {"errors": errors}
+    report = {"kind": "schema", "verdict": "failed", "findings": findings, "unchecked": [], "counts": counts}
+    plain = {"valid": False, "findings": [{}] * 9, "total_findings": 9, "truncated": False}
+    return Response(content=json.dumps({"ok": True, **plain, "report": report}))
+
+
+def _check_schema(route: AsyncMock, **body: Any) -> Any:
+    with patch.object(routes.schema_validation_routes, "validate_instance_against_schema", route):
+        return client.post(
+            f"{BASE}/check-schema", json={**_IDS, **_BODIES["check-schema"], **body}, headers=HEADERS
+        )
+
+
+def test_the_schema_check_calls_the_validate_route_as_the_key_owner(mocks: Dict[str, MagicMock]) -> None:
+    """It always asks for the Contracts report; plain JSON Schema findings are not sent twice."""
+    route = AsyncMock(return_value=_schema_answer())
+    answer = _check_schema(route, maxFindings=2)
+    assert answer.status_code == 200, answer.text
+    _, reference, request, auth, accept = route.call_args.args
+    assert reference == "project/pets/1.0.0/Pet" and auth["user_id"] == OWNER and accept is None
+    assert request.instance == {"id": 1} and request.profile == "balanced"
+    data = answer.json()
+    assert data["valid"] is False and "findings" not in data and "total_findings" not in data
+    report = data["report"]
+    assert [finding.get("n") for finding in report["findings"]] == [0, 1]
+    assert (report["findingsTotal"], report["findingsTruncated"]) == (5, True)
+    assert report["counts"] == {"errors": 3} and report["uncheckedTruncated"] is False
+
+
+def test_the_schema_check_keeps_the_options_and_a_null_payload(mocks: Dict[str, MagicMock]) -> None:
+    route = AsyncMock(return_value=_schema_answer())
+    assert _check_schema(route, check={"instance": None, "mode": "consumer"}).status_code == 200
+    request = route.call_args.args[2]
+    assert request.mode == "consumer" and request.profile is None and "instance" in request.model_fields_set
+    _check_schema(route, check={"instance": None})
+    assert "instance" in route.call_args.args[2].model_fields_set
+
+
+def test_the_schema_check_enforces_the_validate_routes_permission() -> None:
+    """The real handler runs, so an owner without ``types:view`` is refused before anything is read."""
+    with (
+        patch.object(routes, "key_auth_data", return_value=dict(_AUTH)),
+        patch.object(
+            routes.schema_validation_routes, "enforce_permission", side_effect=HTTPException(403, detail="no")
+        ) as enforce,
+    ):
+        answer = client.post(f"{BASE}/check-schema", json={**_IDS, **_BODIES["check-schema"]}, headers=HEADERS)
+    assert answer.status_code == 403
+    assert enforce.call_args.args[2:4] == (Resource.TYPES, Action.VIEW)
+
+
+def test_the_schema_check_bounds_max_findings(mocks: Dict[str, MagicMock]) -> None:
+    for value in (0, routes.MAX_ENTRIES + 1):
+        assert _check_schema(AsyncMock(), maxFindings=value).status_code == 422

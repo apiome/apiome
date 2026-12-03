@@ -34,6 +34,7 @@ __all__ = [
     "ValidationBudgetError",
     "bounded_validation",
     "bounded_validator",
+    "check_validation_budget",
     "pattern_found",
 ]
 
@@ -119,6 +120,17 @@ def bounded_validation(seconds: float) -> Iterator[ValidationBudget]:
         yield budget
     finally:
         _active.reset(token)
+
+
+def check_validation_budget() -> None:
+    """Stop when the active budget, if any, has run out: for validation work outside a validator.
+
+    Raises:
+        ValidationBudgetError: When a budget is active and no time is left.
+    """
+    budget = _active.get()
+    if budget is not None:
+        budget.remaining()
 
 
 def _canonical(value: Any) -> Any:

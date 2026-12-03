@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
@@ -209,6 +210,14 @@ def test_policies_keep_their_fingerprint_while_the_component_is_advisory():
     assert policy_fingerprint(explicit) == policy_fingerprint(DEFAULT_POLICY)
     required = policy_from_body({"components": {COMPONENT_CONTRACT_TESTS: "required"}})
     assert requirements_fingerprint(required) != requirements_fingerprint(DEFAULT_POLICY)
+
+
+def test_the_pull_request_names_the_schema_of_a_failing_schema_case(fake, provider, evidence):  # noqa: F811
+    bound = _bound("failed")
+    finding = {**bound.contracts[0]["finding"], "schema": {"name": "Order", "pointer": "/components/schemas/Order"}}
+    evidence.saved_contracts = replace(bound, contracts=({**bound.contracts[0], "finding": finding},))
+    summary = _run(provider).check.check.summary
+    assert "- Contract `c0` failed in run #148 on schema `Order`: receiptUrl is new." in summary
 
 
 def test_a_failing_contract_is_reported_and_decides_only_when_required(fake, provider, evidence):  # noqa: F811

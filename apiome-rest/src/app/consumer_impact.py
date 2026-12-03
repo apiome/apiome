@@ -66,6 +66,7 @@ from .consumer_contract import (
     ConsumerContractOperation,
     ConsumerSummary,
     declared_records,
+    declares_use,
     merged_surface,
 )
 
@@ -855,7 +856,7 @@ def analyze_consumer_impact(
                 (None, _match_surface(changes, change_segments, document_wide, contract.surface.operations))
             )
         for use in summary.saved_contracts:
-            if use.surface is None:
+            if use.surface is None or not declares_use(use.surface):
                 continue
             found = _match_surface(changes, change_segments, document_wide, use.surface.surface.operations)
             surfaces.append((use.slug, found))

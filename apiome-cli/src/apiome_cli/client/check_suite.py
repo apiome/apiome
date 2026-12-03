@@ -76,9 +76,14 @@ def _failing_contract_lines(components: list[Mapping[str, Any]]) -> list[str]:
         if component.get("component") != "contract-tests":
             continue
         for contract in (component.get("evidence") or {}).get("failingContracts") or []:
-            message = (contract.get("finding") or {}).get("message")
+            finding = contract.get("finding") or {}
+            message = finding.get("message")
+            # A failing schema case (SCT-9.11) names the schema its payload was checked against.
+            target = finding.get("schema") or {}
+            schema = target.get("name") or target.get("pointer")
             lines.append(
                 f"  contract {contract.get('slug')} failed in run #{contract.get('run')}"
+                + (f" on schema {schema}" if schema else "")
                 + (f": {message}" if message else "")
             )
     return lines

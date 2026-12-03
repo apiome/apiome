@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.760.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.761.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `browse` · 20 operations
 
@@ -379,9 +379,11 @@ Operation id: `list_public_browse_versions_v1_browse_tenants__tenant_slug__proje
 
 **Check a payload against a published public version (no auth)**
 
-Check **one** exchange — a request, a response or both — against a published, public version, without an account. Nothing is stored. The anonymous counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; Browse's **Check a payload** calls it.
+Check **one** exchange — a request, a response or both — or **one** payload for a schema against a published, public version, without an account. Nothing is stored. The anonymous counterpart of `POST /v1/tenants/{tenant_slug}/contracts/check`; Browse's **Check a payload** calls it.
 
-The exchange is checked against the document `GET /v1/schema` serves (operations marked `x-private` are not in it), with the `balanced` profile and the `provider` reading. There is no batch, raw text, spec upload, ignore rule or base path. The report is the check report with `exchanges` (one entry) and `verdict`, without the summary and coverage.
+Send exactly one of `exchange` and `payload`. `payload` (SCT-9.11) is an `apiome.contract.payload/v1` document: the payload and the schema's name or JSON Pointer; the version must be OpenAPI and needs no operations. Both spend the same limits.
+
+It is checked against the document `GET /v1/schema` serves (operations marked `x-private` are not in it), with the `balanced` profile and the `provider` reading. There is no batch, raw text, spec upload, ignore rule or base path. The report is the check report with `exchanges` (one entry) and `verdict`, without the summary and coverage.
 
 Limits: `contracts_public_check_rate_limit_per_minute` checks per address, `contracts_public_check_project_rate_limit_per_minute` per project, a body of `contracts_public_check_max_bytes`, and `contracts_public_check_time_budget_seconds` of validation. The project's owner can turn the check off (`publicPayloadCheck` on the project).
 
@@ -403,17 +405,18 @@ Request body for check a payload against a published public version (no auth).
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `exchange` | object | yes | One exchange, as in an `apiome.contract.exchange/v1` document: a `request`, a `response` or both. `operation` (`operationId`, or `method` and `path`) names the operation when the request does not. |
+| `exchange` | object or null | no | One exchange, as in an `apiome.contract.exchange/v1` document: a `request`, a `response` or both. `operation` (`operationId`, or `method` and `path`) names the operation when the request does not. |
+| `payload` | object or null | no | Instead of `exchange`, one `apiome.contract.payload/v1` document: a payload and the schema it is checked against. `schema` is a component schema's name, or the JSON Pointer of a schema in the document; `body` holds the payload as `json`, `text` or `base64`. |
 
 **Responses**
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | The check report of the one exchange. | `application/json` object |
+| 200 | The check report of the one exchange or payload. | `application/json` object |
 | 403 | `contracts-public-check-disabled`: the project's owner turned the check off. | — |
 | 404 | `contracts-check-reference-not-found`: no published public version matches the slugs (private, draft and unknown versions are indistinguishable). | — |
 | 413 | `contracts-check-too-large` (body over the limit), `contracts-check-limit-exceeded` or `contracts-check-over-time-budget`. | — |
-| 422 | `contracts-check-request-invalid` (not one exchange), `contracts-check-input-unreadable` or `contracts-check-spec-unreadable` (the version has no HTTP operations). | — |
+| 422 | `contracts-check-request-invalid` (not one exchange or one payload), `contracts-check-input-unreadable` or `contracts-check-spec-unreadable` (the version has no HTTP operations or, for a payload, is not OpenAPI). | — |
 | 429 | `contracts-check-rate-limited`: over a budget; see `Retry-After`. | — |
 
 ## `POST /v1/browse/tenants/{tenant_slug}/projects/{project_slug}/versions/{version_slug}/export/document` {#emit-public-export-document-v1-browse-tenants-tenant-slug-projects-project-slug-versions-version-slug-export-document-post}

@@ -68,6 +68,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from pydantic.alias_generators import to_camel
 
 from .consumer_impact import ConsumerImpactReport
+from .contract_case_schema import schema_label
 from .deploy_gate import (
     STATUS_FAIL,
     STATUS_NOT_CONFIGURED,
@@ -1521,9 +1522,13 @@ def _evidence_lines(component: SuiteComponent) -> List[str]:
             lines.append(f"- SDK kit `{evidence['kitDigest']}`")
     elif component.component == COMPONENT_CONTRACT_TESTS:
         for contract in (evidence.get("failingContracts") or [])[:MAX_LISTED_EVIDENCE]:
-            message = (contract.get("finding") or {}).get("message")
+            finding = contract.get("finding") or {}
+            message, schema = finding.get("message"), schema_label(finding.get("schema"))
+            where = f" on schema `{_cell(schema)}`" if schema else ""
             why = f": {_cell(message)}" if message else ""
-            lines.append(f"- Contract `{_cell(contract.get('slug'))}` failed in run #{contract.get('run')}{why}")
+            lines.append(
+                f"- Contract `{_cell(contract.get('slug'))}` failed in run #{contract.get('run')}{where}{why}"
+            )
     return lines
 
 

@@ -7,7 +7,21 @@ from typing import Any, Dict, List, Optional
 import pytest
 
 from app import contract_run_service
-from app.consumer_contract import SOURCE_CONTRACT, contract_pointers
+from app.change_taxonomy import classify_openapi_changes
+from app.consumer_contract import (
+    REASON_SCHEMA_WITHOUT_OPERATION,
+    SOURCE_CONTRACT,
+    ConsumerContractRecord,
+    ConsumerContractSurface,
+    ConsumerRecord,
+    ConsumerSummary,
+    SavedContractUse,
+    UnresolvedInteraction,
+    contract_pointers,
+    declared_records,
+    declares_use,
+)
+from app.consumer_impact import analyze_consumer_impact
 from app.contract_consumer_sync import declare_run_surface, surface_of_run
 from app.contract_run_service import RunCase
 
@@ -180,6 +194,52 @@ def test_a_trace_counts_each_step_that_was_not_superseded() -> None:
     surface, _ = surface_of_run(DOCUMENT, [_case(trace, kind="trace")], [entry], mode="consumer")
     assert [op.pointer for op in surface.operations] == [GET_PET]
     assert _paths(surface, "response") == ["name"]
+
+
+def _payload(schema: str = "Pet", expect: str = "valid", name: Any = "Pet") -> Any:
+    """A schema case and its entry."""
+    case = _case({"schema": schema, "expect": expect, "body": {"json": {"name": "Rex"}}}, kind="schema")
+    return case, {"kind": "schema", "expect": expect, "target": {"name": name, "pointer": schema if not name else PET}}
+
+
+def test_a_schema_case_is_left_out_and_the_surface_says_so() -> None:
+    """SCT-9.11: a surface is made of operations, so a schema without one is kept as unresolved, once."""
+    pairs = [(_case(_read()), READ_ENTRY), _payload(), _payload(), _payload("/a/schema", name=None)]
+    pairs.append(_payload("Never", expect="invalid", name="Never"))
+    cases, entries = [list(side) for side in zip(*pairs)]
+    surface, unresolved = surface_of_run(DOCUMENT, cases, entries, mode="consumer")
+    assert [op.pointer for op in surface.operations] == [GET_PET]
+    assert {entry.reason for entry in unresolved} == {REASON_SCHEMA_WITHOUT_OPERATION}
+    named, unnamed = unresolved
+    assert "'Pet'" in named.message and "'/a/schema'" in unnamed.message
+
+
+@pytest.mark.parametrize(("pairs", "declares"), [(["payload"], False), (["payload", "exchange"], True)])
+def test_a_contract_of_schema_cases_only_declares_no_use(pairs: List[str], declares: bool) -> None:
+    """Its revision says what was left out, and never makes the consumer read as unaffected."""
+    made = [_payload() if kind == "payload" else (_case(_read()), READ_ENTRY) for kind in pairs]
+    cases, entries = [list(side) for side in zip(*made)]
+    db = FakeDb(_run())
+    assert declare_run_surface(db, "t-1", "r-1", DOCUMENT, cases, entries) == 4
+    (written,) = db.written
+    record = ConsumerContractRecord(
+        id="1",
+        consumer_id="c-1",
+        revision=4,
+        surface=ConsumerContractSurface(**written["surface"]),
+        unresolved=[UnresolvedInteraction(**entry) for entry in written["unresolved"]],
+    )
+    assert record.unresolved and declares_use(record) is declares
+    consumer = ConsumerRecord(id="c-1", tenant_id="t-1", project_id="p-1", slug="checkout", name="Checkout")
+    summary = ConsumerSummary(consumer=consumer, saved_contracts=[SavedContractUse(slug="pets", surface=record)])
+    assert bool(declared_records(summary)) is declares
+    report = analyze_consumer_impact(classify_openapi_changes(DOCUMENT, DOCUMENT), [summary])
+    assert report.consumers[0].declared is declares and bool(report.consumers[0].saved_contracts) is declares
+
+
+def test_a_revision_without_operations_or_schemas_still_counts_as_declared() -> None:
+    """A published pact with no operation is what it was."""
+    assert declares_use(ConsumerContractRecord(id="1", consumer_id="c", revision=1))
 
 
 # ------------------------------------------------------------------------------------- declaring

@@ -260,6 +260,7 @@ describe('unresolved reasons', () => {
       'parameter-not-declared',
       'interaction-not-http',
       'interaction-malformed',
+      'schema-without-operation',
     ]) {
       expect(unresolvedReasonLabel(reason)).not.toBe('');
       expect(unresolvedReasonLabel(reason)).not.toBe(reason);

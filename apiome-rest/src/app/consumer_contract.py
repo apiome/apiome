@@ -50,6 +50,7 @@ __all__ = [
     "CODE_VERSION_NOT_FOUND",
     "CONTRACT_SOURCES",
     "FIELD_LOCATIONS",
+    "REASON_SCHEMA_WITHOUT_OPERATION",
     "SOURCE_AGENT",
     "SOURCE_CONTRACT",
     "SOURCE_MANUAL",
@@ -74,6 +75,7 @@ __all__ = [
     "contract_record_from_row",
     "count_fields",
     "declared_records",
+    "declares_use",
     "is_http_method",
     "merged_surface",
     "normalize_method",
@@ -116,6 +118,10 @@ CONTRACT_SOURCES = (SOURCE_PACT, SOURCE_MANUAL, SOURCE_AGENT, SOURCE_CONTRACT)
 #: Where a declared field lives in the exchange.
 FIELD_LOCATIONS = ("response", "request", "parameter")
 
+#: A saved contract's payload check against a schema (SCT-9.11, #7486). A surface is made of operations
+#: and every field hangs off one, so a schema no operation was called with has no place in it.
+REASON_SCHEMA_WITHOUT_OPERATION = "schema-without-operation"
+
 #: Why an interaction could not be resolved. Stable codes — the UI groups by them.
 UNRESOLVED_REASONS = (
     "operation-not-found",
@@ -126,6 +132,7 @@ UNRESOLVED_REASONS = (
     "parameter-not-declared",
     "interaction-not-http",
     "interaction-malformed",
+    REASON_SCHEMA_WITHOUT_OPERATION,
 )
 
 #: A consumer handle: lowercase, hyphen-separated, no leading/trailing hyphen. Mirrors the V251
@@ -622,6 +629,22 @@ def count_fields(surface: ConsumerContractSurface) -> int:
     return sum(len(operation.fields) for operation in surface.operations)
 
 
+def declares_use(record: ConsumerContractRecord) -> bool:
+    """Whether a revision says anything of what its consumer calls.
+
+    A saved contract of payload checks only declares no operation, and says in ``unresolved`` that its
+    schemas were left out. Reading it as a surface would report its consumer unaffected by any change.
+
+    Args:
+        record: The revision.
+
+    Returns:
+        ``False`` when it declares no operation and everything it left out is a schema.
+    """
+    left_out = {entry.reason for entry in record.unresolved}
+    return bool(record.surface.operations) or left_out != {REASON_SCHEMA_WITHOUT_OPERATION}
+
+
 def declared_records(summary: ConsumerSummary) -> List[ConsumerContractRecord]:
     """Every current revision that says what a consumer uses.
 
@@ -629,11 +652,12 @@ def declared_records(summary: ConsumerSummary) -> List[ConsumerContractRecord]:
         summary: The consumer's row.
 
     Returns:
-        What it declared or published itself, then each saved contract's surface; empty when nothing
-        says what it uses.
+        What it declared or published itself, then each saved contract's surface that
+        :func:`declares_use`; empty when nothing says what it uses.
     """
     own = [summary.contract] if summary.contract is not None else []
-    return own + [use.surface for use in summary.saved_contracts if use.surface is not None]
+    saved = [use.surface for use in summary.saved_contracts if use.surface is not None]
+    return own + [surface for surface in saved if declares_use(surface)]
 
 
 def merged_surface(records: Sequence[ConsumerContractRecord]) -> Optional[ConsumerContractSurface]:

@@ -49,9 +49,10 @@ COMPLETED: Dict[str, Any] = {
 }
 CHANGED = {**COMPLETED, "previous_verdict": "passed", "previous_run": 147, "previous_version_label": "1.9.0"}
 FAILING = [
-    {"name": "Create a card payment", "code": "response.body.undeclared"},
-    {"name": "Refund twice", "code": None},
+    {"name": "Create a card payment", "schema": None, "code": "response.body.undeclared"},
+    {"name": "Refund twice", "schema": None, "code": None},
 ]
+ORDER_SCHEMA = {"name": "Order", "pointer": "/components/schemas/Order"}
 
 
 def _event(event_type: str = "contract.verdict.changed", **extra: Any) -> Dict[str, Any]:
@@ -261,11 +262,30 @@ def test_failing_cases_name_the_first_error_that_counts() -> None:
                 {"severity": "error", "code": "b", "ignored": {"reason": "known"}},
                 {"severity": "error", "code": "c", "message": "secret-value"},
             ]
-            return [{"name": "One", "findings": json.dumps(findings)}, {"name": "Two", "findings": None}]
+            about = {"kind": "schema", "target": ORDER_SCHEMA}
+            return [
+                {"name": "One", "findings": json.dumps(findings), "about": json.dumps(about)},
+                {"name": "Two", "findings": None, "about": {"kind": None, "target": None}},
+            ]
 
-    expected = [{"name": "One", "code": "c"}, {"name": "Two", "code": None}]
+    expected = [{"name": "One", "schema": ORDER_SCHEMA, "code": "c"}, {"name": "Two", "schema": None, "code": None}]
     assert events._failing_cases(_Db(), _event()) == expected
     assert events._failing_cases(_Db(), _event(run_id=None)) == []
+
+
+def test_the_sentence_and_the_email_name_the_schemas_that_fail() -> None:
+    """SCT-9.11: schema cases name their schema; without one the sentence is what it was."""
+    plain = events.change_summary(CONTRACT, CHANGED, FAILING)
+    assert plain == events.change_summary(CONTRACT, CHANGED) and "schema" not in plain
+    inline = {"name": None, "pointer": "/paths/~1orders/post/requestBody/content/application~1json/schema"}
+    one = [{"name": "One order", "schema": ORDER_SCHEMA, "code": "payload.schema"}]
+    assert "(2 failing cases; schema Order; it passed before)" in events.change_summary(CONTRACT, CHANGED, one * 2)
+    many = [{"name": n, "schema": {"name": n, "pointer": None}, "code": None} for n in "ABCD"]
+    assert "; schemas A, B, C and 1 more; " in events.change_summary(CONTRACT, CHANGED, many)
+    mail = events.change_email(CONTRACT, CHANGED, [*one, {"name": "Body", "schema": inline, "code": None}])
+    assert "- One order (schema Order) — payload.schema" in mail.text
+    assert f"- Body (schema {inline['pointer']})" in mail.text
+    assert "schemas Order, /paths" in mail.subject
 
 
 class _Outbox:

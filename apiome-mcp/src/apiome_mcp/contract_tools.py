@@ -1,11 +1,13 @@
-"""MCP contract tools — SCT-5.6 (#7401).
+"""MCP contract tools — SCT-5.6 (#7401), SCT-9.11 (#7486).
 
-Six tools over the workspace's Contracts, for agents that write client code against Apiome specs and want
+Seven tools over the workspace's Contracts, for agents that write client code against Apiome specs and want
 to prove a request they built fits the operation before suggesting it:
 
 * ``contract_check`` — one or more recorded exchanges (a request, a response or both) against a version of a
   spec: the verdict and the findings. Stores nothing.
 * ``contract_trace_check`` — a recorded run of an Arazzo workflow, step by step. Stores nothing.
+* ``contract_schema_check`` — one payload against one schema, with no request or response around it (the
+  validate route of apiome-rest). Stores nothing.
 * ``contract_list`` — the workspace's saved contracts with their latest verdict, cursor-paginated.
 * ``contract_get`` — one saved contract and a payload-free summary of its cases.
 * ``contract_run_get`` — one run of a saved contract and a bounded view of its report.
@@ -19,11 +21,11 @@ code in brackets (``[contracts-check-reference-not-found] …``). Unsupported in
 type, an out-of-range number, both or neither of two exclusive inputs is refused with the reason before
 anything is sent.
 
-**Access.** Contracts are workspace-wide, so the key's own tenant must be in its scope and the key must not
-be limited to projects. apiome-rest then applies the role of the person who created the key: the checks
-need what a check over REST needs (``versions:view``), the reads ``contracts:view`` and starting a run
-``contracts:create``. The work happens in apiome-rest's internal ``/v1/internal/mcp/contracts`` routes
-(``APIOME_MCP_REST_INTERNAL_URL``, ``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
+**Access.** Contracts are workspace-wide, so the key's own tenant must be in its scope and the key must not be
+limited to projects. apiome-rest then applies the role of the person who created the key: the checks need what a
+check over REST needs (``versions:view``; ``types:view`` for the schema check), the reads ``contracts:view`` and
+starting a run ``contracts:create``. The work happens in apiome-rest's internal ``/v1/internal/mcp/contracts``
+routes (``APIOME_MCP_REST_INTERNAL_URL``, ``APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN``).
 """
 
 from __future__ import annotations
@@ -45,6 +47,7 @@ __all__ = [
     "build_contract_list_response",
     "build_contract_run_get_response",
     "build_contract_run_start_response",
+    "build_contract_schema_check_response",
     "build_contract_trace_check_response",
 ]
 
@@ -61,6 +64,7 @@ _BASE = "/v1/internal/mcp/contracts"
 
 _PROFILES = ("strict", "balanced", "lenient")
 _MODES = ("provider", "consumer")
+_MEDIA_TYPES = {"json": "application/json", "xml": "application/xml"}
 _SOURCES = ("json", "har", "http", "curl")
 _VERDICTS = ("passed", "failed", "unchecked", "never-run")
 
@@ -299,6 +303,71 @@ async def build_contract_trace_check_response(
         "maxEntries": _bounded("max_entries", max_entries, DEFAULT_MAX_ENTRIES, MAX_ENTRIES),
     }
     return await _call("/check-trace", body, settings, transport)
+
+
+async def build_contract_schema_check_response(
+    *,
+    auth_ctx: McpAuthContext,
+    schema: str,
+    payload: Any = None,
+    payload_text: str | None = None,
+    media_type: str | None = None,
+    pointer: str | None = None,
+    profile: str | None = None,
+    mode: str | None = None,
+    ignore: Any = None,
+    max_findings: int | None = None,
+    settings: Settings | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> dict[str, Any]:
+    """Check one payload against one schema.
+
+    Args:
+        auth_ctx: The authenticated MCP key.
+        schema: ``project/{slug}/{version}/{Schema}``, ``catalog/{item}/{version}/{Schema}`` or
+            ``registry/{namespace}/{name}``; with ``pointer``, the version without the schema segment.
+        payload: The payload as a JSON value. Give this or ``payload_text``.
+        payload_text: The payload as raw text. The JSON value ``null`` is written this way, and so is XML.
+        media_type: How to read ``payload_text``: ``json`` (default) or ``xml``.
+        pointer: The JSON Pointer of a schema without a name, inside the version's OpenAPI document.
+        profile: ``strict``, ``balanced`` (default) or ``lenient``.
+        mode: ``provider`` (the schema as written; default) or ``consumer`` (the fields relied on).
+        ignore: Ignore rules: ``[{code?, pointer?, schema?, reason, expires?}]``.
+        max_findings: Findings returned (1–100, default 25), errors first.
+        settings: Overrides the process settings (tests).
+        transport: An ``httpx`` transport (tests).
+
+    Returns:
+        ``valid``, ``source`` (what the reference resolved to) and ``report``: ``verdict``, ``target``,
+        ``findings`` (bounded), ``findingsTotal``, ``findingsTruncated``, ``unchecked``, ``counts`` and
+        ``reason``.
+
+    Raises:
+        ToolError: A key limited to projects, a bad argument, both or neither of ``payload`` /
+            ``payload_text``, or a REST refusal (unknown schema, an ignore rule that cannot be used).
+    """
+    _require_workspace_scope(auth_ctx)
+    if (payload is None) == (payload_text is None):
+        raise ToolError(
+            "Give exactly one of payload (a JSON value) and payload_text "
+            "(raw text; write the JSON value null this way)."
+        )
+    if payload_text is not None and not isinstance(payload_text, str):
+        raise ToolError(f"payload_text must be a string, not {type(payload_text).__name__}.")
+    kind = _choice("media_type", media_type, tuple(_MEDIA_TYPES))
+    if kind is not None and payload_text is None:
+        raise ToolError("media_type says how to read payload_text; leave it out with payload.")
+    check: dict[str, Any] = {"instance": payload} if payload_text is None else {"instance_text": payload_text}
+    _put(check, "media_type", _MEDIA_TYPES[kind] if kind else None)
+    _put(check, "pointer", _text("pointer", pointer))
+    check.update(_common_check_fields(profile, mode, ignore, None))
+    body = {
+        **_base(auth_ctx),
+        "schemaRef": _text("schema", schema, required=True),
+        "check": check,
+        "maxFindings": _bounded("max_findings", max_findings, DEFAULT_MAX_ENTRIES, MAX_ENTRIES),
+    }
+    return await _call("/check-schema", body, settings, transport)
 
 
 async def build_contract_list_response(

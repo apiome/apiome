@@ -1,6 +1,6 @@
 ---
 title: "Internal MCP contracts"
-description: "REST endpoints tagged internal-mcp-contracts: 6 operations."
+description: "REST endpoints tagged internal-mcp-contracts: 7 operations."
 sidebar_position: 49
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.760.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.761.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `internal-mcp-contracts` · 6 operations
+Tag: `internal-mcp-contracts` · 7 operations
 
 ## `POST /v1/internal/mcp/contracts/check` {#check-v1-internal-mcp-contracts-check-post}
 
@@ -47,6 +47,42 @@ Request body for contract_check: check exchanges against a version.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for contract_check: check exchanges against a version. | `application/json` object |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/internal/mcp/contracts/check-schema` {#check-schema-v1-internal-mcp-contracts-check-schema-post}
+
+**contract_schema_check: check a payload against a schema**
+
+Check one payload against a schema; nothing is stored.
+
+Args:
+    body: The key, the schema's reference and the validate request.
+
+Returns:
+    The validate route's answer with its Contracts ``report``, bounded (:func:`bound_schema_answer`).
+
+Raises:
+    HTTPException: 403 for the key; otherwise the refusals of ``POST …/schemas/{ref}/validate``.
+
+Operation id: `check_schema_v1_internal_mcp_contracts_check_schema_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `X-Internal-Service-Token` | header | string or null | no | Header parameter: X Internal Service Token. |
+
+**Request body** (required)
+
+Request body for contract_schema_check: check a payload against a schema.
+
+- `application/json` — [`McpContractSchemaRequest`](#schema-mcpcontractschemarequest)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for contract_schema_check: check a payload against a schema. | `application/json` object |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/internal/mcp/contracts/check-trace` {#check-trace-v1-internal-mcp-contracts-check-trace-post}
@@ -295,6 +331,18 @@ Validation error response emitted when request data fails schema checks.
 | `version` | string or null | no | Check this version. |
 | `profile` | enum `"strict"`, `"balanced"`, `"lenient"` or null | no | Override the contract's profile for this run. |
 | `cases` | array of string or null | no | Only these cases (ids or names). |
+
+### `McpContractSchemaRequest` {#schema-mcpcontractschemarequest}
+
+``contract_schema_check``: a payload and the schema it is checked against.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `tenantId` | string | yes | The MCP key's tenant (trusted: internal route). |
+| `keyId` | string | yes | The MCP key; its owner's role is applied. |
+| `schemaRef` | string | yes | The validate route's reference: `project/{slug}/{version}/{type}`, `registry/{namespace}/{name}`, …. |
+| `check` | `SchemaInstanceValidationRequest` | yes | The body of `POST …/schemas/{ref}/validate`. Without `profile`, `mode` and `ignore` it is `balanced`. |
+| `maxFindings` | integer | no | Findings returned. |
 
 ### `McpContractTraceRequest` {#schema-mcpcontracttracerequest}
 

@@ -69,14 +69,15 @@ Running **`uv run apiome-mcp serve`** without **`--transport`** loads settings a
 | **`pact.record_deployment`** | PFX-4.5 (**write**): record a deployment to a named **`environment`** (optional **`application_instance`**). |
 | **`contract_check`** | SCT-5.6: check recorded exchanges (`exchange`, or raw `input`: HAR, HTTP messages, curl) against a `spec` version; verdict + findings; at most **`max_entries`** (≤ 100) entries, failures first. Stores nothing. |
 | **`contract_trace_check`** | SCT-5.6: check a recorded Arazzo workflow (`trace` or `input`) step by step. Stores nothing. |
+| **`contract_schema_check`** | SCT-9.11: check one payload (`payload`, or raw `payload_text`) against one **`schema`** reference, or a **`pointer`** inside a version; verdict + at most **`max_findings`** (≤ 100) findings, errors first. Stores nothing. |
 | **`contract_list`** / **`contract_get`** | SCT-5.6: saved contracts (filters, cursor pages) and one contract with a payload-free summary of its cases. |
 | **`contract_run_get`** | SCT-5.6: one run of a saved contract and its bounded report. |
 | **`contract_run_start`** | SCT-5.6 (**write**): start a run of a saved contract; refused (`mcp-contract-agent-action-off`, audited) unless the workspace allows agents to start runs (Contracts → Settings, off by default). |
 
-**Contract tools (SCT-5.6):** the six `contract_*` tools call apiome-rest's internal
+**Contract tools (SCT-5.6, SCT-9.11):** the seven `contract_*` tools call apiome-rest's internal
 `/v1/internal/mcp/contracts/*` routes (same `APIOME_MCP_REST_INTERNAL_URL` /
 `APIOME_MCP_REST_INTERNAL_SERVICE_TOKEN` as the pact tools); the key must not be limited to projects, and
-apiome-rest applies the key creator's role (`versions:view` for the checks, `contracts:view` for the reads,
+apiome-rest applies the key creator's role (`versions:view` for the checks, `types:view` for the schema check, `contracts:view` for the reads,
 `contracts:create` for a run). Implementation: `src/apiome_mcp/contract_tools.py`.
 
 **Pact tools (PFX-4.5):** the four `pact.*` tools call apiome-rest's internal

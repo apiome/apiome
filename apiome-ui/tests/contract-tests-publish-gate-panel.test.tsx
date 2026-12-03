@@ -13,6 +13,7 @@ import {
   ContractTestsPublishGatePanel,
 } from '../src/app/components/ade/dashboard/ContractTestsPublishGatePanel';
 import {
+  contractTestsFindingText,
   contractTestsGateBlocksPublish,
   contractTestsGateIsVisible,
   contractTestsGateStatusLabel,
@@ -228,5 +229,24 @@ describe('contract tests gate helpers', () => {
   it('labels an unknown status and hides a missing answer', () => {
     expect(contractTestsGateStatusLabel('mystery')).toBe('Not checked');
     expect(contractTestsGateIsVisible(null)).toBe(false);
+  });
+});
+
+describe('a failing schema case', () => {
+  const finding = { case: 'One order', code: 'payload.schema', message: 'id is missing.' };
+
+  it('names its schema, or its pointer when it has no name', () => {
+    const named = { ...finding, schema: { name: 'Order', pointer: '/components/schemas/Order' } };
+    expect(contractTestsFindingText(named)).toBe('One order (schema Order) — id is missing.');
+    const inline = { ...finding, schema: { name: null, pointer: '/paths/~1orders/post' } };
+    expect(contractTestsFindingText(inline)).toBe('One order (schema /paths/~1orders/post) — id is missing.');
+    expect(contractTestsFindingText({ ...finding, schema: null })).toBe('One order — id is missing.');
+  });
+
+  it('is listed on the card with its schema', async () => {
+    const schema = { name: 'Order', pointer: '/components/schemas/Order' };
+    mockFetch({ ...BLOCKED, contracts: [{ ...FAILING, finding: { ...finding, schema } }] });
+    render(<ContractTestsPublishGatePanel projectId={PROJECT_ID} versionId={VERSION_ID} />);
+    expect(await screen.findByText('One order (schema Order) — id is missing.')).toBeInTheDocument();
   });
 });

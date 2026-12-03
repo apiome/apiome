@@ -33,6 +33,7 @@ _LIVE_FASTMCP_TOOL_IDS = frozenset(
         "pact.record_deployment",
         "contract_check",
         "contract_trace_check",
+        "contract_schema_check",
         "contract_list",
         "contract_get",
         "contract_run_get",
@@ -71,6 +72,7 @@ _EXPECTED_TOOLSETS = {
         {
             "contract_check",
             "contract_trace_check",
+            "contract_schema_check",
             "contract_list",
             "contract_get",
             "contract_run_get",

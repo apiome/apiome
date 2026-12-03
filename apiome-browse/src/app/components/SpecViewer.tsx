@@ -689,7 +689,8 @@ function SpecOverview({
                       versionSlug={versionSlug}
                       restApiBaseUrl={restApiBaseUrl}
                       sdkEnabled={sdkEnabled}
-          payloadCheckEnabled={payloadCheckEnabled}
+                      payloadCheckEnabled={payloadCheckEnabled}
+                      schemaNames={schemaNames}
                       needles={needles}
                     />
                   ))}
@@ -701,9 +702,13 @@ function SpecOverview({
 
         {visibleSchemaNames.length > 0 && (
           <section className="space-y-3">
-            <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
-              Schemas
-            </h4>
+            <SchemasHeader
+              schemaNames={schemaNames}
+              spec={spec}
+              coords={{ tenantSlug, projectSlug, versionSlug }}
+              restApiBaseUrl={restApiBaseUrl}
+              payloadCheckEnabled={payloadCheckEnabled}
+            />
             <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
               {visibleSchemaNames.map((schemaName) => {
                 const schemaObj =
@@ -839,6 +844,52 @@ function SpecOverview({
   );
 }
 
+/** The id of the Schemas section's check panel; `#schemas-check` links straight to it. */
+const SCHEMAS_CHECK_ID = 'schemas-check';
+
+/**
+ * The heading of the Schemas section, with **Check a payload** for the version's schemas (SCT-9.11):
+ * a version without operations has no row to offer it on.
+ */
+function SchemasHeader({
+  schemaNames,
+  spec,
+  coords,
+  restApiBaseUrl,
+  payloadCheckEnabled,
+}: {
+  schemaNames: readonly string[];
+  spec: unknown;
+  coords: { tenantSlug: string; projectSlug: string; versionSlug: string };
+  restApiBaseUrl: string;
+  payloadCheckEnabled: boolean;
+}) {
+  // As on an operation row: rendered only once the browser has loaded the spec.
+  const [open, setOpen] = useState(() => payloadCheckEnabled && window.location.hash === `#${SCHEMAS_CHECK_ID}`);
+  return (
+    <>
+      <div className="flex items-center justify-between gap-3">
+        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-zinc-500 dark:text-zinc-400">
+          Schemas
+        </h4>
+        {payloadCheckEnabled && (
+          <DisclosureButton
+            label="Check a payload"
+            open={open}
+            controls={SCHEMAS_CHECK_ID}
+            onClick={() => setOpen((current) => !current)}
+          />
+        )}
+      </div>
+      {open && (
+        <div id={SCHEMAS_CHECK_ID} className="scroll-mt-24">
+          <CheckPayloadPanel coords={coords} restApiBaseUrl={restApiBaseUrl} spec={spec} schemas={schemaNames} />
+        </div>
+      )}
+    </>
+  );
+}
+
 /** The panels an operation row can open. */
 type OperationPanel = 'tryit' | 'code' | 'check';
 
@@ -861,6 +912,7 @@ function OperationRow({
   restApiBaseUrl,
   sdkEnabled,
   payloadCheckEnabled,
+  schemaNames,
   needles,
 }: {
   op: SpecOperation;
@@ -872,6 +924,8 @@ function OperationRow({
   restApiBaseUrl: string;
   sdkEnabled: boolean;
   payloadCheckEnabled: boolean;
+  /** The version's schemas, which the payload check offers as **A schema** (SCT-9.11). */
+  schemaNames: readonly string[];
   /** Find-in-version words to highlight in the path and summary (BDX-1.3); empty for none. */
   needles: readonly string[];
 }) {
@@ -959,8 +1013,8 @@ function OperationRow({
             coords={{ tenantSlug, projectSlug, versionSlug }}
             restApiBaseUrl={restApiBaseUrl}
             spec={spec}
-            method={op.method}
-            path={op.path}
+            operation={{ method: op.method, path: op.path }}
+            schemas={schemaNames}
           />
         </div>
       )}
