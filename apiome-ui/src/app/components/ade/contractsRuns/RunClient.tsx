@@ -57,6 +57,7 @@ import {
   type RunDetail,
   type RunDownloadFormat,
 } from '@lib/contracts-runs';
+import { readRunLive, type CaseLive } from '@lib/contracts-live';
 import { RunAgainDialog } from './RunAgainDialog';
 import {
   failed,
@@ -70,6 +71,54 @@ import {
   type CallFailure,
   type VersionChoice,
 } from './runsApi';
+
+/**
+ * What happened to a case's request in a live run (SCT-8.4): whether it was sent and answered, why
+ * not, and — for an answered case — the target's answer beside the response the case stores.
+ *
+ * @param props - The entry's `live` block, read.
+ * @returns The block under the case's findings.
+ */
+function LiveCase({ live }: { live: CaseLive }) {
+  const sides = [
+    { id: 'stored', title: 'The case stores', response: live.stored, none: 'The case stores no response, so only the spec was checked.' },
+    { id: 'answer', title: 'The target answered', response: live.response, none: live.omitted ?? 'The answer was not kept.' },
+  ];
+  return (
+    <div className="crn-live" data-testid="crn-live">
+      <div className="crn-live__head">
+        <h3 className="ctk-caps">Live</h3>
+        <Badge status={live.outcome === 'answered' ? 'ok' : 'warn'} data-testid="crn-live-outcome">
+          {live.label}
+        </Badge>
+        {live.durationMs !== null && live.sent ? <span className="ppx__meta">{live.durationMs} ms</span> : null}
+      </div>
+      {live.outcome !== 'answered' ? (
+        <p className="ppub-hint" data-testid="crn-live-reason">
+          {live.reason ?? 'The request was not sent.'}
+        </p>
+      ) : (
+        <div className="crn-live__pair">
+          {sides.map((side) => (
+            <div key={side.id} data-testid={`crn-live-${side.id}`}>
+              <span className="ctk-caps">
+                {side.title}
+                {side.response?.status ? ` · ${side.response.status}` : ''}
+              </span>
+              {side.response?.body ? (
+                <pre className="ctk-pre crn-live__body" tabIndex={0} aria-label={`${side.title}: body`}>
+                  {side.response.body}
+                </pre>
+              ) : (
+                <p className="ppub-hint">{side.response ? (side.response.note ?? 'No body.') : side.none}</p>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
 
 /** How often a running run is read again. */
 export const RUN_POLL_MS = 2000;
@@ -243,7 +292,10 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
   const pageRows = shownRows.slice(page * RUN_CASES_PAGE, (page + 1) * RUN_CASES_PAGE);
   const picked = caseIndex !== null && rows.some((row) => row.index === caseIndex) ? caseIndex : (rows[0]?.index ?? null);
   const entry = report && picked !== null ? (report.entries.find((item) => item.index === picked) ?? null) : null;
-  const compareWhy = compareBlocker(run, previous);
+  // A live run's entry also says what happened to the case's request, and holds both responses.
+  const liveCase = entry && report ? (detail.live[report.entries.indexOf(entry)] ?? null) : null;
+  const liveRun = readRunLive(run.live);
+  const compareWhy = liveRun ? 'A live run checks what a target answers, so it is not compared with the run before it.' : compareBlocker(run, previous);
   const downloadWhy = downloadBlocker(run);
   const verdict = historyVerdict(run);
 
@@ -474,7 +526,11 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
                     </div>
                     {entry.expect === 'invalid' ? <span className="ppub-hint">The spec must refuse this case.</span> : null}
                   </div>
-                  <EntryResult entry={entry} props={{ document, specHref: null, ignore: [], sentLabel: 'Case has' }} />
+                  <EntryResult
+                    entry={entry}
+                    props={{ document, specHref: null, ignore: [], sentLabel: liveCase?.outcome === 'answered' ? 'Target answered' : 'Case has' }}
+                  />
+                  {liveCase ? <LiveCase live={liveCase} /> : null}
                   <p className="ppub-hint">
                     <Link className="ctk-link" href={contractRoute(slug)}>
                       Edit the case on the contract
@@ -489,7 +545,7 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
             </p>
           ) : null}
 
-          <CommandBlock title="The same, from anywhere" headingLevel={2} surfaces={runCommandSurfaces(slug, run.number, run.version_label ?? '')} data-testid="crn-commands" />
+          <CommandBlock title="The same, from anywhere" headingLevel={2} surfaces={runCommandSurfaces(slug, run.number, run.version_label ?? '', liveRun?.target.slug ?? '')} data-testid="crn-commands" />
 
           <RunAgainDialog
             open={againOpen}

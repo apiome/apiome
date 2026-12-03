@@ -73,6 +73,7 @@ JOIN LATERAL (
 ) latest ON TRUE
 JOIN apiome.contract_run r
   ON r.contract_id = c.id AND r.tenant_id = c.tenant_id AND r.version_id = latest.id AND r.state = 'complete'
+ AND r.live IS NULL
  AND r.profile = c.profile AND r.mode = c.mode
 JOIN apiome.contract_revision rev
   ON rev.id = r.revision_id AND rev.tenant_id = r.tenant_id

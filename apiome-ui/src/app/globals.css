@@ -51670,6 +51670,46 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   font-weight: 600;
 }
 
+/* Live runs (SCT-8.4, #7421): the mark in a list of runs, and a case's two responses. */
+
+.crn-live-mark {
+  display: block;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.crn-live {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block-start: var(--space-3);
+  border-block-start: 1px solid var(--border);
+}
+
+.crn-live__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.crn-live__pair {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--space-3);
+}
+
+.crn-live__body {
+  max-block-size: 16rem;
+  overflow: auto;
+}
+
+@media (max-width: 720px) {
+  .crn-live__pair {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 .crn-changes {
   display: flex;
   flex-direction: column;

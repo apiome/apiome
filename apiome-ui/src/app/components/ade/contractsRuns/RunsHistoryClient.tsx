@@ -48,6 +48,7 @@ import {
 import { retentionText, type ContractsSettings } from '@lib/contracts-settings';
 import { fetchSettings } from '../contractsSettings/settingsApi';
 import { failed, fetchContractChoices, fetchProjects, fetchRunDetail, fetchWorkspaceRuns, type ContractChoice, type ProjectChoice } from './runsApi';
+import { runLiveMark } from '@lib/contracts-live';
 
 /** How often a running row is read again. */
 export const ROW_POLL_MS = 2500;
@@ -336,7 +337,14 @@ export function RunsHistoryClient({ query, now = () => new Date() }: RunsHistory
                               <span className="ppx__meta">{run.project_name ?? 'Project deleted'}</span>
                             </td>
                             <td className="ppx__mono">{run.version_label ?? '—'}</td>
-                            <td>{runTrigger(run)}</td>
+                            <td>
+                              {runTrigger(run)}
+                              {runLiveMark(run) ? (
+                                <span className="crn-live-mark" data-testid={`crs-live-${run.contract_slug}-${run.number}`}>
+                                  {runLiveMark(run)}
+                                </span>
+                              ) : null}
+                            </td>
                             <td>
                               <Badge status={verdict.status} dot>
                                 {verdict.label}

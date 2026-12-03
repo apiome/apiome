@@ -340,6 +340,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -382,6 +383,7 @@
       "error": null,
       "finished_at": "2026-12-01T10:00:00Z",
       "gate_referenced_at": null,
+      "live": null,
       "message": null,
       "mode": "provider",
       "number": 3,
@@ -643,6 +645,7 @@
         "error": null,
         "finished_at": "2026-12-01T10:00:00Z",
         "gate_referenced_at": null,
+        "live": null,
         "message": null,
         "mode": "provider",
         "number": 2,
@@ -673,6 +676,7 @@
       "error": null,
       "finished_at": null,
       "gate_referenced_at": null,
+      "live": null,
       "message": null,
       "mode": "provider",
       "number": 1,
@@ -689,6 +693,565 @@
       "version_label": "1.0.0"
     },
     "status": 202
+  },
+  "run-live": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Mobile checkout",
+          "slug": "mobile-checkout"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 3,
+              "method": "GET",
+              "operationId": "getPet",
+              "path": "/pets/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000007",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "live": {
+              "attempts": 1,
+              "durationMs": 12,
+              "outcome": "answered",
+              "redactions": [],
+              "response": {
+                "body": {
+                  "contentType": "application/json",
+                  "json": {
+                    "id": 1,
+                    "name": "Rex"
+                  }
+                },
+                "headers": [
+                  {
+                    "name": "Content-Length",
+                    "value": "21"
+                  },
+                  {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "status": 200
+              },
+              "sent": true,
+              "status": 200,
+              "storedResponse": {
+                "body": {
+                  "contentType": "application/json",
+                  "json": {
+                    "id": 1
+                  }
+                },
+                "headers": [],
+                "status": 200
+              }
+            },
+            "name": "Read a pet",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /pets/1 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000008",
+            "caseIndex": 1,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "code": "response.body.schema",
+                "exchangePointer": "/response/body/json",
+                "expected": [
+                  "id"
+                ],
+                "keyword": "required",
+                "message": "the response body leaves out 'id', which the schema requires",
+                "part": "body",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema/required"
+              },
+              {
+                "code": "live.field.missing",
+                "exchangePointer": "/response/body/json/id",
+                "message": "The stored response has field `id`; the target's answer does not.",
+                "part": "body",
+                "severity": "error",
+                "specPointer": ""
+              }
+            ],
+            "index": 1,
+            "live": {
+              "attempts": 1,
+              "durationMs": 12,
+              "outcome": "answered",
+              "redactions": [],
+              "response": {
+                "body": {
+                  "contentType": "application/json",
+                  "json": {
+                    "name": "Tom"
+                  }
+                },
+                "headers": [
+                  {
+                    "name": "Content-Length",
+                    "value": "14"
+                  },
+                  {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "status": 200
+              },
+              "sent": true,
+              "status": 200,
+              "storedResponse": {
+                "body": {
+                  "contentType": "application/json",
+                  "json": {
+                    "id": "two"
+                  }
+                },
+                "headers": [],
+                "status": 200
+              }
+            },
+            "name": "Read a pet with a text id",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/pets/2"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/2",
+              "pathParameters": {
+                "id": "2"
+              },
+              "reason": "GET /pets/2 is GET /pets/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000009",
+            "caseIndex": 2,
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "rex",
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path",
+                "expected": "integer",
+                "keyword": "type",
+                "message": "path parameter 'id' does not satisfy its schema (type): 'rex' is not of type 'integer'",
+                "part": "path",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/parameters/0/schema/type"
+              },
+              {
+                "actual": 400,
+                "code": "response.status.undeclared",
+                "exchangePointer": "/response/status",
+                "expected": [
+                  "200"
+                ],
+                "message": "the response's status 400 is not declared by the operation (no 400, no 4XX and no default)",
+                "part": "status",
+                "severity": "error",
+                "specPointer": "/paths/~1pets~1{id}/get/responses"
+              }
+            ],
+            "index": 2,
+            "live": {
+              "attempts": 1,
+              "durationMs": 12,
+              "outcome": "answered",
+              "redactions": [],
+              "response": {
+                "body": {
+                  "contentType": "application/json",
+                  "json": {
+                    "error": "id must be a number"
+                  }
+                },
+                "headers": [
+                  {
+                    "name": "Content-Length",
+                    "value": "31"
+                  },
+                  {
+                    "name": "Content-Type",
+                    "value": "application/json"
+                  }
+                ],
+                "status": 400
+              },
+              "sent": true,
+              "status": 400,
+              "storedResponse": null
+            },
+            "name": "Reject an id that is not a number",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: request.path.schema, response.status.undeclared.",
+            "rejectedBy": [
+              {
+                "code": "request.path.schema",
+                "exchangePointer": "/request/path"
+              },
+              {
+                "code": "response.status.undeclared",
+                "exchangePointer": "/response/status"
+              }
+            ],
+            "request": {
+              "method": "GET",
+              "target": "/pets/rex"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getPet",
+                "path": "/pets/{id}",
+                "pointer": "/paths/~1pets~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/pets/rex",
+              "pathParameters": {
+                "id": "rex"
+              },
+              "reason": "GET /pets/rex is GET /pets/{id}",
+              "source": "request"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000010",
+            "caseIndex": 3,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 3,
+            "live": {
+              "outcome": "not-sent",
+              "reason": "Not sent: no path template fits /wallet/top-ups",
+              "sent": false
+            },
+            "name": "Wallet top-up",
+            "profile": "balanced",
+            "reason": "Not sent: no path template fits /wallet/top-ups",
+            "request": {
+              "method": "POST",
+              "target": "/wallet/top-ups"
+            },
+            "resolution": {
+              "outcome": "no-path",
+              "path": "/wallet/top-ups",
+              "reason": "no path template fits /wallet/top-ups",
+              "source": "request",
+              "verdict": "unchecked"
+            },
+            "unchecked": [],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "live": {
+          "allow_mutating": false,
+          "target": {
+            "base_url": "https://staging.acme.dev",
+            "environment": "staging",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Staging",
+            "protocol": "http",
+            "slug": "staging"
+          }
+        },
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "number": 4,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/petstore/1.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000006",
+          "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "live.field.missing",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "request.path.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "response.body.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            },
+            {
+              "code": "response.status.undeclared",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 1,
+              "method": "GET",
+              "operationId": "getPet",
+              "passed": 2,
+              "path": "/pets/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "exchanges": 4,
+          "unresolved": 1
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 0,
+          "failed": 1,
+          "passed": 2,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": {
+          "allow_mutating": false,
+          "outcome": null,
+          "target": {
+            "base_url": "https://staging.acme.dev",
+            "environment": "staging",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Staging",
+            "protocol": "http",
+            "slug": "staging"
+          }
+        },
+        "message": null,
+        "mode": "provider",
+        "number": 4,
+        "policy_target": null,
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/1.0.0",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-live-down": {
+    "body": {
+      "report": null,
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 0,
+        "counts": {
+          "disabled": 0
+        },
+        "duration_ms": 12,
+        "error": "Could not connect to target 'down' (https://down.acme.dev): the first request, of case 'Read a pet', got no answer (transport error: ConnectError).",
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": {
+          "allow_mutating": false,
+          "outcome": "could-not-connect",
+          "target": {
+            "base_url": "https://down.acme.dev",
+            "environment": "staging",
+            "id": "00000000-0000-4000-8000-000000000012",
+            "name": "Down",
+            "protocol": "http",
+            "slug": "down"
+          }
+        },
+        "message": null,
+        "mode": "provider",
+        "number": 5,
+        "policy_target": null,
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/petstore/1.0.0",
+        "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "error",
+        "trigger": "manual",
+        "verdict": null,
+        "version_id": "00000000-0000-4000-8000-000000000006",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-live-down-start": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 4,
+      "cases_done": 0,
+      "counts": {
+        "disabled": 0
+      },
+      "duration_ms": 12,
+      "error": "Could not connect to target 'down' (https://down.acme.dev): the first request, of case 'Read a pet', got no answer (transport error: ConnectError).",
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "live": {
+        "allow_mutating": false,
+        "outcome": "could-not-connect",
+        "target": {
+          "base_url": "https://down.acme.dev",
+          "environment": "staging",
+          "id": "00000000-0000-4000-8000-000000000012",
+          "name": "Down",
+          "protocol": "http",
+          "slug": "down"
+        }
+      },
+      "message": null,
+      "mode": "provider",
+      "number": 5,
+      "policy_target": null,
+      "profile": "balanced",
+      "revision_number": 1,
+      "spec_ref": "project/petstore/1.0.0",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "error",
+      "trigger": "manual",
+      "verdict": null,
+      "version_id": "00000000-0000-4000-8000-000000000006",
+      "version_label": "1.0.0"
+    },
+    "status": 201
+  },
+  "run-live-start": {
+    "body": {
+      "actor_label": "ada@example.com",
+      "case_count": 4,
+      "cases_done": 4,
+      "counts": {
+        "disabled": 0,
+        "failed": 1,
+        "passed": 2,
+        "unchecked": 1
+      },
+      "duration_ms": 12,
+      "error": null,
+      "finished_at": "2026-12-01T10:00:00Z",
+      "gate_referenced_at": null,
+      "live": {
+        "allow_mutating": false,
+        "outcome": null,
+        "target": {
+          "base_url": "https://staging.acme.dev",
+          "environment": "staging",
+          "id": "00000000-0000-4000-8000-000000000012",
+          "name": "Staging",
+          "protocol": "http",
+          "slug": "staging"
+        }
+      },
+      "message": null,
+      "mode": "provider",
+      "number": 4,
+      "policy_target": null,
+      "profile": "balanced",
+      "revision_number": 1,
+      "spec_ref": "project/petstore/1.0.0",
+      "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+      "started_at": "2026-12-01T10:00:00Z",
+      "state": "complete",
+      "trigger": "manual",
+      "verdict": "failed",
+      "version_id": "00000000-0000-4000-8000-000000000006",
+      "version_label": "1.0.0"
+    },
+    "status": 201
   },
   "run-not-found": {
     "body": {
@@ -729,7 +1292,7 @@
         },
         "exchanges": [
           {
-            "caseId": "00000000-0000-4000-8000-000000000012",
+            "caseId": "00000000-0000-4000-8000-000000000013",
             "caseIndex": 0,
             "expect": "valid",
             "expiredIgnores": [],
@@ -819,6 +1382,7 @@
         "error": null,
         "finished_at": "2026-12-01T10:00:00Z",
         "gate_referenced_at": null,
+        "live": null,
         "message": null,
         "mode": "provider",
         "number": 1,
@@ -1081,6 +1645,7 @@
         "error": null,
         "finished_at": "2026-12-01T10:00:00Z",
         "gate_referenced_at": null,
+        "live": null,
         "message": null,
         "mode": "provider",
         "number": 1,
@@ -1113,6 +1678,7 @@
         "error": null,
         "finished_at": null,
         "gate_referenced_at": null,
+        "live": null,
         "message": null,
         "mode": "provider",
         "number": 1,
@@ -1146,6 +1712,7 @@
       "error": null,
       "finished_at": "2026-12-01T10:00:00Z",
       "gate_referenced_at": null,
+      "live": null,
       "message": null,
       "mode": "provider",
       "number": 2,
@@ -1186,7 +1753,7 @@
         },
         "exchanges": [
           {
-            "caseId": "00000000-0000-4000-8000-000000000013",
+            "caseId": "00000000-0000-4000-8000-000000000014",
             "caseIndex": 0,
             "expect": "valid",
             "expiredIgnores": [],
@@ -1218,7 +1785,7 @@
             "verdict": "passed"
           },
           {
-            "caseId": "00000000-0000-4000-8000-000000000014",
+            "caseId": "00000000-0000-4000-8000-000000000015",
             "caseIndex": 1,
             "expect": "valid",
             "expiredIgnores": [],
@@ -1300,6 +1867,7 @@
         "error": null,
         "finished_at": "2026-12-01T10:00:00Z",
         "gate_referenced_at": null,
+        "live": null,
         "message": "build 2211",
         "mode": "provider",
         "number": 1,
@@ -1334,6 +1902,7 @@
           "error": null,
           "finished_at": null,
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1367,6 +1936,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 2,
@@ -1400,6 +1970,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": "build 2211",
           "mode": "provider",
           "number": 1,
@@ -1433,6 +2004,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1466,6 +2038,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1507,6 +2080,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 2,
@@ -1540,6 +2114,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1581,6 +2156,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 2,
@@ -1614,6 +2190,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1633,6 +2210,183 @@
         }
       ],
       "next_cursor": null
+    },
+    "status": 200
+  },
+  "runs-live": {
+    "body": {
+      "items": [
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 0,
+          "counts": {
+            "disabled": 0
+          },
+          "duration_ms": 12,
+          "error": "Could not connect to target 'down' (https://down.acme.dev): the first request, of case 'Read a pet', got no answer (transport error: ConnectError).",
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "live": {
+            "allow_mutating": false,
+            "outcome": "could-not-connect",
+            "target": {
+              "base_url": "https://down.acme.dev",
+              "environment": "staging",
+              "id": "00000000-0000-4000-8000-000000000012",
+              "name": "Down",
+              "protocol": "http",
+              "slug": "down"
+            }
+          },
+          "message": null,
+          "mode": "provider",
+          "number": 5,
+          "policy_target": null,
+          "profile": "balanced",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "error",
+          "trigger": "manual",
+          "verdict": null,
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "live": {
+            "allow_mutating": false,
+            "outcome": null,
+            "target": {
+              "base_url": "https://staging.acme.dev",
+              "environment": "staging",
+              "id": "00000000-0000-4000-8000-000000000012",
+              "name": "Staging",
+              "protocol": "http",
+              "slug": "staging"
+            }
+          },
+          "message": null,
+          "mode": "provider",
+          "number": 4,
+          "policy_target": null,
+          "profile": "balanced",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "live": null,
+          "message": null,
+          "mode": "provider",
+          "number": 3,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "strict",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "live": null,
+          "message": null,
+          "mode": "provider",
+          "number": 2,
+          "policy_target": "version:00000000-0000-4000-8000-000000000011",
+          "profile": "balanced",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/2.0.0",
+          "spec_sha256": "d6f9ad7f35e0400b1848fa1a63323ea7cdccda3861ad81ce56e2d722c12a2700",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000011",
+          "version_label": "2.0.0"
+        },
+        {
+          "actor_label": "ada@example.com",
+          "case_count": 4,
+          "cases_done": 4,
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 2,
+            "unchecked": 1
+          },
+          "duration_ms": 12,
+          "error": null,
+          "finished_at": "2026-12-01T10:00:00Z",
+          "gate_referenced_at": null,
+          "live": null,
+          "message": null,
+          "mode": "provider",
+          "number": 1,
+          "policy_target": "version:00000000-0000-4000-8000-000000000006",
+          "profile": "balanced",
+          "revision_number": 1,
+          "spec_ref": "project/petstore/1.0.0",
+          "spec_sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
+          "started_at": "2026-12-01T10:00:00Z",
+          "state": "complete",
+          "trigger": "manual",
+          "verdict": "failed",
+          "version_id": "00000000-0000-4000-8000-000000000006",
+          "version_label": "1.0.0"
+        }
+      ],
+      "next_before": null
     },
     "status": 200
   },
@@ -1659,6 +2413,7 @@
           "error": null,
           "finished_at": null,
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,
@@ -1692,6 +2447,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 2,
@@ -1733,6 +2489,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": "build 2211",
           "mode": "provider",
           "number": 1,
@@ -1766,6 +2523,7 @@
           "error": null,
           "finished_at": "2026-12-01T10:00:00Z",
           "gate_referenced_at": null,
+          "live": null,
           "message": null,
           "mode": "provider",
           "number": 1,

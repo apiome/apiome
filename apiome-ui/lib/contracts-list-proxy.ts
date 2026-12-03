@@ -9,6 +9,7 @@
  * Pure apart from the injected {@link RestCall}.
  */
 
+import type { RunBody } from '@lib/contracts-list';
 import { CONTRACTS_UNAVAILABLE, contractPath, refusal, type ProxyAnswer, type RestCall } from '@lib/contracts-proxy';
 
 /** REST's answer as the BFF's: a success passes through with `success: true`. */
@@ -35,10 +36,11 @@ export async function createContract(call: RestCall, body: Record<string, unknow
  *
  * @param call - The REST call as the signed-in user.
  * @param slug - The handle.
- * @param body - `{ version?, profile? }`: the version to run against instead of the policy's, and a strictness override.
+ * @param body - `{ version?, profile?, live? }`: the version to run against instead of the policy's, a strictness
+ *   override, and the verification target of a live run.
  * @returns REST's run (201), or its refusal.
  */
-export async function startRun(call: RestCall, slug: string, body: { version?: string; profile?: string }): Promise<ProxyAnswer> {
+export async function startRun(call: RestCall, slug: string, body: RunBody): Promise<ProxyAnswer> {
   return passThrough(await call('POST', contractPath(slug, '/runs'), body));
 }
 

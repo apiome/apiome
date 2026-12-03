@@ -3,7 +3,9 @@
 ``apiome-ui/tests/contracts-runs-ui.test.tsx`` and ``contracts-runs-model.test.ts`` replay these answers
 through the BFF: every run of the workspace (all, filtered, two pages), one run in each state the run
 page draws (failed, passed, partly unchecked, still running as a job), the run before it for **Compare
-with the previous run**, a first run that has none, a run that does not exist, and **Run again**. They
+with the previous run**, a first run that has none, a run that does not exist, and **Run again** — and,
+for live runs (SCT-8.4, #7421), a live run with an answered, a failing and an unsent case, one whose target
+never answered, and a contract's runs with live ones among them. They
 are recorded from the real routes over the real schema (one always-rolled-back transaction, the
 ``renv`` fixture of ``tests/test_contract_cli_answers_db.py``), so the UI is tested against what the
 server says.
@@ -20,15 +22,20 @@ from __future__ import annotations
 
 import json
 import os
+import re
+from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List
 
+import httpx
 import pytest
 from fastapi.testclient import TestClient
 
 from app import contract_run_routes
 from app.config import settings
+from app.contract_run_live import LivePlan
 from app.main import app
+from app.verification_target import ResolvedTarget, TargetAuthReference, VerificationPolicy
 from tests.test_contract_cli_answers_db import _stable, env, renv, tx  # noqa: F401 - fixtures
 
 pytestmark = pytest.mark.requires_db
@@ -101,6 +108,38 @@ def _ran(renv: Dict[str, Any], slug: str, **body: Any) -> Dict[str, Any]:  # noq
     return {"status": response.status_code, "body": run}
 
 
+def _live_target(request: httpx.Request) -> httpx.Response:
+    """The deployment a live run is sent to: pet 1 as stored (and a name more), pet 2 without its id."""
+    if request.url.host == "down.acme.dev":
+        raise httpx.ConnectError("connection refused", request=request)
+    if request.url.path == "/pets/1":
+        return httpx.Response(200, json={"id": 1, "name": "Rex"})
+    if request.url.path == "/pets/2":
+        return httpx.Response(200, json={"name": "Tom"})
+    return httpx.Response(400, json={"error": "id must be a number"})
+
+
+def _live_plan(tenant_id: str, option: Any, spec: Any, auth_data: Any, user_id: Any) -> LivePlan:
+    """The run route's live plan, with a fixed target (resolving one is ECA-1.2's) and no network."""
+    down = option.target == "down"
+    target = ResolvedTarget(
+        target_id="5f0c1c8e-3d0b-4a7e-9a55-0f6f1b7d2a10",
+        slug=option.target,
+        name="Down" if down else "Staging",
+        environment="staging",
+        network_class="public",
+        base_url="https://down.acme.dev" if down else "https://staging.acme.dev",
+        policy=VerificationPolicy(retry_attempts=0),
+        auth=TargetAuthReference(kind="none"),
+        resolved_at=datetime.now(timezone.utc),
+    )
+    return LivePlan(
+        target=target,
+        allow_mutating=option.allow_mutating,
+        client=httpx.Client(transport=httpx.MockTransport(_live_target)),
+    )
+
+
 def _cursors(value: Any, seen: List[str]) -> Any:
     """``next_cursor`` values replaced by ``cursor-<n>`` (they encode a start time, which changes per recording)."""
     if isinstance(value, dict):
@@ -166,6 +205,28 @@ def test_record_or_compare_runs_ui_answers(renv: Dict[str, Any], monkeypatch: py
         client.post(f"{base}/mobile-checkout/runs", json={"version": "1.0.0", "profile": "strict"})
     )
 
+    # Live runs (SCT-8.4), recorded last so the answers above stay as they were: a live run of a
+    # contract, one whose target never answers, and the contract's runs with the live ones among them.
+    monkeypatch.setattr(contract_run_routes, "_live_plan", _live_plan)
+    answers["run-live-start"] = _ran(renv, "mobile-checkout", version="1.0.0", live={"target": "staging"})
+    live_number = answers["run-live-start"]["body"]["number"]
+    answers["run-live"] = _answer(client.get(f"{base}/mobile-checkout/runs/{live_number}"))
+    answers["run-live-down-start"] = _ran(renv, "mobile-checkout", version="1.0.0", live={"target": "down"})
+    down_number = answers["run-live-down-start"]["body"]["number"]
+    answers["run-live-down"] = _answer(client.get(f"{base}/mobile-checkout/runs/{down_number}"))
+    answers["runs-live"] = _answer(client.get(f"{base}/mobile-checkout/runs", params={"limit": 10}))
+    live_report = answers["run-live"]["body"]["report"]
+    assert [entry["verdict"] for entry in live_report["exchanges"]] == ["passed", "failed", "passed", "unchecked"]
+    assert [entry["live"]["outcome"] for entry in live_report["exchanges"]] == [
+        "answered",
+        "answered",
+        "answered",
+        "not-sent",
+    ]
+    assert answers["run-live"]["body"]["run"]["live"]["target"]["slug"] == "staging"
+    down = answers["run-live-down"]["body"]["run"]
+    assert down["state"] == "error" and down["live"]["outcome"] == "could-not-connect"
+
     assert answers["run-failed"]["body"]["run"]["verdict"] == "failed"
     assert answers["run-passed"]["body"]["run"]["verdict"] == "passed"
     unchecked = answers["run-unchecked"]["body"]["run"]
@@ -188,6 +249,8 @@ def test_record_or_compare_runs_ui_answers(renv: Dict[str, Any], monkeypatch: py
             assert answer["status"] in (200, 201, 202), (name, answer)
 
     text = _stable(json.dumps(_cursors(answers, []), indent=2, sort_keys=True)) + "\n"
+    # How long each request of a live run took changes with every recording.
+    text = re.sub(r'"durationMs": \d+', '"durationMs": 12', text)
     if os.environ.get("RECORD_CONTRACT_UI_ANSWERS") == "1":
         ANSWERS.write_text(text, encoding="utf-8")
         return

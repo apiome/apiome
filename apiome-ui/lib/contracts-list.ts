@@ -26,6 +26,7 @@ import {
   type ContractRow,
 } from '@lib/contracts-overview';
 import { count, readPaste, readUpload, uploadPayload, type Json, type UploadedFile } from '@lib/contracts-check-payload';
+import { pickLive, type LiveOption } from '@lib/contracts-live';
 
 // --- routes ------------------------------------------------------------------------------------------
 
@@ -739,20 +740,33 @@ export function pickCreateBody(raw: unknown): Picked<Json> {
   return { ok: true, value: doc };
 }
 
+/** The body of `POST /contracts/{slug}/runs` the BFF sends on. */
+export interface RunBody {
+  version?: string;
+  profile?: string;
+  /** Send the cases' requests to this verification target and check the answers (SCT-8.4). */
+  live?: LiveOption;
+}
+
 /**
- * Read the body of `POST /api/contracts/{slug}/runs`: an optional version and, for **Run again** on a
- * run's page (SCT-6.5), an optional strictness override.
+ * Read the body of `POST /api/contracts/{slug}/runs`: an optional version, for **Run again** on a
+ * run's page (SCT-6.5) an optional strictness override, and for **Run live…** (SCT-8.4) the target.
  *
- * @param raw - The parsed JSON (`{ version?, profile? }`), or nothing.
+ * @param raw - The parsed JSON (`{ version?, profile?, live? }`), or nothing.
  * @returns The body to send, or why it is refused.
  */
-export function pickRunBody(raw: unknown): Picked<{ version?: string; profile?: string }> {
+export function pickRunBody(raw: unknown): Picked<RunBody> {
   if (raw === null || raw === undefined) return { ok: true, value: {} };
   if (typeof raw !== 'object' || Array.isArray(raw)) return { ok: false, error: 'The request must be a JSON object.' };
   const doc = raw as Json;
-  const extra = Object.keys(doc).find((key) => key !== 'version' && key !== 'profile');
+  const extra = Object.keys(doc).find((key) => key !== 'version' && key !== 'profile' && key !== 'live');
   if (extra) return { ok: false, error: `${extra} is not a field of a run.` };
-  const value: { version?: string; profile?: string } = {};
+  const value: RunBody = {};
+  if (doc.live !== undefined && doc.live !== null) {
+    const live = pickLive(doc.live);
+    if (!live.ok) return live;
+    value.live = live.value;
+  }
   if (doc.version !== undefined && doc.version !== null && doc.version !== '') {
     if (typeof doc.version !== 'string' || !doc.version.trim() || doc.version.length > 255) {
       return { ok: false, error: 'version must be a version label of at most 255 characters.' };

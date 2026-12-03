@@ -36,6 +36,7 @@ import {
   type PolicyChoice,
 } from '@lib/contracts-list';
 import { formatRunWhen, policyText, type ContractRef, type ContractRow } from '@lib/contracts-overview';
+import { couldNotConnect } from '@lib/contracts-live';
 
 // --- the address -------------------------------------------------------------------------------------
 
@@ -161,6 +162,11 @@ export interface RunRow {
   error: string | null;
   started_at: string | null;
   finished_at: string | null;
+  /**
+   * Set for a live run (SCT-8.4): the verification target its requests were sent to, as REST stores
+   * it. Read it with `readRunLive` (`@lib/contracts-live`).
+   */
+  live?: unknown;
 }
 
 /** One version the policy covers, and its newest finished run. */
@@ -286,6 +292,7 @@ export interface VerdictBadge {
  */
 export function runVerdict(run: RunRow): VerdictBadge {
   if (run.state === 'running') return { label: runTally(run), status: 'running' };
+  if (couldNotConnect(run)) return { label: 'Could not connect', status: 'warn' };
   if (run.state === 'error') return { label: 'Could not run', status: 'failed' };
   const unchecked = run.counts?.unchecked ?? 0;
   if (run.verdict === 'failed') return { label: `Failed ${run.counts?.failed ?? 0} / ${run.case_count}`, status: 'failed' };

@@ -112,7 +112,7 @@ JOIN LATERAL (
 LEFT JOIN LATERAL (
     SELECT r.id, r.number, r.state, r.verdict, r.counts, r.gate_referenced_at FROM apiome.contract_run r
     WHERE r.revision_id = rev.id AND r.tenant_id = c.tenant_id AND r.spec_sha256 = %(stamp)s
-      AND r.state <> 'error' AND r.profile = c.profile AND r.mode = c.mode
+      AND r.state <> 'error' AND r.live IS NULL AND r.profile = c.profile AND r.mode = c.mode
       AND r.ignore_rules = c.ignore_rules || %(ignore)s::jsonb
       -- Every case of the revision, not a chosen few.
       AND r.case_count + COALESCE((r.counts->>'disabled')::int, 0) = rev.case_count

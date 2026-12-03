@@ -1,0 +1,33 @@
+---
+slug: contracts-live-runs
+title: "Run a contract live against a deployment"
+description: "Send a contract's stored requests to a target and check what it answers today."
+authors: [apiome]
+---
+
+A saved case stores the response its consumer got on the day it was written. A **live run** sends the
+stored request to a verification target — a deployment, or the hosted mock — and checks what it answers
+now, against the same spec and in the same report. See [Run live](/ship/contracts/contract-runs#run-live).
+
+{/* truncate */}
+
+- **Two checks, one list of findings.** The answer is checked against the version, and compared with the
+  stored response: the same status, and every field the stored response has, with the same JSON type.
+  Three new rules — `live.status.changed`, `live.field.missing` and `live.field.type` — take a severity
+  from the strictness profile and obey ignore rules like any other.
+- **Both responses are kept.** The run page opens a case with **The case stores** beside **The target
+  answered**. The answer is redacted like a stored case before it is kept.
+- **Careful by default.** Requests go through the target's own network policy and sign in with its
+  credential. A `POST`, `PUT`, `PATCH`, `DELETE` or GraphQL mutation is sent only when you allow it and
+  the target's policy does — and never to a production target.
+- **Could not connect is not Failed.** When the target does not answer the first request, the run stops
+  and says so; no case is called failed, and `apiome contract test` exits 1, not 9. A single request
+  without an answer leaves that case **Unchecked**.
+- **Kept apart.** A live run is in the history, marked **Live**. It never changes a contract's status,
+  its badge, a gate or the verdict-changed event, so an outage of staging cannot turn a version red.
+- **Where.** On a contract's page, **⋯ → Run live…**; from a terminal,
+  `apiome contract test --contract checkout-flow --live staging`; over REST, `live: {target}` on
+  `POST …/contracts/{contract}/runs`.
+
+Live runs send HTTP and GraphQL cases. gRPC calls, event messages and workflow traces are not sent, and
+say so.

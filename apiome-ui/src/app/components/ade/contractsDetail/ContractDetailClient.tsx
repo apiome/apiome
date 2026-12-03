@@ -26,7 +26,7 @@
 import * as React from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, FileSearch, GitMerge, History, List, Play, Plus, GitCommitHorizontal, Settings2, Trash2 } from 'lucide-react';
+import { Download, FileSearch, GitMerge, History, List, Play, Plus, GitCommitHorizontal, Radio, Settings2, Trash2 } from 'lucide-react';
 import { Alert, Badge, Button, CommandBlock, EmptyState, ErrorBanner, Skeleton, Tabs, TabsContent, TabsCount, TabsList, TabsTrigger } from '@/app/components/ui';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
@@ -66,7 +66,7 @@ import {
 } from '@lib/contracts-detail';
 import { CaseEditor, type CaseSaveRequest } from './CaseEditor';
 import { CasesTab } from './CasesTab';
-import { DeleteDialog, RunAgainstDialog, type DeleteRequest } from './DetailDialogs';
+import { DeleteDialog, RunAgainstDialog, RunLiveDialog, type DeleteRequest } from './DetailDialogs';
 import { RevisionsTab, RunsTab } from './HistoryTabs';
 import { SettingsTab } from './SettingsTab';
 import {
@@ -76,6 +76,7 @@ import {
   failed,
   fetchCases,
   fetchContract,
+  fetchLiveTargets,
   fetchRevisions,
   fetchRun,
   fetchSpecDocument,
@@ -91,6 +92,7 @@ import {
   type CasesRead,
   type VersionChoice,
 } from './detailApi';
+import { couldNotConnect, runLiveMark, type LiveOption, type LiveTarget } from '@lib/contracts-live';
 
 /** How often a run that is still checking is read again. */
 export const RUN_POLL_MS = 2000;
@@ -155,6 +157,9 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
   const [problem, setProblem] = React.useState<string | null>(null);
   const [running, setRunning] = React.useState<RunRow | 'starting' | null>(null);
   const [runDialog, setRunDialog] = React.useState(false);
+  const [liveDialog, setLiveDialog] = React.useState(false);
+  const [liveTargets, setLiveTargets] = React.useState<LiveTarget[] | null | { failure: string }>(null);
+  const [liveError, setLiveError] = React.useState<string | null>(null);
   const [sourceDialog, setSourceDialog] = React.useState<number | null>(null);
   const [deleting, setDeleting] = React.useState<DeleteRequest | null>(null);
   const [deleteBusy, setDeleteBusy] = React.useState(false);
@@ -342,18 +347,31 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
     if (!failed(answer)) say(`Deleted “${request.name}”.`);
   };
 
-  /** Start a run, follow it while it checks, then read the page again. */
-  const runNow = async (version = '') => {
+  /** Open **Run live…** and read the targets it offers. */
+  const openLive = async () => {
+    setLiveError(null);
+    setLiveTargets(null);
+    setLiveDialog(true);
+    const answer = await fetchLiveTargets();
+    if (alive.current) setLiveTargets(failed(answer) ? { failure: answer.failure } : answer);
+  };
+
+  /** Start a run — live when a target is given —, follow it while it checks, then read the page again. */
+  const runNow = async (version = '', live: LiveOption | null = null) => {
     setRunning('starting');
     setProblem(null);
-    const started = await startRun(slug, version);
+    setLiveError(null);
+    const started = await startRun(slug, version, live);
     if (failed(started)) {
       setRunning(null);
       setRunDialog(false);
-      setProblem(started.failure);
+      // A refused live run (no such target, production, a credential) is said in the dialog, to try again.
+      if (live) setLiveError(started.failure);
+      else setProblem(started.failure);
       return;
     }
     setRunDialog(false);
+    setLiveDialog(false);
     let current = started;
     setRunning(current);
     while (current.state === 'running' && alive.current) {
@@ -365,10 +383,13 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
     }
     if (!alive.current) return;
     setRunning(null);
+    const mark = runLiveMark(current);
     setNotice(
       current.state === 'running'
         ? `Run #${current.number} is still checking.`
-        : `Run #${current.number}${current.version_label ? ` on ${current.version_label}` : ''}: ${runVerdict(current).label} — ${runTally(current)}.`,
+        : couldNotConnect(current)
+          ? `Run #${current.number} could not connect to its target, so no case was checked.`
+          : `${mark ? `${mark} — run` : 'Run'} #${current.number}${current.version_label ? ` on ${current.version_label}` : ''}: ${runVerdict(current).label} — ${runTally(current)}.`,
     );
     setNoticeRun(current.number);
     await load();
@@ -479,6 +500,13 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
                       void loadSpec();
                       setRunDialog(true);
                     },
+                  },
+                  {
+                    id: 'run-live',
+                    label: 'Run live…',
+                    icon: Radio,
+                    disabledReason: blocker ?? (isRunning ? 'A run is in progress.' : undefined),
+                    onSelect: () => void openLive(),
                   },
                 ]
               : []),
@@ -733,6 +761,15 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
             onDuplicate={(id) => void duplicate(id)}
           />
         ) : null}
+        <RunLiveDialog
+          open={liveDialog}
+          slug={slug}
+          targets={liveTargets}
+          busy={running === 'starting'}
+          error={liveError}
+          onClose={() => setLiveDialog(false)}
+          onRun={(live) => void runNow('', live)}
+        />
         <RunAgainstDialog
           open={runDialog}
           slug={slug}

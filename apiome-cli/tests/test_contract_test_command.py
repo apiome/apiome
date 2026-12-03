@@ -430,6 +430,9 @@ def test_no_contract_files_is_a_usage_error() -> None:
         ["s", "--json", "--format", "md"],
         ["s", "--format", "html"],
         ["s", "--profile", "loose"],
+        ["s", "--live", "staging"],  # live mode runs saved contracts
+        ["--contract", "pets", "--allow-mutating"],  # the opt-in goes with --live
+        ["--contract", "pets", "--live", " "],
     ],
 )
 def test_option_conflicts_are_usage_errors(args: list[str]) -> None:
@@ -630,6 +633,90 @@ def test_saved_case_filters_send_case_ids(httpx_mock: Any) -> None:
 
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert _sent(httpx_mock, f"{_BASE}/pets/runs")[0]["cases"] == ["c1"]
+
+
+_LIVE = {"target": {"slug": "staging", "environment": "staging"}, "allow_mutating": False}
+
+
+def test_live_sends_the_target_and_reads_refused_cases_as_unchecked(httpx_mock: Any) -> None:
+    """SCT-8.4: --live starts a live run; a refused mutating case is unchecked, never failed."""
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs", method="POST", status_code=201, json={**_run(6), "live": _LIVE})
+    httpx_mock.add_response(
+        url=f"{_BASE}/pets/runs/6",
+        json=_detail(
+            {**_run(6), "live": _LIVE},
+            {"name": "one", "verdict": "passed", "live": {"sent": True, "outcome": "answered"}},
+            {
+                "name": "two",
+                "verdict": "unchecked",
+                "reason": "Refused: POST changes data, and this run did not allow requests that change data.",
+                "live": {"sent": False, "outcome": "mutating-refused"},
+            },
+        ),
+    )
+
+    result = runner.invoke(app, ["contract", "test", "--contract", "pets", "--live", "staging", "--commit", "abc"])
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert _sent(httpx_mock, f"{_BASE}/pets/runs")[0]["live"] == {"target": "staging", "allow_mutating": False}
+    assert "run #6, live against staging: unchecked" in result.output
+    assert "Refused: POST changes data" in result.output
+
+
+def test_allow_mutating_is_sent_with_live_and_live_is_in_the_json(httpx_mock: Any) -> None:
+    live = {**_LIVE, "allow_mutating": True}
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs", method="POST", status_code=201, json={**_run(7), "live": live})
+    httpx_mock.add_response(
+        url=f"{_BASE}/pets/runs/7", json=_detail({**_run(7), "live": live}, {"name": "one", "verdict": "passed"})
+    )
+
+    result = runner.invoke(
+        app, ["contract", "test", "--contract", "pets", "--live", "staging", "--allow-mutating", "--commit", "abc", "--json"]
+    )
+
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert _sent(httpx_mock, f"{_BASE}/pets/runs")[0]["live"] == {"target": "staging", "allow_mutating": True}
+    assert json.loads(result.output)["contracts"][0]["run"]["live"]["target"]["slug"] == "staging"
+
+
+def test_a_target_that_never_answers_could_not_connect_and_is_not_a_failure(httpx_mock: Any) -> None:
+    """SCT-8.4 acceptance: could not connect ends in exit 1 (could not run), never 9 (failed)."""
+    run = {
+        **_run(8, state="error"),
+        "error": "Could not connect to target 'staging' (https://staging.example.test): the first request, "
+        "of case 'one', got no answer (transport error: ConnectError).",
+        "live": {**_LIVE, "outcome": "could-not-connect"},
+    }
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs", method="POST", status_code=201, json=run)
+    httpx_mock.add_response(url=f"{_BASE}/pets/runs/8", json=_detail(run))
+
+    result = runner.invoke(app, ["contract", "test", "--contract", "pets", "--live", "staging", "--commit", "abc"])
+
+    assert result.exit_code == EXIT_ERROR, result.output
+    assert "could not run: Could not connect to target 'staging'" in result.output
+    assert "ended in error" not in result.output and "[failed]" not in result.output
+
+
+def test_a_refused_live_run_is_reported(httpx_mock: Any) -> None:
+    httpx_mock.add_response(
+        url=f"{_BASE}/pets/runs",
+        method="POST",
+        status_code=422,
+        json={
+            "detail": {
+                "code": "contracts-run-live-mutating-production",
+                "message": "Requests that change data are never sent to a production target.",
+                "location": "live",
+            }
+        },
+    )
+
+    result = runner.invoke(
+        app, ["contract", "test", "--contract", "pets", "--live", "prod", "--allow-mutating", "--commit", "abc"]
+    )
+
+    assert result.exit_code != EXIT_SUCCESS and result.exit_code != EXIT_CONTRACT_FAILED, result.output
+    assert "never sent to a production target" in result.output
 
 
 def test_a_run_that_ends_in_error_could_not_run(httpx_mock: Any) -> None:

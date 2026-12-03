@@ -495,6 +495,9 @@ def _build_request(
             content = json.dumps(case.request.body, separators=(",", ":"), ensure_ascii=False).encode(
                 "utf-8"
             )
+        elif isinstance(case.request.body, (bytes, bytearray)):
+            # A body that is not text (a contract case stored as base64, SCT-8.4) is sent as it is.
+            content = bytes(case.request.body)
         elif case.request.body is None:
             content = b"null"
         elif isinstance(case.request.body, str):
@@ -875,11 +878,13 @@ def _execute_case(
     client: httpx.Client,
     schemas: Mapping[str, Dict[str, Any]],
     rpc_transport: Optional[Any] = None,
+    on_response: Optional[Callable[[ContractCase, httpx.Response], None]] = None,
 ) -> OperationResultInput:
     """Execute one case under the target policy and return its evidence record.
 
     ``rpc_transport`` is the run's :class:`~app.contract_runner_rpc.RpcTransport`, required for
-    a ``grpc``-protocol case and ignored for every other one.
+    a ``grpc``-protocol case and ignored for every other one. ``on_response`` is handed the
+    answer of an HTTP or GraphQL case as soon as it arrives, before it is judged.
     """
     method = case.request.method.upper()
     started = datetime.now(timezone.utc)
@@ -951,6 +956,11 @@ def _execute_case(
                 time.sleep(backoff_s)
 
     assert response is not None
+    if on_response is not None:
+        try:
+            on_response(case, response)
+        except Exception:  # noqa: BLE001 - an observer never changes the run
+            logger.exception("contract runner: the response observer failed for case %s", case.case_id)
     status_assertion = _assert_status(case, response.status_code)
     assertions: List[AssertionInput] = [status_assertion]
 
@@ -1061,6 +1071,7 @@ def run_suite(
     decisions: Optional[Mapping[str, CaseDecision]] = None,
     hooks: Optional[CaseHooks] = None,
     on_result: Optional[Callable[[ContractCase, OperationResultInput], None]] = None,
+    on_response: Optional[Callable[[ContractCase, httpx.Response], None]] = None,
 ) -> SuiteRunResult:
     """Execute every case in ``manifest`` against ``target``.
 
@@ -1081,6 +1092,10 @@ def run_suite(
             record as soon as the case is done — sent, held back by a decision or by a hook — so
             a live run (PFX-8.9) can report progress. An exception is logged and otherwise
             ignored: watching a run never changes it.
+        on_response: Optional observer called, on the thread that sent the case, with the case
+            as sent and the answer of an HTTP or GraphQL case before it is judged — so a caller
+            that judges answers itself (a contract's live run, SCT-8.4) can keep them. Not called
+            for a case that was held back, got no answer, or is a gRPC call.
 
     Returns:
         Timing plus one :class:`OperationResultInput` per case, in suite order.
@@ -1148,6 +1163,7 @@ def run_suite(
                 client=client,
                 schemas=manifest.schemas,
                 rpc_transport=rpc_transport,
+                on_response=on_response,
             )
             if hooks is not None and hooks.after is not None:
                 try:

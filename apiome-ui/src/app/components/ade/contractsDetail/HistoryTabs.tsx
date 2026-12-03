@@ -28,6 +28,7 @@ import {
 } from '@lib/contracts-detail';
 import { runRoute, runsRoute } from '@lib/contracts-runs';
 import { failed, fetchRevision, fetchRevisions, fetchRuns } from './detailApi';
+import { runLiveMark } from '@lib/contracts-live';
 
 /** How many runs the Runs tab lists. */
 export const RUNS_SHOWN = 10;
@@ -98,7 +99,14 @@ export function RunsTab({ slug, version }: { slug: string; version: number }) {
                     </th>
                     <td className="ppx__mono">{run.version_label ?? '—'}</td>
                     <td className="ctc-num">{revisionName(run.revision_number)}</td>
-                    <td>{runTrigger(run)}</td>
+                    <td>
+                      {runTrigger(run)}
+                      {runLiveMark(run) ? (
+                        <span className="crn-live-mark" data-testid={`ctd-run-live-${run.number}`}>
+                          {runLiveMark(run)}
+                        </span>
+                      ) : null}
+                    </td>
                     <td>
                       <Badge status={verdict.status} dot>
                         {verdict.label}

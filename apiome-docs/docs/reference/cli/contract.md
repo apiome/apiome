@@ -297,6 +297,8 @@ Run a suite of contracts: contract files checked locally, or saved contracts run
 
 With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and checked against the version its policy names (or --version), with its own profile (or --profile); nothing is stored unless --record. With --contract SLUG or --all --project P, each saved contract is run on the server (a stored run, trigger cli) and the command waits for it.
 
+With --live TARGET a saved contract's run is live: the server sends each HTTP and GraphQL case's stored request to that verification target and checks the answer against the version and against the response the case stores. A request that changes data is refused (unchecked) without --allow-mutating. A target that never answers ends the run "could not connect" (exit 1), not failed. A live run is stored and never changes a contract's status.
+
 Prints one block per contract and a summary; --junit FILE writes a JUnit file whose test names stay the same across runs.
 
 Exit codes: 0 passed, 9 a case failed, 8 a case was unchecked (with --fail-on-unchecked), 1 a contract could not run, 2 usage, input or credential problems.
@@ -322,6 +324,8 @@ apiome contract test [OPTIONS] [PATH]...
 | `--spec` | text |  |  | Check every contract file against this OpenAPI / Swagger file (or folder, or archive) instead of the version its policy names. Nothing is stored. |
 | `--arazzo` | text |  |  | Read trace cases' workflow from this Arazzo file (or folder, or archive) instead of a stored version. |
 | `--profile` | text |  |  | Check with this strictness instead of each contract's own: strict, balanced, lenient. |
+| `--live` | text |  |  | Run saved contracts live: send each case's stored request to this verification target (its slug or id) and check the answer. With --contract or --all. |
+| `--allow-mutating` | flag |  |  | With --live, also send requests that change data (POST, PUT, PATCH, DELETE, GraphQL mutations). The target's policy must allow them; never sent to a production target. |
 | `--tag` | text (repeatable) |  |  | Check only cases with this tag. Repeatable (any matches). |
 | `--case` | text (repeatable) |  |  | Check only the case with this name. Repeatable. |
 | `--junit` | path |  |  | Also write the results as a JUnit XML file. |

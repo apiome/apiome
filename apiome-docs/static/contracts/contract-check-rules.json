@@ -263,6 +263,36 @@
       }
     },
     {
+      "code": "live.field.missing",
+      "part": "body",
+      "summary": "A field of the stored response is not in the target's answer.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
+      "code": "live.field.type",
+      "part": "body",
+      "summary": "A value of the target's answer has another JSON type than in the stored response.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "warning"
+      }
+    },
+    {
+      "code": "live.status.changed",
+      "part": "status",
+      "summary": "The target answers with another status than the response the case stores.",
+      "severities": {
+        "strict": "error",
+        "balanced": "error",
+        "lenient": "error"
+      }
+    },
+    {
       "code": "message.content-type.undeclared",
       "part": "body",
       "summary": "The message's content type is not the one the message (or the document's default) declares.",

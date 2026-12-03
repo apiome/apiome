@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.751.0
+  version: 1.752.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -23854,6 +23854,20 @@ paths:
         checked.
 
 
+        **Live** — with `live: {target}` each HTTP and GraphQL case''s stored request
+        is sent to that verification target through its guarded client (SSRF policy,
+        timeouts, the target''s own credential) and the answer is checked against the
+        version *and* compared with the stored response: the same status and every field
+        the stored response has, with the same JSON type (`live.status.changed`, `live.field.missing`,
+        `live.field.type`). Each case''s entry has a `live` block with both responses.
+        A request that changes data is refused unless `live.allow_mutating` is set and
+        the target''s policy allows it; gRPC calls, event messages and workflow traces
+        are not sent. A case that is refused, not sent or not answered is `unchecked`.
+        When the target does not answer the first request the run ends in state `error`
+        with `live.outcome: could-not-connect`. A live run never counts as the contract''s
+        verdict for a version. It also requires `verification_evidence:create`.
+
+
         A run of up to `contracts_run_inline_max_cases` enabled cases (100 by default)
         answers **201** finished. A larger one answers **202** in state `running`; read
         it again for `cases_done` until it ends. Runs never change once finished. Requires
@@ -23925,13 +23939,21 @@ paths:
               schema:
                 $ref: '#/components/schemas/ContractRunOut'
                 description: Response payload for runacontractresponse202.
+        '400':
+          description: 'The live target cannot be used: it is turned off, or its URL
+            fails its network policy.'
         '404':
-          description: No such contract, or the version does not exist.
+          description: No such contract, the version does not exist, or `target-not-found`
+            for `live.target`.
         '409':
           description: '`contracts-run-project-deleted`: the contract''s project is
             deleted.'
         '422':
-          description: '`contracts-run-invalid`, or the version declares no operations.'
+          description: '`contracts-run-invalid`, or the version declares no operations.
+            For a live run: `contracts-run-live-protocol` (the target speaks gRPC or
+            Connect), `contracts-run-live-mutating-production` (`allow_mutating` against
+            a production target) or `contracts-run-live-auth` (the target''s credential
+            cannot be opened).'
         '503':
           description: '`contracts-run-busy`: too many large runs on this server; retry
             shortly.'
@@ -163669,6 +163691,114 @@ components:
         \ when known.\n    version_label: The specification version that run checked.\n\
         \    verdict: What the change set does to this contract's surface: ``breaking``\
         \ / ``non-breaking`` /\n        ``docs-only`` / ``unaffected``."
+    ContractRunLive:
+      properties:
+        target:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Target
+          description: 'The verification target the requests are sent to: its slug or
+            id. A deployment, or the hosted mock registered as a target of environment
+            `mock`.'
+          examples:
+          - staging
+        allow_mutating:
+          type: boolean
+          title: Allow Mutating
+          description: 'Also send requests that change data (`POST`, `PUT`, `PATCH`, `DELETE`,
+            a GraphQL mutation). Without it those cases are refused (`unchecked`). The
+            target''s policy must allow mutating methods too, and a `production` target
+            never takes them: the run is refused.'
+          default: false
+          example: false
+      additionalProperties: false
+      type: object
+      required:
+      - target
+      title: ContractRunLive
+      description: 'The ``live`` option of a run: send each case''s request and check
+        the answer (SCT-8.4).'
+    ContractRunLiveOut:
+      properties:
+        target:
+          $ref: '#/components/schemas/ContractRunLiveTarget'
+          description: Target.
+        allow_mutating:
+          type: boolean
+          title: Allow Mutating
+          default: false
+          description: Allow Mutating.
+          example: false
+        outcome:
+          anyOf:
+          - type: string
+            const: could-not-connect
+            description: Response payload for contract run live.
+          - type: 'null'
+            description: Response payload for contract run live.
+          title: Outcome
+          description: '`could-not-connect` when the target did not answer the run''s
+            first request: the run ends in state `error` — it could not be run, which
+            is not a failed verdict.'
+      type: object
+      required:
+      - target
+      title: ContractRunLiveOut
+      description: What a run stores about its ``live`` option.
+    ContractRunLiveTarget:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            description: Contract Run Live Target schema.
+          - type: 'null'
+            description: Contract Run Live Target schema.
+          title: Id
+          description: Stable resource identifier.
+        slug:
+          type: string
+          title: Slug
+          description: URL-safe identifier.
+          example: pet-store
+        name:
+          anyOf:
+          - type: string
+            description: Contract Run Live Target schema.
+          - type: 'null'
+            description: Contract Run Live Target schema.
+          title: Name
+          description: Human-readable name.
+        environment:
+          anyOf:
+          - type: string
+            description: Contract Run Live Target schema.
+          - type: 'null'
+            description: Contract Run Live Target schema.
+          title: Environment
+          description: Environment.
+        protocol:
+          anyOf:
+          - type: string
+            description: Contract Run Live Target schema.
+          - type: 'null'
+            description: Contract Run Live Target schema.
+          title: Protocol
+          description: Protocol.
+        base_url:
+          anyOf:
+          - type: string
+            description: Contract Run Live Target schema.
+          - type: 'null'
+            description: Contract Run Live Target schema.
+          title: Base Url
+          description: Base URL.
+      type: object
+      required:
+      - slug
+      title: ContractRunLiveTarget
+      description: The verification target a live run sent its requests to, as it was
+        when the run started.
     ContractTestsGateContractOut:
       properties:
         slug:
@@ -240343,6 +240473,14 @@ components:
             description: Request body for contract run.
           title: Message
           description: A note kept with the run.
+        live:
+          anyOf:
+          - $ref: '#/components/schemas/ContractRunLive'
+          - type: 'null'
+            description: Request body for contract run.
+          description: 'Run live: send each case''s stored request to this verification
+            target and check the answer — against the version, and against the response
+            the case stores. Left out, the run checks the stored cases.'
       additionalProperties: false
       type: object
       title: ContractRunBody
@@ -240583,6 +240721,14 @@ components:
             or `version:<id>` (an `every-version` contract, a draft, or a `version` override).
             A verdict that differs from the previous run''s for the same target raises
             `contract.verdict.changed`.'
+        live:
+          anyOf:
+          - $ref: '#/components/schemas/ContractRunLiveOut'
+          - type: 'null'
+            description: Response payload for contract run.
+          description: 'Set for a live run: where its requests were sent. A live run is
+            in the history and never the contract''s verdict for a version (status, badge,
+            gates, `contract.verdict.changed`); its `policy_target` is `null`.'
       type: object
       required:
       - number
@@ -241217,6 +241363,14 @@ components:
             or `version:<id>` (an `every-version` contract, a draft, or a `version` override).
             A verdict that differs from the previous run''s for the same target raises
             `contract.verdict.changed`.'
+        live:
+          anyOf:
+          - $ref: '#/components/schemas/ContractRunLiveOut'
+          - type: 'null'
+            description: Response payload for contract workspace run.
+          description: 'Set for a live run: where its requests were sent. A live run is
+            in the history and never the contract''s verdict for a version (status, badge,
+            gates, `contract.verdict.changed`); its `policy_target` is `null`.'
         contract_slug:
           type: string
           title: Contract Slug

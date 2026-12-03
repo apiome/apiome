@@ -946,6 +946,7 @@ def check_exchanges(
     clock: Any = time.monotonic,
     xml_validator: Optional[XmlSchemaValidator] = None,
     proto_compiler: Optional[ProtoCompiler] = None,
+    extra_checks: Optional[Sequence[Optional[Any]]] = None,
 ) -> Dict[str, Any]:
     """Check a batch of exchanges against a spec and build the report.
 
@@ -961,6 +962,9 @@ def check_exchanges(
         xml_validator: Runs XML Schema validation (tests inject a fake; default ``xmllint``).
         proto_compiler: Compiles a Protobuf message payload's ``.proto`` schema (tests inject a
             fake; default ``buf``).
+        extra_checks: One more check per exchange, by position (``None`` for none), judged with
+            the engine's own under the same profile and ignore rules — a live run's comparison
+            with the stored response (SCT-8.4). Read only for an exchange that resolved.
 
     Returns:
         The report: ``format``, ``spec`` (reference and coordinates), ``profile``, ``mode``,
@@ -1041,6 +1045,9 @@ def check_exchanges(
                 response_check = responses.check(exchange, resolution, mode=mode)
                 response_key = response_check.response_key
                 checks.append(response_check)
+        extra = extra_checks[position] if extra_checks is not None and position < len(extra_checks) else None
+        if extra is not None and resolution.resolved:
+            checks.append(extra)
         verdict = judge_exchange(exchange, resolution, checks, active, today=day)
         verdicts.append(verdict)
         entries.append(_entry(position, exchange, resolution, verdict, response_key))

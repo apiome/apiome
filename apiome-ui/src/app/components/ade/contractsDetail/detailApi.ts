@@ -21,6 +21,7 @@ import {
   type RunCases,
   type RunRow,
 } from '@lib/contracts-detail';
+import { readLiveTargets, type LiveOption, type LiveTarget } from '@lib/contracts-live';
 import { failureOf, send, type CallFailure } from '../contractsCheck/checkApi';
 
 export { failed, fetchSpecDocument, fetchVersions, type CallFailure, type VersionChoice } from '../contractsCheck/checkApi';
@@ -126,11 +127,23 @@ export async function fetchRun(slug: string, number: number): Promise<RunCases |
  *
  * @param slug - The handle.
  * @param version - The version to run against, or `''` for the one its policy names.
+ * @param live - For **Run live…** (SCT-8.4): the verification target the cases' requests are sent to.
  * @returns The run — finished, or `running` for a large contract — or the failure.
  */
-export function startRun(slug: string, version = ''): Promise<RunRow | CallFailure> {
-  const body = version.trim() ? { version: version.trim() } : {};
+export function startRun(slug: string, version = '', live: LiveOption | null = null): Promise<RunRow | CallFailure> {
+  const body = { ...(version.trim() ? { version: version.trim() } : {}), ...(live ? { live } : {}) };
   return read<RunRow>(api(slug, '/runs'), 'The run could not be started', (answer) => typeof answer.number === 'number', json('POST', body));
+}
+
+/**
+ * The workspace's verification targets, for **Run live…**.
+ *
+ * @returns The targets (the ones a live run can use first), or the failure.
+ */
+export async function fetchLiveTargets(): Promise<LiveTarget[] | CallFailure> {
+  const answer = await send('/api/verification-targets');
+  if (!answer || answer.status >= 400) return failureOf(answer, 'Could not read the verification targets');
+  return readLiveTargets(answer.body);
 }
 
 /**

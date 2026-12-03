@@ -113,7 +113,7 @@ _CONTRACT_SELECT = """
     ) r ON true
     LEFT JOIN LATERAL (
         SELECT number, verdict, finished_at FROM apiome.contract_run
-        WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete'
+        WHERE contract_id = c.id AND tenant_id = c.tenant_id AND state = 'complete' AND live IS NULL
         ORDER BY number DESC LIMIT 1
     ) lr ON true
     WHERE c.tenant_id = %s::uuid
