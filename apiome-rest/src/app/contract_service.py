@@ -40,9 +40,10 @@ from .contract_check_graphql import (
 from .contract_check_grpc import OUTCOME_NO_DESCRIPTORS, GrpcChecker, grpc_checker, is_grpc_exchange
 from .contract_check_message import OUTCOME_NO_CHANNEL, MessageChecker, is_message_exchange
 from .contract_check_resolve import OperationIndex, Resolution, resolve_exchange
-from .contract_check_service import CheckError, CheckSpec, load_spec
+from .contract_check_service import OUTCOME_NO_OPERATIONS, CheckError, CheckSpec, load_spec
 from .contract_exchange import ExchangeParseError, normalize_exchange
 from .contract_model import (
+    KIND_SCHEMA,
     KIND_TRACE,
     POLICY_EVERY_VERSION,
     POLICY_LATEST_PUBLISHED,
@@ -51,8 +52,10 @@ from .contract_model import (
     pinned_version,
     redact_trace,
 )
+from .contract_payload import parse_payload
 from .contract_redaction import build_redactor
 from .contract_trace import parse_trace
+from .openapi_spec_schema import SpecSchemas
 from .revision_deprecation import is_uuid_string
 
 __all__ = [
@@ -61,6 +64,7 @@ __all__ = [
     "BoundVersion",
     "CODE_PRECONDITION_FAILED",
     "CASE_EDITABLE",
+    "SCHEMA_CASE_EDITABLE",
     "TRACE_CASE_EDITABLE",
     "add_cases",
     "build_case_redactor",
@@ -92,6 +96,11 @@ CASE_EDITABLE = frozenset(
 )
 #: What ``PATCH …/cases/{case_id}`` may change on a trace case (SCT-4.3).
 TRACE_CASE_EDITABLE = frozenset({"name", "trace", "tags", "enabled"})
+#: What ``PATCH …/cases/{case_id}`` may change on a schema case (SCT-9.6).
+SCHEMA_CASE_EDITABLE = frozenset({"name", "expect", "payload", "tags", "enabled"})
+#: ``case_advice`` outcome of a schema case: the version has its schema, or does not.
+OUTCOME_SCHEMA = "schema"
+OUTCOME_SCHEMA_MISSING = "schema-missing"
 
 Json = Dict[str, Any]
 ExecuteQuery = Callable[..., Any]
@@ -110,6 +119,10 @@ class BoundVersion:
         problem: Why no document was read (one sentence), or ``None``.
         spec: The version as the check engine reads it (SCT-3.6 checks candidate cases against
             it), or ``None`` when it could not be read.
+        schemas: The document a schema case's schema is looked up in (SCT-9.6): ``document``, or —
+            for a version with nothing to check an exchange against, where ``document`` is ``None``
+            and ``problem`` says so — the version's document all the same, as its schemas can still
+            be checked. ``None`` when the version could not be read at all.
     """
 
     reference: Optional[str]
@@ -118,6 +131,8 @@ class BoundVersion:
     version: Optional[Json] = None
     problem: Optional[str] = None
     spec: Optional[CheckSpec] = field(default=None, compare=False, repr=False)
+    schemas: Optional[Mapping[str, Any]] = field(default=None, compare=False, repr=False)
+    _schema_names: List[SpecSchemas] = field(default_factory=list, compare=False, repr=False)
     _index: List[OperationIndex] = field(default_factory=list, compare=False, repr=False)
     _messages: List[Optional[MessageChecker]] = field(default_factory=list, compare=False, repr=False)
     _graphql: List[Optional[GraphqlChecker]] = field(default_factory=list, compare=False, repr=False)
@@ -130,6 +145,22 @@ class BoundVersion:
         if not self._index:
             self._index.append(OperationIndex.from_document(self.document))
         return self._index[0]
+
+    def has_schema(self, schema: str) -> Optional[bool]:
+        """Whether the version has the schema a schema case names (SCT-9.6).
+
+        Args:
+            schema: A component schema's name, or a JSON Pointer (it starts with ``/``).
+
+        Returns:
+            ``None`` when the version could not be read; else whether it has the schema.
+        """
+        if self.schemas is None:
+            return None
+        if not self._schema_names:
+            self._schema_names.append(SpecSchemas(self.schemas))
+        found = self._schema_names[0]
+        return (found.at(schema) if schema.startswith("/") else found.named(schema)) is not None
 
     def resolve(self, exchange: Mapping[str, Any]) -> Resolution:
         """Where a stored exchange lands in the version: an operation, or — for an event message
@@ -235,16 +266,26 @@ def load_bound_version(contract: Mapping[str, Any], tenant_id: str, database: An
     if reference is None:
         return BoundVersion(reference=None, problem="The contract's project was deleted.")
     try:
-        spec = load_spec(reference, tenant_id=tenant_id, database=database)
+        # A version with no operations is still read: its schemas can be checked (SCT-9.6).
+        spec = load_spec(reference, tenant_id=tenant_id, database=database, require_operations=False)
     except CheckError as exc:
         return BoundVersion(reference=reference, problem=exc.message)
     revision_id = str(spec.coordinates.get("revisionId") or "")
+    version = {"revision_id": revision_id or None, "version_label": spec.coordinates.get("versionLabel")}
+    settings = version_mock_settings(database.execute_query, tenant_id, revision_id) if revision_id else None
+    if spec.unreadable is not None:
+        # Nothing to check an exchange against: exchanges read the version as they always did
+        # (no document, the problem), and only schema cases look into it.
+        return BoundVersion(
+            reference=reference, mock_settings=settings, version=version, problem=spec.unreadable, schemas=spec.document
+        )
     return BoundVersion(
         reference=reference,
         document=spec.document,
-        mock_settings=version_mock_settings(database.execute_query, tenant_id, revision_id) if revision_id else None,
-        version={"revision_id": revision_id or None, "version_label": spec.coordinates.get("versionLabel")},
+        mock_settings=settings,
+        version=version,
         spec=spec,
+        schemas=spec.document,
     )
 
 
@@ -257,17 +298,21 @@ def _key(exchange: Mapping[str, Any]) -> str:
 
 
 def _canonical(case: Mapping[str, Any]) -> Optional[Json]:
-    """A stored case's exchange (or trace) in the canonical form :func:`prepare_case` hands the redactor."""
+    """A stored case's exchange (or trace, or payload) in the canonical form :func:`prepare_case` hands the redactor."""
     try:
         if case.get("kind") == KIND_TRACE:
             return parse_trace(case.get("trace") or {})
+        if case.get("kind") == KIND_SCHEMA:
+            return parse_payload(case.get("payload") or {})
         return normalize_exchange(case.get("exchange") or {})
     except ExchangeParseError:
         return None
 
 
 def _stored_payload(case: Mapping[str, Any]) -> Any:
-    """What a stored case's redaction pointers point into: its trace, or its exchange."""
+    """What a stored case's redaction pointers point into: its trace, its payload, or its exchange."""
+    if case.get("kind") == KIND_SCHEMA:
+        return case.get("payload")
     return case.get("trace") if case.get("kind") == KIND_TRACE else case.get("exchange")
 
 
@@ -302,7 +347,9 @@ def build_case_redactor(
       a value restored from the spec is not recognisable as redacted on a second pass.
 
     A trace case (SCT-4.3) is handed over whole: each of its steps is redacted
-    (:func:`app.contract_model.redact_trace`) and the pointers point into the trace.
+    (:func:`app.contract_model.redact_trace`) and the pointers point into the trace. A schema case
+    (SCT-9.6) is handed over as its payload document: its body is redacted, a replaced value is
+    restored from the schema it names, and the pointers point into the document (``/body/…``).
 
     :func:`app.contract_model.prepare_cases` calls the redactor once per case, in order, so
     ``previous[i]`` is matched to the ``i``-th call.
@@ -317,7 +364,9 @@ def build_case_redactor(
         ``(exchange) -> (redacted exchange, pointers)``.
     """
     redact = build_redactor(
-        document=bound.document, mock_settings=bound.mock_settings, entropy_detection=entropy_detection
+        document=bound.document if bound.document is not None else bound.schemas,
+        mock_settings=bound.mock_settings,
+        entropy_detection=entropy_detection,
     )
     stored: Dict[str, Tuple[Json, List[str]]] = {}
     for case in previous:
@@ -369,7 +418,8 @@ def case_advice(bound: BoundVersion, cases: Sequence[Mapping[str, Any]]) -> Json
         resolve to no operation.
     """
     index = bound.index()
-    if index is None:
+    schema_cases = any(case.get("kind") == KIND_SCHEMA for case in cases)
+    if index is None and not (schema_cases and bound.schemas is not None):
         return {
             "status": ADVICE_UNAVAILABLE,
             "reference": bound.reference,
@@ -380,6 +430,23 @@ def case_advice(bound: BoundVersion, cases: Sequence[Mapping[str, Any]]) -> Json
         }
     entries: List[Json] = []
     for case in cases:
+        if case.get("kind") == KIND_SCHEMA:
+            entries.append(_schema_advice(bound, case))
+            continue
+        if index is None:
+            # The version has schemas and no operations: only its schema cases can be placed.
+            entries.append(
+                {
+                    "id": case.get("id"),
+                    "position": case.get("position"),
+                    "name": case.get("name"),
+                    "resolved": False,
+                    "outcome": OUTCOME_NO_OPERATIONS,
+                    "reason": bound.problem,
+                    "operation": None,
+                }
+            )
+            continue
         if case.get("kind") == KIND_TRACE:
             entries.append(_trace_advice(index, case))
             continue
@@ -431,6 +498,36 @@ def _trace_advice(index: OperationIndex, case: Mapping[str, Any]) -> Json:
     }
 
 
+def _schema_advice(bound: BoundVersion, case: Mapping[str, Any]) -> Json:
+    """The advice of a schema case: whether the bound version has the schema it names.
+
+    Whether the payload satisfies the schema is a run's work; a save only says whether there is a
+    schema to check it against.
+
+    Args:
+        bound: The contract's bound version (``schemas`` is set).
+        case: The stored schema case.
+
+    Returns:
+        ``{id, position, name, resolved, outcome: "schema" | "schema-missing", reason, operation: None}``.
+    """
+    schema = str((case.get("payload") or {}).get("schema") or "")
+    found = bool(bound.has_schema(schema))
+    return {
+        "id": case.get("id"),
+        "position": case.get("position"),
+        "name": case.get("name"),
+        "resolved": found,
+        "outcome": OUTCOME_SCHEMA if found else OUTCOME_SCHEMA_MISSING,
+        "reason": (
+            f"Checked against the schema '{schema}' of this version."
+            if found
+            else f"This version has no schema '{schema}'; a run fails the case with payload.target."
+        ),
+        "operation": None,
+    }
+
+
 # ---------------------------------------------------------------------------- case list edits
 
 
@@ -442,8 +539,16 @@ def case_input(case: Mapping[str, Any]) -> Json:
 
     Returns:
         The exchange with ``id``, ``tags`` and ``enabled`` — for a trace case, ``{kind, name,
-        trace, id, tags, enabled}``.
+        trace, id, tags, enabled}``; for a schema case, ``{kind, payload, id, tags, enabled}``.
     """
+    if case.get("kind") == KIND_SCHEMA:
+        return {
+            "kind": KIND_SCHEMA,
+            "payload": dict(case.get("payload") or {}),
+            "id": case["id"],
+            "tags": list(case.get("tags") or []),
+            "enabled": case.get("enabled", True),
+        }
     if case.get("kind") == KIND_TRACE:
         return {
             "kind": KIND_TRACE,
@@ -510,8 +615,10 @@ def update_case(
     Args:
         current: The stored cases, in order.
         case_id: The case to change.
-        changes: Any of :data:`CASE_EDITABLE` (of :data:`TRACE_CASE_EDITABLE` for a trace case);
-            ``operation: null`` removes the hint.
+        changes: Any of :data:`CASE_EDITABLE` (of :data:`TRACE_CASE_EDITABLE` for a trace case, of
+            :data:`SCHEMA_CASE_EDITABLE` for a schema case); ``operation: null`` removes the hint. On
+            a schema case ``payload`` replaces the whole document, then ``name`` and ``expect`` are
+            written into it.
 
     Returns:
         ``(cases, previous)`` (see :func:`add_cases`).
@@ -523,13 +630,19 @@ def update_case(
     if not changes:
         raise ContractInvalidError("name at least one field to change", location="body")
     at = _find(current, case_id)
-    editable = TRACE_CASE_EDITABLE if current[at].get("kind") == KIND_TRACE else CASE_EDITABLE
+    kind = current[at].get("kind")
+    editable, what = {
+        KIND_TRACE: (TRACE_CASE_EDITABLE, "a trace case"),
+        KIND_SCHEMA: (SCHEMA_CASE_EDITABLE, "a schema case"),
+    }.get(str(kind), (CASE_EDITABLE, "an exchange case"))
     unknown = sorted(set(changes) - editable)
     if unknown:
-        what = "a trace case" if editable is TRACE_CASE_EDITABLE else "an exchange case"
         raise ContractInvalidError(f"`{unknown[0]}` cannot be changed on {what}", location=unknown[0])
     cases: List[Any] = [case_input(case) for case in current]
     edited = dict(cases[at])
+    if kind == KIND_SCHEMA:
+        cases[at] = _edited_schema_case(edited, changes)
+        return cases, list(current)
     for key, value in changes.items():
         if key == "operation" and value is None:
             edited.pop("operation", None)
@@ -543,6 +656,38 @@ def update_case(
             edited[key] = value
     cases[at] = edited
     return cases, list(current)
+
+
+def _edited_schema_case(case: Json, changes: Mapping[str, Any]) -> Json:
+    """A schema case with a ``PATCH`` applied.
+
+    Args:
+        case: The case as :func:`case_input` gives it.
+        changes: Fields of :data:`SCHEMA_CASE_EDITABLE`.
+
+    Returns:
+        The case: ``payload`` replaced when sent, then ``name`` and ``expect`` written into the
+        payload document (which is where a schema case keeps them), ``tags`` and ``enabled`` set.
+
+    Raises:
+        ContractInvalidError: A ``payload`` that is not an object.
+    """
+    edited = dict(case)
+    if "payload" in changes:
+        if not isinstance(changes["payload"], Mapping):
+            raise ContractInvalidError("a schema case's `payload` is an object", location="payload")
+        # A new document says its own name and expectation; left out, the case keeps the ones it has.
+        kept = {key: case["payload"][key] for key in ("name", "expect") if key in case["payload"]}
+        edited["payload"] = {**kept, **dict(changes["payload"])}
+    payload = dict(edited["payload"])
+    for key in ("name", "expect"):
+        if key in changes:
+            payload[key] = changes[key]
+    edited["payload"] = payload
+    for key in ("tags", "enabled"):
+        if key in changes:
+            edited[key] = changes[key]
+    return edited
 
 
 def reorder_cases(

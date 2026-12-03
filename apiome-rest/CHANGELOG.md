@@ -6,6 +6,30 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.936.0] - 2026-12-02
+
+### Added
+- **Schema cases in saved contracts and runs (SCT-9.6, #7481).** OpenAPI 1.757.0. apiome-db V479.
+  - A contract case can be `kind: "schema"`: an `apiome.contract.payload/v1` document (`schema`, `body`, `name`,
+    `expect`) in `payload`. `POST /contracts`, `POST …/cases`, `PATCH …/cases/{case}`, reorder, delete and revisions
+    take it; `GET …/cases` answers it with `payload` (`exchange`, `trace` and `operation` are `null`). A negative
+    schema case (`expect: invalid`) is allowed; the database kept every non-exchange case to `valid` before.
+  - The document is stored in `contract_case.exchange` without its name and expectation, which are columns. An
+    exchange case's revision snapshot is unchanged, so existing revision hashes are too.
+  - Body values are redacted before they are stored (SCT-3.7), restored from the schema the case names, with
+    pointers into the payload document (`/body/json/card/number`).
+  - A run checks a schema case with `app.contract_check_schema.SchemaChecker` under the contract's profile, mode and
+    ignore rules. Its entry has `kind: schema` and the resolved `target`. A schema the version no longer has
+    **fails** with `payload.target`; a body that is not JSON is `unchecked`. A live run does not send it.
+  - A run that checks a schema case can start against a version with nothing to call
+    (`load_spec(..., require_operations=False)`): its exchange and trace cases are `unchecked` with the reason and the
+    resolution outcome `no-operations`. Without a schema case such a run is still `422
+    contracts-check-spec-unreadable`.
+  - Advice: a schema case has the outcome `schema` or `schema-missing`.
+  - Left out, each on purpose: a contract file has no form for a schema case yet (SCT-9.7), so `GET` and `PUT
+    …/contracts/{contract}/file` answer `409 contracts-file-schema-cases` for a contract that holds one; consumer
+    sync skips schema cases (SCT-9.11).
+
 ## [1.935.0] - 2026-12-02
 
 ### Added

@@ -278,8 +278,9 @@ def _stored_case(row: Mapping[str, Any]) -> StoredCase:
 def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
     """A stored case row as the store answers it.
 
-    An exchange case answers ``exchange`` (with its name, expect and operation put back) and
-    ``trace: None``; a trace case (SCT-4.3) answers ``trace`` and ``exchange: None``.
+    An exchange case answers ``exchange`` (with its name, expect and operation put back); a trace
+    case (SCT-4.3) answers ``trace``; a schema case (SCT-9.6) answers ``payload`` (the payload document
+    with its name and expect put back). The other two are ``None``.
     """
     stored = _stored_case(row)
     return {
@@ -287,8 +288,9 @@ def _case(row: Mapping[str, Any]) -> Dict[str, Any]:
         "position": row["position"],
         "kind": stored.kind,
         "name": stored.name,
-        "exchange": None if stored.is_trace else stored.as_exchange(),
+        "exchange": None if stored.is_trace or stored.is_schema else stored.as_exchange(),
         "trace": stored.exchange if stored.is_trace else None,
+        "payload": stored.as_payload() if stored.is_schema else None,
         "expect": stored.expect,
         "operation": stored.operation,
         "tags": list(stored.tags),

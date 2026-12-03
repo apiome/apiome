@@ -1,0 +1,32 @@
+---
+slug: schema-cases-in-saved-contracts
+title: "Schema cases in saved contracts"
+description: "Keep a payload and its schema in a contract and run it again."
+authors: [apiome]
+---
+
+A saved contract can now hold **schema cases**: one payload checked against one schema, with no request,
+response or operation. The check runs again whenever the schema changes. See
+[Schema cases](/ship/contracts/saved-contracts#schema-cases) and
+[Schema cases in a run](/ship/contracts/contract-runs#schema-cases-in-a-run).
+
+```json
+{
+  "kind": "schema",
+  "payload": { "name": "One order", "schema": "Order", "body": { "json": { "id": 1, "total": 12.5 } } }
+}
+```
+
+{/* truncate */}
+
+- **In the REST API.** Send the case in `cases` when you create a contract or add cases. Edit, reorder and delete
+  it as any case. Each change saves a revision.
+- **Negative cases.** `expect: invalid` passes when the schema rejects the payload.
+- **A removed or renamed schema fails the case** with `payload.target`, and names the schemas the version has.
+- **The contract's own rules apply**: its strictness profile, provider or consumer reading, and ignore rules.
+- **Redaction.** Secrets in the body are replaced before the case is stored, as in every case.
+- **Versions with nothing to call.** A contract with a schema case runs against a version that has schemas and no
+  operations. Its other cases are unchecked there, with the reason.
+- **Existing contracts are unchanged.** Their revisions keep their hashes.
+- **Not yet:** the app lists a schema case but does not create one or edit its payload, and a contract file cannot
+  hold one. Exporting a contract with schema cases, or importing a file over it, is refused so that no case is lost.

@@ -53,6 +53,7 @@ from .contract_run_service import (
     RunRefusedError,
     build_policy,
     execute_run,
+    has_schema_cases,
     resolve_target,
     run_jobs,
     run_report,
@@ -706,7 +707,9 @@ def start_contract_run(
         policy, policy_out = build_policy(
             contract, profile=body.profile, workspace_ignore=workspace_ignore_rules(db.execute_query, tenant_id)
         )
-        spec, target = resolve_target(contract, tenant_id, db, version=body.version)
+        spec, target = resolve_target(
+            contract, tenant_id, db, version=body.version, schema_cases=has_schema_cases(cases)
+        )
     except RunRefusedError as exc:
         raise HTTPException(status_code=exc.status_code, detail=exc.detail()) from exc
     except CheckError as exc:

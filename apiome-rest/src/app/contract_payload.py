@@ -25,11 +25,21 @@ import json
 import re
 from functools import lru_cache
 from pathlib import Path
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional, Tuple
 
-from .contract_exchange import EXPECTATIONS, ExchangeParseError, Json, _normalize_body
+from .contract_exchange import EXPECTATIONS, ExchangeParseError, Json, _normalize_body, body_bytes
 
-__all__ = ["FORMAT", "MAX_NAME", "MAX_SCHEMA", "SCHEMA_PATH", "SCHEMA_URL", "parse_payload", "payload_schema"]
+__all__ = [
+    "FORMAT",
+    "MAX_NAME",
+    "MAX_SCHEMA",
+    "SCHEMA_PATH",
+    "SCHEMA_URL",
+    "is_payload",
+    "parse_payload",
+    "payload_instance",
+    "payload_schema",
+]
 
 #: The document's ``format`` value; a later, incompatible shape gets a new one.
 FORMAT = "apiome.contract.payload/v1"
@@ -121,3 +131,38 @@ def parse_payload(value: Any) -> Json:
     document["body"] = _normalize_body(value["body"], where="body", index=None)
     document["expect"] = expect
     return document
+
+
+def is_payload(value: Any) -> bool:
+    """Whether a canonical document is a payload document, and not an exchange or a trace.
+
+    Args:
+        value: A document :func:`parse_payload`, :func:`app.contract_exchange.normalize_exchange` or
+            :func:`app.contract_trace.parse_trace` returned.
+
+    Returns:
+        True when its ``format`` is :data:`FORMAT`.
+    """
+    return isinstance(value, Mapping) and value.get("format") == FORMAT
+
+
+def payload_instance(body: Mapping[str, Any]) -> Tuple[Any, Optional[str]]:
+    """The JSON value a payload document's body stands for.
+
+    A schema check validates a JSON value. A ``json`` body is that value; a ``text`` or ``base64`` body
+    is read as JSON text.
+
+    Args:
+        body: A normalized body (one of ``json``, ``text``, ``base64``).
+
+    Returns:
+        ``(value, None)``, or ``(None, reason)`` when the body is not JSON: one sentence saying why the
+        payload cannot be checked.
+    """
+    if "json" in body:
+        return body["json"], None
+    form = "text" if "text" in body else "base64"
+    try:
+        return json.loads(body_bytes(body).decode("utf-8")), None
+    except (UnicodeDecodeError, ValueError):
+        return None, f"The payload's `{form}` body is not JSON, so it cannot be checked against a schema."

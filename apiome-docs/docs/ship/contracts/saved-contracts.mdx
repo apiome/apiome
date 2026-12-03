@@ -17,6 +17,7 @@ edit one [on its own page](#a-contracts-page),
 You rarely have to write the first cases by hand:
 [start from examples, a recording or the mock](#start-from-examples-a-recording-or-the-mock).
 To check a recorded run of an Arazzo workflow rather than single calls, see [Workflow traces](workflow-traces.mdx).
+To keep a payload that is checked against one schema, with no operation, see [Schema cases](#schema-cases).
 
 ## On the Contracts screen
 
@@ -204,6 +205,10 @@ choose **Failing**, **Unchecked** or **Disabled**. The table shows 25 cases at a
 
 Each of these saves a new [revision](#revisions).
 
+A [schema case](#schema-cases) is listed with the others. Its **Operation** cell is empty, because
+it names a schema and no operation. Add one, and change its payload, [from the API](#schema-cases-from-the-api):
+**Add a case** makes a request or response case.
+
 ### Edit a case
 
 1. On the **Cases** tab, **click the case's name**. The case opens in a panel at the side.
@@ -232,6 +237,10 @@ A request or response the form cannot hold exactly — a binary body, for exampl
 [workflow trace](workflow-traces.mdx) are shown as they are stored and cannot be edited here. Edit
 them in the [contract file](contract-files.mdx). Their name, expectation and tags can still be
 changed.
+
+A [schema case](#schema-cases) opens with its name, expectation and tags, which you can change
+here. The panel does not show its payload, and **Duplicate** is refused for it. Read and change the
+payload [from the API](#schema-cases-from-the-api).
 
 **Duplicate**, at the bottom of the panel, copies the case as the row's **⋯** menu does.
 
@@ -323,6 +332,9 @@ are kept: [restore it](#restore-a-deleted-contract) from the Deleted view.
 **Click "More actions"** (**⋯**), then **"Download as a file"**, to save the contract as a
 [contract file](contract-files.mdx), `<handle>.contract.yaml`.
 
+A contract that holds [schema cases](#schema-cases) cannot be downloaded yet: a contract file has no
+form for them, so the download is refused and names the cases.
+
 ### Who can do what on a contract's page
 
 - Anyone who can view contracts (**Contracts** → **View**) sees the page and its four tabs, can
@@ -376,9 +388,44 @@ A contract holds up to **500 cases**, in order. Each case is one
 A case can also be a **trace**: a recorded run of an Arazzo workflow, checked step by step
 (`kind: "trace"`). See [Trace cases in a saved contract](workflow-traces.mdx#trace-cases-in-a-saved-contract).
 
+Or it can be a **schema case**: one payload checked against one schema of the version
+(`kind: "schema"`). See [Schema cases](#schema-cases).
+
 A body holds at most **2 MiB**. Credentials and personal data are replaced in every exchange
 before it is stored, and each case lists which values were replaced — see
 [What is stored, and what never is](#what-is-stored-and-what-never-is).
+
+### Schema cases
+
+A **schema case** keeps a bare payload and the schema it must fit, so the
+[check against a schema](check-a-payload.mdx#against-a-schema) runs again whenever the schema
+changes. It has no request, no response and no operation. Use one for a payload that is not sent
+over HTTP — a queue message, a file, a webhook body — or to hold a shape steady whichever operations
+carry it.
+
+The case holds a [payload document](payload-format.mdx):
+
+| Field | What it holds |
+| --- | --- |
+| `schema` | The schema: a name under `components.schemas`, such as `Order`, or a JSON Pointer to a schema inside the document, such as `/paths/~1orders/post/requestBody/content/application~1json/schema`. |
+| `body` | The payload, at most 2 MiB: `json`, or `text` or `base64` holding JSON. |
+| `name` | The case's name. Left out, the case is named *Payload for Order*. |
+| `expect` | `valid` (the default), or `invalid` for a payload the schema must reject. |
+
+A schema case has **tags** and can be **disabled**, as every case can. It has no operation hint.
+
+A contract can hold schema cases beside its other cases, or nothing but schema cases. How a run
+judges them is in [Schema cases in a run](contract-runs.mdx#schema-cases-in-a-run).
+
+Three things do not take schema cases yet:
+
+- the app lists them and changes their name, expectation and tags, but does not create one or edit
+  its payload — use [the API](#schema-cases-from-the-api);
+- a [contract file](contract-files.mdx) has no form for them, so exporting such a contract, or
+  importing a file over it, is refused with `contracts-file-schema-cases` — an import would
+  otherwise delete them;
+- a consumer's [declared surface](contracts-gates.mdx#consumers) is made of operations, so a schema case adds
+  nothing to it.
 
 ### What is stored, and what never is
 
@@ -422,9 +469,14 @@ that place, a value of the same kind is stored (`"redacted"`, `0`, `false`, `{}`
 A text body (a form, XML) has each secret replaced with `«redacted»` in place. A binary body is
 stored as sent.
 
+A [schema case](#schema-cases) has only a body, and it is redacted by the same body rules. A
+replaced value is restored from the schema the case names. Its name and its `schema` are stored as
+you wrote them.
+
 Each case keeps its **redaction list**: the [JSON Pointer](https://www.rfc-editor.org/rfc/rfc6901)
 of every value that was replaced, such as `/request/headers/0/value`,
 `/request/body/json/card/number` or `/request/url` (a URL whose query or password was changed).
+For a schema case the pointers are into its payload document: `/body/json/card/number`.
 The values themselves are never kept anywhere.
 
 If anything that looks like a credential is still there after redaction, the case is **not
@@ -780,7 +832,14 @@ version — and returns the result as `advice`:
   published version yet);
 - each case has `resolved`, an `outcome` (`matched`, `no-path`, `no-method`, `ambiguous`,
   `hint-mismatch`), a `reason` and the `operation` it resolved to;
-- `unresolved` counts the cases that resolve to no operation.
+- a [schema case](#schema-cases) has the outcome `schema` when the version has its schema and
+  `schema-missing` when it does not; its `operation` is always `null`;
+- `unresolved` counts the cases that resolve to no operation, or to no schema.
+
+A version that declares nothing to call — no HTTP operations, channels, GraphQL schema or gRPC
+service — still has schemas. When the contract holds a schema case, the advice for such a version is
+`resolved`, and each of its other cases has the outcome `no-operations`. Without a schema case the
+advice is `unavailable`, as before.
 
 Advice never refuses a save. A case that resolves to no operation is saved, and flagged so you can
 fix its path or add an operation hint. Changing the project or the version policy with `PATCH`
@@ -809,6 +868,49 @@ saves a new [revision](#revisions) and answers its new `ETag`; `message` is the 
   hint), `request`, `response`, `tags` and `enabled`. An edited exchange is redacted again.
 - **Reorder** takes `order`: every case id of the contract, once each.
 
+### Schema cases from the API
+
+A [schema case](#schema-cases) is sent as `kind: "schema"` with its
+[payload document](payload-format.mdx) in `payload`, in `cases` on create or add:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/contracts/checkout/cases" \
+  -H "Authorization: Bearer $APIOME_API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "cases": [
+      {
+        "kind": "schema",
+        "payload": {
+          "name": "One order",
+          "schema": "Order",
+          "body": { "json": { "id": 1, "total": 12.5 } }
+        },
+        "tags": ["orders"]
+      },
+      {
+        "kind": "schema",
+        "payload": {
+          "name": "A total sent as text is refused",
+          "schema": "Order",
+          "body": { "json": { "id": 1, "total": "12.50" } },
+          "expect": "invalid"
+        }
+      }
+    ]
+  }'
+```
+
+- The name and `expect` are part of the payload document. Beside `payload` a schema case takes only
+  `tags` and `enabled`; `name`, `expect`, `operation`, `request` or `response` there is refused with
+  `contracts-contract-invalid`.
+- Reading the cases answers a schema case with `kind: "schema"` and its document in `payload`;
+  `exchange`, `trace` and `operation` are `null`. A [revision](#revisions) keeps it with
+  `kind: "schema"` too.
+- **Edit** changes `name`, `expect`, `tags`, `enabled`, or `payload` — the whole document, which is
+  redacted again. A `name` or `expect` the new document leaves out is kept.
+- Reorder and delete work as for every case.
+
 ### List and find contracts
 
 `GET /contracts` answers `items` and `next_cursor`. Filter with `q` (part of the handle, name or
@@ -835,6 +937,7 @@ live contract has taken the handle since, the restore is refused with **409**.
 | 404 | `contracts-case-not-found` | No such case in the contract. |
 | 404 | `contracts-schedule-not-found` | The contract has no schedule. |
 | 409 | `contracts-contract-conflict` | The handle is taken, or the cases changed during the write. |
+| 409 | `contracts-file-schema-cases` | A contract file was asked for, or imported over, a contract that holds [schema cases](#schema-cases); `cases` names them. |
 | 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
 | 413 | `contracts-contract-too-large` | Over 500 cases, or a body over 2 MiB. |
 | 422 | `contracts-contract-invalid` | A field, a binding or a case that cannot be stored; `location` says where. |

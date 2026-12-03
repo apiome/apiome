@@ -175,20 +175,33 @@ class ContractPage(BaseModel):
 
 
 class ContractCaseOut(BaseModel):
-    """A case: an SCT-1.3 exchange, or a workflow trace, with its name, expectation, tags and enabled flag."""
+    """A case: an SCT-1.3 exchange, a workflow trace, or a payload for a schema, with its name, expectation,
+    tags and enabled flag."""
 
     id: str
     position: int
-    kind: Literal["exchange", "trace"] = Field(
-        default="exchange", description="`exchange`: one exchange; `trace`: a recorded run of an Arazzo workflow."
+    kind: Literal["exchange", "trace", "schema"] = Field(
+        default="exchange",
+        description=(
+            "`exchange`: one exchange; `trace`: a recorded run of an Arazzo workflow; `schema`: a payload "
+            "checked against a schema of the version."
+        ),
     )
     name: str
     exchange: Optional[Dict[str, Any]] = Field(
-        default=None, description="The redacted `apiome.contract.exchange/v1` exchange (`null` for a trace case)."
+        default=None,
+        description="The redacted `apiome.contract.exchange/v1` exchange (`null` for a trace or a schema case).",
     )
     trace: Optional[Dict[str, Any]] = Field(
         default=None,
-        description="The redacted `apiome.contract.trace/v1` document of a trace case (`null` for an exchange case).",
+        description="The redacted `apiome.contract.trace/v1` document of a trace case (`null` for the other kinds).",
+    )
+    payload: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "The redacted `apiome.contract.payload/v1` document of a schema case: `schema` (a component schema's "
+            "name, or a JSON Pointer), `body`, `name` and `expect` (`null` for the other kinds)."
+        ),
     )
     expect: str
     operation: Optional[Dict[str, Any]] = None
@@ -196,7 +209,10 @@ class ContractCaseOut(BaseModel):
     enabled: bool = True
     redactions: List[str] = Field(
         default_factory=list,
-        description="JSON pointers into `exchange` (into `trace` for a trace case) whose values were redacted.",
+        description=(
+            "JSON pointers into `exchange` (into `trace` for a trace case, into `payload` for a schema case) whose "
+            "values were redacted."
+        ),
     )
     created_at: Optional[datetime] = None
     updated_at: Optional[datetime] = None
@@ -216,7 +232,13 @@ class CaseAdviceOut(BaseModel):
     position: Optional[int] = None
     name: Optional[str] = None
     resolved: bool
-    outcome: str = Field(description="`matched`, `no-path`, `no-method`, `ambiguous`, `hint-mismatch`, …")
+    outcome: str = Field(
+        description=(
+            "`matched`, `no-path`, `no-method`, `ambiguous`, `hint-mismatch`, …; for a schema case `schema` (the "
+            "version has its schema) or `schema-missing`; `no-operations` for an exchange or trace case of a "
+            "version that declares nothing to call."
+        )
+    )
     reason: str
     operation: Optional[Dict[str, Any]] = None
 
@@ -287,8 +309,10 @@ class _CaseSource(BaseModel):
     cases: Optional[List[Dict[str, Any]]] = Field(
         default=None,
         description=(
-            "Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases "
-            '`{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document.'
+            "Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, trace cases "
+            '`{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document, or schema '
+            'cases `{kind: "schema", payload, tags, enabled}` holding an `apiome.contract.payload/v1` document '
+            "(its `schema`, `body`, `name` and `expect`)."
         ),
     )
     input: Optional[str] = Field(
@@ -384,6 +408,13 @@ class ContractCaseUpdateBody(BaseModel):
     )
     trace: Optional[Dict[str, Any]] = Field(
         default=None, description="A trace case's whole `apiome.contract.trace/v1` document (trace cases only)."
+    )
+    payload: Optional[Dict[str, Any]] = Field(
+        default=None,
+        description=(
+            "A schema case's whole `apiome.contract.payload/v1` document (schema cases only). A `name` or `expect` "
+            "it leaves out is kept."
+        ),
     )
     tags: Optional[List[str]] = None
     enabled: Optional[bool] = Field(default=None, description="`false` disables the case: a run skips it.")
@@ -1050,7 +1081,8 @@ def _case_write(
     summary="Add cases",
     description=(
         "Add one or many cases, at the end or at `position`: as `cases` (exchanges with optional `tags` and "
-        "`enabled`) or as raw `input` (exchange JSON, a HAR capture, HTTP messages or a curl command). The cases "
+        '`enabled`, trace cases, or schema cases `{kind: "schema", payload}` — a payload checked against a schema '
+        "of the version) or as raw `input` (exchange JSON, a HAR capture, HTTP messages or a curl command). The cases "
         "are redacted, saved as a new revision and resolved against the bound version (`advice`). Send the `ETag` "
         "of your read as `If-Match` to be refused (`412`) when someone else changed the cases first. At most 500 "
         "cases in a contract (`413`). Requires `contracts:edit`; API keys need `contracts:write`."
@@ -1154,7 +1186,8 @@ def reorder_contract_cases(
     description=(
         "Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` "
         "or `enabled` (`false` disables it: a run skips it). A trace case changes `name`, `trace` (the whole "
-        "document), `tags` or `enabled`. An edited exchange or trace is redacted again. Saved as a new "
+        "document), `tags` or `enabled`. A schema case changes `name`, `expect`, `payload` (the whole document), "
+        "`tags` or `enabled`. An edited exchange, trace or payload is redacted again. Saved as a new "
         "revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`."
     ),
     response_model=ContractWriteOut,

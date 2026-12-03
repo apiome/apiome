@@ -48,6 +48,10 @@ What it does, in order:
 A text body is scrubbed in place by the secret scanner (each secret becomes ``«redacted»``); a
 binary (``base64``) body is stored as sent, because no rule can read it.
 
+A **schema case** (SCT-9.6) is a payload document, not an exchange: its ``body`` is redacted by the
+rules a request body is, a replaced value is restored from the schema the case names, and the pointers
+are into the document (``/body/json/card/number``).
+
 Stateless checks (SCT-2.5) store nothing and redact nothing; they use the same credential names
 (:mod:`app.contract_credentials`) to never echo a credential in a finding or a report.
 
@@ -73,6 +77,7 @@ from .contract_credentials import (
 )
 from .contract_exchange import PROTOCOL_GRPC
 from .contract_model import ContractInvalidError, Redactor
+from .contract_payload import is_payload
 from .intake_secret_scrub import scrub_document_text
 from .mock_capture import (
     canonical_capture_policy,
@@ -80,6 +85,7 @@ from .mock_capture import (
     redact_exchange,
 )
 from .mock_schema_validation import validate_value
+from .openapi_spec_schema import COMPONENT_SCHEMAS_POINTER
 from .pact_generate_scenarios import example_value
 from .pact_generate_spec import SpecView
 
@@ -333,9 +339,16 @@ class _ContractRedactor:
             chosen = next((value for key, value in content.items() if "json" in str(key).lower()), None)
         return chosen.get("schema") if isinstance(chosen, Mapping) else None
 
-    def _example(self, schema: Any, *, skip: str = "writeOnly") -> Tuple[bool, Any]:
-        """The spec's example for a schema (``(False, None)`` when it gives nothing)."""
-        if schema is None or not self.spec.available:
+    def _example(self, schema: Any, *, skip: str = "writeOnly", needs_paths: bool = True) -> Tuple[bool, Any]:
+        """The spec's example for a schema (``(False, None)`` when it gives nothing).
+
+        Args:
+            schema: The schema.
+            skip: ``writeOnly`` or ``readOnly``: properties flagged so are left out.
+            needs_paths: Whether a document without paths gives nothing. ``False`` for a schema case's
+                schema, which a version without operations can still hold (SCT-9.6).
+        """
+        if schema is None or (needs_paths and not self.spec.available):
             return False, None
         return example_value(self.spec, schema, skip=skip)
 
@@ -497,13 +510,20 @@ class _ContractRedactor:
         placeholder = CREDENTIAL_PLACEHOLDER if hit.credential else TEXT_PLACEHOLDER
         return self._fit(placeholder, self._parameter_schema(operation, "query", name), credential=hit.credential)
 
-    def _body_value(self, schema: Any, tokens: List[Any], original: Any, skip: str) -> Any:
+    def _body_value(self, schema: Any, tokens: List[Any], original: Any, skip: str, needs_paths: bool = True) -> Any:
         node = self.spec.schema_at(schema, tokens) if schema is not None else None
-        found, value = self._example(node, skip=skip) if node is not None else (False, None)
+        found, value = self._example(node, skip=skip, needs_paths=needs_paths) if node is not None else (False, None)
         return value if found else _typed_fallback(original)
 
-    def apply(self, exchange: Json, hits: Sequence[_Hit]) -> List[Redaction]:
-        """Replace every hit's value in ``exchange`` (in place) and return the redaction list."""
+    def apply(self, exchange: Json, hits: Sequence[_Hit], *, body_schema: Any = None) -> List[Redaction]:
+        """Replace every hit's value in ``exchange`` (in place) and return the redaction list.
+
+        Args:
+            exchange: The exchange to change.
+            hits: What :meth:`scan` found in it.
+            body_schema: The schema replaced body values are restored from, when the exchange resolves
+                to no operation that gives one (a schema case's payload).
+        """
         operation = self._operation(exchange)
         by_pointer: Dict[str, List[_Hit]] = {}
         for hit in hits:
@@ -535,10 +555,12 @@ class _ContractRedactor:
                     str(part["body"]["text"]), entropy_detection=self.entropy
                 ).text
             else:  # /<side>/body/json/...
-                schema = self._body_schema(operation, side, exchange)
+                schema = body_schema if body_schema is not None else self._body_schema(operation, side, exchange)
                 skip = "readOnly" if side == "request" else "writeOnly"
                 _replace_json(
-                    part["body"], tokens[3:], lambda original, path: self._body_value(schema, path, original, skip)
+                    part["body"],
+                    tokens[3:],
+                    lambda original, path: self._body_value(schema, path, original, skip, body_schema is None),
                 )
             redactions.append(Redaction(pointer, hit.rule, hit.reason))
         return redactions
@@ -575,11 +597,16 @@ class _ContractRedactor:
         )
         return RedactionResult(exchange=redacted, redactions=redactions)
 
-    def __call__(self, exchange: Json) -> RedactionResult:
-        """Redact one canonical exchange.
+    def _redact_payload(self, document: Mapping[str, Any]) -> RedactionResult:
+        """Redact a schema case's payload document (``apiome.contract.payload/v1``, SCT-9.6): its body.
+
+        The body is scanned by the rules a request body is. A replaced value is restored from the
+        schema the document names — its example, or a value built from its type — so the case still
+        validates; when the version does not have the schema, a value of the original's JSON type is
+        used. Pointers are into the document (``/body/json/card/number``, ``/body/text``).
 
         Args:
-            exchange: A canonical SCT-1.3 exchange (:func:`app.contract_exchange.normalize_exchange`).
+            document: A canonical payload document (:func:`app.contract_payload.parse_payload`).
 
         Returns:
             The redacted copy and its redaction list.
@@ -587,10 +614,45 @@ class _ContractRedactor:
         Raises:
             ContractRedactionError: Something credential-shaped survived (nothing may be stored).
         """
+        named = str(document.get("schema") or "")
+        pointer = named if named.startswith("/") else f"{COMPONENT_SCHEMAS_POINTER}/{_escape(named)}"
+        stand_in: Json = {"request": {"headers": [], "body": copy.deepcopy(dict(document.get("body") or {}))}}
+        result = self._redact(stand_in, body_schema={"$ref": f"#{pointer}"})
+        redacted = copy.deepcopy(dict(document))
+        redacted["body"] = result.exchange["request"]["body"]
+        redactions = tuple(
+            Redaction(item.pointer[len("/request") :], item.rule, item.reason) for item in result.redactions
+        )
+        return RedactionResult(exchange=redacted, redactions=redactions)
+
+    def __call__(self, exchange: Json) -> RedactionResult:
+        """Redact one canonical exchange, or one schema case's payload document.
+
+        Args:
+            exchange: A canonical SCT-1.3 exchange (:func:`app.contract_exchange.normalize_exchange`),
+                or a canonical payload document (:func:`app.contract_payload.parse_payload`).
+
+        Returns:
+            The redacted copy and its redaction list.
+
+        Raises:
+            ContractRedactionError: Something credential-shaped survived (nothing may be stored).
+        """
+        if is_payload(exchange):
+            return self._redact_payload(exchange)
         if exchange.get("protocol") == "message":
             return self._redact_message(exchange)
+        return self._redact(exchange)
+
+    def _redact(self, exchange: Json, *, body_schema: Any = None) -> RedactionResult:
+        """Redact one canonical HTTP exchange (see :meth:`__call__`).
+
+        Args:
+            exchange: The exchange.
+            body_schema: The schema replaced body values are restored from when no operation gives one.
+        """
         redacted = copy.deepcopy(dict(exchange))
-        redactions = self.apply(redacted, self.scan(redacted))
+        redactions = self.apply(redacted, self.scan(redacted), body_schema=body_schema)
         replaced = [redaction.pointer for redaction in redactions]
         for hit in self.scan(redacted):
             if not any(_covers(pointer, hit.pointer) for pointer in replaced):

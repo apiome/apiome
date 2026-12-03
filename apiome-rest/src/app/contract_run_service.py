@@ -15,7 +15,12 @@ into stored rows, and stored rows back into a report:
 * **Checking** (:func:`check_cases`): in chunks, so a large run can record progress. An exchange case
   goes through the check engine; a **trace case** (SCT-4.3) through the trace engine
   (:func:`app.contract_trace_check.check_trace`) against the same version, with the stored Arazzo
-  workflow it names, and its entry keeps every step's result. The same
+  workflow it names, and its entry keeps every step's result. A **schema case** (SCT-9.6) is a
+  payload checked against a schema of the version (:class:`app.contract_check_schema.SchemaChecker`),
+  under the contract's own profile, mode and ignore rules; its entry has ``kind: schema`` and the
+  resolved ``target``. A schema the version no longer has **fails** the case with ``payload.target``:
+  a removed schema is a break. A version with nothing to call can still be run against for its
+  schemas; its exchange and trace cases are then ``unchecked``, with the reason. The same
   revision against the same stamp with the same policy on the same day gives the same verdicts and
   findings: the engine is deterministic and the day (for ignore-rule expiry) is the run's.
 * **Live runs** (SCT-8.4, #7421): a plan with ``live`` set sends each exchange case's stored request
@@ -38,9 +43,18 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .contract_check_findings import SEVERITY_ERROR, VERDICTS
+from .contract_check_findings import SEVERITY_ERROR, VERDICTS, Unchecked
 from .contract_check_grpc import GrpcSource
-from .contract_check_policy import CheckPolicy, PolicyError, parse_ignore_rules
+from .contract_check_policy import (
+    EXPECT_INVALID,
+    EXPECT_VALID,
+    CheckPolicy,
+    ExchangeVerdict,
+    PolicyError,
+    judge_schema,
+    parse_ignore_rules,
+)
+from .contract_check_schema import SchemaChecker
 from .contract_check_service import (
     REPORT_FORMAT,
     CheckError,
@@ -50,7 +64,9 @@ from .contract_check_service import (
     report_coverage,
 )
 from .contract_consumer_sync import declare_run_surface
-from .contract_model import KIND_EXCHANGE, KIND_TRACE, ContractInvalidError
+from .contract_model import CASE_KINDS, KIND_EXCHANGE, KIND_SCHEMA, KIND_TRACE, ContractInvalidError
+from .contract_payload import FORMAT as PAYLOAD_FORMAT
+from .contract_payload import payload_instance
 from .contract_run_live import (
     LIVE_OUTCOME_COULD_NOT_CONNECT,
     LiveNoAnswerError,
@@ -58,11 +74,15 @@ from .contract_run_live import (
     check_live_cases,
     trace_entry,
 )
+from .contract_run_live import (
+    OUTCOME_NOT_SENT as LIVE_OUTCOME_NOT_SENT,
+)
 from .contract_run_store import fail_run, finish_run, record_run_cases, record_run_completed, record_verdict_change
 from .contract_service import policy_reference
 from .contract_trace_check import check_trace
 from .contract_trace_report import trace_findings
 from .contract_trace_service import LoadedWorkflow, WorkflowLoader, load_workflow
+from .schema_check_service import schema_entry
 
 __all__ = [
     "CHUNK_SIZE",
@@ -75,6 +95,7 @@ __all__ = [
     "check_cases",
     "database_workflow_loader",
     "execute_run",
+    "has_schema_cases",
     "overall_verdict",
     "resolve_target",
     "run_jobs",
@@ -127,8 +148,8 @@ class RunCase:
         case_id: The case's id when the run started (``None`` when it cannot be matched).
         name: The case's name.
         exchange: The exchange the engine reads (name, expect and operation put back) — or, for a
-            trace case, its trace document.
-        kind: ``exchange`` or ``trace``.
+            trace case, its trace document — or, for a schema case, its payload document.
+        kind: ``exchange``, ``trace`` or ``schema``.
     """
 
     position: int
@@ -166,6 +187,13 @@ class RunPlan:
     today: date = field(default_factory=lambda: datetime.now(timezone.utc).date())
     workflows: Optional[WorkflowLoader] = None
     live: Optional[LivePlan] = None
+    _schemas: List[SchemaChecker] = field(default_factory=list, compare=False, repr=False)
+
+    def schema_checker(self) -> SchemaChecker:
+        """The checker of the version's schemas, for the run's schema cases; built once."""
+        if not self._schemas:
+            self._schemas.append(SchemaChecker(self.spec.document))
+        return self._schemas[0]
 
 
 # ----------------------------------------------------------------------------------- planning
@@ -195,6 +223,7 @@ def resolve_target(
     *,
     version: Optional[str] = None,
     loader: Optional[Callable[..., CheckSpec]] = None,
+    schema_cases: bool = False,
 ) -> Tuple[CheckSpec, Json]:
     """The version a run checks against.
 
@@ -204,13 +233,17 @@ def resolve_target(
         database: The database layer.
         version: An override: a version label, a revision id, ``latest`` or ``latest-published``.
         loader: Reads the version; :func:`load_spec` when ``None``.
+        schema_cases: Whether the run checks a schema case (:func:`has_schema_cases`). A version with
+            nothing to check an exchange against is then read all the same, for its schemas: the
+            spec's ``unreadable`` says why its exchange and trace cases are unchecked.
 
     Returns:
         ``(spec, target)``; ``target`` is ``{version_id, version_label, spec_ref, spec_sha256}``.
 
     Raises:
         RunRefusedError: 409 when the contract's project is deleted.
-        CheckError: When the version cannot be read (404 not found, 422 no operations, …).
+        CheckError: When the version cannot be read (404 not found; 422 no operations, unless
+            ``schema_cases``; …).
     """
     reference = policy_reference(contract)
     if reference is None:
@@ -219,7 +252,8 @@ def resolve_target(
         )
     if version is not None:
         reference = f"project/{contract['project']['slug']}/{version.strip()}"
-    spec = (loader or load_spec)(reference, tenant_id=tenant_id, database=database)
+    options: Json = {"require_operations": False} if schema_cases else {}
+    spec = (loader or load_spec)(reference, tenant_id=tenant_id, database=database, **options)
     target = {
         "version_id": spec.coordinates.get("revisionId"),
         "version_label": spec.coordinates.get("versionLabel"),
@@ -257,11 +291,32 @@ def build_policy(
     return policy, {"profile": chosen, "mode": contract.get("mode") or "provider", "ignore": ignore}
 
 
+def has_schema_cases(cases: Sequence[RunCase]) -> bool:
+    """Whether a run checks a schema case (see ``schema_cases`` of :func:`resolve_target`).
+
+    Args:
+        cases: The run's cases.
+
+    Returns:
+        True when one of them is a payload checked against a schema.
+    """
+    return any(case.kind == KIND_SCHEMA for case in cases)
+
+
 def _snapshot_exchange(case: Mapping[str, Any]) -> Json:
-    """A revision snapshot case as one SCT-1.3 exchange (what the engine reads), or its trace."""
+    """A revision snapshot case as one SCT-1.3 exchange (what the engine reads), its trace, or — for a
+    schema case — its payload document with the name and expectation put back."""
     exchange = dict(case.get("exchange") or {})
     if case.get("kind") == KIND_TRACE:
         return exchange
+    if case.get("kind") == KIND_SCHEMA:
+        return {
+            "format": PAYLOAD_FORMAT,
+            "name": case.get("name"),
+            "schema": exchange.get("schema"),
+            "body": exchange.get("body") or {},
+            "expect": case.get("expect") or EXPECT_VALID,
+        }
     out: Json = {"name": case.get("name"), "protocol": exchange.get("protocol", "http")}
     if case.get("operation") is not None:
         out["operation"] = case["operation"]
@@ -325,7 +380,7 @@ def select_cases(
                 case_id=ids[index],
                 name=str(case.get("name") or f"Case {index + 1}"),
                 exchange=_snapshot_exchange(case),
-                kind=KIND_TRACE if case.get("kind") == KIND_TRACE else KIND_EXCHANGE,
+                kind=str(case["kind"]) if case.get("kind") in CASE_KINDS else KIND_EXCHANGE,
             )
         )
     return cases, disabled
@@ -388,6 +443,9 @@ def _trace_entry(plan: RunPlan, case: RunCase, workflows: Optional[WorkflowLoade
     ref = _workflow_ref(plan, trace)
     entry: Json = {"name": case.name, "kind": KIND_TRACE, "workflow": {"id": workflow_id, "ref": ref}}
     try:
+        if plan.spec.unreadable is not None:
+            # The version was read for its schemas only: there is no operation a call could land on.
+            raise CheckError(422, CODE_RUN_INVALID, plan.spec.unreadable)
         if workflows is None:
             raise CheckError(422, CODE_RUN_INVALID, "No workflow reader was given for this run's trace cases.")
         loaded = workflows(ref, workflow_id)
@@ -419,12 +477,65 @@ def _trace_entry(plan: RunPlan, case: RunCase, workflows: Optional[WorkflowLoade
     return entry
 
 
+def _unchecked_schema(plan: RunPlan, expect: str, reason: str) -> ExchangeVerdict:
+    """The verdict of a schema case that could not be checked."""
+    return ExchangeVerdict(
+        verdict="unchecked",
+        expect=expect,
+        profile=plan.policy.profile,
+        findings=[],
+        unchecked=[Unchecked("body", "", reason)],
+        expired_ignores=[],
+        rejected_by=[],
+        reason=reason,
+    )
+
+
+def _schema_entry(plan: RunPlan, case: RunCase) -> Json:
+    """Check one schema case and build its report entry.
+
+    The payload is validated against the schema the case names in the run's version, in the
+    contract's mode, and judged under its profile and ignore rules
+    (:func:`app.contract_check_policy.judge_schema`).
+
+    Args:
+        plan: The run's plan.
+        case: The schema case (its ``exchange`` is the payload document).
+
+    Returns:
+        ``{name, kind: "schema", target: {name, pointer}, mode, verdict, expect, profile, findings,
+        unchecked, expiredIgnores, counts}`` (:func:`app.schema_check_service.schema_entry`), with
+        ``reason`` when there is one. A schema the version does not have **fails** with
+        ``payload.target`` (``target`` is then the name or pointer the case holds). A body that is
+        not JSON is ``unchecked``. In a live run the case is ``unchecked``: a payload has no request
+        to send.
+    """
+    payload = case.exchange
+    schema = str(payload.get("schema") or "")
+    expect = EXPECT_INVALID if payload.get("expect") == EXPECT_INVALID else EXPECT_VALID
+    mode = plan.policy_out["mode"]
+    named = {"name": None if schema.startswith("/") else schema, "pointer": schema if schema.startswith("/") else None}
+    if plan.live is not None:
+        reason = "Not sent: a schema case is a payload, with no request to send to the target."
+        entry = schema_entry(_unchecked_schema(plan, expect, reason), mode=mode, target=named)
+        entry["live"] = {"sent": False, "outcome": LIVE_OUTCOME_NOT_SENT, "reason": reason}
+        return {"name": case.name, **entry}
+    instance, problem = payload_instance(payload.get("body") or {})
+    if problem is not None:
+        return {"name": case.name, **schema_entry(_unchecked_schema(plan, expect, problem), mode=mode, target=named)}
+    check = plan.schema_checker().check(schema, instance, mode=mode)
+    verdict = judge_schema(check, plan.policy, expect=expect, today=plan.today)
+    target = {"name": check.schema.name, "pointer": check.schema.pointer}
+    return {"name": case.name, **schema_entry(verdict, mode=mode, target=target, document=plan.spec.document)}
+
+
 def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[WorkflowLoader] = None) -> List[Json]:
     """Check some of a run's cases and return their stored rows.
 
-    Exchange cases are checked together by the check engine; each trace case by the trace engine.
+    Exchange cases are checked together by the check engine; each trace case by the trace engine;
+    each schema case by the schema checker (:func:`_schema_entry`).
     In a live run (``plan.live``) each exchange case's request is sent to the target and the answer
-    is checked (:func:`app.contract_run_live.check_live_cases`); a trace case is not sent.
+    is checked (:func:`app.contract_run_live.check_live_cases`); a trace or schema case is not sent.
 
     Args:
         plan: The run's plan.
@@ -434,14 +545,14 @@ def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[
     Returns:
         ``{position, case_id, name, verdict, operation, entry}`` per case, in order; ``entry`` is the
         report entry with ``index`` set to the case's position in the run and ``caseIndex`` to its
-        position in the revision. A trace case's ``operation`` is ``None``.
+        position in the revision. A trace or schema case's ``operation`` is ``None``.
 
     Raises:
         LiveNoAnswerError: In a live run, when the first request sent got no answer.
     """
     if not cases:
         return []
-    exchanges = [case for case in cases if case.kind != KIND_TRACE]
+    exchanges = [case for case in cases if case.kind == KIND_EXCHANGE]
     checked: Dict[int, Json] = {}
     if exchanges and plan.live is not None:
         sent = check_live_cases(
@@ -462,8 +573,10 @@ def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[
     reader = workflows or plan.workflows
     rows: List[Json] = []
     for case in cases:
-        if case.kind != KIND_TRACE:
+        if case.kind == KIND_EXCHANGE:
             entry = checked[case.position]
+        elif case.kind == KIND_SCHEMA:
+            entry = _schema_entry(plan, case)
         elif plan.live is not None:
             entry = trace_entry(case)
         else:
@@ -500,7 +613,8 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
     Returns:
         ``exchanges``, ``byVerdict``, ``unresolved``, ``byOperation`` and ``byCode``. A trace case
         counts in ``byVerdict`` and ``byCode`` (its steps' and order findings), not in
-        ``unresolved`` or ``byOperation``.
+        ``unresolved`` or ``byOperation``; nor does a schema case, which names a schema and no
+        operation.
     """
     by_verdict = {name: 0 for name in VERDICTS}
     by_operation: Dict[Tuple[str, str, str], Json] = {}
@@ -510,8 +624,9 @@ def summary_of(entries: Sequence[Mapping[str, Any]]) -> Json:
         verdict = str(entry.get("verdict"))
         by_verdict[verdict] = by_verdict.get(verdict, 0) + 1
         operation = (entry.get("resolution") or {}).get("operation")
-        if entry.get("kind") == KIND_TRACE:
+        if entry.get("kind") in (KIND_TRACE, KIND_SCHEMA):
             # A trace case calls many operations: its steps carry them, so it is in neither count.
+            # A schema case reaches none.
             operation = None
         elif operation is None:
             unresolved += 1
@@ -620,10 +735,13 @@ def coverage_entries(entries: Sequence[Mapping[str, Any]]) -> List[Mapping[str, 
         entries: A run's report entries.
 
     Returns:
-        Entries with a ``resolution`` (a trace case's superseded attempts are left out).
+        Entries with a ``resolution`` (a trace case's superseded attempts are left out, and so is a
+        schema case: a payload reaches no operation).
     """
     out: List[Mapping[str, Any]] = []
     for entry in entries:
+        if entry.get("kind") == KIND_SCHEMA:
+            continue
         if entry.get("kind") != KIND_TRACE:
             out.append(entry)
             continue
