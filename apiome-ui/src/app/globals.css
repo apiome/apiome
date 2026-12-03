@@ -50783,7 +50783,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .pset-section[data-state='next'] .pset-section__step {
   border-color: var(--honey);
   background: var(--honey-soft);
-  color: var(--honey-ink);
+  color: var(--honey-fg);
 }
 
 .pset-section__check {
@@ -50853,7 +50853,7 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .pset-badge[data-state='next'] {
   border-color: var(--honey);
   background: var(--honey-soft);
-  color: var(--honey-ink);
+  color: var(--honey-fg);
 }
 
 .pset-body {

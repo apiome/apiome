@@ -125,7 +125,7 @@ export function CommandBlock({
                     {surface.unavailable ?? `${surface.label} cannot do this.`}
                   </p>
                 ) : (
-                  <pre className="command-block__code" aria-label={`${surface.label} command`} data-testid="command-block-code">
+                  <pre className="command-block__code" tabIndex={0} aria-label={`${surface.label} command`} data-testid="command-block-code">
                     <code>{text}</code>
                   </pre>
                 )}
