@@ -1,9 +1,9 @@
 # Roadmap — Contracts: check your payloads against your spec (Contract Testing)
 
 _Drafted 2026-11-30 against `main` @ `4b663c12e` (plus branch `rename-contracts-to-pacts`). Release: **RC10** (see [`RC10_PLAN.md`](RC10_PLAN.md))._
-_Status: **issues filed 2026-11-30** (numbers in the tables below). Companion roadmaps: [`ROADMAP_PACTFLOW_PARITY.md`](ROADMAP_PACTFLOW_PARITY.md) (the **Pacts** area) and [`ROADMAP_CONTRACT_AGREEMENTS.md`](ROADMAP_CONTRACT_AGREEMENTS.md)._
+_Status: **complete 2026-12-02** — all nine epics are done (issues filed 2026-11-30, SCT-EPIC-9 on 2026-12-02). Companion roadmaps: [`ROADMAP_PACTFLOW_PARITY.md`](ROADMAP_PACTFLOW_PARITY.md) (the **Pacts** area) and [`ROADMAP_CONTRACT_AGREEMENTS.md`](ROADMAP_CONTRACT_AGREEMENTS.md)._
 
-**Umbrella:** [#7365](https://github.com/apiome/apiome/issues/7365). **Issue ID prefix:** `SCT` (spec contract testing). Epics `SCT-EPIC-n`, issues `SCT-n.m`.
+**Umbrella:** ✅ [#7365](https://github.com/apiome/apiome/issues/7365). **Issue ID prefix:** `SCT` (spec contract testing). Epics `SCT-EPIC-n`, issues `SCT-n.m`.
 **GitHub title format:** `apiome: [SCT-<epic>.<issue>] <title>`.
 **Recommended labels:** `contracts`, `roadmap-contract-testing`, `rest`, `ui`, `cli`, `openapi`, `arazzo`, `validation`, `automation`, `mvp`, `v2`, `epic`, `documentation`. **Never** `pact`.
 **Naming rule:** this feature is **Contracts**. The Pact Broker area is **Pacts**. No screen, command, message or docs page of one uses the other's name; SCT-1.1 enforces it in CI.

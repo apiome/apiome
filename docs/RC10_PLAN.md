@@ -153,17 +153,17 @@ Goal: a user checks a request, a response, a recording or a sequence of calls th
 operation (OpenAPI) or a workflow (Arazzo) of a project version, saves it as a contract, and runs it in CI.
 This is **not** Pact: the Pact Broker area built in §2 was renamed **Pacts** on 2026-11-30, and **Contracts**
 is this feature. Roadmap: [`ROADMAP_CONTRACT_TESTING.md`](ROADMAP_CONTRACT_TESTING.md). Umbrella
-[#7365](https://github.com/apiome/apiome/issues/7365).
+✅ [#7365](https://github.com/apiome/apiome/issues/7365), done 2026-12-02.
 
 | Epic | Scope | Issues | MVP issues |
 | --- | --- | --- | --- |
-| SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366)) | Naming gate, mockups, exchange format, permission and scopes | 4 | 1.1–1.4 |
-| SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367)) | Check engine for OpenAPI: resolution, request, response, findings, REST, corpus | 7 | 2.1–2.5, 2.7 |
+| ✅ SCT-EPIC-1 ([#7366](https://github.com/apiome/apiome/issues/7366), done 2026-11-30) | Naming gate, mockups, exchange format, permission and scopes | 4 | 1.1–1.4 |
+| ✅ SCT-EPIC-2 ([#7367](https://github.com/apiome/apiome/issues/7367), done 2026-11-30) | Check engine for OpenAPI: resolution, request, response, findings, REST, corpus | 7 | 2.1–2.5, 2.7 |
 | ✅ SCT-EPIC-3 ([#7368](https://github.com/apiome/apiome/issues/7368), done 2026-12-01) | Saved contracts, runs and evidence, contract files, redaction | 7 | 3.1–3.3, 3.5, 3.7 |
 | ✅ SCT-EPIC-4 ([#7369](https://github.com/apiome/apiome/issues/7369), done 2026-12-01) | Arazzo workflow traces | 4 | 4.1–4.3 |
 | ✅ SCT-EPIC-5 ([#7370](https://github.com/apiome/apiome/issues/7370), done 2026-12-01) | `apiome contract check | test | trace`, GitHub Action, MCP | 7 | 5.1, 5.2, 5.4, 5.5 |
 | ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371), done 2026-12-02) | Contracts workspace UI and the UI ↔ CLI parity ledger | 9 | 6.1–6.6, 6.9 |
-| SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Publish card, gate signals, notifications, consumer registry, demo data and hub | 6 | 7.6 |
+| ✅ SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372), done 2026-12-02) | Publish card, gate signals, notifications, consumer registry, demo data and hub | 6 | 7.6 |
 | ✅ SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373), done 2026-12-02) | AsyncAPI, GraphQL, gRPC and live mode | 4 | — |
 | ✅ SCT-EPIC-9 ([#7475](https://github.com/apiome/apiome/issues/7475), added and done 2026-12-02) | Check a payload against a schema, with no operation: fix and reuse `apiome schema test`, payload test on the Contracts page, schema cases | 12 | 9.1–9.8 |
 
