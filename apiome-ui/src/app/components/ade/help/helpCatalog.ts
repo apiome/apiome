@@ -1303,12 +1303,20 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['apiome.contract.exchange/v1', 'har', 'curl', 'raw http', 'request', 'response', 'payload', 'json schema', 'body', 'headers', 'limits', 'negative case'],
   },
   {
+    id: 'payload-format',
+    title: 'The payload format',
+    summary: 'The JSON shape that holds a payload and the schema it is checked against.',
+    page: 'apiome-docs/docs/ship/contracts/payload-format.mdx',
+    section: 'reference',
+    keywords: ['apiome.contract.payload/v1', 'schema', 'component schema', 'json pointer', 'inline schema', 'json schema', 'negative case'],
+  },
+  {
     id: 'check-a-payload',
     title: 'Check a payload',
     summary: 'Check a request or response against a version in the app, the CLI or the API.',
     page: 'apiome-docs/docs/ship/contracts/check-a-payload.mdx',
     section: 'reference',
-    keywords: ['contract check', 'check tab', 'check against the spec', 'spec viewer', 'mock response', 'test bench', 'catalog item', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema'],
+    keywords: ['contract check', 'check tab', 'check against the spec', 'spec viewer', 'mock response', 'test bench', 'catalog item', 'paste', 'upload', 'request and response', 'strictness', 'ignore a finding', 'save as a contract case', 'operation resolution', 'server', 'base path', 'path template', 'precedence', 'trailing slash', 'operation hint', 'no-path', 'no-method', 'ambiguous', 'hint-mismatch', 'unchecked', 'provider reading', 'consumer reading', 'partial response', 'contracts/check', 'REST API', 'latest-published', 'HAR', 'curl', 'JUnit', 'SARIF', 'Markdown', 'coverage', 'contracts:check', 'time budget', 'body formats', 'XML', 'xml object', 'XSD', 'xmllint', 'text/plain', 'binary', 'contentMediaType', 'NDJSON', 'jsonl', 'server-sent events', 'text/event-stream', 'itemSchema', 'against a schema', 'bare payload', 'json pointer', 'targets'],
   },
   {
     id: 'contract-findings',

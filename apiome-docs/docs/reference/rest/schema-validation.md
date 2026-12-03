@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.754.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.755.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-validation` · 3 operations
 
@@ -63,9 +63,11 @@ Enumerate everything one revision offers the Schema Test Bench (IXH-5.3): its na
 
 **Addressing.** ``schema_ref`` is the IXH-5.1 path-shaped reference *without* its trailing type segment — ``project/{project_slug}/{version}`` or ``catalog/{item}/{version}``; ``{version}`` is a version label, a revision id, or ``latest``. A ``registry/…`` reference is rejected with 400: a registry type is a single stored schema, already enumerated by the type-registry API.
 
+**By pointer.** For an OpenAPI 3.x or Swagger 2.0 revision, ``component_schemas`` and ``inline_bodies`` give the JSON Pointer of every named schema and of every body whose schema is written in place, in the revision's OpenAPI document. Send one as ``pointer`` to the validate endpoint, with the same reference (SCT-9.3).
+
 **Determinism.** Types are sorted by key; operation bodies by operation key, role, then status code — two calls over the same revision are byte-identical.
 
-**Honesty.** A body defined inline (no named type) cannot be addressed by the reference grammar; such bodies are counted in a diagnostic, never silently dropped and never invented. Nothing is persisted.
+**Honesty.** A body defined inline (no named type) cannot be addressed by a ``{type}`` segment; such bodies are counted in a diagnostic, never silently dropped and never invented. Nothing is persisted.
 
 Only addressing faults are HTTP errors — 400 for a malformed, registry, or type-qualified reference, 404 for one that names nothing visible, 422 for one that resolves to material no canonical model can be rebuilt from.
 
@@ -107,9 +109,13 @@ Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH
 
 **``valid`` is never guessed.** It is ``true`` only when a validator ran and found nothing, ``false`` only when a validator ran and found something, and ``null`` whenever no validator ran — for instance on a deployment without the XML toolchain, which reports ``validated: false`` with an ``ADAPTER_UNAVAILABLE`` diagnostic rather than passing an unchecked payload.
 
+**A schema without a name.** ``pointer`` with a version reference (no ``{type}``) names any schema of the version's OpenAPI document by RFC 6901 pointer; ``GET …/targets`` lists the component schemas and the inline bodies. A pointer to anything but a schema is refused (SCT-9.3).
+
+**A Contracts report.** With ``profile``, ``mode`` or ``ignore`` the response adds ``report``: the verdict of a contract check (``passed``, ``failed`` or ``unchecked``) with ``payload.*`` findings, as one entry of ``apiome.contract.check-report/v1`` with ``kind: schema`` and ``target``. The workspace's ignore rules apply after the request's. ``valid`` and ``findings`` stay the plain JSON Schema validation, whatever the options; so do ``max_findings`` and ``assert_formats``, which never change the report. A payload that cannot be checked, and a schema that is not OpenAPI, is ``unchecked`` with the reason. With one of the three options, ``Accept: application/junit+xml``, ``text/markdown`` or ``application/sarif+json`` answers with the report alone in that format. Without them the response has no ``report`` and is always JSON.
+
 **Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and resolves only against this tenant's registry — validation performs no network fetch, and a reference that cannot be resolved is reported as a diagnostic, never ignored. The instance is bounded by the import resource guards (size, alias expansion, nesting depth); XML documents additionally pass the hardened XML parser, so no DTD, entity, or external reference is ever expanded.
 
-A payload that cannot be checked is **not** an HTTP error: the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only addressing faults are HTTP errors — 400 for a malformed reference, 404 for one that names nothing visible, 422 for one that resolves to material no schema can be derived from.
+A payload that cannot be checked is **not** an HTTP error: the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only addressing faults are HTTP errors — 400 for a malformed reference, 404 for one that names nothing visible, 422 for one that resolves to material no schema can be derived from — and an ignore rule that cannot be used.
 
 Operation id: `validate_instance_against_schema_v1_tenants__tenant_slug__schemas__schema_ref__validate_post`
 
@@ -119,6 +125,7 @@ Operation id: `validate_instance_against_schema_v1_tenants__tenant_slug__schemas
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
 | `schema_ref` | path | string | yes | Path parameter identifying the schema ref segment. |
+| `accept` | header | string or null | no | Requested response content type (``Accept`` header). |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
 | `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
 
@@ -132,8 +139,10 @@ Request body for validate a json or xml payload against a cataloged schema.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for validate a json or xml payload against a cataloged schema. | `application/json` [`SchemaInstanceValidationResponse`](#schema-schemainstancevalidationresponse) |
-| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+| 200 | The verdict; with a report option, in the format `Accept` asks for. | `application/json` [`SchemaInstanceValidationResponse`](#schema-schemainstancevalidationresponse); `application/junit+xml` string; `text/markdown` string; `application/sarif+json` object |
+| 400 | A malformed reference or `pointer`, or a `pointer` with a type or registry reference. | — |
+| 404 | The reference names nothing visible, or the document holds nothing at `pointer`. | — |
+| 422 | No schema can be derived from the reference; `pointer` names something other than a schema, or the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that cannot be used); or a request field is wrong. | — |
 
 ## Schemas used {#schemas-used}
 
@@ -160,6 +169,10 @@ the exact-bytes form, and the only form an XML payload can take.
 | `media_type` | enum `"application/json"`, `"application/xml"` | no | How ``instance_text`` should be read. XML requires ``instance_text``. |
 | `max_findings` | integer | no | Cap on returned findings; the true total is always reported separately. |
 | `assert_formats` | boolean | no | Assert JSON Schema ``format`` rather than treating it as an annotation. Off by default: ``format`` is an annotation in every modern draft, and checkers whose optional dependency is absent are skipped silently, so an asserted-format pass is weaker evidence than a keyword pass. |
+| `pointer` | string or null | no | An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document, for a schema that has no name: `/paths/~1orders/post/requestBody/content/application~1json/schema`. It goes with a version reference (`project/{project_slug}/{version}`, `catalog/{item}/{version}`) in place of the type segment. `GET …/targets` lists them. A pointer to anything but a schema is refused. |
+| `profile` | enum `"strict"`, `"balanced"`, `"lenient"` or null | no | Ask for a Contracts `report` under this strictness profile. `balanced` when only `mode` or `ignore` is sent. |
+| `mode` | enum `"provider"`, `"consumer"` or null | no | Ask for a Contracts `report` with this reading: `provider` (the schema as written, the default) or `consumer` (the payload lists what the consumer relies on: `required` is lifted, and a property the schema neither declares nor allows is an error). |
+| `ignore` | array of object or null | no | Ask for a Contracts `report` with these ignore rules: `code`, `pointer`, `schema` (a component name or a pointer), a required `reason` and an optional `expires`. They change the report only. |
 
 ### `SchemaInstanceValidationResponse` {#schema-schemainstancevalidationresponse}
 
@@ -179,6 +192,7 @@ The verdict on one payload.
 | `truncated` | boolean | no | Whether ``findings`` was cut short by ``max_findings``. |
 | `diagnostics` | array of `ValidationDiagnostic` | no | Conditions that limited the check — an unresolvable ``$ref``, a bound that tripped, a source scalar with no JSON Schema equivalent, a missing toolchain. Never failures of the instance itself. |
 | `error` | `SpecImportJobError` or null | no | Populated when ``ok`` is false: stable taxonomy code plus remediation. |
+| `report` | object or null | no | The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` (`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), `unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. |
 
 ### `SchemaSynthesisRequest` {#schema-schemasynthesisrequest}
 
@@ -232,5 +246,7 @@ Everything one revision offers the Test Bench to validate against.
 | `source` | `SchemaSourceInfo` | yes | What the reference resolved to. |
 | `types` | array of `SchemaTargetType` | no | Named types, sorted by key. |
 | `operation_bodies` | array of `SchemaOperationBodyTarget` | no | Request/response bodies that resolve to a named type, sorted by operation key, role, then status code. |
+| `component_schemas` | array of `SchemaComponentTarget` | no | The named schemas of the revision's OpenAPI document by pointer, sorted by name. Empty for other formats. |
+| `inline_bodies` | array of `SchemaInlineBodyTarget` | no | The request, response and webhook bodies of the OpenAPI document whose schema is written in place, by pointer, sorted by operation, role, status code and media type. Empty for other formats. |
 | `xml_document` | boolean | no | Whether the revision is backed by an XML grammar, so the bare (type-less) reference validates whole XML documents. |
-| `diagnostics` | array of `ValidationDiagnostic` | no | Conditions that limited the listing — e.g. bodies defined inline rather than as named types, which the reference grammar cannot address. Never an error. |
+| `diagnostics` | array of `ValidationDiagnostic` | no | Conditions that limited the listing — e.g. bodies defined inline rather than as named types, which the reference grammar cannot address (an OpenAPI revision lists them in ``inline_bodies``). Never an error. |

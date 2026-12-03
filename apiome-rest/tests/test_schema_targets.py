@@ -122,7 +122,7 @@ def _targets(
     with patch(
         "app.schema_targets_service.resolve_revision_model",
         return_value=_revision(api, reference=reference, xml_schema_text=xml_schema_text),
-    ):
+    ), patch("app.schema_targets_service.revision_spec_document", return_value=None):
         return list_schema_targets(reference, tenant_id=_TENANT)
 
 

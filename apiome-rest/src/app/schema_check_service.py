@@ -1,0 +1,311 @@
+"""The Contracts report of the schema validate route — SCT-9.3 (#7478).
+
+``POST /v1/tenants/{tenant}/schemas/{ref}/validate`` answers whether a payload satisfies a schema
+(IXH-5.1, :mod:`app.schema_instance_service`). With ``profile``, ``mode`` or ``ignore`` it answers
+the way a contract check does as well: this module adds ``report``, judged by the engine of SCT-9.2
+(:class:`app.contract_check_schema.SchemaChecker`, :func:`app.contract_check_policy.judge_schema`).
+
+* ``report`` is one entry of an ``apiome.contract.check-report/v1`` document, with ``kind: schema``
+  and ``target`` in place of an operation (:func:`schema_entry`). :func:`schema_report` wraps it into
+  a whole document, which :func:`app.contract_check_report.render_report` writes as JUnit, Markdown
+  or SARIF.
+* The workspace's ignore rules apply after the request's own, as in every contract check.
+* A payload or a schema that could not be checked is ``unchecked`` with the reason, never passed. So
+  is a schema that is not OpenAPI: the report's rules are read from an OpenAPI document (SCT-9.10
+  adds the other formats). The rest of the response still validates it.
+
+The rest of the response is what it is without a report: plain JSON Schema, whatever the options.
+Nothing is stored.
+"""
+
+from __future__ import annotations
+
+from datetime import date, datetime, timezone
+from typing import Any, Dict, List, Mapping, Optional, Tuple
+
+from starlette.concurrency import run_in_threadpool
+
+from .contract_check_findings import (
+    DEFAULT_PROFILE,
+    SEVERITY_ERROR,
+    VERDICT_UNCHECKED,
+    VERDICTS,
+    Finding,
+    Unchecked,
+    render_value,
+)
+from .contract_check_policy import (
+    EXPECT_VALID,
+    CheckPolicy,
+    ExchangeVerdict,
+    PolicyError,
+    judge_schema,
+    parse_ignore_rules,
+)
+from .contract_check_response import PROVIDER
+from .contract_check_schema import SchemaChecker
+from .contract_check_service import CODE_POLICY_INVALID, REPORT_FORMAT, CheckError
+from .contract_settings_service import with_workspace_ignore
+from .openapi_document_walk import is_missing, resolve_pointer
+from .schema_instance_service import (
+    MEDIA_TYPE_XML,
+    RequestFaultError,
+    SchemaInstanceValidationRequest,
+    SchemaInstanceValidationResponse,
+    json_instance,
+    resolve_instance_schema,
+    validate_resolved_instance,
+)
+from .schema_reference import ResolvedSchema
+
+__all__ = ["KIND_SCHEMA", "check_schema_instance", "schema_entry", "schema_report", "spec_fragment"]
+
+#: The ``kind`` of a report entry that checks a payload against a schema.
+KIND_SCHEMA = "schema"
+
+
+def spec_fragment(document: Mapping[str, Any], pointer: str) -> Any:
+    """The part of the spec a finding points at, as the app shows it under **Spec expects**.
+
+    Args:
+        document: The document the pointer is into.
+        pointer: The finding's ``specPointer``.
+
+    Returns:
+        The object at the pointer or — for a keyword's own value, or a keyword the document does not
+        write — the object that holds it, cut to 200 characters of JSON. ``None`` when the document
+        has neither.
+    """
+    for candidate in (pointer, pointer.rpartition("/")[0]):
+        node = resolve_pointer(document, candidate)
+        if candidate and not is_missing(node) and isinstance(node, Mapping):
+            return render_value(node)
+    return None
+
+
+def _counts(findings: List[Finding]) -> Dict[str, Any]:
+    """How many findings an entry has.
+
+    Args:
+        findings: The judged findings.
+
+    Returns:
+        ``findings`` (all of them), ``errors``, ``warnings`` and ``info`` (those that count),
+        ``ignored``, and ``byCode``: ``code``, ``count``, ``errors`` and ``ignored`` per rule code,
+        as the summary of a check report has it.
+    """
+    counting = [finding.severity for finding in findings if finding.ignored is None]
+    by_code: Dict[str, Dict[str, Any]] = {}
+    for finding in findings:
+        row = by_code.setdefault(finding.code, {"code": finding.code, "count": 0, "errors": 0, "ignored": 0})
+        row["count"] += 1
+        if finding.ignored is not None:
+            row["ignored"] += 1
+        elif finding.severity == SEVERITY_ERROR:
+            row["errors"] += 1
+    return {
+        "findings": len(findings),
+        "errors": counting.count(SEVERITY_ERROR),
+        "warnings": counting.count("warning"),
+        "info": counting.count("info"),
+        "ignored": len(findings) - len(counting),
+        "byCode": [by_code[code] for code in sorted(by_code)],
+    }
+
+
+def schema_entry(
+    verdict: ExchangeVerdict,
+    *,
+    mode: str,
+    target: Mapping[str, Any],
+    document: Optional[Mapping[str, Any]] = None,
+    index: int = 0,
+) -> Dict[str, Any]:
+    """The report entry of one payload checked against a schema.
+
+    Args:
+        verdict: The judged check.
+        mode: The reading used.
+        target: The schema: ``name`` (or ``None``) and ``pointer``.
+        document: The OpenAPI document findings point into, for their ``specFragment``.
+        index: The payload's 0-based position in the report.
+
+    Returns:
+        The entry. ``verdict``, ``expect``, ``profile``, ``findings``, ``unchecked``,
+        ``expiredIgnores`` and ``reason`` are those of an exchange's entry.
+    """
+    entry: Dict[str, Any] = {"index": index, "kind": KIND_SCHEMA, "target": dict(target), "mode": mode}
+    entry.update(verdict.to_dict())
+    for finding in entry["findings"] if document is not None else []:
+        fragment = spec_fragment(document or {}, finding["specPointer"])
+        if fragment is not None:
+            finding["specFragment"] = fragment
+    entry["counts"] = _counts(verdict.findings)
+    return entry
+
+
+def schema_report(
+    schema_ref: str,
+    entry: Mapping[str, Any],
+    coordinates: Mapping[str, Any],
+    policy: CheckPolicy,
+    *,
+    today: Optional[date] = None,
+) -> Dict[str, Any]:
+    """Wrap one schema entry into an ``apiome.contract.check-report/v1`` document, to render it.
+
+    Args:
+        schema_ref: The reference as requested.
+        entry: The entry (:func:`schema_entry`).
+        coordinates: What the reference resolved to.
+        policy: The policy the entry was judged under.
+        today: The day of the check (default: today in UTC).
+
+    Returns:
+        The report. It has no ``coverage``: a payload reaches no operation.
+    """
+    day = today or datetime.now(timezone.utc).date()
+    return {
+        "format": REPORT_FORMAT,
+        "spec": {
+            "ref": schema_ref,
+            "kind": coordinates.get("kind"),
+            "artifactId": coordinates.get("artifact_id"),
+            "artifactSlug": coordinates.get("artifact_slug"),
+            "revisionId": coordinates.get("revision_id"),
+            "versionLabel": coordinates.get("version_label"),
+        },
+        "profile": policy.profile,
+        "mode": entry["mode"],
+        "verdict": entry["verdict"],
+        "summary": {
+            "exchanges": 1,
+            "byVerdict": {name: int(name == entry["verdict"]) for name in VERDICTS},
+            "byCode": entry["counts"]["byCode"],
+        },
+        "expiredIgnores": [rule.to_dict() for rule in policy.expired_rules(day)],
+        "exchanges": [entry],
+    }
+
+
+def _policy(request: SchemaInstanceValidationRequest) -> CheckPolicy:
+    """The request's strictness profile and ignore rules.
+
+    Args:
+        request: The request.
+
+    Returns:
+        The policy.
+
+    Raises:
+        CheckError: 422 ``contracts-check-policy-invalid`` naming the ignore rule to fix.
+    """
+    try:
+        return CheckPolicy(profile=request.profile or DEFAULT_PROFILE, ignore=parse_ignore_rules(request.ignore))
+    except PolicyError as exc:
+        raise CheckError(422, CODE_POLICY_INVALID, str(exc)) from exc
+
+
+def _why_unchecked(
+    request: SchemaInstanceValidationRequest,
+    resolved: ResolvedSchema,
+    response: SchemaInstanceValidationResponse,
+) -> Optional[str]:
+    """Why a payload cannot be judged by the contract rules.
+
+    Args:
+        request: The request.
+        resolved: The schema.
+        response: The validate route's own answer.
+
+    Returns:
+        One sentence, or ``None`` when it can be.
+    """
+    if not response.ok:
+        return response.error.message if response.error is not None else "The payload could not be read."
+    if resolved.spec_document is None or request.media_type == MEDIA_TYPE_XML:
+        return (
+            "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference "
+            f"resolves to {resolved.source_format or 'another format'}. Only `valid` and `findings` of the "
+            "validation itself apply."
+        )
+    return None
+
+
+def _entry(
+    request: SchemaInstanceValidationRequest,
+    resolved: ResolvedSchema,
+    response: SchemaInstanceValidationResponse,
+    policy: CheckPolicy,
+) -> Dict[str, Any]:
+    """Check the payload and build its entry.
+
+    Args:
+        request: The request.
+        resolved: The schema.
+        response: The validate route's own answer.
+        policy: The policy, workspace rules included.
+
+    Returns:
+        The entry.
+    """
+    mode = request.mode or PROVIDER
+    reason = _why_unchecked(request, resolved, response)
+    document = resolved.spec_document
+    pointer = resolved.coordinates.get("schema_pointer")
+    instance: Any = None
+    if reason is None:
+        try:
+            instance = json_instance(request)
+        except RequestFaultError as fault:  # pragma: no cover - the response would have said ok: false
+            reason = str(fault)
+    if reason is not None or document is None:
+        why = reason or "The payload could not be checked."
+        unchecked = ExchangeVerdict(
+            verdict=VERDICT_UNCHECKED,
+            expect=EXPECT_VALID,
+            profile=policy.profile,
+            findings=[],
+            unchecked=[Unchecked("body", "", why)],
+            expired_ignores=[],
+            rejected_by=[],
+            reason=why,
+        )
+        name = resolved.coordinates.get("type_name") or resolved.coordinates.get("name")
+        return schema_entry(unchecked, mode=mode, target={"name": name, "pointer": pointer})
+    check = SchemaChecker(document).check(str(pointer), instance, mode=mode)
+    target = {"name": check.schema.name, "pointer": check.schema.pointer}
+    return schema_entry(judge_schema(check, policy), mode=mode, target=target, document=document)
+
+
+async def check_schema_instance(
+    schema_ref: str,
+    request: SchemaInstanceValidationRequest,
+    *,
+    tenant_id: str,
+    database: Any,
+) -> Tuple[SchemaInstanceValidationResponse, Optional[Dict[str, Any]]]:
+    """Validate a payload, and report on it as a contract check when the request asks for that.
+
+    Args:
+        schema_ref: The reference from the URL path.
+        request: The payload and options.
+        tenant_id: The caller's authenticated tenant; every lookup is scoped to it.
+        database: The database layer, for the workspace's ignore rules.
+
+    Returns:
+        The response — with ``report`` when the request has ``profile``, ``mode`` or ``ignore`` — and
+        the same report as a whole document, for rendering (``None`` without one).
+
+    Raises:
+        SchemaReferenceError: As :func:`app.schema_instance_service.validate_schema_instance`.
+        CheckError: 422 ``contracts-check-policy-invalid`` for an ignore rule that cannot be used.
+    """
+    policy = _policy(request) if request.wants_report else None
+    resolved = resolve_instance_schema(schema_ref, request, tenant_id=tenant_id)
+    response = await validate_resolved_instance(schema_ref, request, resolved)
+    if policy is None:
+        return response, None
+    policy = await run_in_threadpool(with_workspace_ignore, policy, database.execute_query, tenant_id)
+    response.report = await run_in_threadpool(_entry, request, resolved, response, policy)
+    return response, schema_report(schema_ref, response.report, resolved.coordinates, policy)
