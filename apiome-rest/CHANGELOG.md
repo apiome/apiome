@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.938.0] - 2026-12-02
+
+### Added
+- **Contract cases from a Test bench suite (SCT-9.9, #7484).** OpenAPI 1.759.0.
+  - `POST …/contracts/{contract}/cases/from?source=suite&suite=<id>` answers one candidate schema case per payload of
+    a suite (IXH-5.7), with its name and expectation, checked as a saved run checks it. `schema` names the schema when
+    the suite names none the version has. Nothing is saved, and the suite is not changed.
+  - What a contract cannot hold is counted in `summary.skipped`: `registry-type`, `other-artifact` (a Catalog item or
+    another project), `no-schema` and `xml`.
+  - Needs `contracts:edit`, as before, and `types:view`, as reading a suite does. A version with no operations will do.
+
 ## [1.937.0] - 2026-12-02
 
 ### Added

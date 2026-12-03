@@ -4,7 +4,7 @@
  * Create cases from what you already have — SCT-3.6 (#7390).
  *
  * The review dialog of a contract's **Add cases** flow, in two steps. First pick a source — the
- * spec's examples, a HAR file, a mock capture session, or the Try-it call that opened the dialog —
+ * spec's examples, a HAR file, a mock capture session, a Test bench suite, or the Try-it call that opened the dialog —
  * and **Find cases** asks REST for candidate cases. Each comes back redacted, resolved to an
  * operation and checked against the contract's bound version; the second step lists them with their
  * verdicts, ticks the ones that pass and are not in the contract yet, and says what was skipped and
@@ -33,11 +33,15 @@ import { useReturnFocus } from '@/app/components/dialogs/useReturnFocus';
 
 import {
   SEED_SOURCES,
+  candidateName,
   candidateNotes,
   candidateProblem,
+  candidateSchema,
   counted,
   defaultSelection,
   listCaptureSessions,
+  listSchemas,
+  listSuites,
   requestBlocker,
   requestReview,
   reviewHeadline,
@@ -50,6 +54,7 @@ import {
   type SeedSaved,
   type SeedSource,
   type SeedVerdict,
+  type SuiteOption,
 } from '@lib/contracts-from-source';
 
 export interface ContractFromSourceDialogProps {
@@ -63,6 +68,8 @@ export interface ContractFromSourceDialogProps {
   contractName?: string | null;
   /** The handle of the project the contract is bound to (its capture sessions are offered). */
   projectSlug: string;
+  /** The version the contract's policy names, whose schemas are suggested for a suite (default: the latest). */
+  versionLabel?: string;
   /** The source shown first (default: spec examples). */
   initialSource?: SeedSource;
   /**
@@ -96,6 +103,7 @@ export function ContractFromSourceDialog({
   contractSlug,
   contractName,
   projectSlug,
+  versionLabel,
   initialSource = 'examples',
   tryItCall,
   initialReview,
@@ -108,6 +116,10 @@ export function ContractFromSourceDialog({
   const [statuses, setStatuses] = React.useState('');
   const [sessions, setSessions] = React.useState<CaptureSessionOption[] | null>(null);
   const [session, setSession] = React.useState('');
+  const [suites, setSuites] = React.useState<SuiteOption[] | null>(null);
+  const [suite, setSuite] = React.useState('');
+  const [schemas, setSchemas] = React.useState<string[]>([]);
+  const [schema, setSchema] = React.useState('');
   const [review, setReview] = React.useState<SeedReview | null>(initialReview ?? null);
   const [picked, setPicked] = React.useState<number[]>(initialReview ? defaultSelection(initialReview) : []);
   const [consumerReading, setConsumerReading] = React.useState(true);
@@ -135,6 +147,35 @@ export function ContractFromSourceDialog({
     };
   }, [open, source, sessions, projectSlug]);
 
+  // So are the suites, and the schemas one can be checked against, while there is a suite to choose.
+  const reviewed = review !== null;
+  React.useEffect(() => {
+    if (!open || source !== 'suite' || reviewed || suites !== null) return;
+    let cancelled = false;
+    listSuites(projectSlug)
+      .then((found) => {
+        if (!cancelled) setSuites(found);
+      })
+      .catch((caught) => {
+        if (cancelled) return;
+        setSuites([]);
+        setError(caught instanceof Error ? caught.message : 'The suites could not be listed.');
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, source, reviewed, suites, projectSlug]);
+  React.useEffect(() => {
+    if (!open || source !== 'suite' || reviewed) return;
+    let cancelled = false;
+    void listSchemas(projectSlug, versionLabel || 'latest').then((found) => {
+      if (!cancelled) setSchemas(found);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [open, source, reviewed, projectSlug, versionLabel]);
+
   const busy = finding || saving;
   const request = {
     source,
@@ -142,6 +183,8 @@ export function ContractFromSourceDialog({
     methods,
     statuses,
     session,
+    suite,
+    schema,
     body: source === 'har' ? (file ?? undefined) : source === 'tryit' ? tryItCall : undefined,
   };
   const findBlocker = busy ? 'Wait for the request to finish' : (requestBlocker(request) ?? undefined);
@@ -319,6 +362,61 @@ export function ContractFromSourceDialog({
             </div>
           ) : null}
 
+          {choosing && source === 'suite' ? (
+            <div className="cfs-options">
+              <FormField
+                label="Suite"
+                htmlFor={`${FIELD}-suite`}
+                required
+                helperText={
+                  suites !== null && suites.length === 0
+                    ? 'This workspace has no Test bench suites.'
+                    : 'A suite on another project, a Catalog item or a registry type cannot be brought. The review says so.'
+                }
+              >
+                <Select value={suite} onValueChange={setSuite} disabled={busy || !suites?.length}>
+                  <SelectTrigger
+                    id={`${FIELD}-suite`}
+                    title={
+                      busy ? 'Wait for the request to finish' : !suites?.length ? 'There is no suite to choose' : undefined
+                    }
+                    data-testid="contract-from-source-suite"
+                  >
+                    <SelectValue placeholder={suites === null ? 'Loading suites…' : 'Choose a suite'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {(suites ?? []).map((option) => (
+                      <SelectItem key={option.id} value={option.id}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </FormField>
+              <FormField
+                label="Schema"
+                htmlFor={`${FIELD}-schema`}
+                helperText="Needed when the suite names no schema. Leave it empty to use the suite’s own."
+              >
+                <Input
+                  id={`${FIELD}-schema`}
+                  value={schema}
+                  list={`${FIELD}-schemas`}
+                  disabled={busy}
+                  title={busy ? 'Wait for the request to finish' : undefined}
+                  placeholder="Order"
+                  onChange={(event) => setSchema(event.target.value)}
+                  data-testid="contract-from-source-schema"
+                />
+                <datalist id={`${FIELD}-schemas`}>
+                  {schemas.map((name) => (
+                    <option key={name} value={name} />
+                  ))}
+                </datalist>
+              </FormField>
+            </div>
+          ) : null}
+
           {choosing ? (
             <div className="cfs-find">
               <Button
@@ -454,7 +552,7 @@ function ReviewView({
       <p className="cid-note">
         Checked against {review.reference ?? 'the bound version'}
         {review.version?.version_label ? ` (${review.version.version_label})` : ''}, read as a {review.reading.mode}{' '}
-        reads a response.
+        reads a {review.source === 'suite' ? 'payload' : 'response'}.
       </p>
 
       {review.summary.skipped.length ? (
@@ -493,7 +591,7 @@ function ReviewView({
                   />
                 </th>
                 <th scope="col">Case</th>
-                <th scope="col">Operation</th>
+                <th scope="col">{review.source === 'suite' ? 'Schema' : 'Operation'}</th>
                 <th scope="col">Verdict</th>
               </tr>
             </thead>
@@ -541,6 +639,8 @@ function CandidateRow({
 }) {
   const problem = candidateProblem(candidate);
   const notes = candidateNotes(candidate);
+  const name = candidateName(candidate);
+  const schema = candidateSchema(candidate);
   const id = `${FIELD}-case-${candidate.index}`;
   return (
     <tr data-testid={`contract-from-source-row-${candidate.index}`}>
@@ -550,13 +650,13 @@ function CandidateRow({
           checked={checked}
           disabled={busy}
           title={busy ? 'Wait for the request to finish' : undefined}
-          aria-label={`Add ${candidate.case.name}`}
+          aria-label={`Add ${name}`}
           onCheckedChange={(value) => onToggle(candidate.index, value === true)}
         />
       </td>
       <td>
         <label htmlFor={id} className="cfs-case__name">
-          {candidate.case.name}
+          {name}
         </label>
         {notes.length ? <span className="cfs-case__notes">{notes.join(' · ')}</span> : null}
       </td>
@@ -566,6 +666,8 @@ function CandidateRow({
             <MethodChip method={candidate.operation.method} block={false} />
             <code className="oau-code">{candidate.operation.path}</code>
           </span>
+        ) : schema !== null ? (
+          <code className="oau-code">{schema}</code>
         ) : (
           <span className="cfs-case__notes">No operation</span>
         )}

@@ -1,0 +1,23 @@
+---
+slug: test-bench-to-contracts
+title: "From the Test bench to Contracts"
+description: "Check a payload from where a schema is shown, and copy a suite into a contract."
+authors: [apiome]
+---
+
+You can now start a schema check from where the schema is, and turn a Test bench suite into contract cases. See
+[Test bench or Contracts?](/ship/contracts/check-a-payload#test-bench-or-contracts).
+
+{/* truncate */}
+
+- **The spec viewer** lists the version's schemas in **Check against**, beside its operations. **Click "Check a
+  payload"** and the Check page opens on that schema. A document with schemas and no operations has it too.
+- **The Test bench's "Use Contracts"** carries the schema, the payload, the **Strictness** and the reading you
+  chose, and opens in a new tab. The payload is handed over inside your browser, never in the address. A Catalog
+  item with named schemas has the link now, also without HTTP operations.
+- **Add cases from a source…** on a contract's page has **Test bench suite**. Each payload becomes a schema case with
+  its name and expectation, checked before you keep it. The review says what it could not bring: a suite on a
+  registry type, a Catalog item or another project, and XML payloads. The suite is copied, not changed. See
+  [From a Test bench suite](/ship/contracts/saved-contracts#from-a-test-bench-suite).
+- **REST API:** `POST …/contracts/{contract}/cases/from?source=suite&suite=<id>`, with an optional `schema`.
+- **The Designer** has no link on a class yet: its workspace is being redesigned.

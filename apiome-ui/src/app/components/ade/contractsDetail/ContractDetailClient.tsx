@@ -414,6 +414,11 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
     void loadSpec();
   };
 
+  const openSourceDialog = () => {
+    setSourceDialog(Date.now());
+    void loadSpec();
+  };
+
   const crumbs = [CONTRACTS_CRUMBS[0], CONTRACTS_CRUMBS[1], { label: 'All contracts', href: CONTRACTS_LIST_ROUTE }];
 
   if (!contract) {
@@ -491,7 +496,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
         overflow={{
           items: [
             ...(canEdit
-              ? [{ id: 'from-source', label: 'Add cases from a source…', icon: FileSearch, onSelect: () => setSourceDialog(Date.now()) }]
+              ? [{ id: 'from-source', label: 'Add cases from a source…', icon: FileSearch, onSelect: openSourceDialog }]
               : []),
             ...(canRun
               ? [
@@ -806,6 +811,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
             contractSlug={slug}
             contractName={contract.name}
             projectSlug={contract.project.slug}
+            versionLabel={bound || undefined}
             onSaved={() => {
               say(`Added the cases you kept to ${contract.name}.`);
               void load();

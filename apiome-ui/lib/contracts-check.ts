@@ -211,6 +211,18 @@ export function operationsOf(document: unknown): SpecOperation[] {
 }
 
 /**
+ * The named schemas of a version's OpenAPI document, in the document's order.
+ *
+ * @param document - The parsed document.
+ * @returns The names under `components.schemas` (`definitions` in Swagger 2.0); `[]` without any.
+ */
+export function schemaNamesOf(document: unknown): string[] {
+  if (!isObject(document)) return [];
+  const components = isObject(document.components) ? document.components.schemas : document.definitions;
+  return isObject(components) ? Object.keys(components) : [];
+}
+
+/**
  * The operation the picker's text names, as the exchange carries it.
  *
  * @param text - An operationId, or `METHOD /path/{template}` (as `apiome contract check --operation`).

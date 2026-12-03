@@ -52,13 +52,33 @@ describe('the spec viewer', () => {
     const link = screen.getByTestId('spec-check-link');
     expect(link).toHaveTextContent('Check a payload');
     expect(addressOf(link)).toEqual({ path: '/ade/dashboard/contracts/check', params: { project: 'pet-store', version: '1.0.0' } });
-    fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'getPet' } });
+    fireEvent.change(screen.getByLabelText('Check against'), { target: { value: 'getPet' } });
     expect(addressOf(link).params.operation).toBe('getPet');
-    fireEvent.change(screen.getByLabelText('Operation'), { target: { value: 'DELETE /pets/{id}' } });
+    fireEvent.change(screen.getByLabelText('Check against'), { target: { value: 'DELETE /pets/{id}' } });
     expect(addressOf(link).params.operation).toBe('DELETE /pets/{id}');
   });
 
-  it('draws nothing for a document without operations', () => {
+  it('opens the Check page on a schema (SCT-9.9)', () => {
+    const withSchemas = JSON.stringify({ ...JSON.parse(spec), components: { schemas: { Pet: {}, getPet: {} } } });
+    const { rerender } = render(<SpecCheckPicker spec={withSchemas} project="pet-store" version="1.0.0" />);
+    const box = screen.getByLabelText('Check against');
+    // A schema may be called what an operation is called: each is its own choice.
+    fireEvent.change(box, { target: { value: (screen.getAllByRole('option', { name: 'getPet' }).pop() as HTMLOptionElement).value } });
+    expect(addressOf(screen.getByTestId('spec-check-link')).params).toEqual({ project: 'pet-store', version: '1.0.0', against: 'schema', schema: 'getPet' });
+    // The pick is not a schema of the next version viewed.
+    rerender(<SpecCheckPicker spec={spec} project="pet-store" version="2.0.0" />);
+    expect(addressOf(screen.getByTestId('spec-check-link')).params).toEqual({ project: 'pet-store', version: '2.0.0' });
+  });
+
+  it('opens on A schema for a document with schemas and no operations', () => {
+    render(<SpecCheckPicker spec={JSON.stringify({ swagger: '2.0', definitions: { Pet: {} } })} project="p" version="1" />);
+    expect(screen.queryByRole('group', { name: 'Operations' })).toBeNull();
+    expect(addressOf(screen.getByTestId('spec-check-link')).params).toEqual({ project: 'p', version: '1', against: 'schema' });
+    fireEvent.change(screen.getByLabelText('Check against'), { target: { value: (screen.getByRole('option', { name: 'Pet' }) as HTMLOptionElement).value } });
+    expect(addressOf(screen.getByTestId('spec-check-link')).params.schema).toBe('Pet');
+  });
+
+  it('draws nothing for a document without operations and schemas', () => {
     const { container, rerender } = render(<SpecCheckPicker spec="{}" project="p" version="1" />);
     expect(container).toBeEmptyDOMElement();
     rerender(<SpecCheckPicker spec="not json" project="p" version="1" />);

@@ -11,7 +11,7 @@
  * The reviews are apiome-rest's own goldens (`apiome-rest/tests/golden/contract_seed/`), so the
  * dialog is tested against what REST answers.
  *
- * The docs screenshot fixture (`contract-from-source`) is written when `CONTRACT_FROM_SOURCE_FIXTURE_DUMP=1`:
+ * The docs screenshot fixtures (`contract-from-source`, `contract-from-suite`) are written when `CONTRACT_FROM_SOURCE_FIXTURE_DUMP=1`:
  *
  *     CONTRACT_FROM_SOURCE_FIXTURE_DUMP=1 npx jest tests/contracts-from-source.test.tsx
  */
@@ -27,11 +27,15 @@ import 'jest-axe/extend-expect';
 import { ContractFromSourceDialog } from '../src/app/components/ade/contracts/ContractFromSourceDialog';
 import {
   SEED_SOURCES,
+  candidateName,
   candidateNotes,
   candidateProblem,
+  candidateSchema,
   counted,
   defaultSelection,
   filterValues,
+  listSchemas,
+  listSuites,
   requestBlocker,
   reviewHeadline,
   reviewQuery,
@@ -72,6 +76,8 @@ function golden(source: string): SeedReview {
 const HAR = golden('har');
 const EXAMPLES = golden('examples');
 const CAPTURE = golden('capture');
+const SUITE = golden('suite');
+const SUITE_ID = '00000000-0000-4000-8000-00000000f001';
 const SESSION = '00000000-0000-4000-8000-00000000c001';
 
 // ---------------------------------------------------------------------------------------
@@ -79,8 +85,8 @@ const SESSION = '00000000-0000-4000-8000-00000000c001';
 // ---------------------------------------------------------------------------------------
 
 describe('the model', () => {
-  it('offers the four sources', () => {
-    expect(SEED_SOURCES.map((option) => option.id)).toEqual(['examples', 'har', 'capture', 'tryit']);
+  it('offers the five sources', () => {
+    expect(SEED_SOURCES.map((option) => option.id)).toEqual(['examples', 'har', 'capture', 'suite', 'tryit']);
   });
 
   it('splits typed filters and refuses a status that is not one', () => {
@@ -96,6 +102,8 @@ describe('the model', () => {
       'source=har&url=*%2Fv1%2F*&method=GET&method=POST&status=2xx',
     );
     expect(reviewQuery({ source: 'capture', session: SESSION }).toString()).toBe(`source=capture&session=${SESSION}`);
+    expect(reviewQuery({ source: 'suite', suite: SUITE_ID, schema: ' Order ' }).toString()).toBe(`source=suite&suite=${SUITE_ID}&schema=Order`);
+    expect(reviewQuery({ source: 'suite', suite: SUITE_ID, schema: '' }).toString()).toBe(`source=suite&suite=${SUITE_ID}`);
   });
 
   it('says what a request still needs', () => {
@@ -103,6 +111,8 @@ describe('the model', () => {
     expect(requestBlocker({ source: 'har' })).toBe('Choose a HAR file');
     expect(requestBlocker({ source: 'har', body: '{}', statuses: 'nope' })).toContain('not a status');
     expect(requestBlocker({ source: 'capture' })).toBe('Choose a capture session');
+    expect(requestBlocker({ source: 'suite' })).toBe('Choose a suite');
+    expect(requestBlocker({ source: 'suite', suite: SUITE_ID })).toBeNull();
     expect(requestBlocker({ source: 'tryit' })).toBe('There is no call to read');
     expect(requestBlocker({ source: 'tryit', body: '{}' })).toBeNull();
   });
@@ -111,6 +121,7 @@ describe('the model', () => {
     expect(counted(1, 'case')).toBe('1 case');
     expect(counted(4812, 'HAR entry', 'HAR entries')).toBe('4,812 HAR entries');
     expect(reviewHeadline(HAR)).toBe('5 candidate cases from 10 HAR entries · 4 passed, 1 failed');
+    expect(reviewHeadline(SUITE)).toBe('5 candidate cases from 6 payloads · 3 passed, 1 failed, 1 unchecked');
     expect(reviewHeadline(golden('tryit'))).toBe('1 candidate case from 1 call · 1 passed');
   });
 
@@ -130,6 +141,32 @@ describe('the model', () => {
     const built = { ...EXAMPLES.candidates[0], origin: { kind: 'example', synthesized: ['path parameter `id`'] } };
     expect(candidateNotes(built)).toContain('built from the schema: path parameter `id`');
     expect(candidateNotes({ ...HAR.candidates[1], in_contract: true })).toContain('already in this contract');
+  });
+
+  it('reads a schema case’s name, schema and expectation from its payload', () => {
+    expect(SUITE.candidates.map(candidateName)).toEqual(['A cat', 'A pet without a name', 'A negative age', 'A pet that should fit', 'Cut off']);
+    expect(SUITE.candidates.map(candidateSchema)).toEqual(['Pet', 'Pet', 'Pet', 'Pet', 'Pet']);
+    expect(candidateSchema(HAR.candidates[0])).toBeNull();
+    expect(candidateNotes(SUITE.candidates[2])).toEqual(['must be rejected', 'generated']);
+    expect(candidateNotes(SUITE.candidates[0])).toEqual([]);
+    expect(candidateProblem(SUITE.candidates[4])).toContain('not JSON');
+  });
+
+  it('lists the suites with the contract’s project first, and the schemas to suggest', async () => {
+    const calls = mockFetch({
+      '/api/schemas/suites': { body: SUITES },
+      '/api/schemas/targets': { body: { success: true, component_schemas: [{ name: 'Order', pointer: '/x' }, { name: 'Pet', pointer: '/y' }] } },
+    });
+    expect((await listSuites('petstore')).map((option) => option.label)).toEqual([
+      'Pets · project/petstore/Pet · 6 payloads',
+      'Billing · catalog/billing · 1 payload',
+      'Store two · project/petstore-two · 2 payloads',
+    ]);
+    expect(await listSchemas('petstore', '1.0.0')).toEqual(['Order', 'Pet']);
+    expect(calls[1].url).toBe('/api/schemas/targets?ref=project%2Fpetstore%2F1.0.0');
+    mockFetch({ '/api/schemas': { status: 403, body: { success: false, error: 'Permission denied: types:view' } } });
+    await expect(listSuites('petstore')).rejects.toThrow('types:view');
+    expect(await listSchemas('petstore', '1.0.0')).toEqual([]);
   });
 
   it('blocks a save with nothing ticked', () => {
@@ -203,6 +240,10 @@ describe('the BFF', () => {
     expect(pick('source=capture')).toEqual({ ok: false, error: 'source=capture needs a session.' });
     expect(pick('source=capture&session=nope')).toMatchObject({ ok: false });
     expect(pick(`source=har&session=${SESSION}`)).toMatchObject({ ok: false });
+    expect(pick(`source=suite&suite=${SUITE_ID}&schema=Order`)).toEqual({ ok: true, query: `source=suite&suite=${SUITE_ID}&schema=Order` });
+    expect(pick('source=suite')).toEqual({ ok: false, error: 'source=suite needs a suite id.' });
+    expect(pick(`source=suite&suite=${SUITE_ID}&schema=`)).toEqual({ ok: false, error: 'schema is empty or too long.' });
+    expect(pick('source=examples&schema=Order')).toMatchObject({ ok: false });
   });
 
   it('reads the save body and names what it refuses', () => {
@@ -299,6 +340,16 @@ function mockFetch(answers: Record<string, { status?: number; body: unknown }>):
   }) as unknown as typeof fetch;
   return calls;
 }
+
+/** The workspace's suites, as the BFF lists them. */
+const SUITES = {
+  success: true,
+  items: [
+    { id: 's2', name: 'Billing', ref: 'catalog/billing', payload_count: 1 },
+    { id: 's3', name: 'Store two', ref: 'project/petstore-two', payload_count: 2 },
+    { id: SUITE_ID, name: 'Pets', ref: 'project/petstore/Pet', payload_count: 6 },
+  ],
+};
 
 const FROM = '/api/contracts/checkout/cases/from';
 const SAVE = '/api/contracts/checkout/cases';
@@ -437,6 +488,53 @@ describe('the dialog', () => {
     expect(calls[0].init?.body).toBe('{"request":{"method":"GET","url":"https://x.test/a"}}');
   });
 
+  it('imports a Test bench suite: names, expectations and what could not be brought', async () => {
+    const calls = mockFetch({
+      '/api/schemas/suites': { body: SUITES },
+      '/api/schemas/targets': { body: { success: true, component_schemas: [{ name: 'Pet', pointer: '/p' }] } },
+      [FROM]: { body: SUITE },
+      [SAVE]: { body: { success: true, cases: [{}, {}, {}, {}, {}] } },
+    });
+    const { onSaved } = renderDialog({ initialSource: 'suite', versionLabel: '1.0.0' });
+    expect(screen.getByTestId('contract-from-source-find')).toHaveAttribute('title', 'Choose a suite');
+    await waitFor(() => expect(screen.getByTestId('contract-from-source-suite')).toBeEnabled());
+    fireEvent.keyDown(screen.getByTestId('contract-from-source-suite'), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: /^Pets/ }));
+    expect(screen.getByLabelText('Schema')).toHaveAttribute('list');
+    fireEvent.change(screen.getByLabelText('Schema'), { target: { value: 'Pet' } });
+    fireEvent.click(screen.getByTestId('contract-from-source-find'));
+    expect(await screen.findByTestId('contract-from-source-headline')).toHaveTextContent('5 candidate cases from 6 payloads');
+    expect(calls.some((call) => call.url === `${FROM}?source=suite&suite=${SUITE_ID}&schema=Pet`)).toBe(true);
+    expect(screen.getByRole('columnheader', { name: 'Schema' })).toBeInTheDocument();
+    expect(screen.getByTestId('contract-from-source-skipped')).toHaveTextContent('1 skippedAn XML payload.');
+    const negative = screen.getByTestId('contract-from-source-row-1');
+    expect(negative).toHaveTextContent('A pet without a name');
+    expect(negative).toHaveTextContent('must be rejected');
+    expect(negative).toHaveTextContent('Pet');
+
+    // Only what passes starts ticked; the rest can be brought too.
+    expect(screen.getByTestId('contract-from-source-add')).toHaveTextContent('Add 3 cases');
+    fireEvent.click(screen.getByTestId('contract-from-source-all'));
+    fireEvent.click(screen.getByTestId('contract-from-source-add'));
+    await waitFor(() => expect(onSaved).toHaveBeenCalledWith({ added: 5, modeChanged: false }));
+    const sent = JSON.parse(String(calls[calls.length - 1].init?.body)) as { cases: unknown[]; message: string };
+    expect(sent.cases).toEqual(SUITE.candidates.map((candidate) => candidate.case));
+    expect(sent.message).toBe('Add 5 cases from test bench suite');
+  });
+
+  it('says why a suite on something else gives no case', async () => {
+    renderDialog({
+      initialReview: {
+        ...SUITE,
+        candidates: [],
+        summary: { ...SUITE.summary, candidates: 0, by_verdict: {}, skipped: [{ reason: 'registry-type', count: 6, message: 'The suite is on a type of the registry.' }] },
+      },
+    });
+    expect(screen.getByTestId('contract-from-source-skipped')).toHaveTextContent('6 skippedThe suite is on a type of the registry.');
+    expect(screen.getByTestId('contract-from-source-empty')).toBeInTheDocument();
+    expect(screen.getByTestId('contract-from-source-add')).toBeDisabled();
+  });
+
   it('keeps REST’s refusal on screen and the review in place', async () => {
     mockFetch({ [SAVE]: { status: 412, body: { success: false, error: 'The contract’s cases changed since they were read.' } } });
     const { onSaved } = renderDialog({ initialReview: HAR });
@@ -470,9 +568,19 @@ describe('the dialog', () => {
     expect(await axe(screen.getByTestId('contract-from-source-dialog'), AXE_OPTIONS)).toHaveNoViolations();
   });
 
-  it('renders the docs fixture from a given review (and writes it on request)', () => {
+  it('has no axe violations while a suite is chosen', async () => {
+    mockFetch({ '/api/schemas/suites': { body: SUITES }, '/api/schemas/targets': { body: { success: true, component_schemas: [{ name: 'Pet', pointer: '/p' }] } } });
+    renderDialog({ initialSource: 'suite' });
+    await waitFor(() => expect(screen.getByTestId('contract-from-source-suite')).toBeEnabled());
+    expect(await axe(screen.getByTestId('contract-from-source-dialog'), AXE_OPTIONS)).toHaveNoViolations();
+  });
+
+  it.each([
+    ['contract-from-source', HAR],
+    ['contract-from-suite', SUITE],
+  ])('renders the docs fixture %s from a given review (and writes it on request)', (name, review) => {
     global.fetch = jest.fn() as unknown as typeof fetch;
-    renderDialog({ initialReview: HAR });
+    renderDialog({ initialReview: review });
     const dialog = screen.getByTestId('contract-from-source-dialog');
     expect(global.fetch).not.toHaveBeenCalled();
     expect(within(dialog).getByTestId('contract-from-source-headline')).toBeInTheDocument();
@@ -482,6 +590,6 @@ describe('the dialog', () => {
     // Radix portals the overlay and the dialog straight into <body>: keep just those two, as siblings
     // (a wrapper around two fixed boxes has no size, so the screenshot would never see it).
     const overlay = document.querySelector('.hive-overlay') as HTMLElement;
-    fs.writeFileSync(path.join(out, 'contract-from-source.html'), overlay.outerHTML + dialog.outerHTML);
+    fs.writeFileSync(path.join(out, `${name}.html`), overlay.outerHTML + dialog.outerHTML);
   });
 });

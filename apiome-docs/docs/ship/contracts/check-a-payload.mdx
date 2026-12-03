@@ -30,15 +30,38 @@ You can also open the page from where you met the payload. Each way fills in wha
 
 | From | Click | Filled in |
 | --- | --- | --- |
-| The spec viewer (**View spec** on [Versions](../../build/versions.mdx#the-versions-document)) | Choose an **Operation**, then **“Check a payload”** | Project, version and operation |
+| The spec viewer (**View spec** on [Versions](../../build/versions.mdx#the-versions-document)) | Choose an operation or a schema in **Check against**, then **“Check a payload”** | Project, version, and the operation or the schema |
 | A rendered mock response ([**Try it**](../mock-try-out.mdx#preview-a-response-try-it) in the Scenarios and Correlation editors) | **“Check against the spec”** | Project, version, operation, and the request and response |
 | A [mock test drive](../mock-try-out.mdx#test-drive-an-export) response in the Export studio | **“Check against the spec”** | Project or Catalog item, version, and the request and response |
-| The **Test bench** tab (a Catalog item needs HTTP operations) | **“Use Contracts”** | Project or Catalog item, and the version when one is chosen |
+| The **Test bench** tab (a Catalog item needs HTTP operations or named schemas) | **“Use Contracts”** | Project or Catalog item, the version when one is chosen, and the chosen schema and payload with their **Strictness** and reading |
 | A [Catalog item](../../bring-in/catalog.mdx) of a REST API | **“Check a payload”** | The Catalog item |
 
-**“Check against the spec”** opens a new tab, so an unsaved mock draft stays as it was. A binary or
+**“Check against the spec”** and **“Use Contracts”** open a new tab, so an unsaved mock draft or payload stays
+as it was. A payload is never put in the address: it is handed over once, inside your browser. A binary or
 clipped response can't be handed over; the button is disabled and says why. Opened from a Catalog
 item, the **Project** list offers that item too.
+
+:::note The Designer
+There is no **“Check a payload”** on a class in the Designer yet. Open the version's spec viewer and choose
+the class under **Schemas**: a class is a schema of the document.
+:::
+
+### Test bench or Contracts?
+
+Both run the same payload test, so the same payload gets the same result. Choose by what you want to do with it:
+
+| You want to | Use |
+| --- | --- |
+| Try a payload while you look at a version or a Catalog item | The [**Test bench**](../../build/versions.mdx#test-bench) tab |
+| Keep payloads for a Catalog item, and run them on each revision | A **Test bench** suite |
+| Check XML payloads, or a schema that is not from OpenAPI, again and again | A **Test bench** suite |
+| Check a whole request or response | **Contracts** → **Check** |
+| Check several files at once, or ignore a finding with a reason | **Contracts** → **Check** |
+| Keep payloads with a consumer, an owner and revisions | A [saved contract](saved-contracts.mdx) |
+| Run them when a version is published, on a schedule or in CI, and hold back a publish or a deploy | A [saved contract](saved-contracts.mdx#when-a-contract-runs) |
+
+A suite you have can become contract cases: see
+[From a Test bench suite](saved-contracts.mdx#from-a-test-bench-suite). The suite stays.
 
 ### 1. Choose what to check against
 

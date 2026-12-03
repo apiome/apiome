@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.758.0
+  version: 1.759.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -24966,6 +24966,13 @@ paths:
         status` and what reads headers, the query or bodies is left unchecked. Also
         needs `verification_evidence:view`. No body.
 
+        - **`suite`** — a Test bench suite, named by `suite`: one **schema case** per
+        payload, with its name and expectation (`valid` for the class `valid`, else
+        `invalid`). `schema` names the schema when the suite names none the version
+        has. The suite is not changed. A suite on a registry type, a Catalog item or
+        another project gives no candidate and is counted in `summary.skipped`, as are
+        XML payloads. Also needs `types:view`. No body.
+
 
         `capture` with `workflow` (a `workflowId`) proposes one **trace case** too:
         the session''s calls, in the order the mock received them, mapped onto that
@@ -25011,6 +25018,7 @@ paths:
           - capture
           - tryit
           - workflow-run
+          - suite
           type: string
           description: Where the candidate cases come from.
           title: Source
@@ -25102,6 +25110,35 @@ paths:
           title: Workflow
         description: '`capture`: a `workflowId` — the session''s calls become one trace
           case of that workflow.'
+      - name: suite
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Buildcandidatecasesfromasourcesuite schema.
+          - type: 'null'
+            description: Buildcandidatecasesfromasourcesuite schema.
+          description: '`suite`: the Test bench suite''s id.'
+          title: Suite
+        description: '`suite`: the Test bench suite''s id.'
+      - name: schema
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            minLength: 1
+            maxLength: 2000
+            description: Buildcandidatecasesfromasourceschema schema.
+          - type: 'null'
+            description: Buildcandidatecasesfromasourceschema schema.
+          description: '`suite`: the schema the payloads are checked against, a component
+            schema''s name or a JSON Pointer. It wins over the suite''s own.'
+          title: Schema
+        description: '`suite`: the schema the payloads are checked against, a component
+          schema''s name or a JSON Pointer. It wins over the suite''s own.'
       - name: authorization
         in: header
         required: false
@@ -25137,7 +25174,7 @@ paths:
                 description: Response payload for buildcandidatecasesfromasourceresponse200.
         '404':
           description: No such contract, `contracts-cases-from-session-not-found`, `contracts-cases-from-run-not-found`,
-            or `contracts-trace-workflow-not-found`.
+            `contracts-cases-from-suite-not-found`, or `contracts-trace-workflow-not-found`.
         '409':
           description: '`contracts-cases-from-version-unavailable`: the bound version
             cannot be read.'
@@ -25145,10 +25182,10 @@ paths:
           description: '`contracts-check-too-large` (the body is over the limit) or
             `contracts-check-over-time-budget` (narrow the capture with the filters).'
         '422':
-          description: '`contracts-cases-from-invalid` (a missing `session`, `run` or
-            body, a session or run of another project, a run that is not a workflow
-            run, a bad status filter) or `contracts-cases-from-input-unreadable` (with
-            `reason`, `line`, `index`).'
+          description: '`contracts-cases-from-invalid` (a missing `session`, `run`,
+            `suite` or body, a session or run of another project, a `schema` the version
+            does not have, a run that is not a workflow run, a bad status filter) or
+            `contracts-cases-from-input-unreadable` (with `reason`, `line`, `index`).'
         '429':
           description: '`contracts-check-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -241213,7 +241250,8 @@ components:
           title: Case
           description: 'The redacted exchange with its `name`, `expect` and `operation`
             — or, for `workflow-run` and a capture with `workflow`, a trace case `{kind:
-            trace, name, trace}`: send it in `cases` to save it.'
+            trace, name, trace}`, or for `suite` a schema case `{kind: schema, payload}`:
+            send it in `cases` to save it.'
         redactions:
           items:
             type: string
@@ -241245,7 +241283,7 @@ components:
           title: Check
           description: 'Its check-report entry: the resolution and the findings. For a
             trace case, the trace report (`apiome.contract.trace-report/v1`: steps, order,
-            verdict).'
+            verdict). For a schema case, its `kind: schema` entry.'
         calls:
           type: integer
           title: Calls
@@ -241261,11 +241299,12 @@ components:
           type: object
           title: Origin
           description: 'Where it came from: `kind` (`example`, `har`, `capture`, `tryit`,
-            `workflow-run`) with the example `pointer`, the HAR `entry`, the capture `call`,
-            and `synthesized` (what an example case needed and the spec gave no example
-            for). A trace candidate''s origin has the capture `calls` and `workflow`,
-            or the evidence `run`, its `outcome` and the `skipped_steps` that received
-            no response.'
+            `workflow-run`, `suite`) with the example `pointer`, the HAR `entry`, the
+            capture `call`, and `synthesized` (what an example case needed and the spec
+            gave no example for). A trace candidate''s origin has the capture `calls`
+            and `workflow`, or the evidence `run`, its `outcome` and the `skipped_steps`
+            that received no response. A suite payload has the `suite`, the `payload`
+            name, its `validity_class` and whether it is `synthetic`.'
       type: object
       required:
       - index
@@ -241293,6 +241332,7 @@ components:
           - capture
           - tryit
           - workflow-run
+          - suite
           title: Source
           description: Provenance source for the record (for example human or imported).
           example: examples
@@ -241390,7 +241430,7 @@ components:
           title: Reason
           description: '`filtered`, `unreadable`, `too-large`, `protocol`, `chaos`, `rejected`,
             `off-spec`, `no-operation`, `duplicate`, `no-status`, `unsupported-media`,
-            `unstorable` or `over-limit`.'
+            `unstorable`, `registry-type`, `other-artifact`, `no-schema`, `xml` or `over-limit`.'
           example: example
         count:
           type: integer
@@ -241414,7 +241454,8 @@ components:
         read:
           type: integer
           title: Read
-          description: Examples, HAR entries, captured calls or exchanges looked at.
+          description: Examples, HAR entries, captured calls, exchanges or payloads looked
+            at.
           example: 1
         candidates:
           type: integer

@@ -110,6 +110,10 @@ SKIP_REASONS: Dict[str, str] = {
     "no-status": "A response example under `default` or a status range (2XX) names no status to record.",
     "unsupported-media": "An example whose media type cannot be written as a body (not JSON, not text).",
     "unstorable": "Could not be stored as a case (see the notes).",
+    "registry-type": "The suite is on a type of the registry. A contract checks the schemas of its project's versions.",
+    "other-artifact": "The suite is on a Catalog item or another project, not on this contract's project.",
+    "no-schema": "The suite names no schema that the contract's version has. Choose the schema and read it again.",
+    "xml": "An XML payload. A schema case holds JSON.",
     "over-limit": f"Past the {MAX_CANDIDATES} candidates one review returns.",
 }
 

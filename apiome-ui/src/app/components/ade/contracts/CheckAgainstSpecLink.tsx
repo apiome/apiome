@@ -3,10 +3,8 @@
 import * as React from 'react';
 import { ScanSearch } from 'lucide-react';
 import { Button } from '@/app/components/ui/Button';
-import { toast } from '@/app/components/ui/toast';
-import { checkRoute } from '@lib/contracts-check';
 import { tryItExchange, type TryItCall } from '@lib/contracts-from-source';
-import { newHandoffKey, stashExchange } from '@lib/contracts-handoff';
+import { CheckHandoffLink } from './CheckHandoffLink';
 
 /**
  * **Check against the spec** on a mock response (SCT-6.7, #7409): opens **Check a payload** in a new
@@ -35,7 +33,6 @@ export function CheckAgainstSpecLink({
   blocked?: string | null;
   testId: string;
 }) {
-  const [from] = React.useState(newHandoffKey);
   const label = (
     <>
       <ScanSearch aria-hidden />
@@ -51,20 +48,14 @@ export function CheckAgainstSpecLink({
   }
   return (
     <Button variant="outline" size="sm" asChild>
-      <a
-        href={checkRoute({ project, version: version ?? '', operation: operation ?? '', from })}
-        target="_blank"
-        // `opener` makes the browser copy this tab's session storage, where the exchange is.
-        rel="opener"
-        onClick={(event) => {
-          if (stashExchange(from, tryItExchange(call))) return;
-          event.preventDefault();
-          toast.error('This exchange is too large to hand over. Copy it into Check a payload instead.');
-        }}
+      <CheckHandoffLink
+        check={{ project, version: version ?? '', operation: operation ?? '' }}
+        text={tryItExchange(call)}
+        what="exchange"
         data-testid={testId}
       >
         {label}
-      </a>
+      </CheckHandoffLink>
     </Button>
   );
 }

@@ -266,7 +266,7 @@ describe('SpecViewerDialog with an OpenAPI 3.2 document', () => {
       )
     );
     const dialog = await screen.findByTestId('spec-viewer-dialog');
-    fireEvent.change(within(dialog).getByLabelText('Operation'), { target: { value: 'getOrder' } });
+    fireEvent.change(within(dialog).getByLabelText('Check against'), { target: { value: 'getOrder' } });
     expect(within(dialog).getByTestId('spec-check-link')).toHaveAttribute(
       'href',
       '/ade/dashboard/contracts/check?project=orders-api&version=2.4.0&operation=getOrder'

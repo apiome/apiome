@@ -29,15 +29,17 @@
  *    never an embedded credential); **Copy as fixture** exports a payload that just validated
  *    as an IXH-1.1 corpus manifest entry, so a validated payload becomes a corpus entry.
  *
+ * **Use Contracts** opens **Check a payload** in a new tab with the picked schema, the strictness and
+ * the reading in the address and the payload handed over (SCT-9.9, #7484).
+ *
  * Bounds (IXH-3.6): payloads above `TEST_BENCH_PAYLOAD_MAX_BYTES` are refused with a stated
  * size; findings request `TEST_BENCH_MAX_FINDINGS` and any server truncation is stated; the
  * findings list windows above `TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE` rows.
  */
 
 import { useCallback, useId, useRef, useState } from 'react';
-import Link from 'next/link';
-import { checkRoute, type Mode, type Profile } from '@lib/contracts-check';
-import { PAYLOAD_MODE_HINT } from '@lib/contracts-check-schema';
+import type { Mode, Profile } from '@lib/contracts-check';
+import { PAYLOAD_MODE_HINT, schemaParam } from '@lib/contracts-check-schema';
 import { FlaskConical, Play, Terminal, PackagePlus } from 'lucide-react';
 import { ErrorBanner } from '@/app/components/ui/ErrorState';
 import { Button } from '@/app/components/ui/Button';
@@ -52,6 +54,7 @@ import {
   saveBenchPayload,
   type SavedBenchPayload,
 } from '@/app/utils/schema-test-bench-saved-payloads';
+import { CheckHandoffLink } from '@/app/components/ade/contracts/CheckHandoffLink';
 import { CheckOptions } from '@/app/components/ade/contractsCheck/CheckOptions';
 import { SchemaTargetPicker } from './SchemaTargetPicker';
 import { BenchPayloadEditor, type BenchPayloadEditorHandle } from './BenchPayloadEditor';
@@ -198,6 +201,20 @@ export function SchemaTestBench({
     );
   }, [selection, fixtureReady, payloadText, artifactName, syntheticContent, copyToClipboard]);
 
+  // What **Use Contracts** opens: the picked schema with the payload, else the version alone. A whole XML
+  // document is named by its version, so without one (the latest revision) it cannot be named.
+  const carried = payloadText.trim() === '' ? '' : payloadText;
+  const unnamed = !selection || (selection.source === 'document' && version === 'latest');
+  const contractsCheck = {
+    project: artifact,
+    version: version === 'latest' ? '' : version,
+    profile,
+    mode,
+    ...(selection || carried
+      ? { against: 'schema' as const, schema: unnamed ? '' : schemaParam(selection.ref, test.revisionRef) }
+      : {}),
+  };
+
   return (
     <section className="vdlg-panel vdlg-panel--pad vdlg-bench" data-testid="schema-test-bench">
       <div className="vdlg-bench__row vdlg-bench__row--between">
@@ -227,17 +244,13 @@ export function SchemaTestBench({
         ) : null}
       </div>
 
-      {/* SCT-6.7: a contract check needs HTTP operations, which a Catalog item may not have. */}
-      {surface === 'project' || targets?.operation_bodies?.some((body) => body.http_method) ? (
+      {/* A contract check reads HTTP operations or named schemas, and a Catalog item may have neither. */}
+      {surface === 'project' || targets?.operation_bodies?.some((body) => body.http_method) || targets?.component_schemas?.length ? (
         <p className="hive-quiet">
-          A whole request or response?{' '}
-          <Link
-            href={checkRoute({ project: artifact, version: version === 'latest' ? '' : version })}
-            className="ctx-link"
-            data-testid="test-bench-contracts-link"
-          >
+          A whole request or response, or a payload to keep as a contract case?{' '}
+          <CheckHandoffLink check={contractsCheck} text={carried} what="payload" className="ctx-link" data-testid="test-bench-contracts-link">
             Use Contracts
-          </Link>
+          </CheckHandoffLink>
         </p>
       ) : null}
 
