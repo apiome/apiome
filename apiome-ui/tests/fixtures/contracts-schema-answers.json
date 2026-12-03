@@ -1,0 +1,1524 @@
+{
+  "case-absent": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read an order",
+            "operation": {
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}",
+              "pointer": "/paths/~1orders~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /orders/1 is GET /orders/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "One order",
+            "operation": null,
+            "outcome": "schema",
+            "position": 1,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "A total as text",
+            "operation": null,
+            "outcome": "schema-missing",
+            "position": 2,
+            "reason": "This version has no schema 'Ordr'; a run fails the case with payload.target.",
+            "resolved": false
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "An order without an id",
+            "operation": null,
+            "outcome": "schema",
+            "position": 3,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Two lines",
+            "operation": null,
+            "outcome": "schema",
+            "position": 4,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 1,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "schema",
+          "name": "A total as text",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "id": 1
+              }
+            },
+            "expect": "valid",
+            "format": "apiome.contract.payload/v1",
+            "name": "A total as text",
+            "schema": "Ordr"
+          },
+          "position": 2,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [],
+        "labels": [],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 4,
+          "verdict": "passed"
+        },
+        "latest_verdict": "passed",
+        "mode": "provider",
+        "name": "Orders",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Shop",
+          "slug": "shop"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "11c813f26e2435d6389d76fc3e6af9c2d3076694cb8dfe83a878407a0f88378e",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 6
+        },
+        "slug": "orders",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "case-add": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read an order",
+            "operation": {
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}",
+              "pointer": "/paths/~1orders~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /orders/1 is GET /orders/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "One order",
+            "operation": null,
+            "outcome": "schema",
+            "position": 1,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "A total as text",
+            "operation": null,
+            "outcome": "schema",
+            "position": 2,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "An order without an id",
+            "operation": null,
+            "outcome": "schema",
+            "position": 3,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Two lines",
+            "operation": null,
+            "outcome": "schema",
+            "position": 4,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 0,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000005",
+          "kind": "schema",
+          "name": "Two lines",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "id": 1,
+                "total": 12.5
+              }
+            },
+            "expect": "valid",
+            "format": "apiome.contract.payload/v1",
+            "name": "Two lines",
+            "schema": "Order"
+          },
+          "position": 4,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [],
+        "labels": [],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 4,
+          "verdict": "passed"
+        },
+        "latest_verdict": "passed",
+        "mode": "provider",
+        "name": "Orders",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Shop",
+          "slug": "shop"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "c8fc1fe25adfde3c8004c10292a4ca9f638119c92aa9e6293a8210ed1100241c",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 4
+        },
+        "slug": "orders",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 201
+  },
+  "case-update": {
+    "body": {
+      "advice": {
+        "cases": [
+          {
+            "id": "00000000-0000-4000-8000-000000000001",
+            "name": "Read an order",
+            "operation": {
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}",
+              "pointer": "/paths/~1orders~1{id}/get"
+            },
+            "outcome": "matched",
+            "position": 0,
+            "reason": "GET /orders/1 is GET /orders/{id}",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000002",
+            "name": "One order",
+            "operation": null,
+            "outcome": "schema",
+            "position": 1,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000003",
+            "name": "A total as text",
+            "operation": null,
+            "outcome": "schema",
+            "position": 2,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000004",
+            "name": "An order without an id",
+            "operation": null,
+            "outcome": "schema",
+            "position": 3,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          },
+          {
+            "id": "00000000-0000-4000-8000-000000000005",
+            "name": "Two lines",
+            "operation": null,
+            "outcome": "schema",
+            "position": 4,
+            "reason": "Checked against the schema 'Order' of this version.",
+            "resolved": true
+          }
+        ],
+        "reason": null,
+        "reference": "x",
+        "status": "resolved",
+        "unresolved": 0,
+        "version": null
+      },
+      "cases": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "schema",
+          "name": "A total as text",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "id": 1,
+                "total": 12.5
+              }
+            },
+            "expect": "valid",
+            "format": "apiome.contract.payload/v1",
+            "name": "A total as text",
+            "schema": "Order"
+          },
+          "position": 2,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "contract": {
+        "binding": "ok",
+        "consumer": null,
+        "created_at": "2026-12-01T10:00:00Z",
+        "created_by_label": "ada@example.com",
+        "delete_reason": null,
+        "deleted_at": null,
+        "deleted_by_label": null,
+        "description": null,
+        "id": "00000000-0000-4000-8000-000000000006",
+        "ignore": [],
+        "labels": [],
+        "latest_run": {
+          "finished_at": "2026-12-01T10:00:00Z",
+          "number": 4,
+          "verdict": "passed"
+        },
+        "latest_verdict": "passed",
+        "mode": "provider",
+        "name": "Orders",
+        "owner_team": null,
+        "profile": "balanced",
+        "project": {
+          "deleted": false,
+          "id": "00000000-0000-4000-8000-000000000007",
+          "name": "Shop",
+          "slug": "shop"
+        },
+        "revision": {
+          "case_count": 5,
+          "content_hash": "8e6c27747e94136fe63f77e2235d2bfd6784b4765143bef27ce29af9c42c1225",
+          "created_at": "2026-12-01T10:00:00Z",
+          "number": 5
+        },
+        "slug": "orders",
+        "updated_at": "2026-12-01T10:00:00Z",
+        "updated_by_label": "ada@example.com",
+        "version_policy": "latest-published"
+      },
+      "revision_created": true
+    },
+    "status": 200
+  },
+  "cases": {
+    "body": {
+      "items": [
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": {
+            "expect": "valid",
+            "name": "Read an order",
+            "protocol": "http",
+            "request": {
+              "headers": [],
+              "method": "GET",
+              "path": "/orders/1"
+            },
+            "response": {
+              "body": {
+                "contentType": "application/json",
+                "json": {
+                  "id": 1,
+                  "total": 1
+                }
+              },
+              "headers": [],
+              "status": 200
+            }
+          },
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000001",
+          "kind": "exchange",
+          "name": "Read an order",
+          "operation": null,
+          "payload": null,
+          "position": 0,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000002",
+          "kind": "schema",
+          "name": "One order",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "id": 1,
+                "total": 12.5
+              }
+            },
+            "expect": "valid",
+            "format": "apiome.contract.payload/v1",
+            "name": "One order",
+            "schema": "Order"
+          },
+          "position": 1,
+          "redactions": [],
+          "tags": [
+            "order"
+          ],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "valid",
+          "id": "00000000-0000-4000-8000-000000000003",
+          "kind": "schema",
+          "name": "A total as text",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "id": 1,
+                "total": "12.50"
+              }
+            },
+            "expect": "valid",
+            "format": "apiome.contract.payload/v1",
+            "name": "A total as text",
+            "schema": "Order"
+          },
+          "position": 2,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        },
+        {
+          "created_at": "2026-12-01T10:00:00Z",
+          "enabled": true,
+          "exchange": null,
+          "expect": "invalid",
+          "id": "00000000-0000-4000-8000-000000000004",
+          "kind": "schema",
+          "name": "An order without an id",
+          "operation": null,
+          "payload": {
+            "body": {
+              "json": {
+                "total": 3
+              }
+            },
+            "expect": "invalid",
+            "format": "apiome.contract.payload/v1",
+            "name": "An order without an id",
+            "schema": "Order"
+          },
+          "position": 3,
+          "redactions": [],
+          "tags": [],
+          "trace": null,
+          "updated_at": "2026-12-01T10:00:00Z"
+        }
+      ],
+      "revision": {
+        "case_count": 4,
+        "content_hash": "92283164420fc449f23462dbeba7b1498f566a250df64ca5732e3c96170a50f6",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 3
+      }
+    },
+    "status": 200
+  },
+  "contract": {
+    "body": {
+      "binding": "ok",
+      "consumer": null,
+      "created_at": "2026-12-01T10:00:00Z",
+      "created_by_label": "ada@example.com",
+      "delete_reason": null,
+      "deleted_at": null,
+      "deleted_by_label": null,
+      "description": null,
+      "id": "00000000-0000-4000-8000-000000000006",
+      "ignore": [],
+      "labels": [],
+      "latest_run": {
+        "finished_at": "2026-12-01T10:00:00Z",
+        "number": 4,
+        "verdict": "passed"
+      },
+      "latest_verdict": "passed",
+      "mode": "provider",
+      "name": "Orders",
+      "owner_team": null,
+      "profile": "balanced",
+      "project": {
+        "deleted": false,
+        "id": "00000000-0000-4000-8000-000000000007",
+        "name": "Shop",
+        "slug": "shop"
+      },
+      "revision": {
+        "case_count": 4,
+        "content_hash": "92283164420fc449f23462dbeba7b1498f566a250df64ca5732e3c96170a50f6",
+        "created_at": "2026-12-01T10:00:00Z",
+        "number": 3
+      },
+      "slug": "orders",
+      "updated_at": "2026-12-01T10:00:00Z",
+      "updated_by_label": "ada@example.com",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  },
+  "run-failed": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Orders",
+          "slug": "orders"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 1,
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000001",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "name": "Read an order",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/orders/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getOrder",
+                "path": "/orders/{id}",
+                "pointer": "/paths/~1orders~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/orders/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /orders/1 is GET /orders/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000002",
+            "caseIndex": 1,
+            "counts": {
+              "byCode": [],
+              "errors": 0,
+              "findings": 0,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 1,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "One order",
+            "profile": "balanced",
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000003",
+            "caseIndex": 2,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.schema",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "12.50",
+                "code": "payload.schema",
+                "exchangePointer": "/total",
+                "expected": "number",
+                "keyword": "type",
+                "message": "the payload at /total does not satisfy its schema (type): '12.50' is not of type 'number'",
+                "part": "body",
+                "severity": "error",
+                "specFragment": {
+                  "minimum": 0,
+                  "type": "number"
+                },
+                "specPointer": "/components/schemas/Order/properties/total/type"
+              }
+            ],
+            "index": 2,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "A total as text",
+            "profile": "balanced",
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000004",
+            "caseIndex": 3,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.schema",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "code": "payload.schema",
+                "exchangePointer": "/id",
+                "expected": {
+                  "required": "id",
+                  "type": [
+                    "integer"
+                  ]
+                },
+                "keyword": "required",
+                "message": "the payload leaves out 'id' (integer), which the schema requires",
+                "part": "body",
+                "severity": "error",
+                "specFragment": {
+                  "properties": {
+                    "apiKey": {
+                      "example": "key-example",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "specPointer": "/components/schemas/Order/required"
+              }
+            ],
+            "index": 3,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "An order without an id",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: payload.schema.",
+            "rejectedBy": [
+              {
+                "code": "payload.schema",
+                "exchangePointer": "/id"
+              }
+            ],
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 1,
+            "passed": 3,
+            "unchecked": 0
+          },
+          "number": 1,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/shop/1.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000008",
+          "sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "payload.schema",
+              "count": 2,
+              "errors": 2,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 0,
+              "method": "GET",
+              "operationId": "getOrder",
+              "passed": 1,
+              "path": "/orders/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 1,
+            "passed": 3,
+            "unchecked": 0
+          },
+          "exchanges": 4,
+          "unresolved": 0
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 0,
+          "failed": 1,
+          "passed": 3,
+          "unchecked": 0
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": null,
+        "message": null,
+        "mode": "provider",
+        "number": 1,
+        "policy_target": "version:00000000-0000-4000-8000-000000000008",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/shop/1.0.0",
+        "spec_sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000008",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-missing": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Orders",
+          "slug": "orders"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 1,
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}"
+            }
+          ],
+          "ratio": 1.0,
+          "total": 1,
+          "touched": 1
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000001",
+            "caseIndex": 0,
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "name": "Read an order",
+            "profile": "balanced",
+            "request": {
+              "method": "GET",
+              "target": "/orders/1"
+            },
+            "resolution": {
+              "operation": {
+                "method": "GET",
+                "operationId": "getOrder",
+                "path": "/orders/{id}",
+                "pointer": "/paths/~1orders~1{id}/get"
+              },
+              "outcome": "matched",
+              "path": "/orders/1",
+              "pathParameters": {
+                "id": "1"
+              },
+              "reason": "GET /orders/1 is GET /orders/{id}",
+              "source": "request"
+            },
+            "responseKey": "200",
+            "unchecked": [
+              {
+                "exchangePointer": "/response/body/json",
+                "part": "body",
+                "reason": "the body's schema could not be evaluated",
+                "specPointer": "/paths/~1orders~1{id}/get/responses/200/content/application~1json/schema"
+              }
+            ],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000002",
+            "caseIndex": 1,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.target",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "Order",
+                "code": "payload.target",
+                "exchangePointer": "",
+                "expected": [
+                  "OrderLine",
+                  "Orders"
+                ],
+                "message": "this version has no schema 'Order'; did you mean 'Orders', 'OrderLine'?",
+                "part": "schema",
+                "severity": "error",
+                "specFragment": "{\"OrderLine\": {\"type\": \"object\"}, \"Orders\": {\"properties\": {\"apiKey\": {\"example\": \"key-example\", \"type\": \"string\"}, \"id\": {\"type\": \"integer\"}, \"total\": {\"minimum\": 0, \"type\": \"number\"}}, \"required\": \u2026",
+                "specPointer": "/components/schemas/Order"
+              }
+            ],
+            "index": 1,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "One order",
+            "profile": "balanced",
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000003",
+            "caseIndex": 2,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.target",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "Order",
+                "code": "payload.target",
+                "exchangePointer": "",
+                "expected": [
+                  "OrderLine",
+                  "Orders"
+                ],
+                "message": "this version has no schema 'Order'; did you mean 'Orders', 'OrderLine'?",
+                "part": "schema",
+                "severity": "error",
+                "specFragment": "{\"OrderLine\": {\"type\": \"object\"}, \"Orders\": {\"properties\": {\"apiKey\": {\"example\": \"key-example\", \"type\": \"string\"}, \"id\": {\"type\": \"integer\"}, \"total\": {\"minimum\": 0, \"type\": \"number\"}}, \"required\": \u2026",
+                "specPointer": "/components/schemas/Order"
+              }
+            ],
+            "index": 2,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "A total as text",
+            "profile": "balanced",
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "failed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000004",
+            "caseIndex": 3,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.target",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "actual": "Order",
+                "code": "payload.target",
+                "exchangePointer": "",
+                "expected": [
+                  "OrderLine",
+                  "Orders"
+                ],
+                "message": "this version has no schema 'Order'; did you mean 'Orders', 'OrderLine'?",
+                "part": "schema",
+                "severity": "error",
+                "specFragment": "{\"OrderLine\": {\"type\": \"object\"}, \"Orders\": {\"properties\": {\"apiKey\": {\"example\": \"key-example\", \"type\": \"string\"}, \"id\": {\"type\": \"integer\"}, \"total\": {\"minimum\": 0, \"type\": \"number\"}}, \"required\": \u2026",
+                "specPointer": "/components/schemas/Order"
+              }
+            ],
+            "index": 3,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "An order without an id",
+            "profile": "balanced",
+            "reason": "This negative case could not be checked: the version does not have its schema.",
+            "rejectedBy": [],
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "failed"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 3,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "number": 2,
+          "revision": 1,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/shop/2.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000009",
+          "sha256": "3fd99074a6fd27280776425a12855ec6a395418579465c81be6dee0c5ce3be1e",
+          "versionLabel": "2.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "payload.target",
+              "count": 3,
+              "errors": 3,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [
+            {
+              "failed": 0,
+              "method": "GET",
+              "operationId": "getOrder",
+              "passed": 1,
+              "path": "/orders/{id}",
+              "unchecked": 0
+            }
+          ],
+          "byVerdict": {
+            "failed": 3,
+            "passed": 1,
+            "unchecked": 0
+          },
+          "exchanges": 4,
+          "unresolved": 0
+        },
+        "verdict": "failed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 4,
+        "cases_done": 4,
+        "counts": {
+          "disabled": 0,
+          "failed": 3,
+          "passed": 1,
+          "unchecked": 0
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": null,
+        "message": null,
+        "mode": "provider",
+        "number": 2,
+        "policy_target": "version:00000000-0000-4000-8000-000000000009",
+        "profile": "balanced",
+        "revision_number": 1,
+        "spec_ref": "project/shop/2.0.0",
+        "spec_sha256": "3fd99074a6fd27280776425a12855ec6a395418579465c81be6dee0c5ce3be1e",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "failed",
+        "version_id": "00000000-0000-4000-8000-000000000009",
+        "version_label": "2.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-passed": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Orders",
+          "slug": "orders"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 0,
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}"
+            }
+          ],
+          "ratio": 0.0,
+          "total": 1,
+          "touched": 0
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000002",
+            "caseIndex": 1,
+            "counts": {
+              "byCode": [],
+              "errors": 0,
+              "findings": 0,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "One order",
+            "profile": "balanced",
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          },
+          {
+            "caseId": "00000000-0000-4000-8000-000000000004",
+            "caseIndex": 3,
+            "counts": {
+              "byCode": [
+                {
+                  "code": "payload.schema",
+                  "count": 1,
+                  "errors": 1,
+                  "ignored": 0
+                }
+              ],
+              "errors": 1,
+              "findings": 1,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "invalid",
+            "expiredIgnores": [],
+            "findings": [
+              {
+                "code": "payload.schema",
+                "exchangePointer": "/id",
+                "expected": {
+                  "required": "id",
+                  "type": [
+                    "integer"
+                  ]
+                },
+                "keyword": "required",
+                "message": "the payload leaves out 'id' (integer), which the schema requires",
+                "part": "body",
+                "severity": "error",
+                "specFragment": {
+                  "properties": {
+                    "apiKey": {
+                      "example": "key-example",
+                      "type": "string"
+                    },
+                    "id": {
+                      "type": "integer"
+                    },
+                    "total": {
+                      "minimum": 0,
+                      "type": "number"
+                    }
+                  },
+                  "required": [
+                    "id",
+                    "total"
+                  ],
+                  "type": "object"
+                },
+                "specPointer": "/components/schemas/Order/required"
+              }
+            ],
+            "index": 1,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "An order without an id",
+            "profile": "balanced",
+            "reason": "The spec rejects this negative case, as expected: payload.schema.",
+            "rejectedBy": [
+              {
+                "code": "payload.schema",
+                "exchangePointer": "/id"
+              }
+            ],
+            "target": {
+              "name": "Order",
+              "pointer": "/components/schemas/Order"
+            },
+            "unchecked": [],
+            "verdict": "passed"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 2,
+            "unchecked": 0
+          },
+          "number": 4,
+          "revision": 3,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/shop/1.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000008",
+          "sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [
+            {
+              "code": "payload.schema",
+              "count": 1,
+              "errors": 1,
+              "ignored": 0
+            }
+          ],
+          "byOperation": [],
+          "byVerdict": {
+            "failed": 0,
+            "passed": 2,
+            "unchecked": 0
+          },
+          "exchanges": 2,
+          "unresolved": 0
+        },
+        "verdict": "passed"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 2,
+        "cases_done": 2,
+        "counts": {
+          "disabled": 0,
+          "failed": 0,
+          "passed": 2,
+          "unchecked": 0
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": null,
+        "message": null,
+        "mode": "provider",
+        "number": 4,
+        "policy_target": "version:00000000-0000-4000-8000-000000000008",
+        "profile": "balanced",
+        "revision_number": 3,
+        "spec_ref": "project/shop/1.0.0",
+        "spec_sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "passed",
+        "version_id": "00000000-0000-4000-8000-000000000008",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "run-unchecked": {
+    "body": {
+      "report": {
+        "basePath": null,
+        "contract": {
+          "name": "Orders",
+          "slug": "orders"
+        },
+        "coverage": {
+          "operations": [
+            {
+              "exchanges": 0,
+              "method": "GET",
+              "operationId": "getOrder",
+              "path": "/orders/{id}"
+            }
+          ],
+          "ratio": 0.0,
+          "total": 1,
+          "touched": 0
+        },
+        "exchanges": [
+          {
+            "caseId": "00000000-0000-4000-8000-000000000010",
+            "caseIndex": 4,
+            "counts": {
+              "byCode": [],
+              "errors": 0,
+              "findings": 0,
+              "ignored": 0,
+              "info": 0,
+              "warnings": 0
+            },
+            "expect": "valid",
+            "expiredIgnores": [],
+            "findings": [],
+            "index": 0,
+            "kind": "schema",
+            "mode": "provider",
+            "name": "Not JSON",
+            "profile": "balanced",
+            "reason": "The payload's `text` body is not JSON, so it cannot be checked against a schema.",
+            "target": {
+              "name": "Order",
+              "pointer": null
+            },
+            "unchecked": [
+              {
+                "exchangePointer": "",
+                "part": "body",
+                "reason": "The payload's `text` body is not JSON, so it cannot be checked against a schema."
+              }
+            ],
+            "verdict": "unchecked"
+          }
+        ],
+        "expiredIgnores": [],
+        "format": "apiome.contract.check-report/v1",
+        "mode": "provider",
+        "profile": "balanced",
+        "run": {
+          "counts": {
+            "disabled": 0,
+            "failed": 0,
+            "passed": 0,
+            "unchecked": 1
+          },
+          "number": 3,
+          "revision": 2,
+          "trigger": "manual"
+        },
+        "spec": {
+          "kind": "project",
+          "ref": "project/shop/1.0.0",
+          "revisionId": "00000000-0000-4000-8000-000000000008",
+          "sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+          "versionLabel": "1.0.0"
+        },
+        "summary": {
+          "byCode": [],
+          "byOperation": [],
+          "byVerdict": {
+            "failed": 0,
+            "passed": 0,
+            "unchecked": 1
+          },
+          "exchanges": 1,
+          "unresolved": 0
+        },
+        "verdict": "unchecked"
+      },
+      "run": {
+        "actor_label": "ada@example.com",
+        "case_count": 1,
+        "cases_done": 1,
+        "counts": {
+          "disabled": 0,
+          "failed": 0,
+          "passed": 0,
+          "unchecked": 1
+        },
+        "duration_ms": 12,
+        "error": null,
+        "finished_at": "2026-12-01T10:00:00Z",
+        "gate_referenced_at": null,
+        "live": null,
+        "message": null,
+        "mode": "provider",
+        "number": 3,
+        "policy_target": "version:00000000-0000-4000-8000-000000000008",
+        "profile": "balanced",
+        "revision_number": 2,
+        "spec_ref": "project/shop/1.0.0",
+        "spec_sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+        "started_at": "2026-12-01T10:00:00Z",
+        "state": "complete",
+        "trigger": "manual",
+        "verdict": "unchecked",
+        "version_id": "00000000-0000-4000-8000-000000000008",
+        "version_label": "1.0.0"
+      }
+    },
+    "status": 200
+  },
+  "status": {
+    "body": {
+      "contract": "orders",
+      "targets": [
+        {
+          "run": {
+            "actor_label": "ada@example.com",
+            "case_count": 2,
+            "cases_done": 2,
+            "counts": {
+              "disabled": 0,
+              "failed": 0,
+              "passed": 2,
+              "unchecked": 0
+            },
+            "duration_ms": 12,
+            "error": null,
+            "finished_at": "2026-12-01T10:00:00Z",
+            "gate_referenced_at": null,
+            "live": null,
+            "message": null,
+            "mode": "provider",
+            "number": 4,
+            "policy_target": "version:00000000-0000-4000-8000-000000000008",
+            "profile": "balanced",
+            "revision_number": 3,
+            "spec_ref": "project/shop/1.0.0",
+            "spec_sha256": "b874970c86e53c6a1c331e1dd92b52ba504b346f0b062bac5c6aba9e332d63a4",
+            "started_at": "2026-12-01T10:00:00Z",
+            "state": "complete",
+            "trigger": "manual",
+            "verdict": "passed",
+            "version_id": "00000000-0000-4000-8000-000000000008",
+            "version_label": "1.0.0"
+          },
+          "verdict": "passed",
+          "version_id": "00000000-0000-4000-8000-000000000008",
+          "version_label": "1.0.0"
+        }
+      ],
+      "verdict": "passed",
+      "version_policy": "latest-published"
+    },
+    "status": 200
+  }
+}

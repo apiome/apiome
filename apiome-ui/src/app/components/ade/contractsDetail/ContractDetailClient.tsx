@@ -33,13 +33,14 @@ import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { ContractFromSourceDialog } from '@/app/components/ade/contracts/ContractFromSourceDialog';
 import { ContractTestingTabs } from '@/app/components/ade/contractsOverview/ContractTestingTabs';
-import { operationsOf, type SpecOperation } from '@lib/contracts-check';
+import { operationsOf, type IgnoreRule, type Mode, type Profile, type SpecOperation } from '@lib/contracts-check';
 import { CONTRACTS_LIST_ROUTE } from '@lib/contracts-list';
 import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { runRoute } from '@lib/contracts-runs';
 import {
   DETAIL_TABS,
   TAB_LABEL,
+  addedCaseName,
   boundVersion,
   caseRows,
   conflictText,
@@ -166,6 +167,8 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
   const [deleteError, setDeleteError] = React.useState<string | null>(null);
   const [versions, setVersions] = React.useState<VersionChoice[]>([]);
   const [operations, setOperations] = React.useState<SpecOperation[] | null>(null);
+  /** The version the policy names, whose schemas a schema case picks from; `''` until it is read. */
+  const [bound, setBound] = React.useState('');
   const specAsked = React.useRef(false);
   const alive = React.useRef(true);
 
@@ -209,9 +212,10 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
     const found = await fetchVersions(projectId);
     if (failed(found) || !alive.current) return;
     setVersions(found);
-    const bound = boundVersion(contract.version_policy, found);
-    if (!bound) return;
-    const document = await fetchSpecDocument(projectId, bound.id);
+    const named = boundVersion(contract.version_policy, found);
+    if (!named) return;
+    setBound(named.label);
+    const document = await fetchSpecDocument(projectId, named.id);
     if (!failed(document) && alive.current) setOperations(operationsOf(document));
   }, [contract]);
 
@@ -295,7 +299,7 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
       id,
       (hash) => addCase(slug, copy, hash, `Duplicated “${item.name}”`),
       'append',
-      `Added “${copy.name as string}” at the end.`,
+      `Added “${addedCaseName(copy)}” at the end.`,
     );
     if (added) setEditing(null);
   };
@@ -753,6 +757,14 @@ export default function ContractDetailClient({ slug, query }: { slug: string; qu
             item={editingItem}
             subtitle={editorSubtitle}
             operations={operations}
+            target={{
+              project: projectDeleted(contract) ? '' : (contract.project?.slug ?? contract.project?.id ?? ''),
+              version: bound,
+              profile: contract.profile as Profile,
+              mode: contract.mode as Mode,
+              // The rules as the contract stores them: what a run ignores, the editor's check ignores.
+              ignore: contract.ignore as IgnoreRule[],
+            }}
             canEdit={canEdit}
             pickOperation={editing.pickOperation}
             saving={saving}

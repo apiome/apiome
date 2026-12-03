@@ -35,6 +35,8 @@ export interface SchemaEntryResultProps {
   onIgnore?: (finding: Finding) => void;
   /** Stop ignoring by rule index; without it an ignored finding only says why. */
   onStopIgnoring?: (rule: number) => void;
+  /** What the payload's side of a finding is called: **You sent** by default, **Case has** on a run. */
+  sentLabel?: string;
 }
 
 /**
@@ -43,7 +45,7 @@ export interface SchemaEntryResultProps {
  * @param props - The entry, and what a finding can do.
  * @returns The result.
  */
-export function SchemaEntryResult({ entry, onReveal, ignore = [], onIgnore, onStopIgnoring }: SchemaEntryResultProps) {
+export function SchemaEntryResult({ entry, onReveal, ignore = [], onIgnore, onStopIgnoring, sentLabel = 'You sent' }: SchemaEntryResultProps) {
   const tiles = schemaTiles(entry);
   const missing = missingRequired(entry);
   const name = schemaTargetName(entry);
@@ -95,7 +97,7 @@ export function SchemaEntryResult({ entry, onReveal, ignore = [], onIgnore, onSt
               expects={schemaExpectation(finding)}
               sent={schemaSent(finding)}
               rule={finding.ignored ? (ignore[finding.ignored.rule] ?? null) : null}
-              sentLabel="You sent"
+              sentLabel={sentLabel}
               onIgnore={onIgnore ? () => onIgnore(finding) : null}
               onStopIgnoring={onStopIgnoring ? () => finding.ignored && onStopIgnoring(finding.ignored.rule) : null}
               onReveal={onReveal ? () => onReveal(finding) : undefined}

@@ -435,21 +435,23 @@ const ADDITIONAL: A11yRoute[] = [
   {
     // SCT-6.4 (#7406): one contract — the Cases tab under the facts line and verdict tiles, the
     // case editor drawer open on a case, and the Revisions tab with a case diff, dumped by
-    // `tests/contracts-detail-ui.test.tsx`.
+    // `tests/contracts-detail-ui.test.tsx` — and the editor on a payload for a schema (SCT-9.8, #7483),
+    // dumped by `tests/contracts-schema-cases-ui.test.tsx`.
     id: 'contract-detail',
     mockup: 'contract-testing/contract.html',
     subject: {
       kind: 'fixtures',
       dir: 'hive-a11y',
-      files: ['contract-detail.html', 'contract-case-editor.html', 'contract-revisions.html'],
+      files: ['contract-detail.html', 'contract-case-editor.html', 'contract-case-schema.html', 'contract-revisions.html'],
     },
   },
   {
     // SCT-6.5 (#7407): one run of a contract — banner, stamps, cases worst first and the worst case
-    // open in the Check page's result view — dumped by `tests/contracts-runs-ui.test.tsx`.
+    // open in the Check page's result view — dumped by `tests/contracts-runs-ui.test.tsx`;
+    // and a run whose version lost a schema (SCT-9.8, #7483), by `tests/contracts-schema-cases-ui.test.tsx`.
     id: 'contract-run',
     mockup: 'contract-testing/run.html',
-    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['contract-run.html'] },
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['contract-run.html', 'contract-run-schema.html'] },
   },
   {
     // SCT-6.5 (#7407): every contract run of the workspace with its filters, dumped by

@@ -47604,6 +47604,13 @@ tr[data-selected="true"] > td:first-child {
   overflow: auto;
 }
 
+/* A schema case in the editor (SCT-9.8, #7483): the schema, the payload and the check. */
+.ctd-payload {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
 .ctd-editor__duplicate {
   margin-inline-end: auto;
 }
@@ -51710,6 +51717,35 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .crn-case__open {
   text-align: start;
   font-weight: 600;
+}
+
+/* Schema cases of a run (SCT-9.8, #7483): the heading of each group, and a schema the version lost. */
+.crn-group > th {
+  background: var(--bg-subtle);
+  font-size: var(--fs-xs);
+  text-align: start;
+}
+
+.crn-group__missing {
+  color: var(--danger-fg);
+}
+
+.crn-missing-schema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3);
+  border-radius: var(--r-md);
+  background: var(--bg-subtle);
+}
+
+.crn-missing-schema__names {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
 }
 
 /* Live runs (SCT-8.4, #7421): the mark in a list of runs, and a case's two responses. */

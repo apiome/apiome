@@ -1,0 +1,25 @@
+---
+slug: schema-cases-in-the-app
+title: "Check a payload against a schema"
+description: "Keep, edit and run payloads for a schema on a contract's page."
+authors: [apiome]
+---
+
+**Contracts** now checks a payload against a schema everywhere it checks a request or a response. You can keep
+such a payload as a case of a contract, in the app. See
+[Add a schema case](/ship/contracts/saved-contracts#add-a-schema-case).
+
+{/* truncate */}
+
+- **New case asks what it holds.** On a contract's page, **click "Add a case"** and choose **A request or
+  response** or **A payload for a schema**. The second picks a schema of the version the contract's policy names,
+  and can generate a payload and check it before you save.
+- **Edit and duplicate.** A stored schema case opens with its schema and payload. Only what you changed is saved.
+- **The Cases tab** shows the schema where it shows the operation, and the **Kind** box narrows to one kind of case.
+- **Save as a contract case** on the **Check** tab now works for **A schema**. It keeps the payload as it was
+  checked.
+- **The run page** groups schema cases by schema. A schema the version no longer has reads **Schema not in this
+  version**, with the names it does have.
+- **Catalog items stay check-only.** A contract belongs to a project, and **Save as a contract case** says so.
+- The same cases are in [contract files](/ship/contracts/contract-files#schema-cases), `apiome contract test` and
+  the REST API.

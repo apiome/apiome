@@ -258,6 +258,14 @@ findings; one that names an `operation` never does.
 | The body is `text` or `base64` and is not JSON | **Unchecked**, with the reason. |
 | The schema cannot be used — one it reaches is not valid JSON Schema | **Unchecked**, with the reason. |
 
+On [the run's page](#a-runs-page), schema cases are grouped by schema, and the group with the worst case comes
+first. Each group's heading says how its cases went. **Click a case** to read its findings as a
+[check against a schema](check-a-payload.mdx#check-against-a-schema) shows them, with **Spec expects** beside
+**Case has**. When the version no longer has the schema, the heading and the case say **Schema not in this
+version**, and the case lists the names the version does have:
+
+<Screenshot id="contract-run-schema" alt="Run 2 of the contract Orders against 2.0.0: the cases grouped under Schema Order, 3 of 3 failed, Schema not in this version, and under Requests, responses and traces; the case One order open with the note Schema not in this version and the names OrderLine and Orders." />
+
 A schema case's entry in the run has `kind: "schema"` and, in place of an operation, the `target` it
 was checked against: the schema's `name` (`null` for a schema named by pointer) and its `pointer` in
 the document. The findings are the [payload findings](contract-findings.mdx), each with the part of

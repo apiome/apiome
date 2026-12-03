@@ -182,6 +182,12 @@
       "ui": "/ade/dashboard/contracts/check",
       "bff": "POST /api/schemas/validate",
       "rest": "POST /v1/tenants/{tenant}/schemas/{ref}/validate"
+    },
+    {
+      "command": "schema test",
+      "ui": "/ade/dashboard/contracts/contracts/[slug]",
+      "bff": "POST /api/schemas/validate",
+      "rest": "POST /v1/tenants/{tenant}/schemas/{ref}/validate"
     }
   ]
 }

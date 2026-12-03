@@ -3446,6 +3446,37 @@
       ]
     },
     {
+      "id": "contract-case-schema",
+      "route": "/ade/dashboard/contracts/contracts/orders",
+      "waitFor": "[data-testid=\"ctd-payload\"]",
+      "data": "fixture:hive-a11y/contract-case-schema.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsDetail/CaseEditor.tsx",
+        "apiome-ui/src/app/components/ade/contractsDetail/SchemaCaseFields.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/SchemaTargetPicker.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchPayloadEditor.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchGeneratedPanel.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/BenchFindingsList.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/SchemaEntryResult.tsx",
+        "apiome-ui/lib/contracts-detail.ts",
+        "apiome-ui/lib/contracts-schema-case.ts"
+      ]
+    },
+    {
+      "id": "contract-run-schema",
+      "route": "/ade/dashboard/contracts/runs/orders/2",
+      "waitFor": "[data-testid=\"crn-missing-schema\"]",
+      "scrollTo": "[data-testid=\"crn-missing-schema\"]",
+      "data": "fixture:hive-a11y/contract-run-schema.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/contractsRuns/RunClient.tsx",
+        "apiome-ui/src/app/components/ade/dashboard/test-bench/SchemaEntryResult.tsx",
+        "apiome-ui/src/app/components/ade/contractsOverview/ContractTestingTabs.tsx",
+        "apiome-ui/lib/contracts-runs.ts",
+        "apiome-ui/lib/contracts-schema-case.ts"
+      ]
+    },
+    {
       "id": "contract-run-live-dialog",
       "route": "/ade/dashboard/contracts/contracts/mobile-checkout",
       "waitFor": "[data-testid=\"ctd-live-dialog\"]",

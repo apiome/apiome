@@ -52,7 +52,7 @@
       <section class="table-wrap" aria-label="Cases, worst first">
         <div class="table-toolbar"><span class="t-sm t-600">Cases, worst first</span><span class="spacer"></span><span class="chip is-active" data-action="chip">All</span><span class="chip" data-action="chip">Failed</span><span class="chip" data-action="chip">Unchecked</span></div>
         <table class="table">
-          <thead><tr><th>Case</th><th>Operation</th><th>Verdict</th><th>Findings</th></tr></thead>
+          <thead><tr><th>Case</th><th>Operation or schema</th><th>Verdict</th><th>Findings</th></tr></thead>
           <tbody>
             <tr class="is-selected"><td class="cell-primary">Create a card payment</td><td><span class="method method--post">POST</span> <span class="ctr-path">/payments</span></td><td><span class="badge badge--dot" data-status="failed">Failed</span></td><td class="t-num">2 errors</td></tr>
             <tr><td class="cell-primary">Read a payment</td><td><span class="method method--get">GET</span> <span class="ctr-path">/payments/{paymentId}</span></td><td><span class="badge badge--dot" data-status="failed">Failed</span></td><td class="t-num">1 error</td></tr>
@@ -137,6 +137,7 @@
   <ul>
     <li>Running (a large contract runs as a job): an accent banner with a striped progress bar, “Checking 6 of 140 cases…”, rows fill in as they finish; Download and Compare are disabled with “Available when the run ends.”</li>
     <li>Passed: ok banner, “Every enabled case fits 3.0.2.” Partly unchecked: warn banner naming how many and why. Could not run (spec unreadable): danger banner with the reason — never shown as a failed contract.</li>
+    <li>Schema cases (SCT-9.8, #7483): the cases are grouped by schema under a heading (“Schema Order · 1 of 3 failed”), the group with the worst case first; the rest are under “Requests, responses and traces”. A run without schema cases has no headings. The selected one reads as the payload test does. A schema the version no longer has says <i>Schema not in this version</i> in the heading and over the findings, with the names the version does have.</li>
     <li>No previous run: Compare is disabled with “This is the first run of this contract.”</li>
     <li>Loading: skeleton tiles and rows. Error: inline banner with Retry. Read-only: Run again is hidden; Download stays.</li>
     <li>A run pruned by retention returns 404: “This run was removed by the retention rule (keep 200 runs, 180 days).”</li>

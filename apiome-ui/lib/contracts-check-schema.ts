@@ -179,6 +179,8 @@ export function missingRequired(entry: SchemaEntry): string[] {
  * @returns The text, or `null` when the report says nothing about it.
  */
 export function schemaExpectation(finding: Finding): string | null {
+  // The version has no such schema: there is nothing of it to show, and the names are listed apart.
+  if (finding.code === 'payload.target') return null;
   const fragment = finding.specFragment;
   const missing = missingProperty(finding);
   if (missing !== null) {
