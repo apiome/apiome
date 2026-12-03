@@ -189,7 +189,7 @@ def _resolve_revision_id(
 resolve_revision_id = _resolve_revision_id
 
 
-def _is_decomposed_openapi(source_format: Optional[str]) -> bool:
+def is_decomposed_openapi(source_format: Optional[str]) -> bool:
     """Whether a revision with this ``source_format`` was imported as decomposed OpenAPI.
 
     OpenAPI imports (and catalog conversions, which commit through the OpenAPI import) are
@@ -263,7 +263,7 @@ def build_revision_source(
     except ConversionError:
         rebuilt = (
             _reconstructed_openapi_item(item, tenant_id, revision_id)
-            if tenant_id and _is_decomposed_openapi(item.get("source_format"))
+            if tenant_id and is_decomposed_openapi(item.get("source_format"))
             else None
         )
         if rebuilt is None:

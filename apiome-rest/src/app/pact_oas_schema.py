@@ -40,6 +40,7 @@ from .consumer_surface import SpecIndex
 from .schema_instance_validation import (
     MAX_FINDINGS_CEILING,
     InstanceFinding,
+    SchemaRetriever,
     build_reference_registry,
     validate_json_instance,
 )
@@ -362,17 +363,41 @@ class ProviderSchemas:
             A closed registry holding that view and nothing else.
         """
         if side not in self._registries:
-            uri = self._uri(side)
-            view = self._view(side)
-
-            def retrieve(target: str) -> Optional[Dict[str, Any]]:
-                """Serve the one view under comparison, and nothing else."""
-                return view if target == uri else None
-
             self._registries[side], _ = build_reference_registry(
-                {"$ref": f"{uri}#"}, retrieve=retrieve
+                {"$ref": f"{self._uri(side)}#"}, retrieve=self.retriever(side)
             )
         return self._registries[side]
+
+    def retriever(self, side: str) -> SchemaRetriever:
+        """The resolver that serves one view of the document, and nothing else.
+
+        Args:
+            side: :data:`REQUEST`, :data:`RESPONSE` or :data:`RESPONSE_PROBE`.
+
+        Returns:
+            A function from a URI to that view (for the view's own URI) or ``None`` (for any
+            other): nothing is ever fetched.
+        """
+        uri = self._uri(side)
+        view = self._view(side)
+
+        def retrieve(target: str) -> Optional[Dict[str, Any]]:
+            """Serve the one view under comparison, and nothing else."""
+            return view if target == uri else None
+
+        return retrieve
+
+    def reference(self, side: str, pointer: str) -> Dict[str, Any]:
+        """A schema that stands for the schema at a pointer of one view.
+
+        Args:
+            side: :data:`REQUEST`, :data:`RESPONSE` or :data:`RESPONSE_PROBE`.
+            pointer: JSON Pointer of the schema node in the document.
+
+        Returns:
+            ``{"$ref": …}`` into the view; it resolves through :meth:`retriever` of the same side.
+        """
+        return {"$ref": f"{self._uri(side)}#{quote(pointer, safe=_FRAGMENT_SAFE)}"}
 
     def validate(
         self, side: str, pointer: str, instance: Any, *, closed: bool = False
@@ -398,7 +423,7 @@ class ProviderSchemas:
         # Any side other than the request one (a message, PFX-3.6) is read as a response: the
         # provider produces it and the consumer reads it.
         side = side if side in (REQUEST, RESPONSE_PROBE) else RESPONSE
-        wrapper: Dict[str, Any] = {"$ref": f"{self._uri(side)}#{quote(pointer, safe=_FRAGMENT_SAFE)}"}
+        wrapper = self.reference(side, pointer)
         if closed:
             wrapper["unevaluatedProperties"] = False
         try:

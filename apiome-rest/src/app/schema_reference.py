@@ -33,13 +33,21 @@ one type — otherwise the caller is told which types it may name.
 
 What a resolved reference carries
 ---------------------------------
-For ``project`` / ``catalog`` the JSON schema is **projected from the canonical model**
+For a ``project`` / ``catalog`` revision that is **OpenAPI 3.x or Swagger 2.0** (imported, or built
+in the Designer), a named type is the schema of that name **in the revision's rendered OpenAPI
+document** — the document a contract check reads — with its ``$ref``s resolved in that document
+(:mod:`app.openapi_spec_schema`, SCT-9.1 #7476). Nothing is projected, so ``additionalProperties``,
+``nullable``, ``allOf`` and every other keyword the spec writes is enforced, and
+:attr:`ResolvedSchema.projected` is ``False``.
+
+For every other format the JSON schema is **projected from the canonical model**
 (:mod:`app.canonical_json_schema`) rather than replayed from the captured source. That is the one
 choice that behaves identically for all thirty-odd import formats — a Thrift revision and an
-OpenAPI revision address their types the same way and validate under the same dialect. The price
+Avro revision address their types the same way and validate under the same dialect. The price
 is that a source constraint the canonical model does not carry is not enforced, and the price is
 stated out loud: the projection's unmapped scalars and any ``$defs`` truncation come back as
-diagnostics on the response.
+diagnostics on the response. An OpenAPI type the rendered document does not name (or a document
+that cannot be rendered) falls back to this path, and says so with ``projected: true``.
 
 For ``registry`` the primitive's stored JSON Schema is used **verbatim**, with its ``base_uri`` as
 the resolution base and a tenant-scoped retriever wired for its relative ``$ref``s — so a registry
@@ -48,6 +56,7 @@ type composed of other registry types validates as its author wrote it.
 
 from __future__ import annotations
 
+import logging
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -60,8 +69,15 @@ from .canonical_json_schema import (
 from .canonical_model import CanonicalApi
 from .conversion_job import ConversionError
 from .database import db
-from .export_source import ExportSourceError, build_revision_source, resolve_revision_id
+from .export_source import (
+    ExportSourceError,
+    build_revision_source,
+    is_decomposed_openapi,
+    resolve_revision_id,
+)
+from .openapi_spec_schema import SpecSchema, SpecSchemas, is_openapi_document
 from .primitives_scope import resolve_registry_uri
+from .rendered_documents import KIND_OPENAPI_MEMBERS, rendered_document
 from .revision_deprecation import is_uuid_string
 from .schema_instance_validation import SchemaRetriever, ValidationDiagnostic
 from .schema_validation import DRAFT_2020_12, REGISTRY_BASE_URL, derive_draft
@@ -82,6 +98,8 @@ __all__ = [
     "resolve_revision_model",
     "resolve_schema_reference",
 ]
+
+logger = logging.getLogger(__name__)
 
 KIND_PROJECT = "project"
 KIND_CATALOG = "catalog"
@@ -159,6 +177,8 @@ class ResolvedSchema:
             version label, type key …), so a caller can confirm what was validated against.
         diagnostics: Conditions that limited the derivation — an unmapped canonical scalar, a
             truncated ``$defs`` set. Never failures of the instance.
+        as_written: Whether ``document`` is the schema an OpenAPI revision's rendered document
+            holds (SCT-9.1) rather than a projection of the canonical model.
     """
 
     reference: SchemaReference
@@ -170,6 +190,17 @@ class ResolvedSchema:
     source_format: Optional[str] = None
     coordinates: Dict[str, Any] = field(default_factory=dict)
     diagnostics: List[ValidationDiagnostic] = field(default_factory=list)
+    as_written: bool = False
+
+    @property
+    def projected(self) -> bool:
+        """Whether ``document`` was projected from the canonical model.
+
+        Returns:
+            ``False`` when it is the schema as stored — a registry type, or the schema an OpenAPI
+            revision's document holds (:attr:`as_written`) — and ``True`` otherwise.
+        """
+        return self.reference.kind != KIND_REGISTRY and not self.as_written
 
 
 # ===========================================================================
@@ -465,6 +496,21 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
         coordinates,
         has_xml_grammar=revision.xml_schema_text is not None,
     )
+    spec_schema = _spec_schema(revision, tenant_id=tenant_id) if document is not None else None
+    if spec_schema is not None:
+        # The spec's own schema replaces the projection, and the projection's diagnostics with it.
+        coordinates["schema_pointer"] = spec_schema.pointer
+        return ResolvedSchema(
+            reference=reference,
+            document=spec_schema.document,
+            dialect=spec_schema.dialect,
+            base_uri="",
+            retrieve=spec_schema.retrieve,
+            xml_schema_text=revision.xml_schema_text,
+            source_format=revision.source_format,
+            coordinates=coordinates,
+            as_written=True,
+        )
     return ResolvedSchema(
         reference=reference,
         document=document,
@@ -476,6 +522,38 @@ def _resolve_artifact(reference: SchemaReference, *, tenant_id: str) -> Resolved
         coordinates=coordinates,
         diagnostics=diagnostics,
     )
+
+
+def _spec_schema(revision: ResolvedRevisionModel, *, tenant_id: str) -> Optional[SpecSchema]:
+    """The selected type as the revision's rendered OpenAPI document writes it — SCT-9.1 (#7476).
+
+    Args:
+        revision: The resolved revision; its coordinates name the selected type (``type_name``,
+            ``type_key``) and the revision.
+        tenant_id: The caller's tenant, which must own the revision.
+
+    Returns:
+        The schema, or ``None`` when the revision is not OpenAPI 3.x / Swagger 2.0, its document
+        cannot be rendered, or the document names no such schema. The caller then keeps the
+        projection.
+    """
+    if not is_decomposed_openapi(revision.source_format):
+        return None
+    revision_id = str(revision.coordinates.get("revision_id") or "")
+    try:
+        rendered = rendered_document(revision_id, KIND_OPENAPI_MEMBERS, tenant_id=tenant_id, database=db)
+        document = rendered.json() if rendered is not None else None
+    except Exception as exc:  # noqa: BLE001 - a document that cannot be rendered leaves the projection
+        logger.warning("spec schema: no rendered document revision_id=%s: %s", revision_id, type(exc).__name__)
+        return None
+    if not is_openapi_document(document):
+        return None
+    schemas = SpecSchemas(document)
+    for name in (revision.coordinates.get("type_name"), revision.coordinates.get("type_key")):
+        found = schemas.named(str(name)) if name else None
+        if found is not None:
+            return found
+    return None
 
 
 def _load_artifact(

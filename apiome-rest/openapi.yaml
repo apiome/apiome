@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.752.0
+  version: 1.753.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -99248,6 +99248,18 @@ paths:
         or its source name (``Pet``); omit it to address the whole revision, which
         XML validation needs and which JSON validation accepts when the revision defines
         exactly one type.
+
+
+        **Which schema.** A type of an OpenAPI 3.x or Swagger 2.0 revision (imported,
+        or built in the Designer) is checked against the schema of that name in the
+        revision''s OpenAPI document — the document a contract check reads — with
+        every ``$ref`` resolved inside that document, so ``additionalProperties``,
+        ``nullable``, ``allOf`` / ``oneOf`` / ``anyOf`` and every other keyword the
+        spec writes is enforced; the response says ``source.projected: false`` and
+        ``source.coordinates.schema_pointer`` names the schema (SCT-9.1). A registry
+        type is used as stored. A type of any other format is checked against a JSON
+        Schema projected from the canonical model (``source.projected: true``), which
+        enforces only what that model carries.
 
 
         **Findings** carry the JSON Pointer into the instance, the failing keyword,
@@ -202450,8 +202462,11 @@ components:
         projected:
           type: boolean
           title: Projected
-          description: Whether the schema was projected from the canonical model (project/catalog
-            references) rather than used verbatim (registry references).
+          description: Whether the schema was projected from the canonical model rather
+            than used as stored. `false` for a registry type, and for a type of an
+            OpenAPI 3.x or Swagger 2.0 revision, which is checked against the schema
+            the revision's OpenAPI document holds (every keyword the spec writes is
+            enforced). `true` for other formats.
           example: false
         coordinates:
           additionalProperties: true
