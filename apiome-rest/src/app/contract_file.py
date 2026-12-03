@@ -27,12 +27,20 @@ reviewed in a pull request and be checked in CI. A file is YAML or JSON::
           workflow: {id: checkout, revision: project/checkout-flows/1.0.0}
           steps:
             - {request: {method: POST, path: /carts}, response: {status: 201}}
+      - name: One order                    # … or a payload checked against a schema (SCT-9.7)
+        kind: schema
+        schema: Order                      # a component schema's name, or a JSON Pointer
+        file: payloads/order.json          # or an inline `body`
 
 A directory of such files is a **suite**. ``$file`` paths are relative to the contract file and can
 never leave the suite directory.
 
 A trace case is always inline; its ``trace`` (an ``apiome.contract.trace/v1`` document) is checked
 for shape here and read in full by the server when the file is imported.
+
+A schema case holds the keys of an ``apiome.contract.payload/v1`` document
+(``contract_payload.py``). Its payload is an inline ``body``, or a ``.json`` file named by
+``file`` under the path rules of ``$file``; the whole file is the payload, as JSON.
 
 This module is pure (no I/O, no YAML): it validates a parsed document (:func:`read_document`),
 resolves its cases into exchanges through a caller-supplied file reader (:func:`resolve_cases`),
@@ -57,6 +65,8 @@ from .contract_exchange import FORMAT as EXCHANGE_FORMAT
 from .contract_exchange import PROTOCOL_GRPC, ExchangeParseError, normalize_exchange, parse_exchange_json
 from .contract_exchange_har import parse_har
 from .contract_exchange_http import parse_http_messages
+from .contract_payload import MAX_NAME as MAX_PAYLOAD_NAME
+from .contract_payload import parse_payload
 
 __all__ = [
     "CASE_KEYS",
@@ -67,9 +77,13 @@ __all__ = [
     "TRACE_CASE_KEYS",
     "FORMAT",
     "IGNORE_KEYS",
+    "KIND_SCHEMA",
     "MODES",
     "PROFILES",
+    "PAYLOAD_FILE_KEY",
+    "PAYLOAD_SUFFIXES",
     "REFERENCE_SUFFIXES",
+    "SCHEMA_CASE_KEYS",
     "SCHEMA_URL",
     "TOP_KEYS",
     "build_document",
@@ -119,6 +133,13 @@ TRACE_CASE_KEYS = ("name", "kind", "tags", "enabled", "trace")
 #: The ``kind`` of a trace case.
 TRACE_KIND = "trace"
 
+#: The key of a schema case whose payload is in a file beside the contract file.
+PAYLOAD_FILE_KEY = "file"
+#: Keys of a schema case (``kind: schema``, SCT-9.7), in canonical order.
+SCHEMA_CASE_KEYS = ("name", "kind", "schema", "expect", "tags", "enabled", "body", PAYLOAD_FILE_KEY)
+#: The ``kind`` of a schema case.
+KIND_SCHEMA = "schema"
+
 #: Keys of an ignore rule (the check request's own).
 IGNORE_KEYS = ("code", "pointer", "operation", "schema", "reason", "expires")
 
@@ -130,6 +151,8 @@ MODES = ("provider", "consumer")
 
 #: The files a ``$file`` may name, and how each is read.
 REFERENCE_SUFFIXES = (".json", ".har", ".http")
+#: The files a schema case's ``file`` may name.
+PAYLOAD_SUFFIXES = (".json",)
 
 #: The names a contract file has in a suite or a zip.
 CONTRACT_FILE_SUFFIXES = (".contract.yaml", ".contract.yml", ".contract.json")
@@ -247,15 +270,44 @@ def _unknown(value: Mapping[str, Any], allowed: Sequence[str], *tokens: Any) -> 
         )
 
 
+def _check_schema_case(case: Mapping[str, Any], *where: Any) -> None:
+    """Check a schema case for shape: a ``schema``, and exactly one of ``body`` and ``file``.
+
+    Args:
+        case: The case; its keys are known to be a schema case's.
+        where: Its tokens in the contract file.
+
+    Raises:
+        ContractFileError: Naming the pointer of the first problem.
+    """
+    if not isinstance(case.get("schema"), str):
+        raise ContractFileError(
+            "a schema case names its `schema`: a component schema's name, or a JSON Pointer to a schema",
+            pointer=json_pointer(*where, "schema"),
+        )
+    if ("body" in case) == (PAYLOAD_FILE_KEY in case):
+        raise ContractFileError(
+            "a schema case has its payload in `body` or in `file`: give exactly one", pointer=json_pointer(*where)
+        )
+    if PAYLOAD_FILE_KEY in case and not isinstance(case[PAYLOAD_FILE_KEY], str):
+        raise ContractFileError(
+            "`file` is a path relative to the contract file", pointer=json_pointer(*where, PAYLOAD_FILE_KEY)
+        )
+
+
 def _read_case(value: Any, index: int) -> Json:
-    """One case, checked for shape: an inline exchange or a ``$file`` reference."""
+    """One case, checked for shape: an inline exchange, a ``$file`` reference, a trace or a payload."""
     where = ("cases", index)
     if not isinstance(value, Mapping):
         raise ContractFileError("a case is an object", pointer=json_pointer(*where))
-    if "kind" in value and value["kind"] != TRACE_KIND:
-        raise ContractFileError("`kind` is `trace`, or left out for an exchange", pointer=json_pointer(*where, "kind"))
+    if "kind" in value and value["kind"] not in (TRACE_KIND, KIND_SCHEMA):
+        raise ContractFileError(
+            "`kind` is `trace` or `schema`, or left out for an exchange", pointer=json_pointer(*where, "kind")
+        )
     if value.get("kind") == TRACE_KIND:
         allowed: Sequence[str] = TRACE_CASE_KEYS
+    elif value.get("kind") == KIND_SCHEMA:
+        allowed = SCHEMA_CASE_KEYS
     else:
         allowed = FILE_CASE_KEYS if FILE_KEY in value else CASE_KEYS
     _unknown(value, allowed, *where)
@@ -264,6 +316,8 @@ def _read_case(value: Any, index: int) -> Json:
             "a trace case holds a `trace` object (an apiome.contract.trace/v1 document)",
             pointer=json_pointer(*where, "trace"),
         )
+    if value.get("kind") == KIND_SCHEMA:
+        _check_schema_case(value, *where)
     case = dict(value)
     if FILE_KEY in case and not isinstance(case[FILE_KEY], str):
         raise ContractFileError(
@@ -351,14 +405,23 @@ def is_contract_file_name(path: str) -> bool:
     return path.lower().endswith(CONTRACT_FILE_SUFFIXES)
 
 
-def check_suite_path(contract_path: str, reference: Any, *, pointer: str = "") -> str:
-    """Resolve a ``$file`` reference to a suite-relative path, refusing one that leaves the suite.
+def check_suite_path(
+    contract_path: str,
+    reference: Any,
+    *,
+    pointer: str = "",
+    key: str = FILE_KEY,
+    suffixes: Sequence[str] = REFERENCE_SUFFIXES,
+) -> str:
+    """Resolve a file reference to a suite-relative path, refusing one that leaves the suite.
 
     Args:
         contract_path: The contract file's own suite-relative POSIX path (``contracts/a.contract.yaml``;
             ``""`` or a bare name for a file at the suite's root).
-        reference: The ``$file`` value: a relative POSIX path ending in ``.json``, ``.har`` or ``.http``.
-        pointer: The ``$file``'s pointer, for an error.
+        reference: The value: a relative POSIX path with one of ``suffixes``.
+        pointer: The reference's pointer, for an error.
+        key: The key that holds it (``$file``, or ``file`` in a schema case), for an error.
+        suffixes: The kinds of file it may name.
 
     Returns:
         The normalized suite-relative path (``contracts/cases/get-pet.json``).
@@ -368,19 +431,17 @@ def check_suite_path(contract_path: str, reference: Any, *, pointer: str = "") -
             file, or a path that leaves the suite directory (``..`` past its root).
     """
     if not isinstance(reference, str) or not reference.strip():
-        raise ContractFileError("`$file` is a path relative to the contract file", pointer=pointer)
+        raise ContractFileError(f"`{key}` is a path relative to the contract file", pointer=pointer)
     if "\x00" in reference or "\\" in reference:
-        raise ContractFileError("`$file` is a POSIX path: no backslashes", pointer=pointer)
+        raise ContractFileError(f"`{key}` is a POSIX path: no backslashes", pointer=pointer)
     if reference.startswith("/") or re.match(r"^[A-Za-z]:", reference) or "://" in reference:
-        raise ContractFileError("`$file` is relative to the contract file, not absolute", pointer=pointer)
-    if not reference.lower().endswith(REFERENCE_SUFFIXES):
-        raise ContractFileError(
-            f"`$file` names a {', '.join(REFERENCE_SUFFIXES)} file", pointer=pointer, file=reference
-        )
+        raise ContractFileError(f"`{key}` is relative to the contract file, not absolute", pointer=pointer)
+    if not reference.lower().endswith(tuple(suffixes)):
+        raise ContractFileError(f"`{key}` names a {', '.join(suffixes)} file", pointer=pointer, file=reference)
     base = posixpath.dirname(contract_path.replace("\\", "/"))
     joined = posixpath.normpath(posixpath.join(base, reference))
     if joined == ".." or joined.startswith("../") or joined.startswith("/"):
-        raise ContractFileError("`$file` cannot leave the suite directory", pointer=pointer, file=reference)
+        raise ContractFileError(f"`{key}` cannot leave the suite directory", pointer=pointer, file=reference)
     return joined
 
 
@@ -409,6 +470,77 @@ def _with_case_keys(exchange: Mapping[str, Any], case: Mapping[str, Any]) -> Jso
     return out
 
 
+def _read_suite_file(read_file: FileReader, path: str, *, pointer: str, key: str) -> bytes:
+    """Read a file a case names.
+
+    Args:
+        read_file: Reads a suite file by its suite-relative path.
+        path: The path (:func:`check_suite_path`).
+        pointer: The reference's pointer, for an error.
+        key: The key that holds it, for an error.
+
+    Returns:
+        The file's bytes.
+
+    Raises:
+        ContractFileError: The suite does not have the file, or it may not be read.
+    """
+    try:
+        return read_file(path)
+    except ContractFileError as exc:
+        raise ContractFileError(str(exc), pointer=exc.pointer or pointer, file=exc.file or path) from exc
+    except (OSError, KeyError) as exc:
+        raise ContractFileError(
+            f"`{key}` names a file the suite does not have: {path}", pointer=pointer, file=path
+        ) from exc
+
+
+def _resolve_schema_case(case: Mapping[str, Any], index: int, *, read_file: FileReader, contract_path: str) -> Json:
+    """A schema case with its payload inline.
+
+    Args:
+        case: The case, from :func:`read_document`.
+        index: Its position in the contract file.
+        read_file: Reads a suite file by its suite-relative path.
+        contract_path: The contract file's suite-relative path.
+
+    Returns:
+        ``{name, kind, schema, expect, body}`` with optional ``tags`` and ``enabled``. An unnamed case
+        is named as the server names it, so a file and its saved contract compare equal.
+
+    Raises:
+        ContractFileError: A payload that is not valid, or a file that cannot be read.
+    """
+    where = ("cases", index)
+    fields = {key: case[key] for key in ("name", "schema", "body", "expect") if key in case}
+    path: Optional[str] = None
+    if PAYLOAD_FILE_KEY in case:
+        pointer = json_pointer(*where, PAYLOAD_FILE_KEY)
+        path = check_suite_path(
+            contract_path, case[PAYLOAD_FILE_KEY], pointer=pointer, key=PAYLOAD_FILE_KEY, suffixes=PAYLOAD_SUFFIXES
+        )
+        data = _read_suite_file(read_file, path, pointer=pointer, key=PAYLOAD_FILE_KEY)
+        try:
+            fields["body"] = {"json": json.loads(data.decode("utf-8-sig"))}
+        except (ValueError, RecursionError) as exc:
+            raise ContractFileError(f"{path}: the payload is not JSON ({exc})", pointer=pointer, file=path) from exc
+    try:
+        payload = parse_payload(fields)
+    except ExchangeParseError as exc:
+        inside = _exchange_pointer(exc)
+        if path is not None and inside.startswith("/body"):
+            raise ContractFileError(f"{path}: {exc}", pointer=pointer, file=path) from exc
+        raise ContractFileError(str(exc), pointer=json_pointer(*where) + inside) from exc
+    resolved: Json = {
+        "name": payload.get("name") or f"Payload for {payload['schema']}"[:MAX_PAYLOAD_NAME],
+        "kind": KIND_SCHEMA,
+        "schema": payload["schema"],
+        "expect": payload["expect"],
+        "body": payload["body"],
+    }
+    return _with_case_keys(resolved, case)
+
+
 def resolve_cases(
     document: Mapping[str, Any],
     *,
@@ -432,7 +564,7 @@ def resolve_cases(
 
     Returns:
         The cases in order: canonical exchanges with optional ``tags`` and ``enabled``; a trace case
-        as it is written (the server reads its trace).
+        as it is written (the server reads its trace); a schema case with its payload in ``body``.
 
     Raises:
         ContractFileError: An exchange that is not valid, a reference that leaves the suite, is
@@ -443,6 +575,11 @@ def resolve_cases(
         where = ("cases", index)
         if case.get("kind") == TRACE_KIND:
             out.append(dict(case))
+            if origins is not None:
+                origins.append(index)
+            continue
+        if case.get("kind") == KIND_SCHEMA:
+            out.append(_resolve_schema_case(case, index, read_file=read_file, contract_path=contract_path))
             if origins is not None:
                 origins.append(index)
             continue
@@ -458,14 +595,7 @@ def resolve_cases(
             continue
         pointer = json_pointer(*where, FILE_KEY)
         path = check_suite_path(contract_path, case[FILE_KEY], pointer=pointer)
-        try:
-            data = read_file(path)
-        except ContractFileError as exc:
-            raise ContractFileError(str(exc), pointer=exc.pointer or pointer, file=exc.file or path) from exc
-        except (OSError, KeyError) as exc:
-            raise ContractFileError(
-                f"`$file` names a file the suite does not have: {path}", pointer=pointer, file=path
-            ) from exc
+        data = _read_suite_file(read_file, path, pointer=pointer, key=FILE_KEY)
         try:
             exchanges = _parse_reference(path, data)
         except ExchangeParseError as exc:
@@ -531,13 +661,39 @@ def _compact_trace(trace: Mapping[str, Any]) -> Json:
     return out
 
 
+def _schema_entry(case: Mapping[str, Any]) -> Json:
+    """One stored schema case as a canonical inline case.
+
+    Args:
+        case: ``{kind: "schema", name, expect, tags, enabled, payload: {schema, body}}`` as cases are
+            listed, or with ``exchange`` in place of ``payload`` as a revision keeps them.
+
+    Returns:
+        The case, keys in the order of :data:`SCHEMA_CASE_KEYS` and defaults left out.
+    """
+    stored = case.get("payload") or case.get("exchange") or {}
+    payload = parse_payload({"schema": stored.get("schema"), "body": stored.get("body")})
+    entry: Json = {"name": case["name"], "kind": KIND_SCHEMA, "schema": payload["schema"]}
+    if case.get("expect", "valid") != "valid":
+        entry["expect"] = case["expect"]
+    if case.get("tags"):
+        entry["tags"] = list(case["tags"])
+    if case.get("enabled", True) is not True:
+        entry["enabled"] = False
+    entry["body"] = payload["body"]
+    return entry
+
+
 def _case_entry(case: Mapping[str, Any]) -> Json:
     """One stored case as a canonical inline case.
 
     Args:
         case: ``{name, expect, operation, tags, enabled, exchange: {protocol, request, response}}``,
-            or a trace case ``{kind: "trace", name, tags, enabled, trace}``.
+            or a trace case ``{kind: "trace", name, tags, enabled, trace}``, or a schema case
+            (:func:`_schema_entry`).
     """
+    if case.get("kind") == KIND_SCHEMA:
+        return _schema_entry(case)
     if case.get("kind") == TRACE_KIND:
         trace_entry: Json = {"name": case["name"], "kind": TRACE_KIND}
         if case.get("tags"):
@@ -598,7 +754,9 @@ def _file_stem(name: str) -> str:
 def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") -> Tuple[Json, Dict[str, str]]:
     """Move each inline case's exchange into a file of its own, for a zip.
 
-    A trace case stays inline. The contract file keeps each other case's ``name``, ``expect``,
+    A trace case stays inline. A schema case's JSON payload becomes the ``.json`` file its ``file``
+    names; a payload the file could not hold as it is (``text``, ``base64``, or with a
+    ``contentType``) stays inline. The contract file keeps each other case's ``name``, ``expect``,
     ``operation``, ``tags`` and ``enabled``, plus a ``$file`` naming ``<directory>/NNN-<name>.json``:
     an exchange document holding the case's request and response. :func:`resolve_cases` reads the pair back into the
     same case.
@@ -619,6 +777,13 @@ def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") 
             cases.append(dict(case))
             continue
         path = f"{directory}/{index + 1:0{width}d}-{_file_stem(str(case.get('name') or ''))}.json"
+        if case.get("kind") == KIND_SCHEMA:
+            payload_entry = dict(case)
+            if set(case.get("body") or {}) == {"json"}:
+                files[path] = dump_json(payload_entry.pop("body")["json"])
+                payload_entry[PAYLOAD_FILE_KEY] = path
+            cases.append(payload_entry)
+            continue
         exchange: Json = {}
         if case.get("protocol"):
             exchange["protocol"] = case["protocol"]
@@ -639,11 +804,11 @@ def externalize_cases(document: Mapping[str, Any], *, directory: str = "cases") 
     return out, files
 
 
-def dump_json(document: Mapping[str, Any]) -> str:
+def dump_json(document: Any) -> str:
     """Canonical JSON text: two-space indent, UTF-8 (not escaped), a trailing newline.
 
     Args:
-        document: A contract file or an exchange document, keys already in canonical order.
+        document: A contract file or an exchange document, keys already in canonical order, or a payload.
 
     Returns:
         The text.

@@ -35,6 +35,7 @@ from .contract_check_findings import (
     render_value,
 )
 from .contract_check_policy import (
+    EXPECT_INVALID,
     EXPECT_VALID,
     CheckPolicy,
     ExchangeVerdict,
@@ -45,6 +46,7 @@ from .contract_check_policy import (
 from .contract_check_response import PROVIDER
 from .contract_check_schema import SchemaChecker
 from .contract_check_service import CODE_POLICY_INVALID, REPORT_FORMAT, CheckError
+from .contract_payload import payload_instance
 from .contract_settings_service import with_workspace_ignore
 from .contracts_limits import enforce_contract_check_budget
 from .openapi_document_walk import is_missing, resolve_pointer
@@ -59,7 +61,15 @@ from .schema_instance_service import (
 )
 from .schema_reference import ResolvedSchema
 
-__all__ = ["KIND_SCHEMA", "check_schema_instance", "schema_entry", "schema_report", "spec_fragment"]
+__all__ = [
+    "KIND_SCHEMA",
+    "check_schema_instance",
+    "payload_entry",
+    "schema_entry",
+    "schema_report",
+    "spec_fragment",
+    "unchecked_payload_entry",
+]
 
 #: The ``kind`` of a report entry that checks a payload against a schema.
 KIND_SCHEMA = "schema"
@@ -143,6 +153,74 @@ def schema_entry(
             finding["specFragment"] = fragment
     entry["counts"] = _counts(verdict.findings)
     return entry
+
+
+def unchecked_payload_entry(
+    payload: Mapping[str, Any], reason: str, *, policy: CheckPolicy, mode: str, index: int = 0
+) -> Dict[str, Any]:
+    """The report entry of a payload document that could not be checked.
+
+    Args:
+        payload: The canonical payload document (:func:`app.contract_payload.parse_payload`).
+        reason: One sentence saying why.
+        policy: The policy of the check.
+        mode: The reading.
+        index: The payload's 0-based position in the report.
+
+    Returns:
+        The ``unchecked`` entry; ``target`` is the name or pointer the document holds.
+    """
+    schema = str(payload.get("schema") or "")
+    pointer = schema.startswith("/")
+    verdict = ExchangeVerdict(
+        verdict=VERDICT_UNCHECKED,
+        expect=EXPECT_INVALID if payload.get("expect") == EXPECT_INVALID else EXPECT_VALID,
+        profile=policy.profile,
+        findings=[],
+        unchecked=[Unchecked("body", "", reason)],
+        expired_ignores=[],
+        rejected_by=[],
+        reason=reason,
+    )
+    target = {"name": None if pointer else schema, "pointer": schema if pointer else None}
+    return schema_entry(verdict, mode=mode, target=target, index=index)
+
+
+def payload_entry(
+    checker: SchemaChecker,
+    document: Mapping[str, Any],
+    payload: Mapping[str, Any],
+    *,
+    policy: CheckPolicy,
+    mode: str,
+    today: Optional[date] = None,
+    index: int = 0,
+) -> Dict[str, Any]:
+    """Check one payload document and build its report entry.
+
+    A saved run (SCT-9.6) and a check of a contract file's schema cases (SCT-9.7) both judge with
+    this, so they agree.
+
+    Args:
+        checker: The checker of ``document``'s schemas.
+        document: The OpenAPI document.
+        payload: The canonical payload document (:func:`app.contract_payload.parse_payload`).
+        policy: The profile and ignore rules.
+        mode: The reading.
+        today: The day of the check, for ignore-rule expiry (default: today in UTC).
+        index: The payload's 0-based position in the report.
+
+    Returns:
+        The entry (:func:`schema_entry`). A schema the document does not have **fails** with
+        ``payload.target``; a body that is not JSON is ``unchecked``.
+    """
+    instance, problem = payload_instance(payload.get("body") or {})
+    if problem is not None:
+        return unchecked_payload_entry(payload, problem, policy=policy, mode=mode, index=index)
+    check = checker.check(str(payload.get("schema") or ""), instance, mode=mode)
+    verdict = judge_schema(check, policy, expect=str(payload.get("expect") or EXPECT_VALID), today=today)
+    target = {"name": check.schema.name, "pointer": check.schema.pointer}
+    return schema_entry(verdict, mode=mode, target=target, document=document, index=index)
 
 
 def schema_report(

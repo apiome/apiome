@@ -33,6 +33,7 @@ from .contract_check_policy import PolicyError, parse_ignore_rules
 from .contract_check_response import MODES, PROVIDER
 from .contract_exchange import MAX_BODY_BYTES, ExchangeParseError, normalize_exchange
 from .contract_payload import FORMAT as PAYLOAD_FORMAT
+from .contract_payload import MAX_NAME as MAX_PAYLOAD_NAME
 from .contract_payload import parse_payload
 from .contract_trace import parse_trace
 
@@ -624,7 +625,7 @@ def _prepare_schema_case(raw: Mapping[str, Any], *, redact: Redactor, index: int
     if not isinstance(pointers, (list, tuple)) or not all(isinstance(p, str) for p in pointers):
         raise ContractInvalidError("redaction returned an unreadable list of pointers", location=where)
     stored = _payload(redacted, where=f"{where}.payload")
-    name = stored.get("name") or f"Payload for {stored['schema']}"[:_MAX_NAME]
+    name = stored.get("name") or f"Payload for {stored['schema']}"[:MAX_PAYLOAD_NAME]
     return StoredCase(
         name=str(_text(name, f"{where}.payload.name", limit=_MAX_NAME, required=True)),
         exchange={"format": PAYLOAD_FORMAT, "schema": stored["schema"], "body": stored["body"]},

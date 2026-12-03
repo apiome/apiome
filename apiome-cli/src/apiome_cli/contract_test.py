@@ -6,8 +6,8 @@
 
 * **What to check**: :func:`policy_version` turns a file's ``versionPolicy`` into the version a
   check names (as the server's ``policy_reference`` does), :func:`select_cases` applies
-  ``--tag`` / ``--case`` and leaves disabled cases out, :func:`exchange_batch` and
-  :func:`trace_body` build the check requests.
+  ``--tag`` / ``--case`` and leaves disabled cases out, :func:`exchange_batch`,
+  :func:`payload_batch` and :func:`trace_body` build the check requests.
 * **What came back**: every answer — a check report entry, a trace report, a stored run's report
   entry — becomes a :class:`CaseResult`; a contract's cases form a :class:`ContractResult`; all of
   them a :class:`SuiteResult`.
@@ -49,6 +49,7 @@ __all__ = [
     "detect_build_url",
     "exchange_batch",
     "exit_code_for_suite",
+    "payload_batch",
     "policy_version",
     "record_message",
     "render_junit",
@@ -90,12 +91,13 @@ class CaseResult:
     Attributes:
         position: The case's place in its contract, from 0 (stable: it names the JUnit test).
         name: The case's name.
-        kind: ``exchange`` or ``trace``.
+        kind: ``exchange``, ``trace`` or ``schema``.
         verdict: ``passed``, ``failed``, ``unchecked`` or ``disabled``.
         findings: The findings as the server reported them.
         unchecked: The parts that could not be checked, as reported.
         reason: Why the verdict is what it is, when the server says.
         operation: ``GET /pets/{petId}``, when the case resolved to one.
+        schema: The name or pointer of the schema a schema case was checked against.
     """
 
     position: int
@@ -106,6 +108,7 @@ class CaseResult:
     unchecked: list[dict[str, Any]] = field(default_factory=list)
     reason: str | None = None
     operation: str | None = None
+    schema: str | None = None
 
     @property
     def test_name(self) -> str:
@@ -224,7 +227,8 @@ class SelectedCase:
     Attributes:
         position: Its place in the contract, from 0.
         name: Its name (``case 3`` when it has none).
-        case: The resolved case (an exchange with ``tags`` / ``enabled``, or a trace case).
+        case: The resolved case (an exchange with ``tags`` / ``enabled``, a trace case or a schema
+            case).
     """
 
     position: int
@@ -233,8 +237,9 @@ class SelectedCase:
 
     @property
     def kind(self) -> str:
-        """``trace`` for a trace case, else ``exchange``."""
-        return "trace" if self.case.get("kind") == "trace" else "exchange"
+        """``trace`` for a trace case, ``schema`` for a schema case, else ``exchange``."""
+        kind = self.case.get("kind")
+        return str(kind) if kind in ("trace", "schema") else "exchange"
 
 
 def case_name(case: Mapping[str, Any], position: int) -> str:
@@ -295,6 +300,20 @@ def exchange_batch(selected: Sequence[SelectedCase]) -> list[dict[str, Any]]:
     return batch
 
 
+def payload_batch(selected: Sequence[SelectedCase]) -> list[dict[str, Any]]:
+    """The schema cases as the check route's ``payloads`` (SCT-9.7).
+
+    Args:
+        selected: Schema cases only, in the order the report's entries will come back.
+
+    Returns:
+        One ``apiome.contract.payload/v1`` document per case.
+    """
+    return [
+        {"name": item.name, **{key: item.case[key] for key in ("schema", "body", "expect")}} for item in selected
+    ]
+
+
 def trace_body(
     case: Mapping[str, Any],
     *,
@@ -353,6 +372,12 @@ def _operation(entry: Mapping[str, Any]) -> str | None:
     return None
 
 
+def _schema(entry: Mapping[str, Any]) -> str | None:
+    """The schema of a ``kind: schema`` entry — its name, else its pointer — or ``None``."""
+    target = entry.get("target") or {}
+    return target.get("name") or target.get("pointer") if entry.get("kind") == "schema" else None
+
+
 def case_from_entry(entry: Mapping[str, Any], *, position: int, name: str) -> CaseResult:
     """A check-report (or stored-run) entry as a case result.
 
@@ -373,6 +398,7 @@ def case_from_entry(entry: Mapping[str, Any], *, position: int, name: str) -> Ca
         unchecked=[dict(part) for part in entry.get("unchecked") or []],
         reason=entry.get("reason"),
         operation=_operation(entry),
+        schema=_schema(entry),
     )
 
 
@@ -509,7 +535,8 @@ def render_text(suite: SuiteResult) -> str:
         if contract.error:
             lines.append(f"    could not run: {contract.error}")
         for case in contract.cases:
-            lines.append(f"    [{case.verdict}] {case.test_name}" + (f" — {case.operation}" if case.operation else ""))
+            against = case.operation or (f"schema {case.schema}" if case.schema else None)
+            lines.append(f"    [{case.verdict}] {case.test_name}" + (f" — {against}" if against else ""))
             if case.verdict == "failed":
                 lines.extend(f"        {line}" for line in failure_lines(case))
             elif case.verdict == "unchecked":
@@ -668,6 +695,7 @@ def suite_json(suite: SuiteResult) -> dict[str, Any]:
                         "kind": case.kind,
                         "verdict": case.verdict,
                         "operation": case.operation,
+                        "schema": case.schema,
                         "reason": case.reason,
                         "findings": case.findings,
                         "unchecked": case.unchecked,

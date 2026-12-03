@@ -219,12 +219,16 @@ def local_coordinates(document: LocalDocument, rendered: Mapping[str, Any]) -> D
     return coordinates
 
 
-def load_local_spec(document: LocalDocument, *, location: str = "spec_document") -> CheckSpec:
+def load_local_spec(
+    document: LocalDocument, *, location: str = "spec_document", require_operations: bool = True
+) -> CheckSpec:
     """Normalize a spec sent with the request, in memory, into the document a check reads.
 
     Args:
         document: The OpenAPI 3.x / Swagger document (one file or an archive).
         location: The body field it came in, for refusals.
+        require_operations: ``False`` reads a document with no operations all the same, for its
+            schemas (SCT-9.7); the spec's ``unreadable`` then says why no exchange can be checked.
 
     Returns:
         The spec: ``ref`` ``local/{name}``, the OpenAPI 3.2 rendering of the canonical model, and
@@ -235,19 +239,20 @@ def load_local_spec(document: LocalDocument, *, location: str = "spec_document")
         CheckError: 413 ``contracts-check-spec-too-large``; 422
             ``contracts-check-spec-document-invalid`` for a document that is not OpenAPI or
             Swagger or cannot be read; 422 ``contracts-check-spec-unreadable`` when it declares no
-            HTTP operations.
+            HTTP operations (unless ``require_operations`` is ``False``).
     """
     source = read_local_source(document, what=OPENAPI_DOCUMENT, location=location)
     rendered = render_local_openapi(source, document, location=location)
+    unreadable: Optional[str] = None
     if not isinstance(rendered.get("paths"), Mapping) or not rendered["paths"]:
-        raise CheckError(
-            422,
-            CODE_SPEC_UNREADABLE,
-            f"{document.name} declares no HTTP operations, so there is nothing to check an exchange against.",
-            location=location,
-        )
+        unreadable = f"{document.name} declares no HTTP operations, so there is nothing to check an exchange against."
+        if require_operations:
+            raise CheckError(422, CODE_SPEC_UNREADABLE, unreadable, location=location)
     return CheckSpec(
-        ref=local_reference(document), document=rendered, coordinates=local_coordinates(document, rendered)
+        ref=local_reference(document),
+        document=rendered,
+        coordinates=local_coordinates(document, rendered),
+        unreadable=unreadable,
     )
 
 

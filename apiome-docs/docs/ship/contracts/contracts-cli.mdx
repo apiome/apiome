@@ -333,10 +333,14 @@ apiome contract test ./contracts
 3. **Read the summary.** One line counts every case of every contract, and **Failures** lists each
    failing case by file, case and finding.
 
-Each file is read on your machine, with its `$file` cases. Its exchange cases go to Apiome as one
-check, and each [trace case](workflow-traces.mdx) as one trace check, so the answer is the one the
+Each file is read on your machine, with the files its cases name. Its exchange cases and
+[schema cases](contract-files.mdx#schema-cases) go to Apiome as one check, and each [trace case](workflow-traces.mdx) as one trace check, so the answer is the one the
 [API](check-a-payload.mdx#from-the-api) gives. Nothing is stored. A file that cannot be read stops
 the command before anything is sent, with the file and the place in it.
+
+A schema case gets the verdict a [run of the saved contract](contract-runs.mdx#schema-cases-in-a-run)
+gives it, also with `--spec openapi.yaml`, which then needs no operations. To check one payload once,
+without a contract file, use [`apiome schema test`](#check-a-payload-against-a-schema).
 
 ### Which version, which cases
 
@@ -361,12 +365,13 @@ contracts/pets.contract.yaml — Pets against project/petstore/latest-published 
     [passed] #1 Get one pet — GET /pets/{petId}
     [failed] #2 Bad id — GET /pets/{petId}
         response.body.schema: expected integer but got "two" at /response/body/json/id
-    [disabled] #3 Old checkout
+    [passed] #3 The order fixture — schema Order
+    [disabled] #4 Old checkout
 
 Failures:
   contracts/pets.contract.yaml › #2 Bad id › response.body.schema: expected integer but got "two" at /response/body/json/id
 
-Summary: 1 contract · 2 cases: 1 passed · 1 failed · 0 unchecked · 1 disabled
+Summary: 1 contract · 3 cases: 2 passed · 1 failed · 0 unchecked · 1 disabled
 Verdict: failed
 ```
 
@@ -541,8 +546,8 @@ apiome contract pull checkout orders --out contracts/
 2. **Choose the folder.** `--out` is created when it is missing; the default is the current folder.
 3. **Choose how cases are written.** `--format yaml` (the default) or `--format json` writes
    `<handle>.contract.yaml` (or `.json`) with every case inline. `--format files` writes a folder per
-   contract: `<handle>/<handle>.contract.yaml`, whose cases name their exchanges with `$file`, and
-   one `<handle>/cases/NNN-<case>.json` per case.
+   contract: `<handle>/<handle>.contract.yaml`, whose cases name their exchanges with `$file` (a schema case
+   names its payload with `file`), and one `<handle>/cases/NNN-<case>.json` per case.
 
 The files are canonical, so pulling an unchanged contract writes the same bytes and `git diff` shows
 only what changed in Apiome. Bodies are the stored ones, with
@@ -578,8 +583,8 @@ contracts/checkout.contract.yaml → checkout: would change: 1 setting changed, 
 contracts/orders.contract.yaml → orders: no change
 ```
 
-After a push, a case that matches no operation of the version the policy names is listed as a
-warning; it is saved anyway. Pulling a contract and pushing it back changes nothing. A refused file
+After a push, a case that matches no operation of the version the policy names, or names a schema the
+version does not have, is listed as a warning; it is saved anyway. Pulling a contract and pushing it back changes nothing. A refused file
 does not stop the others; the command then exits with that file's code.
 
 ## Read run history

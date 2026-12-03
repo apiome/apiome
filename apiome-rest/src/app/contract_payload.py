@@ -15,17 +15,15 @@ A bare payload and the schema it is checked against, as a saved schema case and 
 validate route does. ``body`` is a body of the exchange document (:mod:`app.contract_exchange`, SCT-1.3),
 with its limit of 2 MiB. Nothing is redacted here, as there.
 
-The format's JSON Schema is ``data/contract_payload_v1_schema.json``, published with the docs site at
-:data:`SCHEMA_URL`; a test fails when the two copies differ.
+The format's JSON Schema is in :mod:`app.contract_payload_schema`. ``apiome_cli/contract_payload.py``
+holds the same code as this module; ``tests/test_contract_exchange_parity.py`` fails when they drift.
 """
 
 from __future__ import annotations
 
 import json
 import re
-from functools import lru_cache
-from pathlib import Path
-from typing import Any, Dict, Mapping, Optional, Tuple
+from typing import Any, Mapping, Optional, Tuple
 
 from .contract_exchange import EXPECTATIONS, ExchangeParseError, Json, _normalize_body, body_bytes
 
@@ -33,12 +31,9 @@ __all__ = [
     "FORMAT",
     "MAX_NAME",
     "MAX_SCHEMA",
-    "SCHEMA_PATH",
-    "SCHEMA_URL",
     "is_payload",
     "parse_payload",
     "payload_instance",
-    "payload_schema",
 ]
 
 #: The document's ``format`` value; a later, incompatible shape gets a new one.
@@ -47,23 +42,9 @@ FORMAT = "apiome.contract.payload/v1"
 MAX_NAME = 200
 #: The longest ``schema``, as the validate route's ``pointer``.
 MAX_SCHEMA = 2000
-#: Where the JSON Schema lives.
-SCHEMA_PATH = Path(__file__).parent / "data" / "contract_payload_v1_schema.json"
-#: Where it is published (its ``$id``).
-SCHEMA_URL = "https://docs.apiome.dev/contracts/contract-payload.v1.json"
 
 _KEYS = ("format", "name", "schema", "body", "expect")
 _POINTER = re.compile(r"(?:/(?:[^~/]|~[01])*)+")
-
-
-@lru_cache(maxsize=1)
-def payload_schema() -> Dict[str, Any]:
-    """The JSON Schema of the document (read once).
-
-    Returns:
-        The schema document.
-    """
-    return json.loads(SCHEMA_PATH.read_text(encoding="utf-8"))
 
 
 def _fail(message: str, location: str, code: str = "INPUT_MALFORMED") -> ExchangeParseError:

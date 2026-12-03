@@ -67,3 +67,21 @@ cases:
   request:
     method: GET
     path: /pets/legacy
+- name: One pet
+  kind: schema
+  schema: Pet
+  tags:
+  - payload
+  body:
+    json:
+      id: 1
+      name: Rex
+- name: A pet without a name
+  kind: schema
+  schema: /paths/~1pets/post/requestBody/content/application~1json/schema
+  expect: invalid
+  enabled: false
+  body:
+    contentType: application/json
+    text: |
+      {"id": 1}

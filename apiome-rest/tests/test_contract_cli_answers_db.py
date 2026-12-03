@@ -113,6 +113,10 @@ cases:
     enabled: false
     request: {method: GET, path: /pets/2}
     response: {status: 200, body: {contentType: application/json, json: {id: 2}}}
+  - name: One pet
+    kind: schema
+    schema: "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema"
+    body: {json: {id: 3}}
 """
 
 

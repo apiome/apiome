@@ -121,6 +121,42 @@ The **CI: contract tests** preset cannot call this check: use a **full access** 
 on **Types**. To check against the
 spec in the same repository, use `--spec-file openapi.yaml --schema Order` instead of the version.
 
+### Keep fixtures in a contract file
+
+Write the same fixtures as [schema cases](contract-files.mdx#schema-cases) and the contract action checks
+them with your other contracts. There is no other step, no other input and no other key: the
+**CI: contract tests** preset is enough.
+
+1. **Add a contract file** beside the fixtures, under the folder the action runs:
+
+   ```yaml title="contracts/fixtures.contract.yaml"
+   format: apiome.contract/v1
+   name: Fixtures
+   project: shop
+   cases:
+   - name: The order fixture
+     kind: schema
+     schema: Order
+     file: fixtures/order.json
+   - name: An order without an id
+     kind: schema
+     schema: Order
+     expect: invalid
+     body:
+       json:
+         total: 12.5
+   ```
+
+2. **Run the [contract action](#github-actions)** with `path: contracts`, as above.
+3. **Read the result** in the comment and the JUnit file. Each fixture is one test, named by its place and its
+   name: `#1 The order fixture`.
+
+`file` is relative to the contract file and stays inside the folder the action runs. A schema that the version no
+longer has fails its cases with `payload.target`.
+
+Use `apiome schema test` to check a whole folder of payloads without listing them, or to send the result to
+code scanning.
+
 ## GitLab, Bitbucket, Jenkins and Azure Pipelines
 
 These pipelines run the same command in the `ghcr.io/apiome/diff-action` image, which carries the

@@ -118,6 +118,32 @@
         },
         "unchecked": [],
         "verdict": "unchecked"
+      },
+      {
+        "caseId": "00000000-0000-4000-8000-000000000004",
+        "caseIndex": 4,
+        "counts": {
+          "byCode": [],
+          "errors": 0,
+          "findings": 0,
+          "ignored": 0,
+          "info": 0,
+          "warnings": 0
+        },
+        "expect": "valid",
+        "expiredIgnores": [],
+        "findings": [],
+        "index": 3,
+        "kind": "schema",
+        "mode": "provider",
+        "name": "One pet",
+        "profile": "balanced",
+        "target": {
+          "name": null,
+          "pointer": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema"
+        },
+        "unchecked": [],
+        "verdict": "passed"
       }
     ],
     "expiredIgnores": [],
@@ -128,7 +154,7 @@
       "counts": {
         "disabled": 1,
         "failed": 1,
-        "passed": 1,
+        "passed": 2,
         "unchecked": 1
       },
       "number": 1,
@@ -138,7 +164,7 @@
     "spec": {
       "kind": "project",
       "ref": "project/petstore/latest-published",
-      "revisionId": "00000000-0000-4000-8000-000000000004",
+      "revisionId": "00000000-0000-4000-8000-000000000005",
       "sha256": "720c8c4c6e72a535392047014d5d2774775b91a48ee0394b2ad03f20e645e966",
       "versionLabel": "1.0.0"
     },
@@ -163,22 +189,22 @@
       ],
       "byVerdict": {
         "failed": 1,
-        "passed": 1,
+        "passed": 2,
         "unchecked": 1
       },
-      "exchanges": 3,
+      "exchanges": 4,
       "unresolved": 1
     },
     "verdict": "failed"
   },
   "run": {
     "actor_label": "ada@example.com",
-    "case_count": 3,
-    "cases_done": 3,
+    "case_count": 4,
+    "cases_done": 4,
     "counts": {
       "disabled": 1,
       "failed": 1,
-      "passed": 1,
+      "passed": 2,
       "unchecked": 1
     },
     "duration_ms": 12,
@@ -198,7 +224,7 @@
     "state": "complete",
     "trigger": "manual",
     "verdict": "failed",
-    "version_id": "00000000-0000-4000-8000-000000000004",
+    "version_id": "00000000-0000-4000-8000-000000000005",
     "version_label": "1.0.0"
   }
 }

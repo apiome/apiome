@@ -1,0 +1,17 @@
+format: apiome.contract/v1
+name: Pet payloads
+description: Fixtures of the consumer that must fit the Pet schema (contract-action workflow, SCT-9.7).
+project: contract-action-fixture
+versionPolicy: pinned:1.0.0
+cases:
+  - name: The Rex fixture
+    kind: schema
+    schema: Pet
+    file: payloads/rex.json
+  - name: A pet without a name
+    kind: schema
+    schema: Pet
+    expect: invalid
+    body:
+      json:
+        id: 2

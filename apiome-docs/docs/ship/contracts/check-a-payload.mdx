@@ -572,7 +572,7 @@ answered in part. Every refusal carries a `code` in its `detail`.
 | 400 | `contracts-check-reference-invalid` | `spec` is not a version reference, names a type, or asks for `latest-published` of a Catalog item. |
 | 404 | `contracts-check-reference-not-found` | The project, item or version is not visible to you, or nothing is published yet. |
 | 413 | `contracts-check-too-large` | The request body is over the workspace's limit (20 MiB by default). |
-| 413 | `contracts-check-limit-exceeded` | More than 5,000 exchanges, or a body over 2 MiB. |
+| 413 | `contracts-check-limit-exceeded` | More than 5,000 exchanges and payloads, or a body over 2 MiB. |
 | 413 | `contracts-check-over-time-budget` | The batch was not checked in time (25 seconds by default). Split it into smaller batches. |
 | 422 | `contracts-check-request-invalid` | The body is not JSON, or a field is wrong. The message names the field. |
 | 422 | `contracts-check-input-unreadable` | The exchanges cannot be read. `reason`, `index`, `line` and `location` say where. |
@@ -684,3 +684,21 @@ always JSON.
 | 413, 429 | A `spec_document` is over its size limit, or the request is over the workspace's check budget. |
 
 To keep a payload together with its schema in a file, see [the payload format](payload-format.mdx).
+
+### Several payloads in one check
+
+`POST /contracts/check` also takes `payloads`, alone or beside `exchanges`: a list of
+[payload documents](payload-format.mdx). `apiome contract test` sends a contract file's
+[schema cases](contract-files.mdx#schema-cases) this way, so it needs no more than the `contracts:check` key scope.
+
+```json
+{
+  "spec": "project/shop/2.0.0",
+  "payloads": [{ "name": "One order", "schema": "Order", "body": { "json": { "id": 1, "total": 12.5 } } }]
+}
+```
+
+The report lists the payloads after the exchanges, with `kind: schema` and `target`. A schema the version
+does not have **fails** with `payload.target`, and `expect: invalid` passes when the schema rejects the
+payload, as in a [run](contract-runs.mdx#schema-cases-in-a-run). With `payloads`, a version that declares
+nothing to call is read for its schemas, and its exchanges are unchecked.

@@ -72,7 +72,7 @@ cases:
 | `consumer` | A consumer of the workspace's consumer registry: its id. |
 | `labels` | Free-form labels. |
 | `ignore` | Ignore rules, each with `reason` and at least one of `code`, `pointer`, `operation` or `schema`, and an optional `expires` (`YYYY-MM-DD`). |
-| `cases` | The cases, in order — [inline](#inline-cases), [in files of their own](#cases-in-files-of-their-own) or [traces of a workflow](#trace-cases). |
+| `cases` | The cases, in order — [inline](#inline-cases), [in files of their own](#cases-in-files-of-their-own), [traces of a workflow](#trace-cases) or [payloads for a schema](#schema-cases). |
 
 The contract's **handle** is not in the file: it is the `{contract}` in the URL you import to, and
 the file's name when you export it (`checkout.contract.yaml`).
@@ -156,11 +156,53 @@ cases:
 A trace case takes `name`, `kind`, `tags`, `enabled` and `trace`. Its trace is read in full when the
 file is imported; a trace that cannot be read is refused with its place (`cases[2].trace.steps[1]`).
 
+### Schema cases
+
+A [schema case](saved-contracts.mdx#schema-cases) is a payload checked against one schema, with no
+request or response around it. Write it with `kind: schema`, and give the payload inline or in a file:
+
+```yaml
+format: apiome.contract/v1
+name: Order fixtures
+project: shop
+cases:
+- name: The order fixture
+  kind: schema
+  schema: Order
+  file: payloads/order.json
+- name: An order without an id
+  kind: schema
+  schema: Order
+  expect: invalid
+  tags:
+  - negative
+  body:
+    json:
+      total: 12.5
+```
+
+| Key | What it is |
+| --- | --- |
+| `kind` | Always `schema`. Required. |
+| `schema` | [The schema](payload-format.mdx#the-schema): a name under `components.schemas`, or a JSON Pointer. Required. |
+| `body` | The payload, as a [payload document](payload-format.mdx#the-document) holds it: `json`, `text` or `base64`. |
+| `file` | A `.json` file that **is** the payload. Its path follows the rules of `$file`. |
+| `name` | The case's name, at most 200 characters. Left out, the case is named *Payload for Order*. |
+| `expect` | `valid` (the default), or `invalid` for a payload the schema must reject. |
+| `tags`, `enabled` | As for an inline case. |
+
+Give exactly one of `body` and `file`. A saved contract keeps the payload, not the file: an export
+writes it inline, and the zip writes each JSON payload to a file of its own. A payload kept as
+`text` or `base64`, or with a `contentType`, stays inline in the zip.
+
+A version of the CLI from before schema cases refuses a file that holds one. It names the case and its
+`kind`, and sends nothing, so no case is lost. Update the CLI.
+
 ### Canonical form
 
 An export is always written the same way, so a diff shows only what changed:
 
-- keys in the order of the table above, and the exchange keys in their fixed order;
+- keys in the order of the tables above, and the exchange keys in their fixed order;
 - defaults left out (`expect: valid`, `enabled: true`, `protocol: http`, empty `headers`, `tags`,
   `labels` and `ignore`);
 - YAML in block style, never wrapped, multi-line text as a `|` block, values that YAML would read as
@@ -210,7 +252,7 @@ curl "$APIOME_URL/v1/tenants/acme/contracts/checkout/file" \
 | --- | --- |
 | `yaml` (default) | `checkout.contract.yaml`, every case inline. |
 | `json` | `checkout.contract.json`, every case inline. |
-| `zip` | `checkout.contract.zip`: `checkout.contract.yaml` with `$file` cases, and one exchange file per case under `cases/` (`cases/001-get-one-pet.json`, …). |
+| `zip` | `checkout.contract.zip`: `checkout.contract.yaml`, and one file per case under `cases/` (`cases/001-get-one-pet.json`, …): an exchange named by `$file`, or a schema case's payload named by `file`. |
 
 Bodies and headers are the stored ones, so credentials are already
 [redacted](saved-contracts.mdx#what-is-stored-and-what-never-is). The answer's `ETag` is the latest
@@ -218,9 +260,9 @@ revision's hash.
 
 ### Import
 
-Send the file as the body: YAML, JSON, or a zip of a contract file and the files its `$file` cases
-name (the zip's root is the suite directory). A single YAML or JSON file cannot carry `$file` cases —
-send those as a zip.
+Send the file as the body: YAML, JSON, or a zip of a contract file and the files its cases name with
+`$file` or `file` (the zip's root is the suite directory). A single YAML or JSON file cannot carry
+them — send a zip.
 
 ```bash
 curl -X PUT "$APIOME_URL/v1/tenants/acme/contracts/checkout/file?commit=$GITHUB_SHA" \
@@ -295,7 +337,6 @@ each file before anything is saved.
 | Status | Code | When |
 | --- | --- | --- |
 | 404 | `contracts-contract-not-found` | No such contract in this workspace, or it is deleted. |
-| 409 | `contracts-file-schema-cases` | The contract holds [schema cases](saved-contracts.mdx#schema-cases). A contract file has no form for them yet, so an export would leave them out and an import would delete them; both are refused, and `cases` names them. |
 | 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
 | 413 | `contracts-file-too-large` | The upload is over 32 MiB. |
 | 413 | `contracts-contract-too-large` | Over 500 cases once `$file` references are read, or a body over 2 MiB. |

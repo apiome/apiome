@@ -9,9 +9,9 @@ This module holds what only the server does with it:
   written block style, keys in the format's order, long lines never wrapped, multi-line text as a
   literal block, behind a ``yaml-language-server`` comment naming the published schema.
 * **Zips** (:func:`read_upload`, :func:`build_zip`): a contract file plus the files its ``$file``
-  cases name. The zip is read in memory (nothing is extracted), with member, size and path limits;
-  the zip's root is the suite directory. Export writes the same entries in the same order with fixed
-  timestamps, so the same contract always gives the same bytes.
+  cases and the ``file`` of its schema cases name. The zip is read in memory (nothing is
+  extracted), with member, size and path limits; the zip's root is the suite directory. Export
+  writes the same entries in the same order with fixed timestamps, so the same contract always gives the same bytes.
 * **Mapping** (:func:`contract_document`, :func:`settings_changes`, :func:`match_previous`): a
   stored contract and its cases as a file document, a file's settings as store changes, and each
   imported case paired with the stored case it keeps (so its id and its redactions survive).
@@ -32,6 +32,8 @@ import yaml
 
 from .contract_file import (
     FILE_KEY,
+    KIND_SCHEMA,
+    PAYLOAD_FILE_KEY,
     SCHEMA_URL,
     ContractFileError,
     build_document,
@@ -265,7 +267,7 @@ def _zip_files(data: bytes) -> Dict[str, bytes]:
 
 
 def build_zip(slug: str, document: Mapping[str, Any]) -> bytes:
-    """A zip of a contract: ``<slug>.contract.yaml`` with ``$file`` cases, and one file per case.
+    """A zip of a contract: ``<slug>.contract.yaml`` naming one file per case, and those files.
 
     Entries are written in a fixed order with a fixed timestamp, so the same contract gives the
     same bytes.
@@ -298,7 +300,7 @@ class Upload:
 
     Attributes:
         document: The checked document (:func:`app.contract_file.read_document`).
-        cases: The resolved cases, ``$file`` references read.
+        cases: The resolved cases as the store takes them, file references read.
         origins: For each case, the index of the file case it came from.
         contract_path: The contract file's path in the zip (``""`` for a single file).
     """
@@ -307,6 +309,25 @@ class Upload:
     cases: List[Json]
     origins: List[int]
     contract_path: str
+
+
+def _stored_form(case: Mapping[str, Any]) -> Json:
+    """A resolved case as the store takes it.
+
+    Args:
+        case: A case of :func:`app.contract_file.resolve_cases`.
+
+    Returns:
+        The case; a schema case with its payload document under ``payload`` (SCT-9.6).
+    """
+    if case.get("kind") != KIND_SCHEMA:
+        return dict(case)
+    out: Json = {
+        "kind": KIND_SCHEMA,
+        "payload": {key: case[key] for key in ("name", "schema", "body", "expect") if key in case},
+    }
+    out.update({key: case[key] for key in ("tags", "enabled") if key in case})
+    return out
 
 
 def read_upload(data: bytes) -> Upload:
@@ -320,7 +341,7 @@ def read_upload(data: bytes) -> Upload:
 
     Raises:
         ContractFileError: An empty body; a zip with no contract file or more than one; a file that
-            is not ``apiome.contract/v1``; a ``$file`` case sent without its file (send a zip).
+            is not ``apiome.contract/v1``; a case sent without the file it names (send a zip).
     """
     if not data.strip():
         raise ContractFileError("send a contract file, or a zip of one and the files it names")
@@ -343,18 +364,19 @@ def read_upload(data: bytes) -> Upload:
         contract_path = ""
         document = read_document(parse_text(data))
         for index, case in enumerate(document["cases"]):
-            if FILE_KEY in case:
-                raise ContractFileError(
-                    "a `$file` case needs its file: send the contract file and its files as a zip",
-                    pointer=json_pointer("cases", index, FILE_KEY),
-                )
+            for key in (FILE_KEY, PAYLOAD_FILE_KEY):
+                if key in case:
+                    raise ContractFileError(
+                        f"a `{key}` case needs its file: send the contract file and its files as a zip",
+                        pointer=json_pointer("cases", index, key),
+                    )
 
         def read_file(path: str) -> bytes:
             raise FileNotFoundError(path)
 
     origins: List[int] = []
     cases = resolve_cases(document, read_file=read_file, contract_path=contract_path, origins=origins)
-    return Upload(document, cases, origins, contract_path)
+    return Upload(document, [_stored_form(case) for case in cases], origins, contract_path)
 
 
 def error_pointer(exc: ContractInvalidError, origins: Sequence[int]) -> str:
@@ -372,7 +394,9 @@ def error_pointer(exc: ContractInvalidError, origins: Sequence[int]) -> str:
     if match:
         index = int(match.group(1))
         origin = origins[index] if index < len(origins) else index
-        return location_pointer(match.group(2).lstrip("."), "cases", origin)
+        # A file writes a schema case's payload document into the case itself.
+        inside = re.sub(r"^\.payload(?=\.|$)", "", match.group(2))
+        return location_pointer(inside.lstrip("."), "cases", origin)
     head, _, rest = location.partition("[")
     head = _SETTING_POINTERS.get(head, head)
     return location_pointer(head + ("[" + rest if rest else "")) if location else ""
@@ -527,7 +551,8 @@ def match_previous(
     out: List[Json] = []
     previous: List[Optional[Mapping[str, Any]]] = []
     for case in cases:
-        pool = unused.get(str(case.get("name") or ""))
+        name = (case.get("payload") or {}).get("name") if case.get("kind") == KIND_SCHEMA else case.get("name")
+        pool = unused.get(str(name or ""))
         kept = pool.pop(0) if pool else None
         out.append({**case, "id": kept["id"]} if kept is not None else dict(case))
         previous.append(kept)

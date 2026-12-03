@@ -24,16 +24,17 @@ from starlette.concurrency import run_in_threadpool
 
 from .auth import validate_authentication
 from .config import settings
+from .contract_check_batch import check_batch
 from .contract_check_report import negotiate_format, render_report
 from .contract_settings_service import with_workspace_ignore
 from .contract_check_service import (
     CheckError,
     CheckRequestBody,
     build_policy,
-    check_exchanges,
     load_spec,
     parse_check_request,
     read_exchanges,
+    read_payloads,
 )
 from .contract_local_spec import load_local_spec
 from .contracts_limits import count_contract_check, enforce_contract_check_budget, read_contract_check_body
@@ -95,15 +96,19 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         body: CheckRequestBody = parse_check_request(body_bytes)
         policy = with_workspace_ignore(build_policy(body), db.execute_query, str(tenant_id))
         items = read_exchanges(body)
-        exchanges = len(items)
+        payloads = read_payloads(body)
+        exchanges = len(items) + len(payloads)
+        # A payload needs a schema, not an operation, so a spec with nothing to call is read for it.
+        options: Dict[str, Any] = {"require_operations": False} if payloads else {}
         spec = (
-            load_local_spec(body.spec_document)
+            load_local_spec(body.spec_document, **options)
             if body.spec_document is not None
-            else load_spec(str(body.spec), tenant_id=str(tenant_id), database=db)
+            else load_spec(str(body.spec), tenant_id=str(tenant_id), database=db, **options)
         )
-        report = check_exchanges(
+        report = check_batch(
             spec,
             items,
+            payloads,
             policy=policy,
             mode=body.mode,
             base_path=body.base_path,
@@ -131,10 +136,16 @@ def _run(body_bytes: bytes, auth_data: Dict[str, Any], fmt: str) -> Response:
         "across files. It is normalized in memory by the import's normalizer, checked as a version would be, "
         "and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — "
         "`413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.\n"
-        "- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one "
+        "- **Exchanges** — at most one of `exchanges` (an `apiome.contract.exchange/v1` document, one "
         "exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl "
         "command, event messages, GraphQL calls or gRPC calls; `source` says which, detected otherwise). At "
-        "most 5,000 exchanges, 2 MiB per body.\n"
+        "most 5,000 exchanges, 2 MiB per body. One of them is required unless `payloads` is sent.\n"
+        "- **Payloads** (SCT-9.7) — `payloads` is a list of `apiome.contract.payload/v1` documents (`schema`, `body`, "
+        "optional `name` and `expect`), alone or beside the exchanges. Each is checked against the schema it names "
+        "(`payload.*` codes) as a schema case of a saved contract is: a schema the version does not have fails with "
+        "`payload.target`. The report lists them after the exchanges with `kind: schema` and `target`. With "
+        "`payloads` a version that declares nothing to call is read for its schemas, and its exchanges are "
+        "`unchecked`. Exchanges and payloads together are at most 5,000.\n"
         "- **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a `message` (`channel`, "
         "`messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is "
         "checked against the version's AsyncAPI document: it is resolved to a channel (by id or address "

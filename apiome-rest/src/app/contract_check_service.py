@@ -79,9 +79,16 @@ from .contract_check_request import RequestChecker
 from .contract_check_resolve import OperationIndex, Resolution, resolve_exchanges
 from .contract_check_response import PROVIDER, ResponseChecker
 from .contract_credentials import mask_target
-from .contract_exchange import PROTOCOL_GRPC, PROTOCOL_HTTP, ExchangeParseError, parse_exchange_json
+from .contract_exchange import (
+    MAX_EXCHANGES,
+    PROTOCOL_GRPC,
+    PROTOCOL_HTTP,
+    ExchangeParseError,
+    parse_exchange_json,
+)
 from .contract_exchange_sources import parse_exchange_input
 from .contract_local_document import LocalDocument
+from .contract_payload import parse_payload
 from .export_source import ExportSourceError, resolve_revision_id
 from .rendered_documents import KIND_OPENAPI_MEMBERS, rendered_document
 from .schema_reference import (
@@ -118,6 +125,7 @@ __all__ = [
     "operation_label",
     "parse_check_request",
     "read_exchanges",
+    "read_payloads",
     "report_coverage",
 ]
 
@@ -203,7 +211,17 @@ class CheckRequestBody(BaseModel):
         default=None,
         description=(
             "An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges "
-            "(at most 5,000). Exactly one of `exchanges` and `input`."
+            "(at most 5,000). Exactly one of `exchanges` and `input`, or neither with `payloads`."
+        ),
+    )
+    payloads: Optional[List[Dict[str, Any]]] = Field(
+        default=None,
+        min_length=1,
+        max_length=MAX_EXCHANGES,
+        description=(
+            "Payloads with no request or response around them, each an `apiome.contract.payload/v1` document: "
+            "`schema` (a component schema's name or a JSON Pointer), `body`, and optionally `name` and `expect`. "
+            "Alone, or beside `exchanges` or `input`. They are judged as the schema cases of a saved contract are."
         ),
     )
     input: Optional[str] = Field(
@@ -236,8 +254,9 @@ class CheckRequestBody(BaseModel):
 
     @model_validator(mode="after")
     def _one_input(self) -> "CheckRequestBody":
-        """Exactly one of ``exchanges`` and ``input``; ``source`` only with ``input``."""
-        if (self.exchanges is None) == (self.input is None):
+        """One of ``exchanges`` and ``input``, or ``payloads``; ``source`` only with ``input``."""
+        none_given = self.exchanges is None and self.input is None
+        if (none_given and self.payloads is None) or (self.exchanges is not None and self.input is not None):
             raise ValueError("send exactly one of `exchanges` (a document) and `input` (raw text)")
         if (self.spec is None) == (self.spec_document is None):
             raise ValueError("send exactly one of `spec` (a version reference) and `spec_document` (a spec file)")
@@ -281,13 +300,15 @@ def read_exchanges(body: CheckRequestBody) -> List[Dict[str, Any]]:
         body: The validated body.
 
     Returns:
-        The exchanges, in input order (1 to 5,000).
+        The exchanges, in input order (1 to 5,000; none when the request has only ``payloads``).
 
     Raises:
         CheckError: 413 ``contracts-check-limit-exceeded`` over 5,000 exchanges or a body over
             2 MiB; 422 ``contracts-check-input-unreadable`` for anything else the reader refuses,
             with its ``reason`` code and, when known, ``line``, ``index`` and ``location``.
     """
+    if body.input is None and body.exchanges is None:
+        return []
     try:
         if body.input is not None:
             document = parse_exchange_input(body.input, source=body.source)
@@ -305,6 +326,32 @@ def read_exchanges(body: CheckRequestBody) -> List[Dict[str, Any]]:
             location=exc.location,
         ) from exc
     return list(document["exchanges"])
+
+
+def read_payloads(body: CheckRequestBody) -> List[Dict[str, Any]]:
+    """Read the payload documents of a request into canonical ones (SCT-9.7).
+
+    Args:
+        body: The validated body.
+
+    Returns:
+        The documents, in input order (none when the request has no ``payloads``).
+
+    Raises:
+        CheckError: 413 ``contracts-check-limit-exceeded`` for a body over 2 MiB; 422
+            ``contracts-check-input-unreadable`` for anything else the reader refuses, with its
+            ``reason`` code, ``index`` and ``location`` (``payloads[2].schema``).
+    """
+    documents: List[Dict[str, Any]] = []
+    for index, value in enumerate(body.payloads or []):
+        try:
+            documents.append(parse_payload(value))
+        except ExchangeParseError as exc:
+            status, code = (413, CODE_LIMIT_EXCEEDED) if exc.code == "LIMIT_EXCEEDED" else (422, CODE_INPUT_UNREADABLE)
+            where = f"payloads[{index}]"
+            location = f"{where}.{exc.location}" if exc.location else where
+            raise CheckError(status, code, f"{where}: {exc}", reason=exc.code, index=index, location=location) from exc
+    return documents
 
 
 def build_policy(body: Any) -> CheckPolicy:

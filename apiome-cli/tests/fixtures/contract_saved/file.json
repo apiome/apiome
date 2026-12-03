@@ -70,6 +70,16 @@
           }
         }
       }
+    },
+    {
+      "name": "One pet",
+      "kind": "schema",
+      "schema": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema",
+      "body": {
+        "json": {
+          "id": 3
+        }
+      }
     }
   ]
 }

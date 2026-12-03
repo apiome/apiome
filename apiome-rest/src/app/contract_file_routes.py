@@ -2,9 +2,10 @@
 
 * ``GET /v1/tenants/{t}/contracts/{slug}/file`` exports a saved contract as an ``apiome.contract/v1``
   file: YAML (default) or JSON with every case inline, or a zip holding the contract file and one
-  exchange file per case (``$file`` references). The same contract always exports the same bytes.
+  file per case (an exchange named by ``$file``, or a schema case's payload named by ``file``). The
+  same contract always exports the same bytes.
 * ``PUT /v1/tenants/{t}/contracts/{slug}/file`` imports one — a YAML or JSON file, or a zip of a
-  contract file and the ``.json`` / ``.har`` / ``.http`` files its ``$file`` cases name. The file
+  contract file and the ``.json`` / ``.har`` / ``.http`` files its cases name. The file
   states the whole contract: its settings replace the stored ones and its cases become a new
   revision (none when they are the latest revision's), in one transaction. ``commit`` names the
   commit the file comes from in the revision's message.
@@ -41,7 +42,6 @@ from .contract_file_service import (
     settings_changes,
 )
 from .contract_model import (
-    KIND_SCHEMA,
     ContractInvalidError,
     ContractTooLargeError,
     cases_hash,
@@ -83,8 +83,6 @@ schema_router = APIRouter(prefix="/v1/contracts", tags=["contracts"])
 
 #: ``contracts-file-too-large``: the upload is over :data:`MAX_UPLOAD_BYTES`.
 CODE_FILE_TOO_LARGE = "contracts-file-too-large"
-#: ``contracts-file-schema-cases``: the contract holds schema cases, which a contract file cannot hold yet.
-CODE_FILE_SCHEMA_CASES = "contracts-file-schema-cases"
 
 #: JSON Schema's own media type; generic JSON clients still parse it.
 SCHEMA_MEDIA_TYPE = "application/schema+json"
@@ -166,39 +164,6 @@ async def read_upload_body(request: Request) -> bytes:
     return b"".join(chunks)
 
 
-def _refuse_schema_cases(cases: List[Dict[str, Any]], *, importing: bool) -> None:
-    """Refuse to export, or import over, a contract that holds schema cases (SCT-9.6).
-
-    An ``apiome.contract/v1`` file has no form for a schema case yet (SCT-9.7 adds it). An export
-    would leave them out without saying so, and an import — which makes the contract what the file
-    says — would delete them. Both are refused instead, naming the cases.
-
-    Args:
-        cases: The contract's stored cases (:func:`app.contract_store.list_cases`).
-        importing: Whether a file is being imported (else exported).
-
-    Raises:
-        HTTPException: 409 ``contracts-file-schema-cases`` when a case is a schema case.
-    """
-    names = [str(case.get("name")) for case in cases if case.get("kind") == KIND_SCHEMA]
-    if not names:
-        return
-    listed = ", ".join(f"'{name}'" for name in names[:3]) + (f" and {len(names) - 3:,} more" if len(names) > 3 else "")
-    what = (
-        "Importing a file would delete them. Edit this contract's cases through the cases routes."
-        if importing
-        else "Read this contract's cases through the cases route."
-    )
-    raise HTTPException(
-        status_code=409,
-        detail={
-            "code": CODE_FILE_SCHEMA_CASES,
-            "message": f"This contract holds schema cases ({listed}), which a contract file cannot hold yet. {what}",
-            "cases": names,
-        },
-    )
-
-
 def _file_error(exc: ContractFileError) -> HTTPException:
     """``422``: the file cannot be read, with the pointer (and the file) of the problem."""
     return HTTPException(status_code=422, detail=exc.as_dict())
@@ -223,11 +188,10 @@ def _model_error(exc: ContractInvalidError, origins: List[int]) -> HTTPException
     summary="Export a contract file",
     description=(
         "The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` "
-        "(default) or `json` with every case inline, or `zip` — the contract file plus one exchange file per case, "
-        "named by `$file`. The output is canonical (keys in a fixed order, defaults left out), so the same "
-        "contract always exports the same bytes and a diff shows only what changed. Stored bodies are the "
-        "redacted ones. `ETag` is the latest revision's content hash. A contract that holds schema cases "
-        "answers `409 contracts-file-schema-cases`: a contract file has no form for them yet.\n\n"
+        "(default) or `json` with every case inline, or `zip` — the contract file plus one file per case: an exchange "
+        "named by `$file`, or a schema case's JSON payload named by `file`. The output is canonical (keys in a fixed "
+        "order, defaults left out), so the same contract always exports the same bytes and a diff shows only what "
+        "changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash.\n\n"
         "Requires `contracts:view`; API keys need `contracts:read`."
     ),
     response_class=Response,
@@ -262,7 +226,6 @@ def export_contract_file(
     tenant_id = _tenant_id(auth_data)
     contract = _live(tenant_id, contract_slug)
     stored = list_cases(db.execute_query, tenant_id, contract["id"])
-    _refuse_schema_cases(stored, importing=False)
     document = contract_document(contract, stored)
     response = Response(
         content=export_contract(contract["slug"], document, format),
@@ -314,7 +277,6 @@ def _dry_run(tenant_id: str, slug: str, upload: Any, expected: Optional[str]) ->
         raise _precondition_failed(head)
     changes = settings_changes(db.execute_query, tenant_id, upload.document, contract)
     current = list_cases(db.execute_query, tenant_id, contract["id"])
-    _refuse_schema_cases(current, importing=True)
     cases, previous = match_previous(current, upload.cases)
     rebound = (changes["project_id"], changes["version_policy"]) != (
         (contract.get("project") or {}).get("id"),
@@ -343,17 +305,16 @@ def _dry_run(tenant_id: str, slug: str, upload: Any, expected: Optional[str]) ->
     summary="Import a contract file",
     description=(
         "Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the "
-        "contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the "
-        "contract file, never outside the zip). The file states the whole contract: its settings replace the stored "
-        "ones (a key it leaves out is cleared or set to its default) and its cases become a new revision — none when "
-        "they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name "
-        "matches a stored case. Every exchange is redacted before it is stored and resolved against the bound "
-        "version (`advice`).\n\n"
+        "contract file and the files its cases name — `.json`, `.har` and `.http` by `$file`, a schema case's `.json` "
+        "payload by `file` (paths relative to the contract file, never outside the zip). The file states the whole "
+        "contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its "
+        "cases become a new revision — none when they equal the latest revision's, so importing an export changes "
+        "nothing. A case keeps its id when its name matches a stored case. Every exchange and payload is redacted "
+        "before it is stored and resolved against the bound version (`advice`).\n\n"
         "`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as "
         "`If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, "
         "a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases "
-        "is `413`. A contract that holds schema cases is `409 contracts-file-schema-cases`: a contract file has no "
-        "form for them yet, so an import would delete them.\n\n"
+        "is `413`.\n\n"
         "`dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings "
         "and cases it would change, whether it would add a revision, and — when no live contract has the handle — "
         "`outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as "
@@ -427,7 +388,6 @@ def import_contract_file(
             raise _precondition_failed(head)
         changes = settings_changes(db.execute_query, tenant_id, upload.document, contract)
         current = list_cases(db.execute_query, tenant_id, contract["id"])
-        _refuse_schema_cases(current, importing=True)
         cases, previous = match_previous(current, upload.cases)
         rebound = (changes["project_id"], changes["version_policy"]) != (
             (contract.get("project") or {}).get("id"),
@@ -483,7 +443,8 @@ def import_contract_file(
     summary="Get the contract file JSON Schema",
     description=(
         "The JSON Schema (2020-12) of `apiome.contract/v1`, the contract file: name, project, version policy, "
-        "profile, mode, owner, labels, ignore rules and cases (inline exchanges or `$file` references). Point an "
+        "profile, mode, owner, labels, ignore rules and cases (inline exchanges, `$file` references, workflow traces "
+        "and payloads checked against a schema). Point an "
         "editor at it — in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential is needed. "
         "The CLI embeds the same schema."
     ),

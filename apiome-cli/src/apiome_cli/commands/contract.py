@@ -769,6 +769,10 @@ def test_contracts(
     each saved contract is run on the server (a stored run, trigger cli) and the command waits
     for it.
 
+    A contract file may hold exchanges, traces of a workflow (kind: trace) and payloads checked
+    against a schema of the spec (kind: schema). To check one payload once, without a contract
+    file, use apiome schema test.
+
     With --live TARGET a saved contract's run is live: the server sends each HTTP and GraphQL
     case's stored request to that verification target and checks the answer against the version
     and against the response the case stores. A request that changes data is refused (unchecked)

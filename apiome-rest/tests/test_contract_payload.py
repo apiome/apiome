@@ -10,7 +10,8 @@ import pytest
 from jsonschema import Draft202012Validator
 
 from app.contract_exchange import MAX_BODY_BYTES, ExchangeParseError
-from app.contract_payload import FORMAT, SCHEMA_PATH, SCHEMA_URL, parse_payload, payload_schema
+from app.contract_payload import FORMAT, parse_payload
+from app.contract_payload_schema import SCHEMA_PATH, SCHEMA_URL, payload_schema
 
 _PUBLISHED = Path(__file__).resolve().parents[2] / "apiome-docs" / "static" / "contracts" / "contract-payload.v1.json"
 _POINTER = "/paths/~1orders/post/requestBody/content/application~1json/schema"

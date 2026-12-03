@@ -94,7 +94,7 @@
   },
   "$defs": {
     "case": {
-      "description": "An inline exchange, a `$file` reference to the exchanges in a file beside the contract file, or a trace of an Arazzo workflow run.",
+      "description": "An inline exchange, a `$file` reference to the exchanges in a file beside the contract file, a trace of an Arazzo workflow run, or a payload checked against a schema.",
       "oneOf": [
         {
           "$ref": "#/$defs/inlineCase"
@@ -104,6 +104,9 @@
         },
         {
           "$ref": "#/$defs/traceCase"
+        },
+        {
+          "$ref": "#/$defs/schemaCase"
         }
       ]
     },
@@ -390,6 +393,77 @@
           "$ref": "#/$defs/trace"
         }
       }
+    },
+    "schemaCase": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "kind",
+        "schema"
+      ],
+      "description": "A payload checked against a schema of the spec, with no request or response around it: an inline `body`, or a JSON `file` beside the contract file.",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The case's name. Left out: `Payload for <schema>`."
+        },
+        "kind": {
+          "const": "schema",
+          "description": "Marks a schema case."
+        },
+        "schema": {
+          "type": "string",
+          "maxLength": 2000,
+          "pattern": "^(?:/(?:[^~/]|~[01])*)+$|^\\s*[^/\\s]",
+          "description": "A component schema's name (`Order`), or - when it starts with `/` - an RFC 6901 JSON Pointer to a schema of the version's OpenAPI document."
+        },
+        "expect": {
+          "enum": [
+            "valid",
+            "invalid"
+          ],
+          "default": "valid",
+          "description": "`invalid` asserts that the schema rejects this payload (a negative case)."
+        },
+        "tags": {
+          "type": "array",
+          "maxItems": 50,
+          "items": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 100
+          },
+          "description": "Free-form tags (at most 50)."
+        },
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "`false` keeps the case but a run skips it."
+        },
+        "body": {
+          "$ref": "#/$defs/body"
+        },
+        "file": {
+          "type": "string",
+          "minLength": 1,
+          "pattern": "^(?![/\\\\])(?![A-Za-z]:)(?!.*\\\\)(?!.*://).*\\.[jJ][sS][oO][nN]$",
+          "description": "A path relative to the contract file. The whole file is the payload, as JSON. It cannot leave the suite directory."
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "body"
+          ]
+        },
+        {
+          "required": [
+            "file"
+          ]
+        }
+      ]
     },
     "trace": {
       "type": "object",

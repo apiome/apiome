@@ -69,6 +69,16 @@ def api_key_env(monkeypatch: pytest.MonkeyPatch) -> None:
 # ------------------------------------------------------------------------------------------ helpers
 
 
+#: What a schema case that does not fit reports.
+_PAYLOAD_FINDING = {
+    "code": "payload.schema",
+    "severity": "error",
+    "message": "the payload at /id does not satisfy its schema",
+    "exchangePointer": "/id",
+    "specPointer": "/components/schemas/Order/properties/id",
+}
+
+
 def _case(name: str, *, tags: tuple[str, ...] = (), enabled: bool = True) -> str:
     """One inline case as YAML."""
     extra = f"    tags: [{', '.join(tags)}]\n" if tags else ""
@@ -104,7 +114,7 @@ def _check_answer(request: httpx.Request) -> httpx.Response:
     """A check report built from the request: ``fail`` in a name fails, ``unchecked`` is unchecked."""
     body = json.loads(request.content)
     entries = []
-    for index, exchange in enumerate(body["exchanges"]["exchanges"]):
+    for index, exchange in enumerate((body.get("exchanges") or {}).get("exchanges", [])):
         name = exchange.get("name") or ""
         verdict = "failed" if "fail" in name else "unchecked" if "unchecked" in name else "passed"
         entries.append(
@@ -117,6 +127,18 @@ def _check_answer(request: httpx.Request) -> httpx.Response:
                 if verdict == "unchecked"
                 else [],
                 "resolution": {"operation": {"method": "GET", "path": "/pets/{petId}", "operationId": "getPet"}},
+            }
+        )
+    for payload in body.get("payloads", []):
+        failed = "fail" in payload["name"]
+        entries.append(
+            {
+                "index": len(entries),
+                "name": payload["name"],
+                "kind": "schema",
+                "target": {"name": payload["schema"], "pointer": f"/components/schemas/{payload['schema']}"},
+                "verdict": "failed" if failed else "passed",
+                "findings": [_PAYLOAD_FINDING] if failed else [],
             }
         )
     verdicts = {entry["verdict"] for entry in entries}
@@ -334,6 +356,54 @@ def test_a_trace_case_is_checked_with_check_trace(httpx_mock: Any) -> None:
     assert body["trace"]["workflow"]["id"] == "checkout"
     assert "#2 Checkout flow › workflow.criteria.failed: step createCart:" in result.output
     assert len(_sent(httpx_mock, _CHECK)[0]["exchanges"]["exchanges"]) == 1
+
+
+def _schema_case(name: str, extra: str = "    body: {json: {id: 1}}\n") -> str:
+    """A schema case of a contract file."""
+    return f"  - name: {name}\n    kind: schema\n    schema: Order\n{extra}"
+
+
+def test_schema_cases_are_sent_as_payloads_in_the_same_check(httpx_mock: Any) -> None:
+    httpx_mock.add_callback(_check_answer, url=_CHECK, method="POST", is_reusable=True)
+    Path("s/payloads").mkdir(parents=True)
+    Path("s/payloads/order.json").write_text('{"id": "x"}', encoding="utf-8")
+    from_file = "    expect: invalid\n    tags: [neg]\n    file: payloads/order.json\n"
+    cases = [_schema_case("fits"), _case("one"), _schema_case("order fail", from_file)]
+    _contract(Path("s/a.contract.yaml"), "A", [*cases, _schema_case("off", "    enabled: false\n    body: {json: 1}\n")])
+
+    result = runner.invoke(app, ["contract", "test", "s", "--junit", "out.xml"])
+
+    assert result.exit_code == EXIT_CONTRACT_FAILED, result.output
+    (body,) = _sent(httpx_mock, _CHECK)
+    assert [exchange["name"] for exchange in body["exchanges"]["exchanges"]] == ["one"]
+    assert body["payloads"] == [
+        {"name": "fits", "schema": "Order", "body": {"json": {"id": 1}}, "expect": "valid"},
+        {"name": "order fail", "schema": "Order", "body": {"json": {"id": "x"}}, "expect": "invalid"},
+    ]
+    assert "[passed] #1 fits — schema Order" in result.output
+    assert "[passed] #2 one — GET /pets/{petId}" in result.output
+    assert "#3 order fail › payload.schema:" in result.output
+    junit = Path("out.xml").read_text(encoding="utf-8")
+    names = [f'name="#{number} {name}"' for number, name in enumerate(("fits", "one", "order fail", "off"), start=1)]
+    positions = [junit.index(name) for name in names]
+    assert positions == sorted(positions)
+
+
+def test_schema_cases_alone_send_no_exchanges_and_a_spec_file_replaces_the_version(httpx_mock: Any) -> None:
+    httpx_mock.add_response(
+        url=_CHECK, method="POST", json={"exchanges": [{"kind": "schema", "name": "fits", "verdict": "passed"}]}
+    )
+    _contract(Path("s/a.contract.yaml"), "A", [_schema_case("fits")])
+    Path("openapi.yaml").write_text("openapi: 3.1.0\ninfo: {title: A, version: '1'}\npaths: {}\n", encoding="utf-8")
+
+    result = runner.invoke(app, ["--json", "contract", "test", "s", "--spec", "openapi.yaml"])
+
+    assert result.exit_code == 0, result.output
+    (body,) = _sent(httpx_mock, _CHECK)
+    assert "exchanges" not in body and "spec" not in body
+    assert body["spec_document"]["name"] == "openapi.yaml" and len(body["payloads"]) == 1
+    case = json.loads(result.output)["contracts"][0]["cases"][0]
+    assert (case["kind"], case["test"], case["verdict"]) == ("schema", "#1 fits", "passed")
 
 
 def test_unchecked_exits_8_only_with_fail_on_unchecked(httpx_mock: Any) -> None:

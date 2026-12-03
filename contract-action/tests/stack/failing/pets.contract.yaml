@@ -26,3 +26,10 @@ cases:
         json:
           id: two
           name: Rex
+  - name: A pet payload whose id is text
+    kind: schema
+    schema: Pet
+    body:
+      json:
+        id: three
+        name: Rex

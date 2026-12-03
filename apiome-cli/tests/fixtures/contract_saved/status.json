@@ -4,12 +4,12 @@
     {
       "run": {
         "actor_label": "ada@example.com",
-        "case_count": 3,
-        "cases_done": 3,
+        "case_count": 4,
+        "cases_done": 4,
         "counts": {
           "disabled": 1,
           "failed": 1,
-          "passed": 1,
+          "passed": 2,
           "unchecked": 1
         },
         "duration_ms": 12,

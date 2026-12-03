@@ -145,12 +145,13 @@ def env(tx: Tuple[Any, Any], monkeypatch: pytest.MonkeyPatch) -> Iterator[Dict[s
     for module in (contract_routes, contract_run_routes, contract_file_routes):
         monkeypatch.setattr(module, "db", db)
         monkeypatch.setattr(module, "enforce_permission", lambda *a, **k: user)
-    for module in (contract_routes, contract_run_routes):
+    for module in (contract_routes, contract_run_routes, contract_file_routes):
         monkeypatch.setattr(module, "record_contract_audit", lambda *a, **k: True)
     monkeypatch.setattr("app.contract_run_service.load_spec", load_spec)
     bound = BoundVersion(reference="x", document=DOCUMENTS["1.0.0"], schemas=DOCUMENTS["1.0.0"])
-    monkeypatch.setattr(contract_routes, "load_bound_version", lambda contract, tenant_id, database: bound)
-    monkeypatch.setattr(contract_routes, "_entropy", lambda tenant_id: True)
+    for module in (contract_routes, contract_file_routes):
+        monkeypatch.setattr(module, "load_bound_version", lambda contract, tenant_id, database: bound)
+        monkeypatch.setattr(module, "_entropy", lambda tenant_id: True)
     auth = {"tenant_id": tenant["tenant"], "auth_method": "session", "user_id": user, "user_email": "ada@example.com"}
     app.dependency_overrides[validate_authentication] = lambda: auth
     reset_prune_cursor()
@@ -553,17 +554,66 @@ def test_another_workspace_never_reads_a_schema_case_or_its_run(env: Dict[str, A
 # -------------------------------------------------------------------------------- contract files
 
 
-def test_a_contract_file_is_refused_while_the_contract_holds_schema_cases(env: Dict[str, Any]) -> None:
-    _contract(env, [exchange_case(), schema_case(name="Fits")])
-    exported = client.get(f"{env['base']}/orders/file")
-    assert exported.status_code == 409, exported.text
-    detail = exported.json()["detail"]
-    assert detail["code"] == "contracts-file-schema-cases" and detail["cases"] == ["Fits"]
-    document = f"format: apiome.contract/v1\nname: Orders\nproject: {env['project_slug']}\ncases: []\n"
-    for query in ("", "?dry_run=true"):
-        imported = client.put(f"{env['base']}/orders/file{query}", content=document.encode("utf-8"))
-        assert imported.status_code == 409 and imported.json()["detail"]["code"] == "contracts-file-schema-cases"
-    assert [case["kind"] for case in _cases(env)] == ["exchange", "schema"]
-    # Without schema cases the file routes answer as before.
-    client.delete(f"{env['base']}/orders/cases/{_cases(env)[1]['id']}")
-    assert client.get(f"{env['base']}/orders/file").status_code == 200
+@pytest.mark.parametrize("fmt", ["yaml", "json", "zip"])
+def test_a_pulled_file_pushes_back_unchanged_and_pulls_the_same_bytes(env: Dict[str, Any], fmt: str) -> None:
+    """Export → import → export: the same bytes, the same case ids, no new revision (SCT-9.7)."""
+    cases = [
+        exchange_case(),
+        {**schema_case(name="Fits"), "tags": ["payload"]},
+        {**schema_case(body={"id": "x"}, name="Breaks", expect="invalid"), "enabled": False},
+    ]
+    _contract(env, cases)
+    before = _cases(env)
+    url = f"{env['base']}/orders/file"
+    exported = client.get(url, params={"format": fmt})
+    assert exported.status_code == 200, exported.text
+    plan = client.put(url, params={"dry_run": "true"}, content=exported.content).json()
+    assert plan["outcome"] == "no-change" and plan["cases"] == []
+    imported = client.put(url, content=exported.content)
+    assert imported.status_code == 200, imported.text
+    assert imported.json()["revision_created"] is False
+    assert [case["id"] for case in _cases(env)] == [case["id"] for case in before]
+    assert [case["kind"] for case in _cases(env)] == ["exchange", "schema", "schema"]
+    assert client.get(url, params={"format": fmt}).content == exported.content
+
+
+def test_a_file_adds_changes_and_removes_schema_cases(env: Dict[str, Any]) -> None:
+    _contract(env, [schema_case(name="Fits"), schema_case(name="Goes")])
+    kept = _cases(env)[0]["id"]
+    document = {
+        "format": "apiome.contract/v1",
+        "name": "Orders",
+        "project": env["project_slug"],
+        "cases": [
+            {"name": "Fits", "kind": "schema", "schema": "Order", "body": {"json": {"id": 2, "total": 3}}},
+            {"kind": "schema", "schema": "Order", "expect": "invalid", "body": {"json": {"id": "x"}}},
+        ],
+    }
+    url = f"{env['base']}/orders/file"
+    plan = client.put(url, params={"dry_run": "true"}, json=document).json()
+    assert [(row["change"], row["name"]) for row in plan["cases"]] == [
+        ("changed", "Fits"),
+        ("added", "Payload for Order"),
+        ("removed", "Goes"),
+    ]
+    imported = client.put(url, json=document)
+    assert imported.status_code == 200, imported.text
+    stored = _cases(env)
+    assert stored[0]["id"] == kept and stored[0]["payload"]["body"] == {"json": {"id": 2, "total": 3}}
+    assert [case["expect"] for case in stored] == ["valid", "invalid"]
+    run = _run(env)
+    assert run.status_code == 201, run.text
+    assert [entry["verdict"] for entry in _entries(env, run.json()["number"])] == ["passed", "passed"]
+
+
+def test_a_refused_payload_names_its_place_in_the_file(env: Dict[str, Any]) -> None:
+    _contract(env, [])
+    document = {
+        "format": "apiome.contract/v1",
+        "name": "Orders",
+        "project": env["project_slug"],
+        "cases": [{"kind": "schema", "schema": "Order", "body": {"jsn": 1}}],
+    }
+    refused = client.put(f"{env['base']}/orders/file", json=document)
+    assert refused.status_code == 422, refused.text
+    assert refused.json()["detail"]["pointer"] == "/cases/0/body/jsn"

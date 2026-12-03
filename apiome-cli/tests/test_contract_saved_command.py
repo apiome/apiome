@@ -145,7 +145,7 @@ def test_show_prints_settings_verdicts_and_cases(httpx_mock: Any) -> None:
     assert "labels:         web" in result.output
     assert "Latest verdict: failed" in result.output
     assert "1.0.0: failed (run #1)" in result.output
-    for name in ("Rex", "Wrong id", "Owners", "Off", "smoke"):
+    for name in ("Rex", "Wrong id", "Owners", "Off", "smoke", "One pet", "schema"):
         assert name in result.output
 
 
@@ -155,7 +155,8 @@ def test_show_json_holds_contract_cases_and_status(httpx_mock: Any) -> None:
     httpx_mock.add_response(url=f"{_CHECKOUT}/status", json=_answer("status.json"))
     result = _invoke("show", "checkout", "--json")
     payload = json.loads(result.output)
-    assert payload["contract"]["slug"] == "checkout" and len(payload["cases"]) == 4
+    assert payload["contract"]["slug"] == "checkout" and len(payload["cases"]) == 5
+    assert payload["cases"][4]["kind"] == "schema"
     assert payload["status"]["verdict"] == "failed"
 
 
@@ -287,7 +288,7 @@ def test_push_imports_the_file_with_its_message(httpx_mock: Any, tmp_path: Path)
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert "checkout: changed:" in result.output and "saved as revision 2" in result.output
     sent = json.loads(_requests(httpx_mock, "PUT")[0].content)
-    assert sent["profile"] == "strict" and [case["name"] for case in sent["cases"]] == ["Rex", "Wrong id", "Off", "Add pet"]
+    assert sent["profile"] == "strict" and [case["name"] for case in sent["cases"]] == ["Rex", "Wrong id", "Off", "One pet", "Add pet"]
     # The recorded answer resolves "Owners" to no operation: push says so.
     assert "warning: case Owners matches no operation of project/petstore/latest-published" in result.output
 
@@ -371,7 +372,7 @@ def test_runs_lists_the_history_newest_first(httpx_mock: Any) -> None:
     result = _invoke("runs", "checkout")
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert result.output.index("2.0.0") < result.output.index("1.0.0")
-    assert "1 passed · 1 failed · 1 unchecked · 1 disabled" in result.output
+    assert "2 passed · 1 failed · 1 unchecked · 1 disabled" in result.output
 
 
 def test_runs_sends_the_filters_in_either_order(httpx_mock: Any) -> None:

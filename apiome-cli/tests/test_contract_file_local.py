@@ -165,7 +165,10 @@ def test_the_servers_canonical_fixture_loads_the_same_way() -> None:
         "List pets by tag",
         "Create a pet without a name",
         "Legacy lookup",
+        "One pet",
+        "A pet without a name",
     ]
+    assert loaded.cases[4]["body"] == {"json": {"id": 1, "name": "Rex"}}
     assert loaded.cases[1]["request"]["query"][0] == {"name": "tag", "value": "on"}
     assert loaded.cases[2]["request"]["body"]["text"] == "line one\nline two\n"
 
@@ -179,3 +182,36 @@ def test_the_embedded_schema_validates_the_servers_canonical_fixture() -> None:
     assert file_schema()["title"] == "apiome.contract/v1"
     assert schema_errors(parse_contract_text(fixture.read_bytes())) == []
     assert schema_errors({"format": "apiome.contract/v1", "name": "C", "project": "p", "nmae": 1})
+
+
+SCHEMA_CASE = "  - name: One order\n    kind: schema\n    schema: Order\n    file: {file}\n"
+
+
+def test_a_schema_case_reads_its_payload_beside_the_contract(tmp_path: Path) -> None:
+    _write(tmp_path / "payloads" / "order.json", '{"id": 1}\n')
+    path = _write(tmp_path / "a.contract.yaml", _contract(SCHEMA_CASE.format(file="payloads/order.json")))
+    assert load_contract_file(path).cases == [
+        {"name": "One order", "kind": "schema", "schema": "Order", "expect": "valid", "body": {"json": {"id": 1}}}
+    ]
+
+
+def test_a_payload_file_cannot_leave_the_suite(tmp_path: Path) -> None:
+    _write(tmp_path / "secret.json", "{}")
+    suite = tmp_path / "suite"
+    path = _write(suite / "a.contract.yaml", _contract(SCHEMA_CASE.format(file="../secret.json")))
+    with pytest.raises(ContractFileError) as climbed:
+        load_contract_file(path)
+    assert climbed.value.pointer == "/cases/0/file"
+    (suite / "link.json").symlink_to(tmp_path / "secret.json")
+    _write(path, _contract(SCHEMA_CASE.format(file="link.json")))
+    with pytest.raises(ContractFileError, match="cannot leave the suite") as linked:
+        load_contract_file(path)
+    assert linked.value.pointer == "/cases/0/file"
+
+
+def test_a_kind_this_cli_does_not_know_stops_the_file(tmp_path: Path) -> None:
+    """A newer kind of case is refused with its place, so a push can never drop it."""
+    path = _write(tmp_path / "a.contract.yaml", _contract("  - {name: New, kind: event, event: {}}\n"))
+    with pytest.raises(ContractFileError, match="`kind` is `trace` or `schema`") as caught:
+        load_contract_file(path)
+    assert caught.value.pointer == "/cases/0/kind"

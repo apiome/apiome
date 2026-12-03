@@ -4,8 +4,8 @@ Two ways to run a suite, both ending in a :class:`~apiome_cli.contract_test.Suit
 
 * **Contract files** (:func:`load_suite`, :func:`check_contract_file`): each
   ``apiome.contract/v1`` file is read locally with its ``$file`` cases
-  (:mod:`apiome_cli.contract_file_local`), its exchange cases are checked in one
-  ``POST …/contracts/check`` (SCT-2.5) and each trace case with ``POST …/contracts/check-trace``
+  (:mod:`apiome_cli.contract_file_local`), its exchange and schema cases are checked in one
+  ``POST …/contracts/check`` (SCT-2.5, SCT-9.7) and each trace case with ``POST …/contracts/check-trace``
   (SCT-4.3). Nothing is stored.
 * **Saved contracts** (:func:`run_saved_contract`): ``POST …/contracts/{slug}/runs`` (SCT-3.3,
   trigger ``cli``) starts a stored run; a run answered ``202`` is read again until it finishes.
@@ -52,6 +52,7 @@ from apiome_cli.contract_test import (
     case_from_trace_report,
     disabled_case,
     exchange_batch,
+    payload_batch,
     policy_version,
     record_message,
     select_cases,
@@ -267,12 +268,13 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
     )
     to_check, disabled = _select(item.contract.cases, options)
     exchanges = [case for case in to_check if case.kind == "exchange"]
+    schemas = [case for case in to_check if case.kind == "schema"]
     traces = [case for case in to_check if case.kind == "trace"]
     cases = [disabled_case(case) for case in disabled]
     if to_check:
         options.progress(f"Checking {item.label} ({len(to_check)} case{'s' if len(to_check) != 1 else ''})…")
     try:
-        if exchanges:
+        if exchanges or schemas:
             body = build_request_body(
                 spec=spec,
                 exchanges=exchange_batch(exchanges),
@@ -281,11 +283,13 @@ def check_contract_file(client: Any, tenant: str, item: SuiteFile, options: Suit
                 ignore=document.get("ignore"),
                 base_path=None,
                 spec_document=local,
+                payloads=payload_batch(schemas),
             )
             report = _post_json(client, api_paths.contract_check(tenant), body).json()
             result.version_label = (report.get("spec") or {}).get("versionLabel")
             entries = list(report.get("exchanges") or [])
-            for index, case in enumerate(exchanges):
+            # The report lists the exchanges first, then the payloads.
+            for index, case in enumerate([*exchanges, *schemas]):
                 entry = entries[index] if index < len(entries) else {"verdict": "unchecked", "reason": "No answer."}
                 cases.append(case_from_entry(entry, position=case.position, name=case.name))
         for case in traces:
