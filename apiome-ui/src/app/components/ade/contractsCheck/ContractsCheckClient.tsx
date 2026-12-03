@@ -24,7 +24,8 @@
  *
  * Beside them: **The same, from anywhere** (the `apiome contract check` command, a curl of the REST
  * call and the GitHub Action step, built from the page's state) and **Keep this check** (save the
- * checked exchange as a case of a contract).
+ * checked exchange, or the checked payload with its schema, as a case of a contract of the project; a
+ * Catalog item is checked only).
  *
  * **What is kept where.** Project, version, what it is checked against, the operation or the schema,
  * strictness, reading and the payload tab live in the address. Payloads live in this component's state only: they are sent to the check call
@@ -105,6 +106,7 @@ import { CONTRACTS_CRUMBS } from '@lib/contracts-overview';
 import { ContractTestingTabs } from '../contractsOverview/ContractTestingTabs';
 import { failed as settingsFailed, fetchSettings } from '../contractsSettings/settingsApi';
 import { selectionForRef } from '@/app/utils/schema-test-bench';
+import { payloadBody, schemaCaseOf } from '@lib/contracts-schema-case';
 import type { BenchPayloadEditorHandle } from '../dashboard/test-bench/BenchPayloadEditor';
 import { useSchemaPayloadTest } from '../dashboard/test-bench/useSchemaPayloadTest';
 import { IgnoreDialog, SaveCaseDialog, type IgnoreRequest, type SaveRequest } from './CheckDialogs';
@@ -483,14 +485,39 @@ export default function ContractsCheckClient({ query }: { query: CheckQuery }) {
   }, [entry, sent.form, form.requestBody, form.responseBody]);
 
   const savedExchange = entry && sent.exchanges ? (sent.exchanges[entry.index] ?? null) : null;
-  const saveReason = onSchema
-    ? 'A contract case holds a request or a response. A payload checked against a schema cannot be saved as one yet.'
-    : !report
-      ? 'Check a payload first.'
-      : !savedExchange
-        ? 'Only a check built on Request and response, or from exchange JSON, can be saved from this page.'
-        : null;
+  // A schema check that can be kept: the payload as it was checked, and the schema the spec holds (SCT-9.8).
+  const checkedEntry = onSchema ? test.entry : null;
+  const checkedSchema = checkedEntry?.target.name ?? checkedEntry?.target.pointer ?? null;
+  const checkedBody = checkedEntry && test.checkedText !== null ? payloadBody(test.checkedText) : null;
+  const schemaSaveReason = !test.validation
+    ? 'Check a payload first.'
+    : !checkedSchema
+      ? 'Only a payload checked against a schema of the version’s OpenAPI document can be saved.'
+      : test.checkedText !== test.payloadText
+        ? 'The payload changed since it was checked. Check it again.'
+        : (checkedBody?.problem ?? null);
+  const saveReason = catalog
+    ? 'A contract belongs to a project. A Catalog item can be checked, not saved as a case.'
+    : onSchema
+      ? schemaSaveReason
+      : !report
+        ? 'Check a payload first.'
+        : !savedExchange
+          ? 'Only a check built on Request and response, or from exchange JSON, can be saved from this page.'
+          : null;
   const openSave = () => {
+    if (checkedSchema && checkedBody?.body) {
+      const body = checkedBody.body;
+      setSaveRequest({
+        project,
+        what: 'payload',
+        name: `Payload for ${checkedSchema}`,
+        expect: 'valid',
+        build: (name, expect) => schemaCaseOf({ schema: checkedSchema, body, name, expect }),
+        message: 'Saved from Check a payload',
+      });
+      return;
+    }
     if (!savedExchange || !entry) return;
     setSaveRequest({
       project,

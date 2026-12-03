@@ -179,7 +179,7 @@ The table lists the contract's cases in the order a run checks them:
 | Column | What it shows |
 | --- | --- |
 | **Case** | The case's name over its tags. **Click the name** to [edit the case](#edit-a-case). |
-| **Operation** | The operation the case resolves to in the checked version, or the request's own method and path when it resolves to none. |
+| **Operation or schema** | The operation the case resolves to in the checked version, or the request's own method and path when it resolves to none. For a [schema case](#schema-cases), its schema. |
 | **Expect** | **Valid** when the spec must accept the payload, **Invalid** when it must reject it. |
 | **Last verdict** | The case's verdict in the contract's newest run, with the version in the heading: **Passed**, **Passed · rejected as expected**, **Failed · 2 errors**, **Unchecked**, **Disabled**, or **Not run yet** for a case added since. |
 | **On** | A switch. A run skips a case that is switched off. |
@@ -188,11 +188,15 @@ A case that matches no operation of the checked version is **Unchecked**. Under 
 amber line says why — such as *No operation in 2.0.0: no path template fits /wallet/top-ups* —
 with **Pick the operation**, which opens the case with the cursor in its **Operation** box.
 
+A schema case whose schema the checked version does not have is **Failed · schema missing**. The line
+under its schema says so, with the closest names, and **Pick another schema** opens the case.
+
 When the cases changed after the newest run, a note above the table names the revision that run
 checked. **Click "Run now"** for verdicts of the cases as they are.
 
-To find a case, type in **Search cases…** (part of a name, a tag, a path or an operation), or
-choose **Failing**, **Unchecked** or **Disabled**. The table shows 25 cases at a time.
+To find a case, type in **Search cases…** (part of a name, a tag, a path, an operation or a schema), or
+choose **Failing**, **Unchecked** or **Disabled**. The **Kind** box narrows to **Requests and
+responses**, **Payloads for a schema** or **Workflow traces**. The table shows 25 cases at a time.
 
 | To | Do this |
 | --- | --- |
@@ -200,14 +204,29 @@ choose **Failing**, **Unchecked** or **Disabled**. The table shows 25 cases at a
 | Add several cases | **Click "More actions"** (**⋯**), then **"Add cases from a source…"**. The [review dialog](#the-review-dialog) opens. |
 | Switch a case off or on | **Click its switch** in the **On** column. |
 | Copy a case | **Click "⋯"** on its row, then **"Duplicate"**. The copy is added at the end, named *… (copy)*. |
-| Reorder the cases | Drag a row by the handle at its start, or **click "⋯"** on a row, then **"Move up"** or **"Move down"**. Clear the search and the filter first: a row can only be moved while every case is listed. |
+| Reorder the cases | Drag a row by the handle at its start, or **click "⋯"** on a row, then **"Move up"** or **"Move down"**. Clear the search and the filters first: a row can only be moved while every case is listed. |
 | Delete a case | **Click "⋯"** on its row, then **"Delete case"**, and confirm. Earlier revisions keep the case. |
 
 Each of these saves a new [revision](#revisions).
 
-A [schema case](#schema-cases) is listed with the others. Its **Operation** cell is empty, because
-it names a schema and no operation. Add one, and change its payload, [from the API](#schema-cases-from-the-api):
-**Add a case** makes a request or response case.
+### Add a schema case
+
+1. **Click "Add a case"** in the page header.
+2. Under **What does the case hold?** choose **A payload for a schema**. **A request or response** is the
+   choice the panel opens on.
+3. **Type the "Name"**.
+4. Under **Expect**, keep **Valid**, or choose **Invalid** when the schema must reject the payload.
+5. **Choose the "Schema"**. The list holds the schemas of the version the contract's policy names.
+6. **Type or paste the "Payload"** (JSON), or **click "Generate payloads"** and choose one.
+7. To see the verdict before you save, **click "Check it"**. The payload is checked as a run checks it, under
+   the contract's strictness, reading and ignore rules. Nothing is saved.
+8. **Click "Save case"**.
+
+<Screenshot id="contract-case-schema" alt="The New case panel of the contract Orders with A payload for a schema chosen: Name Two lines, Expect Invalid, Schema Order, a payload with a text total and a note, Generate payloads with one valid instance and one mutant, and Cancel and Save case at the bottom." />
+
+The picker, the editor and the check are the ones of
+[Check against a schema](check-a-payload.mdx#check-against-a-schema) and the
+[Test bench](../../build/versions.mdx#test-bench), so the same payload gets the same result in all three.
 
 ### Edit a case
 
@@ -238,9 +257,10 @@ A request or response the form cannot hold exactly — a binary body, for exampl
 them in the [contract file](contract-files.mdx). Their name, expectation and tags can still be
 changed.
 
-A [schema case](#schema-cases) opens with its name, expectation and tags, which you can change
-here. The panel does not show its payload, and **Duplicate** is refused for it. Read and change the
-payload [from the API](#schema-cases-from-the-api).
+A [schema case](#schema-cases) opens with its schema and payload in place of the operation, the request
+and the response. Change either and **click "Save case"**. A schema the version does not have is named in red
+over the payload. A payload stored as `base64` is shown as it is stored: edit it in the
+[contract file](contract-files.mdx#schema-cases).
 
 **Duplicate**, at the bottom of the panel, copies the case as the row's **⋯** menu does.
 
@@ -418,13 +438,11 @@ In a repository, write them in a [contract file](contract-files.mdx#schema-cases
 and `pull` carry them, and [`apiome contract test`](contracts-cli.mdx#run-a-suite-of-contracts) runs
 them.
 
-Two things do not take schema cases yet:
+In the app, [add one](#add-a-schema-case) on the contract's page, or check a payload on the **Check** tab and
+[keep it](check-a-payload.mdx#keep-the-check).
 
-- the app lists them and changes their name, expectation and tags, but does not create one or edit
-  its payload — use a [contract file](contract-files.mdx#schema-cases) or
-  [the API](#schema-cases-from-the-api);
-- a consumer's [declared surface](contracts-gates.mdx#consumers) is made of operations, so a schema case adds
-  nothing to it.
+A consumer's [declared surface](contracts-gates.mdx#consumers) is made of operations, so a schema case adds
+nothing to it.
 
 ### What is stored, and what never is
 

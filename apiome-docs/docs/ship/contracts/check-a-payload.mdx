@@ -160,8 +160,8 @@ operations.
 | *Strictness and reading were not applied.* | The schema is not from an OpenAPI or Swagger document — a registry type, or an XML grammar. The payload is still validated as plain JSON Schema or XML. | Read **Payload is valid** or **Payload is invalid** and its findings. |
 | **The check could not run.** | The schema or the version could not be read. The banner says why. | **Click "Try again"**. |
 
-[**Ignore with a reason**](#ignore-a-finding) works here too. **Save as a contract case** does not
-yet: a contract case holds a request or a response, and the button says so.
+[**Ignore with a reason**](#ignore-a-finding) and [**Save as a contract case**](#keep-the-check) work here
+too.
 
 ### Ignore a finding
 
@@ -174,7 +174,8 @@ own ignore rules.
 
 ### Keep the check
 
-**Click "Save as a contract case"** to add the checked exchange to a
+**Click "Save as a contract case"** to add the checked exchange — or, under **A schema**, the checked payload
+with its schema — to a
 [saved contract](saved-contracts.mdx) of the same project, so it runs again later:
 
 1. **Choose the "Contract"**.
@@ -182,9 +183,11 @@ own ignore rules.
 3. Under **Expect**, keep **Valid**, or choose **Invalid** when the spec must reject this payload.
 4. **Click "Save case"**.
 
-Credential headers and cookies are replaced with a placeholder before the case is stored. The
+Credential headers and cookies, and secrets in a payload, are replaced with a placeholder before the case is stored. The
 button shows only for roles that can edit contracts (**Contracts** → **Edit**), and works for a
-check built on **Request and response** or from an exchange document; when the project has no
+check built on **Request and response** or from an exchange document, and for a payload checked against a
+schema of the version's OpenAPI document. After you change a checked payload, check it again first. A Catalog
+item can be checked but not saved: a contract belongs to a project. When the project has no
 contract yet, the dialog gives the `apiome contract push` command that creates one.
 
 ### The same, from anywhere

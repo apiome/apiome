@@ -151,8 +151,8 @@ export function IgnoreDialog({
 export interface SaveRequest {
   /** The project's handle, for the contract picker. */
   project: string;
-  /** What is saved, for the dialog's lead: `exchange` or `trace`. */
-  what: 'exchange' | 'trace';
+  /** What is saved, for the dialog's words: an `exchange`, a `trace`, or a `payload` for a schema (SCT-9.8). */
+  what: 'exchange' | 'trace' | 'payload';
   /** The name the case starts with. */
   name: string;
   /** Whether the spec must accept it; `null` when there is no choice (a trace is always valid). */
@@ -162,6 +162,13 @@ export interface SaveRequest {
   /** The revision's message. */
   message: string;
 }
+
+/** The dialog's lead, by what is saved. */
+const SAVE_LEAD: Record<SaveRequest['what'], string> = {
+  exchange: 'Add this exchange to a contract so it runs again later.',
+  trace: 'The whole trace becomes one case, checked step by step.',
+  payload: 'Add this payload and its schema to a contract so it runs again when the schema changes.',
+};
 
 /**
  * Save what was checked as a case of a contract.
@@ -234,7 +241,7 @@ export function SaveCaseDialog({
         <DialogHeader>
           <DialogTitle>Save as a contract case</DialogTitle>
           <DialogDescription>
-            {request?.what === 'trace' ? 'The whole trace becomes one case, checked step by step.' : 'Add this exchange to a contract so it runs again later.'}
+            {SAVE_LEAD[request?.what ?? 'exchange']}
           </DialogDescription>
         </DialogHeader>
         <DialogBody>
@@ -304,8 +311,9 @@ export function SaveCaseDialog({
               </div>
             ) : null}
             <Alert role="note" variant="info">
-              <strong>Before it is stored:</strong> credential headers and cookies are replaced with a placeholder. The case lists what was
-              replaced.
+              <strong>Before it is stored:</strong>{' '}
+              {request?.what === 'payload' ? 'secrets in the payload are' : 'credential headers and cookies are'} replaced with a placeholder. The
+              case lists what was replaced.
             </Alert>
             {saveError ? (
               <Alert variant="warn" role="alert" data-testid="ctk-save-error">

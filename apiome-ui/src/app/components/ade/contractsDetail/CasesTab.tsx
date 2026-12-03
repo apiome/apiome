@@ -4,7 +4,8 @@
  * The **Cases** tab of a contract's page (SCT-6.4, #7406), to
  * `docs/mockups/contract-testing/contract.html`: the contract's cases in order, each with its
  * operation, expectation and last verdict, a switch that enables or disables it, and a ⋯ menu to
- * duplicate, move or delete it. A case that resolves to no operation in the bound version says why
+ * duplicate, move or delete it. A schema case (SCT-9.8) names its schema there, and the **Kind** box
+ * narrows to one kind of case. A case that resolves to no operation in the bound version says why
  * and offers **Pick the operation**.
  *
  * The tab holds only what narrows the table (the search box, the chip, the page) and the row being
@@ -21,9 +22,12 @@ import {
   CASES_PAGE_SIZE,
   CASE_FILTERS,
   CASE_FILTER_LABEL,
+  CASE_KIND_FILTERS,
+  CASE_KIND_LABEL,
   filterCases,
   movedOrder,
   type CaseFilter,
+  type CaseKindFilter,
   type CaseRow,
 } from '@lib/contracts-detail';
 
@@ -65,15 +69,16 @@ export function CasesTab(props: CasesTabProps) {
   const { rows, canEdit, busyCase } = props;
   const [search, setSearch] = React.useState('');
   const [filter, setFilter] = React.useState<CaseFilter>('all');
+  const [kind, setKind] = React.useState<CaseKindFilter>('all');
   const [page, setPage] = React.useState(0);
   const [dragging, setDragging] = React.useState<string | null>(null);
   const [over, setOver] = React.useState<string | null>(null);
 
-  const shown = React.useMemo(() => (rows ? filterCases(rows, filter, search) : []), [rows, filter, search]);
+  const shown = React.useMemo(() => (rows ? filterCases(rows, filter, search, kind) : []), [rows, filter, search, kind]);
   const pages = Math.max(1, Math.ceil(shown.length / CASES_PAGE_SIZE));
   const at = Math.min(page, pages - 1);
   const visible = shown.slice(at * CASES_PAGE_SIZE, (at + 1) * CASES_PAGE_SIZE);
-  const narrowed = filter !== 'all' || search.trim() !== '';
+  const narrowed = filter !== 'all' || kind !== 'all' || search.trim() !== '';
   const order = (rows ?? []).map((row) => row.item.id);
   // A drop lands where the reader sees it only when every case is in view.
   const draggable = canEdit && !narrowed && rows !== null && rows.length > 1;
@@ -138,6 +143,22 @@ export function CasesTab(props: CasesTabProps) {
             </button>
           ))}
         </div>
+        <select
+          className="ppub-select crs-filter"
+          aria-label="Kind"
+          value={kind}
+          onChange={(event) => {
+            setKind(event.target.value as CaseKindFilter);
+            setPage(0);
+          }}
+          data-testid="ctd-kind"
+        >
+          {CASE_KIND_FILTERS.map((option) => (
+            <option key={option} value={option}>
+              {CASE_KIND_LABEL[option]}
+            </option>
+          ))}
+        </select>
       </div>
 
       {props.staleNote ? (
@@ -151,13 +172,14 @@ export function CasesTab(props: CasesTabProps) {
           variant="compact"
           titleAs="h2"
           title="No case matches."
-          description="Clear the search and the filter to see every case."
+          description="Clear the search and the filters to see every case."
           action={
             <Button
               variant="outline"
               onClick={() => {
                 setSearch('');
                 setFilter('all');
+                setKind('all');
               }}
               data-testid="ctd-clear"
             >
@@ -178,7 +200,7 @@ export function CasesTab(props: CasesTabProps) {
                   </th>
                 ) : null}
                 <th scope="col">Case</th>
-                <th scope="col">Operation</th>
+                <th scope="col">Operation or schema</th>
                 <th scope="col">Expect</th>
                 <th scope="col">{props.verdictHeading}</th>
                 {canEdit ? <th scope="col">On</th> : null}
@@ -287,7 +309,8 @@ interface CaseTableRowProps {
  */
 function CaseTableRow(props: CaseTableRowProps) {
   const { row, canEdit, busy } = props;
-  const { item, operation, verdict, unresolved } = row;
+  const { item, operation, schema, verdict, unresolved } = row;
+  const said = item.kind === 'trace' ? 'workflow trace' : item.kind === 'schema' ? 'payload for a schema' : null;
   return (
     <tr
       className={props.dropTarget ? 'ctd-row ctd-row--drop' : item.enabled ? 'ctd-row' : 'ctd-row ctd-row--off'}
@@ -330,13 +353,18 @@ function CaseTableRow(props: CaseTableRowProps) {
           {item.name}
         </button>
         <span className="ppx__muted ctl-contract__sub">
-          {item.kind === 'trace' ? 'workflow trace' : null}
-          {item.kind === 'trace' && item.tags.length ? ' · ' : null}
+          {said}
+          {said && item.tags.length ? ' · ' : null}
           {item.tags.length ? `tags: ${item.tags.join(', ')}` : null}
         </span>
       </th>
       <td>
-        {operation ? (
+        {schema !== null ? (
+          <span className="ctd-operation" data-testid={`ctd-schema-${item.id}`}>
+            <Badge variant="outline">Schema</Badge>
+            <span className="ppx__mono">{schema}</span>
+          </span>
+        ) : operation ? (
           <span className="ctd-operation">
             {operation.method ? <MethodChip method={operation.method} /> : null}
             <span className="ppx__mono">{operation.path || operation.operationId}</span>
@@ -346,12 +374,12 @@ function CaseTableRow(props: CaseTableRowProps) {
         )}
         {unresolved ? (
           <span className="ctd-unresolved" data-testid={`ctd-unresolved-${item.id}`}>
-            No operation{props.boundVersion ? ` in ${props.boundVersion}` : ''}: {unresolved}
+            {schema !== null ? 'Schema not' : 'No operation'}{props.boundVersion ? ` in ${props.boundVersion}` : ''}: {unresolved}
             {canEdit ? (
               <>
                 {' · '}
                 <button type="button" className="ctc-link" onClick={() => props.onOpen(item.id, true)} data-testid={`ctd-pick-${item.id}`}>
-                  Pick the operation
+                  {schema !== null ? 'Pick another schema' : 'Pick the operation'}
                 </button>
               </>
             ) : null}

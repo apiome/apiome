@@ -79,6 +79,8 @@ export interface ReportEntry {
   verdict: Verdict;
   expect: string;
   resolution: Resolution;
+  /** For a schema case of a run (SCT-9.6): the schema its payload was checked against; else `null`. */
+  schema: { name: string | null; pointer: string | null } | null;
   findings: Finding[];
   unchecked: UncheckedPart[];
   /** Why the verdict is what it is, when the report says. */
@@ -147,6 +149,7 @@ export function readReport(body: unknown): CheckReport | null {
     if (!isObject(raw)) return [];
     const resolution = isObject(raw.resolution) ? raw.resolution : {};
     const request = isObject(raw.request) ? raw.request : {};
+    const target = isObject(raw.target) ? raw.target : {};
     return [
       {
         index: typeof raw.index === 'number' ? raw.index : position,
@@ -166,6 +169,7 @@ export function readReport(body: unknown): CheckReport | null {
             ? resolution.candidates.flatMap((item) => readOperation(item) ?? [])
             : [],
         },
+        schema: raw.kind === 'schema' ? { name: text(target.name), pointer: text(target.pointer) } : null,
         findings: Array.isArray(raw.findings) ? raw.findings.flatMap((item) => readFinding(item) ?? []) : [],
         unchecked: Array.isArray(raw.unchecked)
           ? raw.unchecked.flatMap((item) =>

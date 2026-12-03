@@ -10,7 +10,9 @@
  *   contract revision, what started it, strictness and reading, how long it took — and the tiles;
  * * the cases worst first (chips All / Failed / Unchecked); the case picked (`?case=` keeps it) opens
  *   in the Check page's result view: the operation, the findings grouped by part, each with the spec
- *   fragment beside what the case has;
+ *   fragment beside what the case has. Schema cases (SCT-9.8) are grouped by their schema and open in
+ *   the payload test's result view; a schema the version no longer has says **Schema not in this
+ *   version**, with the names it does have;
  * * **Compare with the previous run** lists the cases whose verdict changed;
  * * **Download** (⋯) as JUnit XML, JSON or Markdown; **Run again** against this or another version,
  *   optionally with another strictness — the new run opens when it starts.
@@ -31,6 +33,7 @@ import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { useMyPermissions } from '@/app/components/ade/access/useMyPermissions';
 import { ContractTestingTabs } from '@/app/components/ade/contractsOverview/ContractTestingTabs';
 import { EntryResult } from '@/app/components/ade/contractsCheck/ResultCard';
+import { SchemaEntryResult } from '@/app/components/ade/dashboard/test-bench/SchemaEntryResult';
 import { VERDICT_TEXT } from '@lib/contracts-check';
 import type { Json } from '@lib/contracts-check-payload';
 import { contractRoute, type ContractDetail, type RunRow } from '@lib/contracts-detail';
@@ -44,6 +47,7 @@ import {
   compareRuns,
   downloadBlocker,
   filterRunCases,
+  groupRunCases,
   historyVerdict,
   runBanner,
   runCaseRows,
@@ -58,6 +62,7 @@ import {
   type RunDownloadFormat,
 } from '@lib/contracts-runs';
 import { readRunLive, type CaseLive } from '@lib/contracts-live';
+import { missingSchema, schemaEntryOf, type MissingSchema } from '@lib/contracts-schema-case';
 import { RunAgainDialog } from './RunAgainDialog';
 import {
   failed,
@@ -115,6 +120,40 @@ function LiveCase({ live }: { live: CaseLive }) {
             </div>
           ))}
         </div>
+      )}
+    </div>
+  );
+}
+
+/** The most schema names **Schema not in this version** lists; the rest are counted. */
+export const MAX_SCHEMA_NAMES = 30;
+
+/**
+ * A schema case whose schema the checked version does not have: what it has instead.
+ *
+ * @param props - What the report says, and the version.
+ * @returns The note over the case's findings.
+ */
+function MissingSchemaNote({ missing, version }: { missing: MissingSchema; version: string | null }) {
+  const shown = missing.names.slice(0, MAX_SCHEMA_NAMES);
+  const more = missing.names.length - shown.length;
+  return (
+    <div className="crn-missing-schema" data-testid="crn-missing-schema">
+      <h3 className="ctk-caps">Schema not in this version</h3>
+      {shown.length > 0 ? (
+        <>
+          <p className="ppub-hint">{version ?? 'The version'} has these schemas:</p>
+          <ul className="crn-missing-schema__names">
+            {shown.map((name) => (
+              <li key={name}>
+                <code className="ctk-code">{name}</code>
+              </li>
+            ))}
+          </ul>
+          {more > 0 ? <p className="ppub-hint">and {more} more.</p> : null}
+        </>
+      ) : (
+        <p className="ppub-hint">Change the schema on the contract to one the version has.</p>
       )}
     </div>
   );
@@ -287,11 +326,15 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
   const { run, report } = detail;
   const banner = runBanner(run, report, previous ?? null);
   const rows = report ? runCaseRows(report) : [];
-  const shownRows = filterRunCases(rows, filter);
+  const groups = groupRunCases(filterRunCases(rows, filter));
+  const grouped = groups.some((group) => group.schema !== null);
+  const shownRows = groups.flatMap((group) => group.rows);
   const pages = Math.max(1, Math.ceil(shownRows.length / RUN_CASES_PAGE));
   const pageRows = shownRows.slice(page * RUN_CASES_PAGE, (page + 1) * RUN_CASES_PAGE);
   const picked = caseIndex !== null && rows.some((row) => row.index === caseIndex) ? caseIndex : (rows[0]?.index ?? null);
   const entry = report && picked !== null ? (report.entries.find((item) => item.index === picked) ?? null) : null;
+  const schemaEntry = entry ? schemaEntryOf(entry, run) : null;
+  const missing = schemaEntry ? missingSchema(schemaEntry.findings) : null;
   // A live run's entry also says what happened to the case's request, and holds both responses.
   const liveCase = entry && report ? (detail.live[report.entries.indexOf(entry)] ?? null) : null;
   const liveRun = readRunLive(run.live);
@@ -468,30 +511,43 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
                       <thead>
                         <tr>
                           <th scope="col">Case</th>
-                          <th scope="col">Operation</th>
+                          <th scope="col">Operation or schema</th>
                           <th scope="col">Verdict</th>
                           <th scope="col">Findings</th>
                         </tr>
                       </thead>
-                      <tbody>
-                        {pageRows.map((row) => (
-                          <tr key={row.index} aria-current={row.index === picked ? 'true' : undefined} data-testid={`crn-case-${row.index}`}>
-                            <th scope="row">
-                              <button type="button" className="ctk-rows__open crn-case__open" onClick={() => router.replace(runRoute(slug, run.number, row.index), { scroll: false })}>
-                                {row.name}
-                                <span className="sr-only"> — show its findings</span>
-                              </button>
-                            </th>
-                            <td className="ppx__mono">{row.operation}</td>
-                            <td>
-                              <Badge status={VERDICT_TEXT[row.verdict].status} dot>
-                                {VERDICT_TEXT[row.verdict].label}
-                              </Badge>
-                            </td>
-                            <td>{row.findings}</td>
-                          </tr>
-                        ))}
-                      </tbody>
+                      {groups.map((group) => {
+                        const inPage = group.rows.filter((row) => pageRows.includes(row));
+                        return inPage.length === 0 ? null : (
+                          <tbody key={group.title}>
+                            {grouped ? (
+                              <tr className="crn-group" data-testid="crn-group">
+                                <th scope="rowgroup" colSpan={4}>
+                                  {group.title} <span className="ppx__meta">· {group.tally}</span>
+                                  {group.missing ? <span className="crn-group__missing"> · Schema not in this version</span> : null}
+                                </th>
+                              </tr>
+                            ) : null}
+                            {inPage.map((row) => (
+                              <tr key={row.index} aria-current={row.index === picked ? 'true' : undefined} data-testid={`crn-case-${row.index}`}>
+                                <th scope="row">
+                                  <button type="button" className="ctk-rows__open crn-case__open" onClick={() => router.replace(runRoute(slug, run.number, row.index), { scroll: false })}>
+                                    {row.name}
+                                    <span className="sr-only"> — show its findings</span>
+                                  </button>
+                                </th>
+                                <td className="ppx__mono">{row.operation}</td>
+                                <td>
+                                  <Badge status={VERDICT_TEXT[row.verdict].status} dot>
+                                    {VERDICT_TEXT[row.verdict].label}
+                                  </Badge>
+                                </td>
+                                <td>{row.findings}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        );
+                      })}
                     </table>
                   </div>
                 )}
@@ -526,10 +582,15 @@ export function RunClient({ slug, number, caseIndex }: RunClientProps) {
                     </div>
                     {entry.expect === 'invalid' ? <span className="ppub-hint">The spec must refuse this case.</span> : null}
                   </div>
-                  <EntryResult
-                    entry={entry}
-                    props={{ document, specHref: null, ignore: [], sentLabel: liveCase?.outcome === 'answered' ? 'Target answered' : 'Case has' }}
-                  />
+                  {missing ? <MissingSchemaNote missing={missing} version={run.version_label} /> : null}
+                  {schemaEntry ? (
+                    <SchemaEntryResult entry={schemaEntry} sentLabel="Case has" />
+                  ) : (
+                    <EntryResult
+                      entry={entry}
+                      props={{ document, specHref: null, ignore: [], sentLabel: liveCase?.outcome === 'answered' ? 'Target answered' : 'Case has' }}
+                    />
+                  )}
                   {liveCase ? <LiveCase live={liveCase} /> : null}
                   <p className="ppub-hint">
                     <Link className="ctk-link" href={contractRoute(slug)}>

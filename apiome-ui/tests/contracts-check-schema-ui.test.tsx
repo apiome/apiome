@@ -214,8 +214,8 @@ describe('Against: An operation or A schema', () => {
 
     const save = await screen.findByTestId('ctk-save');
     expect(save).toBeDisabled();
-    expect(save).toHaveAttribute('title', expect.stringContaining('cannot be saved as one yet'));
-    expect(screen.getByTestId('ctk-save-why-line')).toHaveTextContent('A contract case holds a request or a response.');
+    expect(save).toHaveAttribute('title', 'Check a payload first.');
+    expect(screen.getByTestId('ctk-save-why-line')).toHaveTextContent('Check a payload first.');
 
     fireEvent.change(screen.getByLabelText('Payload editor'), { target: { value: fixture.payload } });
     expect(screen.getByTestId('ctk-check')).toBeEnabled();

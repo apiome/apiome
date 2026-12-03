@@ -64,13 +64,15 @@ describe('commands outside `apiome contract` that a Contracts page does too (SCT
   }
   const rows = (REAL.ledger as unknown as { otherCommands?: OtherCommandRow[] }).otherCommands ?? [];
 
-  it('lists `apiome schema test` on the Check page', () => {
-    expect(rows).toContainEqual({
-      command: 'schema test',
-      ui: '/ade/dashboard/contracts/check',
-      bff: 'POST /api/schemas/validate',
-      rest: 'POST /v1/tenants/{tenant}/schemas/{ref}/validate',
-    });
+  it('lists `apiome schema test` on the Check page and in the case editor (SCT-9.8)', () => {
+    for (const ui of ['/ade/dashboard/contracts/check', '/ade/dashboard/contracts/contracts/[slug]']) {
+      expect(rows).toContainEqual({
+        command: 'schema test',
+        ui,
+        bff: 'POST /api/schemas/validate',
+        rest: 'POST /v1/tenants/{tenant}/schemas/{ref}/validate',
+      });
+    }
   });
 
   it('holds each row to a real page, a real route, the CLI reference and its own group', () => {

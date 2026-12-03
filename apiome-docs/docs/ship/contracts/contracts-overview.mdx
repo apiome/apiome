@@ -9,7 +9,8 @@ import Screenshot from '@site/src/components/Screenshot';
 
 **Contracts** checks the requests and responses you rely on against your project's spec: an OpenAPI
 operation, or the steps of an Arazzo workflow. A **contract** is a set of those requests and
-responses, called **cases**, that you expect to keep working. Apiome checks each case and shows
+responses, called **cases**, that you expect to keep working. A case can also be
+[a payload on its own](#three-kinds-of-case). Apiome checks each case and shows
 what differs, finding by finding. Nothing is sent to your API: Contracts reads what you already
 have.
 
@@ -37,6 +38,16 @@ All three run the same check, so they give the same verdict.
 | **CI** | `apiome contract test ./contracts`, or the GitHub Action, on every pull request. | [Contracts in CI](contracts-ci.mdx) |
 
 The same checks are in the REST API, and an MCP-connected agent can run them.
+
+## Three kinds of case
+
+| A case holds | It is checked against | Read |
+| --- | --- | --- |
+| **A request or response** (or both) | The operation it calls. | [Cases](saved-contracts.mdx#cases) |
+| **A payload for a schema** — an object, a fixture, a queue message | One schema of the version. No method, path or status. | [Schema cases](saved-contracts.mdx#schema-cases) |
+| **A workflow trace** | The steps of an Arazzo workflow. | [Trace cases](workflow-traces.mdx#trace-cases-in-a-saved-contract) |
+
+One contract can hold all three. A run checks them together.
 
 ## The section
 

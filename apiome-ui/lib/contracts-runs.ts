@@ -15,6 +15,7 @@ import type { Picked } from '@lib/contracts-list';
 import { couldNotConnect, liveTargetText, readCaseLive, readRunLive, type CaseLive } from '@lib/contracts-live';
 import { CONTRACTS_ROUTE, formatRunWhen } from '@lib/contracts-overview';
 import { isContractSlug } from '@lib/contracts-proxy';
+import { entrySchema, missingSchema } from '@lib/contracts-schema-case';
 
 // --- addresses ------------------------------------------------------------------------------------------------
 
@@ -569,8 +570,12 @@ export interface RunCaseRow {
   /** The case's index in the run's report. */
   index: number;
   name: string;
-  /** `METHOD /path` of the operation it resolved to, else the call it made. */
+  /** `METHOD /path` of the operation it resolved to, else the call it made; for a schema case, its schema. */
   operation: string;
+  /** The schema of a schema case (SCT-9.8), which the table groups by; else `null`. */
+  schema: string | null;
+  /** Whether the version does not have that schema. */
+  schemaMissing: boolean;
   verdict: Verdict;
   /** E.g. `2 errors`, `no operation`, `rejected as expected`, `1 ignored`. */
   findings: string;
@@ -584,9 +589,10 @@ function findingsCell(entry: ReportEntry): string {
   const errors = live.filter((finding) => finding.severity === 'error').length;
   const ignored = entry.findings.length - live.length;
   if (entry.verdict === 'unchecked') {
-    if (!entry.resolution.operation) return 'no operation';
+    if (!entry.schema && !entry.resolution.operation) return 'no operation';
     return entry.unchecked.length ? `${entry.unchecked.length} part${entry.unchecked.length === 1 ? '' : 's'} unchecked` : 'not checked';
   }
+  if (missingSchema(live)) return 'schema not in this version';
   // A case the spec must refuse passes because of its errors.
   if (entry.expect === 'invalid' && entry.verdict === 'passed') return 'rejected as expected';
   if (errors) return `${errors} error${errors === 1 ? '' : 's'}`;
@@ -606,9 +612,13 @@ export function runCaseRows(report: CheckReport): RunCaseRow[] {
     .map((entry) => ({
       index: entry.index,
       name: entry.name ?? `Case ${entry.index + 1}`,
-      operation: entry.resolution.operation
-        ? `${entry.resolution.operation.method} ${entry.resolution.operation.path}`
-        : `${entry.method ?? ''} ${entry.target ?? ''}`.trim(),
+      operation:
+        entrySchema(entry) ??
+        (entry.resolution.operation
+          ? `${entry.resolution.operation.method} ${entry.resolution.operation.path}`
+          : `${entry.method ?? ''} ${entry.target ?? ''}`.trim()),
+      schema: entrySchema(entry),
+      schemaMissing: entry.schema !== null && missingSchema(entry.findings) !== null,
       verdict: entry.verdict,
       findings: findingsCell(entry),
     }))
@@ -624,6 +634,48 @@ export function runCaseRows(report: CheckReport): RunCaseRow[] {
  */
 export function filterRunCases(rows: readonly RunCaseRow[], filter: RunCaseFilter): RunCaseRow[] {
   return filter === 'all' ? [...rows] : rows.filter((row) => row.verdict === filter);
+}
+
+/** One group of a run's cases: the calls, or the payloads of one schema. */
+export interface RunCaseGroup {
+  /** The schema, or `null` for the cases that are requests, responses and traces. */
+  schema: string | null;
+  /** The group's heading, e.g. `Schema Order`. */
+  title: string;
+  /** E.g. `1 of 3 failed`, `3 passed`. */
+  tally: string;
+  /** Whether the version does not have the schema. */
+  missing: boolean;
+  rows: RunCaseRow[];
+}
+
+/** How a group's cases went, its worst verdict first. */
+function groupTally(rows: readonly RunCaseRow[]): string {
+  for (const verdict of ['failed', 'unchecked'] as const) {
+    const hit = rows.filter((row) => row.verdict === verdict).length;
+    if (hit) return `${hit} of ${rows.length} ${verdict}`;
+  }
+  return `${rows.length} passed`;
+}
+
+/**
+ * A run's cases with its schema cases grouped by schema. The group holding the worst case is first, and
+ * inside a group the cases keep their order (worst first).
+ *
+ * @param rows - The rows, worst first (`runCaseRows`), narrowed or not.
+ * @returns The groups; one without a schema case is a single group.
+ */
+export function groupRunCases(rows: readonly RunCaseRow[]): RunCaseGroup[] {
+  const groups = new Map<string | null, RunCaseRow[]>();
+  // A Map keeps the order of first sight, and the first row seen of a group is its worst.
+  for (const row of rows) groups.set(row.schema, [...(groups.get(row.schema) ?? []), row]);
+  return [...groups].map(([schema, members]) => ({
+    schema,
+    title: schema === null ? 'Requests, responses and traces' : `Schema ${schema}`,
+    tally: groupTally(members),
+    missing: schema !== null && members.some((row) => row.schemaMissing),
+    rows: members,
+  }));
 }
 
 // --- compare with the previous run -------------------------------------------------------------------------------

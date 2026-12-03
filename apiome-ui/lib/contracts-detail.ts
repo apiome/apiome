@@ -37,6 +37,7 @@ import {
 } from '@lib/contracts-list';
 import { formatRunWhen, policyText, type ContractRef, type ContractRow } from '@lib/contracts-overview';
 import { couldNotConnect } from '@lib/contracts-live';
+import { caseSchema, missingSchema, payloadBody, payloadForm, schemaCaseOf } from '@lib/contracts-schema-case';
 
 // --- the address -------------------------------------------------------------------------------------
 
@@ -124,11 +125,16 @@ export interface ContractDetail extends Omit<ContractRow, 'revision'> {
 export interface ContractCase {
   id: string;
   position: number;
-  /** `exchange`: one exchange; `trace`: a recorded run of an Arazzo workflow. */
-  kind: 'exchange' | 'trace';
+  /**
+   * `exchange`: one exchange; `trace`: a recorded run of an Arazzo workflow; `schema`: a payload checked
+   * against a schema (SCT-9.6).
+   */
+  kind: 'exchange' | 'trace' | 'schema';
   name: string;
   exchange: Json | null;
   trace: Json | null;
+  /** A schema case's `apiome.contract.payload/v1` document; `null` for the other kinds. */
+  payload?: Json | null;
   expect: string;
   /** The operation picked by hand, or `null` to detect it from the request. */
   operation: Json | null;
@@ -370,6 +376,18 @@ export const CASE_FILTER_LABEL: Record<CaseFilter, string> = {
   disabled: 'Disabled',
 };
 
+/** The kinds the Cases toolbar narrows to. */
+export const CASE_KIND_FILTERS = ['all', 'exchange', 'schema', 'trace'] as const;
+export type CaseKindFilter = (typeof CASE_KIND_FILTERS)[number];
+
+/** How each kind reads in the toolbar. */
+export const CASE_KIND_LABEL: Record<CaseKindFilter, string> = {
+  all: 'Any kind',
+  exchange: 'Requests and responses',
+  schema: 'Payloads for a schema',
+  trace: 'Workflow traces',
+};
+
 /** How many cases the table shows at a time. */
 export const CASES_PAGE_SIZE = 25;
 
@@ -453,8 +471,10 @@ export function caseOperation(item: ContractCase, resolved: OperationRef | Json 
 export interface CaseRow {
   item: ContractCase;
   operation: CaseOperation | null;
+  /** The schema a schema case names, shown where the others show their operation; else `null`. */
+  schema: string | null;
   verdict: VerdictBadge;
-  /** Why the case resolves to no operation in the bound version, or `null`. */
+  /** Why the case resolves to no operation (or no schema) in the bound version, or `null`. */
   unresolved: string | null;
 }
 
@@ -470,6 +490,7 @@ export function caseVerdict(item: ContractCase, entry: ReportEntry | undefined):
   if (!item.enabled) return { label: 'Disabled', status: 'disabled' };
   if (!entry) return { label: 'Not run yet', status: 'unknown' };
   if (entry.verdict === 'unchecked') return { label: 'Unchecked', status: 'warn' };
+  if (entry.verdict === 'failed' && missingSchema(entry.findings)) return { label: 'Failed · schema missing', status: 'failed' };
   if (entry.verdict === 'passed') {
     return { label: item.expect === 'invalid' ? 'Passed · rejected as expected' : 'Passed', status: 'passed' };
   }
@@ -493,6 +514,11 @@ export function caseRows(cases: readonly ContractCase[], run: RunCases | null, a
   return cases.map((item) => {
     const entry = run?.entries.get(item.id);
     const advised = advice.get(item.id);
+    const schema = caseSchema(item);
+    if (schema !== null) {
+      const unresolved = advised ? (advised.resolved ? null : advised.reason) : (missingSchema(entry?.findings ?? [])?.message ?? null);
+      return { item, operation: null, schema, verdict: caseVerdict(item, entry), unresolved };
+    }
     const resolved = advised ? advised.operation : (entry?.resolution.operation ?? null);
     const unresolved = advised
       ? advised.resolved
@@ -502,7 +528,7 @@ export function caseRows(cases: readonly ContractCase[], run: RunCases | null, a
         ? entry.resolution.reason || 'No operation matches this case.'
         : null;
     const verdict = advised && !advised.resolved && item.enabled ? { label: 'Unchecked', status: 'warn' } : caseVerdict(item, entry);
-    return { item, operation: caseOperation(item, resolved), verdict, unresolved };
+    return { item, operation: caseOperation(item, resolved), schema: null, verdict, unresolved };
   });
 }
 
@@ -511,17 +537,19 @@ export function caseRows(cases: readonly ContractCase[], run: RunCases | null, a
  *
  * @param rows - Every row.
  * @param filter - The chip.
- * @param search - The search box: part of a name, a tag, a path or an operationId.
+ * @param search - The search box: part of a name, a tag, a path, an operationId or a schema.
+ * @param kind - The kind of case to keep.
  * @returns The rows to show, in order.
  */
-export function filterCases(rows: readonly CaseRow[], filter: CaseFilter, search: string): CaseRow[] {
+export function filterCases(rows: readonly CaseRow[], filter: CaseFilter, search: string, kind: CaseKindFilter = 'all'): CaseRow[] {
   const needle = search.trim().toLowerCase();
   return rows.filter((row) => {
     if (filter === 'failing' && row.verdict.status !== 'failed') return false;
     if (filter === 'unchecked' && row.verdict.status !== 'warn') return false;
     if (filter === 'disabled' && row.item.enabled) return false;
+    if (kind !== 'all' && row.item.kind !== kind) return false;
     if (!needle) return true;
-    const haystack = [row.item.name, ...row.item.tags, row.operation?.path, row.operation?.operationId, row.operation?.method];
+    const haystack = [row.item.name, ...row.item.tags, row.operation?.path, row.operation?.operationId, row.operation?.method, row.schema];
     return haystack.some((value) => typeof value === 'string' && value.toLowerCase().includes(needle));
   });
 }
@@ -573,8 +601,19 @@ export const MAX_CASE_NAME = 200;
 export const MAX_TAGS = 50;
 export const MAX_TAG_LENGTH = 100;
 
+/** What a new case can hold: the editor asks first. */
+export type NewCaseKind = 'exchange' | 'schema';
+
+/** How the editor asks what a new case holds. */
+export const NEW_CASE_KIND_LABEL: Record<NewCaseKind, string> = {
+  exchange: 'A request or response',
+  schema: 'A payload for a schema',
+};
+
 /** What the case editor holds, as typed. */
 export interface CaseForm {
+  /** What the case holds: `exchange` edits `operation` and `exchange`; `schema` edits `schema` and `payload`. */
+  kind: NewCaseKind;
   name: string;
   /** An operationId or `METHOD /path`; `''` detects it from the request. */
   operation: string;
@@ -582,6 +621,10 @@ export interface CaseForm {
   /** Tags, separated by commas. */
   tags: string;
   exchange: ExchangeForm;
+  /** A component schema's name or a JSON Pointer; `''` when none is picked. */
+  schema: string;
+  /** The payload, as text. */
+  payload: string;
 }
 
 /**
@@ -694,7 +737,7 @@ export function exchangeForm(exchange: Json | null): ExchangeForm | null {
 /** The editor's starting point for a case. */
 export interface CaseEditing {
   form: CaseForm;
-  /** Whether the request and response can be edited in the form. */
+  /** Whether what the case holds can be edited in the form. */
   formed: boolean;
 }
 
@@ -702,20 +745,29 @@ export interface CaseEditing {
  * What the editor opens with.
  *
  * @param item - The case to edit, or `null` for a new one.
- * @returns The form and whether its request and response are editable.
+ * @returns The form and whether what the case holds is editable.
  */
 export function caseEditing(item: ContractCase | null): CaseEditing {
-  if (!item) return { form: { name: '', operation: '', expect: 'valid', tags: '', exchange: { ...EMPTY_FORM } }, formed: true };
+  if (!item) {
+    return {
+      form: { kind: 'exchange', name: '', operation: '', expect: 'valid', tags: '', exchange: { ...EMPTY_FORM }, schema: '', payload: '' },
+      formed: true,
+    };
+  }
   const exchange = item.kind === 'exchange' ? exchangeForm(item.exchange) : null;
+  const payload = item.kind === 'schema' ? payloadForm(item.payload ?? null) : null;
   return {
     form: {
+      kind: item.kind === 'schema' ? 'schema' : 'exchange',
       name: item.name,
       operation: hintText(item.operation),
       expect: item.expect === 'invalid' ? 'invalid' : 'valid',
       tags: item.tags.join(', '),
       exchange: exchange ?? { ...EMPTY_FORM },
+      schema: payload?.schema ?? caseSchema(item) ?? '',
+      payload: payload?.payload ?? '',
     },
-    formed: exchange !== null,
+    formed: exchange !== null || payload !== null,
   };
 }
 
@@ -740,6 +792,14 @@ export type CaseSave = { ok: true; body: Json | null } | { ok: false; problems: 
  * @returns The case, or every reason it cannot be saved (in the order of the form).
  */
 export function newCaseBody(form: CaseForm): CaseSave {
+  if (form.kind === 'schema') {
+    const problems = [...caseFieldProblems(form), ...(form.schema ? [] : ['Choose a schema.'])];
+    const { body, problem } = payloadBody(form.payload);
+    if (problem) problems.push(problem);
+    if (problems.length || !body) return { ok: false, problems };
+    const tags = tagsOf(form.tags);
+    return { ok: true, body: { ...schemaCaseOf({ schema: form.schema, body, name: form.name, expect: form.expect }), ...(tags.length ? { tags } : {}) } };
+  }
   const built = buildExchange(form.exchange, operationHint(form.operation));
   const problems = [...caseFieldProblems(form), ...built.problems];
   if (problems.length || !built.exchange) return { ok: false, problems };
@@ -749,11 +809,11 @@ export function newCaseBody(form: CaseForm): CaseSave {
 
 /**
  * What an edit changes, for `PATCH …/cases/{id}`: only the fields that differ from the stored case,
- * so a rename never sends (and never re-redacts) the exchange.
+ * so a rename never sends (and never re-redacts) the exchange or the payload.
  *
  * @param item - The stored case.
  * @param form - The form now.
- * @param formed - Whether the request and response are edited in the form.
+ * @param formed - Whether what the case holds is edited in the form.
  * @returns The changed fields (`null` when nothing changed), or every reason it cannot be saved.
  */
 export function caseChanges(item: ContractCase, form: CaseForm, formed: boolean): CaseSave {
@@ -763,6 +823,18 @@ export function caseChanges(item: ContractCase, form: CaseForm, formed: boolean)
   if (form.name.trim() !== item.name) body.name = form.name.trim();
   if (form.expect !== start.expect) body.expect = form.expect;
   if (canonical(tagsOf(form.tags)) !== canonical(item.tags)) body.tags = tagsOf(form.tags);
+  if (item.kind === 'schema') {
+    if (formed && (form.schema !== start.schema || form.payload !== start.payload)) {
+      const before = isObject(item.payload?.body) ? item.payload.body : null;
+      const built = payloadBody(form.payload, before);
+      if (!form.schema) problems.push('Choose a schema.');
+      if (built.problem) problems.push(built.problem);
+      // The server keeps the document's name and expectation, or takes the ones sent beside it.
+      else body.payload = { schema: form.schema, body: built.body };
+    }
+    if (problems.length) return { ok: false, problems };
+    return { ok: true, body: Object.keys(body).length ? body : null };
+  }
   const hint = operationHint(form.operation);
   if (form.operation.trim() !== start.operation) body.operation = hint;
   if (formed && item.kind === 'exchange' && canonical(form.exchange) !== canonical(start.exchange)) {
@@ -782,7 +854,7 @@ export function caseChanges(item: ContractCase, form: CaseForm, formed: boolean)
  *
  * @param item - The case to copy.
  * @param names - The names the contract's cases already have.
- * @returns The new case: the same exchange, expectation, tags and switch, named `… (copy)`.
+ * @returns The new case: the same exchange, trace or payload, expectation, tags and switch, named `… (copy)`.
  */
 export function duplicateOf(item: ContractCase, names: readonly string[]): Json {
   const stem = `${item.name} (copy`;
@@ -790,7 +862,21 @@ export function duplicateOf(item: ContractCase, names: readonly string[]): Json 
   for (let n = 2; names.includes(name); n += 1) name = `${stem} ${n})`;
   const shared = { name: name.slice(0, MAX_CASE_NAME), tags: item.tags, enabled: item.enabled };
   if (item.kind === 'trace') return { kind: 'trace', trace: item.trace, ...shared };
+  if (item.kind === 'schema') {
+    // A schema case keeps its name and expectation in its payload document.
+    return { kind: 'schema', payload: { ...(item.payload ?? {}), name: shared.name }, tags: item.tags, enabled: item.enabled };
+  }
   return { ...(item.exchange ?? {}), ...(item.operation ? { operation: item.operation } : {}), expect: item.expect, ...shared };
+}
+
+/**
+ * The name of a case as it is sent to be added.
+ *
+ * @param body - The case. A schema case keeps its name in its payload document.
+ * @returns The name.
+ */
+export function addedCaseName(body: Json): string {
+  return text(body.name) ?? (isObject(body.payload) ? text(body.payload.name) : null) ?? 'the case';
 }
 
 /**
@@ -886,6 +972,7 @@ function caseLines(item: Json): Map<string, string> {
   if (isObject(content)) {
     for (const key of Object.keys(content)) {
       if (key === 'name' || key === 'expect' || key === 'operation' || (key === 'protocol' && content[key] === 'http')) continue;
+      if (item.kind === 'schema' && key === 'format') continue;
       walk(content[key], key);
     }
   }
@@ -1311,7 +1398,7 @@ export interface CaseWrite {
 }
 
 /** The fields of a case `PATCH /api/contracts/{slug}/cases/{id}` passes to REST. */
-const CASE_FIELDS = ['name', 'expect', 'operation', 'request', 'response', 'tags', 'enabled'] as const;
+const CASE_FIELDS = ['name', 'expect', 'operation', 'request', 'response', 'payload', 'tags', 'enabled'] as const;
 
 /**
  * Read the body of `PATCH /api/contracts/{slug}/cases/{id}`: the changed fields, the revision's
@@ -1337,6 +1424,7 @@ export function pickCaseUpdate(raw: unknown): Picked<CaseWrite> {
   for (const key of ['operation', 'request', 'response'] as const) {
     if (body[key] !== undefined && body[key] !== null && !objectOf(body[key])) return { ok: false, error: `${key} must be an object, or null to remove it.` };
   }
+  if (body.payload !== undefined && !objectOf(body.payload)) return { ok: false, error: 'payload must be an object.' };
   if (body.tags !== undefined && (!Array.isArray(body.tags) || body.tags.length > MAX_TAGS || !body.tags.every((tag) => typeof tag === 'string'))) {
     return { ok: false, error: `tags must be a list of at most ${MAX_TAGS} tags.` };
   }

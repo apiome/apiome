@@ -54,6 +54,8 @@ export interface SchemaTargetsPayload {
   schema_ref?: string;
   types?: SchemaTargetType[];
   operation_bodies?: SchemaOperationBodyTarget[];
+  /** The named schemas of the revision's OpenAPI document (SCT-9.3); empty for other formats. */
+  component_schemas?: { name: string; pointer: string }[];
   xml_document?: boolean;
   diagnostics?: BenchDiagnostic[];
   error?: string;

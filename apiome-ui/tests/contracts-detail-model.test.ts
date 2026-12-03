@@ -612,34 +612,3 @@ describe('the BFF’s calls to apiome-rest', () => {
     });
   });
 });
-
-describe('a schema case (SCT-9.6), until the workspace edits one (SCT-9.8)', () => {
-  // What `GET …/cases` answers for `kind: schema`: a payload document, and no exchange.
-  const SCHEMA_CASE = {
-    ...READ,
-    id: '7f0c2b0e-3a51-4c1d-9a55-0d2c5a8e4b11',
-    kind: 'schema',
-    name: 'One order',
-    exchange: null,
-    trace: null,
-    payload: { format: 'apiome.contract.payload/v1', name: 'One order', schema: 'Order', body: { json: { id: 1 } }, expect: 'valid' },
-    operation: null,
-    redactions: [],
-  } as unknown as ContractCase;
-
-  it('is listed with the other cases and names no operation', () => {
-    const rows = caseRows([READ, SCHEMA_CASE], null, NO_ADVICE);
-    expect(rows.map((row) => row.item.name)).toEqual([READ.name, 'One order']);
-    expect(rows[1].operation).toBeNull();
-    expect(filterCases(rows, 'all', 'one order').map((row) => row.item.id)).toEqual([SCHEMA_CASE.id]);
-  });
-
-  it('opens as stored: its name, expectation and tags can change, its payload cannot be formed', () => {
-    const editing = caseEditing(SCHEMA_CASE);
-    expect(editing.formed).toBe(false);
-    expect(editing.form.name).toBe('One order');
-    // A rename sends the name only, which the route takes for a schema case.
-    const save = caseChanges(SCHEMA_CASE, { ...editing.form, name: 'One order, renamed' }, editing.formed);
-    expect(save).toEqual({ ok: true, body: { name: 'One order, renamed' } });
-  });
-});

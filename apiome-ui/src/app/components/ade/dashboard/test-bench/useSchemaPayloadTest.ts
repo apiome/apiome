@@ -218,6 +218,8 @@ export interface SchemaPayloadTest {
   validating: boolean;
   /** The exact text the last passing validation ran over, or `null`. */
   validatedText: string | null;
+  /** The exact text the result on screen is about, whatever its verdict, or `null` without a result. */
+  checkedText: string | null;
   /**
    * Check the editor's payload against the picked schema.
    *
@@ -262,6 +264,7 @@ export function useSchemaPayloadTest({ surface, artifact, version, active, profi
   const [markers, setMarkers] = useState<BenchMarker[]>([]);
   const [validating, setValidating] = useState(false);
   const [validatedText, setValidatedText] = useState<string | null>(null);
+  const [checkedText, setCheckedText] = useState<string | null>(null);
   const [synthesis, setSynthesis] = useState<BenchSynthesisPayload | null>(null);
   const [generating, setGenerating] = useState(false);
   const [status, setStatus] = useState('');
@@ -282,6 +285,7 @@ export function useSchemaPayloadTest({ surface, artifact, version, active, profi
     setValidation(null);
     setMarkers([]);
     setValidatedText(null);
+    setCheckedText(null);
     setValidating(false);
   }, []);
 
@@ -399,6 +403,7 @@ export function useSchemaPayloadTest({ surface, artifact, version, active, profi
     setValidation(answer);
     setMarkers(answer && answer.ok !== false ? resultMarkers(answer, text) : []);
     setValidatedText(answer?.valid === true ? text : null);
+    setCheckedText(answer ? text : null);
   }, []);
 
   const validate = useCallback<SchemaPayloadTest['validate']>(
@@ -411,6 +416,7 @@ export function useSchemaPayloadTest({ surface, artifact, version, active, profi
       if (mine !== run.current) return answer;
       setValidating(false);
       setValidation(answer);
+      setCheckedText(payloadText);
       if (answer.ok === false) {
         setMarkers([]);
         setValidatedText(null);
@@ -502,6 +508,7 @@ export function useSchemaPayloadTest({ surface, artifact, version, active, profi
     markers,
     validating,
     validatedText,
+    checkedText,
     validate,
     forget,
     synthesis,
