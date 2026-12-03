@@ -55,7 +55,7 @@ jest.mock('@monaco-editor/react', () => {
 });
 
 import React from 'react';
-import { render, screen, fireEvent, waitFor } from '@testing-library/react';
+import { render, screen, fireEvent, waitFor, within } from '@testing-library/react';
 import '@testing-library/jest-dom';
 import { axe } from 'jest-axe';
 import 'jest-axe/extend-expect';
@@ -63,7 +63,7 @@ import { SchemaTestBench } from '../src/app/components/ade/dashboard/test-bench/
 import { BENCH_MARKER_OWNER } from '../src/app/utils/schema-test-bench';
 import { loadSavedBenchPayloads } from '../src/app/utils/schema-test-bench-saved-payloads';
 import { TEST_BENCH_PAYLOAD_MAX_BYTES } from '../src/app/utils/preview-budgets';
-import { writeA11yFixture } from './helpers/a11y-fixture-dump';
+import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
 const { __harness: monacoHarness } = jest.requireMock('@monaco-editor/react') as {
   __harness: {
@@ -138,6 +138,50 @@ const INVALID_VALIDATION = {
   total_findings: 1,
   truncated: false,
   diagnostics: [],
+};
+
+/**
+ * The same payload judged as a contract check judges one (SCT-9.3): what apiome-rest adds when the
+ * call names a strictness and a reading, which the bench always does since SCT-9.5 (#7480).
+ */
+const JUDGED_VALIDATION = {
+  ...INVALID_VALIDATION,
+  report: {
+    index: 0,
+    kind: 'schema',
+    target: { name: 'Order', pointer: '/components/schemas/Order' },
+    mode: 'provider',
+    verdict: 'failed',
+    expect: 'valid',
+    profile: 'balanced',
+    findings: [
+      {
+        code: 'payload.schema',
+        severity: 'error',
+        part: 'body',
+        exchangePointer: '/id',
+        specPointer: '/components/schemas/Order/required',
+        message: "the payload leaves out 'id' (integer), which the schema requires",
+        expected: { required: 'id', type: ['integer'] },
+        keyword: 'required',
+        specFragment: { type: 'object', required: ['id'], properties: { id: { type: 'integer' }, age: { type: 'integer', minimum: 0 } } },
+      },
+      {
+        code: 'payload.schema',
+        severity: 'error',
+        part: 'body',
+        exchangePointer: '/age',
+        specPointer: '/components/schemas/Order/properties/age/type',
+        message: "the payload at /age does not satisfy its schema (type): 'old' is not of type 'integer'",
+        expected: 'integer',
+        actual: 'old',
+        keyword: 'type',
+        specFragment: { type: 'integer', minimum: 0 },
+      },
+    ],
+    unchecked: [],
+    expiredIgnores: [],
+  },
 };
 
 const VALID_VALIDATION = {
@@ -473,8 +517,35 @@ describe('SchemaTestBench', () => {
     expect(fetchMock.mock.calls.some(([url]) => String(url).startsWith('/api/schemas/targets'))).toBe(true);
   });
 
+  it('sends the strictness and reading with every validation, and reads a judged result (SCT-9.5)', async () => {
+    const fetchMock = mockFetch({ validate: JUDGED_VALIDATION });
+    renderBench();
+    await pickOrderSchema();
+    fireEvent.change(screen.getByTestId('mock-monaco'), { target: { value: '{\n  "age": "old"\n}' } });
+    fireEvent.click(screen.getByTestId('test-bench-mode-consumer'));
+    fireEvent.click(screen.getByTestId('test-bench-validate'));
+    await screen.findByTestId('schema-entry-result');
+    const sent = fetchMock.mock.calls.find(([url]) => String(url) === '/api/schemas/validate') as unknown as [string, RequestInit];
+    expect(JSON.parse(String(sent[1].body))).toMatchObject({ profile: 'balanced', mode: 'consumer', instance_text: '{\n  "age": "old"\n}' });
+
+    expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Failed');
+    expect(screen.getByTestId('schema-missing')).toHaveTextContent('Required, and missing: id');
+    const findings = screen.getAllByTestId('ctk-finding');
+    expect(findings[1]).toHaveTextContent('Spec expects"age": { "type": "integer", "minimum": 0 }');
+    expect(findings[1]).toHaveTextContent('You sent"old"');
+    // The judged findings mark the editor, and a finding's place shows it there.
+    const marked = monacoHarness.monaco.editor.setModelMarkers.mock.calls.pop()!;
+    expect(marked[1]).toBe(BENCH_MARKER_OWNER);
+    expect(marked[2]).toHaveLength(2);
+    expect(marked[2][1]).toMatchObject({ startLineNumber: 2 });
+    fireEvent.click(within(findings[1]).getByTestId('ctk-finding-reveal'));
+    expect(monacoHarness.editor.revealLineInCenter).toHaveBeenCalledWith(2);
+    // Ignoring a finding belongs to the Contracts page.
+    expect(screen.queryByRole('button', { name: /Ignore with a reason/ })).toBeNull();
+  });
+
   it('passes the a11y suite in its richest state (findings + chips + saved payloads)', async () => {
-    mockFetch();
+    mockFetch({ validate: JUDGED_VALIDATION });
     const { container } = renderBench();
     await pickOrderSchema();
 
@@ -483,12 +554,13 @@ describe('SchemaTestBench', () => {
     fireEvent.click(screen.getByTestId('test-bench-load-valid-minimal'));
     fireEvent.change(screen.getByTestId('test-bench-save-name'), { target: { value: 'minimal' } });
     fireEvent.click(screen.getByTestId('test-bench-save'));
+    fireEvent.change(screen.getByTestId('mock-monaco'), { target: { value: '{\n  "age": "old"\n}' } });
     fireEvent.click(screen.getByTestId('test-bench-validate'));
-    await waitFor(() => expect(screen.getByTestId('test-bench-status')).toBeInTheDocument());
+    await screen.findByTestId('schema-entry-result');
 
     expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
     // The docs site's `versions-test-bench` screenshot (`apiome-docs/screens.json`) is captured
     // from this state: `A11Y_FIXTURE_DUMP=1 npx jest tests/schema-test-bench.test.tsx -t richest`.
-    writeA11yFixture('test-bench', container.innerHTML);
+    writeA11yFixture('test-bench', liveMarkup(container.firstElementChild!));
   });
 });

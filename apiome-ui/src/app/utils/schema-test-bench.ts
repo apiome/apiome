@@ -87,6 +87,11 @@ export interface BenchValidationPayload {
   diagnostics?: BenchDiagnostic[];
   error?: { code?: string; message?: string; remediation?: string } | string | null;
   detail?: unknown;
+  /**
+   * The payload judged as a contract check judges one (SCT-9.3): present when the call named a
+   * strictness, a reading or ignore rules. Read it with `readSchemaEntry` (`@lib/contracts-check-schema`).
+   */
+  report?: unknown;
 }
 
 /** One generated payload (REST `SynthesizedInstance`, trimmed to what the bench shows). */
@@ -132,6 +137,75 @@ export interface BenchSchemaSelection {
   source: 'operation' | 'type' | 'registry' | 'document';
   /** How payloads for this selection are read; JSON unless the schema is an XML grammar. */
   mediaType?: 'application/json' | 'application/xml';
+  /** The schema's own name (`Order`), when the selection is a named type of the revision. */
+  name?: string;
+}
+
+/** A registry primitive already resolved to a usable reference. */
+export interface RegistryTargetOption {
+  ref: string;
+  label: string;
+}
+
+/** Everything a revision and the type registry offer the schema picker. */
+export interface SchemaTargetSources {
+  /** Builds the full reference for a type key (`(typeKey) => 'catalog/x/latest/' + typeKey`). */
+  refForType: (typeKey: string) => string;
+  /** The revision's operation-body targets. */
+  operationBodies: SchemaOperationBodyTarget[];
+  /** The revision's named types. */
+  types: SchemaTargetType[];
+  /** Tenant-visible registry types, already resolved to references. */
+  registryTypes: RegistryTargetOption[];
+  /** The bare revision reference when the revision is XML-grammar-backed, else `null`. */
+  xmlDocumentRef?: string | null;
+}
+
+/**
+ * The schema picker's options, keyed by what its `<select>` holds.
+ *
+ * Keys are `op:…`, `type:…`, `registry:…` and `document:…` — unique per row even when two
+ * operation bodies share a type — in the order the picker draws them.
+ *
+ * @param sources - The revision's targets and the registry types.
+ * @returns Option key → the selection it stands for.
+ */
+export function schemaTargetOptions(sources: SchemaTargetSources): Map<string, BenchSchemaSelection> {
+  const options = new Map<string, BenchSchemaSelection>();
+  for (const body of sources.operationBodies) {
+    const ref = sources.refForType(body.type_key);
+    const key = `op:${ref}:${body.operation_key}:${body.role}:${body.status_code ?? ''}`;
+    if (!options.has(key)) options.set(key, { ref, label: describeOperationBody(body), source: 'operation', name: body.type_name });
+  }
+  for (const type of sources.types) {
+    const ref = sources.refForType(type.key);
+    options.set(`type:${ref}`, { ref, label: `${type.name} (${type.kind})`, source: 'type', name: type.name });
+  }
+  for (const registry of sources.registryTypes) {
+    options.set(`registry:${registry.ref}`, { ref: registry.ref, label: registry.label, source: 'registry' });
+  }
+  if (sources.xmlDocumentRef) {
+    options.set(`document:${sources.xmlDocumentRef}`, {
+      ref: sources.xmlDocumentRef,
+      label: 'Whole XML document',
+      source: 'document',
+      mediaType: 'application/xml',
+    });
+  }
+  return options;
+}
+
+/**
+ * The selection a reference stands for. A named type is preferred over an operation body of the
+ * same type, so a reference read from an address lands on the schema itself.
+ *
+ * @param options - The picker's options ({@link schemaTargetOptions}).
+ * @param ref - A whole schema reference.
+ * @returns The selection, or `null` when nothing offered has that reference.
+ */
+export function selectionForRef(options: Map<string, BenchSchemaSelection>, ref: string): BenchSchemaSelection | null {
+  const matching = [...options.values()].filter((selection) => selection.ref === ref);
+  return matching.find((selection) => selection.source !== 'operation') ?? matching[0] ?? null;
 }
 
 /**

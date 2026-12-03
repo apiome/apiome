@@ -8,6 +8,14 @@
  * generate a payload, validate it against the IXH-5.1 endpoint, and read the result as inline
  * editor markers plus a path-anchored findings list.
  *
+ * The payload test itself — the picker's data, the picked schema, the payload, **Validate** and
+ * **Generate** — is `useSchemaPayloadTest`, which **Check a payload → A schema** in Contracts
+ * mounts too (SCT-9.5, #7480): one implementation, two screens. This panel adds what belongs to
+ * the tab: the version select, saved payloads, the curl and fixture exports, and suites.
+ *
+ * **Strictness** and **Provider / Consumer** choose how a payload is judged (SCT-9.5); a judged
+ * result shows **Spec expects** beside **You sent** and names the required properties left out.
+ *
  * Data flow:
  *  - `/api/schemas/targets?ref={surface}/{artifact}/{version}` fills the picker's operation
  *    bodies + component schemas (IXH-5.3 REST listing); `/api/primitives` fills its registry
@@ -26,32 +34,17 @@
  * findings list windows above `TEST_BENCH_FINDINGS_VIRTUALIZE_ABOVE` rows.
  */
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
+import { useCallback, useId, useRef, useState } from 'react';
 import Link from 'next/link';
-import { checkRoute } from '@lib/contracts-check';
+import { checkRoute, type Mode, type Profile } from '@lib/contracts-check';
+import { PAYLOAD_MODE_HINT } from '@lib/contracts-check-schema';
 import { FlaskConical, Play, Terminal, PackagePlus } from 'lucide-react';
 import { ErrorBanner } from '@/app/components/ui/ErrorState';
 import { Button } from '@/app/components/ui/Button';
 import {
-  TEST_BENCH_MAX_FINDINGS,
-  TEST_BENCH_PAYLOAD_MAX_BYTES,
-} from '@/app/utils/preview-budgets';
-import {
   buildCorpusFixture,
   buildCurlCommand,
-  buildSchemaRef,
-  checkPayloadBudget,
-  findingsToMarkers,
-  jsonPointerRanges,
-  registryRefFromPrimitive,
-  type BenchFinding,
-  type BenchMarker,
-  type BenchSchemaSelection,
-  type BenchSynthesisPayload,
-  type BenchSynthesizedInstance,
-  type BenchValidationPayload,
   type BenchSurface,
-  type SchemaTargetsPayload,
 } from '@/app/utils/schema-test-bench';
 import {
   deleteBenchPayload,
@@ -59,12 +52,14 @@ import {
   saveBenchPayload,
   type SavedBenchPayload,
 } from '@/app/utils/schema-test-bench-saved-payloads';
-import { SchemaTargetPicker, type RegistryTargetOption } from './SchemaTargetPicker';
+import { CheckOptions } from '@/app/components/ade/contractsCheck/CheckOptions';
+import { SchemaTargetPicker } from './SchemaTargetPicker';
 import { BenchPayloadEditor, type BenchPayloadEditorHandle } from './BenchPayloadEditor';
 import { BenchFindingsList } from './BenchFindingsList';
 import { BenchGeneratedPanel } from './BenchGeneratedPanel';
 import { BenchSavedPayloads } from './BenchSavedPayloads';
 import { BenchSuitesPanel } from './BenchSuitesPanel';
+import { useSchemaPayloadTest } from './useSchemaPayloadTest';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -93,14 +88,6 @@ export interface SchemaTestBenchProps {
 
 const DEFAULT_VERSIONS: BenchVersionOption[] = [{ value: 'latest', label: 'Latest revision' }];
 
-/** A minimal primitive row as returned by `/api/primitives`. */
-interface PrimitiveRow {
-  id?: string;
-  name?: string;
-  namespace?: string | null;
-  schema_id?: string | null;
-}
-
 /**
  * Render the Test Bench panel. All server data loads lazily on first activation so mounting
  * the (hidden) tab costs nothing.
@@ -117,271 +104,24 @@ export function SchemaTestBench({
   const versions = versionOptions && versionOptions.length > 0 ? versionOptions : DEFAULT_VERSIONS;
   const versionSelectId = useId();
   const [version, setVersion] = useState(initialVersion ?? versions[0].value);
-  const [activated, setActivated] = useState(false);
+  // How a payload is judged (SCT-9.5): the Check page's defaults.
+  const [profile, setProfile] = useState<Profile>('balanced');
+  const [mode, setMode] = useState<Mode>('provider');
 
-  // --- Picker data -----------------------------------------------------------------------
-  const [targets, setTargets] = useState<SchemaTargetsPayload | null>(null);
-  const [targetsError, setTargetsError] = useState<string | null>(null);
-  const [targetsLoading, setTargetsLoading] = useState(false);
-  const [registryTypes, setRegistryTypes] = useState<RegistryTargetOption[]>([]);
-
-  // --- Selection + editor ----------------------------------------------------------------
-  const [selection, setSelection] = useState<BenchSchemaSelection | null>(null);
-  const [payloadText, setPayloadText] = useState('');
-  const [syntheticContent, setSyntheticContent] = useState(false);
   const editorRef = useRef<BenchPayloadEditorHandle | null>(null);
+  const test = useSchemaPayloadTest({ surface, artifact, version, active, profile, mode, editorRef });
+  const { targets, selection, payloadText, synthetic: syntheticContent, setStatus, show } = test;
 
-  // --- Results ---------------------------------------------------------------------------
-  const [validation, setValidation] = useState<BenchValidationPayload | null>(null);
-  const [markers, setMarkers] = useState<BenchMarker[]>([]);
-  const [validating, setValidating] = useState(false);
-  /** The exact text the last passing validation ran over — gates the fixture export. */
-  const [validatedText, setValidatedText] = useState<string | null>(null);
-  const [synthesis, setSynthesis] = useState<BenchSynthesisPayload | null>(null);
-  const [generating, setGenerating] = useState(false);
-
-  // --- Saved payloads + status line ------------------------------------------------------
+  // --- Saved payloads --------------------------------------------------------------------
   const [savedPayloads, setSavedPayloads] = useState<SavedBenchPayload[]>([]);
-  const [status, setStatus] = useState('');
 
-  const revisionRef = useMemo(
-    () => buildSchemaRef(surface, artifact, version),
-    [surface, artifact, version],
-  );
-  const mediaType = selection?.mediaType ?? 'application/json';
-
-  // Defer all loading until the tab is first shown.
-  useEffect(() => {
-    if (active) setActivated(true);
-  }, [active]);
-
-  // RC6-H3 (#6210): bumped by the targets error's retry, to list the same revision again.
-  const [targetsAttempt, setTargetsAttempt] = useState(0);
-
-  // Targets for the selected revision.
-  useEffect(() => {
-    if (!activated) return;
-    let cancelled = false;
-    setTargetsLoading(true);
-    setTargetsError(null);
-    (async () => {
-      try {
-        const res = await fetch(`/api/schemas/targets?ref=${encodeURIComponent(revisionRef)}`);
-        const data = (await res.json()) as SchemaTargetsPayload & { detail?: { message?: string } };
-        if (cancelled) return;
-        if (!res.ok || !data.success) {
-          setTargets(null);
-          setTargetsError(
-            data.detail?.message || data.error || 'Could not list this revision’s schemas.',
-          );
-        } else {
-          setTargets(data);
-        }
-      } catch (e) {
-        if (!cancelled) {
-          setTargets(null);
-          setTargetsError(e instanceof Error ? e.message : 'Could not list this revision’s schemas.');
-        }
-      } finally {
-        if (!cancelled) setTargetsLoading(false);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activated, revisionRef, targetsAttempt]);
-
-  // Registry types, once.
-  useEffect(() => {
-    if (!activated) return;
-    let cancelled = false;
-    (async () => {
-      try {
-        const res = await fetch('/api/primitives');
-        const data = await res.json();
-        if (cancelled || !res.ok || !data?.success) return;
-        const rows: PrimitiveRow[] = Array.isArray(data.primitives) ? data.primitives : [];
-        const options = rows
-          .map((row) => {
-            const ref = row.name ? registryRefFromPrimitive({ ...row, name: row.name }) : null;
-            return ref
-              ? { ref, label: row.namespace ? `${row.namespace}/${row.name}` : String(row.name) }
-              : null;
-          })
-          .filter((option): option is RegistryTargetOption => option !== null)
-          .sort((a, b) => a.label.localeCompare(b.label));
-        setRegistryTypes(options);
-      } catch {
-        // Registry types are one of three sources; the picker still works without them.
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [activated]);
-
-  // Saved payloads follow the (tenant, schema) scope.
-  useEffect(() => {
-    if (!tenantId || !selection) {
-      setSavedPayloads([]);
-      return;
-    }
-    setSavedPayloads(loadSavedBenchPayloads(tenantId, selection.ref));
-  }, [tenantId, selection]);
-
-  /** Clear per-schema result state (on selection/version change). */
-  const resetResults = useCallback(() => {
-    setValidation(null);
-    setMarkers([]);
-    setValidatedText(null);
-    setSynthesis(null);
-  }, []);
-
-  const handleSelect = useCallback(
-    (next: BenchSchemaSelection | null) => {
-      setSelection(next);
-      resetResults();
-    },
-    [resetResults],
-  );
-
-  const handleVersionChange = useCallback(
-    (next: string) => {
-      setVersion(next);
-      setSelection(null);
-      resetResults();
-    },
-    [resetResults],
-  );
-
-  const handleEdit = useCallback((next: string) => {
-    setPayloadText(next);
-    // A manual edit makes the content user-authored; the synthetic label must not overclaim.
-    setSyntheticContent(false);
-    // Stale markers on edited text would point at the wrong ranges.
-    setMarkers([]);
-  }, []);
-
-  const handleValidate = useCallback(async () => {
-    if (!selection) return;
-    const budget = checkPayloadBudget(payloadText, TEST_BENCH_PAYLOAD_MAX_BYTES);
-    if (!budget.withinBudget) {
-      setValidation({ success: false, ok: false, error: { message: budget.message ?? undefined } });
-      setMarkers([]);
-      setStatus('Payload exceeds the Test Bench bound; validation refused.');
-      return;
-    }
-    setValidating(true);
-    setStatus('Validating…');
-    try {
-      const res = await fetch('/api/schemas/validate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          ref: selection.ref,
-          instance_text: payloadText,
-          media_type: mediaType,
-          max_findings: TEST_BENCH_MAX_FINDINGS,
-        }),
-      });
-      const data = (await res.json()) as BenchValidationPayload & { detail?: { message?: string } };
-      if (!res.ok || !data.success) {
-        const message =
-          data.detail?.message ||
-          (typeof data.error === 'string' ? data.error : data.error?.message) ||
-          'Validation failed.';
-        setValidation({ success: false, ok: false, error: { message } });
-        setMarkers([]);
-        setStatus('Validation failed.');
-        return;
-      }
-      setValidation(data);
-      setMarkers(findingsToMarkers(data.findings ?? [], payloadText));
-      setValidatedText(data.valid === true ? payloadText : null);
-      setStatus(
-        data.valid === true
-          ? 'Payload is valid.'
-          : data.valid === false
-            ? `Payload is invalid — ${data.total_findings ?? data.findings?.length ?? 0} findings.`
-            : 'Validity was not checked.',
-      );
-    } catch (e) {
-      setValidation({
-        success: false,
-        ok: false,
-        error: { message: e instanceof Error ? e.message : 'Validation failed.' },
-      });
-      setMarkers([]);
-      setStatus('Validation failed.');
-    } finally {
-      setValidating(false);
-    }
-  }, [selection, payloadText, mediaType]);
-
-  const handleGenerate = useCallback(async () => {
-    if (!selection) return;
-    setGenerating(true);
-    setStatus('Generating payloads…');
-    try {
-      const res = await fetch('/api/schemas/synthesize', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ref: selection.ref }),
-      });
-      const data = (await res.json()) as BenchSynthesisPayload & { detail?: { message?: string } };
-      if (!res.ok || !data.success) {
-        setSynthesis({
-          success: false,
-          ok: false,
-          error: { message: data.detail?.message || 'Generation failed.' },
-          diagnostics: data.diagnostics,
-        });
-        setStatus('Generation failed.');
-        return;
-      }
-      setSynthesis(data);
-      setStatus(`Generated ${data.instances?.length ?? 0} payloads (all synthetic).`);
-    } catch (e) {
-      setSynthesis({
-        success: false,
-        ok: false,
-        error: { message: e instanceof Error ? e.message : 'Generation failed.' },
-      });
-      setStatus('Generation failed.');
-    } finally {
-      setGenerating(false);
-    }
-  }, [selection]);
-
-  const handleLoadInstance = useCallback(
-    (instance: BenchSynthesizedInstance) => {
-      setPayloadText(JSON.stringify(instance.instance ?? null, null, 2));
-      setSyntheticContent(true);
-      setValidation(null);
-      setMarkers([]);
-      setValidatedText(null);
-      setStatus(`Loaded generated payload "${instance.title}" (synthetic).`);
-    },
-    [],
-  );
-
-  const handleSelectFinding = useCallback(
-    (finding: BenchFinding) => {
-      const range = jsonPointerRanges(payloadText).get(finding.pointer);
-      if (range) {
-        editorRef.current?.reveal(range);
-      } else if (typeof finding.line === 'number' && finding.line > 0) {
-        const column = typeof finding.column === 'number' && finding.column > 0 ? finding.column : 1;
-        editorRef.current?.reveal({
-          startLine: finding.line,
-          startColumn: column,
-          endLine: finding.line,
-          endColumn: column + 1,
-        });
-      }
-    },
-    [payloadText],
-  );
+  // Saved payloads follow the (tenant, schema) scope: they are read again when it changes.
+  const savedScope = tenantId && selection ? `${tenantId}\n${selection.ref}` : null;
+  const [loadedScope, setLoadedScope] = useState<string | null>(null);
+  if (loadedScope !== savedScope) {
+    setLoadedScope(savedScope);
+    setSavedPayloads(tenantId && selection ? loadSavedBenchPayloads(tenantId, selection.ref) : []);
+  }
 
   const handleSave = useCallback(
     (name: string) => {
@@ -396,17 +136,16 @@ export function SchemaTestBench({
       setSavedPayloads(next);
       setStatus(`Saved payload "${name}".`);
     },
-    [tenantId, selection, payloadText, syntheticContent],
+    [tenantId, selection, payloadText, syntheticContent, setStatus],
   );
 
-  const handleLoadSaved = useCallback((payload: SavedBenchPayload) => {
-    setPayloadText(payload.payloadText);
-    setSyntheticContent(payload.synthetic);
-    setValidation(null);
-    setMarkers([]);
-    setValidatedText(null);
-    setStatus(`Loaded saved payload "${payload.name}".`);
-  }, []);
+  const handleLoadSaved = useCallback(
+    (payload: SavedBenchPayload) => {
+      show(payload.payloadText, { synthetic: payload.synthetic });
+      setStatus(`Loaded saved payload "${payload.name}".`);
+    },
+    [show, setStatus],
+  );
 
   const handleDeleteSaved = useCallback(
     (payload: SavedBenchPayload) => {
@@ -414,17 +153,20 @@ export function SchemaTestBench({
       setSavedPayloads(deleteBenchPayload(tenantId, selection.ref, payload.id));
       setStatus(`Deleted saved payload "${payload.name}".`);
     },
-    [tenantId, selection],
+    [tenantId, selection, setStatus],
   );
 
-  const copyToClipboard = useCallback(async (text: string, done: string) => {
-    try {
-      await navigator.clipboard.writeText(text);
-      setStatus(done);
-    } catch {
-      setStatus('Could not access the clipboard.');
-    }
-  }, []);
+  const copyToClipboard = useCallback(
+    async (text: string, done: string) => {
+      try {
+        await navigator.clipboard.writeText(text);
+        setStatus(done);
+      } catch {
+        setStatus('Could not access the clipboard.');
+      }
+    },
+    [setStatus],
+  );
 
   const handleCopyCurl = useCallback(() => {
     if (!selection || !targets?.tenant_slug) return;
@@ -440,7 +182,7 @@ export function SchemaTestBench({
   }, [selection, targets, payloadText, copyToClipboard]);
 
   /** Fixture export is offered only for the exact text the last passing validation ran over. */
-  const fixtureReady = validatedText !== null && validatedText === payloadText;
+  const fixtureReady = test.validatedText !== null && test.validatedText === payloadText;
 
   const handleCopyFixture = useCallback(() => {
     if (!selection || !fixtureReady) return;
@@ -473,7 +215,7 @@ export function SchemaTestBench({
               data-testid="test-bench-version-select"
               className="vdlg-select vdlg-bench__version-select"
               value={version}
-              onChange={(event) => handleVersionChange(event.target.value)}
+              onChange={(event) => setVersion(event.target.value)}
             >
               {versions.map((option) => (
                 <option key={option.value} value={option.value}>
@@ -499,24 +241,26 @@ export function SchemaTestBench({
         </p>
       ) : null}
 
-      {targetsError ? (
+      {test.targetsError ? (
         <ErrorBanner
           title="Couldn't list this revision's schemas"
-          description={targetsError}
-          onRetry={() => setTargetsAttempt((count) => count + 1)}
+          description={test.targetsError}
+          onRetry={test.retryTargets}
           data-testid="test-bench-targets-error"
         />
       ) : null}
 
       <SchemaTargetPicker
-        refForType={(typeKey) => buildSchemaRef(surface, artifact, version, typeKey)}
+        refForType={test.refForType}
         operationBodies={targets?.operation_bodies ?? []}
         types={targets?.types ?? []}
-        registryTypes={registryTypes}
-        xmlDocumentRef={targets?.xml_document ? revisionRef : null}
+        registryTypes={test.registryTypes}
+        xmlDocumentRef={targets?.xml_document ? test.revisionRef : null}
         selectedRef={selection?.ref ?? ''}
-        onSelect={handleSelect}
-        disabled={targetsLoading}
+        selectedLabel={selection?.label}
+        onSelect={test.select}
+        disabled={test.targetsLoading}
+        disabledReason="Wait for the schemas to load."
       />
 
       {selection ? (
@@ -528,10 +272,20 @@ export function SchemaTestBench({
       <BenchPayloadEditor
         ref={editorRef}
         value={payloadText}
-        onChange={handleEdit}
-        markers={markers}
+        onChange={test.edit}
+        markers={test.markers}
         synthetic={syntheticContent}
-        language={mediaType === 'application/xml' ? 'xml' : 'json'}
+        language={test.mediaType === 'application/xml' ? 'xml' : 'json'}
+      />
+
+      <CheckOptions
+        profile={profile}
+        mode={mode}
+        onProfile={setProfile}
+        onMode={setMode}
+        modeLabel="Read the payload as"
+        modeHint={PAYLOAD_MODE_HINT}
+        idPrefix="test-bench"
       />
 
       <div className="vdlg-button-row">
@@ -539,10 +293,11 @@ export function SchemaTestBench({
           type="button"
           size="sm"
           data-testid="test-bench-validate"
-          onClick={() => void handleValidate()}
-          disabled={!selection || validating || payloadText.trim() === ''}
+          onClick={() => void test.validate()}
+          disabled={!selection || test.validating || payloadText.trim() === ''}
+          title={!selection ? 'Select a schema first.' : payloadText.trim() === '' ? 'Type or paste a payload first.' : undefined}
         >
-          <Play aria-hidden /> {validating ? 'Validating…' : 'Validate'}
+          <Play aria-hidden /> {test.validating ? 'Validating…' : 'Validate'}
         </Button>
         <Button
           type="button"
@@ -575,17 +330,18 @@ export function SchemaTestBench({
 
       {/* Screen-reader-audible progress/copy feedback. */}
       <p data-testid="test-bench-status-live" aria-live="polite" className="sr-only">
-        {status}
+        {test.status}
       </p>
 
-      <BenchFindingsList result={validation} onSelectFinding={handleSelectFinding} />
+      <BenchFindingsList result={test.validation} onSelectFinding={test.reveal} />
 
       <BenchGeneratedPanel
-        result={synthesis}
-        generating={generating}
-        enabled={Boolean(selection) && mediaType === 'application/json'}
-        onGenerate={() => void handleGenerate()}
-        onLoadInstance={handleLoadInstance}
+        result={test.synthesis}
+        generating={test.generating}
+        enabled={Boolean(selection) && test.mediaType === 'application/json'}
+        disabledReason={!selection ? 'Select a schema first.' : 'Payloads are generated for JSON schemas only.'}
+        onGenerate={() => void test.generate()}
+        onLoadInstance={test.loadInstance}
       />
 
       <BenchSavedPayloads

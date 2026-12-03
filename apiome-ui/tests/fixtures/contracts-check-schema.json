@@ -1,0 +1,480 @@
+{
+  "$comment": "Answers of POST /api/schemas/validate for Check a payload \u2192 A schema and the Test bench (SCT-9.5, #7480). failed / passed / unchecked are the answers apiome-rest gave the CLI (apiome-cli/tests/fixtures/schema_test_reports.json), told for a project version; notJudged is a registry type, which the contract rules do not read.",
+  "ref": "project/payments-api/3.1.0/shop.Order",
+  "payload": "{\n  \"total\": \"12.50\",\n  \"note\": 1\n}",
+  "targets": {
+    "success": true,
+    "tenant_slug": "acme",
+    "schema_ref": "project/payments-api/3.1.0",
+    "types": [
+      {
+        "key": "shop.Order",
+        "name": "Order",
+        "kind": "record"
+      },
+      {
+        "key": "shop.OrderLine",
+        "name": "OrderLine",
+        "kind": "record"
+      }
+    ],
+    "operation_bodies": [
+      {
+        "operation_key": "POST /orders",
+        "operation_name": "createOrder",
+        "http_method": "POST",
+        "http_path": "/orders",
+        "role": "request",
+        "status_code": null,
+        "type_key": "shop.Order",
+        "type_name": "Order",
+        "list_wrapped": false
+      }
+    ],
+    "xml_document": false,
+    "diagnostics": []
+  },
+  "primitives": {
+    "success": true,
+    "primitives": [
+      {
+        "id": "prim-1",
+        "name": "email",
+        "namespace": "std/v0/primitives",
+        "schema_id": "https://api.apiome.dev/types/std/v0/primitives/email"
+      }
+    ]
+  },
+  "document": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Shop",
+      "version": "3.1.0"
+    },
+    "paths": {
+      "/orders": {
+        "post": {
+          "operationId": "createOrder",
+          "responses": {
+            "201": {
+              "description": "Created"
+            }
+          }
+        }
+      }
+    },
+    "components": {
+      "schemas": {
+        "Order": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "documentWithoutOperations": {
+    "openapi": "3.1.0",
+    "info": {
+      "title": "Shop types",
+      "version": "3.1.0"
+    },
+    "components": {
+      "schemas": {
+        "Order": {
+          "type": "object",
+          "required": [
+            "id"
+          ],
+          "properties": {
+            "id": {
+              "type": "integer"
+            },
+            "total": {
+              "type": "number",
+              "minimum": 0
+            }
+          }
+        }
+      }
+    }
+  },
+  "failed": {
+    "ok": true,
+    "valid": false,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "project/payments-api/3.1.0/shop.Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "project",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "project",
+        "artifact_slug": "payments-api",
+        "version_label": "3.1.0",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [
+      {
+        "pointer": "",
+        "keyword": "required",
+        "schema_pointer": "/required",
+        "expected": [
+          "id"
+        ],
+        "actual": {
+          "total": "12.50",
+          "note": 1
+        },
+        "message": "'id' is a required property",
+        "line": null,
+        "column": null,
+        "truncated": false
+      },
+      {
+        "pointer": "/total",
+        "keyword": "type",
+        "schema_pointer": "/properties/total/type",
+        "expected": "number",
+        "actual": "12.50",
+        "message": "'12.50' is not of type 'number'",
+        "line": null,
+        "column": null,
+        "truncated": false
+      }
+    ],
+    "total_findings": 2,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/id",
+          "specPointer": "/components/schemas/Order/required",
+          "message": "the payload leaves out 'id' (integer), which the schema requires",
+          "expected": {
+            "required": "id",
+            "type": [
+              "integer"
+            ]
+          },
+          "keyword": "required",
+          "specFragment": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "code": "payload.undeclared",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/note",
+          "specPointer": "/components/schemas/Order",
+          "message": "the payload has 'note', which the schema does not declare; it declares 'id', 'total'",
+          "expected": [
+            "id",
+            "total"
+          ],
+          "specFragment": {
+            "type": "object",
+            "required": [
+              "id"
+            ],
+            "properties": {
+              "id": {
+                "type": "integer"
+              },
+              "total": {
+                "type": "number",
+                "minimum": 0
+              }
+            }
+          }
+        },
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/total",
+          "specPointer": "/components/schemas/Order/properties/total/type",
+          "message": "the payload at /total does not satisfy its schema (type): '12.50' is not of type 'number'",
+          "expected": "number",
+          "actual": "12.50",
+          "keyword": "type",
+          "specFragment": {
+            "type": "number",
+            "minimum": 0
+          }
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 3,
+        "errors": 3,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": [
+          {
+            "code": "payload.schema",
+            "count": 2,
+            "errors": 2,
+            "ignored": 0
+          },
+          {
+            "code": "payload.undeclared",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          }
+        ]
+      }
+    },
+    "success": true
+  },
+  "passed": {
+    "ok": true,
+    "valid": true,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "project/payments-api/3.1.0/shop.Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "project",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "project",
+        "artifact_slug": "payments-api",
+        "version_label": "3.1.0",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    },
+    "success": true
+  },
+  "unchecked": {
+    "ok": false,
+    "valid": null,
+    "validated": false,
+    "validator": null,
+    "schema_ref": "project/payments-api/3.1.0/shop.Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "project",
+      "source_format": "openapi",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "project",
+        "artifact_slug": "payments-api",
+        "version_label": "3.1.0",
+        "schema_pointer": "/components/schemas/Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": {
+      "code": "INPUT_MALFORMED",
+      "category": "input",
+      "message": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "remediation": "The document is not syntactically valid for the selected format. Check the reported location for the syntax fault (or validate the file with the format's own tooling), fix it, and re-import.",
+      "retriable": false,
+      "correlation_id": null
+    },
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/components/schemas/Order"
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "strict",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "The instance text is not valid JSON: Expecting property name enclosed in double quotes: line 1 column 2 (char 1)",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    },
+    "success": true
+  },
+  "notJudged": {
+    "success": true,
+    "ok": true,
+    "valid": false,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "registry/std/v0/primitives/email",
+    "media_type": "application/json",
+    "findings": [
+      {
+        "pointer": "",
+        "keyword": "format",
+        "schema_pointer": "/format",
+        "expected": "email",
+        "actual": "not-an-email",
+        "message": "'not-an-email' is not a 'email'",
+        "line": null,
+        "column": null,
+        "truncated": false
+      }
+    ],
+    "total_findings": 1,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "email",
+        "pointer": null
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference resolves to json-schema. Only `valid` and `findings` of the validation itself apply."
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference resolves to json-schema. Only `valid` and `findings` of the validation itself apply.",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    }
+  },
+  "synthesis": {
+    "success": true,
+    "ok": true,
+    "synthetic": true,
+    "seed": 1,
+    "instances": [
+      {
+        "id": "minimal",
+        "kind": "minimal",
+        "title": "Minimal",
+        "description": "Only what is required.",
+        "instance": {
+          "id": 1
+        },
+        "synthetic": true,
+        "expected_valid": true,
+        "valid": true
+      },
+      {
+        "id": "mutant-1",
+        "kind": "mutant",
+        "title": "Wrong type at /id",
+        "description": "id as a string.",
+        "instance": {
+          "id": "1"
+        },
+        "synthetic": true,
+        "expected_valid": false,
+        "valid": false
+      }
+    ],
+    "rejected_mutants": 0,
+    "diagnostics": []
+  }
+}

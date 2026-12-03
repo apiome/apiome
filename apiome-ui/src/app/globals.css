@@ -48286,6 +48286,48 @@ tr[data-selected="true"] > td:first-child {
   overflow-wrap: anywhere;
 }
 
+/* SCT-9.5: Check a payload against a schema — the payload panel and the schema preview. */
+.ctk-schema {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ctk-schema__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.ctk-schema__files {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.ctk-preview > summary {
+  cursor: pointer;
+}
+
+/* SCT-9.5: in the payload test, a finding's place is a button that shows it in the editor. */
+.ctk-finding__reveal {
+  padding: 0;
+  border: 0;
+  background: none;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ctk-finding__reveal:hover,
+.ctk-finding__reveal:focus-visible {
+  color: var(--fg);
+  text-decoration: underline;
+}
+
 .ctk-compare {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));

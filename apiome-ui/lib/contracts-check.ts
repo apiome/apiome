@@ -47,6 +47,13 @@ export type Mode = (typeof MODES)[number];
 export const SOURCE_TABS = ['form', 'paste', 'upload'] as const;
 export type SourceTab = (typeof SOURCE_TABS)[number];
 
+/** What a payload is checked against: an operation of the version, or one schema of it (SCT-9.5). */
+export const AGAINST = ['operation', 'schema'] as const;
+export type Against = (typeof AGAINST)[number];
+
+/** How each choice reads. */
+export const AGAINST_LABEL: Record<Against, string> = { operation: 'An operation', schema: 'A schema' };
+
 /** How each payload tab reads. */
 export const SOURCE_LABEL: Record<SourceTab, string> = {
   form: 'Request and response',
@@ -74,6 +81,13 @@ export interface CheckQuery {
   profile: Profile;
   mode: Mode;
   source: SourceTab;
+  /**
+   * What the payload is checked against (SCT-9.5); `''` when the address does not say, and the page
+   * chooses: an operation, or a schema for a version with no operations.
+   */
+  against: Against | '';
+  /** The schema picked under **A schema**: its key in the version, or a whole `registry/…` reference. */
+  schema: string;
   /** The one-time key of an exchange another page hands over (`@lib/contracts-handoff`). */
   from?: string;
   /** What in the address could not be used, worded for a notice (never dropped silently). */
@@ -105,6 +119,9 @@ export function readCheckQuery(query: Record<string, string | string[] | undefin
     return fallback;
   };
   const from = one('from');
+  const againstRaw = one('against');
+  const against = (AGAINST as readonly string[]).includes(againstRaw) ? (againstRaw as Against) : '';
+  if (againstRaw && !against) problems.push(`A payload is checked against an operation or a schema, not “${againstRaw}”.`);
   if (from && !isHandoffKey(from)) problems.push('The from parameter is not a key of an exchange, so nothing is filled in.');
   return {
     ...(isHandoffKey(from) ? { from } : {}),
@@ -114,6 +131,8 @@ export function readCheckQuery(query: Record<string, string | string[] | undefin
     profile: choice('profile', PROFILES, 'balanced', 'strictness'),
     mode: choice('mode', MODES, 'provider', 'reading'),
     source: choice('source', SOURCE_TABS, 'form', 'payload tab'),
+    against,
+    schema: one('schema'),
     problems,
   };
 }
@@ -128,10 +147,12 @@ export function checkRoute(state: Partial<Omit<CheckQuery, 'problems'>> = {}): s
   const query = new URLSearchParams();
   if (state.project) query.set('project', state.project);
   if (state.project && state.version) query.set('version', state.version);
-  if (state.operation) query.set('operation', state.operation);
+  if (state.against) query.set('against', state.against);
+  if (state.against === 'schema' && state.schema) query.set('schema', state.schema);
+  if (state.operation && state.against !== 'schema') query.set('operation', state.operation);
   if (state.profile && state.profile !== 'balanced') query.set('profile', state.profile);
   if (state.mode && state.mode !== 'provider') query.set('mode', state.mode);
-  if (state.source && state.source !== 'form') query.set('source', state.source);
+  if (state.source && state.source !== 'form' && state.against !== 'schema') query.set('source', state.source);
   if (state.from) query.set('from', state.from);
   const rendered = query.toString();
   return rendered ? `${CHECK_ROUTE}?${rendered}` : CHECK_ROUTE;
@@ -231,11 +252,13 @@ export interface IgnoreRule {
   pointer?: string;
   /** Only in this operation (operationId, or `METHOD /path`). */
   operation?: string;
+  /** Only in a payload checked against this schema (a component's name; SCT-9.2). */
+  schema?: string;
   reason: string;
 }
 
 /** Where an ignore rule applies, as the dialog offers it. */
-export type IgnoreScope = 'pointer' | 'operation' | 'everywhere';
+export type IgnoreScope = 'pointer' | 'operation' | 'schema' | 'everywhere';
 
 /** What the check is made against and how. */
 export interface CheckTarget {
@@ -308,16 +331,24 @@ export function bodyMarkers(bodyText: string, findings: readonly Finding[], side
  * The ignore rule a finding and a scope make.
  *
  * @param finding - The finding.
- * @param scope - Only at the finding's pointer, anywhere in its operation, or everywhere.
+ * @param scope - Only at the finding's pointer, anywhere in its operation or its schema, or everywhere.
  * @param operation - The exchange's resolved operation, or `null`.
  * @param reason - Why the finding does not matter.
+ * @param schema - The schema's name, for a payload checked against a schema.
  * @returns The rule.
  */
-export function ignoreRule(finding: Finding, scope: IgnoreScope, operation: OperationRef | null, reason: string): IgnoreRule {
+export function ignoreRule(
+  finding: Finding,
+  scope: IgnoreScope,
+  operation: OperationRef | null,
+  reason: string,
+  schema: string | null = null,
+): IgnoreRule {
   return {
     code: finding.code,
     ...(scope === 'pointer' && finding.exchangePointer ? { pointer: finding.exchangePointer } : {}),
     ...(scope === 'operation' && operation ? { operation: operationName(operation) } : {}),
+    ...(scope === 'schema' && schema ? { schema } : {}),
     reason: reason.trim(),
   };
 }

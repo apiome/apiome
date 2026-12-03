@@ -26,6 +26,8 @@ export interface BenchGeneratedPanelProps {
   generating: boolean;
   /** Whether a schema is selected (the button is useless without one). */
   enabled: boolean;
+  /** Why generating is not offered now, for the disabled button's `title`. */
+  disabledReason?: string;
   /** Starts a generation call. */
   onGenerate: () => void;
   /** Loads one generated instance into the payload editor. */
@@ -47,6 +49,7 @@ export function BenchGeneratedPanel({
   result,
   generating,
   enabled,
+  disabledReason,
   onGenerate,
   onLoadInstance,
 }: BenchGeneratedPanelProps) {
@@ -85,6 +88,7 @@ export function BenchGeneratedPanel({
           data-testid="test-bench-generate"
           onClick={onGenerate}
           disabled={!enabled || generating}
+          title={!enabled ? disabledReason : undefined}
         >
           <Sparkles aria-hidden />
           {generating ? 'Generating…' : 'Generate payloads'}

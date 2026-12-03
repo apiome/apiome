@@ -1,0 +1,32 @@
+---
+slug: check-a-payload-against-a-schema-in-the-app
+title: "Check a payload against a schema, in the app"
+description: "The Check tab checks a payload on its own against one schema."
+authors: [apiome]
+---
+
+The **Check** tab of **Contracts** now checks a payload that has no request or response around it — an object you
+built, a fixture, a message body. In **Against**, **click "A schema"**, choose the schema, give the payload and
+**click "Check"**. See [Check against a schema](/ship/contracts/check-a-payload#check-against-a-schema).
+
+{/* truncate */}
+
+- **One payload test, two places.** **A schema** is the [Test bench](/build/versions#test-bench)'s own payload
+  test, behind the Check page's project and version pickers. The same payload gets the same result in both.
+- **Strictness and reading, in both.** The Check page and the Test bench tab have **Strictness** and
+  **Provider** / **Consumer**. A result shows each finding with **Spec expects** beside **You sent**, and names
+  the required properties the payload leaves out.
+- **Several files at once.** On the Check page, **Upload files** checks up to 50 payload files, one by one, and
+  lists each with its verdict.
+- **Ignore with a reason.** On the Check page, ignore a finding at one place, anywhere in the schema, or
+  everywhere, for this check only.
+- **The same, from anywhere.** The command card shows the check as
+  [`apiome schema test`](/ship/contracts/contracts-cli#check-a-payload-against-a-schema), a `curl` and a pipeline
+  step.
+- **A version without HTTP operations** opens on **A schema**, and says why.
+- **Addresses.** A schema check keeps `against`, `schema`, `profile` and `mode` in the address, never the payload.
+  Addresses you saved before open as they did.
+- **Not yet:** **Save as a contract case** for a schema check. The button is disabled and says so.
+- **The Test bench's result looks different.** For a schema of an OpenAPI or Swagger document it now shows a
+  verdict (**Passed**, **Failed** or **Unchecked**) under the **Balanced** strictness, where it showed *Payload is
+  valid* or *invalid*. A registry type or an XML grammar reads as before.

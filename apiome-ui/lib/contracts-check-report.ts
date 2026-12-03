@@ -37,6 +37,10 @@ export interface Finding {
   message: string;
   expected?: unknown;
   actual?: unknown;
+  /** The JSON Schema keyword that failed, when a schema rule found it (`required`, `type`, …). */
+  keyword?: string;
+  /** The part of the spec the finding points at, when apiome-rest sent it (a schema check, SCT-9.3). */
+  specFragment?: unknown;
   ignored: { reason: string; rule: number } | null;
 }
 
@@ -104,8 +108,13 @@ function readOperation(raw: unknown): OperationRef | null {
   return method && path ? { method: method.toUpperCase(), path, operationId: text(raw.operationId) } : null;
 }
 
-/** Read one finding. */
-function readFinding(raw: unknown): Finding | null {
+/**
+ * Read one finding.
+ *
+ * @param raw - A finding of a report entry.
+ * @returns The finding, or `null` when it has no rule code.
+ */
+export function readFinding(raw: unknown): Finding | null {
   if (!isObject(raw)) return null;
   const code = text(raw.code);
   if (!code) return null;
@@ -120,6 +129,8 @@ function readFinding(raw: unknown): Finding | null {
     message: text(raw.message) ?? code,
     ...('expected' in raw ? { expected: raw.expected } : {}),
     ...('actual' in raw ? { actual: raw.actual } : {}),
+    ...(text(raw.keyword) ? { keyword: raw.keyword as string } : {}),
+    ...(raw.specFragment !== undefined && raw.specFragment !== null ? { specFragment: raw.specFragment } : {}),
     ignored,
   };
 }
@@ -229,7 +240,7 @@ export interface ResultTiles {
  * @param entry - The exchange.
  * @returns Errors, warnings, unchecked parts and ignored findings.
  */
-export function resultTiles(entry: ReportEntry): ResultTiles {
+export function resultTiles(entry: Pick<ReportEntry, 'findings' | 'unchecked'>): ResultTiles {
   const live = entry.findings.filter((finding) => !finding.ignored);
   return {
     errors: live.filter((finding) => finding.severity === 'error').length,
