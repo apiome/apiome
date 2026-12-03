@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Check what the contract-action workflow's two fixture runs produced (SCT-5.5 / #7400): the
 # passing suite passed, and the failing contract failed the step with exit 9, a comment that
-# lists the failing case, and a JUnit file with a failure in it.
+# lists the failing case, and a JUnit file with a failure in it. Both suites hold schema cases
+# (SCT-9.7 / #7482): payloads checked against a schema, one of them read from a file.
 #
 # Env (from the two action steps):
 #   PASS_OUTCOME, PASS_CODE, PASS_VERDICT, PASS_JUNIT
@@ -22,6 +23,9 @@ problem() {
 [[ "${PASS_VERDICT:-}" == "passed" ]] || problem "the passing suite's verdict is ${PASS_VERDICT:-?}"
 if [[ -f "${PASS_JUNIT:-}" ]]; then
   grep -q 'name="#1 Get one pet"' "${PASS_JUNIT}" || problem "the passing JUnit file has no test for the case"
+  grep -q 'name="#1 The Rex fixture"' "${PASS_JUNIT}" || problem "the passing JUnit file has no test for the payload file"
+  grep -q 'name="#2 A pet without a name"' "${PASS_JUNIT}" ||
+    problem "the passing JUnit file has no test for the negative payload"
   if grep -q '<failure' "${PASS_JUNIT}"; then problem "the passing JUnit file has a failure"; fi
 else
   problem "the passing suite wrote no JUnit file"
@@ -35,6 +39,8 @@ if [[ -f "${FAIL_COMMENT:-}" ]]; then
   grep -q '^\*\*Failures\*\*' "${FAIL_COMMENT}" || problem "the comment has no Failures list"
   grep -q '› #2 Get a pet whose id is text ›' "${FAIL_COMMENT}" ||
     problem "the comment does not list the failing case"
+  grep -q '› #3 A pet payload whose id is text › payload.schema' "${FAIL_COMMENT}" ||
+    problem "the comment does not list the failing payload"
   if grep -q '› #1 Get one pet ›' "${FAIL_COMMENT}"; then problem "the comment lists a passing case as failing"; fi
   echo "---- the comment the failing run posts ----"
   cat "${FAIL_COMMENT}"

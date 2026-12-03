@@ -31,6 +31,13 @@ cases:
     enabled: false
     operation: {method: get, path: "/pets/{petId}"}
     request: {method: GET, path: /pets/legacy}
+  - {schema: Pet, body: {json: {id: 1, name: Rex}}, expect: valid, tags: [payload], kind: schema, name: One pet}
+  - kind: schema
+    name: A pet without a name
+    enabled: false
+    expect: invalid
+    schema: /paths/~1pets/post/requestBody/content/application~1json/schema
+    body: {text: "{\"id\": 1}\n", contentType: application/json}
 mode: provider
 profile: balanced
 versionPolicy: latest-published

@@ -155,6 +155,13 @@ def _operation(value: Any) -> str:
     return " ".join(str(value[key]) for key in ("method", "path") if value.get(key))
 
 
+def _case_row(case: dict[str, Any]) -> dict[str, Any]:
+    """A case as the table shows it: a schema case names its schema where others name their operation."""
+    payload = case.get("payload") or {}
+    against = f"schema {payload['schema']}" if payload.get("schema") else _operation(case.get("operation"))
+    return {**case, "against": against}
+
+
 def show_saved_contract(
     ctx: typer.Context,
     slug: str = typer.Argument(..., metavar="SLUG", help="The contract's handle."),
@@ -204,7 +211,7 @@ def show_saved_contract(
     lines.append("")
     typer.echo("\n".join(lines))
     emit_list_table(
-        cases,
+        [_case_row(case) for case in cases],
         [
             ("#", "position", lambda value: str(int(value) + 1) if value is not None else ""),
             ("Name", "name", None),
@@ -212,7 +219,7 @@ def show_saved_contract(
             ("Expect", "expect", None),
             ("Enabled", "enabled", lambda value: "yes" if value is not False else "no"),
             ("Tags", "tags", join_list),
-            ("Operation", "operation", _operation),
+            ("Operation or schema", "against", None),
         ],
         empty_message="No cases.",
         min_width=140,
@@ -310,12 +317,14 @@ def _quote(text: str) -> str:
 
 
 def _advice_warnings(advice: dict[str, Any]) -> list[str]:
-    """Warnings from a write's ``advice``: the version cannot be read, or cases match no operation."""
+    """Warnings from a write's ``advice``: the version cannot be read, or cases match no operation
+    (a schema case: no schema)."""
     if advice.get("status") == "unavailable":
         return [f"warning: the version the policy names cannot be read yet ({advice.get('reason') or 'no reason given'})"]
     unresolved = [case for case in advice.get("cases") or [] if not case.get("resolved")]
     return [
-        f"warning: case {case.get('name') or '#' + str((case.get('position') or 0) + 1)} matches no operation of "
+        f"warning: case {case.get('name') or '#' + str((case.get('position') or 0) + 1)} "
+        f"{'names no schema' if case.get('outcome') == 'schema-missing' else 'matches no operation'} of "
         f"{advice.get('reference') or 'the version'}: {case.get('reason') or case.get('outcome')}"
         for case in unresolved
     ]
@@ -331,7 +340,7 @@ def pull_contracts(
     output_format: str = typer.Option(
         "yaml",
         "--format",
-        help="yaml or json (one <slug>.contract.<ext> file, cases inline), or files (<slug>/<slug>.contract.yaml with each case's exchange in <slug>/cases/, named by $file).",
+        help="yaml or json (one <slug>.contract.<ext> file, cases inline), or files (<slug>/<slug>.contract.yaml with each case's exchange in <slug>/cases/, named by $file; a schema case's payload is named by file).",
     ),
     yes: bool = typer.Option(False, "--yes", "-y", help="Replace files that differ without asking."),
     json_output: bool = typer.Option(False, "--json", help="Print the files written as JSON (same as the global --json)."),

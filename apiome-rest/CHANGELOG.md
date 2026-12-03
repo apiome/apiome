@@ -6,6 +6,23 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.937.0] - 2026-12-02
+
+### Added
+- **Schema cases in contract files and checks (SCT-9.7, #7482).** OpenAPI 1.758.0.
+  - An `apiome.contract/v1` file holds schema cases: `kind: schema` with `schema`, `expect` and the payload in an
+    inline `body` or in a `.json` `file` beside the contract, under the path rules of `$file`. Its JSON Schema
+    (`GET /v1/contracts/file-schema`) has `schemaCase`.
+  - `GET` and `PUT …/contracts/{contract}/file` take contracts with schema cases; importing an export changes
+    nothing. The zip writes a JSON payload to its own file. `409 contracts-file-schema-cases` is gone.
+  - `POST /v1/tenants/{tenant}/contracts/check` takes `payloads`: `apiome.contract.payload/v1` documents, alone or
+    beside the exchanges, judged by the code a saved run uses (`app.schema_check_service.payload_entry`). The report
+    lists them after the exchanges with `kind: schema`. With `payloads`, a version or a `spec_document` with nothing
+    to call is read for its schemas. The scope is still `contracts:check`.
+
+### Changed
+- An unnamed schema case is named with at most 200 characters, the most a payload document holds.
+
 ## [1.936.0] - 2026-12-02
 
 ### Added

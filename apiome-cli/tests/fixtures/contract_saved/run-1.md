@@ -4,7 +4,7 @@
 
 | Verdict | Exchanges |
 | --- | --- |
-| passed | 1 |
+| passed | 2 |
 | failed | 1 |
 | unchecked | 1 |
 

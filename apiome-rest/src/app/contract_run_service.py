@@ -43,15 +43,12 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, timezone
 from typing import Any, Callable, Dict, List, Mapping, Optional, Sequence, Tuple
 
-from .contract_check_findings import SEVERITY_ERROR, VERDICTS, Unchecked
+from .contract_check_findings import SEVERITY_ERROR, VERDICTS
 from .contract_check_grpc import GrpcSource
 from .contract_check_policy import (
-    EXPECT_INVALID,
     EXPECT_VALID,
     CheckPolicy,
-    ExchangeVerdict,
     PolicyError,
-    judge_schema,
     parse_ignore_rules,
 )
 from .contract_check_schema import SchemaChecker
@@ -66,7 +63,6 @@ from .contract_check_service import (
 from .contract_consumer_sync import declare_run_surface
 from .contract_model import CASE_KINDS, KIND_EXCHANGE, KIND_SCHEMA, KIND_TRACE, ContractInvalidError
 from .contract_payload import FORMAT as PAYLOAD_FORMAT
-from .contract_payload import payload_instance
 from .contract_run_live import (
     LIVE_OUTCOME_COULD_NOT_CONNECT,
     LiveNoAnswerError,
@@ -82,7 +78,7 @@ from .contract_service import policy_reference
 from .contract_trace_check import check_trace
 from .contract_trace_report import trace_findings
 from .contract_trace_service import LoadedWorkflow, WorkflowLoader, load_workflow
-from .schema_check_service import schema_entry
+from .schema_check_service import payload_entry, unchecked_payload_entry
 
 __all__ = [
     "CHUNK_SIZE",
@@ -477,20 +473,6 @@ def _trace_entry(plan: RunPlan, case: RunCase, workflows: Optional[WorkflowLoade
     return entry
 
 
-def _unchecked_schema(plan: RunPlan, expect: str, reason: str) -> ExchangeVerdict:
-    """The verdict of a schema case that could not be checked."""
-    return ExchangeVerdict(
-        verdict="unchecked",
-        expect=expect,
-        profile=plan.policy.profile,
-        findings=[],
-        unchecked=[Unchecked("body", "", reason)],
-        expired_ignores=[],
-        rejected_by=[],
-        reason=reason,
-    )
-
-
 def _schema_entry(plan: RunPlan, case: RunCase) -> Json:
     """Check one schema case and build its report entry.
 
@@ -510,23 +492,16 @@ def _schema_entry(plan: RunPlan, case: RunCase) -> Json:
         not JSON is ``unchecked``. In a live run the case is ``unchecked``: a payload has no request
         to send.
     """
-    payload = case.exchange
-    schema = str(payload.get("schema") or "")
-    expect = EXPECT_INVALID if payload.get("expect") == EXPECT_INVALID else EXPECT_VALID
     mode = plan.policy_out["mode"]
-    named = {"name": None if schema.startswith("/") else schema, "pointer": schema if schema.startswith("/") else None}
     if plan.live is not None:
         reason = "Not sent: a schema case is a payload, with no request to send to the target."
-        entry = schema_entry(_unchecked_schema(plan, expect, reason), mode=mode, target=named)
+        entry = unchecked_payload_entry(case.exchange, reason, policy=plan.policy, mode=mode)
         entry["live"] = {"sent": False, "outcome": LIVE_OUTCOME_NOT_SENT, "reason": reason}
-        return {"name": case.name, **entry}
-    instance, problem = payload_instance(payload.get("body") or {})
-    if problem is not None:
-        return {"name": case.name, **schema_entry(_unchecked_schema(plan, expect, problem), mode=mode, target=named)}
-    check = plan.schema_checker().check(schema, instance, mode=mode)
-    verdict = judge_schema(check, plan.policy, expect=expect, today=plan.today)
-    target = {"name": check.schema.name, "pointer": check.schema.pointer}
-    return {"name": case.name, **schema_entry(verdict, mode=mode, target=target, document=plan.spec.document)}
+    else:
+        entry = payload_entry(
+            plan.schema_checker(), plan.spec.document, case.exchange, policy=plan.policy, mode=mode, today=plan.today
+        )
+    return {"name": case.name, **entry}
 
 
 def check_cases(plan: RunPlan, cases: Sequence[RunCase], *, workflows: Optional[WorkflowLoader] = None) -> List[Json]:

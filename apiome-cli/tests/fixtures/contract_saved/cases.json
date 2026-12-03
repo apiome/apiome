@@ -135,11 +135,37 @@
       "tags": [],
       "trace": null,
       "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": null,
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "schema",
+      "name": "One pet",
+      "operation": null,
+      "payload": {
+        "body": {
+          "json": {
+            "id": 3
+          }
+        },
+        "expect": "valid",
+        "format": "apiome.contract.payload/v1",
+        "name": "One pet",
+        "schema": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema"
+      },
+      "position": 4,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
     }
   ],
   "revision": {
-    "case_count": 4,
-    "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+    "case_count": 5,
+    "content_hash": "692dbbca5e20731c3fe5c9067e9028c3aa9c59b05fa733df6d612cff20e30b5d",
     "created_at": "2026-12-01T10:00:00Z",
     "number": 2
   }

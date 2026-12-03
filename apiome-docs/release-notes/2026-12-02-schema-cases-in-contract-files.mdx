@@ -1,0 +1,32 @@
+---
+slug: schema-cases-in-contract-files
+title: "Schema cases in contract files"
+description: "Keep payloads and their schemas in your repository and run them in CI."
+authors: [apiome]
+---
+
+A contract file can now hold **schema cases**: payloads checked against a schema of the spec, with no
+request or response around them. `apiome contract test` and the contract action run them with your other
+contracts. See [Schema cases](/ship/contracts/contract-files#schema-cases) and
+[Keep fixtures in a contract file](/ship/contracts/contracts-ci#keep-fixtures-in-a-contract-file).
+
+```yaml
+cases:
+- name: The order fixture
+  kind: schema
+  schema: Order
+  file: payloads/order.json
+```
+
+{/* truncate */}
+
+- **Inline or in a file.** Give the payload in `body`, or name a `.json` file beside the contract with `file`.
+- **Negative cases.** `expect: invalid` passes when the schema rejects the payload.
+- **The same verdict everywhere.** `apiome contract test`, with a version or with `--spec openapi.yaml`, answers as a
+  run of the saved contract does. A removed schema fails its cases with `payload.target`.
+- **Push and pull carry them.** Pulling a contract and pushing it back changes nothing. Downloading such a
+  contract, or importing a file over it, is no longer refused.
+- **In CI.** The contract action needs no new input, and the **CI: contract tests** key preset is enough. Each
+  payload is one JUnit test.
+- **In the REST API.** `POST /contracts/check` takes `payloads` beside, or in place of, `exchanges`.
+- **An older CLI** refuses a file that holds a schema case and sends nothing. Update it to 0.201.0.

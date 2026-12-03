@@ -10,7 +10,7 @@ A schema case is a bare payload checked against a schema of the version (``kind:
 * the check engine: a version read for its schemas only leaves every exchange unchecked;
 * runs: valid and invalid cases, removed and renamed schemas, mixed contracts, live runs, the
   contract's own profile, mode and ignore rules, summary, coverage and exports;
-* the consumers of ``kind`` that leave a schema case out: consumer sync and contract files.
+* the consumer of ``kind`` that leaves a schema case out: consumer sync.
 
 The database and REST side is in ``test_contract_schema_cases_db.py``.
 """
@@ -25,7 +25,6 @@ from typing import Any, Dict, List, Optional
 from unittest.mock import MagicMock, patch
 
 import pytest
-from fastapi import HTTPException
 
 from app.contract_check_policy import CheckPolicy, parse_ignore_rules
 from app.contract_check_report import render_junit, render_markdown, render_sarif
@@ -40,7 +39,6 @@ from app.contract_check_service import (
 )
 from app.contract_consumer_sync import _checked_exchanges
 from app.contract_exchange import normalize_exchange
-from app.contract_file_routes import CODE_FILE_SCHEMA_CASES, _refuse_schema_cases
 from app.contract_model import (
     CASE_KINDS,
     KIND_SCHEMA,
@@ -195,8 +193,9 @@ def test_a_schema_case_is_split_into_the_stored_columns() -> None:
 def test_the_name_defaults_to_the_schema_and_expect_to_valid() -> None:
     assert prepare_case(schema_case(), redact=identity).name == "Payload for Order"
     assert prepare_case(schema_case(), redact=identity).expect == "valid"
+    # A payload document holds a name of 200 characters, so a longer one could not be exported and read back.
     long_pointer = "/components/schemas/" + "x" * 400
-    assert len(prepare_case(schema_case(long_pointer), redact=identity).name) == 255
+    assert len(prepare_case(schema_case(long_pointer), redact=identity).name) == 200
 
 
 def test_a_stored_schema_case_reads_back_as_its_payload_document() -> None:
@@ -823,17 +822,3 @@ def test_consumer_sync_leaves_schema_cases_out() -> None:
     assert len(pairs) == 1 and pairs[0][0]["request"]["path"] == "/orders/1"
     only_schema = [RunCase(position=0, index=0, case_id=None, name="P", exchange={}, kind="schema")]
     assert list(_checked_exchanges(only_schema, [{}])) == []
-
-
-def test_a_contract_file_refuses_a_contract_that_holds_schema_cases() -> None:
-    """A file has no form for a schema case yet: an export would hide them and an import delete them."""
-    _refuse_schema_cases(stored([exchange_case()]), importing=True)
-    _refuse_schema_cases([], importing=False)
-    current = stored([exchange_case()] + [schema_case(name=f"P{n}") for n in range(5)])
-    for importing, hint in ((False, "cases route"), (True, "would delete them")):
-        with pytest.raises(HTTPException) as caught:
-            _refuse_schema_cases(current, importing=importing)
-        detail = caught.value.detail
-        assert caught.value.status_code == 409 and detail["code"] == CODE_FILE_SCHEMA_CASES
-        assert detail["cases"] == ["P0", "P1", "P2", "P3", "P4"]
-        assert "'P0', 'P1', 'P2' and 2 more" in detail["message"] and hint in detail["message"]

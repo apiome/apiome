@@ -31,8 +31,8 @@
         "slug": "petstore"
       },
       "revision": {
-        "case_count": 4,
-        "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+        "case_count": 5,
+        "content_hash": "692dbbca5e20731c3fe5c9067e9028c3aa9c59b05fa733df6d612cff20e30b5d",
         "created_at": "2026-12-01T10:00:00Z",
         "number": 2
       },

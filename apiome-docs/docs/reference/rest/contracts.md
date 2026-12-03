@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.757.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.758.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -31,7 +31,7 @@ Operation id: `get_exchange_schema_v1_contracts_exchange_schema_get`
 
 **Get the contract file JSON Schema**
 
-The JSON Schema (2020-12) of `apiome.contract/v1`, the contract file: name, project, version policy, profile, mode, owner, labels, ignore rules and cases (inline exchanges or `$file` references). Point an editor at it — in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential is needed. The CLI embeds the same schema.
+The JSON Schema (2020-12) of `apiome.contract/v1`, the contract file: name, project, version policy, profile, mode, owner, labels, ignore rules and cases (inline exchanges, `$file` references, workflow traces and payloads checked against a schema). Point an editor at it — in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential is needed. The CLI embeds the same schema.
 
 Operation id: `get_contract_file_schema_v1_contracts_file_schema_get`
 
@@ -117,7 +117,8 @@ Check recorded HTTP exchanges — requests, responses or both — event messages
 
 - **`spec`** — `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` (the newest revision) or `latest-published` (a project's newest published revision).
 - **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7): `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}` with a base64 zip or tar of a spec split across files. It is normalized in memory by the import's normalizer, checked as a version would be, and never stored; at most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`, `422 contracts-check-spec-document-invalid`.
-- **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages, GraphQL calls or gRPC calls; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.
+- **Exchanges** — at most one of `exchanges` (an `apiome.contract.exchange/v1` document, one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages, GraphQL calls or gRPC calls; `source` says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body. One of them is required unless `payloads` is sent.
+- **Payloads** (SCT-9.7) — `payloads` is a list of `apiome.contract.payload/v1` documents (`schema`, `body`, optional `name` and `expect`), alone or beside the exchanges. Each is checked against the schema it names (`payload.*` codes) as a schema case of a saved contract is: a schema the version does not have fails with `payload.target`. The report lists them after the exchanges with `kind: schema` and `target`. With `payloads` a version that declares nothing to call is read for its schemas, and its exchanges are `unchecked`. Exchanges and payloads together are at most 5,000.
 - **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`) instead of a request and response, and is checked against the version's AsyncAPI document: it is resolved to a channel (by id or address template) and one of its messages (by `messageId`, correlation id or payload), then its content type, headers, Kafka key, correlation id and payload — JSON Schema, Avro or Protobuf — are checked (`message.*` codes). `source: message` reads messages written plainly: one, an array or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType, payload | payloadBase64}`. A message that lands on no single message of the version is `unchecked`.
 - **GraphQL calls** (SCT-8.2) — an exchange with `protocol: graphql` is an HTTP exchange whose request carries a GraphQL document, and is checked against the version's GraphQL schema: the document (unknown fields and arguments, argument types; deprecated fields are warnings), `operationName`, the variables, and the response — its `data` against what the document selects, and the shape of its `errors` (`graphql.*` codes). `source: graphql` reads calls written plainly: one or an array of `{query, variables, operationName, response, status}`. A version without a GraphQL schema, or a request without a readable document, leaves the call `unchecked`.
 - **gRPC calls** (SCT-8.3) — an exchange with `protocol: grpc` names its `operation` as `{service, method}`, and its `request` and `response` carry `headers` (the metadata), a `body` (the message as proto3 JSON, or its wire bytes as `base64`) and, on the response, a gRPC `status`. Both messages are checked against the version's protobuf descriptors (`grpc.*` codes). `source: grpc` reads calls written plainly: one or an array of `{service, method, request, reply, status}`. A streaming method is `unsupported`, and descriptors that cannot be built leave the call `unchecked`.
@@ -148,7 +149,8 @@ Request body for check exchanges against a version.
 | --- | --- | --- | --- |
 | `spec` | string or null | no | The version to check against: `project/{slug}/{version}` or `catalog/{item}/{version}`; `{version}` is a version label (drafts included), a revision id, `latest` or `latest-published` (projects only). Exactly one of `spec` and `spec_document`. |
 | `spec_document` | `LocalDocument` or null | no | A spec file to check against instead of a version (SCT-5.7): an OpenAPI 3.x or Swagger document, normalized in memory by the import's normalizer and never stored. |
-| `exchanges` | any or null | no | An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges (at most 5,000). Exactly one of `exchanges` and `input`. |
+| `exchanges` | any or null | no | An `apiome.contract.exchange/v1` document, one exchange, or an array of exchanges (at most 5,000). Exactly one of `exchanges` and `input`, or neither with `payloads`. |
+| `payloads` | array of object or null | no | Payloads with no request or response around them, each an `apiome.contract.payload/v1` document: `schema` (a component schema's name or a JSON Pointer), `body`, and optionally `name` and `expect`. Alone, or beside `exchanges` or `input`. They are judged as the schema cases of a saved contract are. |
 | `input` | string or null | no | Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. Only with `input`. |
 | `profile` | enum `"strict"`, `"balanced"`, `"lenient"` | no | The strictness profile: what severity each rule code has. |
@@ -649,7 +651,7 @@ Operation id: `delete_contract_case_v1_tenants__tenant_slug__contracts__contract
 
 **Export a contract file**
 
-The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` (default) or `json` with every case inline, or `zip` — the contract file plus one exchange file per case, named by `$file`. The output is canonical (keys in a fixed order, defaults left out), so the same contract always exports the same bytes and a diff shows only what changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash. A contract that holds schema cases answers `409 contracts-file-schema-cases`: a contract file has no form for them yet.
+The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` (default) or `json` with every case inline, or `zip` — the contract file plus one file per case: an exchange named by `$file`, or a schema case's JSON payload named by `file`. The output is canonical (keys in a fixed order, defaults left out), so the same contract always exports the same bytes and a diff shows only what changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash.
 
 Requires `contracts:view`; API keys need `contracts:read`.
 
@@ -676,9 +678,9 @@ Operation id: `export_contract_file_v1_tenants__tenant_slug__contracts__contract
 
 **Import a contract file**
 
-Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision — none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange is redacted before it is stored and resolved against the bound version (`advice`).
+Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the files its cases name — `.json`, `.har` and `.http` by `$file`, a schema case's `.json` payload by `file` (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision — none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange and payload is redacted before it is stored and resolved against the bound version (`advice`).
 
-`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`. A contract that holds schema cases is `409 contracts-file-schema-cases`: a contract file has no form for them yet, so an import would delete them.
+`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.
 
 `dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings and cases it would change, whether it would add a revision, and — when no live contract has the handle — `outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as for the import, so a file the import would refuse is refused the same way.
 

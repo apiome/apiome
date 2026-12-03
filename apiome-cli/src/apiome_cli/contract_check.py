@@ -392,6 +392,7 @@ def build_request_body(
     ignore: Optional[List[Dict[str, str]]],
     base_path: Optional[str],
     spec_document: Optional[Mapping[str, Any]] = None,
+    payloads: Sequence[Mapping[str, Any]] = (),
 ) -> Dict[str, Any]:
     """The body of ``POST …/contracts/check``.
 
@@ -405,6 +406,8 @@ def build_request_body(
         spec_document: ``--spec FILE`` read by
             :func:`apiome_cli.contract_local_spec.read_local_document` (SCT-5.7), sent instead of
             ``spec``.
+        payloads: Payload documents to check against schemas of the spec (SCT-9.7). Without exchanges
+            they are the whole request.
 
     Returns:
         The JSON body; optional fields are left out when not given.
@@ -412,7 +415,11 @@ def build_request_body(
     body: Dict[str, Any] = (
         {"spec_document": dict(spec_document)} if spec_document is not None else {"spec": spec}
     )
-    body.update({"exchanges": build_document(exchanges), "profile": profile, "mode": mode})
+    if exchanges or not payloads:
+        body["exchanges"] = build_document(exchanges)
+    if payloads:
+        body["payloads"] = [dict(payload) for payload in payloads]
+    body.update({"profile": profile, "mode": mode})
     if ignore:
         body["ignore"] = list(ignore)
     if base_path:
@@ -490,7 +497,10 @@ def format_finding(finding: Mapping[str, Any]) -> str:
 
 
 def _operation_label(exchange: Mapping[str, Any]) -> str:
-    """``GET /pets/{petId} (getPet)``, or ``unresolved (no-path)``."""
+    """``GET /pets/{petId} (getPet)``, ``schema Order`` for a schema case, or ``unresolved (no-path)``."""
+    if exchange.get("kind") == "schema":
+        target = exchange.get("target") or {}
+        return f"schema {target.get('name') or target.get('pointer') or '?'}"
     resolution = exchange.get("resolution") or {}
     operation = resolution.get("operation") or {}
     if operation.get("method") and operation.get("path"):

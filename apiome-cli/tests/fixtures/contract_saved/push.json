@@ -51,12 +51,21 @@
         "position": 3,
         "reason": "GET /pets/2 is GET /pets/{id}",
         "resolved": true
+      },
+      {
+        "id": "00000000-0000-4000-8000-000000000005",
+        "name": "One pet",
+        "operation": null,
+        "outcome": "schema-missing",
+        "position": 4,
+        "reason": "This version has no schema '/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema'; a run fails the case with payload.target.",
+        "resolved": false
       }
     ],
     "reason": null,
     "reference": "project/petstore/latest-published",
     "status": "resolved",
-    "unresolved": 1,
+    "unresolved": 2,
     "version": {
       "revision_id": null,
       "version_label": "1.0.0"
@@ -198,6 +207,32 @@
       "tags": [],
       "trace": null,
       "updated_at": "2026-12-01T10:00:00Z"
+    },
+    {
+      "created_at": "2026-12-01T10:00:00Z",
+      "enabled": true,
+      "exchange": null,
+      "expect": "valid",
+      "id": "00000000-0000-4000-8000-000000000005",
+      "kind": "schema",
+      "name": "One pet",
+      "operation": null,
+      "payload": {
+        "body": {
+          "json": {
+            "id": 3
+          }
+        },
+        "expect": "valid",
+        "format": "apiome.contract.payload/v1",
+        "name": "One pet",
+        "schema": "/paths/~1pets~1{id}/get/responses/200/content/application~1json/schema"
+      },
+      "position": 4,
+      "redactions": [],
+      "tags": [],
+      "trace": null,
+      "updated_at": "2026-12-01T10:00:00Z"
     }
   ],
   "contract": {
@@ -209,7 +244,7 @@
     "deleted_at": null,
     "deleted_by_label": null,
     "description": null,
-    "id": "00000000-0000-4000-8000-000000000005",
+    "id": "00000000-0000-4000-8000-000000000006",
     "ignore": [],
     "labels": [
       "web"
@@ -222,13 +257,13 @@
     "profile": "balanced",
     "project": {
       "deleted": false,
-      "id": "00000000-0000-4000-8000-000000000006",
+      "id": "00000000-0000-4000-8000-000000000007",
       "name": "Pets",
       "slug": "petstore"
     },
     "revision": {
-      "case_count": 4,
-      "content_hash": "6530cbe03c4826b84adc9f453da52d0d01ab8492903ccec5ed9542c6e83e61dc",
+      "case_count": 5,
+      "content_hash": "692dbbca5e20731c3fe5c9067e9028c3aa9c59b05fa733df6d612cff20e30b5d",
       "created_at": "2026-12-01T10:00:00Z",
       "number": 2
     },

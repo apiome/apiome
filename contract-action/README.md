@@ -64,6 +64,31 @@ payloads and run saved contracts, and nothing else. When the job already sets `A
           tenant: acme
 ```
 
+### Check fixtures and payloads against a schema
+
+A contract file also holds **schema cases**: payloads with no request or response around them, checked
+against a schema of the spec. The step needs no other input and no other key:
+
+```yaml
+# contracts/fixtures.contract.yaml
+format: apiome.contract/v1
+name: Fixtures
+project: shop
+cases:
+  - name: The order fixture
+    kind: schema
+    schema: Order
+    file: fixtures/order.json      # beside the contract file
+  - name: An order without an id
+    kind: schema
+    schema: Order
+    expect: invalid
+    body:
+      json: {total: 12.5}
+```
+
+The workflow of this action runs such a file: `tests/stack/passing/pet-payloads.contract.yaml`.
+
 ### Keep the result in Apiome
 
 `record: "true"` also stores a run (trigger **cli**) of each file's saved contract (same project,

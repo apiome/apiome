@@ -99,7 +99,7 @@ how many [match no operation](#advice-what-each-case-resolves-to) yet.
 1. **Click "Import contract files"** in the page header. The dialog also opens at
    `/ade/dashboard/contracts/contracts?import=1`.
 2. Drop `.contract.yaml` files (or `.yml`, `.json`), or a `.contract.zip` — a contract file with the
-   files its `$file` cases name, as the [export](contract-files.mdx#export) writes it with
+   files its cases name, as the [export](contract-files.mdx#export) writes it with
    `format=zip`. The file's name gives the contract's handle: `checkout.contract.yaml` is the
    contract `checkout`.
 3. Read **What happens** for each file:
@@ -332,9 +332,6 @@ are kept: [restore it](#restore-a-deleted-contract) from the Deleted view.
 **Click "More actions"** (**⋯**), then **"Download as a file"**, to save the contract as a
 [contract file](contract-files.mdx), `<handle>.contract.yaml`.
 
-A contract that holds [schema cases](#schema-cases) cannot be downloaded yet: a contract file has no
-form for them, so the download is refused and names the cases.
-
 ### Who can do what on a contract's page
 
 - Anyone who can view contracts (**Contracts** → **View**) sees the page and its four tabs, can
@@ -417,13 +414,15 @@ A schema case has **tags** and can be **disabled**, as every case can. It has no
 A contract can hold schema cases beside its other cases, or nothing but schema cases. How a run
 judges them is in [Schema cases in a run](contract-runs.mdx#schema-cases-in-a-run).
 
-Three things do not take schema cases yet:
+In a repository, write them in a [contract file](contract-files.mdx#schema-cases); `apiome contract push`
+and `pull` carry them, and [`apiome contract test`](contracts-cli.mdx#run-a-suite-of-contracts) runs
+them.
+
+Two things do not take schema cases yet:
 
 - the app lists them and changes their name, expectation and tags, but does not create one or edit
-  its payload — use [the API](#schema-cases-from-the-api);
-- a [contract file](contract-files.mdx) has no form for them, so exporting such a contract, or
-  importing a file over it, is refused with `contracts-file-schema-cases` — an import would
-  otherwise delete them;
+  its payload — use a [contract file](contract-files.mdx#schema-cases) or
+  [the API](#schema-cases-from-the-api);
 - a consumer's [declared surface](contracts-gates.mdx#consumers) is made of operations, so a schema case adds
   nothing to it.
 
@@ -937,7 +936,6 @@ live contract has taken the handle since, the restore is refused with **409**.
 | 404 | `contracts-case-not-found` | No such case in the contract. |
 | 404 | `contracts-schedule-not-found` | The contract has no schedule. |
 | 409 | `contracts-contract-conflict` | The handle is taken, or the cases changed during the write. |
-| 409 | `contracts-file-schema-cases` | A contract file was asked for, or imported over, a contract that holds [schema cases](#schema-cases); `cases` names them. |
 | 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
 | 413 | `contracts-contract-too-large` | Over 500 cases, or a body over 2 MiB. |
 | 422 | `contracts-contract-invalid` | A field, a binding or a case that cannot be stored; `location` says where. |

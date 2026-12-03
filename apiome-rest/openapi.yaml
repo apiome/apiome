@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.757.0
+  version: 1.758.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -1864,9 +1864,10 @@ paths:
       summary: Get the contract file JSON Schema
       description: 'The JSON Schema (2020-12) of `apiome.contract/v1`, the contract
         file: name, project, version policy, profile, mode, owner, labels, ignore rules
-        and cases (inline exchanges or `$file` references). Point an editor at it —
-        in YAML, a first line `# yaml-language-server: $schema=<this URL>`. No credential
-        is needed. The CLI embeds the same schema.'
+        and cases (inline exchanges, `$file` references, workflow traces and payloads
+        checked against a schema). Point an editor at it — in YAML, a first line `#
+        yaml-language-server: $schema=<this URL>`. No credential is needed. The CLI
+        embeds the same schema.'
       operationId: get_contract_file_schema_v1_contracts_file_schema_get
       responses:
         '200':
@@ -21610,42 +21611,54 @@ paths:
         - **`spec_document`** — instead of `spec`, a spec file not imported yet (SCT-5.7):
         `{name, content}` for one OpenAPI 3.x or Swagger file, or `{name, archive, root?}`
         with a base64 zip or tar of a spec split across files. It is normalized in memory
-        by the import''s normalizer, checked as a version would be, and never stored; at
-        most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`,
+        by the import''s normalizer, checked as a version would be, and never stored;
+        at most `contracts_check_spec_max_bytes` (5 MiB) — `413 contracts-check-spec-too-large`,
         `422 contracts-check-spec-document-invalid`.
 
-        - **Exchanges** — exactly one of `exchanges` (an `apiome.contract.exchange/v1` document,
-        one exchange or an array) and `input` (raw text: exchange JSON, a HAR capture, HTTP
-        messages, a curl command, event messages, GraphQL calls or gRPC calls; `source`
-        says which, detected otherwise). At most 5,000 exchanges, 2 MiB per body.
+        - **Exchanges** — at most one of `exchanges` (an `apiome.contract.exchange/v1`
+        document, one exchange or an array) and `input` (raw text: exchange JSON, a
+        HAR capture, HTTP messages, a curl command, event messages, GraphQL calls or
+        gRPC calls; `source` says which, detected otherwise). At most 5,000 exchanges,
+        2 MiB per body. One of them is required unless `payloads` is sent.
 
-        - **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries a
-        `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`)
+        - **Payloads** (SCT-9.7) — `payloads` is a list of `apiome.contract.payload/v1`
+        documents (`schema`, `body`, optional `name` and `expect`), alone or beside
+        the exchanges. Each is checked against the schema it names (`payload.*` codes)
+        as a schema case of a saved contract is: a schema the version does not have
+        fails with `payload.target`. The report lists them after the exchanges with
+        `kind: schema` and `target`. With `payloads` a version that declares nothing
+        to call is read for its schemas, and its exchanges are `unchecked`. Exchanges
+        and payloads together are at most 5,000.
+
+        - **Event messages** (SCT-8.1) — an exchange with `protocol: message` carries
+        a `message` (`channel`, `messageId`, `key`, `correlationId`, `headers`, `payload`)
         instead of a request and response, and is checked against the version''s AsyncAPI
-        document: it is resolved to a channel (by id or address template) and one of its
-        messages (by `messageId`, correlation id or payload), then its content type, headers,
-        Kafka key, correlation id and payload — JSON Schema, Avro or Protobuf — are checked
-        (`message.*` codes). `source: message` reads messages written plainly: one, an array
-        or `{messages: [...]}` of `{channel, messageId, key, correlationId, headers, contentType,
-        payload | payloadBase64}`. A message that lands on no single message of the version
-        is `unchecked`.
+        document: it is resolved to a channel (by id or address template) and one of
+        its messages (by `messageId`, correlation id or payload), then its content type,
+        headers, Kafka key, correlation id and payload — JSON Schema, Avro or Protobuf
+        — are checked (`message.*` codes). `source: message` reads messages written
+        plainly: one, an array or `{messages: [...]}` of `{channel, messageId, key,
+        correlationId, headers, contentType, payload | payloadBase64}`. A message that
+        lands on no single message of the version is `unchecked`.
 
         - **GraphQL calls** (SCT-8.2) — an exchange with `protocol: graphql` is an HTTP
-        exchange whose request carries a GraphQL document, and is checked against the version''s
-        GraphQL schema: the document (unknown fields and arguments, argument types; deprecated
-        fields are warnings), `operationName`, the variables, and the response — its `data`
-        against what the document selects, and the shape of its `errors` (`graphql.*` codes).
-        `source: graphql` reads calls written plainly: one or an array of `{query, variables,
-        operationName, response, status}`. A version without a GraphQL schema, or a request
-        without a readable document, leaves the call `unchecked`.
+        exchange whose request carries a GraphQL document, and is checked against the
+        version''s GraphQL schema: the document (unknown fields and arguments, argument
+        types; deprecated fields are warnings), `operationName`, the variables, and
+        the response — its `data` against what the document selects, and the shape of
+        its `errors` (`graphql.*` codes). `source: graphql` reads calls written plainly:
+        one or an array of `{query, variables, operationName, response, status}`. A
+        version without a GraphQL schema, or a request without a readable document,
+        leaves the call `unchecked`.
 
         - **gRPC calls** (SCT-8.3) — an exchange with `protocol: grpc` names its `operation`
-        as `{service, method}`, and its `request` and `response` carry `headers` (the metadata),
-        a `body` (the message as proto3 JSON, or its wire bytes as `base64`) and, on the
-        response, a gRPC `status`. Both messages are checked against the version''s protobuf
-        descriptors (`grpc.*` codes). `source: grpc` reads calls written plainly: one or
-        an array of `{service, method, request, reply, status}`. A streaming method is `unsupported`,
-        and descriptors that cannot be built leave the call `unchecked`.
+        as `{service, method}`, and its `request` and `response` carry `headers` (the
+        metadata), a `body` (the message as proto3 JSON, or its wire bytes as `base64`)
+        and, on the response, a gRPC `status`. Both messages are checked against the
+        version''s protobuf descriptors (`grpc.*` codes). `source: grpc` reads calls
+        written plainly: one or an array of `{service, method, request, reply, status}`.
+        A streaming method is `unsupported`, and descriptors that cannot be built leave
+        the call `unchecked`.
 
         - **Options** — `profile` (`strict`, `balanced`, `lenient`), `mode` (`provider`
         or `consumer` reading of responses), `ignore` rules (`code`, `pointer`, `operation`,
@@ -21654,11 +21667,11 @@ paths:
 
 
         The report has one entry per exchange (verdict `passed`, `failed` or `unchecked`,
-        the resolved operation and the findings), a `summary` (counts by verdict, by operation
-        and by code), `coverage` (every operation, message, root field and unary method
-        of the version and how many exchanges reached it) and the expired ignore rules.
-        `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json` renders
-        the same report in that format.
+        the resolved operation and the findings), a `summary` (counts by verdict, by
+        operation and by code), `coverage` (every operation, message, root field and
+        unary method of the version and how many exchanges reached it) and the expired
+        ignore rules. `Accept: application/junit+xml`, `text/markdown` or `application/sarif+json`
+        renders the same report in that format.
 
 
         A batch is checked whole within the time budget or refused (`413 contracts-check-over-time-budget`)
@@ -21696,8 +21709,8 @@ paths:
             description: Checkexchangesagainstaversionauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -21732,8 +21745,8 @@ paths:
                 type: object
                 description: Response payload for checkexchangesagainstaversionresponse200.
         '400':
-          description: '`contracts-check-reference-invalid`: a malformed, registry
-            or type-qualified reference.'
+          description: '`contracts-check-reference-invalid`: a malformed, registry or
+            type-qualified reference.'
         '404':
           description: '`contracts-check-reference-not-found`: the project, item or
             version is not visible.'
@@ -21743,11 +21756,12 @@ paths:
             (a `spec_document` over its limit) or `contracts-check-over-time-budget`
             (split the batch).'
         '422':
-          description: '`contracts-check-spec-document-invalid` (a `spec_document` that is not
-            OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`, `contracts-check-input-unreadable`
-            (with `reason`, `line`, `index`, `location`), `contracts-check-policy-invalid` or
-            `contracts-check-spec-unreadable` (the version has no HTTP operations, no AsyncAPI
-            channels and no GraphQL schema, and is not protobuf).'
+          description: '`contracts-check-spec-document-invalid` (a `spec_document` that
+            is not OpenAPI or Swagger, or cannot be read), `contracts-check-request-invalid`,
+            `contracts-check-input-unreadable` (with `reason`, `line`, `index`, `location`),
+            `contracts-check-policy-invalid` or `contracts-check-spec-unreadable` (the
+            version has no HTTP operations, no AsyncAPI channels and no GraphQL schema,
+            and is not protobuf).'
         '429':
           description: '`contracts-check-rate-limited`: over the workspace''s budget;
             see `Retry-After`.'
@@ -21759,13 +21773,13 @@ paths:
               $defs:
                 LocalDocument:
                   additionalProperties: false
-                  description: "A spec (or Arazzo workflow) document sent with the\
-                    \ request.\n\nAttributes:\n    name: The file's name, as the developer\
-                    \ knows it (``openapi.yaml``); it labels the report\n        and\
-                    \ its messages.\n    content: The text of a one-file document\
-                    \ (JSON or YAML).\n    archive: A base64 zip or tar(.gz) archive\
-                    \ of a multi-file document.\n    root: The root member inside\
-                    \ ``archive``; detected when left out."
+                  description: "A spec (or Arazzo workflow) document sent with the request.\n\
+                    \nAttributes:\n    name: The file's name, as the developer knows\
+                    \ it (``openapi.yaml``); it labels the report\n        and its messages.\n\
+                    \    content: The text of a one-file document (JSON or YAML).\n\
+                    \    archive: A base64 zip or tar(.gz) archive of a multi-file document.\n\
+                    \    root: The root member inside ``archive``; detected when left\
+                    \ out."
                   properties:
                     name:
                       description: The file's name (`openapi.yaml`); labels the report.
@@ -21779,15 +21793,15 @@ paths:
                       anyOf:
                       - type: string
                       - type: 'null'
-                      description: The document's text (JSON or YAML). Exactly one
-                        of `content` and `archive`.
+                      description: The document's text (JSON or YAML). Exactly one of
+                        `content` and `archive`.
                       title: Content
                     archive:
                       anyOf:
                       - type: string
                       - type: 'null'
-                      description: A base64 zip or tar(.gz) archive of a document
-                        split across files (relative `$ref`s).
+                      description: A base64 zip or tar(.gz) archive of a document split
+                        across files (relative `$ref`s).
                       title: Archive
                     root:
                       anyOf:
@@ -21814,9 +21828,9 @@ paths:
                   - type: 'null'
                     description: Request body for checkexchangesagainstaversionrequest.
                   description: 'The version to check against: `project/{slug}/{version}`
-                    or `catalog/{item}/{version}`; `{version}` is a version label
-                    (drafts included), a revision id, `latest` or `latest-published`
-                    (projects only). Exactly one of `spec` and `spec_document`.'
+                    or `catalog/{item}/{version}`; `{version}` is a version label (drafts
+                    included), a revision id, `latest` or `latest-published` (projects
+                    only). Exactly one of `spec` and `spec_document`.'
                   examples:
                   - project/petstore/1.0.0
                   title: Spec
@@ -21825,9 +21839,9 @@ paths:
                   - $ref: '#/$defs/LocalDocument'
                   - type: 'null'
                     description: Request body for checkexchangesagainstaversionrequest.
-                  description: 'A spec file to check against instead of a version
-                    (SCT-5.7): an OpenAPI 3.x or Swagger document, normalized in memory
-                    by the import''s normalizer and never stored.'
+                  description: 'A spec file to check against instead of a version (SCT-5.7):
+                    an OpenAPI 3.x or Swagger document, normalized in memory by the
+                    import''s normalizer and never stored.'
                 exchanges:
                   anyOf:
                   - description: Request body for checkexchangesagainstaversionrequest.
@@ -21835,17 +21849,34 @@ paths:
                     description: Request body for checkexchangesagainstaversionrequest.
                   description: An `apiome.contract.exchange/v1` document, one exchange,
                     or an array of exchanges (at most 5,000). Exactly one of `exchanges`
-                    and `input`.
+                    and `input`, or neither with `payloads`.
                   title: Exchanges
+                payloads:
+                  anyOf:
+                  - items:
+                      additionalProperties: true
+                      type: object
+                    maxItems: 5000
+                    minItems: 1
+                    type: array
+                    description: Request body for checkexchangesagainstaversionrequest.
+                  - type: 'null'
+                    description: Request body for checkexchangesagainstaversionrequest.
+                  description: 'Payloads with no request or response around them, each
+                    an `apiome.contract.payload/v1` document: `schema` (a component
+                    schema''s name or a JSON Pointer), `body`, and optionally `name`
+                    and `expect`. Alone, or beside `exchanges` or `input`. They are
+                    judged as the schema cases of a saved contract are.'
+                  title: Payloads
                 input:
                   anyOf:
                   - type: string
                     description: Request body for checkexchangesagainstaversionrequest.
                   - type: 'null'
                     description: Request body for checkexchangesagainstaversionrequest.
-                  description: 'Raw text to read the exchanges from: exchange JSON, a HAR capture, HTTP
-                    messages, a curl command, event messages (`message`), GraphQL calls (`graphql`)
-                    or gRPC calls (`grpc`).'
+                  description: 'Raw text to read the exchanges from: exchange JSON,
+                    a HAR capture, HTTP messages, a curl command, event messages (`message`),
+                    GraphQL calls (`graphql`) or gRPC calls (`grpc`).'
                   title: Input
                 source:
                   anyOf:
@@ -24652,14 +24683,13 @@ paths:
       tags:
       - contracts
       summary: Export a contract file
-      description: 'The contract as an `apiome.contract/v1` file, ready to commit
-        next to the consumer''s code: `format=yaml` (default) or `json` with every
-        case inline, or `zip` — the contract file plus one exchange file per case,
-        named by `$file`. The output is canonical (keys in a fixed order, defaults
-        left out), so the same contract always exports the same bytes and a diff shows
-        only what changed. Stored bodies are the redacted ones. `ETag` is the latest
-        revision''s content hash. A contract that holds schema cases answers `409
-        contracts-file-schema-cases`: a contract file has no form for them yet.
+      description: 'The contract as an `apiome.contract/v1` file, ready to commit next
+        to the consumer''s code: `format=yaml` (default) or `json` with every case inline,
+        or `zip` — the contract file plus one file per case: an exchange named by `$file`,
+        or a schema case''s JSON payload named by `file`. The output is canonical (keys
+        in a fixed order, defaults left out), so the same contract always exports the
+        same bytes and a diff shows only what changed. Stored bodies are the redacted
+        ones. `ETag` is the latest revision''s content hash.
 
 
         Requires `contracts:view`; API keys need `contracts:read`.'
@@ -24707,8 +24737,8 @@ paths:
             description: Exportacontractfileauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -24739,30 +24769,30 @@ paths:
       tags:
       - contracts
       summary: Import a contract file
-      description: 'Make the contract what an `apiome.contract/v1` file says. Send
-        the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har`
-        and `.http` files its `$file` cases name (paths relative to the contract file,
-        never outside the zip). The file states the whole contract: its settings replace
-        the stored ones (a key it leaves out is cleared or set to its default) and
-        its cases become a new revision — none when they equal the latest revision''s,
-        so importing an export changes nothing. A case keeps its id when its name
-        matches a stored case. Every exchange is redacted before it is stored and
-        resolved against the bound version (`advice`).
+      description: 'Make the contract what an `apiome.contract/v1` file says. Send the
+        file as YAML or JSON, or a zip of the contract file and the files its cases
+        name — `.json`, `.har` and `.http` by `$file`, a schema case''s `.json` payload
+        by `file` (paths relative to the contract file, never outside the zip). The
+        file states the whole contract: its settings replace the stored ones (a key
+        it leaves out is cleared or set to its default) and its cases become a new revision
+        — none when they equal the latest revision''s, so importing an export changes
+        nothing. A case keeps its id when its name matches a stored case. Every exchange
+        and payload is redacted before it is stored and resolved against the bound version
+        (`advice`).
 
 
-        `commit` names the commit the file comes from in the revision''s message.
-        Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases
-        changed since. A file that cannot be read (an unknown key, a `$file` that
-        leaves the suite) is `422` with the JSON `pointer` of the problem; over 32
-        MiB or 500 cases is `413`. A contract that holds schema cases is `409 contracts-file-schema-cases`:
-        a contract file has no form for them yet, so an import would delete them.
+        `commit` names the commit the file comes from in the revision''s message. Send
+        the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed
+        since. A file that cannot be read (an unknown key, a `$file` that leaves the
+        suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases
+        is `413`.
 
 
         `dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`):
         the settings and cases it would change, whether it would add a revision, and
-        — when no live contract has the handle — `outcome: create` with the `POST
-        /contracts` body that creates it. The file is read and checked exactly as
-        for the import, so a file the import would refuse is refused the same way.
+        — when no live contract has the handle — `outcome: create` with the `POST /contracts`
+        body that creates it. The file is read and checked exactly as for the import,
+        so a file the import would refuse is refused the same way.
 
 
         Requires `contracts:edit`; API keys need `contracts:write`.'
@@ -24830,11 +24860,11 @@ paths:
             description: Importacontractfile If Match schema.
           - type: 'null'
             description: Importacontractfile If Match schema.
-          description: The `ETag` of a read (the latest revision's content hash).
-            A different latest revision is `412`.
+          description: The `ETag` of a read (the latest revision's content hash). A
+            different latest revision is `412`.
           title: If-Match
-        description: The `ETag` of a read (the latest revision's content hash). A
-          different latest revision is `412`.
+        description: The `ETag` of a read (the latest revision's content hash). A different
+          latest revision is `412`.
       - name: authorization
         in: header
         required: false
@@ -24846,8 +24876,8 @@ paths:
             description: Importacontractfileauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -24882,8 +24912,8 @@ paths:
                 description: Response payload for importacontractfileresponse422.
       requestBody:
         required: true
-        description: A contract file (YAML or JSON), or a zip of one and the files
-          it names.
+        description: A contract file (YAML or JSON), or a zip of one and the files it
+          names.
         content:
           application/yaml:
             schema:

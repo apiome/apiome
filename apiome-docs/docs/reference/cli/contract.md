@@ -133,7 +133,7 @@ apiome contract pull [OPTIONS] SLUG...
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--out` | path | `.` |  | The folder to write the files to (created when missing). |
-| `--format` | text | `yaml` |  | yaml or json (one &lt;slug&gt;.contract.&lt;ext&gt; file, cases inline), or files (&lt;slug&gt;/&lt;slug&gt;.contract.yaml with each case's exchange in &lt;slug&gt;/cases/, named by $file). |
+| `--format` | text | `yaml` |  | yaml or json (one &lt;slug&gt;.contract.&lt;ext&gt; file, cases inline), or files (&lt;slug&gt;/&lt;slug&gt;.contract.yaml with each case's exchange in &lt;slug&gt;/cases/, named by $file; a schema case's payload is named by file). |
 | `--yes`, `-y` | flag |  |  | Replace files that differ without asking. |
 | `--json` | flag |  |  | Print the files written as JSON (same as the global --json). |
 
@@ -298,6 +298,8 @@ apiome contract suite [OPTIONS]
 Run a suite of contracts: contract files checked locally, or saved contracts run on the server.
 
 With PATHs (the default), every apiome.contract/v1 file is read with its $file cases and checked against the version its policy names (or --version), with its own profile (or --profile); nothing is stored unless --record. With --contract SLUG or --all --project P, each saved contract is run on the server (a stored run, trigger cli) and the command waits for it.
+
+A contract file may hold exchanges, traces of a workflow (kind: trace) and payloads checked against a schema of the spec (kind: schema). To check one payload once, without a contract file, use apiome schema test.
 
 With --live TARGET a saved contract's run is live: the server sends each HTTP and GraphQL case's stored request to that verification target and checks the answer against the version and against the response the case stores. A request that changes data is refused (unchecked) without --allow-mutating. A target that never answers ends the run "could not connect" (exit 1), not failed. A live run is stored and never changes a contract's status.
 
