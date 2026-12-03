@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.756.0
+  version: 1.757.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -23293,13 +23293,14 @@ paths:
       tags:
       - contracts
       summary: Add cases
-      description: 'Add one or many cases, at the end or at `position`: as `cases` (exchanges
-        with optional `tags` and `enabled`) or as raw `input` (exchange JSON, a HAR
-        capture, HTTP messages or a curl command). The cases are redacted, saved as
-        a new revision and resolved against the bound version (`advice`). Send the `ETag`
-        of your read as `If-Match` to be refused (`412`) when someone else changed the
-        cases first. At most 500 cases in a contract (`413`). Requires `contracts:edit`;
-        API keys need `contracts:write`.'
+      description: 'Add one or many cases, at the end or at `position`: as `cases`
+        (exchanges with optional `tags` and `enabled`, trace cases, or schema cases
+        `{kind: "schema", payload}` — a payload checked against a schema of the version)
+        or as raw `input` (exchange JSON, a HAR capture, HTTP messages or a curl command).
+        The cases are redacted, saved as a new revision and resolved against the bound
+        version (`advice`). Send the `ETag` of your read as `If-Match` to be refused
+        (`412`) when someone else changed the cases first. At most 500 cases in a
+        contract (`413`). Requires `contracts:edit`; API keys need `contracts:write`.'
       operationId: add_contract_cases_v1_tenants__tenant_slug__contracts__contract_slug__cases_post
       parameters:
       - name: tenant_slug
@@ -23329,11 +23330,11 @@ paths:
             description: Addcases If Match schema.
           - type: 'null'
             description: Addcases If Match schema.
-          description: The `ETag` of a read (the latest revision's content hash). A
-            different latest revision is `412`.
+          description: The `ETag` of a read (the latest revision's content hash).
+            A different latest revision is `412`.
           title: If-Match
-        description: The `ETag` of a read (the latest revision's content hash). A different
-          latest revision is `412`.
+        description: The `ETag` of a read (the latest revision's content hash). A
+          different latest revision is `412`.
       - name: authorization
         in: header
         required: false
@@ -23345,8 +23346,8 @@ paths:
             description: Addcasesauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
-          <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -23477,11 +23478,13 @@ paths:
       tags:
       - contracts
       summary: Edit, enable or disable a case
-      description: 'Change one case: `name`, `expect`, `operation` (`null` removes the
-        hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run
-        skips it). A trace case changes `name`, `trace` (the whole document), `tags`
-        or `enabled`. An edited exchange or trace is redacted again. Saved as a new
-        revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.'
+      description: 'Change one case: `name`, `expect`, `operation` (`null` removes
+        the hint), `request`, `response`, `tags` or `enabled` (`false` disables it:
+        a run skips it). A trace case changes `name`, `trace` (the whole document),
+        `tags` or `enabled`. A schema case changes `name`, `expect`, `payload` (the
+        whole document), `tags` or `enabled`. An edited exchange, trace or payload
+        is redacted again. Saved as a new revision; honors `If-Match`. Requires `contracts:edit`;
+        API keys need `contracts:write`.'
       operationId: update_contract_case_v1_tenants__tenant_slug__contracts__contract_slug__cases__case_id__patch
       parameters:
       - name: tenant_slug
@@ -23519,11 +23522,11 @@ paths:
             description: Editenableordisableacase If Match schema.
           - type: 'null'
             description: Editenableordisableacase If Match schema.
-          description: The `ETag` of a read (the latest revision's content hash). A
-            different latest revision is `412`.
+          description: The `ETag` of a read (the latest revision's content hash).
+            A different latest revision is `412`.
           title: If-Match
-        description: The `ETag` of a read (the latest revision's content hash). A different
-          latest revision is `412`.
+        description: The `ETag` of a read (the latest revision's content hash). A
+          different latest revision is `412`.
       - name: authorization
         in: header
         required: false
@@ -23535,8 +23538,8 @@ paths:
             description: Editenableordisableacaseauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
-          <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -24655,7 +24658,8 @@ paths:
         named by `$file`. The output is canonical (keys in a fixed order, defaults
         left out), so the same contract always exports the same bytes and a diff shows
         only what changed. Stored bodies are the redacted ones. `ETag` is the latest
-        revision''s content hash.
+        revision''s content hash. A contract that holds schema cases answers `409
+        contracts-file-schema-cases`: a contract file has no form for them yet.
 
 
         Requires `contracts:view`; API keys need `contracts:read`.'
@@ -24750,7 +24754,8 @@ paths:
         Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases
         changed since. A file that cannot be read (an unknown key, a `$file` that
         leaves the suite) is `422` with the JSON `pointer` of the problem; over 32
-        MiB or 500 cases is `413`.
+        MiB or 500 cases is `413`. A contract that holds schema cases is `409 contracts-file-schema-cases`:
+        a contract file has no form for them yet, so an import would delete them.
 
 
         `dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`):
@@ -239445,7 +239450,9 @@ components:
           type: string
           title: Outcome
           description: '`matched`, `no-path`, `no-method`, `ambiguous`, `hint-mismatch`,
-            …'
+            …; for a schema case `schema` (the version has its schema) or `schema-missing`;
+            `no-operations` for an exchange or trace case of a version that declares
+            nothing to call.'
           example: example
         reason:
           type: string
@@ -239557,9 +239564,10 @@ components:
           enum:
           - exchange
           - trace
+          - schema
           title: Kind
           description: '`exchange`: one exchange; `trace`: a recorded run of an Arazzo
-            workflow.'
+            workflow; `schema`: a payload checked against a schema of the version.'
           default: exchange
           example: exchange
         name:
@@ -239575,8 +239583,8 @@ components:
           - type: 'null'
             description: Response payload for contract case.
           title: Exchange
-          description: The redacted `apiome.contract.exchange/v1` exchange (`null` for
-            a trace case).
+          description: The redacted `apiome.contract.exchange/v1` exchange (`null`
+            for a trace or a schema case).
         trace:
           anyOf:
           - additionalProperties: true
@@ -239585,8 +239593,19 @@ components:
           - type: 'null'
             description: Response payload for contract case.
           title: Trace
-          description: The redacted `apiome.contract.trace/v1` document of a trace case
-            (`null` for an exchange case).
+          description: The redacted `apiome.contract.trace/v1` document of a trace
+            case (`null` for the other kinds).
+        payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Response payload for contract case.
+          - type: 'null'
+            description: Response payload for contract case.
+          title: Payload
+          description: 'The redacted `apiome.contract.payload/v1` document of a schema
+            case: `schema` (a component schema''s name, or a JSON Pointer), `body`,
+            `name` and `expect` (`null` for the other kinds).'
         expect:
           type: string
           title: Expect
@@ -239619,8 +239638,8 @@ components:
             type: string
           type: array
           title: Redactions
-          description: JSON pointers into `exchange` (into `trace` for a trace case) whose
-            values were redacted.
+          description: JSON pointers into `exchange` (into `trace` for a trace case,
+            into `payload` for a schema case) whose values were redacted.
           maxItems: 1000
         created_at:
           anyOf:
@@ -239647,7 +239666,9 @@ components:
       - name
       - expect
       title: ContractCaseOut
-      description: 'A case: an SCT-1.3 exchange, or a workflow trace, with its name, expectation,
+      description: 'A case: an SCT-1.3 exchange, a workflow trace, or a payload for
+        a schema, with its name, expectation,
+
         tags and enabled flag.'
     ContractCaseUpdateBody:
       properties:
@@ -239713,9 +239734,9 @@ components:
           - type: 'null'
             description: Request body for contract case update.
           title: Event
-          description: A message case's whole `message` object — channel, messageId, key,
-            correlationId, headers, payload (message cases only; named `event` because `message`
-            is the revision's message).
+          description: A message case's whole `message` object — channel, messageId,
+            key, correlationId, headers, payload (message cases only; named `event`
+            because `message` is the revision's message).
         trace:
           anyOf:
           - additionalProperties: true
@@ -239724,8 +239745,18 @@ components:
           - type: 'null'
             description: Request body for contract case update.
           title: Trace
-          description: A trace case's whole `apiome.contract.trace/v1` document (trace cases
-            only).
+          description: A trace case's whole `apiome.contract.trace/v1` document (trace
+            cases only).
+        payload:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Request body for contract case update.
+          - type: 'null'
+            description: Request body for contract case update.
+          title: Payload
+          description: A schema case's whole `apiome.contract.payload/v1` document
+            (schema cases only). A `name` or `expect` it leaves out is kept.
         tags:
           anyOf:
           - items:
@@ -239756,7 +239787,8 @@ components:
       additionalProperties: false
       type: object
       title: ContractCaseUpdateBody
-      description: 'The body of ``PATCH …/cases/{case_id}``: only the fields sent change.'
+      description: 'The body of ``PATCH …/cases/{case_id}``: only the fields sent
+        change.'
     ContractCasesAddBody:
       properties:
         cases:
@@ -239769,9 +239801,11 @@ components:
           - type: 'null'
             description: Request body for contract cases add.
           title: Cases
-          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional `tags`
-            and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}`
-            holding an `apiome.contract.trace/v1` document.'
+          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional
+            `tags` and `enabled`, trace cases `{kind: "trace", trace, name, tags,
+            enabled}` holding an `apiome.contract.trace/v1` document, or schema cases
+            `{kind: "schema", payload, tags, enabled}` holding an `apiome.contract.payload/v1`
+            document (its `schema`, `body`, `name` and `expect`).'
         input:
           anyOf:
           - type: string
@@ -239779,9 +239813,9 @@ components:
           - type: 'null'
             description: Request body for contract cases add.
           title: Input
-          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages,
-            a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls
-            (`grpc`).'
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture,
+            HTTP messages, a curl command, event messages (`message`), GraphQL calls
+            (`graphql`) or gRPC calls (`grpc`).'
         source:
           anyOf:
           - type: string
@@ -239815,7 +239849,8 @@ components:
           - type: 'null'
             description: Request body for contract cases add.
           title: Position
-          description: Where the first new case goes (0-based); the end when left out.
+          description: Where the first new case goes (0-based); the end when left
+            out.
       additionalProperties: false
       type: object
       title: ContractCasesAddBody
@@ -239856,7 +239891,11 @@ components:
           - type: 'null'
             description: Request body for contract create.
           title: Cases
-          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document.'
+          description: 'Cases: `apiome.contract.exchange/v1` exchanges with optional
+            `tags` and `enabled`, trace cases `{kind: "trace", trace, name, tags,
+            enabled}` holding an `apiome.contract.trace/v1` document, or schema cases
+            `{kind: "schema", payload, tags, enabled}` holding an `apiome.contract.payload/v1`
+            document (its `schema`, `body`, `name` and `expect`).'
         input:
           anyOf:
           - type: string
@@ -239864,9 +239903,9 @@ components:
           - type: 'null'
             description: Request body for contract create.
           title: Input
-          description: 'Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages,
-            a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls
-            (`grpc`).'
+          description: 'Raw text to read cases from: exchange JSON, a HAR capture,
+            HTTP messages, a curl command, event messages (`message`), GraphQL calls
+            (`graphql`) or gRPC calls (`grpc`).'
         source:
           anyOf:
           - type: string
@@ -239921,7 +239960,8 @@ components:
         version_policy:
           type: string
           title: Version Policy
-          description: '`pinned:<version label or revision id>`, `latest-published` (default) or `every-version`.'
+          description: '`pinned:<version label or revision id>`, `latest-published`
+            (default) or `every-version`.'
           default: latest-published
           example: 1.0.0
         profile:
@@ -239931,7 +239971,8 @@ components:
           - type: 'null'
             description: Request body for contract create.
           title: Profile
-          description: '`strict`, `balanced` (default) or `lenient`. Left out: the workspace''s default (SCT-6.8).'
+          description: '`strict`, `balanced` (default) or `lenient`. Left out: the
+            workspace''s default (SCT-6.8).'
         mode:
           anyOf:
           - type: string
@@ -239939,14 +239980,16 @@ components:
           - type: 'null'
             description: Request body for contract create.
           title: Mode
-          description: '`provider` (default) or `consumer`. Left out: the workspace''s default (SCT-6.8).'
+          description: '`provider` (default) or `consumer`. Left out: the workspace''s
+            default (SCT-6.8).'
         ignore:
           items:
             additionalProperties: true
             type: object
           type: array
           title: Ignore
-          description: Ignore rules, as a check takes them (`code`, `pointer`, `operation`, `reason`, `expires`).
+          description: Ignore rules, as a check takes them (`code`, `pointer`, `operation`,
+            `reason`, `expires`).
           maxItems: 1000
         owner_team:
           anyOf:

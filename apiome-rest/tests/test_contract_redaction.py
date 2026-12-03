@@ -405,7 +405,7 @@ def test_the_input_is_never_changed_and_redaction_is_idempotent() -> None:
 
 
 def test_a_value_left_behind_fails_closed(monkeypatch: pytest.MonkeyPatch) -> None:
-    monkeypatch.setattr(contract_redaction._ContractRedactor, "apply", lambda self, exchange, hits: [])
+    monkeypatch.setattr(contract_redaction._ContractRedactor, "apply", lambda self, exchange, hits, **_: [])
     with pytest.raises(ContractRedactionError) as caught:
         redact_case_exchange(exchange(), document=SPEC)
     assert caught.value.code == "contracts-redaction-incomplete"

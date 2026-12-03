@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.756.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.757.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `contracts` · 33 operations
 
@@ -473,7 +473,7 @@ Operation id: `list_contract_cases_v1_tenants__tenant_slug__contracts__contract_
 
 **Add cases**
 
-Add one or many cases, at the end or at `position`: as `cases` (exchanges with optional `tags` and `enabled`) or as raw `input` (exchange JSON, a HAR capture, HTTP messages or a curl command). The cases are redacted, saved as a new revision and resolved against the bound version (`advice`). Send the `ETag` of your read as `If-Match` to be refused (`412`) when someone else changed the cases first. At most 500 cases in a contract (`413`). Requires `contracts:edit`; API keys need `contracts:write`.
+Add one or many cases, at the end or at `position`: as `cases` (exchanges with optional `tags` and `enabled`, trace cases, or schema cases `{kind: "schema", payload}` — a payload checked against a schema of the version) or as raw `input` (exchange JSON, a HAR capture, HTTP messages or a curl command). The cases are redacted, saved as a new revision and resolved against the bound version (`advice`). Send the `ETag` of your read as `If-Match` to be refused (`412`) when someone else changed the cases first. At most 500 cases in a contract (`413`). Requires `contracts:edit`; API keys need `contracts:write`.
 
 Operation id: `add_contract_cases_v1_tenants__tenant_slug__contracts__contract_slug__cases_post`
 
@@ -590,7 +590,7 @@ Request body for reorder cases.
 
 **Edit, enable or disable a case**
 
-Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run skips it). A trace case changes `name`, `trace` (the whole document), `tags` or `enabled`. An edited exchange or trace is redacted again. Saved as a new revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.
+Change one case: `name`, `expect`, `operation` (`null` removes the hint), `request`, `response`, `tags` or `enabled` (`false` disables it: a run skips it). A trace case changes `name`, `trace` (the whole document), `tags` or `enabled`. A schema case changes `name`, `expect`, `payload` (the whole document), `tags` or `enabled`. An edited exchange, trace or payload is redacted again. Saved as a new revision; honors `If-Match`. Requires `contracts:edit`; API keys need `contracts:write`.
 
 Operation id: `update_contract_case_v1_tenants__tenant_slug__contracts__contract_slug__cases__case_id__patch`
 
@@ -649,7 +649,7 @@ Operation id: `delete_contract_case_v1_tenants__tenant_slug__contracts__contract
 
 **Export a contract file**
 
-The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` (default) or `json` with every case inline, or `zip` — the contract file plus one exchange file per case, named by `$file`. The output is canonical (keys in a fixed order, defaults left out), so the same contract always exports the same bytes and a diff shows only what changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash.
+The contract as an `apiome.contract/v1` file, ready to commit next to the consumer's code: `format=yaml` (default) or `json` with every case inline, or `zip` — the contract file plus one exchange file per case, named by `$file`. The output is canonical (keys in a fixed order, defaults left out), so the same contract always exports the same bytes and a diff shows only what changed. Stored bodies are the redacted ones. `ETag` is the latest revision's content hash. A contract that holds schema cases answers `409 contracts-file-schema-cases`: a contract file has no form for them yet.
 
 Requires `contracts:view`; API keys need `contracts:read`.
 
@@ -678,7 +678,7 @@ Operation id: `export_contract_file_v1_tenants__tenant_slug__contracts__contract
 
 Make the contract what an `apiome.contract/v1` file says. Send the file as YAML or JSON, or a zip of the contract file and the `.json`, `.har` and `.http` files its `$file` cases name (paths relative to the contract file, never outside the zip). The file states the whole contract: its settings replace the stored ones (a key it leaves out is cleared or set to its default) and its cases become a new revision — none when they equal the latest revision's, so importing an export changes nothing. A case keeps its id when its name matches a stored case. Every exchange is redacted before it is stored and resolved against the bound version (`advice`).
 
-`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`.
+`commit` names the commit the file comes from in the revision's message. Send the `ETag` of a read as `If-Match` to be refused (`412`) when the cases changed since. A file that cannot be read (an unknown key, a `$file` that leaves the suite) is `422` with the JSON `pointer` of the problem; over 32 MiB or 500 cases is `413`. A contract that holds schema cases is `409 contracts-file-schema-cases`: a contract file has no form for them yet, so an import would delete them.
 
 `dry_run=true` saves nothing and answers what the import would do (`ContractFilePlanOut`): the settings and cases it would change, whether it would add a revision, and — when no live contract has the handle — `outcome: create` with the `POST /contracts` body that creates it. The file is read and checked exactly as for the import, so a file the import would refuse is refused the same way.
 
@@ -1069,6 +1069,7 @@ The body of ``PATCH …/cases/{case_id}``: only the fields sent change.
 | `response` | object or null | no | Response. |
 | `event` | object or null | no | A message case's whole `message` object — channel, messageId, key, correlationId, headers, payload (message cases only; named `event` because `message` is the revision's message). |
 | `trace` | object or null | no | A trace case's whole `apiome.contract.trace/v1` document (trace cases only). |
+| `payload` | object or null | no | A schema case's whole `apiome.contract.payload/v1` document (schema cases only). A `name` or `expect` it leaves out is kept. |
 | `tags` | array of string or null | no | Associated tag labels. |
 | `enabled` | boolean or null | no | `false` disables the case: a run skips it. |
 | `message` | string or null | no | The revision's message. |
@@ -1079,7 +1080,7 @@ The body of ``POST …/contracts/{slug}/cases``: one or many cases.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
+| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document, or schema cases `{kind: "schema", payload, tags, enabled}` holding an `apiome.contract.payload/v1` document (its `schema`, `body`, `name` and `expect`). |
 | `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |
@@ -1100,7 +1101,7 @@ The body of ``POST …/contracts``.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, or trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document. |
+| `cases` | array of object or null | no | Cases: `apiome.contract.exchange/v1` exchanges with optional `tags` and `enabled`, trace cases `{kind: "trace", trace, name, tags, enabled}` holding an `apiome.contract.trace/v1` document, or schema cases `{kind: "schema", payload, tags, enabled}` holding an `apiome.contract.payload/v1` document (its `schema`, `body`, `name` and `expect`). |
 | `input` | string or null | no | Raw text to read cases from: exchange JSON, a HAR capture, HTTP messages, a curl command, event messages (`message`), GraphQL calls (`graphql`) or gRPC calls (`grpc`). |
 | `source` | enum `"json"`, `"har"`, `"http"`, `"curl"`, `"message"`, `"graphql"`, … or null | no | How to read `input`; detected when left out. |
 | `message` | string or null | no | The revision's message. |

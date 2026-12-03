@@ -5,8 +5,9 @@ policy*), how the check engine reads them (``profile``, ``mode``, ignore rules) 
 to (an owner team, a consumer of the CTG-4.1 registry, labels). Its **cases** are SCT-1.3 exchanges
 with a name, an expectation, an optional operation hint, tags and an enabled flag — or, since SCT-4.3,
 **traces**: a recorded run of an Arazzo workflow (``apiome.contract.trace/v1``, ``kind: trace``),
-checked step by step. Every change to the cases is kept as a write-once **revision** whose content
-hash names exactly those cases.
+checked step by step — or, since SCT-9.6, **schema cases**: a bare payload checked against a schema of
+the version (``apiome.contract.payload/v1``, ``kind: schema``). Every change to the cases is kept as a
+write-once **revision** whose content hash names exactly those cases.
 
 This module is pure (no I/O): it validates what a caller asks to store and builds the rows and the
 revision snapshot. :mod:`app.contract_store` writes them (apiome-db V468).
@@ -14,7 +15,8 @@ revision snapshot. :mod:`app.contract_store` writes them (apiome-db V468).
 Before a case is stored its exchange goes through a **redactor** (SCT-3.7): a callable that takes the
 canonical exchange and returns the exchange to store plus the JSON pointers whose values it replaced.
 For a trace case it gets the whole canonical trace, and redacts each step's exchange
-(:func:`redact_trace` builds that from an exchange redactor). The store requires one on every case
+(:func:`redact_trace` builds that from an exchange redactor). For a schema case it gets the canonical
+payload document and redacts its body (pointers under ``/body``). The store requires one on every case
 write, so no caller can save a case without it.
 """
 
@@ -30,6 +32,8 @@ from .contract_check_findings import DEFAULT_PROFILE, PROFILES
 from .contract_check_policy import PolicyError, parse_ignore_rules
 from .contract_check_response import MODES, PROVIDER
 from .contract_exchange import MAX_BODY_BYTES, ExchangeParseError, normalize_exchange
+from .contract_payload import FORMAT as PAYLOAD_FORMAT
+from .contract_payload import parse_payload
 from .contract_trace import parse_trace
 
 __all__ = [
@@ -37,6 +41,7 @@ __all__ = [
     "CODE_CONTRACT_TOO_LARGE",
     "CASE_KINDS",
     "KIND_EXCHANGE",
+    "KIND_SCHEMA",
     "KIND_TRACE",
     "MAX_TRACE_STEPS",
     "ContractFields",
@@ -71,8 +76,10 @@ MAX_LABELS = 50
 KIND_EXCHANGE = "exchange"
 #: A case that is a trace: a recorded run of an Arazzo workflow (SCT-4.3).
 KIND_TRACE = "trace"
-#: Every case kind (apiome-db V471 keeps the same list).
-CASE_KINDS = (KIND_EXCHANGE, KIND_TRACE)
+#: A case that is a bare payload checked against a schema of the version (SCT-9.6).
+KIND_SCHEMA = "schema"
+#: Every case kind (apiome-db V479 keeps the same list).
+CASE_KINDS = (KIND_EXCHANGE, KIND_TRACE, KIND_SCHEMA)
 #: The most calls one trace case holds. A trace check reads up to 5,000; a saved case is kept
 #: smaller, as its 500 siblings are, so one contract stays a size a run can check in one go.
 MAX_TRACE_STEPS = 500
@@ -99,6 +106,7 @@ _MAX_DESCRIPTION = 5000
 _MAX_LABEL = 100
 _CASE_KEYS = frozenset({"tags", "enabled"})
 _TRACE_CASE_KEYS = frozenset({"kind", "name", "expect", "trace", "tags", "enabled", "id"})
+_SCHEMA_CASE_KEYS = frozenset({"kind", "payload", "tags", "enabled", "id"})
 
 Json = Dict[str, Any]
 
@@ -159,19 +167,20 @@ class ContractFields:
 
 @dataclass(frozen=True)
 class StoredCase:
-    """One case as it is stored: the redacted exchange (or trace) and the columns beside it.
+    """One case as it is stored: the redacted exchange (or trace, or payload) and the columns beside it.
 
     Attributes:
         name: The case's name.
         exchange: The redacted SCT-1.3 exchange without ``name``, ``expect`` and ``operation`` — or,
-            for a trace case, the redacted canonical trace document.
-        expect: ``valid`` or ``invalid``.
-        operation: The operation hint, or ``None``.
+            for a trace case, the redacted canonical trace document — or, for a schema case, the
+            redacted payload document without ``name`` and ``expect`` (``format``, ``schema``, ``body``).
+        expect: ``valid`` or ``invalid`` (a trace case is always ``valid``).
+        operation: The operation hint, or ``None`` (always ``None`` for a trace or a schema case).
         tags: Free-form tags.
         enabled: Whether a run checks the case.
         redactions: JSON pointers into ``exchange`` whose values redaction replaced.
         id: The case id to keep when the caller edits an existing case; ``None`` for a new one.
-        kind: :data:`KIND_EXCHANGE` or :data:`KIND_TRACE`.
+        kind: :data:`KIND_EXCHANGE`, :data:`KIND_TRACE` or :data:`KIND_SCHEMA`.
     """
 
     name: str
@@ -189,13 +198,19 @@ class StoredCase:
         """Whether the case is a trace."""
         return self.kind == KIND_TRACE
 
+    @property
+    def is_schema(self) -> bool:
+        """Whether the case is a payload checked against a schema."""
+        return self.kind == KIND_SCHEMA
+
     def snapshot(self) -> Json:
         """The case as a revision keeps it (no id: a revision names content, not rows).
 
         Returns:
             ``{name, expect, operation, tags, enabled, exchange, redactions}``, plus
-            ``kind: "trace"`` for a trace case. An exchange case carries no ``kind``, so the hash
-            of every revision saved before trace cases existed is unchanged.
+            ``kind: "trace"`` for a trace case and ``kind: "schema"`` for a schema case. An exchange
+            case carries no ``kind``, so the hash of every revision saved before the other kinds
+            existed is unchanged.
         """
         out: Json = {
             "name": self.name,
@@ -206,28 +221,47 @@ class StoredCase:
             "exchange": self.exchange,
             "redactions": list(self.redactions),
         }
-        if self.is_trace:
-            out["kind"] = KIND_TRACE
+        if self.kind != KIND_EXCHANGE:
+            out["kind"] = self.kind
         return out
 
     def as_input(self) -> Json:
-        """The case as a caller sends it: an exchange, or ``{kind: "trace", name, trace}``.
+        """The case as a caller sends it: an exchange, ``{kind: "trace", name, trace}`` or
+        ``{kind: "schema", payload}``.
 
         Returns:
-            :meth:`as_exchange` for an exchange case; for a trace case its kind, name and trace.
+            :meth:`as_exchange` for an exchange case; for a trace case its kind, name and trace; for a
+            schema case its kind and :meth:`as_payload`.
         """
         if self.is_trace:
             return {"kind": KIND_TRACE, "name": self.name, "trace": self.exchange}
+        if self.is_schema:
+            return {"kind": KIND_SCHEMA, "payload": self.as_payload()}
         return self.as_exchange()
+
+    def as_payload(self) -> Json:
+        """A schema case as one ``apiome.contract.payload/v1`` document again (what a run checks).
+
+        Returns:
+            ``format``, ``name``, ``schema``, ``body`` and ``expect``: the stored document with the
+            case's name and expectation put back.
+        """
+        return {
+            "format": PAYLOAD_FORMAT,
+            "name": self.name,
+            "schema": self.exchange.get("schema"),
+            "body": self.exchange.get("body"),
+            "expect": self.expect,
+        }
 
     def as_exchange(self) -> Json:
         """The case as one SCT-1.3 exchange again (what the check engine reads).
 
         Returns:
-            The exchange with its ``name``, ``expect`` and ``operation`` put back (for a trace case,
-            :meth:`as_input`).
+            The exchange with its ``name``, ``expect`` and ``operation`` put back (for a trace or a
+            schema case, :meth:`as_input`).
         """
-        if self.is_trace:
+        if self.is_trace or self.is_schema:
             return self.as_input()
         out: Json = {"name": self.name, "protocol": self.exchange.get("protocol", "http")}
         if self.operation is not None:
@@ -403,7 +437,8 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
         raw: An SCT-1.3 exchange (``name``, ``protocol``, ``operation``, ``expect``, ``request``,
             ``response`` — or ``message`` for an event message, SCT-8.1) plus the case keys ``tags``
             and ``enabled``, and ``id`` to keep an existing case's id — or a trace case,
-            ``{kind: "trace", trace, name, tags, enabled, id}``.
+            ``{kind: "trace", trace, name, tags, enabled, id}`` — or a schema case,
+            ``{kind: "schema", payload, tags, enabled, id}``.
         redact: The SCT-3.7 redactor every stored exchange goes through.
         index: The case's position, for messages and the default name.
 
@@ -422,6 +457,8 @@ def prepare_case(raw: Any, *, redact: Redactor, index: int = 0) -> StoredCase:
         raise ContractInvalidError(f"`kind` is one of {', '.join(CASE_KINDS)}", location=f"{where}.kind")
     if kind == KIND_TRACE:
         return _prepare_trace_case(raw, redact=redact, index=index)
+    if kind == KIND_SCHEMA:
+        return _prepare_schema_case(raw, redact=redact, index=index)
     case_id = raw.get("id")
     if case_id is not None and not isinstance(case_id, str):
         raise ContractInvalidError("must be a string", location=f"{where}.id")
@@ -535,6 +572,68 @@ def _prepare_trace_case(raw: Mapping[str, Any], *, redact: Redactor, index: int)
         redactions=tuple(pointers),
         id=case_id,
         kind=KIND_TRACE,
+    )
+
+
+def _payload(value: Any, *, where: str) -> Json:
+    """:func:`parse_payload`, its errors turned into contract errors located under ``where``."""
+    try:
+        return parse_payload(value)
+    except ExchangeParseError as exc:
+        error_type = ContractTooLargeError if exc.code == "LIMIT_EXCEEDED" else ContractInvalidError
+        location = f"{where}.{exc.location}" if exc.location and exc.location != "payload" else where
+        raise error_type(str(exc), location=location) from exc
+
+
+def _prepare_schema_case(raw: Mapping[str, Any], *, redact: Redactor, index: int) -> StoredCase:
+    """Validate one schema case, redact its body, and split it into the stored columns.
+
+    Args:
+        raw: ``{kind: "schema", payload, tags?, enabled?, id?}``; ``payload`` is an
+            ``apiome.contract.payload/v1`` document, which holds the case's ``name`` and ``expect``.
+        redact: The redactor; it is handed the whole canonical payload document and answers pointers
+            into it (``/body/json/card/number``).
+        index: The case's position.
+
+    Returns:
+        The case to store (``kind`` :data:`KIND_SCHEMA`); its name is the document's, else
+        ``Payload for <schema>``.
+
+    Raises:
+        ContractInvalidError: An unknown key, a missing or invalid payload document.
+        ContractTooLargeError: A body over 2 MiB, before or after redaction.
+    """
+    where = f"cases[{index}]"
+    unknown = sorted(set(raw) - _SCHEMA_CASE_KEYS)
+    if unknown:
+        raise ContractInvalidError(
+            f"a schema case takes `payload`, `tags` and `enabled`, not `{unknown[0]}`; "
+            "its name and `expect` are part of the payload document",
+            location=f"{where}.{unknown[0]}",
+        )
+    case_id = raw.get("id")
+    if case_id is not None and not isinstance(case_id, str):
+        raise ContractInvalidError("must be a string", location=f"{where}.id")
+    enabled = raw.get("enabled", True)
+    if not isinstance(enabled, bool):
+        raise ContractInvalidError("must be true or false", location=f"{where}.enabled")
+    if "payload" not in raw:
+        raise ContractInvalidError("a schema case holds a `payload`", location=f"{where}.payload")
+    payload = _payload(raw["payload"], where=f"{where}.payload")
+    redacted, pointers = redact(payload)
+    if not isinstance(pointers, (list, tuple)) or not all(isinstance(p, str) for p in pointers):
+        raise ContractInvalidError("redaction returned an unreadable list of pointers", location=where)
+    stored = _payload(redacted, where=f"{where}.payload")
+    name = stored.get("name") or f"Payload for {stored['schema']}"[:_MAX_NAME]
+    return StoredCase(
+        name=str(_text(name, f"{where}.payload.name", limit=_MAX_NAME, required=True)),
+        exchange={"format": PAYLOAD_FORMAT, "schema": stored["schema"], "body": stored["body"]},
+        expect=stored["expect"],
+        tags=_names(raw.get("tags"), f"{where}.tags"),
+        enabled=enabled,
+        redactions=tuple(pointers),
+        id=case_id,
+        kind=KIND_SCHEMA,
     )
 
 

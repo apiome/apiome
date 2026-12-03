@@ -295,6 +295,7 @@ each file before anything is saved.
 | Status | Code | When |
 | --- | --- | --- |
 | 404 | `contracts-contract-not-found` | No such contract in this workspace, or it is deleted. |
+| 409 | `contracts-file-schema-cases` | The contract holds [schema cases](saved-contracts.mdx#schema-cases). A contract file has no form for them yet, so an export would leave them out and an import would delete them; both are refused, and `cases` names them. |
 | 412 | `contracts-contract-precondition-failed` | `If-Match` is not the latest revision's hash. |
 | 413 | `contracts-file-too-large` | The upload is over 32 MiB. |
 | 413 | `contracts-contract-too-large` | Over 500 cases once `$file` references are read, or a body over 2 MiB. |

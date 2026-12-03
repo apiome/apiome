@@ -37,16 +37,17 @@ from typing import Any, Dict, List, Mapping, Optional, Sequence
 from .consumer_contract_store import ConsumerActor
 from .contract_check_service import CheckError
 from .contract_model import POLICY_EVERY_VERSION, POLICY_LATEST_PUBLISHED, ContractInvalidError, pinned_version
-from .contract_settings_service import workspace_ignore_rules
 from .contract_run_service import (
     RunPlan,
     RunRefusedError,
     build_policy,
     execute_run,
+    has_schema_cases,
     resolve_target,
     select_cases,
 )
 from .contract_run_store import pair_already_run, read_run, start_run
+from .contract_settings_service import workspace_ignore_rules
 from .contract_store import ContractNotFoundError, list_cases, read_contract, read_revision
 
 __all__ = [
@@ -473,7 +474,9 @@ def process_queue_item(database: Any, row: Mapping[str, Any]) -> str:
         policy, policy_out = build_policy(
             contract, workspace_ignore=workspace_ignore_rules(database.execute_query, tenant_id)
         )
-        spec, target = resolve_target(contract, tenant_id, database, version=row["version_id"])
+        spec, target = resolve_target(
+            contract, tenant_id, database, version=row["version_id"], schema_cases=has_schema_cases(cases)
+        )
     except (RunRefusedError, CheckError, ContractInvalidError, LookupError) as exc:
         _close(database, row, OUTCOME_ERROR, reason=str(exc))
         _record_schedule_result(database, row, None)

@@ -172,6 +172,7 @@ of another one: it checked a target's answers, not the stored cases.
 | `POST`, `PUT`, `PATCH`, `DELETE`, or a GraphQL mutation | **Refused** unless you turned on **Also send requests that change data** *and* the target's policy allows mutating methods. Never sent to a `production` target: with the switch on, the run is refused whole. |
 | A case with no request, or a request that lands on no operation | Not sent. |
 | A gRPC call, an event message, a workflow trace, a GraphQL subscription | Not sent. |
+| A [schema case](#schema-cases-in-a-run) | Not sent: it is a payload, with no request. |
 
 A case that is refused, not sent or not answered is **Unchecked**, with the reason — never **Failed**.
 Use `--fail-on-unchecked` in a pipeline that must not let them pass.
@@ -230,12 +231,49 @@ same version, with the stored workflow it names. Its entry in the run holds ever
 (`kind: "trace"`, `steps`, `order`) and its findings, each naming its step; it is one case in the
 counts.
 
+A [schema case](saved-contracts.mdx#schema-cases) is checked against the schema it names in the same
+version: see [Schema cases in a run](#schema-cases-in-a-run).
+
 The run uses the contract's profile, reading mode and ignore rules. You can give it another
 `profile`, or check only some cases with `cases` (case ids or names). Disabled cases are counted, not
 checked.
 
 The verdict is **failed** when any case failed, **passed** when at least one case passed and none
-failed, and **unchecked** when no case could be placed on an operation.
+failed, and **unchecked** when no case could be checked.
+
+### Schema cases in a run
+
+A schema case's payload is validated against its schema as
+[a check against a schema](check-a-payload.mdx#against-a-schema) validates it, under the contract's
+own profile, reading mode and ignore rules. An ignore rule that names a `schema` can match its
+findings; one that names an `operation` never does.
+
+| The case | Verdict |
+| --- | --- |
+| The payload fits the schema | **Passed**. |
+| The payload breaks the schema | **Failed**, with one `payload.schema` finding per place. With the `strict` profile, a property the schema does not declare is `payload.undeclared`. |
+| `expect: invalid`, and the schema rejects the payload | **Passed** — rejected as expected. |
+| `expect: invalid`, and the schema accepts the payload | **Failed**. |
+| **The version no longer has the schema** — it was removed or renamed | **Failed**, with `payload.target`. A removed schema is a break, so the case is not left unchecked. The finding lists the schemas the version does have, and the closest names. A negative case fails here too: nothing rejected the payload. |
+| The body is `text` or `base64` and is not JSON | **Unchecked**, with the reason. |
+| The schema cannot be used — one it reaches is not valid JSON Schema | **Unchecked**, with the reason. |
+
+A schema case's entry in the run has `kind: "schema"` and, in place of an operation, the `target` it
+was checked against: the schema's `name` (`null` for a schema named by pointer) and its `pointer` in
+the document. The findings are the [payload findings](contract-findings.mdx), each with the part of
+the spec it points at. A schema case reaches no operation, so it is counted in the verdicts and the
+rule codes, not in the report's `byOperation` summary and not in the coverage.
+
+**A version with nothing to call.** A version that declares no HTTP operations, no channels, no
+GraphQL schema and no gRPC service can still hold schemas. A run of a contract that checks at least
+one schema case is started against such a version, and:
+
+- its schema cases are checked as above;
+- every other case is **Unchecked**, with the reason *This version declares no HTTP operations, no
+  AsyncAPI channels, no GraphQL schema and no gRPC service, so there is nothing to check an exchange
+  against.*
+
+A run that checks no schema case is still refused there with `contracts-check-spec-unreadable`.
 
 ## What a run records
 
@@ -252,7 +290,7 @@ failed, and **unchecked** when no case could be placed on an operation.
 | **Policy** | The profile, reading mode and ignore rules it used. |
 | **Verdict and counts** | Cases passed, failed, unchecked and disabled. |
 | **Duration** | When it started and finished, and how long it took. |
-| **Cases** | Each checked case: its verdict, the operation it landed on and every finding. |
+| **Cases** | Each checked case: its verdict, the operation it landed on and every finding. A [schema case](#schema-cases-in-a-run) has no operation; its entry names the schema. |
 
 A run never changes once it has finished. The same revision checked against the same spec stamp,
 with the same policy, gives the same verdicts and findings. A live run is the exception to the
@@ -378,5 +416,5 @@ rule (keep 200 runs, 180 days).*
 | 422 | `contracts-run-live-protocol` | The live target speaks gRPC or Connect; live runs send HTTP and GraphQL cases. |
 | 422 | `contracts-run-live-mutating-production` | `live.allow_mutating` against a `production` target. |
 | 422 | `contracts-run-live-auth` | The live target's credential cannot be opened. |
-| 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf. |
+| 422 | `contracts-check-spec-unreadable` | The version declares no HTTP operations, no AsyncAPI channels and no GraphQL schema, and is not protobuf — and the run checks no [schema case](#schema-cases-in-a-run). |
 | 503 | `contracts-run-busy` | Too many large runs are checking on this server; retry after `Retry-After` seconds. |

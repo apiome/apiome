@@ -89,6 +89,7 @@
           "kind": "exchange",
           "name": "Remove a pet",
           "operation": null,
+          "payload": null,
           "position": 4,
           "redactions": [],
           "tags": [],
@@ -245,6 +246,7 @@
           "kind": "exchange",
           "name": "Read a pet with a text id",
           "operation": null,
+          "payload": null,
           "position": 0,
           "redactions": [],
           "tags": [
@@ -287,6 +289,7 @@
           "kind": "exchange",
           "name": "Read one pet",
           "operation": null,
+          "payload": null,
           "position": 1,
           "redactions": [
             "/request/headers/0/value"
@@ -315,6 +318,7 @@
           "kind": "exchange",
           "name": "Reject an id that is not a number",
           "operation": null,
+          "payload": null,
           "position": 2,
           "redactions": [],
           "tags": [
@@ -345,6 +349,7 @@
           "kind": "exchange",
           "name": "Wallet top-up",
           "operation": null,
+          "payload": null,
           "position": 3,
           "redactions": [],
           "tags": [
@@ -506,6 +511,7 @@
           "kind": "exchange",
           "name": "Remove a pet",
           "operation": null,
+          "payload": null,
           "position": 4,
           "redactions": [],
           "tags": [],
@@ -677,6 +683,7 @@
           "kind": "exchange",
           "name": "Read one pet",
           "operation": null,
+          "payload": null,
           "position": 0,
           "redactions": [
             "/request/headers/0/value"
@@ -787,6 +794,7 @@
           "kind": "exchange",
           "name": "Read a pet",
           "operation": null,
+          "payload": null,
           "position": 0,
           "redactions": [
             "/request/headers/0/value"
@@ -826,6 +834,7 @@
           "kind": "exchange",
           "name": "Read a pet with a text id",
           "operation": null,
+          "payload": null,
           "position": 1,
           "redactions": [],
           "tags": [
@@ -852,6 +861,7 @@
           "kind": "exchange",
           "name": "Reject an id that is not a number",
           "operation": null,
+          "payload": null,
           "position": 2,
           "redactions": [],
           "tags": [
@@ -882,6 +892,7 @@
           "kind": "exchange",
           "name": "Wallet top-up",
           "operation": null,
+          "payload": null,
           "position": 3,
           "redactions": [],
           "tags": [
@@ -908,6 +919,7 @@
           "kind": "exchange",
           "name": "Remove a pet",
           "operation": null,
+          "payload": null,
           "position": 4,
           "redactions": [],
           "tags": [],
@@ -1118,6 +1130,7 @@
           "kind": "exchange",
           "name": "Read a pet with a text id",
           "operation": null,
+          "payload": null,
           "position": 0,
           "redactions": [],
           "tags": [
@@ -1160,6 +1173,7 @@
           "kind": "exchange",
           "name": "Read one pet",
           "operation": null,
+          "payload": null,
           "position": 1,
           "redactions": [
             "/request/headers/0/value"
@@ -1188,6 +1202,7 @@
           "kind": "exchange",
           "name": "Reject an id that is not a number",
           "operation": null,
+          "payload": null,
           "position": 2,
           "redactions": [],
           "tags": [
@@ -1218,6 +1233,7 @@
           "kind": "exchange",
           "name": "Wallet top-up",
           "operation": null,
+          "payload": null,
           "position": 3,
           "redactions": [],
           "tags": [
@@ -1244,6 +1260,7 @@
           "kind": "exchange",
           "name": "Remove a pet",
           "operation": null,
+          "payload": null,
           "position": 4,
           "redactions": [],
           "tags": [],

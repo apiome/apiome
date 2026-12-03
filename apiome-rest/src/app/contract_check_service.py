@@ -105,6 +105,8 @@ __all__ = [
     "CODE_REFERENCE_NOT_FOUND",
     "CODE_REQUEST_INVALID",
     "CODE_SPEC_UNREADABLE",
+    "NO_OPERATIONS",
+    "OUTCOME_NO_OPERATIONS",
     "LATEST_PUBLISHED_TOKEN",
     "REPORT_FORMAT",
     "CheckError",
@@ -133,6 +135,14 @@ CODE_REFERENCE_INVALID = "contracts-check-reference-invalid"
 CODE_REFERENCE_NOT_FOUND = "contracts-check-reference-not-found"
 CODE_SPEC_UNREADABLE = "contracts-check-spec-unreadable"
 CODE_OVER_TIME_BUDGET = "contracts-check-over-time-budget"
+
+#: Why no exchange can be checked against a version that declares nothing to call.
+NO_OPERATIONS = (
+    "This version declares no HTTP operations, no AsyncAPI channels, no GraphQL schema and no "
+    "gRPC service, so there is nothing to check an exchange against."
+)
+#: The resolution outcome of every exchange checked against such a version (SCT-9.6).
+OUTCOME_NO_OPERATIONS = "no-operations"
 
 
 class CheckError(Exception):
@@ -342,6 +352,10 @@ class CheckSpec:
         grpc: The revision's protobuf descriptors, which ``protocol: grpc`` exchanges are checked
             against (SCT-8.3) — when they are already known.
         grpc_loader: Reads them on first use; ``None`` when the revision is not protobuf.
+        unreadable: Why no exchange can be checked against the revision — it declares no HTTP
+            operations, channels, GraphQL schema or gRPC service — or ``None``. Only a spec read
+            with ``require_operations=False`` has it (SCT-9.6): its schemas can still be checked,
+            and every exchange is ``unchecked`` with this reason.
     """
 
     ref: str
@@ -359,6 +373,7 @@ class CheckSpec:
     grpc: Optional[GrpcSource] = field(default=None, compare=False, repr=False)
     grpc_loader: Optional[Callable[[], Optional[GrpcSource]]] = field(default=None, compare=False, repr=False)
     _grpc_loaded: List[Optional[GrpcSource]] = field(default_factory=list, compare=False, repr=False)
+    unreadable: Optional[str] = None
 
     def asyncapi_document(self) -> Optional[Mapping[str, Any]]:
         """The revision's AsyncAPI document, read once.
@@ -439,13 +454,15 @@ def _revision_id(reference: Any, artifact: Mapping[str, Any], *, tenant_id: str,
         raise CheckError(404, CODE_REFERENCE_NOT_FOUND, str(exc)) from exc
 
 
-def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
+def load_spec(ref: str, *, tenant_id: str, database: Any, require_operations: bool = True) -> CheckSpec:
     """Resolve a spec reference to the OpenAPI document a check runs against.
 
     Args:
         ref: ``project/{slug}/{version}`` or ``catalog/{item}/{version}``.
         tenant_id: The caller's tenant; every lookup is scoped to it.
         database: The database layer.
+        require_operations: ``False`` reads a revision with nothing to check an exchange against all
+            the same, for its schemas (SCT-9.6); the spec's ``unreadable`` then says why.
 
     Returns:
         The spec.
@@ -455,7 +472,7 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
             type-qualified reference; 404 ``contracts-check-reference-not-found`` when it names
             nothing visible; 422 ``contracts-check-spec-unreadable`` when the revision has
             no HTTP operations, AsyncAPI channels or GraphQL schema to check against, and is not
-            protobuf.
+            protobuf (unless ``require_operations`` is ``False``).
     """
     reference, artifact, revision_id = resolve_reference_revision(ref, tenant_id=tenant_id, database=database)
     return spec_for_revision(
@@ -467,6 +484,7 @@ def load_spec(ref: str, *, tenant_id: str, database: Any) -> CheckSpec:
         database=database,
         label=f"{reference.kind} {reference.artifact!r}",
         version=reference.version,
+        require_operations=require_operations,
     )
 
 
@@ -524,6 +542,7 @@ def spec_for_revision(
     database: Any,
     label: Optional[str] = None,
     version: Optional[str] = None,
+    require_operations: bool = True,
 ) -> CheckSpec:
     """The OpenAPI document of one revision, as a check reads it (what other protocols are checked against on demand).
 
@@ -536,6 +555,8 @@ def spec_for_revision(
         database: The database layer.
         label: How a message names the artifact (``project 'petstore'``).
         version: How a message names the version (the reference's ``{version}``).
+        require_operations: ``False`` answers a revision with nothing to check an exchange against
+            too, with ``unreadable`` set to the reason (SCT-9.6: its schemas can still be checked).
 
     Returns:
         The spec.
@@ -543,7 +564,8 @@ def spec_for_revision(
     Raises:
         CheckError: 404 when the revision is not the artifact's; 422
             ``contracts-check-spec-unreadable`` when it declares no HTTP operations, no AsyncAPI
-            channels and no GraphQL schema, and is not protobuf.
+            channels and no GraphQL schema, and is not protobuf — unless ``require_operations`` is
+            ``False``.
     """
     projection = database.get_version_source_projection(revision_id, tenant_id)
     if projection is None or str(projection.get("id")) != str(artifact["id"]):
@@ -556,6 +578,7 @@ def spec_for_revision(
         kind=kind, raw=ref, artifact=str(artifact.get("slug") or artifact["id"]), version=revision_id
     )
     asyncapi: Optional[Mapping[str, Any]] = None
+    unreadable: Optional[str] = None
 
     def load_asyncapi() -> Optional[Mapping[str, Any]]:
         return revision_asyncapi(pinned, tenant_id=tenant_id)
@@ -579,12 +602,9 @@ def spec_for_revision(
         graphql = None if protobuf else load_graphql()
         asyncapi = load_asyncapi() if graphql is None and not protobuf else None
         if asyncapi is None and graphql is None and not protobuf:
-            raise CheckError(
-                422,
-                CODE_SPEC_UNREADABLE,
-                "This version declares no HTTP operations, no AsyncAPI channels, no GraphQL schema and no "
-                "gRPC service, so there is nothing to check an exchange against.",
-            )
+            if require_operations:
+                raise CheckError(422, CODE_SPEC_UNREADABLE, NO_OPERATIONS)
+            unreadable = NO_OPERATIONS
         document = document if isinstance(document, Mapping) else {}
     coordinates = {
         "kind": kind,
@@ -605,6 +625,7 @@ def spec_for_revision(
         graphql=graphql,
         graphql_loader=load_graphql,
         grpc_loader=load_grpc,
+        unreadable=unreadable,
     )
 
 
@@ -1012,7 +1033,12 @@ def check_exchanges(
             )
         checks: List[Any] = []
         response_key = None
-        if is_message_exchange(exchange):
+        if spec.unreadable is not None:
+            # A version read for its schemas only (SCT-9.6): no exchange lands anywhere.
+            if _is_http(exchange):
+                next(http_resolutions)
+            resolution = Resolution(OUTCOME_NO_OPERATIONS, spec.unreadable)
+        elif is_message_exchange(exchange):
             if messages is None:
                 resolution = Resolution(
                     OUTCOME_NO_CHANNEL,

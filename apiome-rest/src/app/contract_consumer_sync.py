@@ -47,7 +47,7 @@ from .consumer_contract import (
 from .consumer_surface import SpecIndex
 from .contract_check_styles import parse_cookie_header, split_query_string
 from .contract_exchange import media_type
-from .contract_model import KIND_TRACE
+from .contract_model import KIND_SCHEMA, KIND_TRACE
 from .pact_contract_import import _body_paths
 
 __all__ = ["MODE_CONSUMER", "declare_run_surface", "surface_of_run"]
@@ -95,9 +95,13 @@ def _checked_exchanges(
         entries: Their report entries, in the same order.
 
     Yields:
-        ``(exchange, entry)`` per exchange case and per counting step of a trace case.
+        ``(exchange, entry)`` per exchange case and per counting step of a trace case. A schema case
+        (SCT-9.6) is left out: it names a schema and no operation, and the surface a consumer
+        declares is made of operations (SCT-9.11 decides whether it can hold a schema).
     """
     for case, entry in zip(cases, entries):
+        if case.kind == KIND_SCHEMA:
+            continue
         if case.kind != KIND_TRACE:
             yield case.exchange, entry
             continue
