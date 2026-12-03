@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.752.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.753.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-validation` · 3 operations
 
@@ -100,6 +100,8 @@ Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH
 * ``registry/{namespace}/{name}`` — a type-registry type, addressed by the same path a relative ``$ref`` inside the registry would use.
 
 ``{version}`` is a source-declared version label (``1.0.0``), a revision id, or ``latest``. ``{type}`` names one canonical type by its stable key (``acme.Pet``) or its source name (``Pet``); omit it to address the whole revision, which XML validation needs and which JSON validation accepts when the revision defines exactly one type.
+
+**Which schema.** A type of an OpenAPI 3.x or Swagger 2.0 revision (imported, or built in the Designer) is checked against the schema of that name in the revision's OpenAPI document — the document a contract check reads — with every ``$ref`` resolved inside that document, so ``additionalProperties``, ``nullable``, ``allOf`` / ``oneOf`` / ``anyOf`` and every other keyword the spec writes is enforced; the response says ``source.projected: false`` and ``source.coordinates.schema_pointer`` names the schema (SCT-9.1). A registry type is used as stored. A type of any other format is checked against a JSON Schema projected from the canonical model (``source.projected: true``), which enforces only what that model carries.
 
 **Findings** carry the JSON Pointer into the instance, the failing keyword, what the schema expected, what the instance actually held, a human-readable message, and the JSON Pointer into the schema. Order is deterministic — instance pointer (array indices numerically), then schema pointer, keyword, message — so two runs over the same input are byte-identical and reports diff cleanly across revisions.
 

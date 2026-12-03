@@ -1,0 +1,31 @@
+{
+  "format": "apiome.contract.schema-agreement/v1",
+  "description": "JSON request bodies of the conformance corpus that are not judged alike through their operation (a contract check) and through their schema (the schema validator, SCT-9.1), or that cannot be compared, each with its reason. Checked by tests/test_contract_schema_agreement.py.",
+  "cases": [
+    {
+      "key": "oas30/bodies#a body the operation does not declare",
+      "outcome": "not-compared",
+      "reason": "The operation declares no request body, so there is no schema to check the body against; the contract check reports request.body.undeclared."
+    },
+    {
+      "key": "oas30/bodies#a body without its readOnly id",
+      "outcome": "differs",
+      "reason": "A request check knows the body is a request: a required readOnly property is not required there. A schema check has no direction, so the missing required id is reported."
+    },
+    {
+      "key": "oas31/bodies#a body the operation does not declare",
+      "outcome": "not-compared",
+      "reason": "The operation declares no request body, so there is no schema to check the body against; the contract check reports request.body.undeclared."
+    },
+    {
+      "key": "oas31/bodies#a body without its readOnly id",
+      "outcome": "differs",
+      "reason": "A request check knows the body is a request: a required readOnly property is not required there. A schema check has no direction, so the missing required id is reported."
+    },
+    {
+      "key": "swagger20/bodies#a body the operation does not declare",
+      "outcome": "not-compared",
+      "reason": "The operation declares no request body, so there is no schema to check the body against; the contract check reports request.body.undeclared."
+    }
+  ]
+}

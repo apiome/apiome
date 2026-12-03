@@ -231,7 +231,7 @@ def synthesize_schema_payloads(
         kind=reference.kind,
         source_format=resolved.source_format,
         dialect=resolved.dialect,
-        projected=reference.kind != "registry",
+        projected=resolved.projected,
         coordinates=resolved.coordinates,
     )
 

@@ -34,7 +34,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from .auth import validate_authentication
 from .database import db
-from .export_source import ExportSourceError, _is_decomposed_openapi, _reconstructed_openapi_item, resolve_revision_id
+from .export_source import ExportSourceError, _reconstructed_openapi_item, is_decomposed_openapi, resolve_revision_id
 from .import_ingestion import IngestionError, parse_document
 from .intake_resource_guard import IntakeLimitError
 from .openapi_upgrade import UpgradeError, UpgradePlan, plan_upgrade
@@ -194,7 +194,7 @@ def load_version_source(
     if captured is not None and captured.text.strip():
         meta["origin"] = "captured"
         return _parse_text(captured.text, str(row.get("version_label") or project_id)), meta
-    if _is_decomposed_openapi(row.get("source_format")):
+    if is_decomposed_openapi(row.get("source_format")):
         rebuilt = _reconstructed_openapi_item(row, tenant_id, str(revision_id))
         if rebuilt is not None:
             meta["origin"] = "rebuilt"

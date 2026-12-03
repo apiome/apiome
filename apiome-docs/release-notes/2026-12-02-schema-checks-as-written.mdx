@@ -1,0 +1,36 @@
+---
+slug: schema-checks-as-written
+title: "The Test bench checks a schema as the spec writes it"
+description: "OpenAPI schemas keep additionalProperties, nullable and allOf when a payload is checked."
+authors: [apiome]
+---
+
+The **Test bench**, `apiome schema test` and `POST …/schemas/{ref}/validate` used to check an OpenAPI
+schema against a simplified copy of it. That copy dropped keywords, so some answers were wrong. They now
+check the schema the version's OpenAPI document holds — the document a
+[contract check](/ship/contracts/check-a-payload) reads. See [Test bench](/build/versions#test-bench).
+
+{/* truncate */}
+
+**This changes verdicts.** A payload that passed only because a keyword was dropped now fails:
+
+| The schema says | Before | Now |
+| --- | --- | --- |
+| `additionalProperties: false` | An extra property passed | Refused |
+| `additionalProperties: {type: integer}` | An extra string passed | Refused |
+| A nullable property | `null` failed | Accepted |
+| `allOf` | Anything passed, a missing required property included | Every branch applies |
+
+- **What it covers.** Versions and Catalog items whose document is OpenAPI 3.x or Swagger 2.0, imported or
+  built in the Designer. `oneOf`, `anyOf`, `patternProperties`, `unevaluatedProperties`, keywords beside a
+  `$ref` and recursive schemas are applied as well. A `$ref` is followed inside the document; nothing is
+  fetched.
+- **Generated payloads agree.** **Generate payloads** and `POST …/schemas/{ref}/synthesize` read the same schema, so
+  a generated valid payload passes and a generated invalid one fails.
+- **Test suites and the regression badge.** A saved payload that relied on a dropped keyword now gets the
+  other verdict, so its suite can report a regression on the next run. Read the finding, then fix the
+  payload or change what the suite expects.
+- **How to tell.** The response says `source.projected: false`, and `source.coordinates.schema_pointer`
+  names the schema in the document.
+- **Unchanged.** Other formats (Avro, Protobuf, JSON Schema, XSD, GraphQL and the rest) and registry types
+  are checked as before.

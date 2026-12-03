@@ -162,7 +162,7 @@ Eight tabs follow, and a ninth, **Workflows**, for an Arazzo item:
 | **Provenance** | Where it came from — intake, format detection, normalization and the import job — and, beside it, **Toolchain & routing**: the revision **Fingerprint**, **Publishable** (`false` for every catalog item), **Secret scrub** (what intake redacted — see [Secrets in collections and captures](./collection-secret-scrubbing.md)) and **Routing**, why the import stored it in the catalog. Under them, the **Live refresh** card re-checks a GraphQL or gRPC item against its live endpoint — see [Keep a catalog item fresh](./catalog-refresh.mdx) |
 | **Conversions** | Every conversion to OpenAPI, with its evidence |
 | **Lint & score** | The lint score and findings |
-| **Test bench** | Validate a payload against one of the item's schemas. **Use Contracts** checks a whole request or response |
+| **Test bench** | Validate a payload against one of the item's schemas. For an OpenAPI or Swagger item the schema is checked as the spec writes it, `additionalProperties`, nullable properties and `allOf` included — see [Test bench](../build/versions.mdx#test-bench). Other formats are checked against the types Apiome read from the source. **Use Contracts** checks a whole request or response |
 | **Versions** | The item's revisions. **Tick any two** to compare their documents in place — see [Compare two revisions](#compare-two-revisions) |
 | **Workflows** | Arazzo items only: each workflow as steps, inputs, outputs and a step graph of its success and failure paths, with the operation each step calls — see [Arazzo workflows](../build/arazzo-workflows.mdx) |
 

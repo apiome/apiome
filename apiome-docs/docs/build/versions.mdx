@@ -192,6 +192,30 @@ The **Test bench** tab checks a payload against any schema in the project: pick 
 generate a payload, and **click “Validate”**. Findings point at the line that failed; saved
 payloads become a test suite. It needs a project with a slug.
 
+A schema is checked **as the spec writes it**: the Test bench reads the schema from the version's
+OpenAPI document, the same document a [contract check](../ship/contracts/check-a-payload.mdx) reads,
+whether the version was imported from OpenAPI or Swagger or built in the Designer. So:
+
+| The schema says | The Test bench |
+| --- | --- |
+| `additionalProperties: false` | Refuses a property the schema does not declare |
+| `additionalProperties: {schema}` | Checks every extra value against that schema |
+| A nullable property (`nullable: true` in OpenAPI 3.0, `type: [T, "null"]` in 3.1) | Accepts `null` |
+| `allOf`, `oneOf`, `anyOf` | Applies every branch: a property one branch requires is required |
+| `patternProperties`, `unevaluatedProperties`, keywords beside a `$ref` | Applied as JSON Schema 2020-12 defines them |
+
+A `$ref` is followed inside the document, recursion included; nothing is fetched. **“Generate payloads”**
+reads the same schema, so a generated valid payload passes and a generated invalid one fails for
+the reason it names. The answer of `POST …/schemas/{ref}/validate` says `"projected": false` for
+these schemas.
+
+:::note Verdicts can change
+Before 2 December 2026 these keywords were not applied: an extra property passed under
+`additionalProperties: false`, `null` failed on a nullable property, and an `allOf` schema accepted
+anything. A saved payload that passed only because of that now fails, and its test suite reports
+a regression. Read the finding, then fix the payload or change what the suite expects.
+:::
+
 The Test bench checks one body against one schema. For a whole request or response, **click “Use
 Contracts”** to open [Check a payload](../ship/contracts/check-a-payload.mdx#where-to-start-from).
 

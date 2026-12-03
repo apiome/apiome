@@ -35,6 +35,7 @@ from typing import Any, Dict, List, Literal, Optional
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from .bounded_validation import ValidationBudgetError
 from .import_source_pipeline import build_job_error
 from .intake_resource_guard import (
     IntakeLimitError,
@@ -134,8 +135,10 @@ class SchemaSourceInfo(BaseModel):
     )
     projected: bool = Field(
         description=(
-            "Whether the schema was projected from the canonical model (project/catalog "
-            "references) rather than used verbatim (registry references)."
+            "Whether the schema was projected from the canonical model rather than used as "
+            "stored. `false` for a registry type, and for a type of an OpenAPI 3.x or Swagger "
+            "2.0 revision, which is checked against the schema the revision's OpenAPI document "
+            "holds (every keyword the spec writes is enforced). `true` for other formats."
         )
     )
     coordinates: Dict[str, Any] = Field(
@@ -228,7 +231,7 @@ async def validate_schema_instance(
         kind=reference.kind,
         source_format=resolved.source_format,
         dialect=resolved.dialect,
-        projected=reference.kind != "registry",
+        projected=resolved.projected,
         coordinates=resolved.coordinates,
     )
 
@@ -265,15 +268,41 @@ def _validate_json(
             "JSON-schema-backed type.",
         )
 
-    result = validate_json_instance(
-        resolved.document,
-        instance,
-        dialect=resolved.dialect,
-        base_uri=resolved.base_uri,
-        retrieve=resolved.retrieve,
-        max_findings=request.max_findings,
-        assert_formats=request.assert_formats,
-    )
+    try:
+        result = validate_json_instance(
+            resolved.document,
+            instance,
+            dialect=resolved.dialect,
+            base_uri=resolved.base_uri,
+            retrieve=resolved.retrieve,
+            max_findings=request.max_findings,
+            assert_formats=request.assert_formats,
+        )
+    except ValidationBudgetError:
+        raise
+    except Exception as exc:  # noqa: BLE001 - see below
+        # A schema reached through a `$ref` is not looked at before the run, so a malformed one
+        # (`required: "id"`) raises from inside a keyword. The payload was not checked, and the
+        # response says so rather than failing the request.
+        return SchemaInstanceValidationResponse(
+            ok=True,
+            valid=None,
+            validated=False,
+            validator=None,
+            schema_ref=schema_ref,
+            media_type=request.media_type,
+            source=source,
+            diagnostics=[
+                *resolved.diagnostics,
+                ValidationDiagnostic(
+                    code="INPUT_SEMANTIC_INVALID",
+                    message=(
+                        "The stored schema is not a valid JSON Schema and cannot validate "
+                        f"anything: {type(exc).__name__}: {exc}"
+                    ),
+                ),
+            ],
+        )
     return SchemaInstanceValidationResponse(
         ok=True,
         valid=result.valid,

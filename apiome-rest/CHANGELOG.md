@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.932.0] - 2026-12-02
+
+### Fixed
+- **A schema is validated as the spec writes it (SCT-9.1, #7476).** OpenAPI 1.753.0. **Behaviour change.**
+  - `POST /v1/tenants/{tenant}/schemas/{ref}/validate` checked a type of an OpenAPI revision against a JSON
+    Schema projected from the canonical model, which keeps no `additionalProperties`, no `nullable` and no
+    `allOf`: an extra property passed under `additionalProperties: false`, a string passed under
+    `additionalProperties: {type: integer}`, `null` failed on a nullable property, and a schema made of
+    `allOf` accepted anything.
+  - For a revision whose document is OpenAPI 3.x or Swagger 2.0 — a project or a Catalog item, imported or
+    built in the Designer — a `…/{version}/{type}` reference is now the schema of that name **in the
+    revision's rendered OpenAPI document** (the one a contract check reads), validated as JSON Schema
+    2020-12 with every `$ref` resolved inside that document (`app.openapi_spec_schema`). `oneOf`, `anyOf`,
+    `patternProperties`, `unevaluatedProperties`, keywords beside a `$ref` and recursion are applied too.
+    Type keys and names resolve as before.
+  - The response says `source.projected: false`, and `source.coordinates.schema_pointer` names the schema
+    in the document. A type the document does not name, or a document that cannot be rendered, keeps the
+    projection and says `projected: true`.
+  - `POST …/schemas/{ref}/synthesize` reads the same schema, so a generated valid instance and a mutant are
+    judged by the rule validation applies.
+  - A schema reached through a `$ref` that is not a valid JSON Schema answers `validated: false` with an
+    `INPUT_SEMANTIC_INVALID` diagnostic instead of a 500.
+  - **What can change for you:** a Test bench suite (IXH-5.7) whose payload passed only on a dropped
+    constraint now fails, and its regression badge can turn; `apiome schema test` exits accordingly.
+  - Other formats and registry types are unchanged (SCT-9.10).
+  - An agreement test checks every JSON request body of the contract check corpus through its operation and
+    through its schema; the two that differ (a required `readOnly` property) are listed with the reason in
+    `tests/fixtures/contract_check/schema-agreement.json`.
+
 ## [1.931.0] - 2026-12-02
 
 ### Added
