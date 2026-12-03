@@ -7,11 +7,10 @@ tags: [contracts, overview, landing, status, verdicts, testing, getting started]
 
 import Screenshot from '@site/src/components/Screenshot';
 
-**Contracts** checks the requests and responses you rely on against your project's spec: an OpenAPI
-operation, or the steps of an Arazzo workflow. A **contract** is a set of those requests and
-responses, called **cases**, that you expect to keep working. A case can also be
-[a payload on its own](#three-kinds-of-case). Apiome checks each case and shows
-what differs, finding by finding. Nothing is sent to your API: Contracts reads what you already
+**Contracts** checks the requests, responses and payloads you rely on against your project's spec. You
+choose what to check against: an [operation or a schema](#an-operation-or-a-schema), or the steps of an
+Arazzo workflow. A **contract** is a set of these, called **cases**, that you expect to keep working.
+Apiome checks each case and shows what differs, finding by finding. Nothing is sent to your API: Contracts reads what you already
 have.
 
 ## When to use it
@@ -20,12 +19,27 @@ Use **Contracts** when you have a payload, a recording or a sequence of calls an
 know whether they agree — once, or again for every version you publish:
 
 - you want to know whether a request or response fits before you ship the client;
+- you have an object, a fixture or a queue message, and want to know whether it fits its schema;
 - you want to hear that a new version breaks a call you depend on, before it is published;
 - you want a pipeline to fail when the calls in your repository stop fitting the spec.
 
 Apiome has a second way to test an API's promises, for a consumer and a provider that are tested
 apart and deployed together. If that is your question, read
 [Contracts and Pacts: which one](contracts-vs-pacts.mdx).
+
+## An operation or a schema
+
+| You have | Check it against | What is checked |
+| --- | --- | --- |
+| A request, a response or both | **An operation** | The operation is found from the method and path. Then its parameters, headers, status and bodies. |
+| A payload with nothing around it | **A schema** | The payload, against one schema of the version. No method, path or status. |
+
+Both give the same kind of [findings](contract-findings.mdx), under the same strictness, reading and
+ignore rules. Both can be saved as cases, run again, and hold back a publish or a deploy. A payload can be saved when
+its schema is in an OpenAPI document; a schema of
+[another format](contracts-other-protocols.mdx#schemas-that-are-not-openapi) can be checked, not saved.
+If you do not know which schema a payload is, [**Suggest a schema**](check-a-payload.mdx#suggest-a-schema)
+ranks them.
 
 ## Three ways in
 
@@ -34,7 +48,7 @@ All three run the same check, so they give the same verdict.
 | From | Start with | Read |
 | --- | --- | --- |
 | **The app** | **Click "Contracts"** in the **Ship** group of the left rail, then **"Check a payload"**. Nothing is stored. | [Check a payload](check-a-payload.mdx#in-the-app) |
-| **The CLI** | `apiome contract check exchange.json --project payments-api --version 1.0.0` | [Contracts from the CLI](contracts-cli.mdx) |
+| **The CLI** | `apiome contract check exchange.json --project payments-api --version 1.0.0`, or `apiome schema test --schema project/shop/2.0.0/Order --payload order.json --profile strict` for a payload and a schema. | [Contracts from the CLI](contracts-cli.mdx) |
 | **CI** | `apiome contract test ./contracts`, or the GitHub Action, on every pull request. | [Contracts in CI](contracts-ci.mdx) |
 
 The same checks are in the REST API, and an MCP-connected agent can run them.
@@ -56,7 +70,7 @@ One contract can hold all three. A run checks them together.
 | [Contracts and Pacts: which one](contracts-vs-pacts.mdx) | Which of the two testing areas answers your question. |
 | [The exchange format](exchange-format.mdx) | The shape Contracts reads, and how JSON, HAR, HTTP and curl become it. |
 | [The payload format](payload-format.mdx) | The shape that holds a payload and the schema it is checked against. |
-| [Check a payload](check-a-payload.mdx) | Checking a request or response without saving anything. |
+| [Check a payload](check-a-payload.mdx) | Checking a request, a response or a payload without saving anything. |
 | [Contract findings](contract-findings.mdx) | Every rule a check reports, its severity per strictness, and ignore rules. |
 | [Saved contracts](saved-contracts.mdx) | Cases, revisions, version policy and the contract's page. |
 | [Contracts settings](contracts-settings.mdx) | The workspace's defaults, run history, ignore rules, agents and publish gate. |
@@ -64,7 +78,7 @@ One contract can hold all three. A run checks them together.
 | [Contract files](contract-files.mdx) | Keeping a contract in your repository. |
 | [Workflow traces](workflow-traces.mdx) | Checking a recorded sequence of calls against an Arazzo workflow. |
 | [Event messages, GraphQL and gRPC](contracts-other-protocols.mdx) | Checking event messages against a version's AsyncAPI channels, GraphQL calls against its schema and gRPC calls against its descriptors. |
-| [Contracts from the CLI](contracts-cli.mdx) | Every `apiome contract` command. |
+| [Contracts from the CLI](contracts-cli.mdx) | Every `apiome contract` command, and `apiome schema test`. |
 | [Contracts in CI](contracts-ci.mdx) | The GitHub Action and the pipeline recipes. |
 | [Contracts when you publish](contracts-gates.mdx) | The **Publish** card, the gate signal, notifications, webhooks and the badge. |
 

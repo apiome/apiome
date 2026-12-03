@@ -134,7 +134,7 @@ flowchart LR
 | ✅ SCT-EPIC-6 ([#7371](https://github.com/apiome/apiome/issues/7371)) | Contracts workspace UI | 6.1, 6.2, 6.3, 6.4, 6.5, 6.6, 6.9 | 9 |
 | ✅ SCT-EPIC-7 ([#7372](https://github.com/apiome/apiome/issues/7372)) | Gates, notifications and the registry | 7.6 | 6 |
 | ✅ SCT-EPIC-8 ([#7373](https://github.com/apiome/apiome/issues/7373)) | Beyond OpenAPI | — | 4 |
-| SCT-EPIC-9 ([#7475](https://github.com/apiome/apiome/issues/7475)) | Check a payload against a schema | 9.1–9.8 | 12 |
+| ✅ SCT-EPIC-9 ([#7475](https://github.com/apiome/apiome/issues/7475)) | Check a payload against a schema | 9.1–9.8 | 12 |
 
 **Size:** 48 issues in 8 epics plus the umbrella (57 tickets); **30 are MVP**. SCT-EPIC-9 (filed 2026-12-02) adds 12 issues and its epic (13 tickets), 8 of them MVP.
 
@@ -728,7 +728,7 @@ flowchart LR
 - **Technical Stack:** FastAPI, Typer, Next.js.
 - **Documentation (Docusaurus):** Pages: `apiome-docs/docs/ship/contracts/contract-runs.mdx` § Run live. Screenshots: `contract-run-live`. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; CLI reference regenerated (`apiome-cli/scripts/generate_cli_reference_docs.py`). Release notes: Release note + What's new line.
 
-### SCT-EPIC-9 · [#7475](https://github.com/apiome/apiome/issues/7475) — Check a payload against a schema
+### ✅ SCT-EPIC-9 · [#7475](https://github.com/apiome/apiome/issues/7475) — Check a payload against a schema
 
 **Goal.** In every place Contracts checks something, the user chooses what to check it against: an **operation**, as today, or a **schema** of the version, with no method, path or status. Same findings, profiles, ignore rules, saved contracts, runs and gates. **Release: RC10.** Issues filed 2026-12-02. Epic labels: `epic`, `contracts`, `roadmap-contract-testing`, `mvp` (every issue also carries `roadmap-contract-testing`).
 

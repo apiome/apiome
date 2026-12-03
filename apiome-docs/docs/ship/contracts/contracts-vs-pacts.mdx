@@ -10,9 +10,9 @@ they have different names, and Apiome never uses one name for the other.
 
 | | **Contracts** | **Pacts** |
 | --- | --- | --- |
-| The question | Does this request or response fit the spec? | Can this consumer and this provider be deployed together? |
-| What you bring | Exchanges you already have: a request and response, a HAR file, a curl command, a sequence of calls | Pact files your consumer tests (or Apiome's mock) produce |
-| What it is checked against | An operation of a project version (OpenAPI), or a workflow of it (Arazzo) | The provider's verification results, or its provider contract |
+| The question | Does this request, response or payload fit the spec? | Can this consumer and this provider be deployed together? |
+| What you bring | Exchanges you already have: a request and response, a HAR file, a curl command, a sequence of calls — or a payload on its own | Pact files your consumer tests (or Apiome's mock) produce |
+| What it is checked against | An operation or a schema of a project version, or a workflow of it (Arazzo) | The provider's verification results, or its provider contract |
 | Who owns the expectation | You, for your own calls | The consumer team |
 | Where it lives | **Contracts** in the rail; `apiome contract` | **Pacts** in the rail; `apiome pact`, and any Pact Broker client |
 | Its deploy-gate signal | [`contract-tests`](contracts-gates.mdx#in-the-check-suite-and-the-deploy-gate) | `pacts` |
@@ -21,7 +21,8 @@ they have different names, and Apiome never uses one name for the other.
 
 - **You have a payload and a spec, and want to know if they agree.** Paste a request and response,
   upload a HAR file, or give a curl command, and see which operation it matched and every place it
-  differs from the spec.
+  differs from the spec. A payload with no request around it is checked against
+  [one schema](check-a-payload.mdx#check-against-a-schema).
 - **No one else is involved.** A contract is your own set of exchanges that you expect to keep
   working. Nobody has to publish anything or run a verifier.
 - **You call a workflow, not one endpoint.** A recorded sequence of calls can be checked against an
