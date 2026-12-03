@@ -1,0 +1,33 @@
+---
+slug: schema-checks-beyond-openapi
+title: "Schema checks for Avro, Protobuf, JSON Schema, XSD and registry types"
+description: "A payload checked against a schema that is not OpenAPI now gets a real verdict."
+authors: [apiome]
+---
+
+A schema check now judges a payload against any schema, not only one of an OpenAPI document. Until now such a
+payload was validated and its report said **Unchecked**. See
+[Schemas that are not OpenAPI](/ship/contracts/contracts-other-protocols#schemas-that-are-not-openapi).
+
+{/* truncate */}
+
+- **JSON Schema files** are checked as written. Before, `additionalProperties`, `allOf`, `pattern` and numeric
+  bounds were dropped on the way.
+- **Avro** types are checked in their JSON form against the `.avsc` source: enum symbols by name, `null` branches,
+  timestamps as numbers.
+- **Protobuf** messages are checked in the proto3 JSON mapping: `createdAt` or `created_at`, 64-bit numbers as
+  strings, `oneof`, well-known types.
+- **XSD and WSDL**: an XML payload gets a verdict from the grammar. A JSON payload is **Unchecked**.
+- **Registry types** are checked as stored, with the registry types they reference. They can be checked, not saved
+  as a contract case.
+- **GraphQL and other formats** are checked through a projection. Where it cannot constrain a value, such as a
+  custom scalar, the result is **Unchecked** and names the part. It never reads **Passed**.
+- **New rule** `payload.convention`, for a Protobuf field that Protovalidate requires and an enum number the enum
+  does not declare: an error under `strict`, a warning under `balanced`.
+- Works on **Contracts → Check → A schema**, in the **Test bench**, with `apiome schema test` and through
+  `POST …/schemas/{ref}/validate`.
+
+:::note Verdicts can change
+A version imported from a JSON Schema file now enforces every keyword the file writes, so a payload that passed on
+a dropped keyword can fail. A GraphQL field without `!` now accepts `null`.
+:::

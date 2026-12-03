@@ -1,0 +1,28 @@
+syntax = "proto3";
+
+package shop;
+
+import "google/protobuf/timestamp.proto";
+
+enum Status {
+  STATUS_UNSPECIFIED = 0;
+  NEW = 1;
+}
+
+message Line {
+  string sku = 1;
+  int32 qty = 2;
+}
+
+message Order {
+  int64 id = 1;
+  string note = 2;
+  Status status = 3;
+  repeated Line lines = 4;
+  map<string, int32> attrs = 5;
+  oneof pay {
+    string card = 6;
+    string iban = 7;
+  }
+  google.protobuf.Timestamp created_at = 8;
+}

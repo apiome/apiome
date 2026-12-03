@@ -89,6 +89,8 @@ export interface BenchValidationPayload {
   diagnostics?: BenchDiagnostic[];
   error?: { code?: string; message?: string; remediation?: string } | string | null;
   detail?: unknown;
+  /** What the reference resolved to: its kind, its source format and whether the schema is a projection. */
+  source?: { kind?: string; source_format?: string | null; projected?: boolean } | null;
   /**
    * The payload judged as a contract check judges one (SCT-9.3): present when the call named a
    * strictness, a reading or ignore rules. Read it with `readSchemaEntry` (`@lib/contracts-check-schema`).

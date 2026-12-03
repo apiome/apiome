@@ -280,5 +280,342 @@
         "byCode": []
       }
     }
+  },
+  "avro_failed": {
+    "ok": true,
+    "valid": false,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "catalog/shop/2.0.0/Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "catalog",
+      "source_format": "avro",
+      "dialect": "2020-12",
+      "projected": true,
+      "coordinates": {
+        "kind": "catalog",
+        "artifact_id": "11111111-2222-4333-8444-555555555555",
+        "artifact_slug": "shop",
+        "revision_id": "99999999-8888-4777-a666-555555555555",
+        "version_label": "2.0.0",
+        "source_format": "avro",
+        "type_key": "shop.Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [
+      {
+        "pointer": "/note",
+        "keyword": "type",
+        "schema_pointer": "/properties/note/type",
+        "expected": "string",
+        "actual": null,
+        "message": "None is not of type 'string'",
+        "line": null,
+        "column": null,
+        "truncated": false
+      },
+      {
+        "pointer": "/when",
+        "keyword": "type",
+        "schema_pointer": "/properties/when/type",
+        "expected": "string",
+        "actual": 1764633600000,
+        "message": "1764633600000 is not of type 'string'",
+        "line": null,
+        "column": null,
+        "truncated": false
+      }
+    ],
+    "total_findings": 2,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/types/shop.Order"
+      },
+      "mode": "provider",
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "/status",
+          "specPointer": "/types/shop.Order/fields/2/type/symbols",
+          "message": "Avro: the payload at /status is not one of the enum's symbols",
+          "expected": [
+            "NEW",
+            "PAID"
+          ],
+          "actual": 1,
+          "keyword": "enum"
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 1,
+        "errors": 1,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": [
+          {
+            "code": "payload.schema",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          }
+        ]
+      }
+    }
+  },
+  "protobuf_convention": {
+    "ok": true,
+    "valid": false,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "catalog/shop/2.0.0/Order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "catalog",
+      "source_format": "protobuf",
+      "dialect": "2020-12",
+      "projected": true,
+      "coordinates": {
+        "kind": "catalog",
+        "artifact_id": "11111111-2222-4333-8444-555555555555",
+        "artifact_slug": "shop",
+        "revision_id": "99999999-8888-4777-a666-555555555555",
+        "version_label": "2.0.0",
+        "source_format": "protobuf",
+        "type_key": "shop.Order",
+        "type_name": "Order"
+      }
+    },
+    "findings": [
+      {
+        "pointer": "",
+        "keyword": "required",
+        "schema_pointer": "/required",
+        "expected": [
+          "attrs",
+          "lines"
+        ],
+        "actual": {
+          "status": 7
+        },
+        "message": "'attrs' is a required property",
+        "line": null,
+        "column": null,
+        "truncated": false
+      },
+      {
+        "pointer": "",
+        "keyword": "required",
+        "schema_pointer": "/required",
+        "expected": [
+          "attrs",
+          "lines"
+        ],
+        "actual": {
+          "status": 7
+        },
+        "message": "'lines' is a required property",
+        "line": null,
+        "column": null,
+        "truncated": false
+      },
+      {
+        "pointer": "/status",
+        "keyword": "enum",
+        "schema_pointer": "/properties/status/enum",
+        "expected": [
+          0,
+          1
+        ],
+        "actual": 7,
+        "message": "7 is not one of [0, 1]",
+        "line": null,
+        "column": null,
+        "truncated": false
+      }
+    ],
+    "total_findings": 3,
+    "truncated": false,
+    "diagnostics": [
+      {
+        "code": "INPUT_SEMANTIC_INVALID",
+        "message": "These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: google.protobuf.Timestamp. Values at those positions are accepted whatever they hold.",
+        "pointer": null
+      }
+    ],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Order",
+        "pointer": "/messages/shop.Order"
+      },
+      "mode": "provider",
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "payload.convention",
+          "severity": "warning",
+          "part": "body",
+          "exchangePointer": "/status",
+          "specPointer": "/enums/shop.Status",
+          "message": "Protobuf: the payload at /status holds 7, which enum 'shop.Status' does not declare",
+          "expected": [
+            "STATUS_UNSPECIFIED",
+            "NEW"
+          ],
+          "actual": 7
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 1,
+        "errors": 0,
+        "warnings": 1,
+        "info": 0,
+        "ignored": 0,
+        "byCode": [
+          {
+            "code": "payload.convention",
+            "count": 1,
+            "errors": 0,
+            "ignored": 0
+          }
+        ]
+      }
+    }
+  },
+  "graphql_held_back": {
+    "ok": true,
+    "valid": true,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "catalog/shop/2.0.0/Invoice",
+    "media_type": "application/json",
+    "source": {
+      "kind": "catalog",
+      "source_format": "graphql",
+      "dialect": "2020-12",
+      "projected": true,
+      "coordinates": {
+        "kind": "catalog",
+        "artifact_id": "11111111-2222-4333-8444-555555555555",
+        "artifact_slug": "shop",
+        "revision_id": "99999999-8888-4777-a666-555555555555",
+        "version_label": "2.0.0",
+        "source_format": "graphql",
+        "type_key": "Invoice",
+        "type_name": "Invoice"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [
+      {
+        "code": "INPUT_SEMANTIC_INVALID",
+        "message": "These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold.",
+        "pointer": null
+      }
+    ],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Invoice",
+        "pointer": ""
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "GraphQL: These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold."
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "GraphQL: These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold.",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    }
+  },
+  "registry_passed": {
+    "ok": true,
+    "valid": true,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "registry/acme/v1/order",
+    "media_type": "application/json",
+    "source": {
+      "kind": "registry",
+      "source_format": "registry",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "registry",
+        "primitive_id": "p1",
+        "name": "order",
+        "namespace": "acme",
+        "schema_id": "https://api.apiome.dev/types/acme/v1/order"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "order",
+        "pointer": ""
+      },
+      "mode": "provider",
+      "verdict": "passed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    }
   }
 }

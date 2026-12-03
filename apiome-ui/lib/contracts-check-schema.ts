@@ -73,28 +73,28 @@ export function readSchemaEntry(raw: unknown): SchemaEntry | null {
 }
 
 /**
- * The entry of a validate answer, when the contract rules could judge the payload.
+ * The entry of a validate answer that asked for a report.
  *
- * A schema that is not from an OpenAPI document (a registry type, an XML grammar) is still
- * validated as plain JSON Schema, and its report is `unchecked` with the reason. That answer reads
- * by its validation, not by an entry that judged nothing.
+ * Every kind of schema is judged since SCT-9.10 (#7485): a schema of an OpenAPI document, a JSON
+ * Schema file, a registry type, an Avro or Protobuf type, a projected one. An `unchecked` entry is a
+ * verdict like the others: it says the payload was not checked, or that part of the schema
+ * constrained nothing, so the payload never reads as passed because plain validation found nothing.
  *
- * @param answer - The validate answer: its `report` and whether a validator ran.
- * @returns The entry to show, or `null` when the validation itself is what there is to show.
+ * @param answer - The validate answer: its `report`.
+ * @returns The entry to show, or `null` when the answer has no report.
  */
-export function judgedEntry(answer: { report?: unknown; validated?: boolean } | null): SchemaEntry | null {
-  const entry = answer ? readSchemaEntry(answer.report) : null;
-  return entry && !(entry.verdict === 'unchecked' && answer?.validated === true) ? entry : null;
+export function judgedEntry(answer: { report?: unknown } | null): SchemaEntry | null {
+  return answer ? readSchemaEntry(answer.report) : null;
 }
 
 /**
  * The verdict of one validate answer, for a list of checked files.
  *
  * @param answer - The validate answer.
- * @returns The judged verdict; for a schema the contract rules do not read, whether the payload is
- *   valid; `unchecked` for a payload that could not be checked at all.
+ * @returns The judged verdict; for an answer without a report, whether the payload is valid;
+ *   `unchecked` for a payload that could not be checked at all.
  */
-export function answerVerdict(answer: { report?: unknown; validated?: boolean; valid?: boolean | null; ok?: boolean }): Verdict {
+export function answerVerdict(answer: { report?: unknown; valid?: boolean | null; ok?: boolean }): Verdict {
   const entry = judgedEntry(answer);
   if (entry) return entry.verdict;
   if (answer.ok === false || typeof answer.valid !== 'boolean') return 'unchecked';
@@ -102,15 +102,23 @@ export function answerVerdict(answer: { report?: unknown; validated?: boolean; v
 }
 
 /**
- * Why strictness and reading did not apply to a payload that was still validated.
+ * Why a checked payload cannot be kept as a contract case, when the schema is the reason.
  *
- * @param answer - The validate answer.
- * @returns apiome-rest's sentence, or `null` when they applied (or no report was asked for).
+ * A saved case runs against the OpenAPI document of each version its contract follows. A registry
+ * type belongs to no version, and a type that is checked in another language (Avro, Protobuf) or
+ * through a projection is not a schema of that document.
+ *
+ * @param answer - The validate answer: the reference it was asked for and what that resolved to.
+ * @returns The reason, or `null` when the schema can be saved against.
  */
-export function notJudgedReason(answer: { report?: unknown; validated?: boolean } | null): string | null {
-  const entry = answer ? readSchemaEntry(answer.report) : null;
-  if (!entry || judgedEntry(answer)) return null;
-  return entry.reason ?? entry.unchecked[0]?.reason ?? null;
+export function schemaSaveBlock(answer: { schema_ref?: string; source?: { kind?: string; projected?: boolean } | null }): string | null {
+  if (answer.source?.kind === 'registry' || answer.schema_ref?.startsWith('registry/')) {
+    return 'A registry type belongs to no version, so no contract can follow it. It can be checked, not saved as a case.';
+  }
+  if (answer.source?.projected === true) {
+    return 'Only a payload checked against a schema of the version’s OpenAPI document can be saved.';
+  }
+  return null;
 }
 
 /**

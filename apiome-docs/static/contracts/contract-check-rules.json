@@ -374,6 +374,16 @@
       }
     },
     {
+      "code": "payload.convention",
+      "part": "body",
+      "summary": "The payload breaks a rule its schema's language keeps by convention: a field Protovalidate requires is not set, or an enum field holds a number its enum does not declare (Protobuf types).",
+      "severities": {
+        "strict": "error",
+        "balanced": "warning",
+        "lenient": "info"
+      }
+    },
+    {
       "code": "payload.schema",
       "part": "body",
       "summary": "The payload does not satisfy the schema it is checked against.",

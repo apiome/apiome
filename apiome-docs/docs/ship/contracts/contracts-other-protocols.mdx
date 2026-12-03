@@ -9,8 +9,9 @@ import Screenshot from '@site/src/components/Screenshot';
 
 A contract check reads three more kinds of exchange than plain HTTP calls: **event messages**, checked
 against the AsyncAPI document of a version, [**GraphQL calls**](#graphql-calls), checked against its
-GraphQL schema, and [**gRPC calls**](#grpc-calls), checked against its protobuf descriptors. This page
-starts with messages.
+GraphQL schema, and [**gRPC calls**](#grpc-calls), checked against its protobuf descriptors. A bare
+payload can be checked against [a schema that is not OpenAPI](#schemas-that-are-not-openapi): an
+Avro, Protobuf, JSON Schema, XSD or GraphQL type, or a registry type. This page starts with messages.
 
 Not every call is a request and a response. A service that publishes `order.created` to a topic makes
 a promise too: about the headers it sends, the key it partitions on and the shape of the payload.
@@ -706,6 +707,102 @@ message that holds secrets as JSON.
 
 - Streaming methods, metadata, and whether the status is one the method should return.
 - Protovalidate rules other than `required`.
+
+## Schemas that are not OpenAPI
+
+A payload with no request or response around it is checked against **one schema**: see
+[Against a schema](check-a-payload.mdx#against-a-schema). The schema does not have to come from an
+OpenAPI document. Choose a type of a Catalog item, or a registry type, on the **Check** tab or in
+the Test bench, or name it with `apiome schema test --schema`. The verdicts, the
+[strictness profiles and ignore rules](contract-findings.mdx) and the report formats are the same.
+The findings carry the [payload rules](contract-findings.mdx#payload-rules).
+
+Each kind of schema is checked in the way that loses nothing of what its author wrote:
+
+| The schema is | How the payload is checked |
+| --- | --- |
+| A type of a **JSON Schema** file (drafts 04 to 2020-12) | Against the file as written: `additionalProperties`, `allOf`, `pattern`, bounds and every other keyword. A `pointer` names any schema inside the file. |
+| A **registry type** | Against the stored JSON Schema, with the registry types its `$ref`s reach (up to 100). |
+| An **Avro** record, enum or fixed | In its JSON form, against the `.avsc` source, by the reader an [event message](#payload-languages) uses. |
+| A **Protobuf** message | In the proto3 JSON mapping, against the descriptors the version was imported from, by the reader a [gRPC call](#what-is-checked-in-a-grpc-call) uses. |
+| An **XSD** or a **WSDL** | An XML payload, by the grammar's own validator. A JSON payload is **Unchecked**: an XML grammar says nothing about JSON. |
+| A **GraphQL** type, or a type of any other format | Against a JSON Schema that Apiome projects from the types it read. What the projection cannot express is reported: see [What a projection cannot check](#what-a-projection-cannot-check). |
+
+A finding's message, and the reason of an unchecked part, start with the format's name:
+*Avro: the payload at /status is not one of the enum's symbols*.
+
+```bash
+apiome schema test --schema catalog/orders-avro/latest/Order --payload order.json --profile strict
+apiome schema test --schema registry/std/v0/primitives/email --payload email.json --profile balanced
+apiome schema test --schema catalog/billing-xsd/latest --payload invoice.xml --profile balanced
+```
+
+A file whose name ends in `.xml` is sent as XML. See the [CLI](contracts-cli.mdx#check-a-payload-against-a-schema).
+
+### Avro types
+
+Write the value as JSON. The check reads it as the record describes it:
+
+| In the schema | In the payload |
+| --- | --- |
+| An enum | The symbol's **name**: `"PAID"`, not its position. |
+| A union with `null`, such as `["null", "string"]` | `null`, the plain value (`"gift"`) or Avro's JSON encoding (`{"string": "gift"}`). |
+| `long`, `int` and their logical types (`timestamp-millis`, `date`, …) | A number, in the range of the base type. |
+| `bytes` and `fixed` | Text. |
+| A field without a `default` | Required in the provider reading. The consumer reading checks only the fields the payload has. |
+| A field the record does not declare | An error. An Avro record is closed. |
+
+Name a record, an enum or a fixed. A map, an array or a union has no name in Avro, so check
+against the record that holds it; the result is **Unchecked** and says so. A source that is Avro IDL
+(`.avdl`) or a protocol is **Unchecked** too: the check reads `.avsc`.
+
+### Protobuf messages
+
+Write the message in the [proto3 JSON mapping](https://protobuf.dev/programming-guides/json/):
+
+| In the `.proto` file | In the payload |
+| --- | --- |
+| `created_at` | `createdAt` or `created_at`. Both at once is an error. |
+| `int64`, `uint64` and the other 64-bit numbers | A number or a string: `"9007199254740993"`. |
+| An enum | Its name (`"NEW"`) or its number. |
+| `google.protobuf.Timestamp`, `Duration` and the other well-known types | Their JSON form: `"2026-12-02T00:00:00Z"`. |
+| A `oneof` | At most one of its members. |
+| `repeated` and `map` fields, and every proto3 field | May be left out. Only a proto2 `required` field is required, and only in the provider reading. |
+| A name the message does not declare | An error. |
+
+Two rules are kept by convention and not by the language. They are reported as
+`payload.convention`, an error under `strict` and a warning under `balanced`: a field or `oneof` that
+[Protovalidate](https://github.com/bufbuild/protovalidate) marks `required` is not set, and an enum
+field holds a number its enum does not declare.
+
+Name a message. An enum or a map entry has no JSON form of its own, so the result is **Unchecked**
+and says to check the message that holds it.
+
+### What a projection cannot check
+
+For a GraphQL type, or a type of a format without a reader of its own (Thrift, OData, …), Apiome
+checks the payload against a JSON Schema projected from the types it read. A projection can leave a
+value unconstrained. When it does, that part is listed under **Not checked**, and a payload with no
+error is **Unchecked**, never **Passed**:
+
+| The result says | What happened | What to do |
+| --- | --- | --- |
+| *These source scalar types have no JSON Schema equivalent …* | A custom scalar, such as a GraphQL `scalar Money`, accepts any value. The reason names it. | Check those values yourself, or describe the scalar in a JSON Schema or OpenAPI version. |
+| *This type reaches more referenced types than one validation document may hold …* | The type reaches more than 500 other types; the deepest were left out. | Check against a smaller type. |
+| *This type could not be read from the source as it is written …* | A JSON Schema or OpenAPI type had to be projected, which drops `additionalProperties`, `allOf`, `pattern` and bounds. | Fix the source so that it can be read, and import it again. |
+
+A payload that breaks a rule the projection does carry is still **Failed**. With
+`apiome schema test`, an unchecked payload exits `1`.
+
+A GraphQL field or list item without `!` may hold `null`, as it may in a GraphQL answer. A field
+with `!` is required and may not.
+
+### Check-only schemas
+
+**Save as a contract case** is for a schema of a project version's OpenAPI document. A registry
+type belongs to no version, and a Catalog item belongs to no project, so both can be checked and
+not saved; the button says why. Avro and Protobuf payloads in their binary form are checked as
+[event messages](#payload-languages) and [gRPC calls](#grpc-calls).
 
 ## In a live run
 

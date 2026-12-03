@@ -9,7 +9,7 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.759.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.760.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `schema-validation` · 3 operations
 
@@ -173,7 +173,7 @@ the exact-bytes form, and the only form an XML payload can take.
 | `media_type` | enum `"application/json"`, `"application/xml"` | no | How ``instance_text`` should be read. XML requires ``instance_text``. |
 | `max_findings` | integer | no | Cap on returned findings; the true total is always reported separately. |
 | `assert_formats` | boolean | no | Assert JSON Schema ``format`` rather than treating it as an annotation. Off by default: ``format`` is an annotation in every modern draft, and checkers whose optional dependency is absent are skipped silently, so an asserted-format pass is weaker evidence than a keyword pass. |
-| `pointer` | string or null | no | An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document, for a schema that has no name: `/paths/~1orders/post/requestBody/content/application~1json/schema`. It goes with a version reference (`project/{project_slug}/{version}`, `catalog/{item}/{version}`) in place of the type segment. `GET …/targets` lists them. A pointer to anything but a schema is refused. |
+| `pointer` | string or null | no | An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document — or of its JSON Schema file, for a version imported from one — for a schema that has no name: `/paths/~1orders/post/requestBody/content/application~1json/schema`. It goes with a version reference (`project/{project_slug}/{version}`, `catalog/{item}/{version}`) in place of the type segment. `GET …/targets` lists them. A pointer to anything but a schema is refused. |
 | `profile` | enum `"strict"`, `"balanced"`, `"lenient"` or null | no | Ask for a Contracts `report` under this strictness profile. `balanced` when only `mode` or `ignore` is sent. |
 | `mode` | enum `"provider"`, `"consumer"` or null | no | Ask for a Contracts `report` with this reading: `provider` (the schema as written, the default) or `consumer` (the payload lists what the consumer relies on: `required` is lifted, and a property the schema neither declares nor allows is an error). |
 | `ignore` | array of object or null | no | Ask for a Contracts `report` with these ignore rules: `code`, `pointer`, `schema` (a component name or a pointer), a required `reason` and an optional `expires`. They change the report only. |
@@ -197,7 +197,7 @@ The verdict on one payload.
 | `truncated` | boolean | no | Whether ``findings`` was cut short by ``max_findings``. |
 | `diagnostics` | array of `ValidationDiagnostic` | no | Conditions that limited the check — an unresolvable ``$ref``, a bound that tripped, a source scalar with no JSON Schema equivalent, a missing toolchain. Never failures of the instance itself. |
 | `error` | `SpecImportJobError` or null | no | Populated when ``ok`` is false: stable taxonomy code plus remediation. |
-| `report` | object or null | no | The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` (`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), `unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. |
+| `report` | object or null | no | The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` (`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), `unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. Every kind of schema is judged: one of an OpenAPI document or a JSON Schema file and a registry type as written; an Avro type and a Protobuf message in their JSON form, by the schema's own language (`specPointer` is then a path through its parts: `/types/shop.Order/fields/2/type`, `/messages/shop.Order/fields/id`); an XML payload by its XSD; any other format through a projection. Where part of a schema constrained nothing — a source scalar with no JSON Schema equivalent, a type set cut short — that part is listed in `unchecked` and the verdict is `unchecked`, never `passed`. Messages and reasons of these formats start with the format's name. |
 
 ### `SchemaSynthesisRequest` {#schema-schemasynthesisrequest}
 

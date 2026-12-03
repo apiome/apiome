@@ -444,18 +444,26 @@ describe('A schema: every result', () => {
     expect(screen.getByTestId('ctk-result-error')).toHaveTextContent('Failed to fetch');
   });
 
-  it('validates a schema the contract rules do not read as plain JSON Schema, and says so', async () => {
-    answers[VALIDATE] = () => ({ status: 200, body: fixture.notJudged });
+  it('judges a registry type as it judges a schema of the spec', async () => {
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.registry });
     open({ ...AT, against: 'schema', schema: 'registry/std/v0/primitives/email' });
     await ready();
     await waitFor(() => expect(screen.getByTestId('ctk-schema-ref')).toHaveTextContent('registry/'));
     fireEvent.change(screen.getByLabelText('Payload editor'), { target: { value: '"not-an-email"' } });
     await pressCheck();
     expect(validations()[0].ref).toBe('registry/std/v0/primitives/email');
-    expect(screen.getByTestId('test-bench-status')).toHaveTextContent('Payload is invalid — 1 finding.');
-    expect(screen.getByTestId('test-bench-not-judged')).toHaveTextContent('Strictness and reading were not applied. Contract rules read a schema of an OpenAPI');
-    expect(screen.getByTestId('test-bench-finding-0')).toHaveTextContent('format');
-    expect(screen.queryByTestId('schema-entry-result')).toBeNull();
+    expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Failed');
+    expect(screen.getByTestId('schema-entry-result')).toHaveTextContent('payload.schema');
+    expect(screen.queryByTestId('test-bench-status')).toBeNull();
+  });
+
+  it('never shows a payload as passed when part of its schema constrained nothing', async () => {
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.heldBack });
+    await openWithPayload();
+    await pressCheck();
+    expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Unchecked');
+    expect(screen.getByTestId('schema-entry-result')).toHaveTextContent('GraphQL: These source scalar types have no JSON Schema equivalent');
+    expect(screen.queryByTestId('schema-passed')).toBeNull();
   });
 
   it('draws skeleton tiles while the check runs, and forgets the result when the schema changes', async () => {
@@ -668,10 +676,13 @@ describe('both hosts: the Contracts page and the Test bench tab', () => {
     fireEvent.click(screen.getByTestId('test-bench-validate'));
     await waitFor(() => expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Unchecked'));
 
-    answers[VALIDATE] = () => ({ status: 200, body: fixture.notJudged });
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.registry });
     fireEvent.click(screen.getByTestId('test-bench-validate'));
-    await waitFor(() => expect(screen.getByTestId('test-bench-not-judged')).toBeInTheDocument());
-    expect(screen.getByTestId('test-bench-status')).toHaveTextContent('Payload is invalid');
+    await waitFor(() => expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Failed'));
+
+    answers[VALIDATE] = () => ({ status: 200, body: fixture.heldBack });
+    fireEvent.click(screen.getByTestId('test-bench-validate'));
+    await waitFor(() => expect(screen.getByTestId('schema-verdict')).toHaveTextContent('Unchecked'));
 
     answers[VALIDATE] = () => ({ status: 404, body: { success: false, detail: { message: 'No such schema.' } } });
     fireEvent.click(screen.getByTestId('test-bench-validate'));

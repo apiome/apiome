@@ -125,14 +125,16 @@ def _children(schema: Mapping[str, Any]) -> Iterator[Tuple[Tuple[Any, ...], Any]
 class _Reader:
     """Reads a set of JSON Schema files into one document."""
 
-    def __init__(self, root: str, title: str, members: Mapping[str, str]) -> None:
+    def __init__(self, root: str, title: str, members: Mapping[str, str], base: str = _BASE) -> None:
         """Hold the files.
 
         Args:
             root: The path of the root file.
             title: The component name of the root file's schema.
             members: The text of every file, by path.
+            base: The URI the paths are under while references are resolved.
         """
+        self.base = base
         self.members = members
         self.components: Dict[str, Any] = {}
         self.at: Dict[str, str] = {}
@@ -180,7 +182,7 @@ class _Reader:
         if draft not in _DRAFTS:
             raise JsonSchemaError(f"{path} declares JSON Schema draft {draft}; drafts 04 to 2020-12 can be read")
         self.drafts[path] = draft
-        location = urljoin(_BASE, quote(path))
+        location = urljoin(self.base, quote(path))
         pointer = self.pointer_of(path)
         self.at[location] = pointer
         self.components[self._names[path]] = parsed
@@ -221,7 +223,7 @@ class _Reader:
         ref = place.schema.get("$ref")
         if not isinstance(ref, str):
             return []
-        location = urljoin(_BASE, quote(path))
+        location = urljoin(self.base, quote(path))
         found = [urldefrag(urljoin(place.base, ref))]
         if not ref.startswith("#"):
             found.append(urldefrag(urljoin(location, ref)))
@@ -229,7 +231,8 @@ class _Reader:
 
     def _files_reached(self, path: str, place: _Place) -> List[str]:
         """The files sent that a schema's ``$ref`` may name."""
-        paths = [unquote(url[len(_BASE) :]) for url, _ in self._targets(path, place) if url.startswith(_BASE)]
+        base = self.base
+        paths = [unquote(url[len(base) :]) for url, _ in self._targets(path, place) if url.startswith(base)]
         return [target for target in paths if target in self.members]
 
     def _rewrite(self, path: str, place: _Place) -> None:
@@ -299,13 +302,16 @@ def _tuple_items(schema: Dict[str, Any]) -> None:
         schema["items"] = rest
 
 
-def as_openapi(root: str, members: Mapping[str, str], *, title: str) -> SchemaFiles:
+def as_openapi(root: str, members: Mapping[str, str], *, title: str, base: str = _BASE) -> SchemaFiles:
     """Read a JSON Schema file, and the files it reaches, as an OpenAPI document.
 
     Args:
         root: The path of the file to check against, a key of ``members``.
         members: The text (JSON or YAML) of every file sent, by path. Only those reached are read.
         title: The name the root schema gets under ``components.schemas``.
+        base: The URI the paths of ``members`` are under while references are resolved. The default
+            is a host that cannot exist; registry types (SCT-9.10) pass the registry's own base, so
+            that a ``$ref`` written as a registry URL names a member.
 
     Returns:
         The document and where its schemas are.
@@ -319,7 +325,7 @@ def as_openapi(root: str, members: Mapping[str, str], *, title: str) -> SchemaFi
     name = title
     while name in taken:
         name = f"{name}_"
-    reader = _Reader(root, name, members)
+    reader = _Reader(root, name, members, base)
     reader.read(root)
     pointer = reader.pointer_of(root)
     schema = reader.components[name]

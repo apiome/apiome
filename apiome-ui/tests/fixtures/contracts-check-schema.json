@@ -1,5 +1,5 @@
 {
-  "$comment": "Answers of POST /api/schemas/validate for Check a payload \u2192 A schema and the Test bench (SCT-9.5, #7480). failed / passed / unchecked are the answers apiome-rest gave the CLI (apiome-cli/tests/fixtures/schema_test_reports.json), told for a project version; notJudged is a registry type, which the contract rules do not read.",
+  "$comment": "Answers of POST /api/schemas/validate for Check a payload \u2192 A schema and the Test bench (SCT-9.5, #7480). failed / passed / unchecked are the answers apiome-rest gave the CLI (apiome-cli/tests/fixtures/schema_test_reports.json), told for a project version; registry is a registry type and heldBack a GraphQL type with a scalar the projection cannot constrain, as apiome-rest answers them since SCT-9.10 (#7485).",
   "ref": "project/payments-api/3.1.0/shop.Order",
   "payload": "{\n  \"total\": \"12.50\",\n  \"note\": 1\n}",
   "targets": {
@@ -387,7 +387,7 @@
     },
     "success": true
   },
-  "notJudged": {
+  "registry": {
     "success": true,
     "ok": true,
     "valid": false,
@@ -395,14 +395,27 @@
     "validator": "jsonschema/2020-12",
     "schema_ref": "registry/std/v0/primitives/email",
     "media_type": "application/json",
+    "source": {
+      "kind": "registry",
+      "source_format": "registry",
+      "dialect": "2020-12",
+      "projected": false,
+      "coordinates": {
+        "kind": "registry",
+        "primitive_id": "p1",
+        "name": "email",
+        "namespace": "acme",
+        "schema_id": "https://api.apiome.dev/types/std/v0/primitives/email"
+      }
+    },
     "findings": [
       {
         "pointer": "",
-        "keyword": "format",
-        "schema_pointer": "/format",
-        "expected": "email",
+        "keyword": "pattern",
+        "schema_pointer": "/pattern",
+        "expected": "^[^@\\s]+@[^@\\s]+$",
         "actual": "not-an-email",
-        "message": "'not-an-email' is not a 'email'",
+        "message": "'not-an-email' does not match '^[^@\\\\s]+@[^@\\\\s]+$'",
         "line": null,
         "column": null,
         "truncated": false
@@ -417,7 +430,89 @@
       "kind": "schema",
       "target": {
         "name": "email",
+        "pointer": ""
+      },
+      "mode": "provider",
+      "verdict": "failed",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [
+        {
+          "code": "payload.schema",
+          "severity": "error",
+          "part": "body",
+          "exchangePointer": "",
+          "specPointer": "/pattern",
+          "message": "the payload does not satisfy its schema (pattern): 'not-an-email' does not match '^[^@\\\\s]+@[^@\\\\s]+$'",
+          "expected": "^[^@\\s]+@[^@\\s]+$",
+          "actual": "not-an-email",
+          "keyword": "pattern",
+          "specFragment": {
+            "type": "string",
+            "pattern": "^[^@\\s]+@[^@\\s]+$"
+          }
+        }
+      ],
+      "unchecked": [],
+      "expiredIgnores": [],
+      "counts": {
+        "findings": 1,
+        "errors": 1,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": [
+          {
+            "code": "payload.schema",
+            "count": 1,
+            "errors": 1,
+            "ignored": 0
+          }
+        ]
+      }
+    }
+  },
+  "heldBack": {
+    "success": true,
+    "ok": true,
+    "valid": true,
+    "validated": true,
+    "validator": "jsonschema/2020-12",
+    "schema_ref": "catalog/shop/2.0.0/Invoice",
+    "media_type": "application/json",
+    "source": {
+      "kind": "catalog",
+      "source_format": "graphql",
+      "dialect": "2020-12",
+      "projected": true,
+      "coordinates": {
+        "kind": "catalog",
+        "artifact_id": "11111111-2222-4333-8444-555555555555",
+        "artifact_slug": "shop",
+        "revision_id": "99999999-8888-4777-a666-555555555555",
+        "version_label": "2.0.0",
+        "source_format": "graphql",
+        "type_key": "Invoice",
+        "type_name": "Invoice"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [
+      {
+        "code": "INPUT_SEMANTIC_INVALID",
+        "message": "These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold.",
         "pointer": null
+      }
+    ],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": "Invoice",
+        "pointer": ""
       },
       "mode": "provider",
       "verdict": "unchecked",
@@ -428,11 +523,11 @@
         {
           "part": "body",
           "exchangePointer": "",
-          "reason": "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference resolves to json-schema. Only `valid` and `findings` of the validation itself apply."
+          "reason": "GraphQL: These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold."
         }
       ],
       "expiredIgnores": [],
-      "reason": "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference resolves to json-schema. Only `valid` and `findings` of the validation itself apply.",
+      "reason": "GraphQL: These source scalar types have no JSON Schema equivalent and therefore constrain nothing in this validation: Money. Values at those positions are accepted whatever they hold.",
       "counts": {
         "findings": 0,
         "errors": 0,

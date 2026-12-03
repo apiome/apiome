@@ -1,0 +1,22 @@
+{
+  "type": "record",
+  "name": "Order",
+  "namespace": "shop",
+  "fields": [
+    { "name": "id", "type": "long" },
+    { "name": "note", "type": ["null", "string"], "default": null },
+    { "name": "status", "type": { "type": "enum", "name": "Status", "symbols": ["NEW", "PAID"] } },
+    { "name": "tags", "type": { "type": "array", "items": "string" } },
+    { "name": "attrs", "type": { "type": "map", "values": "int" } },
+    { "name": "when", "type": { "type": "long", "logicalType": "timestamp-millis" } },
+    {
+      "name": "payment",
+      "type": [
+        "null",
+        { "type": "record", "name": "Card", "fields": [{ "name": "last4", "type": "string" }] },
+        "string"
+      ],
+      "default": null
+    }
+  ]
+}

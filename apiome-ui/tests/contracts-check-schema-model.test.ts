@@ -17,7 +17,6 @@ import {
   judgedEntry,
   missingProperty,
   missingRequired,
-  notJudgedReason,
   readSchemaEntry,
   schemaCommandSurfaces,
   schemaExpectation,
@@ -25,6 +24,7 @@ import {
   schemaRefCandidates,
   schemaSent,
   schemaTargetName,
+  schemaSaveBlock,
   schemaTiles,
 } from '../lib/contracts-check-schema';
 import { buildSchemaRef, schemaTargetOptions, selectionForRef } from '../src/app/utils/schema-test-bench';
@@ -123,22 +123,34 @@ describe('reading the report of a validate answer', () => {
     expect(schemaTargetName({ ...entry, target: { name: null, pointer: null } })).toBe('the schema');
   });
 
-  it('does not let a schema the contract rules cannot read answer for a payload that was validated', () => {
-    expect(judgedEntry(fixture.notJudged)).toBeNull();
-    expect(notJudgedReason(fixture.notJudged)).toMatch(/^Contract rules read a schema of an OpenAPI/);
-    expect(notJudgedReason(fixture.failed)).toBeNull();
-    expect(notJudgedReason({})).toBeNull();
+  it('judges every kind of schema: a registry type, and one whose projection constrains nothing', () => {
+    expect(judgedEntry(fixture.registry)).toMatchObject({ verdict: 'failed', target: { name: 'email' } });
+    // Plain validation found nothing, and still the payload is not passed.
+    expect(fixture.heldBack.valid).toBe(true);
+    const held = judgedEntry(fixture.heldBack)!;
+    expect(held.verdict).toBe('unchecked');
+    expect(held.reason).toMatch(/^GraphQL: These source scalar types have no JSON Schema equivalent/);
   });
 
   it('gives each answer one verdict, for a list of files', () => {
     expect(answerVerdict(fixture.failed)).toBe('failed');
     expect(answerVerdict(fixture.passed)).toBe('passed');
     expect(answerVerdict(fixture.unchecked)).toBe('unchecked');
-    // Not judged by the contract rules: the validation answers.
-    expect(answerVerdict(fixture.notJudged)).toBe('failed');
-    expect(answerVerdict({ ...fixture.notJudged, valid: true })).toBe('passed');
+    expect(answerVerdict(fixture.registry)).toBe('failed');
+    expect(answerVerdict(fixture.heldBack)).toBe('unchecked');
+    // Without a report, the validation answers.
+    expect(answerVerdict({ ok: true, valid: true })).toBe('passed');
+    expect(answerVerdict({ ok: true, valid: false })).toBe('failed');
     expect(answerVerdict({ ok: false })).toBe('unchecked');
     expect(answerVerdict({ ok: true, valid: null })).toBe('unchecked');
+  });
+
+  it('says which schemas a case cannot be saved against', () => {
+    expect(schemaSaveBlock(fixture.registry)).toMatch(/^A registry type belongs to no version/);
+    expect(schemaSaveBlock({ schema_ref: 'registry/std/v0/primitives/email' })).toMatch(/^A registry type/);
+    expect(schemaSaveBlock(fixture.heldBack)).toMatch(/^Only a payload checked against a schema of the version/);
+    expect(schemaSaveBlock(fixture.failed)).toBeNull();
+    expect(schemaSaveBlock({})).toBeNull();
   });
 });
 

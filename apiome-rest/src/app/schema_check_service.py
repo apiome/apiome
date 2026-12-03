@@ -10,9 +10,10 @@ the way a contract check does as well: this module adds ``report``, judged by th
   a whole document, which :func:`app.contract_check_report.render_report` writes as JUnit, Markdown
   or SARIF.
 * The workspace's ignore rules apply after the request's own, as in every contract check.
-* A payload or a schema that could not be checked is ``unchecked`` with the reason, never passed. So
-  is a schema that is not OpenAPI: the report's rules are read from an OpenAPI document (SCT-9.10
-  adds the other formats). The rest of the response still validates it.
+* A payload or a schema that could not be checked is ``unchecked`` with the reason, never passed.
+* A schema that is not OpenAPI — a registry type, an Avro, Protobuf, GraphQL or XSD type — is checked
+  by :mod:`app.schema_check_formats` (SCT-9.10), in the way that loses nothing of what its author
+  wrote. Where part of such a schema constrained nothing, the payload is ``unchecked``, not passed.
 
 The rest of the response is what it is without a report: plain JSON Schema, whatever the options.
 Nothing is stored.
@@ -20,6 +21,7 @@ Nothing is stored.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from datetime import date, datetime, timezone
 from typing import Any, Dict, List, Mapping, Optional, Tuple
 
@@ -28,6 +30,7 @@ from starlette.concurrency import run_in_threadpool
 from .contract_check_findings import (
     DEFAULT_PROFILE,
     SEVERITY_ERROR,
+    VERDICT_PASSED,
     VERDICT_UNCHECKED,
     VERDICTS,
     Finding,
@@ -50,6 +53,7 @@ from .contract_payload import payload_instance
 from .contract_settings_service import with_workspace_ignore
 from .contracts_limits import enforce_contract_check_budget
 from .openapi_document_walk import is_missing, resolve_pointer
+from .schema_check_formats import check_in_format
 from .schema_instance_service import (
     MEDIA_TYPE_XML,
     RequestFaultError,
@@ -302,12 +306,6 @@ def _why_unchecked(
     """
     if not response.ok:
         return response.error.message if response.error is not None else "The payload could not be read."
-    if resolved.spec_document is None or request.media_type == MEDIA_TYPE_XML:
-        return (
-            "Contract rules read a schema of an OpenAPI 3.x or Swagger 2.0 document, and this reference "
-            f"resolves to {resolved.source_format or 'another format'}. Only `valid` and `findings` of the "
-            "validation itself apply."
-        )
     return None
 
 
@@ -330,14 +328,17 @@ def _entry(
     """
     mode = request.mode or PROVIDER
     reason = _why_unchecked(request, resolved, response)
-    document = resolved.spec_document
+    xml = request.media_type == MEDIA_TYPE_XML
+    document = None if xml else resolved.spec_document
     pointer = resolved.coordinates.get("schema_pointer")
     instance: Any = None
-    if reason is None:
+    if reason is None and not xml:
         try:
             instance = json_instance(request)
         except RequestFaultError as fault:  # pragma: no cover - the response would have said ok: false
             reason = str(fault)
+    if reason is None and document is None:
+        return _format_entry(resolved, instance, response if xml else None, policy, mode)
     if reason is not None or document is None:
         why = reason or "The payload could not be checked."
         unchecked = ExchangeVerdict(
@@ -359,6 +360,35 @@ def _entry(
     target = {"name": name, "pointer": check.schema.pointer}
     entry = schema_entry(judge_schema(check, policy), mode=mode, target=target, document=document)
     return _in_file(entry, resolved.pointer_prefix) if resolved.pointer_prefix else entry
+
+
+def _format_entry(
+    resolved: ResolvedSchema,
+    instance: Any,
+    xml: Optional[SchemaInstanceValidationResponse],
+    policy: CheckPolicy,
+    mode: str,
+) -> Dict[str, Any]:
+    """Check a payload against a schema that is not OpenAPI and build its entry — SCT-9.10 (#7485).
+
+    Args:
+        resolved: The schema.
+        instance: The parsed JSON payload (not read for an XML one).
+        xml: For an XML payload, the validate route's own answer.
+        policy: The policy, workspace rules included.
+        mode: The reading.
+
+    Returns:
+        The entry. When a part of the schema constrained nothing and no rule failed, the verdict is
+        ``unchecked`` with that part as the reason: an unconstrained value never reads as passed.
+    """
+    found = check_in_format(resolved, instance, mode=mode, xml=xml)
+    verdict = judge_schema(found.check, policy)
+    if found.held_back is not None and verdict.verdict == VERDICT_PASSED:
+        verdict = replace(verdict, verdict=VERDICT_UNCHECKED, reason=found.held_back)
+    target = {"name": found.check.schema.name, "pointer": found.check.schema.pointer}
+    entry = schema_entry(verdict, mode=mode, target=target, document=found.document)
+    return _in_file(entry, found.prefix) if found.prefix else entry
 
 
 def _in_file(entry: Dict[str, Any], prefix: str) -> Dict[str, Any]:

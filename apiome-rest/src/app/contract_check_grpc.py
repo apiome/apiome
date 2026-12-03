@@ -428,6 +428,39 @@ class GrpcChecker:
         result.unchecked.sort(key=lambda entry: (entry.exchange_pointer, entry.part, entry.reason))
         return result
 
+    def check_message(self, type_name: str, value: Any, *, mode: str = PROVIDER) -> Optional[GrpcCheck]:
+        """Check a bare JSON value against a message type, outside any call — SCT-9.10 (#7485).
+
+        The value is read as a call's message is: in the proto3 JSON mapping, field by field, then
+        for the fields the language or a convention requires and for undeclared enum numbers.
+
+        Args:
+            type_name: The fully-qualified message type (``acme.v1.Order``).
+            value: The parsed JSON payload.
+            mode: ``provider`` (required fields must be set) or ``consumer`` (only what the payload
+                carries is checked).
+
+        Returns:
+            The check, with ``grpc.*`` findings whose pointers are into the payload; ``None`` when
+            the descriptors declare no such message type.
+
+        Raises:
+            ValueError: When ``mode`` is neither ``provider`` nor ``consumer``.
+        """
+        if mode not in (PROVIDER, CONSUMER):
+            raise ValueError(f"mode must be one of {PROVIDER}, {CONSUMER}, not {mode!r}")
+        try:
+            descriptor = self.pool.FindMessageTypeByName(type_name)
+        except KeyError:
+            return None
+        result = GrpcCheck(mode=mode, checked=["payload"])
+        ref = GrpcRef(method=PROTOCOL_GRPC, path="", pointer=f"/messages/{type_name}", operation_id=type_name)
+        side = _Side(self, result, "payload", {}, descriptor, ref, mode == PROVIDER)
+        side.noun, side.where, side.inside = "the payload", "", True
+        side._walk_json(descriptor, value, "", 0)
+        result.findings = sort_findings(result.findings)
+        return result
+
 
 def grpc_checker(source: Optional[GrpcSource]) -> Tuple[Optional[GrpcChecker], str]:
     """The checker of a version's descriptors.

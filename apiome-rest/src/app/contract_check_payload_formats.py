@@ -40,6 +40,7 @@ __all__ = [
     "PayloadUnusableError",
     "ProtoCompiler",
     "check_avro_payload",
+    "check_avro_value",
     "check_protobuf_payload",
     "compile_proto_text",
 ]
@@ -374,6 +375,41 @@ def check_avro_payload(schema: Any, body: Mapping[str, Any], *, complete: bool =
     walk = _AvroWalk(named, complete)
     walk.walk(parsed, value, "", "")
     return walk.problems
+
+
+def check_avro_value(
+    schema: Any, type_name: str, value: Any, *, complete: bool = True
+) -> Optional[Tuple[str, List[PayloadProblem]]]:
+    """Check a JSON value against one named type of an Avro schema — SCT-9.10 (#7485).
+
+    A message check reads the schema's own type; a schema check names one of the types the schema
+    declares (a record nested in another, an enum, a fixed).
+
+    Args:
+        schema: The Avro schema (JSON, or JSON text).
+        type_name: The type's full name (``shop.Order``), or its short name when only one named
+            type has it.
+        value: The parsed JSON payload.
+        complete: Whether a field without a default must be present (the provider reading).
+
+    Returns:
+        ``(full name, problems)`` — the problems in payload order, their ``schema_pointer`` a path
+        from the type (``/fields/0/type``) — or ``None`` when the schema declares no such named
+        type.
+
+    Raises:
+        PayloadUnusableError: When the schema is not valid Avro.
+    """
+    _, named = _parse_avro(schema)
+    full = type_name if type_name in named else None
+    if full is None:
+        short = [name for name in named if name.rsplit(".", 1)[-1] == type_name]
+        full = short[0] if len(short) == 1 else None
+    if full is None:
+        return None
+    walk = _AvroWalk(named, complete)
+    walk.walk(named[full], value, "", "")
+    return full, walk.problems
 
 
 # =============================================================================================

@@ -307,12 +307,13 @@ def test_a_schema_that_cannot_be_used_is_unchecked() -> None:
     assert report["verdict"] == "unchecked" and "not valid JSON Schema" in report["reason"]
 
 
-def test_a_schema_that_is_not_openapi_is_unchecked_and_still_validated() -> None:
+def test_a_schema_whose_source_cannot_be_read_is_unchecked_and_still_validated() -> None:
+    # The fake revision's Avro source is `{}`. `test_schema_check_formats` covers the formats (SCT-9.10).
     with _revision(source_format="avro"):
         response = _post(instance={"id": 1, "total": 2}, profile="strict").json()
     assert response["valid"] is True
     assert response["report"]["verdict"] == "unchecked"
-    assert "avro" in response["report"]["reason"]
+    assert response["report"]["reason"].startswith("Avro: the version's Avro schema is not valid")
 
 
 # --- Pointers -------------------------------------------------------------------------------------

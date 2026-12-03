@@ -129,7 +129,8 @@ class SchemaInstanceValidationRequest(BaseModel):
         default=None,
         max_length=2000,
         description=(
-            "An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document, for a schema that has "
+            "An RFC 6901 JSON Pointer to a schema of the version's OpenAPI document — or of its JSON Schema "
+            "file, for a version imported from one — for a schema that has "
             "no name: `/paths/~1orders/post/requestBody/content/application~1json/schema`. It goes with a "
             "version reference (`project/{project_slug}/{version}`, `catalog/{item}/{version}`) in place of the "
             "type segment. `GET …/targets` lists them. A pointer to anything but a schema is refused."
@@ -191,7 +192,8 @@ class SchemaSourceInfo(BaseModel):
             "Whether the schema was projected from the canonical model rather than used as "
             "stored. `false` for a registry type, and for a type of an OpenAPI 3.x or Swagger "
             "2.0 revision, which is checked against the schema the revision's OpenAPI document "
-            "holds (every keyword the spec writes is enforced). `true` for other formats."
+            "holds (every keyword the spec writes is enforced), and for a type of a revision imported "
+            "from a JSON Schema file, which is checked against that file. `true` for other formats."
         )
     )
     coordinates: Dict[str, Any] = Field(
@@ -261,7 +263,14 @@ class SchemaInstanceValidationResponse(BaseModel):
             "entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in "
             "place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` "
             "(`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, …), "
-            "`unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`."
+            "`unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. Every kind "
+            "of schema is judged: one of an OpenAPI document or a JSON Schema file and a registry type as "
+            "written; an Avro type and a Protobuf message in their JSON form, by the schema's own language "
+            "(`specPointer` is then a path through its parts: `/types/shop.Order/fields/2/type`, "
+            "`/messages/shop.Order/fields/id`); an XML payload by its XSD; any other format through a "
+            "projection. Where part of a schema constrained nothing — a source scalar with no JSON Schema "
+            "equivalent, a type set cut short — that part is listed in `unchecked` and the verdict is "
+            "`unchecked`, never `passed`. Messages and reasons of these formats start with the format's name."
         ),
     )
 

@@ -1,7 +1,9 @@
 """``apiome schema test`` with the Contracts options — SCT-9.4 (#7479).
 
 The answers in ``fixtures/schema_test_reports.json`` are those of the REST route for one ``Order`` schema:
-a payload that failed (with an expired ignore rule), one that passed, and one that is not JSON.
+a payload that failed (with an expired ignore rule), one that passed, and one that is not JSON. Since
+SCT-9.10 (#7485) it also holds the route's answers for schemas that are not OpenAPI: an Avro type, a
+Protobuf message, a GraphQL type with a scalar the projection cannot constrain, and a registry type.
 """
 
 from __future__ import annotations
@@ -139,6 +141,42 @@ def test_a_payload_checked_in_part_exits_1_only_with_the_flag(httpx_mock: HTTPXM
 def test_a_failure_beats_an_unchecked_part(httpx_mock: HTTPXMock, order: Path) -> None:
     httpx_mock.add_response(url=_URL, json=_answer("failed", unchecked=[_PARTIAL]))
     assert _run("--payload", order, "--fail-on-unchecked").exit_code == EXIT_SCHEMA_TEST_FAILED
+
+
+# ------------------------------------------------------------- schemas that are not OpenAPI (SCT-9.10)
+def _other(httpx_mock: HTTPXMock, order: Path, name: str, reference: str, *options: str) -> Any:
+    """Run one payload against a schema of another format, answered by a recorded answer."""
+    httpx_mock.add_response(url=f"{_SCHEMAS}/{reference}/validate", json=_answer(name))
+    return runner.invoke(app, ["schema", "test", "--schema", reference, "--payload", str(order), *options])
+
+
+def test_an_avro_type_is_judged_by_its_own_schema(httpx_mock: HTTPXMock, order: Path) -> None:
+    result = _other(httpx_mock, order, "avro_failed", "catalog/shop/2.0.0/Order", "--profile", "balanced")
+    assert result.exit_code == EXIT_SCHEMA_TEST_FAILED
+    assert "error payload.schema expected enum ['NEW', 'PAID'] but got 1 at /status" in result.stdout
+
+
+def test_a_protobuf_convention_is_a_warning_under_balanced(httpx_mock: HTTPXMock, order: Path) -> None:
+    reference = "catalog/shop/2.0.0/Order"
+    httpx_mock.add_response(url=f"{_SCHEMAS}/{reference}/validate", json=_answer("protobuf_convention"))
+    result = runner.invoke(app, ["--json", "schema", "test", "--schema", reference, "--payload", str(order), "--mode", "provider"])
+    assert result.exit_code == EXIT_SUCCESS
+    finding = json.loads(result.stdout)["cases"][0]["report"]["findings"][0]
+    assert (finding["code"], finding["severity"]) == ("payload.convention", "warning")
+    assert finding["message"].startswith("Protobuf: the payload at /status holds 7")
+
+
+def test_a_schema_that_constrained_nothing_is_never_a_pass(httpx_mock: HTTPXMock, order: Path) -> None:
+    """Plain validation says ``valid``; the report holds the payload back, and the run exits 1."""
+    assert _ANSWERS["graphql_held_back"]["valid"] is True
+    result = _other(httpx_mock, order, "graphql_held_back", "catalog/shop/2.0.0/Invoice", "--profile", "balanced")
+    assert result.exit_code == EXIT_ERROR
+    assert "could not be checked: GraphQL: These source scalar types have no JSON Schema equivalent" in result.stdout
+
+
+def test_a_registry_type_is_judged(httpx_mock: HTTPXMock, order: Path) -> None:
+    result = _other(httpx_mock, order, "registry_passed", "registry/acme/v1/order", "--profile", "strict")
+    assert result.exit_code == EXIT_SUCCESS
 
 
 def test_a_suite_keeps_its_expectations(httpx_mock: HTTPXMock, tmp_path: Path) -> None:

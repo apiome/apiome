@@ -389,10 +389,19 @@ def test_unmapped_scalars_surface_as_a_diagnostic() -> None:
         ],
     )
 
-    resolved = _resolve("project/petstore/1.0.0/Invoice", publishable=True, types=[exotic])
+    resolved = _resolve("project/petstore/1.0.0/Invoice", publishable=True, types=[exotic], source_format="thrift")
 
     assert [d.code for d in resolved.diagnostics] == ["INPUT_SEMANTIC_INVALID"]
     assert "Money" in resolved.diagnostics[0].message
+
+
+def test_an_openapi_type_left_to_the_projection_says_keywords_were_dropped() -> None:
+    """SCT-9.10: a type whose source writes JSON Schema, validated by the projection after all."""
+    resolved = _resolve("project/petstore/1.0.0/Pet", publishable=True, types=[_PET])
+
+    assert resolved.projected is True
+    assert [d.code for d in resolved.diagnostics] == ["INPUT_SEMANTIC_INVALID"]
+    assert "could not be read from the source as it is written" in resolved.diagnostics[0].message
 
 
 def test_a_decomposed_openapi_project_is_rebuilt_for_the_bench() -> None:

@@ -206,7 +206,9 @@ under `data` only. At most 50 differences are kept per case.
 Some payloads have no request or response around them: an object you built, a fixture, a message
 on a queue. Checked against **one schema** of the spec, such a payload is validated as JSON Schema,
 and what does not fit is reported with these rules. Their `exchangePointer` points into the payload:
-`/total` for a wrong value, `/id` for a missing property.
+`/total` for a wrong value, `/id` for a missing property. A schema of another format — Avro,
+Protobuf, XSD, a registry type — is checked [in its own way](contracts-other-protocols.mdx#schemas-that-are-not-openapi)
+and reports the same rules.
 
 :::note
 The REST API reports these rules: see
@@ -217,6 +219,7 @@ The REST API reports these rules: see
 | --- | --- |
 | `payload.schema` | The payload breaks a keyword of the schema: a `required` property is missing, a value has the wrong `type` or is not in the `enum`, a property is refused by `additionalProperties`, and so on. An `error` in every profile. |
 | `payload.undeclared` | The payload has a property the schema neither declares nor rules on. *`strict` and provider only.* |
+| `payload.convention` | A Protobuf payload breaks a rule kept by convention, not by the language: a field or `oneof` that Protovalidate marks `required` is not set, or an enum field holds a number its enum does not declare. An `error` under `strict`, a `warning` under `balanced`. See [Schemas that are not OpenAPI](contracts-other-protocols.mdx#schemas-that-are-not-openapi). |
 | `payload.target` | A saved case names a schema the version no longer has. |
 
 A missing property is named together with the type the schema expects. If the payload has an
@@ -312,6 +315,7 @@ its `part`, its summary and its severity per profile. A code never changes meani
 | `message.key.schema` | error | error | warning |
 | `message.payload.missing` | error | error | error |
 | `message.payload.schema` | error | error | error |
+| `payload.convention` | error | warning | info |
 | `payload.schema` | error | error | error |
 | `payload.target` | error | error | error |
 | `payload.undeclared` | error | off | off |
