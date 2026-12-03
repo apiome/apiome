@@ -15,6 +15,9 @@ the way a contract check does as well: this module adds ``report``, judged by th
   by :mod:`app.schema_check_formats` (SCT-9.10), in the way that loses nothing of what its author
   wrote. Where part of such a schema constrained nothing, the payload is ``unchecked``, not passed.
 
+With ``detect`` (SCT-9.12) no schema is named: :mod:`app.schema_detect` tries them all and ranks them, and the
+report is ``unchecked``.
+
 The rest of the response is what it is without a report: plain JSON Schema, whatever the options.
 Nothing is stored.
 """
@@ -27,6 +30,7 @@ from typing import Any, Dict, List, Mapping, Optional, Tuple
 
 from starlette.concurrency import run_in_threadpool
 
+from .config import settings
 from .contract_check_findings import (
     DEFAULT_PROFILE,
     SEVERITY_ERROR,
@@ -54,12 +58,15 @@ from .contract_settings_service import with_workspace_ignore
 from .contracts_limits import enforce_contract_check_budget
 from .openapi_document_walk import is_missing, resolve_pointer
 from .schema_check_formats import check_in_format
+from .schema_detect import MAX_SUGGESTIONS, detection_reason, read_version_schemas, suggest_schemas
 from .schema_instance_service import (
     MEDIA_TYPE_XML,
     RequestFaultError,
     SchemaInstanceValidationRequest,
     SchemaInstanceValidationResponse,
+    SchemaSuggestions,
     json_instance,
+    not_serviceable,
     resolve_instance_schema,
     validate_resolved_instance,
 )
@@ -309,6 +316,31 @@ def _why_unchecked(
     return None
 
 
+def _unchecked_entry(reason: str, target: Mapping[str, Any], policy: CheckPolicy, mode: str) -> Dict[str, Any]:
+    """The entry of a payload nothing was checked of.
+
+    Args:
+        reason: One sentence saying why.
+        target: The schema: ``name`` and ``pointer``, each ``None`` when unknown.
+        policy: The policy of the check.
+        mode: The reading.
+
+    Returns:
+        The ``unchecked`` entry.
+    """
+    verdict = ExchangeVerdict(
+        verdict=VERDICT_UNCHECKED,
+        expect=EXPECT_VALID,
+        profile=policy.profile,
+        findings=[],
+        unchecked=[Unchecked("body", "", reason)],
+        expired_ignores=[],
+        rejected_by=[],
+        reason=reason,
+    )
+    return schema_entry(verdict, mode=mode, target=target)
+
+
 def _entry(
     request: SchemaInstanceValidationRequest,
     resolved: ResolvedSchema,
@@ -341,18 +373,8 @@ def _entry(
         return _format_entry(resolved, instance, response if xml else None, policy, mode)
     if reason is not None or document is None:
         why = reason or "The payload could not be checked."
-        unchecked = ExchangeVerdict(
-            verdict=VERDICT_UNCHECKED,
-            expect=EXPECT_VALID,
-            profile=policy.profile,
-            findings=[],
-            unchecked=[Unchecked("body", "", why)],
-            expired_ignores=[],
-            rejected_by=[],
-            reason=why,
-        )
         name = resolved.coordinates.get("type_name") or resolved.coordinates.get("name")
-        return schema_entry(unchecked, mode=mode, target={"name": name, "pointer": pointer})
+        return _unchecked_entry(why, {"name": name, "pointer": pointer}, policy, mode)
     check = SchemaChecker(document).check(f"{resolved.pointer_prefix}{pointer}", instance, mode=mode)
     name = check.schema.name
     if name is None and resolved.pointer_prefix:
@@ -416,6 +438,63 @@ def _in_file(entry: Dict[str, Any], prefix: str) -> Dict[str, Any]:
     return entry
 
 
+def _detect(
+    schema_ref: str,
+    request: SchemaInstanceValidationRequest,
+    policy: CheckPolicy,
+    *,
+    tenant_id: str,
+    database: Any,
+) -> Tuple[SchemaInstanceValidationResponse, Dict[str, Any]]:
+    """Answer a ``detect`` request — SCT-9.12 (#7487).
+
+    Args:
+        schema_ref: The reference from the URL path: a whole version, or ``local``.
+        request: The request.
+        policy: The request's policy; the workspace's ignore rules are added.
+        tenant_id: The caller's tenant.
+        database: The database layer.
+
+    Returns:
+        The response, with ``suggestions`` and an ``unchecked`` ``report``, and that report as a whole
+        document. A payload that cannot be read is ``ok: false`` and has no ``suggestions``.
+
+    Raises:
+        SchemaReferenceError: As :func:`app.schema_detect.read_version_schemas`.
+        CheckError: As :func:`app.schema_detect.suggest_schemas`.
+    """
+    schemas = read_version_schemas(schema_ref, request, tenant_id=tenant_id)
+    policy = with_workspace_ignore(policy, database.execute_query, tenant_id)
+    mode = request.mode or PROVIDER
+    try:
+        if request.media_type == MEDIA_TYPE_XML:
+            raise RequestFaultError("FORMAT_MISMATCH", "`detect` reads JSON payloads; an XML one names its own schema.")
+        instance = json_instance(request)
+    except RequestFaultError as fault:
+        response = not_serviceable(schema_ref, request, schemas.source, fault.code, str(fault))
+        reason = response.error.message if response.error is not None else str(fault)
+    else:
+        found = suggest_schemas(
+            schemas,
+            schema_ref,
+            instance,
+            policy=policy,
+            mode=mode,
+            time_budget_seconds=settings.contracts_check_time_budget_seconds,
+        )
+        reason = detection_reason(found)
+        response = SchemaInstanceValidationResponse(
+            ok=True,
+            validated=False,
+            schema_ref=schema_ref,
+            media_type=request.media_type,
+            source=schemas.source,
+            suggestions=SchemaSuggestions(tried=len(found), schemas=found[:MAX_SUGGESTIONS]),
+        )
+    response.report = _unchecked_entry(reason, {"name": None, "pointer": None}, policy, mode)
+    return response, schema_report(schema_ref, response.report, schemas.source.coordinates, policy)
+
+
 async def check_schema_instance(
     schema_ref: str,
     request: SchemaInstanceValidationRequest,
@@ -432,16 +511,24 @@ async def check_schema_instance(
         database: The database layer, for the workspace's ignore rules.
 
     Returns:
-        The response — with ``report`` when the request has ``profile``, ``mode`` or ``ignore`` — and
+        The response — with ``report`` when the request has ``profile``, ``mode``, ``ignore`` or ``detect`` — and
         the same report as a whole document, for rendering (``None`` without one).
 
     Raises:
         SchemaReferenceError: As :func:`app.schema_instance_service.validate_schema_instance`.
         CheckError: 422 ``contracts-check-policy-invalid`` for an ignore rule that cannot be used; 413
-            or 422 for a ``spec_document`` that is too large or cannot be read.
-        HTTPException: 429 when a request with a ``spec_document`` is over the workspace's check budget.
+            or 422 for a ``spec_document`` that is too large or cannot be read; 413 when ``detect`` does not
+            try every schema in time.
+        HTTPException: 429 when a request with a ``spec_document`` or ``detect`` is over the workspace's check
+            budget.
     """
     policy = _policy(request) if request.wants_report else None
+    if request.detect and policy is not None:
+        # One request checks the payload against a whole version, so it counts as a check does.
+        enforce_contract_check_budget(tenant_id, "check")
+        return await run_in_threadpool(
+            _detect, schema_ref, request, policy, tenant_id=tenant_id, database=database
+        )
     if request.spec_document is not None:
         # Reading a sent document costs what a check of one costs, so it counts as one (SCT-5.7).
         enforce_contract_check_budget(tenant_id, "check")

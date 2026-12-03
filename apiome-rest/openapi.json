@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.761.0",
+    "version": "1.762.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -134912,7 +134912,7 @@
           "schema-validation"
         ],
         "summary": "Validate a JSON or XML payload against a cataloged schema",
-        "description": "Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH-5.1). Nothing is persisted.\n\n**Addressing.** ``schema_ref`` is a path-shaped reference naming one of three sources:\n\n* ``project/{project_slug}/{version}[/{type}]`` \u2014 a publishable Project's revision;\n* ``catalog/{item}/{version}[/{type}]`` \u2014 a Catalog item's revision, by slug or id;\n* ``registry/{namespace}/{name}`` \u2014 a type-registry type, addressed by the same path a relative ``$ref`` inside the registry would use.\n\n``{version}`` is a source-declared version label (``1.0.0``), a revision id, or ``latest``. ``{type}`` names one canonical type by its stable key (``acme.Pet``) or its source name (``Pet``); omit it to address the whole revision, which XML validation needs and which JSON validation accepts when the revision defines exactly one type.\n\n**Which schema.** A type of an OpenAPI 3.x or Swagger 2.0 revision (imported, or built in the Designer) is checked against the schema of that name in the revision's OpenAPI document \u2014 the document a contract check reads \u2014 with every ``$ref`` resolved inside that document, so ``additionalProperties``, ``nullable``, ``allOf`` / ``oneOf`` / ``anyOf`` and every other keyword the spec writes is enforced; the response says ``source.projected: false`` and ``source.coordinates.schema_pointer`` names the schema (SCT-9.1). A registry type is used as stored. A type of any other format is checked against a JSON Schema projected from the canonical model (``source.projected: true``), which enforces only what that model carries.\n\n**Findings** carry the JSON Pointer into the instance, the failing keyword, what the schema expected, what the instance actually held, a human-readable message, and the JSON Pointer into the schema. Order is deterministic \u2014 instance pointer (array indices numerically), then schema pointer, keyword, message \u2014 so two runs over the same input are byte-identical and reports diff cleanly across revisions.\n\n**``valid`` is never guessed.** It is ``true`` only when a validator ran and found nothing, ``false`` only when a validator ran and found something, and ``null`` whenever no validator ran \u2014 for instance on a deployment without the XML toolchain, which reports ``validated: false`` with an ``ADAPTER_UNAVAILABLE`` diagnostic rather than passing an unchecked payload.\n\n**A schema without a name.** ``pointer`` with a version reference (no ``{type}``) names any schema of the version's OpenAPI document by RFC 6901 pointer; ``GET \u2026/targets`` lists the component schemas and the inline bodies. A pointer to anything but a schema is refused (SCT-9.3).\n\n**A Contracts report.** With ``profile``, ``mode`` or ``ignore`` the response adds ``report``: the verdict of a contract check (``passed``, ``failed`` or ``unchecked``) with ``payload.*`` findings, as one entry of ``apiome.contract.check-report/v1`` with ``kind: schema`` and ``target``. The workspace's ignore rules apply after the request's. ``valid`` and ``findings`` stay the plain JSON Schema validation, whatever the options; so do ``max_findings`` and ``assert_formats``, which never change the report. A payload that cannot be checked, and a schema that is not OpenAPI, is ``unchecked`` with the reason. With one of the three options, ``Accept: application/junit+xml``, ``text/markdown`` or ``application/sarif+json`` answers with the report alone in that format. Without them the response has no ``report`` and is always JSON.\n\n**A file that is not imported.** With ``spec_document`` (``{name, content}``, or a base64 ``archive`` with a ``root``) the payload is checked against that OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 to 2020-12) document, and ``schema_ref`` is ``local`` or ``local/{schema name}``: a component schema, or one under ``$defs`` / ``definitions``; ``local`` alone is the JSON Schema file's own schema, or the document's only component. ``pointer`` may take the name's place. An OpenAPI file gives the verdicts of the same file imported as a version. The document is read in memory and never stored, may be as large as one sent to ``POST \u2026/contracts/check``, and the request counts once against the workspace's check budget (SCT-9.4).\n\n**Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and resolves only against this tenant's registry \u2014 validation performs no network fetch, and a reference that cannot be resolved is reported as a diagnostic, never ignored. The instance is bounded by the import resource guards (size, alias expansion, nesting depth); XML documents additionally pass the hardened XML parser, so no DTD, entity, or external reference is ever expanded.\n\nA payload that cannot be checked is **not** an HTTP error: the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only addressing faults are HTTP errors \u2014 400 for a malformed reference, 404 for one that names nothing visible, 422 for one that resolves to material no schema can be derived from \u2014 and an ignore rule that cannot be used.",
+        "description": "Answer 'does this payload satisfy this schema?' for any schema Apiome holds (IXH-5.1). Nothing is persisted.\n\n**Addressing.** ``schema_ref`` is a path-shaped reference naming one of three sources:\n\n* ``project/{project_slug}/{version}[/{type}]`` \u2014 a publishable Project's revision;\n* ``catalog/{item}/{version}[/{type}]`` \u2014 a Catalog item's revision, by slug or id;\n* ``registry/{namespace}/{name}`` \u2014 a type-registry type, addressed by the same path a relative ``$ref`` inside the registry would use.\n\n``{version}`` is a source-declared version label (``1.0.0``), a revision id, or ``latest``. ``{type}`` names one canonical type by its stable key (``acme.Pet``) or its source name (``Pet``); omit it to address the whole revision, which XML validation needs and which JSON validation accepts when the revision defines exactly one type.\n\n**Which schema.** A type of an OpenAPI 3.x or Swagger 2.0 revision (imported, or built in the Designer) is checked against the schema of that name in the revision's OpenAPI document \u2014 the document a contract check reads \u2014 with every ``$ref`` resolved inside that document, so ``additionalProperties``, ``nullable``, ``allOf`` / ``oneOf`` / ``anyOf`` and every other keyword the spec writes is enforced; the response says ``source.projected: false`` and ``source.coordinates.schema_pointer`` names the schema (SCT-9.1). A registry type is used as stored. A type of any other format is checked against a JSON Schema projected from the canonical model (``source.projected: true``), which enforces only what that model carries.\n\n**Findings** carry the JSON Pointer into the instance, the failing keyword, what the schema expected, what the instance actually held, a human-readable message, and the JSON Pointer into the schema. Order is deterministic \u2014 instance pointer (array indices numerically), then schema pointer, keyword, message \u2014 so two runs over the same input are byte-identical and reports diff cleanly across revisions.\n\n**``valid`` is never guessed.** It is ``true`` only when a validator ran and found nothing, ``false`` only when a validator ran and found something, and ``null`` whenever no validator ran \u2014 for instance on a deployment without the XML toolchain, which reports ``validated: false`` with an ``ADAPTER_UNAVAILABLE`` diagnostic rather than passing an unchecked payload.\n\n**A schema without a name.** ``pointer`` with a version reference (no ``{type}``) names any schema of the version's OpenAPI document by RFC 6901 pointer; ``GET \u2026/targets`` lists the component schemas and the inline bodies. A pointer to anything but a schema is refused (SCT-9.3).\n\n**A Contracts report.** With ``profile``, ``mode`` or ``ignore`` the response adds ``report``: the verdict of a contract check (``passed``, ``failed`` or ``unchecked``) with ``payload.*`` findings, as one entry of ``apiome.contract.check-report/v1`` with ``kind: schema`` and ``target``. The workspace's ignore rules apply after the request's. ``valid`` and ``findings`` stay the plain JSON Schema validation, whatever the options; so do ``max_findings`` and ``assert_formats``, which never change the report. A payload that cannot be checked, and a schema that is not OpenAPI, is ``unchecked`` with the reason. With one of the three options, ``Accept: application/junit+xml``, ``text/markdown`` or ``application/sarif+json`` answers with the report alone in that format. Without them the response has no ``report`` and is always JSON.\n\n**A file that is not imported.** With ``spec_document`` (``{name, content}``, or a base64 ``archive`` with a ``root``) the payload is checked against that OpenAPI 3.x, Swagger 2.0 or JSON Schema (draft 04 to 2020-12) document, and ``schema_ref`` is ``local`` or ``local/{schema name}``: a component schema, or one under ``$defs`` / ``definitions``; ``local`` alone is the JSON Schema file's own schema, or the document's only component. ``pointer`` may take the name's place. An OpenAPI file gives the verdicts of the same file imported as a version. The document is read in memory and never stored, may be as large as one sent to ``POST \u2026/contracts/check``, and the request counts once against the workspace's check budget (SCT-9.4).\n\n**Find the schema.** With ``detect`` the reference names a whole version \u2014 or is ``local``, with a ``spec_document`` \u2014 and the JSON payload is tried against every named schema. ``suggestions`` ranks them, deterministically: schemas that accept nearly anything come last and are marked; otherwise no errors first, then fewest findings, then most of the payload's properties declared. Nothing is picked: ``valid`` is ``null`` and ``report`` is ``unchecked`` until you name one. All schemas are tried within the time budget of a contract check, or the request is refused whole (``413 contracts-check-over-time-budget``). It counts once against the workspace's check budget (SCT-9.12).\n\n**Bounds.** ``$ref`` resolution is depth- and fan-out-bounded and cycle-safe, and resolves only against this tenant's registry \u2014 validation performs no network fetch, and a reference that cannot be resolved is reported as a diagnostic, never ignored. The instance is bounded by the import resource guards (size, alias expansion, nesting depth); XML documents additionally pass the hardened XML parser, so no DTD, entity, or external reference is ever expanded.\n\nA payload that cannot be checked is **not** an HTTP error: the response is a 200 with ``ok: false`` and a stable intake-taxonomy ``error`` code plus remediation. Only addressing faults are HTTP errors \u2014 400 for a malformed reference, 404 for one that names nothing visible, 422 for one that resolves to material no schema can be derived from \u2014 and an ignore rule that cannot be used.",
         "operationId": "validate_instance_against_schema_v1_tenants__tenant_slug__schemas__schema_ref__validate_post",
         "parameters": [
           {
@@ -135041,19 +135041,19 @@
             }
           },
           "400": {
-            "description": "A malformed reference or `pointer`, or a `pointer` with a type or registry reference."
+            "description": "A malformed reference or `pointer`, a `pointer` with a type or registry reference, or `detect` with a schema named."
           },
           "404": {
             "description": "The reference names nothing visible, or the document holds nothing at `pointer`."
           },
           "422": {
-            "description": "No schema can be derived from the reference; `pointer` names something other than a schema, or the version has no OpenAPI document; `contracts-check-policy-invalid` (an ignore rule that cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, Swagger or JSON Schema, or cannot be read); or a request field is wrong."
+            "description": "No schema can be derived from the reference; `pointer` names something other than a schema, or the version has no OpenAPI document; `detect` on a version with no named schema; `contracts-check-policy-invalid` (an ignore rule that cannot be used); `contracts-check-spec-document-invalid` (a `spec_document` that is not OpenAPI, Swagger or JSON Schema, or cannot be read); or a request field is wrong."
           },
           "413": {
-            "description": "`contracts-check-spec-too-large`: a `spec_document` over its limit."
+            "description": "`contracts-check-spec-too-large`: a `spec_document` over its limit. `contracts-check-over-time-budget`: `detect` did not try every schema in time."
           },
           "429": {
-            "description": "A request with a `spec_document` is over the workspace's check budget."
+            "description": "A request with a `spec_document` or `detect` is over the workspace's check budget."
           }
         }
       }
@@ -268575,6 +268575,13 @@
               }
             ],
             "description": "A spec file to check against that is not imported: an OpenAPI 3.x, Swagger 2.0 or JSON Schema document, as `POST \u2026/contracts/check` takes it. The reference is then `local` or `local/{schema name}`. It is read in memory for this request and never stored."
+          },
+          "detect": {
+            "type": "boolean",
+            "title": "Detect",
+            "description": "Find the schema (SCT-9.12): try the JSON payload against every named schema and answer with a ranked `suggestions`. The reference then names a whole version (`project/{project_slug}/{version}`, `catalog/{item}/{version}`, or `local` with `spec_document`), without a type segment or `pointer`. Nothing is picked: `valid` is `null` and the `report`, which is always there, is `unchecked`.",
+            "default": false,
+            "example": false
           }
         },
         "additionalProperties": false,
@@ -268706,6 +268713,18 @@
             ],
             "title": "Report",
             "description": "The Contracts verdict on the payload. Present only when `profile`, `mode` or `ignore` was sent. An entry of `apiome.contract.check-report/v1` with `kind: schema` and `target` (`name`, `pointer`) in place of an operation: `verdict` (`passed`, `failed` or `unchecked`), `profile`, `mode`, `findings` (`code`, `severity`, `exchangePointer` into the payload, `specPointer`, `specFragment`, \u2026), `unchecked`, `expiredIgnores`, `counts` and, when there is something to say, `reason`. Every kind of schema is judged: one of an OpenAPI document or a JSON Schema file and a registry type as written; an Avro type and a Protobuf message in their JSON form, by the schema's own language (`specPointer` is then a path through its parts: `/types/shop.Order/fields/2/type`, `/messages/shop.Order/fields/id`); an XML payload by its XSD; any other format through a projection. Where part of a schema constrained nothing \u2014 a source scalar with no JSON Schema equivalent, a type set cut short \u2014 that part is listed in `unchecked` and the verdict is `unchecked`, never `passed`. Messages and reasons of these formats start with the format's name."
+          },
+          "suggestions": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SchemaSuggestions"
+              },
+              {
+                "type": "null",
+                "description": "Response payload for schema instance validation."
+              }
+            ],
+            "description": "The schemas the payload fits. Present only with ``detect``."
           }
         },
         "additionalProperties": false,
@@ -320893,6 +320912,146 @@
         ],
         "title": "McpContractSchemaRequest",
         "description": "``contract_schema_check``: a payload and the schema it is checked against."
+      },
+      "SchemaSuggestion": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name",
+            "description": "The schema's name (``Order``).",
+            "example": "Pet"
+          },
+          "ref": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Schema Suggestion schema."
+              },
+              {
+                "type": "null",
+                "description": "Schema Suggestion schema."
+              }
+            ],
+            "title": "Ref",
+            "description": "The reference that names it, to validate against it. ``null`` when only ``pointer`` does."
+          },
+          "pointer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Schema Suggestion schema."
+              },
+              {
+                "type": "null",
+                "description": "Schema Suggestion schema."
+              }
+            ],
+            "title": "Pointer",
+            "description": "Its JSON Pointer in the OpenAPI document or the JSON Schema file (empty for the file's own schema); ``null`` for another format."
+          },
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "passed",
+              "failed",
+              "unchecked"
+            ],
+            "title": "Verdict",
+            "description": "The verdict a check against this schema gives, under the request's profile, reading and rules.",
+            "example": "passed"
+          },
+          "errors": {
+            "type": "integer",
+            "title": "Errors",
+            "description": "How many findings are errors. Ignored ones are not counted.",
+            "example": 1
+          },
+          "findings": {
+            "type": "integer",
+            "title": "Findings",
+            "description": "How many findings there are. Ignored ones are not counted.",
+            "example": 1
+          },
+          "declared_properties": {
+            "type": "integer",
+            "title": "Declared Properties",
+            "description": "How many of the payload's properties the schema declares.",
+            "example": 1
+          },
+          "payload_properties": {
+            "type": "integer",
+            "title": "Payload Properties",
+            "description": "How many properties the payload has, in the objects the schema describes.",
+            "example": 1
+          },
+          "accepts_nearly_anything": {
+            "type": "boolean",
+            "title": "Accepts Nearly Anything",
+            "description": "Whether the schema constrains no value beyond being an object or an array. Such schemas rank last.",
+            "example": false
+          },
+          "confident": {
+            "type": "boolean",
+            "title": "Confident",
+            "description": "Whether the payload passed, the schema does not accept nearly anything, and it declares more than half of the payload's properties. Never true for an empty object. Several schemas may be.",
+            "example": false
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Schema Suggestion schema."
+              },
+              {
+                "type": "null",
+                "description": "Schema Suggestion schema."
+              }
+            ],
+            "title": "Reason",
+            "description": "For ``unchecked``: what could not be checked."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "name",
+          "verdict",
+          "errors",
+          "findings",
+          "declared_properties",
+          "payload_properties",
+          "accepts_nearly_anything",
+          "confident"
+        ],
+        "title": "SchemaSuggestion",
+        "description": "One named schema a payload was tried against \u2014 SCT-9.12 (#7487)."
+      },
+      "SchemaSuggestions": {
+        "properties": {
+          "tried": {
+            "type": "integer",
+            "title": "Tried",
+            "description": "How many named schemas the payload was tried against: all there are.",
+            "example": 1
+          },
+          "schemas": {
+            "items": {
+              "$ref": "#/components/schemas/SchemaSuggestion"
+            },
+            "type": "array",
+            "title": "Schemas",
+            "description": "The best 20, in a deterministic order: schemas that accept nearly anything last; passed, then no error but not checked in full, then with errors, then not checked; fewest findings; most of the payload's properties declared; name.",
+            "maxItems": 1000
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "tried",
+          "schemas"
+        ],
+        "title": "SchemaSuggestions",
+        "description": "What ``detect`` found."
       }
     },
     "securitySchemes": {

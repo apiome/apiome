@@ -617,5 +617,227 @@
         "byCode": []
       }
     }
+  },
+  "detected": {
+    "ok": true,
+    "valid": null,
+    "validated": false,
+    "validator": null,
+    "schema_ref": "local",
+    "media_type": "application/json",
+    "source": {
+      "kind": "local",
+      "source_format": "openapi",
+      "dialect": null,
+      "projected": false,
+      "coordinates": {
+        "kind": "local",
+        "name": "openapi.json",
+        "sha256": "0758f2d4be69315472e5e32d45bd8ea71de3579d62bfb955d31ef9ec3f49ae88"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": null,
+        "pointer": null
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "No schema was named. Of 4 schemas tried, the payload fits 'Order'. Name one to check against it."
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "No schema was named. Of 4 schemas tried, the payload fits 'Order'. Name one to check against it.",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    },
+    "suggestions": {
+      "tried": 4,
+      "schemas": [
+        {
+          "name": "Order",
+          "ref": "local/Order",
+          "pointer": "/components/schemas/Order",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 2,
+          "payload_properties": 2,
+          "accepts_nearly_anything": false,
+          "confident": true,
+          "reason": null
+        },
+        {
+          "name": "OrderPatch",
+          "ref": "local/OrderPatch",
+          "pointer": "/components/schemas/OrderPatch",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 1,
+          "payload_properties": 2,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Customer",
+          "ref": "local/Customer",
+          "pointer": "/components/schemas/Customer",
+          "verdict": "failed",
+          "errors": 1,
+          "findings": 1,
+          "declared_properties": 0,
+          "payload_properties": 2,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Metadata",
+          "ref": "local/Metadata",
+          "pointer": "/components/schemas/Metadata",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 0,
+          "payload_properties": 2,
+          "accepts_nearly_anything": true,
+          "confident": false,
+          "reason": null
+        }
+      ]
+    }
+  },
+  "detected_nothing": {
+    "ok": true,
+    "valid": null,
+    "validated": false,
+    "validator": null,
+    "schema_ref": "local",
+    "media_type": "application/json",
+    "source": {
+      "kind": "local",
+      "source_format": "openapi",
+      "dialect": null,
+      "projected": false,
+      "coordinates": {
+        "kind": "local",
+        "name": "openapi.json",
+        "sha256": "0758f2d4be69315472e5e32d45bd8ea71de3579d62bfb955d31ef9ec3f49ae88"
+      }
+    },
+    "findings": [],
+    "total_findings": 0,
+    "truncated": false,
+    "diagnostics": [],
+    "error": null,
+    "report": {
+      "index": 0,
+      "kind": "schema",
+      "target": {
+        "name": null,
+        "pointer": null
+      },
+      "mode": "provider",
+      "verdict": "unchecked",
+      "expect": "valid",
+      "profile": "balanced",
+      "findings": [],
+      "unchecked": [
+        {
+          "part": "body",
+          "exchangePointer": "",
+          "reason": "No schema was named. Of 4 schemas tried, none clearly fits this payload. Name one to check against it."
+        }
+      ],
+      "expiredIgnores": [],
+      "reason": "No schema was named. Of 4 schemas tried, none clearly fits this payload. Name one to check against it.",
+      "counts": {
+        "findings": 0,
+        "errors": 0,
+        "warnings": 0,
+        "info": 0,
+        "ignored": 0,
+        "byCode": []
+      }
+    },
+    "suggestions": {
+      "tried": 4,
+      "schemas": [
+        {
+          "name": "OrderPatch",
+          "ref": "local/OrderPatch",
+          "pointer": "/components/schemas/OrderPatch",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 0,
+          "payload_properties": 0,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Customer",
+          "ref": "local/Customer",
+          "pointer": "/components/schemas/Customer",
+          "verdict": "failed",
+          "errors": 1,
+          "findings": 1,
+          "declared_properties": 0,
+          "payload_properties": 0,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Order",
+          "ref": "local/Order",
+          "pointer": "/components/schemas/Order",
+          "verdict": "failed",
+          "errors": 2,
+          "findings": 2,
+          "declared_properties": 0,
+          "payload_properties": 0,
+          "accepts_nearly_anything": false,
+          "confident": false,
+          "reason": null
+        },
+        {
+          "name": "Metadata",
+          "ref": "local/Metadata",
+          "pointer": "/components/schemas/Metadata",
+          "verdict": "passed",
+          "errors": 0,
+          "findings": 0,
+          "declared_properties": 0,
+          "payload_properties": 0,
+          "accepts_nearly_anything": true,
+          "confident": false,
+          "reason": null
+        }
+      ]
+    }
   }
 }

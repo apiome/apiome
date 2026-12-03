@@ -19,7 +19,7 @@ free — a ``true`` schema, or ``additionalProperties`` of ``true`` or ``{}`` �
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Set, Tuple
+from typing import Any, Dict, Iterator, List, Mapping, Optional, Set, Tuple
 from urllib.parse import unquote
 
 from .bounded_validation import pattern_found
@@ -103,6 +103,47 @@ class ExtraProperties:
             One entry per object, in payload order.
         """
         found: List[ObjectExtras] = []
+        for pointer, _, sites, reading, extras in self._objects(site, value, prefix):
+            if extras and not reading.opaque:
+                declared = {str(name) for _, node in reading.nodes for name in _mapping(node.get("properties"))}
+                at = reading.nodes[0][0] if reading.nodes else sites[0]
+                found.append(ObjectExtras(pointer, extras, sorted(declared), at))
+        return found
+
+    def declared_count(self, site: str, value: Any) -> Tuple[int, int]:
+        """How many of a value's properties its schema names — SCT-9.12 (#7487).
+
+        Args:
+            site: JSON Pointer of the value's schema.
+            value: The value.
+
+        Returns:
+            The properties an applicable schema declares by name or pattern, and all the properties of
+            the objects the schema reaches. A property only ``additionalProperties`` covers is not
+            declared, and nothing below a property the schema leaves free is counted.
+        """
+        declared = total = 0
+        for _, current, _, reading, _ in self._objects(site, value, ""):
+            total += len(current)
+            declared += sum(
+                any(self.declares(pointer, node, name) for pointer, node in reading.nodes) for name in current
+            )
+        return declared, total
+
+    def _objects(
+        self, site: str, value: Any, prefix: str
+    ) -> Iterator[Tuple[str, Dict[str, Any], List[str], _Reading, List[str]]]:
+        """Walk the objects of a value together with the schemas that apply to each.
+
+        Args:
+            site: JSON Pointer of the value's schema.
+            value: The value.
+            prefix: The value's own pointer in the payload.
+
+        Yields:
+            Per object, in payload order: its pointer, the object, the schemas it was reached by, what
+            applies to it, and the properties nothing rules on.
+        """
         stack: List[Tuple[str, Any, List[str]]] = [(prefix, value, [site])]
         while stack:
             pointer, current, reached = stack.pop()
@@ -115,13 +156,9 @@ class ExtraProperties:
                 children = self._items(reading, current)
             else:
                 children, extras = self._properties(reading, current)
-                if extras and not reading.opaque:
-                    declared = {str(name) for _, node in reading.nodes for name in _mapping(node.get("properties"))}
-                    at = reading.nodes[0][0] if reading.nodes else sites[0]
-                    found.append(ObjectExtras(pointer, extras, sorted(declared), at))
+                yield pointer, current, sites, reading, extras
             for token, child, child_sites in reversed(children):
                 stack.append((f"{pointer}/{json_pointer_escape(token)}", child, child_sites))
-        return found
 
     def refused(self, owner: str, pointer: str, value: Mapping[str, Any]) -> List[str]:
         """The properties a written ``unevaluatedProperties`` refuses, which the validator names only in text.

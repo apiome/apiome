@@ -112,7 +112,9 @@ Run schema tests server-side and gate on the verdicts.
 
 Any schema can be judged this way, not only one of an OpenAPI document: a JSON Schema file and a registry type as they are written, an Avro type and a Protobuf message in their JSON form, an XSD with an XML payload. Where part of a schema constrains nothing (a scalar with no JSON Schema equivalent), the payload is unchecked, never passed.
 
-Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did not match its expectation, or a mutant did not violate its intended constraint); 1 a case could not be checked at all, a transport/server fault, or an empty run; 2 bad usage, rejected credentials, or a schema reference the server refused (any 4xx; a --spec-file that is too large, or over the check budget, is 1).
+--detect is for a payload whose schema you do not know. Every named schema of the version is tried within the server's time budget, or the request is refused (1). Schemas that accept nearly anything come last and are marked.
+
+Exit codes: 0 every case passed; 6 at least one case failed (a payload's verdict did not match its expectation, or a mutant did not violate its intended constraint); 1 a case could not be checked at all (always, with --detect), a transport/server fault, or an empty run; 2 bad usage, rejected credentials, or a schema reference the server refused (any 4xx; a --spec-file that is too large, or over the check budget, is 1).
 
 ```text
 apiome schema test [OPTIONS]
@@ -130,6 +132,7 @@ apiome schema test [OPTIONS]
 | `--junit` | path |  |  | Write the run as JUnit XML to this file ('-' for stdout). |
 | `--pointer` | text |  |  | JSON Pointer to a schema that has no name, e.g. /paths/~1orders/post/requestBody/content/application~1json/schema. Goes with a --schema that names a whole version, or with --spec-file. |
 | `--spec-file` | text |  |  | Check against this OpenAPI, Swagger or JSON Schema file (or folder, or .zip / .tar.gz) instead of an imported version. Read in memory on the server; nothing is stored. |
+| `--detect` | flag |  |  | Find the schema: try each --payload against every named schema and list the ones it fits, best first. --schema then names a whole version; with --spec-file, leave it out. Nothing is picked, so the payload is unchecked and the exit code is 1. |
 | `--profile` | text |  |  | Judge payloads by the Contracts rules at this strictness: strict, balanced, lenient. Works for every kind of schema: OpenAPI, JSON Schema, Avro, Protobuf, XSD, registry types. |
 | `--mode` | text |  |  | How a payload is read: provider (must satisfy the schema) or consumer (fields relied on). |
 | `--ignore` | text (repeatable) |  |  | Ignore a rule code, with an optional reason: CODE[:reason]. Repeatable. |

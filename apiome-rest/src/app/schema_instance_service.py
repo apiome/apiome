@@ -71,7 +71,10 @@ __all__ = [
     "SchemaInstanceValidationRequest",
     "SchemaInstanceValidationResponse",
     "SchemaSourceInfo",
+    "SchemaSuggestion",
+    "SchemaSuggestions",
     "json_instance",
+    "not_serviceable",
     "resolve_instance_schema",
     "validate_resolved_instance",
     "validate_schema_instance",
@@ -169,10 +172,20 @@ class SchemaInstanceValidationRequest(BaseModel):
         ),
     )
 
+    detect: bool = Field(
+        default=False,
+        description=(
+            "Find the schema (SCT-9.12): try the JSON payload against every named schema and answer with a ranked "
+            "`suggestions`. The reference then names a whole version (`project/{project_slug}/{version}`, "
+            "`catalog/{item}/{version}`, or `local` with `spec_document`), without a type segment or `pointer`. "
+            "Nothing is picked: `valid` is `null` and the `report`, which is always there, is `unchecked`."
+        ),
+    )
+
     @property
     def wants_report(self) -> bool:
-        """Whether the request asks for a Contracts report (SCT-9.3): any of its three options is set."""
-        return self.profile is not None or self.mode is not None or self.ignore is not None
+        """Whether the answer has a Contracts report (SCT-9.3): one of its three options, or ``detect``, is set."""
+        return self.detect or self.profile is not None or self.mode is not None or self.ignore is not None
 
 
 class SchemaSourceInfo(BaseModel):
@@ -199,6 +212,59 @@ class SchemaSourceInfo(BaseModel):
     coordinates: Dict[str, Any] = Field(
         default_factory=dict,
         description="Resolved coordinates — artifact id, revision id, version label, type key.",
+    )
+
+
+class SchemaSuggestion(BaseModel):
+    """One named schema a payload was tried against — SCT-9.12 (#7487)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(description="The schema's name (``Order``).")
+    ref: Optional[str] = Field(
+        default=None,
+        description="The reference that names it, to validate against it. ``null`` when only ``pointer`` does.",
+    )
+    pointer: Optional[str] = Field(
+        default=None,
+        description=(
+            "Its JSON Pointer in the OpenAPI document or the JSON Schema file (empty for the file's own schema); "
+            "``null`` for another format."
+        ),
+    )
+    verdict: Literal["passed", "failed", "unchecked"] = Field(
+        description="The verdict a check against this schema gives, under the request's profile, reading and rules."
+    )
+    errors: int = Field(description="How many findings are errors. Ignored ones are not counted.")
+    findings: int = Field(description="How many findings there are. Ignored ones are not counted.")
+    declared_properties: int = Field(description="How many of the payload's properties the schema declares.")
+    payload_properties: int = Field(
+        description="How many properties the payload has, in the objects the schema describes."
+    )
+    accepts_nearly_anything: bool = Field(
+        description="Whether the schema constrains no value beyond being an object or an array. Such schemas rank last."
+    )
+    confident: bool = Field(
+        description=(
+            "Whether the payload passed, the schema does not accept nearly anything, and it declares more than half "
+            "of the payload's properties. Never true for an empty object. Several schemas may be."
+        )
+    )
+    reason: Optional[str] = Field(default=None, description="For ``unchecked``: what could not be checked.")
+
+
+class SchemaSuggestions(BaseModel):
+    """What ``detect`` found."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    tried: int = Field(description="How many named schemas the payload was tried against: all there are.")
+    schemas: List[SchemaSuggestion] = Field(
+        description=(
+            "The best 20, in a deterministic order: schemas that accept nearly anything last; passed, then no error "
+            "but not checked in full, then with errors, then not checked; fewest findings; most of the payload's "
+            "properties declared; name."
+        )
     )
 
 
@@ -274,9 +340,14 @@ class SchemaInstanceValidationResponse(BaseModel):
         ),
     )
 
+    suggestions: Optional[SchemaSuggestions] = Field(
+        default=None, description="The schemas the payload fits. Present only with ``detect``."
+    )
+
     def to_json(self) -> Dict[str, Any]:
-        """The response body: ``report`` is left out, not ``null``, when none was asked for."""
-        return self.model_dump(mode="json", by_alias=True, exclude={"report"} if self.report is None else None)
+        """The response body: ``report`` and ``suggestions`` are left out, not ``null``, when not asked for."""
+        absent = {name for name in ("report", "suggestions") if getattr(self, name) is None}
+        return self.model_dump(mode="json", by_alias=True, exclude=absent or None)
 
 
 async def validate_schema_instance(
@@ -370,10 +441,10 @@ def _validate_json(
     try:
         instance = json_instance(request)
     except RequestFaultError as fault:
-        return _not_serviceable(schema_ref, request, source, fault.code, str(fault))
+        return not_serviceable(schema_ref, request, source, fault.code, str(fault))
 
     if resolved.document is None:
-        return _not_serviceable(
+        return not_serviceable(
             schema_ref,
             request,
             source,
@@ -442,7 +513,7 @@ async def _validate_xml(
     """Run the XML path: guard, then dispatch through the external-linter adapter seam."""
     text = request.instance_text
     if not isinstance(text, str) or not text.strip():
-        return _not_serviceable(
+        return not_serviceable(
             schema_ref,
             request,
             source,
@@ -452,10 +523,10 @@ async def _validate_xml(
     try:
         _guard_text(text)
     except RequestFaultError as fault:
-        return _not_serviceable(schema_ref, request, source, fault.code, str(fault))
+        return not_serviceable(schema_ref, request, source, fault.code, str(fault))
 
     if not resolved.xml_schema_text:
-        return _not_serviceable(
+        return not_serviceable(
             schema_ref,
             request,
             source,
@@ -571,7 +642,7 @@ def _guard_value(parsed: Any) -> None:
         raise RequestFaultError(exc.code, str(exc)) from exc
 
 
-def _not_serviceable(
+def not_serviceable(
     schema_ref: str,
     request: SchemaInstanceValidationRequest,
     source: SchemaSourceInfo,

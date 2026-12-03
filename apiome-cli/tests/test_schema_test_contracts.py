@@ -3,7 +3,8 @@
 The answers in ``fixtures/schema_test_reports.json`` are those of the REST route for one ``Order`` schema:
 a payload that failed (with an expired ignore rule), one that passed, and one that is not JSON. Since
 SCT-9.10 (#7485) it also holds the route's answers for schemas that are not OpenAPI: an Avro type, a
-Protobuf message, a GraphQL type with a scalar the projection cannot constrain, and a registry type.
+Protobuf message, a GraphQL type with a scalar the projection cannot constrain, and a registry type. Since
+SCT-9.12 (#7487) it holds two ``detect`` answers: one for an order, one for an empty object.
 """
 
 from __future__ import annotations
@@ -258,6 +259,80 @@ def test_a_suite_against_a_spec_file_generates_nothing(httpx_mock: HTTPXMock, tm
     assert len(httpx_mock.get_requests()) == 1
 
 
+# ------------------------------------------------------------------------------------- --detect (SCT-9.12)
+
+
+def _detect(httpx_mock: HTTPXMock, order: Path, answer: dict[str, Any], *options: str, json_out: bool = False) -> Any:
+    """Look for the schema of one payload in a whole version."""
+    httpx_mock.add_response(url=f"{_SCHEMAS}/project/shop/2.0.0/validate", json=answer)
+    args = [*(["--json"] if json_out else []), "schema", "test", "--schema", "project/shop/2.0.0", "--payload", str(order)]
+    return runner.invoke(app, [*args, "--detect", *options])
+
+
+def test_detect_lists_the_schemas_and_picks_none(httpx_mock: HTTPXMock, order: Path) -> None:
+    result = _detect(httpx_mock, order, _answer("detected"))
+    assert result.exit_code == EXIT_ERROR
+    assert _sent(httpx_mock) == {
+        "instance_text": '{"id": 1}',
+        "media_type": "application/json",
+        "profile": "balanced",
+        "mode": "provider",
+        "detect": True,
+    }
+    assert "Schema test for project/shop/2.0.0 — no schema named, so nothing was checked" in result.stdout
+    assert "the payload fits 'Order'" in result.stdout
+    lines = [line.strip() for line in result.stdout.splitlines() if line.strip()[:2] in ("1.", "2.", "3.", "4.")]
+    assert lines == [
+        "1. Order [likely] — passed, declares 2 of 2 properties (--schema Order)",
+        "2. OrderPatch — passed, declares 1 of 2 properties (--schema OrderPatch)",
+        "3. Customer — 1 error, declares 0 of 2 properties (--schema Customer)",
+        "4. Metadata [accepts nearly anything] — passed, declares 0 of 2 properties (--schema Metadata)",
+    ]
+
+
+def test_detect_says_how_to_name_each_schema_and_how_many_it_left_out(httpx_mock: HTTPXMock, order: Path) -> None:
+    answer = _answer("detected")
+    answer["suggestions"]["tried"] = 1200
+    listed = answer["suggestions"]["schemas"]
+    listed[0]["ref"], listed[1]["ref"], listed[2]["ref"] = "project/shop/2.0.0/Order", None, "local"
+    result = _detect(httpx_mock, order, answer, "--profile", "strict")
+    assert "(--schema project/shop/2.0.0/Order)" in result.stdout
+    assert "(--pointer /components/schemas/OrderPatch)" in result.stdout
+    assert "(leave out --schema)" in result.stdout
+    assert "and 1,196 more" in result.stdout
+    assert _sent(httpx_mock)["profile"] == "strict"
+
+
+def test_detect_is_confident_of_nothing_for_an_empty_object(httpx_mock: HTTPXMock, order: Path) -> None:
+    result = _detect(httpx_mock, order, _answer("detected_nothing"))
+    assert result.exit_code == EXIT_ERROR
+    assert "none clearly fits this payload" in result.stdout and "[likely]" not in result.stdout
+
+
+def test_detect_is_in_the_json_and_in_every_format(httpx_mock: HTTPXMock, order: Path) -> None:
+    case = json.loads(_detect(httpx_mock, order, _answer("detected"), json_out=True).stdout)["cases"][0]
+    assert case["status"] == "error" and case["suggestions"]["schemas"][0]["name"] == "Order"
+    assert "- 1. Order [likely]" in _detect(httpx_mock, order, _answer("detected"), "--format", "md").stdout
+    junit = ElementTree.fromstring(_detect(httpx_mock, order, _answer("detected"), "--format", "junit").stdout)
+    assert "1. Order [likely]" in str(junit.findtext(".//error"))
+
+
+def test_detect_in_a_spec_file_names_no_schema(httpx_mock: HTTPXMock, tmp_path: Path, order: Path) -> None:
+    httpx_mock.add_response(url=f"{_SCHEMAS}/local/validate", json=_answer("detected"))
+    result = runner.invoke(app, ["schema", "test", "--spec-file", str(_spec(tmp_path)), "--payload", str(order), "--detect"])
+    assert result.exit_code == EXIT_ERROR and "1. Order [likely]" in result.stdout
+    assert _sent(httpx_mock)["detect"] is True and "spec_document" in _sent(httpx_mock)
+
+
+@pytest.mark.parametrize(("status", "code"), [(400, EXIT_USAGE), (422, EXIT_USAGE), (413, EXIT_ERROR), (429, EXIT_ERROR)])
+def test_a_refused_detect(httpx_mock: HTTPXMock, order: Path, status: int, code: int) -> None:
+    detail = {"code": "contracts-check-over-time-budget", "message": "not tried against all 1,000 schemas"}
+    httpx_mock.add_response(url=f"{_SCHEMAS}/project/shop/2.0.0/validate", status_code=status, json={"detail": detail})
+    args = ["schema", "test", "--schema", "project/shop/2.0.0", "--payload", str(order), "--detect"]
+    result = runner.invoke(app, args)
+    assert result.exit_code == code and "not tried against all" in result.stderr
+
+
 # ------------------------------------------------------------------------------------- --format
 
 
@@ -329,6 +404,11 @@ def test_junit_lists_the_findings_of_the_report(httpx_mock: HTTPXMock, order: Pa
         ["--schema", "Order", "--spec-file", "FILE", "--payload", "FILE", "--generate"],
         ["--schema", "Order", "--spec-file", "FILE", "--payload", "FILE", "--pointer", "/a"],
         ["--schema", "Order", "--spec-file", "missing.yaml", "--payload", "FILE"],
+        ["--schema", _REF, "--detect"],
+        ["--schema", _REF, "--payload", "FILE", "--detect", "--generate"],
+        ["--schema", _REF, "--payload", "FILE", "--detect", "--suite", "FILE"],
+        ["--schema", _REF, "--payload", "FILE", "--detect", "--pointer", "/a"],
+        ["--schema", "Order", "--spec-file", "FILE", "--payload", "FILE", "--detect"],
     ],
 )
 def test_options_that_cannot_be_used_exit_2_before_anything_is_sent(

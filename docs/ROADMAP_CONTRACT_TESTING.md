@@ -768,7 +768,6 @@ Under strict, *Nothing* is treated as `false` (decided 2026-12-02): every extra 
 
 | Issue | Title | Summary | Labels | Par | MVP | Cx | Modules |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| SCT-9.12 · [#7487](https://github.com/apiome/apiome/issues/7487) | Find the schema a payload fits | *I don't know which schema this is*: rank a version's schemas against a payload. | contracts, rest, cli, ui, v2 | Y | N | M | apiome-rest, apiome-cli, apiome-ui |
 
 #### Detailed issue descriptions
 
@@ -871,7 +870,8 @@ Under strict, *Nothing* is treated as `false` (decided 2026-12-02): every extra 
 - **Technical Stack:** Python, Next.js.
 - **Documentation (Docusaurus):** Pages: `contracts-gates.mdx`, `check-a-payload.mdx` § Published pages. Screenshots: changed screens recaptured. Reference: OpenAPI version bump in `apiome-rest`; REST reference regenerated; MCP reference regenerated. Release notes: Release note.
 
-**SCT-9.12 · #7487 Find the schema a payload fits**
+**✅ SCT-9.12 · #7487 Find the schema a payload fits — Complete**
+- **Shipped:** (apiome-rest 1.941.0 / OpenAPI 1.762.0, apiome-cli 0.204.0, apiome-ui 0.773.0, apiome-docs 0.696.0; no migration.) `detect: true` on the validate route (`app.schema_detect`): the reference names a whole version, or `local` with a `spec_document`; `suggestions` holds `tried` and the best 20. Order: schemas that accept nearly anything last; passed, then no error but held back, then errors, then not checked; fewest findings; most of the payload's properties declared; name. **Open** means the schema constrains no value beyond being an object or an array. **Confident** means passed, not open, and more than half of the payload's properties declared, so `{}` never is. `report` is always there and `unchecked`. Every schema within `contracts_check_time_budget_seconds` or `413` (1,000 linked schemas take under a second); one request spends one check. Any format but XML grammars, with the verdict a check against the schema gives. `apiome schema test --detect` (exit 1: unchecked). **Suggest a schema** in the Check page's **Against** card (`contractsCheck/SchemaSuggestions.tsx`). Not offered by the MCP tool or the public check.
 - **Problem:** A user with a payload from a log often does not know the schema's name.
 - **Solution/Scope:** The validate route's `detect` option tries the named schemas within the time budget and ranks them: no errors first, then fewest findings, then most properties declared. Open schemas that accept nearly anything rank last and are marked. It **suggests** and never picks: the verdict stays `unchecked` until one is chosen, as an ambiguous operation does today. `apiome schema test --detect`; **Suggest a schema** on the Check page.
 - **Acceptance Criteria:** Deterministic order; a 1,000-schema version stays within the budget or is refused whole; an empty object yields no confident suggestion.

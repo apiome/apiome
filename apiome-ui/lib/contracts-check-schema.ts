@@ -141,6 +141,89 @@ export function schemaTargetName(entry: SchemaEntry): string {
   return entry.target.name ?? entry.target.pointer ?? 'the schema';
 }
 
+// --- which schema is it? (SCT-9.12) ----------------------------------------------------------------------
+
+/** One schema a payload was tried against, as apiome-rest ranks it. */
+export interface SchemaSuggestion {
+  name: string;
+  /** The reference that names it, or `null` when only its pointer does. */
+  ref: string | null;
+  pointer: string | null;
+  verdict: Verdict;
+  errors: number;
+  /** How many of the payload's properties it declares, of how many. */
+  declared: number;
+  properties: number;
+  acceptsNearlyAnything: boolean;
+  /** Whether it passed and describes most of the payload. */
+  confident: boolean;
+  /** For `unchecked`: what could not be checked. */
+  reason: string | null;
+}
+
+/** The answer to **Suggest a schema**. */
+export interface SchemaSuggestions {
+  /** How many schemas were tried: all the version names. */
+  tried: number;
+  /** The best of them, in apiome-rest's order. */
+  schemas: SchemaSuggestion[];
+}
+
+/**
+ * Read the `suggestions` of a validate answer that asked to `detect` the schema.
+ *
+ * @param answer - The validate answer.
+ * @returns The suggestions, or `null` when the answer has none (a refusal, or an unreadable payload).
+ */
+export function readSuggestions(answer: { suggestions?: unknown }): SchemaSuggestions | null {
+  const raw = answer.suggestions;
+  if (!isObject(raw) || !Array.isArray(raw.schemas)) return null;
+  const number = (value: unknown): number => (typeof value === 'number' ? value : 0);
+  const schemas = raw.schemas.flatMap((item): SchemaSuggestion[] => {
+    if (!isObject(item) || typeof item.name !== 'string' || !VERDICTS.includes(item.verdict as string)) return [];
+    return [
+      {
+        name: item.name,
+        ref: text(item.ref),
+        pointer: text(item.pointer),
+        verdict: item.verdict as Verdict,
+        errors: number(item.errors),
+        declared: number(item.declared_properties),
+        properties: number(item.payload_properties),
+        acceptsNearlyAnything: item.accepts_nearly_anything === true,
+        confident: item.confident === true,
+        reason: text(item.reason),
+      },
+    ];
+  });
+  return { tried: Math.max(number(raw.tried), schemas.length), schemas };
+}
+
+/**
+ * How a suggestion's badge reads.
+ *
+ * @param item - The suggestion.
+ * @returns The label and the badge's tone. Only a confident one is green:
+ *   a schema that merely lets the payload through is no match.
+ */
+export function suggestionOutcome(item: SchemaSuggestion): { label: string; tone: 'ok' | 'danger' | 'neutral' | 'warn' } {
+  if (item.confident) return { label: 'Likely', tone: 'ok' };
+  if (item.verdict === 'failed') return { label: `${item.errors.toLocaleString('en-US')} error${item.errors === 1 ? '' : 's'}`, tone: 'danger' };
+  return item.verdict === 'passed' ? { label: 'No errors', tone: 'neutral' } : { label: 'Unchecked', tone: 'warn' };
+}
+
+/**
+ * The same question as a command.
+ *
+ * @param revisionRef - The version's reference.
+ * @param profile - The strictness.
+ * @param mode - The reading.
+ * @returns The `apiome schema test --detect` command.
+ */
+export function detectCommand(revisionRef: string, profile: Profile, mode: Mode): string {
+  return `apiome schema test --schema ${shellQuote(revisionRef)} --payload ${TYPED_FILE} --profile ${profile} --mode ${mode} --detect`;
+}
+
 // --- reading a finding ----------------------------------------------------------------------------------
 
 /** What **You sent** says for a required property the payload does not have. */

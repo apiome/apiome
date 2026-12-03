@@ -74,6 +74,8 @@ export interface PayloadTestPolicy {
  * @param payloadText - The payload exactly as it was typed or read.
  * @param mediaType - How the text is read.
  * @param policy - Strictness, reading and ignore rules.
+ * @param options - `detect`: `ref` is a whole version, and the answer suggests schemas of it instead
+ *   of a verdict (SCT-9.12).
  * @returns The validate answer.
  */
 export async function validatePayload(
@@ -81,6 +83,7 @@ export async function validatePayload(
   payloadText: string,
   mediaType: string,
   policy: PayloadTestPolicy,
+  options: { detect?: boolean } = {},
 ): Promise<BenchValidationPayload> {
   const refused = (message: string): BenchValidationPayload => ({ success: false, ok: false, error: { message } });
   const budget = checkPayloadBudget(payloadText, TEST_BENCH_PAYLOAD_MAX_BYTES);
@@ -97,6 +100,7 @@ export async function validatePayload(
         profile: policy.profile,
         mode: policy.mode,
         ...(policy.ignore && policy.ignore.length > 0 ? { ignore: policy.ignore.map((rule) => ({ ...rule })) } : {}),
+        ...(options.detect ? { detect: true } : {}),
       }),
     });
     const data = (await res.json()) as BenchValidationPayload & { detail?: { message?: string } | string };

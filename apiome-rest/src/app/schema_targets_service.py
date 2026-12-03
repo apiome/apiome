@@ -51,6 +51,7 @@ __all__ = [
     "SchemaTargetType",
     "SchemaTargetsResponse",
     "list_schema_targets",
+    "type_lookup",
 ]
 
 #: The message roles that count as an "operation body" a payload can be tested against.
@@ -196,7 +197,7 @@ def _leaf_ref(ref: Optional[TypeRef]) -> tuple[Optional[str], bool]:
     return ref.name, wrapped
 
 
-def _type_lookup(api: CanonicalApi) -> Dict[str, Type]:
+def type_lookup(api: CanonicalApi) -> Dict[str, Type]:
     """Index a model's types by stable key and by *unambiguous* source name.
 
     A payload ``TypeRef`` may carry either coordinate. Keys are authoritative; a source name
@@ -222,7 +223,7 @@ def _operation_bodies(
 
     Args:
         operations: Every operation of the revision, in declaration order.
-        lookup: The key/unambiguous-name type index from :func:`_type_lookup`.
+        lookup: The key/unambiguous-name type index from :func:`type_lookup`.
 
     Returns:
         ``(targets, unaddressable)`` — the resolvable body targets, and how many bodies were
@@ -368,7 +369,7 @@ def list_schema_targets(schema_ref: str, *, tenant_id: str) -> SchemaTargetsResp
     )
 
     operations = api.operations()
-    bodies, unaddressable = _operation_bodies(operations, _type_lookup(api))
+    bodies, unaddressable = _operation_bodies(operations, type_lookup(api))
 
     document = revision_spec_document(revision, tenant_id=tenant_id)
     schemas = SpecSchemas(document) if document is not None else None
