@@ -1,0 +1,127 @@
+---
+title: "SLA terms editor"
+description: Define an agreement's uptime, latency, error-rate, rate-limit and retention clauses without JSON.
+sidebar_position: 1
+tags: [agreements, sla, terms, uptime, latency, error rate, rate limit, data retention, breach, preview]
+---
+
+The **SLA terms editor** is where you write an [agreement's](agreements-overview.mdx) service
+levels without writing JSON. Each clause says what is measured, the target, the window it is
+measured over and what happens when the target is missed. The editor writes a plain-language
+summary of every clause, and the **Preview** tab shows all of them as a legal-style document.
+
+## Open an agreement
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar. The list shows every agreement in
+   the workspace, newest first, with its parties, status, number of clauses and version.
+2. **Click the agreement's title**. It opens on the **Terms** tab.
+
+<Screenshot id="agreements-list" alt="The Agreements page: a table with the columns Agreement, Parties, Status, Clauses and Version, and one row — Acme ↔ Globex Data API, between Acme and Globex, Draft, 4 clauses, v3." />
+
+To create an agreement, use the [REST API](agreements-overview.mdx#try-it). The agreements
+dashboard, with a **New agreement** button, comes in a later release.
+
+## Read the terms
+
+The header shows the agreement's title, its status and its parties (providers ↔ consumers), and the
+**Terms** and **Preview** tabs. Under **SLA terms**, each clause is a card. A card's head shows the
+clause's heading and its summary, for example *99.95% uptime measured monthly; breach triggers 15%
+service credit*. **Click a card's head** to open it and see each part of the clause:
+
+<Screenshot id="agreement-terms" alt="The Terms tab of the agreement Acme ↔ Globex Data API, status Draft: SLA terms with an Add clause button, and four clause cards — Uptime Guarantee, opened, showing Metric Uptime %, Target 99.95%, Window Monthly, Breach 15% service credit and Exclusions Scheduled maintenance (up to 4h/month), with Edit and Remove; then Response Latency, Rate Limits and Data Retention, closed, each with its one-line summary and a drag handle." />
+
+| Field | What it shows |
+| --- | --- |
+| **Metric** | What is measured, for example **p95 latency**. |
+| **Target** | The level promised, with its unit: *99.95%*, *< 200 ms*, *1,000 requests per minute*, *30 days*. |
+| **Window** | The period the target is measured over: **Rolling 24h**, **Monthly**, **Quarterly** or **Yearly**. |
+| **Breach** | What happens when the target is missed. |
+| **Exclusions** | What does not count against the target, when the clause has any. |
+| **Measurement** | What exactly is measured, when the clause narrows it (for example *GET endpoints only*). |
+
+## Add a clause
+
+1. **Click "Add clause"**.
+2. In **Measures**, choose the kind of clause:
+
+   | Kind | Metric | Target |
+   | --- | --- | --- |
+   | **Uptime** | **Uptime %** | A percentage above 0 and at most 100, for example `99.9`. |
+   | **Response latency** | **p50**, **p90**, **p95** or **p99 latency** | A whole number of milliseconds above 0. |
+   | **Error rate** | **Server errors (5xx) %** or **All errors (4xx and 5xx) %** | A percentage from 0 to below 100, for example `0.1`. |
+   | **Rate limit** | **Requests per second**, **minute**, **hour** or **day** | A whole number of requests above 0. |
+   | **Data retention** | **Retention (days)** | A whole number of days; `0` means the data is not stored. |
+
+3. Choose the **Metric**, type the target, and choose the **Measurement window**.
+4. Under **On a breach**, choose what happens when the target is missed:
+   - **Notification only** — the parties are told.
+   - **Service credit** — the consumer gets a share of the period's fees back. Type the
+     **Credit** as a percentage above 0 and at most 100.
+   - **Termination right** — the consumer may end the agreement.
+5. Optionally, give the clause a **Heading** (the kind's name is used otherwise), the
+   **Exclusions**, what the **Measurement** covers, and a **Description**. For **Data retention**,
+   choose whether to **Delete the data when the agreement ends**.
+6. Check the summary under the form, then **click "Add clause"**.
+
+<Screenshot id="agreement-term-dialog" alt="The Add clause dialog over the Terms tab: Measures Error rate, Metric All errors (4xx and 5xx) %, Most requests that may fail 0.5, Measurement window Quarterly; On a breach with Notification only, Service credit (chosen, with Credit 5) and Termination right; Heading Error Budget, Exclusions, Measurement and Description; and the summary error rate (4xx and 5xx) at most 0.5% measured quarterly; breach triggers 5% service credit, with Cancel and Add clause." />
+
+The editor checks each clause before it is saved: a target outside its range, a whole-number
+target with a fraction, or a service credit with no percentage is named next to its field, and
+nothing is saved until you fix it.
+
+## Edit, remove and reorder clauses
+
+- **Edit a clause**: open its card, **click "Edit"**, change the fields and **click "Save clause"**.
+- **Remove a clause**: open its card, **click "Remove"**, then **click "Remove clause"** to confirm.
+  Earlier versions of the agreement keep the clause.
+- **Reorder clauses**: drag a card by its handle (the dotted grip on its left). From the keyboard,
+  press <kbd>Tab</kbd> to reach the handle, press <kbd>Space</kbd>, move the card with
+  <kbd>↑</kbd> and <kbd>↓</kbd>, and press <kbd>Space</kbd> again to drop it. The order is the
+  order the clauses appear in the **Preview** and in the API.
+
+Every change is saved as soon as you make it, as the agreement's next
+[version](agreements-overview.mdx#versions-and-events). The line under the heading says what was
+saved, for example *Added “Error Budget”. Saved as version 4.*
+
+If someone else changed the agreement after you opened it, your change is not saved: the editor
+says so and offers **Reload**. **Click "Reload"** to see their version, then make your change again.
+
+Only a **draft** can be changed. For an agreement in review, active or ended, the cards are
+read-only and the editor says so.
+
+## Preview the agreement
+
+**Click "Preview"** in the tab row. The agreement is shown as a document: its title and
+description, the parties by role, when it is in effect and up for renewal, then **Service levels** —
+one numbered section per clause, in the editor's order, written as sentences.
+
+<Screenshot id="agreement-preview" alt="The Preview tab of Acme ↔ Globex Data API: Draft · version 3 and a Print button above a document titled Acme ↔ Globex Data API, with its description, Parties — Provider Acme (acme.example), Consumer Globex, Observer Audit LLP — the sentence This agreement is in effect from 2027-01-01 to 2027-12-31, and is up for renewal on 2027-11-01, and Service levels: 1. Uptime Guarantee, 2. Response Latency, 3. Rate Limits and 4. Data Retention, each a sentence such as 99.95% uptime measured monthly; breach triggers 15% service credit. Excluded from the measurement: Scheduled maintenance (up to 4h/month)." />
+
+**Click "Print"** to print it or save it as a PDF; the tab row and the buttons are left out of the
+printout.
+
+## From the API
+
+The editor saves with `PATCH /v1/tenants/{tenant}/agreements/{id}`, sending `terms` alone — the
+whole list, in order — and the version it read as `If-Match`. The same call works from a script:
+
+```bash
+curl -X PATCH "$APIOME_URL/v1/tenants/acme/agreements/$ID" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -H 'If-Match: "v3"' \
+  -d '{
+    "terms": [
+      {"type": "uptime", "title": "Uptime Guarantee", "metric": "uptime_percent", "target": 99.95,
+       "window": "monthly", "breach_consequence": {"type": "credit", "credit_percent": 15},
+       "exclusions": "Scheduled maintenance (up to 4h/month)"}
+    ]
+  }'
+```
+
+See [Terms](agreements-overview.mdx#terms) for every field, and the
+[REST reference](/reference/rest/agreements) for the call.
+
+## Who can do what
+
+Opening the editor and the preview needs **View** on **Agreements**; changing clauses needs
+**Edit**. See [Who can do what](agreements-overview.mdx#who-can-do-what).

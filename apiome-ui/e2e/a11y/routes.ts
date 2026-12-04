@@ -344,6 +344,19 @@ const ADDITIONAL: A11yRoute[] = [
     subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-setup.html'] },
   },
   {
+    // CAG-1.2 (#6976): the agreements list, an agreement's Terms editor (cards, the first open),
+    // the Add clause dialog over it, and the legal-style Preview. Dumped by
+    // `tests/agreements-terms-ui.test.tsx`. No page mockup in this repository (the CAG mockups
+    // live with the private roadmap).
+    id: 'agreements',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['agreements-list.html', 'agreement-terms.html', 'agreement-term-dialog.html', 'agreement-preview.html'],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

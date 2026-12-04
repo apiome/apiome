@@ -1,4 +1,4 @@
-"""The agreements routes without a database — CAG-1.1 (#6975).
+"""The agreements routes without a database — CAG-1.1 (#6975), PATCH from CAG-1.2 (#6976).
 
 The store is replaced by fakes, so these tests pin the HTTP contract: permissions, status codes,
 error shapes, ETags, cursors and audit calls. ``test_agreement_store_db.py`` runs the real store.
@@ -33,7 +33,15 @@ NOW = datetime(2026, 12, 3, 12, 0, tzinfo=timezone.utc)
 BODY = {
     "title": "Orders API SLA",
     "parties": [{"name": "Acme", "role": "provider"}, {"name": "Globex", "role": "consumer"}],
-    "terms": [{"type": "uptime", "target_percent": 99.9}],
+    "terms": [
+        {
+            "type": "uptime",
+            "metric": "uptime_percent",
+            "target": 99.9,
+            "window": "monthly",
+            "breach_consequence": {"type": "credit", "credit_percent": 10},
+        }
+    ],
 }
 
 
@@ -45,7 +53,7 @@ def _agreement(**overrides: Any) -> Dict[str, Any]:
         "description": None,
         "status": "draft",
         "parties": BODY["parties"],
-        "terms": [{"type": "uptime", "target_percent": 99.9, "window": "monthly"}],
+        "terms": BODY["terms"],
         "effective_start": date(2027, 1, 1),
         "effective_end": None,
         "renewal_date": None,
@@ -105,7 +113,7 @@ def test_create_answers_201_with_an_etag_and_audits(calls: Dict[str, List[Any]],
 
 
 def test_create_refuses_a_bad_body_with_422(calls: Dict[str, List[Any]]) -> None:
-    bad = dict(BODY, terms=[{"type": "uptime", "target_percent": 150}])
+    bad = dict(BODY, terms=[dict(BODY["terms"][0], target=150)])
     assert client.post(BASE, json=bad).status_code == 422
     only_consumers = dict(BODY, parties=[{"name": "A", "role": "consumer"}, {"name": "B", "role": "consumer"}])
     assert client.post(BASE, json=only_consumers).status_code == 422
@@ -290,6 +298,22 @@ def test_versions_page_by_number(calls: Dict[str, List[Any]], monkeypatch) -> No
     assert seen["before"] == 3
 
 
+def test_a_version_written_before_cag_1_2_reads_in_its_own_shape(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    old_terms = [{"type": "uptime", "target_percent": 99.9, "window": "monthly"}]
+    snap = {
+        "number": 1,
+        "title": "T",
+        "parties": BODY["parties"],
+        "terms": old_terms,
+        "content_hash": "a" * 64,
+        "created_at": NOW,
+    }
+    monkeypatch.setattr(agreement_routes, "read_version", lambda *_args: snap)
+    response = client.get(f"{BASE}/{ID}/versions/1")
+    assert response.status_code == 200, response.text
+    assert response.json()["terms"] == old_terms
+
+
 def test_a_version_or_events_of_a_missing_agreement_is_404(calls: Dict[str, List[Any]], monkeypatch) -> None:
     def missing(*_args: Any, **_kwargs: Any) -> Any:
         raise AgreementNotFoundError("Version 9 not found.", code="agreement_version_not_found")
@@ -306,3 +330,102 @@ def test_a_version_or_events_of_a_missing_agreement_is_404(calls: Dict[str, List
 def test_no_tenant_is_403(calls: Dict[str, List[Any]]) -> None:
     app.dependency_overrides[validate_authentication] = lambda: {"auth_method": "jwt"}
     assert client.post(BASE, json=BODY).status_code == 403
+
+
+# ---------------------------------------------------------------------------- PATCH (CAG-1.2)
+
+LATENCY = {
+    "type": "latency",
+    "metric": "p95",
+    "target": 200,
+    "window": "rolling_24h",
+    "breach_consequence": {"type": "notification"},
+    "scope": "GET endpoints only",
+}
+
+
+def _patch_store(monkeypatch: pytest.MonkeyPatch, current: Dict[str, Any], seen: Dict[str, Any]) -> None:
+    """Fake the read and the write a PATCH makes, recording what the write was given."""
+    monkeypatch.setattr(agreement_routes, "read_agreement", lambda *_args: current)
+
+    def update(_db: Any, _t: str, _id: str, content: Any, *, actor: Any, expected_version: Any) -> Dict[str, Any]:
+        seen.update(content=content, expected=expected_version)
+        snapshot = content.snapshot()
+        return _agreement(terms=snapshot["terms"], title=snapshot["title"], version=current["version"] + 1)
+
+    monkeypatch.setattr(agreement_routes, "update_agreement", update)
+
+
+def test_patch_replaces_only_the_terms_in_their_order(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(version=2), seen)
+    terms = [LATENCY, BODY["terms"][0]]
+    response = client.patch(f"{BASE}/{ID}", json={"terms": terms})
+    assert response.status_code == 200, response.text
+    assert response.headers["ETag"] == '"v3"'
+    assert [term["type"] for term in response.json()["terms"]] == ["latency", "uptime"]
+    content = seen["content"]
+    assert content.title == "Orders API SLA" and [p.name for p in content.parties] == ["Acme", "Globex"]
+    assert content.effective_start == date(2027, 1, 1)
+    # Without If-Match the write is pinned to the version the route read.
+    assert seen["expected"] == 2
+    assert calls["permissions"] == [(Resource.AGREEMENTS, Action.EDIT)]
+    assert calls["audit"] == [("agreements.agreement.update", {"agreement_id": ID, "version": 3})]
+
+
+def test_patch_sends_if_match_through(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(version=5), seen)
+    response = client.patch(f"{BASE}/{ID}", json={"terms": []}, headers={"If-Match": '"v4"'})
+    assert response.status_code == 200, response.text
+    assert seen["expected"] == 4
+
+
+def test_patch_can_clear_the_description_but_not_the_title(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(description="Old"), seen)
+    assert client.patch(f"{BASE}/{ID}", json={"description": None}).status_code == 200
+    assert seen["content"].description is None
+    assert client.patch(f"{BASE}/{ID}", json={"title": None}).status_code == 422
+    assert client.patch(f"{BASE}/{ID}", json={}).status_code == 422
+    assert client.patch(f"{BASE}/{ID}", json={"status": "active"}).status_code == 422
+
+
+def test_patch_checks_the_merged_content(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(), seen)
+    # The end date alone is fine as a patch, but it is before the stored start.
+    response = client.patch(f"{BASE}/{ID}", json={"effective_end": "2026-01-01"})
+    assert response.status_code == 422
+    assert "effective_end" in response.text
+    assert "content" not in seen and calls["audit"] == []
+
+
+@pytest.mark.parametrize(
+    "term",
+    [
+        dict(LATENCY, metric="uptime_percent"),
+        dict(LATENCY, target=0),
+        dict(LATENCY, window="weekly"),
+        dict(LATENCY, breach_consequence={"type": "credit"}),
+        dict(LATENCY, breach_consequence={"type": "credit", "credit_percent": 120}),
+        {k: v for k, v in LATENCY.items() if k != "breach_consequence"},
+    ],
+)
+def test_patch_refuses_an_inconsistent_term(calls: Dict[str, List[Any]], monkeypatch, term: Dict[str, Any]) -> None:
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(), seen)
+    assert client.patch(f"{BASE}/{ID}", json={"terms": [term]}).status_code == 422
+    assert "content" not in seen
+
+
+def test_patch_of_a_non_draft_is_409(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    monkeypatch.setattr(agreement_routes, "read_agreement", lambda *_args: _agreement(status="active"))
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
+        raise AgreementConflictError("Only a draft can be edited.", code=CODE_NOT_A_DRAFT, status="active")
+
+    monkeypatch.setattr(agreement_routes, "update_agreement", refuse)
+    response = client.patch(f"{BASE}/{ID}", json={"terms": [LATENCY]})
+    assert response.status_code == 409
+    assert response.json()["detail"]["code"] == CODE_NOT_A_DRAFT

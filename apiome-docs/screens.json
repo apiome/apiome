@@ -3142,6 +3142,54 @@
       ]
     },
     {
+      "id": "agreements-list",
+      "route": "/ade/dashboard/agreements",
+      "waitFor": "[data-testid=\"agr-list\"]",
+      "data": "fixture:hive-a11y/agreements-list.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/AgreementsListClient.tsx",
+        "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-terms",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/terms",
+      "waitFor": "[data-testid=\"agr-terms-list\"]",
+      "data": "fixture:hive-a11y/agreement-terms.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/TermsEditor.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-term-dialog",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/terms",
+      "waitFor": "[data-testid=\"agr-term-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-term-dialog.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/TermDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsEditor.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-preview",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/preview",
+      "waitFor": "[data-testid=\"agr-preview\"]",
+      "data": "fixture:hive-a11y/agreement-preview.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "pact-export-scaffold",
       "route": "/ade/dashboard/pacts/export?kind=tests",
       "waitFor": "[data-testid=\"pexp-tests-states\"]",

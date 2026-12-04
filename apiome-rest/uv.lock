@@ -89,7 +89,7 @@ wheels = [
 
 [[package]]
 name = "apiome-rest"
-version = "1.942.0"
+version = "1.943.0"
 source = { editable = "." }
 dependencies = [
     { name = "aiokafka" },

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.763.0
+  version: 1.764.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -24178,8 +24178,8 @@ paths:
             description: Readanagreementauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
-          <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -24211,10 +24211,10 @@ paths:
       tags:
       - agreements
       summary: Edit a draft agreement
-      description: 'Replace a draft''s whole content. Writes the next version and an
-        `update` event. Only a draft can be edited (`409 agreement_not_a_draft`). With
-        `If-Match: "v<n>"` the edit is `412` when the agreement is no longer at version
-        n. Requires `agreements:edit`; API keys need `agreements:write`.'
+      description: 'Replace a draft''s whole content. Writes the next version and
+        an `update` event. Only a draft can be edited (`409 agreement_not_a_draft`).
+        With `If-Match: "v<n>"` the edit is `412` when the agreement is no longer
+        at version n. Requires `agreements:edit`; API keys need `agreements:write`.'
       operationId: update_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__put
       parameters:
       - name: tenant_slug
@@ -24256,8 +24256,8 @@ paths:
             description: Editadraftagreementauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
-          <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -24293,13 +24293,102 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for editadraftagreementresponse422.
+    patch:
+      tags:
+      - agreements
+      summary: Change some fields of a draft agreement
+      description: 'Change only the fields sent — the terms editor sends `terms` alone,
+        the whole list in the order the clauses are shown. The merged content is checked
+        as `PUT` checks it, then written as the next version with an `update` event.
+        Only a draft can be edited (`409 agreement_not_a_draft`). With `If-Match:
+        "v<n>"` the edit is `412` when the agreement is no longer at version n; without
+        it, the edit is `412` when someone else wrote between this call''s read and
+        its write. Requires `agreements:edit`; API keys need `agreements:write`.'
+      operationId: patch_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__patch
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Changesomefieldsofadraftagreement If Match schema.
+          - type: 'null'
+            description: Changesomefieldsofadraftagreement If Match schema.
+          title: If-Match
+          description: If-Match schema.
+        description: ETag of the resource version being updated (optimistic concurrency).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Changesomefieldsofadraftagreementauthorization schema.
+          - type: 'null'
+            description: Changesomefieldsofadraftagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Changesomefieldsofadraftagreement Xapikey schema.
+          - type: 'null'
+            description: Changesomefieldsofadraftagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementPatchBody'
+              description: Request body for changesomefieldsofadraftagreementrequest.
+        description: Request body for change some fields of a draft agreement.
+      responses:
+        '200':
+          description: Successful response for change some fields of a draft agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for changesomefieldsofadraftagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for changesomefieldsofadraftagreementresponse422.
     delete:
       tags:
       - agreements
       summary: Delete a draft agreement
-      description: 'Delete a draft with its versions and events. Any other status is
-        `409 agreement_not_a_draft`: an agreement that was ever submitted keeps its
-        history. Requires `agreements:delete`; API keys need full access.'
+      description: 'Delete a draft with its versions and events. Any other status
+        is `409 agreement_not_a_draft`: an agreement that was ever submitted keeps
+        its history. Requires `agreements:delete`; API keys need full access.'
       operationId: delete_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__delete
       parameters:
       - name: tenant_slug
@@ -24329,8 +24418,8 @@ paths:
             description: Deleteadraftagreementauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
-          <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -127246,18 +127335,21 @@ components:
           maxItems: 50
           minItems: 2
           title: Parties
-          description: 'The organizations taking part: at least one provider and one consumer.'
+          description: 'The organizations taking part: at least one provider and one
+            consumer.'
         terms:
           items:
             oneOf:
             - $ref: '#/components/schemas/UptimeTerm'
             - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/ErrorRateTerm'
             - $ref: '#/components/schemas/RateLimitTerm'
             - $ref: '#/components/schemas/DataRetentionTerm'
             discriminator:
               propertyName: type
               mapping:
                 data_retention: '#/components/schemas/DataRetentionTerm'
+                error_rate: '#/components/schemas/ErrorRateTerm'
                 latency: '#/components/schemas/LatencyTerm'
                 rate_limit: '#/components/schemas/RateLimitTerm'
                 uptime: '#/components/schemas/UptimeTerm'
@@ -127464,12 +127556,14 @@ components:
             oneOf:
             - $ref: '#/components/schemas/UptimeTerm'
             - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/ErrorRateTerm'
             - $ref: '#/components/schemas/RateLimitTerm'
             - $ref: '#/components/schemas/DataRetentionTerm'
             discriminator:
               propertyName: type
               mapping:
                 data_retention: '#/components/schemas/DataRetentionTerm'
+                error_rate: '#/components/schemas/ErrorRateTerm'
                 latency: '#/components/schemas/LatencyTerm'
                 rate_limit: '#/components/schemas/RateLimitTerm'
                 uptime: '#/components/schemas/UptimeTerm'
@@ -127571,6 +127665,101 @@ components:
       - items
       title: AgreementPage
       description: One page of agreements.
+    AgreementPatchBody:
+      properties:
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Title
+          description: Title.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Description
+          description: Free-text description.
+        parties:
+          anyOf:
+          - items:
+              $ref: '#/components/schemas/Party'
+            type: array
+            maxItems: 50
+            minItems: 2
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Parties
+          description: Parties.
+        terms:
+          anyOf:
+          - items:
+              oneOf:
+              - $ref: '#/components/schemas/UptimeTerm'
+              - $ref: '#/components/schemas/LatencyTerm'
+              - $ref: '#/components/schemas/ErrorRateTerm'
+              - $ref: '#/components/schemas/RateLimitTerm'
+              - $ref: '#/components/schemas/DataRetentionTerm'
+              discriminator:
+                propertyName: type
+                mapping:
+                  data_retention: '#/components/schemas/DataRetentionTerm'
+                  error_rate: '#/components/schemas/ErrorRateTerm'
+                  latency: '#/components/schemas/LatencyTerm'
+                  rate_limit: '#/components/schemas/RateLimitTerm'
+                  uptime: '#/components/schemas/UptimeTerm'
+            type: array
+            maxItems: 200
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Terms
+          description: The whole new list.
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Effective Start
+          description: Effective Start.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Effective End
+          description: Effective End.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Renewal Date
+          description: Renewal Date.
+      additionalProperties: false
+      type: object
+      title: AgreementPatchBody
+      description: 'The body of ``PATCH …/agreements/{id}``: only the fields sent
+        change — CAG-1.2 (#6976).
+
+
+        The terms editor sends ``terms`` alone: the whole list, in the order the clauses
+        are shown. The
+
+        merged content is checked as a whole, as ``PUT`` checks it.'
     AgreementTransitionBody:
       properties:
         reason:
@@ -127611,18 +127800,21 @@ components:
           maxItems: 50
           minItems: 2
           title: Parties
-          description: 'The organizations taking part: at least one provider and one consumer.'
+          description: 'The organizations taking part: at least one provider and one
+            consumer.'
         terms:
           items:
             oneOf:
             - $ref: '#/components/schemas/UptimeTerm'
             - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/ErrorRateTerm'
             - $ref: '#/components/schemas/RateLimitTerm'
             - $ref: '#/components/schemas/DataRetentionTerm'
             discriminator:
               propertyName: type
               mapping:
                 data_retention: '#/components/schemas/DataRetentionTerm'
+                error_rate: '#/components/schemas/ErrorRateTerm'
                 latency: '#/components/schemas/LatencyTerm'
                 rate_limit: '#/components/schemas/RateLimitTerm'
                 uptime: '#/components/schemas/UptimeTerm'
@@ -127663,8 +127855,8 @@ components:
       - title
       - parties
       title: AgreementUpdateBody
-      description: 'The body of ``PUT …/agreements/{id}``: the draft''s whole new content
-        (a full replacement).'
+      description: 'The body of ``PUT …/agreements/{id}``: the draft''s whole new
+        content (a full replacement).'
     AgreementVersionOut:
       properties:
         number:
@@ -127694,21 +127886,14 @@ components:
           maxItems: 1000
         terms:
           items:
-            oneOf:
-            - $ref: '#/components/schemas/UptimeTerm'
-            - $ref: '#/components/schemas/LatencyTerm'
-            - $ref: '#/components/schemas/RateLimitTerm'
-            - $ref: '#/components/schemas/DataRetentionTerm'
-            discriminator:
-              propertyName: type
-              mapping:
-                data_retention: '#/components/schemas/DataRetentionTerm'
-                latency: '#/components/schemas/LatencyTerm'
-                rate_limit: '#/components/schemas/RateLimitTerm'
-                uptime: '#/components/schemas/UptimeTerm'
+            additionalProperties: true
+            type: object
           type: array
           title: Terms
-          description: Terms.
+          description: 'The terms as they were at this version, in the shape of their
+            time: snapshots are write-once, so a version written before CAG-1.2 keeps
+            the per-type fields of CAG-1.1 (`target_percent`, `threshold_ms`…). The
+            live agreement''s `terms` are always in the current `Term` shape.'
           maxItems: 1000
         effective_start:
           anyOf:
@@ -148695,6 +148880,28 @@ components:
       - kind
       title: CredentialRefModel
       description: What a profile delivers with, by reference.
+    CreditBreach:
+      properties:
+        type:
+          type: string
+          const: credit
+          title: Type
+          description: Type.
+          example: credit
+        credit_percent:
+          type: number
+          maximum: 100.0
+          exclusiveMinimum: 0.0
+          title: Credit Percent
+          description: The credit, as a percentage of the period's fees, e.g. `10`.
+          example: 100.0
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - credit_percent
+      title: CreditBreach
+      description: A breach gives the consumer a service credit.
     CustomRuleOut:
       properties:
         ruleId:
@@ -148820,6 +149027,15 @@ components:
             description: Data Retention Term schema.
           title: Id
           description: A handle, unique within the agreement.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Data Retention Term schema.
+          - type: 'null'
+            description: Data Retention Term schema.
+          title: Title
+          description: The clause's heading, e.g. `Uptime Guarantee`.
         description:
           anyOf:
           - type: string
@@ -148829,16 +149045,64 @@ components:
             description: Data Retention Term schema.
           title: Description
           description: The clause in words.
+        window:
+          type: string
+          enum:
+          - rolling_24h
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          example: rolling_24h
+        breach_consequence:
+          oneOf:
+          - $ref: '#/components/schemas/NotificationBreach'
+          - $ref: '#/components/schemas/CreditBreach'
+          - $ref: '#/components/schemas/TerminationBreach'
+          title: Breach Consequence
+          description: What happens when the target is missed.
+          discriminator:
+            propertyName: type
+            mapping:
+              credit: '#/components/schemas/CreditBreach'
+              notification: '#/components/schemas/NotificationBreach'
+              termination: '#/components/schemas/TerminationBreach'
+        exclusions:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Data Retention Term schema.
+          - type: 'null'
+            description: Data Retention Term schema.
+          title: Exclusions
+          description: What does not count against the target, e.g. `Scheduled maintenance
+            (up to 4h/month)`.
+        scope:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Data Retention Term schema.
+          - type: 'null'
+            description: Data Retention Term schema.
+          title: Scope
+          description: What is measured, e.g. `GET endpoints only`.
         type:
           type: string
           const: data_retention
           title: Type
           description: Type.
           example: data_retention
-        max_days:
+        metric:
+          type: string
+          const: retention_days
+          title: Metric
+          description: How long data is kept, in days.
+          example: retention_days
+        target:
           type: integer
           minimum: 0.0
-          title: Max Days
+          title: Target
           description: The most days data may be kept; `0` means not stored.
           example: 1
         delete_on_termination:
@@ -148850,8 +149114,11 @@ components:
       additionalProperties: false
       type: object
       required:
+      - window
+      - breach_consequence
       - type
-      - max_days
+      - metric
+      - target
       title: DataRetentionTerm
       description: How long data exchanged under the agreement may be kept.
     DdosBody:
@@ -153069,6 +153336,110 @@ components:
       title: EnvironmentResponse
       description: 'Lane state: what is serving, how far it reached, and against what
         budget.'
+    ErrorRateTerm:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            description: Error Rate Term schema.
+          - type: 'null'
+            description: Error Rate Term schema.
+          title: Id
+          description: A handle, unique within the agreement.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Error Rate Term schema.
+          - type: 'null'
+            description: Error Rate Term schema.
+          title: Title
+          description: The clause's heading, e.g. `Uptime Guarantee`.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Error Rate Term schema.
+          - type: 'null'
+            description: Error Rate Term schema.
+          title: Description
+          description: The clause in words.
+        window:
+          type: string
+          enum:
+          - rolling_24h
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          example: rolling_24h
+        breach_consequence:
+          oneOf:
+          - $ref: '#/components/schemas/NotificationBreach'
+          - $ref: '#/components/schemas/CreditBreach'
+          - $ref: '#/components/schemas/TerminationBreach'
+          title: Breach Consequence
+          description: What happens when the target is missed.
+          discriminator:
+            propertyName: type
+            mapping:
+              credit: '#/components/schemas/CreditBreach'
+              notification: '#/components/schemas/NotificationBreach'
+              termination: '#/components/schemas/TerminationBreach'
+        exclusions:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Error Rate Term schema.
+          - type: 'null'
+            description: Error Rate Term schema.
+          title: Exclusions
+          description: What does not count against the target, e.g. `Scheduled maintenance
+            (up to 4h/month)`.
+        scope:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Error Rate Term schema.
+          - type: 'null'
+            description: Error Rate Term schema.
+          title: Scope
+          description: What is measured, e.g. `GET endpoints only`.
+        type:
+          type: string
+          const: error_rate
+          title: Type
+          description: Type.
+          example: error_rate
+        metric:
+          type: string
+          enum:
+          - error_percent
+          - server_error_percent
+          title: Metric
+          description: '`error_percent` counts every 4xx and 5xx answer; `server_error_percent`
+            only 5xx.'
+          example: error_percent
+        target:
+          type: number
+          exclusiveMaximum: 100.0
+          minimum: 0.0
+          title: Target
+          description: The most requests that may fail, in percent, e.g. `0.1`.
+          example: 1.0
+      additionalProperties: false
+      type: object
+      required:
+      - window
+      - breach_consequence
+      - type
+      - metric
+      - target
+      title: ErrorRateTerm
+      description: At most this share of requests fail.
     EvaluatedUnderOut:
       properties:
         mode:
@@ -184391,6 +184762,20 @@ components:
       - none
       title: NativeHierarchy
       description: How much of the format's own structure the analysis tree preserves.
+    NotificationBreach:
+      properties:
+        type:
+          type: string
+          const: notification
+          title: Type
+          description: Type.
+          example: notification
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: NotificationBreach
+      description: A breach notifies the parties and nothing more.
     NotificationListResponse:
       properties:
         notifications:
@@ -187559,6 +187944,15 @@ components:
             description: Latency Term schema.
           title: Id
           description: A handle, unique within the agreement.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Latency Term schema.
+          - type: 'null'
+            description: Latency Term schema.
+          title: Title
+          description: The clause's heading, e.g. `Uptime Guarantee`.
         description:
           anyOf:
           - type: string
@@ -187568,34 +187962,78 @@ components:
             description: Latency Term schema.
           title: Description
           description: The clause in words.
+        window:
+          type: string
+          enum:
+          - rolling_24h
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          example: rolling_24h
+        breach_consequence:
+          oneOf:
+          - $ref: '#/components/schemas/NotificationBreach'
+          - $ref: '#/components/schemas/CreditBreach'
+          - $ref: '#/components/schemas/TerminationBreach'
+          title: Breach Consequence
+          description: What happens when the target is missed.
+          discriminator:
+            propertyName: type
+            mapping:
+              credit: '#/components/schemas/CreditBreach'
+              notification: '#/components/schemas/NotificationBreach'
+              termination: '#/components/schemas/TerminationBreach'
+        exclusions:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Latency Term schema.
+          - type: 'null'
+            description: Latency Term schema.
+          title: Exclusions
+          description: What does not count against the target, e.g. `Scheduled maintenance
+            (up to 4h/month)`.
+        scope:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Latency Term schema.
+          - type: 'null'
+            description: Latency Term schema.
+          title: Scope
+          description: What is measured, e.g. `GET endpoints only`.
         type:
           type: string
           const: latency
           title: Type
           description: Type.
           example: latency
-        percentile:
+        metric:
           type: string
           enum:
           - p50
           - p90
           - p95
           - p99
-          title: Percentile
-          description: The percentile the threshold holds at.
+          title: Metric
+          description: The percentile the target holds at.
           example: p50
-        threshold_ms:
+        target:
           type: integer
           exclusiveMinimum: 0.0
-          title: Threshold Ms
+          title: Target
           description: The response-time ceiling in milliseconds.
           example: 1
       additionalProperties: false
       type: object
       required:
+      - window
+      - breach_consequence
       - type
-      - percentile
-      - threshold_ms
+      - metric
+      - target
       title: LatencyTerm
       description: Responses come back within a time at a percentile.
     McpPactCanIDeployRequest:
@@ -196542,6 +196980,15 @@ components:
             description: Rate Limit Term schema.
           title: Id
           description: A handle, unique within the agreement.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Rate Limit Term schema.
+          - type: 'null'
+            description: Rate Limit Term schema.
+          title: Title
+          description: The clause's heading, e.g. `Uptime Guarantee`.
         description:
           anyOf:
           - type: string
@@ -196551,34 +196998,78 @@ components:
             description: Rate Limit Term schema.
           title: Description
           description: The clause in words.
+        window:
+          type: string
+          enum:
+          - rolling_24h
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          example: rolling_24h
+        breach_consequence:
+          oneOf:
+          - $ref: '#/components/schemas/NotificationBreach'
+          - $ref: '#/components/schemas/CreditBreach'
+          - $ref: '#/components/schemas/TerminationBreach'
+          title: Breach Consequence
+          description: What happens when the target is missed.
+          discriminator:
+            propertyName: type
+            mapping:
+              credit: '#/components/schemas/CreditBreach'
+              notification: '#/components/schemas/NotificationBreach'
+              termination: '#/components/schemas/TerminationBreach'
+        exclusions:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Rate Limit Term schema.
+          - type: 'null'
+            description: Rate Limit Term schema.
+          title: Exclusions
+          description: What does not count against the target, e.g. `Scheduled maintenance
+            (up to 4h/month)`.
+        scope:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Rate Limit Term schema.
+          - type: 'null'
+            description: Rate Limit Term schema.
+          title: Scope
+          description: What is measured, e.g. `GET endpoints only`.
         type:
           type: string
           const: rate_limit
           title: Type
           description: Type.
           example: rate_limit
-        requests:
-          type: integer
-          exclusiveMinimum: 0.0
-          title: Requests
-          description: How many requests.
-          example: 1
-        per:
+        metric:
           type: string
           enum:
-          - second
-          - minute
-          - hour
-          - day
-          title: Per
-          description: The period.
-          example: second
+          - requests_per_second
+          - requests_per_minute
+          - requests_per_hour
+          - requests_per_day
+          title: Metric
+          description: The period the requests are counted over.
+          example: requests_per_second
+        target:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Target
+          description: How many requests.
+          example: 1
       additionalProperties: false
       type: object
       required:
+      - window
+      - breach_consequence
       - type
-      - requests
-      - per
+      - metric
+      - target
       title: RateLimitTerm
       description: The consumer may send at most this many requests per period.
     RatePresetBody:
@@ -220889,6 +221380,20 @@ components:
       title: TenantsMeResponse
       description: Paginated list of tenants for the current principal (JWT user or
         API key tenant).
+    TerminationBreach:
+      properties:
+        type:
+          type: string
+          const: termination
+          title: Type
+          description: Type.
+          example: termination
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      title: TerminationBreach
+      description: A breach lets the consumer terminate the agreement.
     TlsPolicyBody:
       properties:
         minVersion:
@@ -223548,6 +224053,15 @@ components:
             description: Uptime Term schema.
           title: Id
           description: A handle, unique within the agreement.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Uptime Term schema.
+          - type: 'null'
+            description: Uptime Term schema.
+          title: Title
+          description: The clause's heading, e.g. `Uptime Guarantee`.
         description:
           anyOf:
           - type: string
@@ -223557,36 +224071,78 @@ components:
             description: Uptime Term schema.
           title: Description
           description: The clause in words.
+        window:
+          type: string
+          enum:
+          - rolling_24h
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          example: rolling_24h
+        breach_consequence:
+          oneOf:
+          - $ref: '#/components/schemas/NotificationBreach'
+          - $ref: '#/components/schemas/CreditBreach'
+          - $ref: '#/components/schemas/TerminationBreach'
+          title: Breach Consequence
+          description: What happens when the target is missed.
+          discriminator:
+            propertyName: type
+            mapping:
+              credit: '#/components/schemas/CreditBreach'
+              notification: '#/components/schemas/NotificationBreach'
+              termination: '#/components/schemas/TerminationBreach'
+        exclusions:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Uptime Term schema.
+          - type: 'null'
+            description: Uptime Term schema.
+          title: Exclusions
+          description: What does not count against the target, e.g. `Scheduled maintenance
+            (up to 4h/month)`.
+        scope:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Uptime Term schema.
+          - type: 'null'
+            description: Uptime Term schema.
+          title: Scope
+          description: What is measured, e.g. `GET endpoints only`.
         type:
           type: string
           const: uptime
           title: Type
           description: Type.
           example: uptime
-        target_percent:
+        metric:
+          type: string
+          const: uptime_percent
+          title: Metric
+          description: The share of the window the API is available.
+          example: uptime_percent
+        target:
           type: number
           maximum: 100.0
           exclusiveMinimum: 0.0
-          title: Target Percent
-          description: The availability target, e.g. `99.9`.
-          example: 100.0
-        window:
-          type: string
-          enum:
-          - monthly
-          - quarterly
-          - yearly
-          title: Window
-          description: The period the target is measured over.
-          default: monthly
-          example: monthly
+          title: Target
+          description: The availability target in percent, e.g. `99.9`.
+          example: 1.0
       additionalProperties: false
       type: object
       required:
+      - window
+      - breach_consequence
       - type
-      - target_percent
+      - metric
+      - target
       title: UptimeTerm
-      description: The provider keeps the API available at least this share of the time.
+      description: The provider keeps the API available at least this share of the
+        time.
     UrlImportList:
       properties:
         urlImports:

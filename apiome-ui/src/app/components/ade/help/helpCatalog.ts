@@ -1292,7 +1292,15 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'SLA agreements between organizations: parties, typed terms, dates, lifecycle, versions and events.',
     page: 'apiome-docs/docs/ship/agreements/agreements-overview.mdx',
     section: 'reference',
-    keywords: ['sla', 'uptime', 'latency', 'rate limit', 'data retention', 'provider', 'consumer', 'observer', 'submit', 'activate', 'terminate', 'draft', 'agreements:read', 'agreements:write'],
+    keywords: ['sla', 'uptime', 'latency', 'error rate', 'rate limit', 'data retention', 'breach', 'provider', 'consumer', 'observer', 'submit', 'activate', 'terminate', 'draft', 'agreements:read', 'agreements:write'],
+  },
+  {
+    id: 'sla-terms-editor',
+    title: 'SLA terms editor',
+    summary: 'Add, edit, remove and reorder an agreement’s clauses, then read them as a document.',
+    page: 'apiome-docs/docs/ship/agreements/sla-terms-editor.mdx',
+    section: 'reference',
+    keywords: ['agreements', 'clause', 'uptime', 'latency', 'error rate', 'rate limit', 'data retention', 'breach', 'service credit', 'window', 'preview', 'drag and drop'],
   },
   {
     id: 'contracts-vs-pacts',

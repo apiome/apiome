@@ -2,7 +2,7 @@
 title: "Agreements overview"
 description: Record SLA agreements between organizations, with typed terms, versions and status.
 sidebar_position: 0.5
-tags: [agreements, sla, contracts, rest, lifecycle, overview]
+tags: [agreements, sla, contracts, rest, lifecycle, overview, terms, error rate, breach]
 ---
 
 An **agreement** is a machine-readable API agreement between organizations: who takes part, the
@@ -10,8 +10,9 @@ service levels they agree to, when it is in effect, and where it is in its lifec
 kept as a version, and each change of status is logged, so you can always see how the terms
 changed during negotiation and who moved the agreement on.
 
-Agreements are available through the [REST API](/reference/rest/agreements). The editor and the
-agreements screens come in later releases.
+Open them under **Ship → Agreements**, where the [SLA terms editor](sla-terms-editor.mdx) writes an
+agreement's clauses and previews them as a document, or use the [REST API](/reference/rest/agreements).
+Creating an agreement and moving it through its lifecycle are REST-only for now.
 
 :::note Agreements and Contracts
 An agreement is a promise between organizations about how an API is run: its uptime, its latency,
@@ -48,17 +49,38 @@ number of observers. Party names are unique within an agreement, ignoring case.
 
 ### Terms
 
-Each term is an object whose `type` says what kind of clause it is. Every term may also carry an
-`id` (unique within the agreement) and a `description` in words.
+Each term is one SLA clause. Every term has the same fields; its `type` says which metrics it takes
+and what range its target must be in. The [SLA terms editor](sla-terms-editor.mdx) writes them for
+you.
 
-| `type` | Fields | Example |
-|---|---|---|
-| `uptime` | `target_percent` (above 0, at most 100); `window`: `monthly` (default), `quarterly` or `yearly` | 99.9% each month |
-| `latency` | `percentile`: `p50`, `p90`, `p95` or `p99`; `threshold_ms` (above 0) | p95 under 300 ms |
-| `rate_limit` | `requests` (above 0); `per`: `second`, `minute`, `hour` or `day` | 1,000 requests a minute |
-| `data_retention` | `max_days` (0 or more; 0 means not stored); `delete_on_termination` (default `true`) | Kept 30 days, deleted at the end |
+| Field | What it is |
+|---|---|
+| `type` | The kind of clause (see below). |
+| `metric` | What is measured; one of the type's metrics. |
+| `target` | The level promised, in the metric's unit. |
+| `window` | The period it is measured over: `rolling_24h`, `monthly`, `quarterly` or `yearly`. |
+| `breach_consequence` | What a breach triggers: `{"type": "notification"}`, `{"type": "credit", "credit_percent": 10}` (above 0, at most 100) or `{"type": "termination"}`. |
+| `id`, `title`, `description` | Optional: a handle unique within the agreement, a heading, and the clause in words. |
+| `exclusions`, `scope` | Optional: what does not count against the target, and what is measured. |
 
-A term of an unknown `type`, or with a field its type does not have, is refused with `422`.
+| `type` | `metric` | `target` | Example |
+|---|---|---|---|
+| `uptime` | `uptime_percent` | Percent, above 0 and at most 100 | 99.9% each month |
+| `latency` | `p50`, `p90`, `p95` or `p99` | Milliseconds, a whole number above 0 | p95 under 200 ms |
+| `error_rate` | `error_percent` (4xx and 5xx) or `server_error_percent` (5xx) | Percent, 0 or more and below 100 | At most 0.1% server errors |
+| `rate_limit` | `requests_per_second`, `requests_per_minute`, `requests_per_hour` or `requests_per_day` | Requests, a whole number above 0 | 1,000 requests a minute |
+| `data_retention` | `retention_days` | Days, a whole number, 0 or more (0 means not stored); plus `delete_on_termination` (default `true`) | Kept 30 days, deleted at the end |
+
+The order of `terms` is the order the clauses are shown in. A term of an unknown `type`, a metric of
+another type, a target out of its range, or a field its type does not have, is refused with `422`.
+
+:::note Terms recorded before the editor
+Agreements created before the editor stored each type with its own fields (`target_percent`,
+`percentile` and `threshold_ms`, `requests` and `per`, `max_days`). Their current terms were
+converted to the fields above, with a `notification` breach consequence and, except for uptime, a
+`monthly` window. Their earlier [versions](#versions-and-events) can't be changed, so they still show
+the old fields.
+:::
 
 ## Lifecycle
 
@@ -77,16 +99,16 @@ Any other move is refused with `409` and the code `invalid_transition`; the answ
 agreement's current `status`. You cannot activate a draft without submitting it first. Each move
 takes an optional `reason`, kept with the move.
 
-Only a **draft** can be edited (`PUT`) or deleted (`DELETE`); for any other status both answer
-`409 agreement_not_a_draft`. An agreement that was ever submitted keeps its whole history.
+Only a **draft** can be edited (`PUT`, or `PATCH` to change only some fields) or deleted
+(`DELETE`); for any other status they answer `409 agreement_not_a_draft`. An agreement that was ever submitted keeps its whole history.
 
 The statuses `expired` and `violated` are reserved for agreements that run past their end date or
 break a term. No route sets them yet.
 
 ## Versions and events
 
-Creating an agreement writes **version 1**. Every edit replaces the whole content and writes the
-next version. Versions can't be changed afterwards, and each carries a `content_hash` (SHA-256 of
+Creating an agreement writes **version 1**. Every edit writes the next version: `PUT` replaces the
+whole content, and `PATCH` changes only the fields it sends — the terms editor sends `terms` alone. Versions can't be changed afterwards, and each carries a `content_hash` (SHA-256 of
 its content), so you can show what the terms were at any point. List them with
 `GET …/agreements/{id}/versions` (newest first) and read one with `GET …/versions/{number}`.
 
@@ -95,7 +117,9 @@ first: `create`, `update`, `submit`, `activate` and `terminate`, each with the s
 after, the version, who did it and the reason given.
 
 A read answers `ETag: "v<number>"`. Send it back as `If-Match` on an edit: if someone else edited the
-draft in between, the edit is refused with `412` and the current version, so nothing is overwritten.
+draft in between, the edit is refused with `412` and the current version, so nothing is overwritten. A
+`PATCH` without `If-Match` is still refused with `412` if someone else writes between its read of the
+draft and its own write.
 
 ## Find agreements
 
@@ -123,10 +147,14 @@ curl -X POST "$APIOME_URL/v1/tenants/acme/agreements" \
       {"name": "Audit LLP", "role": "observer"}
     ],
     "terms": [
-      {"type": "uptime", "target_percent": 99.9},
-      {"type": "latency", "percentile": "p95", "threshold_ms": 300},
-      {"type": "rate_limit", "requests": 1000, "per": "minute"},
-      {"type": "data_retention", "max_days": 30}
+      {"type": "uptime", "metric": "uptime_percent", "target": 99.9, "window": "monthly",
+       "breach_consequence": {"type": "credit", "credit_percent": 10}},
+      {"type": "latency", "metric": "p95", "target": 300, "window": "rolling_24h",
+       "breach_consequence": {"type": "notification"}},
+      {"type": "rate_limit", "metric": "requests_per_minute", "target": 1000, "window": "monthly",
+       "breach_consequence": {"type": "notification"}},
+      {"type": "data_retention", "metric": "retention_days", "target": 30, "window": "monthly",
+       "breach_consequence": {"type": "termination"}}
     ],
     "effective_start": "2027-01-01",
     "effective_end": "2027-12-31"
@@ -152,7 +180,7 @@ Agreements have their own permission, **Agreements** (`agreements`), in the
 |---|---|---|
 | **View** | List and read agreements, their versions and events | Owner, Admin, Editor, Viewer |
 | **Create** | Create a draft | Owner, Admin, Editor |
-| **Edit** | Edit a draft; submit, activate and terminate | Owner, Admin, Editor |
+| **Edit** | Edit a draft (and its terms in the editor); submit, activate and terminate | Owner, Admin, Editor |
 | **Delete** | Delete a draft | Owner, Admin |
 
 An [API key](../../workspace/api-keys.mdx#scopes) needs `agreements:read` for the reads and

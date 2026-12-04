@@ -6,7 +6,8 @@ keeps the rows.
 
 * **Lifecycle**: ``draft`` → ``POST …/submit`` → ``in_review`` → ``POST …/activate`` → ``active`` →
   ``POST …/terminate`` → ``terminated``. Any other move is ``409 invalid_transition``. Only a draft is
-  edited (``PUT``) or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
+  edited (``PUT``, or ``PATCH`` for some fields — the terms editor, CAG-1.2)
+  or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
 * **Versions**: creating writes version 1; every edit writes the next number. ``ETag`` is
   ``"v<number>"``; an edit that sends it back as ``If-Match`` is ``412`` when the agreement moved on.
 * **Permissions** (``docs/agreements-permission-matrix.json``): ``agreements:view`` reads,
@@ -23,11 +24,13 @@ from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
-from pydantic import BaseModel, Field
+from fastapi.encoders import jsonable_encoder
+from pydantic import BaseModel, Field, ValidationError
 
 from .agreement_model import (
     TRANSITIONS,
     AgreementCreateBody,
+    AgreementPatchBody,
     AgreementTransitionBody,
     AgreementUpdateBody,
     Party,
@@ -104,7 +107,13 @@ class AgreementVersionOut(BaseModel):
     title: str
     description: Optional[str] = None
     parties: List[Party]
-    terms: List[Term]
+    terms: List[Dict[str, Any]] = Field(
+        description=(
+            "The terms as they were at this version, in the shape of their time: snapshots are write-once, so a "
+            "version written before CAG-1.2 keeps the per-type fields of CAG-1.1 (`target_percent`, "
+            "`threshold_ms`…). The live agreement's `terms` are always in the current `Term` shape."
+        )
+    )
     effective_start: Optional[date] = None
     effective_end: Optional[date] = None
     renewal_date: Optional[date] = None
@@ -367,6 +376,87 @@ def update_workspace_agreement(
             tenant_id,
             agreement_id,
             body,
+            actor=actor_from_auth(auth_data, user_id),
+            expected_version=expected,
+        )
+    except _ERRORS as exc:
+        raise _http_error(exc) from exc
+    record_agreement_audit(
+        db, auth_data, "agreements.agreement.update", agreement_id=agreement["id"], version=agreement["version"]
+    )
+    _set_etag(response, agreement)
+    return agreement
+
+
+def _merged_content(current: Dict[str, Any], patch: AgreementPatchBody) -> AgreementUpdateBody:
+    """A draft's whole new content: its current content with the patched fields replaced.
+
+    Args:
+        current: The agreement as :func:`read_agreement` answers it.
+        patch: The fields to change (only those sent).
+
+    Returns:
+        The merged content, checked as a ``PUT`` body is.
+
+    Raises:
+        HTTPException: ``422`` when the merged content is not a valid agreement (e.g. a date order).
+    """
+    merged = {
+        "title": current["title"],
+        "description": current.get("description"),
+        "parties": current["parties"],
+        "terms": current["terms"],
+        "effective_start": current.get("effective_start"),
+        "effective_end": current.get("effective_end"),
+        "renewal_date": current.get("renewal_date"),
+    }
+    merged.update(patch.model_dump(mode="json", exclude_unset=True, exclude_none=False))
+    # Nested models dump their unset optional fields as null; the content model takes them back.
+    try:
+        return AgreementUpdateBody.model_validate(merged)
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=jsonable_encoder(exc.errors(include_url=False))) from exc
+
+
+@router.patch(
+    "/{tenant_slug}/agreements/{agreement_id}",
+    summary="Change some fields of a draft agreement",
+    description=(
+        "Change only the fields sent — the terms editor sends `terms` alone, the whole list in the order the "
+        "clauses are shown. The merged content is checked as `PUT` checks it, then written as the next version "
+        "with an `update` event. Only a draft can be edited (`409 agreement_not_a_draft`). With "
+        '`If-Match: "v<n>"` the edit is `412` when the agreement is no longer at version n; without it, the '
+        "edit is `412` when someone else wrote between this call's read and its write. Requires "
+        "`agreements:edit`; API keys need `agreements:write`."
+    ),
+    response_model=AgreementOut,
+)
+def patch_workspace_agreement(
+    tenant_slug: str,
+    response: Response,
+    agreement_id: str = _ID,
+    body: AgreementPatchBody = Body(...),
+    if_match: Optional[str] = Header(None, alias="If-Match"),
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Change some fields of a draft.
+
+    Raises:
+        HTTPException: 404, 409, 412 or 422.
+    """
+    del tenant_slug
+    user_id = enforce_permission(db, auth_data, Resource.AGREEMENTS, Action.EDIT)
+    tenant_id = _tenant_id(auth_data)
+    expected = _parse_if_match(if_match)
+    try:
+        current = read_agreement(db.execute_query, tenant_id, agreement_id)
+        if expected is None:
+            expected = int(current["version"])
+        agreement = update_agreement(
+            db,
+            tenant_id,
+            agreement_id,
+            _merged_content(current, body),
             actor=actor_from_auth(auth_data, user_id),
             expected_version=expected,
         )

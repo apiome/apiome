@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.2 ([#958](https://github.com/apiome/private-suite/issues/403)) | SLA Definition Editor | Visual editor for defining SLA terms (uptime, latency, rate limits) | `enhancement`, `contracts`, `mvp` | Yes |
 | 1.3 ([#959](https://github.com/apiome/private-suite/issues/404)) | Contract Template Library | Pre-built and custom templates for common agreement types | `enhancement`, `contracts`, `mvp` | Yes |
 | 1.4 ([#960](https://github.com/apiome/private-suite/issues/405)) | Contract Negotiation Workflow | Multi-party review, comment, and approval flow | `enhancement`, `contracts` | No |
 | 1.5 ([#961](https://github.com/apiome/private-suite/issues/406)) | Contract Signing & Activation | Digital signature capture and contract activation | `enhancement`, `contracts`, `rest` | No |
@@ -103,7 +102,10 @@ REST endpoints follow standard CRUD: `POST /api/v1/contracts` (create draft), `G
 
 ---
 
-#### 1.2 · [#6976](https://github.com/apiome/apiome/issues/6976) ([#958](https://github.com/apiome/private-suite/issues/403)) — SLA Definition Editor
+#### ✅ 1.2 · [#6976](https://github.com/apiome/apiome/issues/6976) ([#958](https://github.com/apiome/private-suite/issues/403)) — SLA Definition Editor — Complete
+
+**Shipped:** (apiome-rest 1.943.0 / OpenAPI 1.764.0, apiome-db 0.309.0 V481, apiome-ui 0.775.0, apiome-docs 0.698.0.) Named **agreements** as in 1.1. Terms are one shape — `{type, metric, target, window, breach_consequence}` plus optional `id`, `title`, `description`, `exclusions`, `scope` — keeping the `type` union and adding `error_rate` (user choice); windows `rolling_24h` / `monthly` / `quarterly` / `yearly` (yearly kept for 1.1 data); breach `notification` / `credit` (`credit_percent`) / `termination`. V481 converts 1.1-shaped live terms; version snapshots keep their shape (`AgreementVersionOut.terms` is loose). `PATCH /v1/tenants/{tenant}/agreements/{id}` changes only the fields sent (matrix row `patch`). UI: rail item **Ship → Agreements** with a minimal list (user choice; 1.6 replaces it), `/ade/dashboard/agreements/[id]/terms` (Radix Accordion cards, dnd-kit reordering incl. keyboard, Add/Edit dialog with Radix Select and the Hive radio group, remove confirm, saves under `If-Match`) and `/…/preview` (legal-style document, print). Only **Terms** and **Preview** tabs (user choice); Parties/History come with later tickets. Creating an agreement is still REST-only. Docs: `ship/agreements/sla-terms-editor.mdx`; screenshots `agreements-list`, `agreement-terms`, `agreement-term-dialog`, `agreement-preview`.
+
 
 The SLA Definition Editor provides a visual interface for defining contract terms without writing JSON. Each SLA clause has a metric type (uptime percentage, response latency, error rate, rate limit, data retention period), a target value, a measurement window (rolling 24h, monthly, quarterly), and a consequence for breach (notification, credit, termination trigger).
 

@@ -7,18 +7,25 @@ is written:
 * **Parties** — each ``{name, role, organization?, metadata?}`` with ``role`` one of ``provider``,
   ``consumer`` or ``observer``. An agreement has at least one provider and one consumer and may have
   any number of observers (multi-party agreements). Names are unique within an agreement.
-* **Terms** — a discriminated union on ``type``:
+* **Terms** — the SLA clauses, CAG-1.2 (#6976): a discriminated union on ``type``. Every term has
+  the same shape — ``metric``, ``target``, ``window`` and ``breach_consequence`` — and the type says
+  which metrics it takes and what range its target must be in:
 
-  ==================  =========================================================================
-  ``type``            Fields
-  ==================  =========================================================================
-  ``uptime``          ``target_percent`` (0–100], ``window`` (monthly / quarterly / yearly)
-  ``latency``         ``percentile`` (p50 / p90 / p95 / p99), ``threshold_ms`` (> 0)
-  ``rate_limit``      ``requests`` (> 0) per ``per`` (second / minute / hour / day)
-  ``data_retention``  ``max_days`` (≥ 0), ``delete_on_termination`` (default ``true``)
-  ==================  =========================================================================
+  ==================  ===================================================  =========================
+  ``type``            ``metric``                                           ``target``
+  ==================  ===================================================  =========================
+  ``uptime``          ``uptime_percent``                                   percent, (0, 100]
+  ``latency``         ``p50`` / ``p90`` / ``p95`` / ``p99``                milliseconds, > 0
+  ``error_rate``      ``error_percent`` / ``server_error_percent``         percent, [0, 100)
+  ``rate_limit``      ``requests_per_second`` / ``_minute`` / ``_hour``…   requests, whole, > 0
+  ``data_retention``  ``retention_days``                                   days, whole, ≥ 0
+  ==================  ===================================================  =========================
 
-  Every term may carry an ``id`` (unique within the agreement) and a ``description``.
+  ``window`` is ``rolling_24h``, ``monthly``, ``quarterly`` or ``yearly``; ``breach_consequence`` is
+  ``{type: notification}``, ``{type: credit, credit_percent}`` or ``{type: termination}``. Every term
+  may also carry an ``id`` (unique within the agreement), a ``title``, a ``description``, the
+  ``exclusions`` and the ``scope`` of its measurement in words. The order of ``terms`` is the order
+  the clauses are shown in.
 * **Dates** — ``effective_start``, ``effective_end`` (on or after the start) and ``renewal_date``.
 * **Lifecycle** — :data:`TRANSITIONS` is the one table of allowed status moves.
 
@@ -39,14 +46,21 @@ __all__ = [
     "TRANSITIONS",
     "AgreementContent",
     "AgreementCreateBody",
+    "AgreementPatchBody",
     "AgreementTransitionBody",
     "AgreementUpdateBody",
+    "BreachConsequence",
+    "CreditBreach",
     "DataRetentionTerm",
+    "ErrorRateTerm",
     "LatencyTerm",
+    "NotificationBreach",
     "Party",
     "RateLimitTerm",
+    "TerminationBreach",
     "Term",
     "UptimeTerm",
+    "Window",
     "content_hash",
 ]
 
@@ -89,51 +103,106 @@ class Party(_Strict):
     )
 
 
+#: The periods a term is measured over.
+Window = Literal["rolling_24h", "monthly", "quarterly", "yearly"]
+
+
+class NotificationBreach(_Strict):
+    """A breach notifies the parties and nothing more."""
+
+    type: Literal["notification"]
+
+
+class CreditBreach(_Strict):
+    """A breach gives the consumer a service credit."""
+
+    type: Literal["credit"]
+    credit_percent: float = Field(
+        gt=0, le=100, description="The credit, as a percentage of the period's fees, e.g. `10`."
+    )
+
+
+class TerminationBreach(_Strict):
+    """A breach lets the consumer terminate the agreement."""
+
+    type: Literal["termination"]
+
+
+#: What happens when a term is breached: the union is discriminated by ``type``.
+BreachConsequence = Annotated[Union[NotificationBreach, CreditBreach, TerminationBreach], Field(discriminator="type")]
+
+
 class _TermBase(_Strict):
-    """Fields every term carries."""
+    """Fields every term carries; each type narrows ``metric`` and ``target``."""
 
     id: Optional[str] = Field(
         default=None, min_length=1, max_length=100, description="A handle, unique within the agreement."
     )
+    title: Optional[str] = Field(
+        default=None, max_length=200, description="The clause's heading, e.g. `Uptime Guarantee`."
+    )
     description: Optional[str] = Field(default=None, max_length=2000, description="The clause in words.")
+    window: Window = Field(description="The period the target is measured over.")
+    breach_consequence: BreachConsequence = Field(description="What happens when the target is missed.")
+    exclusions: Optional[str] = Field(
+        default=None,
+        max_length=1000,
+        description="What does not count against the target, e.g. `Scheduled maintenance (up to 4h/month)`.",
+    )
+    scope: Optional[str] = Field(
+        default=None, max_length=1000, description="What is measured, e.g. `GET endpoints only`."
+    )
 
 
 class UptimeTerm(_TermBase):
     """The provider keeps the API available at least this share of the time."""
 
     type: Literal["uptime"]
-    target_percent: float = Field(gt=0, le=100, description="The availability target, e.g. `99.9`.")
-    window: Literal["monthly", "quarterly", "yearly"] = Field(
-        default="monthly", description="The period the target is measured over."
-    )
+    metric: Literal["uptime_percent"] = Field(description="The share of the window the API is available.")
+    target: float = Field(gt=0, le=100, description="The availability target in percent, e.g. `99.9`.")
 
 
 class LatencyTerm(_TermBase):
     """Responses come back within a time at a percentile."""
 
     type: Literal["latency"]
-    percentile: Literal["p50", "p90", "p95", "p99"] = Field(description="The percentile the threshold holds at.")
-    threshold_ms: int = Field(gt=0, description="The response-time ceiling in milliseconds.")
+    metric: Literal["p50", "p90", "p95", "p99"] = Field(description="The percentile the target holds at.")
+    target: int = Field(gt=0, description="The response-time ceiling in milliseconds.")
+
+
+class ErrorRateTerm(_TermBase):
+    """At most this share of requests fail."""
+
+    type: Literal["error_rate"]
+    metric: Literal["error_percent", "server_error_percent"] = Field(
+        description="`error_percent` counts every 4xx and 5xx answer; `server_error_percent` only 5xx."
+    )
+    target: float = Field(ge=0, lt=100, description="The most requests that may fail, in percent, e.g. `0.1`.")
 
 
 class RateLimitTerm(_TermBase):
     """The consumer may send at most this many requests per period."""
 
     type: Literal["rate_limit"]
-    requests: int = Field(gt=0, description="How many requests.")
-    per: Literal["second", "minute", "hour", "day"] = Field(description="The period.")
+    metric: Literal["requests_per_second", "requests_per_minute", "requests_per_hour", "requests_per_day"] = Field(
+        description="The period the requests are counted over."
+    )
+    target: int = Field(gt=0, description="How many requests.")
 
 
 class DataRetentionTerm(_TermBase):
     """How long data exchanged under the agreement may be kept."""
 
     type: Literal["data_retention"]
-    max_days: int = Field(ge=0, description="The most days data may be kept; `0` means not stored.")
+    metric: Literal["retention_days"] = Field(description="How long data is kept, in days.")
+    target: int = Field(ge=0, description="The most days data may be kept; `0` means not stored.")
     delete_on_termination: bool = Field(default=True, description="Whether data is deleted when the agreement ends.")
 
 
 #: One term: the union is discriminated by ``type``.
-Term = Annotated[Union[UptimeTerm, LatencyTerm, RateLimitTerm, DataRetentionTerm], Field(discriminator="type")]
+Term = Annotated[
+    Union[UptimeTerm, LatencyTerm, ErrorRateTerm, RateLimitTerm, DataRetentionTerm], Field(discriminator="type")
+]
 
 
 class AgreementContent(_Strict):
@@ -192,6 +261,32 @@ class AgreementCreateBody(AgreementContent):
 
 class AgreementUpdateBody(AgreementContent):
     """The body of ``PUT …/agreements/{id}``: the draft's whole new content (a full replacement)."""
+
+
+class AgreementPatchBody(_Strict):
+    """The body of ``PATCH …/agreements/{id}``: only the fields sent change — CAG-1.2 (#6976).
+
+    The terms editor sends ``terms`` alone: the whole list, in the order the clauses are shown. The
+    merged content is checked as a whole, as ``PUT`` checks it.
+    """
+
+    title: Optional[str] = Field(default=None, min_length=1, max_length=200)
+    description: Optional[str] = Field(default=None, max_length=4000)
+    parties: Optional[List[Party]] = Field(default=None, min_length=2, max_length=MAX_PARTIES)
+    terms: Optional[List[Term]] = Field(default=None, max_length=MAX_TERMS, description="The whole new list.")
+    effective_start: Optional[date] = None
+    effective_end: Optional[date] = None
+    renewal_date: Optional[date] = None
+
+    @model_validator(mode="after")
+    def _something(self) -> "AgreementPatchBody":
+        """Refuse an empty patch, and a ``null`` for a field that cannot be empty."""
+        if not self.model_fields_set:
+            raise ValueError("send at least one field to change")
+        for name in ("title", "parties", "terms"):
+            if name in self.model_fields_set and getattr(self, name) is None:
+                raise ValueError(f"{name} cannot be null")
+        return self
 
 
 class AgreementTransitionBody(_Strict):

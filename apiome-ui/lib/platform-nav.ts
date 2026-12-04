@@ -366,6 +366,17 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
         match: 'subtree',
       },
       {
+        // CAG-1.2 (#6976): SLA agreements between organizations — the list and, below it, an
+        // agreement's Terms editor and Preview. After Pacts: an agreement is the promise, the two
+        // above it are how an API is tested against its spec.
+        id: 'agreements',
+        label: 'Agreements',
+        href: `${DASHBOARD_HREF}/agreements`,
+        icon: 'file-signature',
+        requiresTenant: true,
+        match: 'subtree',
+      },
+      {
         id: 'sunset-timeline',
         label: 'Sunset timeline',
         href: PLATFORM_NAV_SUNSET_TIMELINE_HREF,
