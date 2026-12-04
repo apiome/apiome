@@ -1,0 +1,21 @@
+---
+slug: tool-sandbox-retry
+title: "Imports that run your code survive a busy host"
+description: "Zod, tRPC, CUE, Pkl and Dhall imports retry their sandbox, and the error names its cause."
+authors: [apiome]
+---
+
+Importing a Zod, tRPC, CUE, Pkl or Dhall source no longer fails because the host was briefly unable to
+isolate the import tool.
+
+{/* truncate */}
+
+- These imports run a tool on your code, so Apiome runs it with no network access and refuses to run it
+  otherwise. On a busy host the import sometimes failed with
+  `sandbox could not be established: Exception occurred in preexec_fn.` Apiome now tries the isolation up
+  to four times, over about a third of a second, before giving up.
+- The tool still never runs without isolation.
+- When isolation does fail, the error now names the cause, for example
+  `could not isolate tool network namespace: … Operation not permitted` on a host that does not allow
+  unprivileged user namespaces.
+- There is nothing to configure.

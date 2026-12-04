@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.947.1] - 2026-12-04
+
+### Fixed
+- **A tool that runs your code no longer fails when the host is briefly out of network namespaces.** OpenAPI 1.768.1.
+  The Zod, tRPC, CUE, Pkl and Dhall importers run their tool in an isolated network namespace and refuse to run
+  without one. On a busy host the kernel can refuse a new namespace for a moment (out of memory, or at the per-user
+  namespace limit while finished tools' namespaces are still being freed), and the import failed with
+  `sandbox could not be established: Exception occurred in preexec_fn.` The set-up is now tried up to four times over
+  0.35 seconds. A tool still never runs without isolation, and a host that does not allow unprivileged namespaces is
+  refused at once, as before.
+- **The error names the cause.** When isolation fails, the message now reads, for example,
+  `sandbox could not be established: could not isolate tool network namespace: [Errno 28] unshare(CLONE_NEWUSER|CLONE_NEWNET) failed: No space left on device`.
+
 ## [1.947.0] - 2026-12-04
 
 ### Added

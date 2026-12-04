@@ -16,6 +16,7 @@ stand-in) under a :class:`SandboxPolicy` and assert the constraint *bites*:
 
 from __future__ import annotations
 
+import errno
 import os
 import sys
 from unittest.mock import patch
@@ -39,7 +40,9 @@ from app.toolchain_sandbox import (
     NETWORK_OFF,
     NETWORK_STRICT,
     SandboxPolicy,
+    _unshare_network_with_retry,
     build_preexec_fn,
+    read_setup_failure,
 )
 
 # The rlimit / namespace clamps are POSIX-only; the behavioral cases assume a POSIX host
@@ -298,6 +301,106 @@ async def test_strict_network_fails_closed_when_isolation_unavailable():
         with pytest.raises(ToolSandboxError) as ei:
             await runner.run_spec(spec)
     assert ei.value.key == "net"
+
+
+@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
+async def test_strict_network_failure_names_the_cause():
+    # CPython reports only "Exception occurred in preexec_fn."; the runner must say why.
+    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
+    with patch(
+        "app.toolchain_sandbox._unshare_network",
+        side_effect=OSError(errno.EPERM, "operation not permitted"),
+    ):
+        with pytest.raises(ToolSandboxError) as ei:
+            await runner.run_spec(_py_spec("net", "print('{}')"))
+    assert "could not isolate tool network namespace" in str(ei.value)
+    assert "operation not permitted" in str(ei.value)
+
+
+@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
+async def test_strict_network_survives_a_passing_failure():
+    # A busy host can briefly refuse a namespace (ENOSPC, ENOMEM). Strict mode retries, and
+    # the tool runs once the namespace is granted (here: the third attempt, which the fake
+    # lets through without isolating).
+    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
+    spec = _py_spec("net-retry", "import json; print(json.dumps({'ran': True}))")
+    with (
+        patch(
+            "app.toolchain_sandbox._unshare_network",
+            side_effect=[OSError(errno.ENOSPC, "no space"), OSError(errno.ENOMEM, "no memory"), None],
+        ),
+        patch("app.toolchain_sandbox._UNSHARE_RETRY_DELAYS_SECONDS", (0.0, 0.0, 0.0)),
+    ):
+        result = await runner.run_spec(spec)
+    assert result.parsed_json == {"ran": True}
+
+
+@pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")
+async def test_strict_network_still_fails_closed_when_the_failure_does_not_pass():
+    runner = _runner(SandboxPolicy(no_network=True, network_enforcement=NETWORK_STRICT))
+    with (
+        patch(
+            "app.toolchain_sandbox._unshare_network",
+            side_effect=OSError(errno.ENOSPC, "no space"),
+        ),
+        patch("app.toolchain_sandbox._UNSHARE_RETRY_DELAYS_SECONDS", (0.0, 0.0, 0.0)),
+    ):
+        with pytest.raises(ToolSandboxError) as ei:
+            await runner.run_spec(_py_spec("net", "print('{}')"))
+    assert "no space" in str(ei.value)
+
+
+def test_unshare_retry_tries_once_more_than_it_pauses():
+    with (
+        patch(
+            "app.toolchain_sandbox._unshare_network",
+            side_effect=OSError(errno.EAGAIN, "try again"),
+        ) as unshare,
+        patch("app.toolchain_sandbox.time.sleep") as sleep,
+    ):
+        with pytest.raises(OSError):
+            _unshare_network_with_retry()
+    assert unshare.call_count == 4
+    assert [c.args[0] for c in sleep.call_args_list] == [0.05, 0.1, 0.2]
+
+
+def test_unshare_retry_does_not_retry_a_refusal():
+    # EPERM is a property of the host (unprivileged user namespaces are off): no retry.
+    with (
+        patch(
+            "app.toolchain_sandbox._unshare_network",
+            side_effect=OSError(errno.EPERM, "operation not permitted"),
+        ) as unshare,
+        patch("app.toolchain_sandbox.time.sleep") as sleep,
+    ):
+        with pytest.raises(OSError):
+            _unshare_network_with_retry()
+    assert unshare.call_count == 1
+    sleep.assert_not_called()
+
+
+@pytest.mark.skipif(not _POSIX, reason="pipes are read non-blocking on POSIX")
+def test_read_setup_failure_reads_the_reason_and_never_blocks():
+    r, w = os.pipe()
+    try:
+        assert read_setup_failure(r) is None  # nothing written, a writer still open
+        os.write(w, b"could not isolate")
+        assert read_setup_failure(r) == "could not isolate"
+    finally:
+        os.close(r)
+        os.close(w)
+
+
+async def test_a_run_leaves_no_descriptor_open():
+    # The reason pipe is opened per run; neither end may outlive it.
+    runner = _runner(SandboxPolicy.disabled())
+    spec = _py_spec("fds", "print('{}')")
+    await runner.run_spec(spec)
+    before = len(os.listdir("/proc/self/fd")) if os.path.isdir("/proc/self/fd") else None
+    for _ in range(5):
+        await runner.run_spec(spec)
+    if before is not None:
+        assert len(os.listdir("/proc/self/fd")) <= before
 
 
 @pytest.mark.skipif(not _POSIX, reason="network namespaces are Linux-only")

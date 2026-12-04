@@ -54,7 +54,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from pydantic import BaseModel, ConfigDict, Field
 
 from .config import settings
-from .toolchain_sandbox import SandboxPolicy, build_preexec_fn
+from .toolchain_sandbox import SandboxPolicy, build_preexec_fn, read_setup_failure
 
 logger = logging.getLogger(__name__)
 
@@ -649,26 +649,37 @@ class ToolchainRunner:
             timeout_seconds,
             policy.isolates_network,
         )
-        # POSIX-only: the rlimit/namespace clamps run in the forked child before exec.
-        preexec_fn = build_preexec_fn(policy)
+        # POSIX-only: the rlimit/namespace clamps run in the forked child before exec. CPython
+        # reports a preexec_fn failure without its cause, so the child writes the cause to this
+        # pipe. Both ends are close-on-exec: a tool that starts never sees them.
+        report_r, report_w = os.pipe()
         try:
-            proc = await asyncio.create_subprocess_exec(
-                *argv,
-                stdin=asyncio.subprocess.PIPE,
-                stdout=asyncio.subprocess.PIPE,
-                stderr=asyncio.subprocess.PIPE,
-                cwd=cwd,
-                env=env,
-                preexec_fn=preexec_fn,
-            )
-        except (FileNotFoundError, NotADirectoryError) as exc:
-            # The executable resolved but vanished between resolution and spawn, or cwd is
-            # bad — treat as "tool not available" with the underlying reason.
-            raise ToolNotAvailableError(spec.key, spec.executable) from exc
-        except subprocess.SubprocessError as exc:
-            # A preexec_fn failure (CPython transfers it as a SubprocessError) — in practice
-            # strict network isolation refused by the kernel. Fail closed.
-            raise ToolSandboxError(spec.key, str(exc)) from exc
+            preexec_fn = build_preexec_fn(policy, report_fd=report_w)
+            try:
+                proc = await asyncio.create_subprocess_exec(
+                    *argv,
+                    stdin=asyncio.subprocess.PIPE,
+                    stdout=asyncio.subprocess.PIPE,
+                    stderr=asyncio.subprocess.PIPE,
+                    cwd=cwd,
+                    env=env,
+                    preexec_fn=preexec_fn,
+                )
+            except (FileNotFoundError, NotADirectoryError) as exc:
+                # The executable resolved but vanished between resolution and spawn, or cwd is
+                # bad — treat as "tool not available" with the underlying reason.
+                raise ToolNotAvailableError(spec.key, spec.executable) from exc
+            except subprocess.SubprocessError as exc:
+                # A preexec_fn failure (CPython transfers it as a SubprocessError) — in practice
+                # strict network isolation refused by the kernel. Fail closed, and name the
+                # cause the child reported.
+                os.close(report_w)
+                report_w = -1
+                raise ToolSandboxError(spec.key, read_setup_failure(report_r) or str(exc)) from exc
+        finally:
+            os.close(report_r)
+            if report_w != -1:
+                os.close(report_w)
 
         max_output = policy.max_output_bytes
         try:
