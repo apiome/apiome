@@ -175,6 +175,24 @@ response, because a contract's cases can hold real payloads. Checking a payload 
 …/contracts/check` or `…/check-trace`) saves nothing and writes no row; Apiome only counts checks.
 A call that is refused writes no `contracts.*` row; a missing permission writes `permission.denied`.
 
+## Agreements events
+
+Every change to an [agreement](../ship/agreements/agreements-overview.mdx) writes one row, whether it
+came from the API or a key. The target is `agreement/<agreement id>`.
+
+| Event | Recorded when |
+|---|---|
+| `agreements.agreement.create` | A draft agreement is created. |
+| `agreements.agreement.update` | A draft's content is replaced; the detail holds the new `version`. |
+| `agreements.agreement.submit` | A draft is submitted for review. |
+| `agreements.agreement.activate` | An agreement in review is activated. |
+| `agreements.agreement.terminate` | An active agreement is terminated. |
+| `agreements.agreement.delete` | A draft is deleted. |
+
+The detail holds the `agreement_id`, the `version` and, for a status move, `from_status` and
+`to_status`. The terms themselves stay in the agreement's [versions](../ship/agreements/agreements-overview.mdx#versions-and-events),
+and the reason given for a move is kept on the agreement's events.
+
 ## Security probe consent events
 
 [Security probe consent](../ship/contract-testing-and-ci-gates.mdx#grant-consent-before-security-probes)

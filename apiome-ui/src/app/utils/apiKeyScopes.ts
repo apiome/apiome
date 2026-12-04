@@ -27,6 +27,13 @@ export const API_KEY_SCOPE_PACT_VERIFY = 'pact:verify';
 export const API_KEY_SCOPE_CONTRACTS_CHECK = 'contracts:check';
 export const API_KEY_SCOPE_CONTRACTS_READ = 'contracts:read';
 export const API_KEY_SCOPE_CONTRACTS_WRITE = 'contracts:write';
+/**
+ * CAG-1.1 (#6975): agreements (`/v1/tenants/{tenant}/agreements`) — `agreements:read` for reads,
+ * `agreements:write` for drafts and status moves. Accepted here so a key holding them reads fine in
+ * the keys table; the create dialog has no preset for them yet.
+ */
+export const API_KEY_SCOPE_AGREEMENTS_READ = 'agreements:read';
+export const API_KEY_SCOPE_AGREEMENTS_WRITE = 'agreements:write';
 
 export const API_KEY_SCOPE_VOCAB = new Set([
   API_KEY_SCOPE_FULL,
@@ -41,6 +48,8 @@ export const API_KEY_SCOPE_VOCAB = new Set([
   API_KEY_SCOPE_CONTRACTS_CHECK,
   API_KEY_SCOPE_CONTRACTS_READ,
   API_KEY_SCOPE_CONTRACTS_WRITE,
+  API_KEY_SCOPE_AGREEMENTS_READ,
+  API_KEY_SCOPE_AGREEMENTS_WRITE,
 ]);
 
 /** Preset ids for the Control Panel create-key scope picker. */

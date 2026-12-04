@@ -1,0 +1,20 @@
+---
+slug: record-sla-agreements
+title: "Record SLA agreements between organizations"
+description: "Keep each API agreement's parties, terms, dates and status, with every version."
+authors: [apiome]
+---
+
+You can now record the service-level agreements between the organizations that provide and consume an API.
+
+{/* truncate */}
+
+- **In the REST API**: `POST /v1/tenants/{tenant}/agreements` creates a draft with its parties (providers, consumers
+  and observers), its terms (uptime, latency, rate limits and data retention) and its effective dates. See
+  [Agreements overview](/ship/agreements/agreements-overview).
+- **A lifecycle you can trust**: a draft is submitted, then activated, then terminated, and nothing else. Only a draft
+  can be edited or deleted. See [Lifecycle](/ship/agreements/agreements-overview#lifecycle).
+- **Every version kept**: each edit is saved as a version that can't be changed, and each status change is logged
+  with who made it and why. See [Versions and events](/ship/agreements/agreements-overview#versions-and-events).
+- **In the app**: **Settings → Roles** has an **Agreements** row, and API keys can carry `agreements:read` and
+  `agreements:write`. See [Roles](/workspace/roles#the-permission-matrix).

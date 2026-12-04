@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.942.0] - 2026-12-03
+
+### Added
+- **Agreements: the SLA agreement data model and CRUD API (CAG-1.1, #6975).** OpenAPI 1.763.0. An agreement records
+  an API agreement between organizations at `/v1/tenants/{tenant}/agreements`: `parties` (each `provider`,
+  `consumer` or `observer`; at least one provider and one consumer), typed `terms` (a discriminated union on `type`:
+  `uptime`, `latency`, `rate_limit`, `data_retention`), `effective_start` / `effective_end` / `renewal_date`, and a
+  `status`. The Contracts roadmap calls it a contract; that word is taken by saved payload contracts, so the area is
+  named agreements.
+  - `POST` creates a draft, `GET` lists (filters `status`, `party`, `effective_from` / `effective_to`; cursor paging),
+    `GET …/{id}` reads, `PUT …/{id}` replaces a draft's content, `DELETE …/{id}` deletes a draft. Editing or deleting
+    anything but a draft is `409 agreement_not_a_draft`.
+  - `POST …/{id}/submit` (draft → in_review), `…/activate` (in_review → active) and `…/terminate` (active →
+    terminated); any other move is `409 invalid_transition`. `expired` and `violated` are reserved.
+  - Every create and edit writes a write-once version (`GET …/{id}/versions`, `…/versions/{number}`, with a SHA-256
+    `content_hash`); every change writes an event (`GET …/{id}/events`). `ETag: "v<n>"` / `If-Match` guards edits (`412`).
+  - RBAC resource `agreements` (Owner/Admin all; Editor view, create, edit; Viewer view) and API key scopes
+    `agreements:read` / `agreements:write` (apiome-db V480); deleting a draft takes a full-access key. Every write is
+    an `agreements.agreement.*` row in the access audit. Routes are tabled in `docs/agreements-permission-matrix.json`.
+
 ## [1.941.2] - 2026-12-03
 
 ### Fixed

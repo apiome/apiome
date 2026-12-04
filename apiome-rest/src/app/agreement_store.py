@@ -1,0 +1,633 @@
+"""The agreement store — CAG-1.1 (#6975).
+
+Reads and writes ``apiome.agreement``, ``agreement_version`` and ``agreement_event`` (V480).
+
+* **Every write is one transaction** (``db._guarded_tx``): the agreement row, its version snapshot
+  and its event commit together or not at all.
+* **Versions** — creating an agreement writes version 1; every edit writes the next number. A version
+  is a write-once snapshot of the content (title, description, parties, terms, dates) with its
+  SHA-256 :func:`app.agreement_model.content_hash`.
+* **Events** — ``create``, ``update`` and each status transition append one row (from → to, who, why,
+  the version the agreement was at).
+* **Lifecycle** — only a ``draft`` is edited or deleted; :data:`app.agreement_model.TRANSITIONS` is
+  the one table of allowed moves. A move from any other status is :class:`AgreementConflictError`
+  with code ``invalid_transition``.
+* **Concurrency** — a write locks the row (``FOR UPDATE``); an edit may name the version it was
+  based on, and is :class:`AgreementPreconditionError` when the agreement moved on.
+
+Reads take ``execute_query`` (``db.execute_query`` or a transaction cursor twin); writes take ``db``.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import date
+from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
+
+from .agreement_model import TRANSITIONS, AgreementContent, content_hash
+from .consumer_contract_store import ConsumerActor
+from .revision_deprecation import is_uuid_string
+
+__all__ = [
+    "CODE_INVALID_TRANSITION",
+    "CODE_NOT_A_DRAFT",
+    "CODE_NOT_FOUND",
+    "CODE_PRECONDITION_FAILED",
+    "AgreementConflictError",
+    "AgreementNotFoundError",
+    "AgreementPreconditionError",
+    "create_agreement",
+    "delete_agreement",
+    "list_agreements",
+    "list_events",
+    "list_versions",
+    "read_agreement",
+    "read_version",
+    "transition_agreement",
+    "update_agreement",
+]
+
+CODE_NOT_FOUND = "agreement_not_found"
+CODE_VERSION_NOT_FOUND = "agreement_version_not_found"
+CODE_NOT_A_DRAFT = "agreement_not_a_draft"
+CODE_INVALID_TRANSITION = "invalid_transition"
+CODE_PRECONDITION_FAILED = "precondition_failed"
+
+ExecuteQuery = Callable[[str, Tuple[Any, ...]], List[Dict[str, Any]]]
+
+
+class AgreementNotFoundError(LookupError):
+    """No such agreement (or version) in this workspace."""
+
+    def __init__(self, message: str = "Agreement not found.", *, code: str = CODE_NOT_FOUND) -> None:
+        super().__init__(message)
+        self.code = code
+
+
+class AgreementConflictError(ValueError):
+    """The agreement's status does not allow the change.
+
+    Attributes:
+        code: ``agreement_not_a_draft`` or ``invalid_transition``.
+        status: The agreement's current status.
+    """
+
+    def __init__(self, message: str, *, code: str, status: str) -> None:
+        super().__init__(message)
+        self.code = code
+        self.status = status
+
+
+class AgreementPreconditionError(ValueError):
+    """The edit was based on a version that is no longer the current one.
+
+    Attributes:
+        current_version: The agreement's current version number.
+    """
+
+    code = CODE_PRECONDITION_FAILED
+
+    def __init__(self, current_version: int) -> None:
+        super().__init__(f"The agreement is at version {current_version}; reload it and edit again.")
+        self.current_version = current_version
+
+
+# ----------------------------------------------------------------------------------------- reads
+
+_AGREEMENT_COLUMNS = """
+    a.id::text AS id, a.title, a.description, a.status, a.parties, a.terms,
+    a.effective_start, a.effective_end, a.renewal_date, a.current_version AS version,
+    a.created_by_label, a.updated_by_label, a.created_at, a.updated_at
+"""
+
+
+def _out(row: Dict[str, Any]) -> Dict[str, Any]:
+    """An agreement row as the API answers it."""
+    return {
+        "id": row["id"],
+        "title": row["title"],
+        "description": row.get("description"),
+        "status": row["status"],
+        "parties": row["parties"] or [],
+        "terms": row["terms"] or [],
+        "effective_start": row.get("effective_start"),
+        "effective_end": row.get("effective_end"),
+        "renewal_date": row.get("renewal_date"),
+        "version": row["version"],
+        "created_by": row.get("created_by_label"),
+        "updated_by": row.get("updated_by_label"),
+        "created_at": row["created_at"],
+        "updated_at": row["updated_at"],
+    }
+
+
+def read_agreement(execute_query: ExecuteQuery, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
+    """One agreement with its current content.
+
+    Args:
+        execute_query: ``db.execute_query`` or a transaction twin.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+
+    Returns:
+        The agreement (see :func:`_out`).
+
+    Raises:
+        AgreementNotFoundError: No such agreement in this workspace (a malformed id included).
+    """
+    if not is_uuid_string(str(agreement_id)):
+        raise AgreementNotFoundError()
+    rows = execute_query(
+        f"SELECT {_AGREEMENT_COLUMNS} FROM apiome.agreement a WHERE a.tenant_id = %s::uuid AND a.id = %s::uuid",
+        (tenant_id, agreement_id),
+    )
+    if not rows:
+        raise AgreementNotFoundError()
+    return _out(rows[0])
+
+
+def list_agreements(
+    execute_query: ExecuteQuery,
+    tenant_id: str,
+    *,
+    statuses: Sequence[str] = (),
+    party: Optional[str] = None,
+    effective_from: Optional[date] = None,
+    effective_to: Optional[date] = None,
+    limit: int,
+    after: Optional[Tuple[Any, str]] = None,
+) -> List[Dict[str, Any]]:
+    """One page of the workspace's agreements, newest first.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        statuses: Keep only these statuses (none = every status).
+        party: Keep only agreements with a party of exactly this name.
+        effective_from: Keep only agreements in effect on or after this day (no end = open-ended).
+        effective_to: Keep only agreements in effect on or before this day (no start = open-ended).
+        limit: How many rows to read (the route asks for one more than the page to see if there is more).
+        after: ``(created_at, id)`` of the previous page's last row.
+
+    Returns:
+        The agreements (see :func:`_out`), ordered ``created_at DESC, id DESC``.
+    """
+    clauses = ["a.tenant_id = %s::uuid"]
+    params: List[Any] = [tenant_id]
+    if statuses:
+        clauses.append("a.status = ANY(%s::text[])")
+        params.append(list(statuses))
+    if party:
+        clauses.append("a.parties @> %s::jsonb")
+        params.append(json.dumps([{"name": party}]))
+    if effective_from:
+        clauses.append("(a.effective_end IS NULL OR a.effective_end >= %s)")
+        params.append(effective_from)
+    if effective_to:
+        clauses.append("(a.effective_start IS NULL OR a.effective_start <= %s)")
+        params.append(effective_to)
+    if after is not None:
+        clauses.append("(a.created_at, a.id) < (%s, %s::uuid)")
+        params.extend(after)
+    params.append(limit)
+    rows = execute_query(
+        f"SELECT {_AGREEMENT_COLUMNS} FROM apiome.agreement a WHERE {' AND '.join(clauses)} "
+        "ORDER BY a.created_at DESC, a.id DESC LIMIT %s",
+        tuple(params),
+    )
+    return [_out(row) for row in rows]
+
+
+def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:
+    """A version row as the API answers it."""
+    return {
+        "number": row["number"],
+        "title": row["title"],
+        "description": row.get("description"),
+        "parties": row["parties"] or [],
+        "terms": row["terms"] or [],
+        "effective_start": row.get("effective_start"),
+        "effective_end": row.get("effective_end"),
+        "renewal_date": row.get("renewal_date"),
+        "content_hash": row["content_hash"],
+        "author": row.get("author_label"),
+        "created_at": row["created_at"],
+    }
+
+
+_VERSION_COLUMNS = """
+    v.number, v.title, v.description, v.parties, v.terms, v.effective_start, v.effective_end,
+    v.renewal_date, v.content_hash, v.author_label, v.created_at
+"""
+
+
+def list_versions(
+    execute_query: ExecuteQuery,
+    tenant_id: str,
+    agreement_id: str,
+    *,
+    limit: int,
+    before: Optional[int] = None,
+) -> List[Dict[str, Any]]:
+    """One page of an agreement's versions, newest first.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        limit: How many rows to read.
+        before: Only versions numbered below this (the previous page's last number).
+
+    Returns:
+        The versions (see :func:`_version_out`).
+
+    Raises:
+        AgreementNotFoundError: No such agreement.
+    """
+    read_agreement(execute_query, tenant_id, agreement_id)
+    clauses = "v.tenant_id = %s::uuid AND v.agreement_id = %s::uuid"
+    params: List[Any] = [tenant_id, agreement_id]
+    if before is not None:
+        clauses += " AND v.number < %s"
+        params.append(before)
+    params.append(limit)
+    rows = execute_query(
+        f"SELECT {_VERSION_COLUMNS} FROM apiome.agreement_version v WHERE {clauses} ORDER BY v.number DESC LIMIT %s",
+        tuple(params),
+    )
+    return [_version_out(row) for row in rows]
+
+
+def read_version(execute_query: ExecuteQuery, tenant_id: str, agreement_id: str, number: int) -> Dict[str, Any]:
+    """One version snapshot of an agreement.
+
+    Raises:
+        AgreementNotFoundError: No such agreement or version (code ``agreement_version_not_found``).
+    """
+    read_agreement(execute_query, tenant_id, agreement_id)
+    rows = execute_query(
+        f"SELECT {_VERSION_COLUMNS} FROM apiome.agreement_version v "
+        "WHERE v.tenant_id = %s::uuid AND v.agreement_id = %s::uuid AND v.number = %s",
+        (tenant_id, agreement_id, number),
+    )
+    if not rows:
+        raise AgreementNotFoundError(f"Version {number} not found.", code=CODE_VERSION_NOT_FOUND)
+    return _version_out(rows[0])
+
+
+def list_events(
+    execute_query: ExecuteQuery,
+    tenant_id: str,
+    agreement_id: str,
+    *,
+    limit: int,
+    after: Optional[Tuple[Any, str]] = None,
+) -> List[Dict[str, Any]]:
+    """One page of an agreement's events, newest first.
+
+    Args:
+        execute_query: ``db.execute_query``.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        limit: How many rows to read.
+        after: ``(at, id)`` of the previous page's last event.
+
+    Returns:
+        ``{id, action, from_status, to_status, version, reason, actor, at}`` rows.
+
+    Raises:
+        AgreementNotFoundError: No such agreement.
+    """
+    read_agreement(execute_query, tenant_id, agreement_id)
+    clauses = "e.tenant_id = %s::uuid AND e.agreement_id = %s::uuid"
+    params: List[Any] = [tenant_id, agreement_id]
+    if after is not None:
+        clauses += " AND (e.at, e.id) < (%s, %s::uuid)"
+        params.extend(after)
+    params.append(limit)
+    rows = execute_query(
+        "SELECT e.id::text AS id, e.action, e.from_status, e.to_status, e.version, e.reason, "
+        "e.actor_label AS actor, e.at FROM apiome.agreement_event e "
+        f"WHERE {clauses} ORDER BY e.at DESC, e.id DESC LIMIT %s",
+        tuple(params),
+    )
+    return [dict(row) for row in rows]
+
+
+# ---------------------------------------------------------------------------------------- writes
+
+
+def _cursor_query(cursor: Any) -> ExecuteQuery:
+    """An ``execute_query`` twin running on the transaction's cursor, so a read sees its writes."""
+
+    def run(query: str, params: Tuple[Any, ...]) -> List[Dict[str, Any]]:
+        cursor.execute(query, params)
+        return [dict(row) for row in cursor.fetchall()]
+
+    return run
+
+
+def _user_id(actor: ConsumerActor) -> Optional[str]:
+    """The acting user's id when a person acted (an API key stores no user)."""
+    if actor.kind != "user" or not actor.user_id or not is_uuid_string(str(actor.user_id)):
+        return None
+    return str(actor.user_id)
+
+
+def _label(actor: ConsumerActor) -> str:
+    """The acting principal as text, kept after the user row is gone."""
+    return actor.label or "unknown"
+
+
+def _insert_version(
+    cursor: Any, tenant_id: str, agreement_id: str, number: int, content: AgreementContent, actor: ConsumerActor
+) -> None:
+    """Write the write-once snapshot ``number`` of the content."""
+    snap = content.snapshot()
+    cursor.execute(
+        """
+        INSERT INTO apiome.agreement_version
+          (tenant_id, agreement_id, number, title, description, parties, terms,
+           effective_start, effective_end, renewal_date, content_hash, author_id, author_label)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::uuid, %s)
+        """,
+        (
+            tenant_id,
+            agreement_id,
+            number,
+            snap["title"],
+            snap["description"],
+            json.dumps(snap["parties"]),
+            json.dumps(snap["terms"]),
+            snap["effective_start"],
+            snap["effective_end"],
+            snap["renewal_date"],
+            content_hash(snap),
+            _user_id(actor),
+            _label(actor),
+        ),
+    )
+
+
+def _insert_event(
+    cursor: Any,
+    tenant_id: str,
+    agreement_id: str,
+    action: str,
+    from_status: Optional[str],
+    to_status: str,
+    version: int,
+    actor: ConsumerActor,
+    reason: Optional[str] = None,
+) -> None:
+    """Append one lifecycle event."""
+    cursor.execute(
+        """
+        INSERT INTO apiome.agreement_event
+          (tenant_id, agreement_id, action, from_status, to_status, version, reason, actor_id, actor_label)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s::uuid, %s)
+        """,
+        (
+            tenant_id,
+            agreement_id,
+            action,
+            from_status,
+            to_status,
+            version,
+            (reason or "").strip() or None,
+            _user_id(actor),
+            _label(actor),
+        ),
+    )
+
+
+def _lock(cursor: Any, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
+    """Lock an agreement's row for a change and return its status and version.
+
+    Raises:
+        AgreementNotFoundError: No such agreement in this workspace.
+    """
+    if not is_uuid_string(str(agreement_id)):
+        raise AgreementNotFoundError()
+    cursor.execute(
+        "SELECT status, current_version FROM apiome.agreement WHERE tenant_id = %s::uuid AND id = %s::uuid FOR UPDATE",
+        (tenant_id, agreement_id),
+    )
+    row = cursor.fetchone()
+    if row is None:
+        raise AgreementNotFoundError()
+    return dict(row)
+
+
+def _require_draft(locked: Dict[str, Any], doing: str) -> None:
+    """Refuse a change only a draft allows."""
+    if locked["status"] != "draft":
+        raise AgreementConflictError(
+            f"Only a draft agreement can be {doing}; this one is {locked['status']}.",
+            code=CODE_NOT_A_DRAFT,
+            status=locked["status"],
+        )
+
+
+def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, actor: ConsumerActor) -> Dict[str, Any]:
+    """Save a new draft with version 1 and a ``create`` event.
+
+    Args:
+        db: The database (``_guarded_tx``).
+        tenant_id: The caller's tenant.
+        content: The validated content.
+        actor: Who creates it.
+
+    Returns:
+        The agreement (see :func:`read_agreement`).
+    """
+    snap = content.snapshot()
+
+    def work(cursor: Any) -> Dict[str, Any]:
+        cursor.execute(
+            """
+            INSERT INTO apiome.agreement
+              (tenant_id, title, description, status, parties, terms, effective_start, effective_end,
+               renewal_date, current_version, created_by, updated_by, created_by_label, updated_by_label)
+            VALUES (%s::uuid, %s, %s, 'draft', %s::jsonb, %s::jsonb, %s, %s, %s, 1, %s::uuid, %s::uuid, %s, %s)
+            RETURNING id::text AS id
+            """,
+            (
+                tenant_id,
+                snap["title"],
+                snap["description"],
+                json.dumps(snap["parties"]),
+                json.dumps(snap["terms"]),
+                snap["effective_start"],
+                snap["effective_end"],
+                snap["renewal_date"],
+                _user_id(actor),
+                _user_id(actor),
+                _label(actor),
+                _label(actor),
+            ),
+        )
+        agreement_id = dict(cursor.fetchone())["id"]
+        _insert_version(cursor, tenant_id, agreement_id, 1, content, actor)
+        _insert_event(cursor, tenant_id, agreement_id, "create", None, "draft", 1, actor)
+        return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
+
+    return db._guarded_tx(work)
+
+
+def update_agreement(
+    db: Any,
+    tenant_id: str,
+    agreement_id: str,
+    content: AgreementContent,
+    *,
+    actor: ConsumerActor,
+    expected_version: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Replace a draft's content: the next version and an ``update`` event.
+
+    Args:
+        db: The database.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        content: The whole new content.
+        actor: Who edits it.
+        expected_version: The version the edit was based on (from ``If-Match``); ``None`` skips the check.
+
+    Returns:
+        The agreement after the edit.
+
+    Raises:
+        AgreementNotFoundError: No such agreement.
+        AgreementConflictError: It is not a draft (``agreement_not_a_draft``).
+        AgreementPreconditionError: ``expected_version`` is not the current version.
+    """
+    snap = content.snapshot()
+
+    def work(cursor: Any) -> Dict[str, Any]:
+        locked = _lock(cursor, tenant_id, agreement_id)
+        _require_draft(locked, "edited")
+        current = int(locked["current_version"])
+        if expected_version is not None and expected_version != current:
+            raise AgreementPreconditionError(current)
+        number = current + 1
+        cursor.execute(
+            """
+            UPDATE apiome.agreement
+               SET title = %s, description = %s, parties = %s::jsonb, terms = %s::jsonb,
+                   effective_start = %s, effective_end = %s, renewal_date = %s, current_version = %s,
+                   updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = %s::uuid AND id = %s::uuid
+            """,
+            (
+                snap["title"],
+                snap["description"],
+                json.dumps(snap["parties"]),
+                json.dumps(snap["terms"]),
+                snap["effective_start"],
+                snap["effective_end"],
+                snap["renewal_date"],
+                number,
+                _user_id(actor),
+                _label(actor),
+                tenant_id,
+                agreement_id,
+            ),
+        )
+        _insert_version(cursor, tenant_id, agreement_id, number, content, actor)
+        _insert_event(cursor, tenant_id, agreement_id, "update", "draft", "draft", number, actor)
+        return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
+
+    return db._guarded_tx(work)
+
+
+def transition_agreement(
+    db: Any,
+    tenant_id: str,
+    agreement_id: str,
+    action: str,
+    *,
+    actor: ConsumerActor,
+    reason: Optional[str] = None,
+) -> Dict[str, Any]:
+    """Move an agreement along its lifecycle and record the event.
+
+    Args:
+        db: The database.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        action: A key of :data:`app.agreement_model.TRANSITIONS` (``submit``, ``activate``, ``terminate``).
+        actor: Who moves it.
+        reason: Why, kept on the event.
+
+    Returns:
+        The agreement after the move.
+
+    Raises:
+        ValueError: An unknown action (a programming error).
+        AgreementNotFoundError: No such agreement.
+        AgreementConflictError: The agreement is not in the status the action starts from
+            (``invalid_transition``).
+    """
+    if action not in TRANSITIONS:
+        raise ValueError(f"unknown agreement transition {action!r}")
+    from_status, to_status = TRANSITIONS[action]
+
+    def work(cursor: Any) -> Dict[str, Any]:
+        locked = _lock(cursor, tenant_id, agreement_id)
+        if locked["status"] != from_status:
+            raise AgreementConflictError(
+                f"Cannot {action} an agreement that is {locked['status']}; it must be {from_status}.",
+                code=CODE_INVALID_TRANSITION,
+                status=locked["status"],
+            )
+        cursor.execute(
+            """
+            UPDATE apiome.agreement
+               SET status = %s, updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
+             WHERE tenant_id = %s::uuid AND id = %s::uuid
+            """,
+            (to_status, _user_id(actor), _label(actor), tenant_id, agreement_id),
+        )
+        _insert_event(
+            cursor,
+            tenant_id,
+            agreement_id,
+            action,
+            from_status,
+            to_status,
+            int(locked["current_version"]),
+            actor,
+            reason,
+        )
+        return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
+
+    return db._guarded_tx(work)
+
+
+def delete_agreement(db: Any, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
+    """Delete a draft with its versions and events.
+
+    Args:
+        db: The database.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+
+    Returns:
+        ``{"id", "version"}`` of the deleted agreement.
+
+    Raises:
+        AgreementNotFoundError: No such agreement.
+        AgreementConflictError: It is not a draft (``agreement_not_a_draft``).
+    """
+
+    def work(cursor: Any) -> Dict[str, Any]:
+        locked = _lock(cursor, tenant_id, agreement_id)
+        _require_draft(locked, "deleted")
+        cursor.execute(
+            "DELETE FROM apiome.agreement WHERE tenant_id = %s::uuid AND id = %s::uuid",
+            (tenant_id, agreement_id),
+        )
+        return {"id": str(agreement_id), "version": int(locked["current_version"])}
+
+    return db._guarded_tx(work)

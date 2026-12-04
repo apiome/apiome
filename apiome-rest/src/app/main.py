@@ -199,6 +199,7 @@ from .contract_check_routes import router as contract_check_router
 from .contract_public_check_routes import router as contract_public_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
+from .agreement_routes import router as agreement_router
 from .contract_badge_routes import public_router as contract_public_badge_router
 from .contract_badge_routes import router as contract_badge_router
 from .contract_run_routes import router as contract_run_router
@@ -513,6 +514,8 @@ app.include_router(contract_workspace_run_router)
 app.include_router(contract_settings_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
+# agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
+app.include_router(agreement_router)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).
 app.include_router(contract_run_router)
 # contract_badge_router: where a saved contract's README badge is (SCT-7.3, #7414).

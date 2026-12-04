@@ -182,13 +182,13 @@ describe('RolesClient (#3611)', () => {
     const headers = within(matrix).getAllByRole('columnheader').map((h) => h.textContent);
     expect(headers).toEqual(['Resource', 'View', 'Create', 'Edit', 'Delete', 'Publish', 'Manage']);
 
-    // 17 content resources x 5 actions + Document storage's Manage (COA-5.15) = 86 toggle cells,
-    // plus the 18 row toggles HIVE-5.3 added — the tri-state control that grants or revokes a
+    // 18 content resources x 5 actions + Document storage's Manage (COA-5.15) = 91 toggle cells,
+    // plus the 19 row toggles HIVE-5.3 added — the tri-state control that grants or revokes a
     // whole resource at once.
     const toggles = within(matrix).getAllByRole('button');
-    expect(toggles).toHaveLength(104);
+    expect(toggles).toHaveLength(110);
     expect(toggles.filter((button) => button.getAttribute('aria-pressed') !== null)).toHaveLength(
-      104
+      110
     );
   });
 });

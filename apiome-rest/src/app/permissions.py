@@ -49,6 +49,9 @@ class Resource:
     #: Saved contracts, their cases, revisions, runs and the area's settings (SCT-1.4, #7377). Its
     #: ``delete`` is the Contracts admin permission (deleting a contract, saving the settings).
     CONTRACTS = "contracts"
+    #: SLA agreements: drafts, their versions, events and status moves (CAG-1.1, #6975). Its
+    #: ``delete`` deletes a draft; submit, activate and terminate are ``edit``.
+    AGREEMENTS = "agreements"
     #: Where the tenant's documents are kept (COA-5.15, #7092). Its only action is ``manage``.
     DOCUMENT_STORE = "document_store"
 
@@ -85,6 +88,7 @@ RESOURCES = frozenset(
         Resource.TEAMS,
         Resource.PACTS,
         Resource.CONTRACTS,
+        Resource.AGREEMENTS,
         Resource.DOCUMENT_STORE,
     }
 )

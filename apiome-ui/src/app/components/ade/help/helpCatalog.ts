@@ -1287,6 +1287,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['landing', 'status strip', 'failing', 'never run', 'unchecked', 'verdict', 'tab row', 'start something', 'version policy', 'owner'],
   },
   {
+    id: 'agreements-overview',
+    title: 'Agreements overview',
+    summary: 'SLA agreements between organizations: parties, typed terms, dates, lifecycle, versions and events.',
+    page: 'apiome-docs/docs/ship/agreements/agreements-overview.mdx',
+    section: 'reference',
+    keywords: ['sla', 'uptime', 'latency', 'rate limit', 'data retention', 'provider', 'consumer', 'observer', 'submit', 'activate', 'terminate', 'draft', 'agreements:read', 'agreements:write'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',
@@ -2648,7 +2656,7 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'Create scoped keys for REST access, copy the secret once, rotate before expiry, and disable or delete keys.',
     page: 'apiome-docs/docs/workspace/api-keys.mdx',
     section: 'reference',
-    keywords: ['scopes', 'diff:read', 'lint:read', 'usage:ingest', 'registry:read', 'registry:write', 'schema registry', 'pact:read', 'pact:publish', 'pact:verify', 'pact broker', 'contracts:check', 'contracts:read', 'contracts:write', 'contract tests', 'revoke', 'bearer', 'x-api-key', 'ci token'],
+    keywords: ['scopes', 'diff:read', 'lint:read', 'usage:ingest', 'registry:read', 'registry:write', 'schema registry', 'pact:read', 'pact:publish', 'pact:verify', 'pact broker', 'contracts:check', 'contracts:read', 'contracts:write', 'contract tests', 'agreements:read', 'agreements:write', 'revoke', 'bearer', 'x-api-key', 'ci token'],
   },
   {
     id: 'tenants',

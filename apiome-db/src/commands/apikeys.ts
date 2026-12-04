@@ -9,7 +9,8 @@ import { confirmDestructive, isUuid } from "../util.js";
 /**
  * Allowed workspace API key scopes (CTG-2.3 / #4473; `usage:ingest` RDG-1.2 / #5760;
  * `registry:read` / `registry:write` CDG-4.3 / #5975; `pact:read` / `pact:publish` / `pact:verify`
- * PFX-4.2 / #6939; `contracts:check` / `contracts:read` / `contracts:write` SCT-1.4 / #7377).
+ * PFX-4.2 / #6939; `contracts:check` / `contracts:read` / `contracts:write` SCT-1.4 / #7377;
+ * `agreements:read` / `agreements:write` CAG-1.1 / #6975).
  */
 export const API_KEY_SCOPE_VOCAB = new Set([
   "*",
@@ -24,6 +25,8 @@ export const API_KEY_SCOPE_VOCAB = new Set([
   "contracts:check",
   "contracts:read",
   "contracts:write",
+  "agreements:read",
+  "agreements:write",
 ]);
 
 /**

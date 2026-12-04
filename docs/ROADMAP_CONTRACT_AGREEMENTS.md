@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.1 ([#957](https://github.com/apiome/private-suite/issues/402)) | Contract Data Model & CRUD API | Core contract entity with lifecycle states and versioning | `enhancement`, `contracts`, `mvp`, `rest` | Yes |
 | 1.2 ([#958](https://github.com/apiome/private-suite/issues/403)) | SLA Definition Editor | Visual editor for defining SLA terms (uptime, latency, rate limits) | `enhancement`, `contracts`, `mvp` | Yes |
 | 1.3 ([#959](https://github.com/apiome/private-suite/issues/404)) | Contract Template Library | Pre-built and custom templates for common agreement types | `enhancement`, `contracts`, `mvp` | Yes |
 | 1.4 ([#960](https://github.com/apiome/private-suite/issues/405)) | Contract Negotiation Workflow | Multi-party review, comment, and approval flow | `enhancement`, `contracts` | No |
@@ -82,7 +81,9 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 ### Detailed Issue Descriptions
 
-#### 1.1 · [#6975](https://github.com/apiome/apiome/issues/6975) ([#957](https://github.com/apiome/private-suite/issues/402)) — Contract Data Model & CRUD API
+#### ✅ 1.1 · [#6975](https://github.com/apiome/apiome/issues/6975) ([#957](https://github.com/apiome/private-suite/issues/402)) — Contract Data Model & CRUD API — Complete
+
+**Shipped:** (apiome-rest 1.942.0 / OpenAPI 1.763.0, apiome-db 0.308.0 V480, apiome-ui 0.774.0, apiome-docs 0.697.0.) Named **agreements**, because SCT owns `contract`, `/contracts` and `contracts:*`: tables `agreement`, `agreement_version` (write-once snapshots with a content hash) and `agreement_event` (append-only lifecycle log); routes under `/v1/tenants/{tenant}/agreements` (CRUD, `submit` / `activate` / `terminate`, `versions`, `events`); RBAC resource `agreements` and scopes `agreements:read` / `agreements:write`; `docs/agreements-permission-matrix.json`. REST and DB only; the screens come with 1.2 and 1.6. The create-key dialog has no preset for the agreements scopes yet. Docs: `ship/agreements/agreements-overview.mdx`.
 
 The contract data model is the foundation of the Contracts product. A contract entity contains parties (provider and consumer organizations), terms (an array of SLA clauses), effective dates (start, end, renewal date), status (draft, in-review, active, expired, terminated, violated), and version history. Each contract revision is stored as an immutable snapshot, enabling full audit of how terms evolved during negotiation.
 

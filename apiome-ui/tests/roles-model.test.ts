@@ -121,6 +121,7 @@ describe('the permission vocabulary', () => {
       'teams',
       'pacts',
       'contracts',
+      'agreements',
       'document_store',
     ]);
     expect(ACTIONS.map((action) => action.key)).toEqual([
@@ -131,8 +132,8 @@ describe('the permission vocabulary', () => {
       'publish',
       'manage',
     ]);
-    // 17 content resources × 5 actions, plus document_store:manage.
-    expect(TOTAL_CELLS).toBe(86);
+    // 18 content resources × 5 actions, plus document_store:manage.
+    expect(TOTAL_CELLS).toBe(91);
   });
 
   it('gives a setting resource one action, manage, and content resources none of it (COA-5.15)', () => {
@@ -247,7 +248,7 @@ describe('what makes a draft dirty', () => {
   });
 
   it('counts the cells that are on against the whole matrix', () => {
-    expect(describeCellsOn(new Set(['projects:view']))).toBe('1 of 86 cells on');
+    expect(describeCellsOn(new Set(['projects:view']))).toBe('1 of 91 cells on');
   });
 });
 

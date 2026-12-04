@@ -1,0 +1,163 @@
+{
+  "$comment": "Every route of the agreements area (CAG-1.1, #6975): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
+  "roles": {
+    "viewer": {
+      "label": "Viewer",
+      "tenantAdmin": false,
+      "grants": [
+        "agreements:view"
+      ]
+    },
+    "editor": {
+      "label": "Editor",
+      "tenantAdmin": false,
+      "grants": [
+        "agreements:view",
+        "agreements:create",
+        "agreements:edit"
+      ]
+    },
+    "admin": {
+      "label": "Admin",
+      "tenantAdmin": false,
+      "grants": [
+        "agreements:view",
+        "agreements:create",
+        "agreements:edit",
+        "agreements:delete"
+      ]
+    },
+    "owner": {
+      "label": "Owner",
+      "tenantAdmin": true,
+      "grants": [
+        "agreements:view",
+        "agreements:create",
+        "agreements:edit",
+        "agreements:delete"
+      ]
+    }
+  },
+  "scopes": {
+    "agreements:read": "Reads of agreements, their versions and events.",
+    "agreements:write": "Create and edit drafts; submit, activate and terminate."
+  },
+  "routes": [
+    {
+      "id": "list",
+      "label": "List agreements",
+      "issue": 6975,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "create",
+      "label": "Create an agreement",
+      "issue": 6975,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements",
+      "permission": "agreements:create",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.create"
+    },
+    {
+      "id": "read",
+      "label": "Read an agreement",
+      "issue": 6975,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "single-resource"
+    },
+    {
+      "id": "update",
+      "label": "Edit a draft agreement",
+      "issue": 6975,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.update"
+    },
+    {
+      "id": "delete",
+      "label": "Delete a draft agreement",
+      "issue": 6975,
+      "method": "DELETE",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}",
+      "permission": "agreements:delete",
+      "scope": null,
+      "audit": "agreements.agreement.delete",
+      "why": "Deleting removes the draft and its history, so only a full-access key may do it."
+    },
+    {
+      "id": "submit",
+      "label": "Submit an agreement for review",
+      "issue": 6975,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/submit",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.submit"
+    },
+    {
+      "id": "activate",
+      "label": "Activate an agreement",
+      "issue": 6975,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/activate",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.activate"
+    },
+    {
+      "id": "terminate",
+      "label": "Terminate an agreement",
+      "issue": 6975,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/terminate",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.terminate"
+    },
+    {
+      "id": "versions",
+      "label": "List an agreement's versions",
+      "issue": 6975,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/versions",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "version",
+      "label": "Read an agreement version",
+      "issue": 6975,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/versions/{n}",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "single-resource"
+    },
+    {
+      "id": "events",
+      "label": "List an agreement's events",
+      "issue": 6975,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/events",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    }
+  ]
+}

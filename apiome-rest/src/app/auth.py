@@ -5,8 +5,8 @@ Supports both JWT tokens (from NextAuth) and API keys for authentication.
 API keys may carry machine scopes (CTG-2.3 / #4473): ``*`` (full access),
 ``diff:read``, ``lint:read``, ``usage:ingest`` (RDG-1.2 / #5760), ``registry:read`` /
 ``registry:write`` (CDG-4.3 / #5975), ``pact:read`` / ``pact:publish`` / ``pact:verify``
-(PFX-4.2 / #6939) and ``contracts:check`` / ``contracts:read`` / ``contracts:write`` (SCT-1.4 /
-#7377). Restricted keys are allowlisted by method+path.
+(PFX-4.2 / #6939), ``contracts:check`` / ``contracts:read`` / ``contracts:write`` (SCT-1.4 /
+#7377) and ``agreements:read`` / ``agreements:write`` (CAG-1.1 / #6975). Restricted keys are allowlisted by method+path.
 
 A route may appear in the allowlist more than once, each entry naming a different acceptable
 scope: the deploy gate (CTG-4.5 / #4502) is a read over lint grades *and* breaking classification,
@@ -96,6 +96,13 @@ API_KEY_SCOPE_PACT_VERIFY = "pact:verify"
 API_KEY_SCOPE_CONTRACTS_CHECK = "contracts:check"
 API_KEY_SCOPE_CONTRACTS_READ = "contracts:read"
 API_KEY_SCOPE_CONTRACTS_WRITE = "contracts:write"
+#: CAG-1.1 (#6975, V480): SLA agreements at ``/v1/tenants/{tenant}/agreements``. Every route is tabled
+#: in ``docs/agreements-permission-matrix.json``; ``tests/test_agreements_permission_matrix.py`` proves
+#: the allowlist below matches it. ``agreements:read`` admits the list, an agreement, its versions and
+#: events; ``agreements:write`` creating and editing drafts and the submit / activate / terminate
+#: moves. Deleting a draft takes a full-access key.
+API_KEY_SCOPE_AGREEMENTS_READ = "agreements:read"
+API_KEY_SCOPE_AGREEMENTS_WRITE = "agreements:write"
 
 #: Every route of the Confluent-compatible registry mount (CDG-4.3).
 _REGISTRY_SCHEMA_PATH = r"^/registry/schema/[^/]+"
@@ -111,6 +118,9 @@ _PACT_VERSION_BRANCH_PATH = _PACT_BROKER_PATH + r"/pacticipants/[^/]+/branches/.
 #: The Contracts collection (SCT-1.4) and one saved contract under it, addressed by its slug.
 _CONTRACTS_PATH = r"^/v1/tenants/[^/]+/contracts"
 _CONTRACT_PATH = _CONTRACTS_PATH + r"/[^/]+"
+#: The agreements collection (CAG-1.1) and one agreement under it, addressed by its id.
+_AGREEMENTS_PATH = r"^/v1/tenants/[^/]+/agreements"
+_AGREEMENT_PATH = _AGREEMENTS_PATH + r"/[^/]+"
 
 #: (HTTP method, path regex) → an acceptable scope for restricted machine keys. A route may have
 #: several entries; holding **any** of the matched scopes admits the call.
@@ -315,6 +325,15 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("PUT", re.compile(_CONTRACT_PATH + r"/file/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
     ("PUT", re.compile(_CONTRACT_PATH + r"/schedule/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
     ("DELETE", re.compile(_CONTRACT_PATH + r"/schedule/?$"), API_KEY_SCOPE_CONTRACTS_WRITE),
+    # CAG-1.1 (#6975): agreements. agreements:read — the list, an agreement, its versions and events.
+    ("GET", re.compile(_AGREEMENTS_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("GET", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("GET", re.compile(_AGREEMENT_PATH + r"/(versions|events)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("GET", re.compile(_AGREEMENT_PATH + r"/versions/[^/]+/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    # agreements:write — create and edit drafts, and the status moves.
+    ("POST", re.compile(_AGREEMENTS_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("PUT", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/(submit|activate|terminate)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
 )
 
 

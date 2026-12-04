@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.762.2
+  version: 1.763.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -23930,6 +23930,914 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for readarevisionresponse422.
+  /v1/tenants/{tenant_slug}/agreements:
+    get:
+      tags:
+      - agreements
+      summary: List agreements
+      description: 'One page of the workspace''s agreements, newest first.
+
+
+        Filters: `status` (repeat for several), `party` (a party with exactly this name),
+        and `effective_from` / `effective_to` (agreements in effect at some point in
+        the range; an agreement with no start or end date is open-ended on that side).
+        Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: list_workspace_agreements_v1_tenants__tenant_slug__agreements_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: array
+            items:
+              enum:
+              - draft
+              - in_review
+              - active
+              - expired
+              - terminated
+              - violated
+              type: string
+            description: Listagreementsstatus schema.
+          - type: 'null'
+            description: Listagreementsstatus schema.
+          description: Keep only these statuses.
+          title: Status
+        description: Keep only these statuses.
+      - name: party
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listagreementsparty schema.
+          - type: 'null'
+            description: Listagreementsparty schema.
+          description: Keep only agreements with this party.
+          title: Party
+        description: Keep only agreements with this party.
+      - name: effective_from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Listagreementseffectivefrom schema.
+          - type: 'null'
+            description: Listagreementseffectivefrom schema.
+          description: In effect on or after this day.
+          title: Effective From
+        description: In effect on or after this day.
+      - name: effective_to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Listagreementseffectiveto schema.
+          - type: 'null'
+            description: Listagreementseffectiveto schema.
+          description: In effect on or before this day.
+          title: Effective To
+        description: In effect on or before this day.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listagreementscursor schema.
+          - type: 'null'
+            description: Listagreementscursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listagreementsauthorization schema.
+          - type: 'null'
+            description: Listagreementsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listagreements Xapikey schema.
+          - type: 'null'
+            description: Listagreements Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list agreements.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementPage'
+                description: Response payload for listagreementsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listagreementsresponse422.
+    post:
+      tags:
+      - agreements
+      summary: Create an agreement
+      description: Create a draft agreement with its parties (at least one provider
+        and one consumer), its terms and its effective dates. Writes version 1 and a
+        `create` event. `ETag` is the version. Requires `agreements:create`; API keys
+        need `agreements:write`.
+      operationId: create_workspace_agreement_v1_tenants__tenant_slug__agreements_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createanagreementauthorization schema.
+          - type: 'null'
+            description: Createanagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createanagreement Xapikey schema.
+          - type: 'null'
+            description: Createanagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementCreateBody'
+              description: Request body for createanagreementrequest.
+        description: Request body for create an agreement.
+      responses:
+        '201':
+          description: Successful response for create an agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for createanagreementresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for createanagreementresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement
+      description: 'An agreement with its current terms. `ETag` is the current version:
+        send it as `If-Match` on an edit. Requires `agreements:view`; API keys need
+        `agreements:read`.'
+      operationId: read_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementauthorization schema.
+          - type: 'null'
+            description: Readanagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreement Xapikey schema.
+          - type: 'null'
+            description: Readanagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for readanagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementresponse422.
+    put:
+      tags:
+      - agreements
+      summary: Edit a draft agreement
+      description: 'Replace a draft''s whole content. Writes the next version and an
+        `update` event. Only a draft can be edited (`409 agreement_not_a_draft`). With
+        `If-Match: "v<n>"` the edit is `412` when the agreement is no longer at version
+        n. Requires `agreements:edit`; API keys need `agreements:write`.'
+      operationId: update_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: If-Match
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editadraftagreement If Match schema.
+          - type: 'null'
+            description: Editadraftagreement If Match schema.
+          title: If-Match
+          description: If-Match schema.
+        description: ETag of the resource version being updated (optimistic concurrency).
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editadraftagreementauthorization schema.
+          - type: 'null'
+            description: Editadraftagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Editadraftagreement Xapikey schema.
+          - type: 'null'
+            description: Editadraftagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementUpdateBody'
+              description: Request body for editadraftagreementrequest.
+        description: Request body for edit a draft agreement.
+      responses:
+        '200':
+          description: Successful response for edit a draft agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for editadraftagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for editadraftagreementresponse422.
+    delete:
+      tags:
+      - agreements
+      summary: Delete a draft agreement
+      description: 'Delete a draft with its versions and events. Any other status is
+        `409 agreement_not_a_draft`: an agreement that was ever submitted keeps its
+        history. Requires `agreements:delete`; API keys need full access.'
+      operationId: delete_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__delete
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteadraftagreementauthorization schema.
+          - type: 'null'
+            description: Deleteadraftagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Deleteadraftagreement Xapikey schema.
+          - type: 'null'
+            description: Deleteadraftagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for delete a draft agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementDeletedOut'
+                description: Response payload for deleteadraftagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for deleteadraftagreementresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/submit:
+    post:
+      tags:
+      - agreements
+      summary: Submit an agreement for review
+      description: Move a draft to `in_review`. Any other status is `409 invalid_transition`.
+        An optional `reason` is kept on the event. Requires `agreements:edit`; API keys
+        need `agreements:write`.
+      operationId: submit_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__submit_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Submitanagreementforreviewauthorization schema.
+          - type: 'null'
+            description: Submitanagreementforreviewauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Submitanagreementforreview Xapikey schema.
+          - type: 'null'
+            description: Submitanagreementforreview Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AgreementTransitionBody'
+              - type: 'null'
+                description: Request body for submitanagreementforreviewrequest.
+              title: Body
+              description: Body schema.
+        description: Request body for submit an agreement for review.
+      responses:
+        '200':
+          description: Successful response for submit an agreement for review.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for submitanagreementforreviewresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for submitanagreementforreviewresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/activate:
+    post:
+      tags:
+      - agreements
+      summary: Activate an agreement
+      description: 'Move an agreement in review to `active`. A draft must be submitted
+        first: any status but `in_review` is `409 invalid_transition`. Requires `agreements:edit`;
+        API keys need `agreements:write`.'
+      operationId: activate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__activate_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Activateanagreementauthorization schema.
+          - type: 'null'
+            description: Activateanagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Activateanagreement Xapikey schema.
+          - type: 'null'
+            description: Activateanagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AgreementTransitionBody'
+              - type: 'null'
+                description: Request body for activateanagreementrequest.
+              title: Body
+              description: Body schema.
+        description: Request body for activate an agreement.
+      responses:
+        '200':
+          description: Successful response for activate an agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for activateanagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for activateanagreementresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/terminate:
+    post:
+      tags:
+      - agreements
+      summary: Terminate an agreement
+      description: Move an active agreement to `terminated`. Any other status is `409
+        invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.
+      operationId: terminate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__terminate_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Terminateanagreementauthorization schema.
+          - type: 'null'
+            description: Terminateanagreementauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Terminateanagreement Xapikey schema.
+          - type: 'null'
+            description: Terminateanagreement Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AgreementTransitionBody'
+              - type: 'null'
+                description: Request body for terminateanagreementrequest.
+              title: Body
+              description: Body schema.
+        description: Request body for terminate an agreement.
+      responses:
+        '200':
+          description: Successful response for terminate an agreement.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for terminateanagreementresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for terminateanagreementresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions:
+    get:
+      tags:
+      - agreements
+      summary: List an agreement's versions
+      description: 'The agreement''s write-once version snapshots, newest first: how
+        its terms evolved. Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: list_agreement_versions_v1_tenants__tenant_slug__agreements__agreement_id__versions_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsversionscursor schema.
+          - type: 'null'
+            description: Listanagreementsversionscursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsversionsauthorization schema.
+          - type: 'null'
+            description: Listanagreementsversionsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsversions Xapikey schema.
+          - type: 'null'
+            description: Listanagreementsversions Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list an agreement's versions.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementVersionPage'
+                description: Response payload for listanagreementsversionsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listanagreementsversionsresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions/{number}:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement version
+      description: One version snapshot. Requires `agreements:view`; API keys need `agreements:read`.
+      operationId: read_agreement_version_v1_tenants__tenant_slug__agreements__agreement_id__versions__number__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: number
+        in: path
+        required: true
+        schema:
+          type: integer
+          minimum: 1
+          description: The version number.
+          title: Number
+        description: The version number.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementversionauthorization schema.
+          - type: 'null'
+            description: Readanagreementversionauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementversion Xapikey schema.
+          - type: 'null'
+            description: Readanagreementversion Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement version.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementVersionOut'
+                description: Response payload for readanagreementversionresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementversionresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/events:
+    get:
+      tags:
+      - agreements
+      summary: List an agreement's events
+      description: 'What happened to the agreement, newest first: created, edited, and
+        each status move with who made it and why. Requires `agreements:view`; API keys
+        need `agreements:read`.'
+      operationId: list_agreement_events_v1_tenants__tenant_slug__agreements__agreement_id__events_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementseventscursor schema.
+          - type: 'null'
+            description: Listanagreementseventscursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementseventsauthorization schema.
+          - type: 'null'
+            description: Listanagreementseventsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsevents Xapikey schema.
+          - type: 'null'
+            description: Listanagreementsevents Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list an agreement's events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementEventPage'
+                description: Response payload for listanagreementseventsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listanagreementseventsresponse422.
   /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs:
     post:
       tags:
@@ -126313,6 +127221,573 @@ components:
         \ failed the tool's input schema.\n    quota_rejections: Refused by a rate\
         \ limit or daily cap (AGX-3.2).\n    internal_errors: Failed inside the MCP\
         \ runtime."
+    AgreementCreateBody:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: The agreement's title.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            description: Request body for agreement create.
+          - type: 'null'
+            description: Request body for agreement create.
+          title: Description
+          description: What the agreement is for.
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          maxItems: 50
+          minItems: 2
+          title: Parties
+          description: 'The organizations taking part: at least one provider and one consumer.'
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          maxItems: 200
+          title: Terms
+          description: The SLA clauses.
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement create.
+          - type: 'null'
+            description: Request body for agreement create.
+          title: Effective Start
+          description: The first day the agreement is in effect.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement create.
+          - type: 'null'
+            description: Request body for agreement create.
+          title: Effective End
+          description: The last day; on or after the start.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement create.
+          - type: 'null'
+            description: Request body for agreement create.
+          title: Renewal Date
+          description: When the agreement is up for renewal.
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - parties
+      title: AgreementCreateBody
+      description: 'The body of ``POST …/agreements``: a new draft.'
+    AgreementDeletedOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        deleted:
+          type: boolean
+          title: Deleted
+          default: true
+          description: Deleted.
+          example: false
+      type: object
+      required:
+      - id
+      title: AgreementDeletedOut
+      description: What a delete removed.
+    AgreementEventOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        action:
+          type: string
+          enum:
+          - create
+          - update
+          - submit
+          - activate
+          - terminate
+          title: Action
+          description: Action.
+          example: create
+        from_status:
+          anyOf:
+          - type: string
+            enum:
+            - draft
+            - in_review
+            - active
+            - expired
+            - terminated
+            - violated
+            description: Response payload for agreement event.
+          - type: 'null'
+            description: Response payload for agreement event.
+          title: From Status
+          description: From Status.
+        to_status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          title: To Status
+          description: To Status.
+          example: draft
+        version:
+          type: integer
+          title: Version
+          description: The version the agreement was at after the event.
+          example: 1
+        reason:
+          anyOf:
+          - type: string
+            description: Response payload for agreement event.
+          - type: 'null'
+            description: Response payload for agreement event.
+          title: Reason
+          description: Reason.
+        actor:
+          anyOf:
+          - type: string
+            description: Response payload for agreement event.
+          - type: 'null'
+            description: Response payload for agreement event.
+          title: Actor
+          description: Actor.
+        at:
+          type: string
+          format: date-time
+          title: At
+          description: At.
+          example: example
+      type: object
+      required:
+      - id
+      - action
+      - to_status
+      - version
+      - at
+      title: AgreementEventOut
+      description: One lifecycle event.
+    AgreementEventPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgreementEventOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Agreement Event Page schema.
+          - type: 'null'
+            description: Agreement Event Page schema.
+          title: Next Cursor
+          description: Next Cursor.
+      type: object
+      required:
+      - items
+      title: AgreementEventPage
+      description: One page of an agreement's events, newest first.
+    AgreementOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        title:
+          type: string
+          title: Title
+          description: Title.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Description
+          description: Free-text description.
+        status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          title: Status
+          description: Status.
+          example: draft
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          title: Parties
+          description: Parties.
+          maxItems: 1000
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          title: Terms
+          description: Terms.
+          maxItems: 1000
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Effective Start
+          description: Effective Start.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Effective End
+          description: Effective End.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Renewal Date
+          description: Renewal Date.
+        version:
+          type: integer
+          title: Version
+          description: The number of the current version.
+          example: 1
+        created_by:
+          anyOf:
+          - type: string
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Created By
+          description: Created By.
+        updated_by:
+          anyOf:
+          - type: string
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Updated By
+          description: Updated By.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+      type: object
+      required:
+      - id
+      - title
+      - status
+      - parties
+      - terms
+      - version
+      - created_at
+      - updated_at
+      title: AgreementOut
+      description: An agreement with its current content.
+    AgreementPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgreementOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Agreement Page schema.
+          - type: 'null'
+            description: Agreement Page schema.
+          title: Next Cursor
+          description: Send as `cursor` for the next page.
+      type: object
+      required:
+      - items
+      title: AgreementPage
+      description: One page of agreements.
+    AgreementTransitionBody:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for agreement transition.
+          - type: 'null'
+            description: Request body for agreement transition.
+          title: Reason
+          description: Why, kept on the event.
+      additionalProperties: false
+      type: object
+      title: AgreementTransitionBody
+      description: The optional body of ``POST …/{id}/submit|activate|terminate``.
+    AgreementUpdateBody:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: The agreement's title.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            description: Request body for agreement update.
+          - type: 'null'
+            description: Request body for agreement update.
+          title: Description
+          description: What the agreement is for.
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          maxItems: 50
+          minItems: 2
+          title: Parties
+          description: 'The organizations taking part: at least one provider and one consumer.'
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          maxItems: 200
+          title: Terms
+          description: The SLA clauses.
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement update.
+          - type: 'null'
+            description: Request body for agreement update.
+          title: Effective Start
+          description: The first day the agreement is in effect.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement update.
+          - type: 'null'
+            description: Request body for agreement update.
+          title: Effective End
+          description: The last day; on or after the start.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement update.
+          - type: 'null'
+            description: Request body for agreement update.
+          title: Renewal Date
+          description: When the agreement is up for renewal.
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - parties
+      title: AgreementUpdateBody
+      description: 'The body of ``PUT …/agreements/{id}``: the draft''s whole new content
+        (a full replacement).'
+    AgreementVersionOut:
+      properties:
+        number:
+          type: integer
+          title: Number
+          description: Number.
+          example: 1
+        title:
+          type: string
+          title: Title
+          description: Title.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Description
+          description: Free-text description.
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          title: Parties
+          description: Parties.
+          maxItems: 1000
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          title: Terms
+          description: Terms.
+          maxItems: 1000
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Effective Start
+          description: Effective Start.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Effective End
+          description: Effective End.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Renewal Date
+          description: Renewal Date.
+        content_hash:
+          type: string
+          title: Content Hash
+          description: SHA-256 (hex) of the canonical JSON of the content.
+          example: a1b2c3d4e5f6789012345678901234ab
+        author:
+          anyOf:
+          - type: string
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Author
+          description: Author.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+      type: object
+      required:
+      - number
+      - title
+      - parties
+      - terms
+      - content_hash
+      - created_at
+      title: AgreementVersionOut
+      description: A write-once snapshot of an agreement's content.
+    AgreementVersionPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgreementVersionOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Agreement Version Page schema.
+          - type: 'null'
+            description: Agreement Version Page schema.
+          title: Next Cursor
+          description: Next Cursor.
+      type: object
+      required:
+      - items
+      title: AgreementVersionPage
+      description: One page of an agreement's versions, newest first.
     AnalysisMetrics:
       properties:
         nodeCount:
@@ -146244,6 +147719,50 @@ components:
         the audit trail,
 
         so the dialog, the API error and the audit row can never disagree.'
+    Party:
+      properties:
+        name:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Name
+          description: The organization's name, unique within the agreement.
+          example: Pet
+        role:
+          type: string
+          enum:
+          - provider
+          - consumer
+          - observer
+          title: Role
+          description: '`provider` offers the API, `consumer` uses it, `observer` follows
+            the agreement without obligations.'
+          example: provider
+        organization:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Party schema.
+          - type: 'null'
+            description: Party schema.
+          title: Organization
+          description: An identifier of the organization (a domain, a registry id…).
+        metadata:
+          anyOf:
+          - additionalProperties: true
+            type: object
+            description: Party schema.
+          - type: 'null'
+            description: Party schema.
+          title: Metadata
+          description: Free-form details about the party (contacts, legal entity…).
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - role
+      title: Party
+      description: One organization taking part in an agreement.
     ConversionDefaultsRequest:
       properties:
         title:
@@ -147289,6 +148808,52 @@ components:
       title: CustomRulesValidateResponse
       description: 'Successful validation of a custom-rule guide (GOV-1.3, #4429):
         the parsed rules.'
+    DataRetentionTerm:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            description: Data Retention Term schema.
+          - type: 'null'
+            description: Data Retention Term schema.
+          title: Id
+          description: A handle, unique within the agreement.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Data Retention Term schema.
+          - type: 'null'
+            description: Data Retention Term schema.
+          title: Description
+          description: The clause in words.
+        type:
+          type: string
+          const: data_retention
+          title: Type
+          description: Type.
+          example: data_retention
+        max_days:
+          type: integer
+          minimum: 0.0
+          title: Max Days
+          description: The most days data may be kept; `0` means not stored.
+          example: 1
+        delete_on_termination:
+          type: boolean
+          title: Delete On Termination
+          description: Whether data is deleted when the agreement ends.
+          default: true
+          example: false
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - max_days
+      title: DataRetentionTerm
+      description: How long data exchanged under the agreement may be kept.
     DdosBody:
       properties:
         status:
@@ -185982,6 +187547,57 @@ components:
       - metrics
       title: PactTrendBucket
       description: One bucket of a pair's trend.
+    LatencyTerm:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            description: Latency Term schema.
+          - type: 'null'
+            description: Latency Term schema.
+          title: Id
+          description: A handle, unique within the agreement.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Latency Term schema.
+          - type: 'null'
+            description: Latency Term schema.
+          title: Description
+          description: The clause in words.
+        type:
+          type: string
+          const: latency
+          title: Type
+          description: Type.
+          example: latency
+        percentile:
+          type: string
+          enum:
+          - p50
+          - p90
+          - p95
+          - p99
+          title: Percentile
+          description: The percentile the threshold holds at.
+          example: p50
+        threshold_ms:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Threshold Ms
+          description: The response-time ceiling in milliseconds.
+          example: 1
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - percentile
+      - threshold_ms
+      title: LatencyTerm
+      description: Responses come back within a time at a percentile.
     McpPactCanIDeployRequest:
       properties:
         tenantId:
@@ -194914,6 +196530,57 @@ components:
       - value
       title: QuotaTelemetryPointOut
       description: 'One day of one quota-telemetry metric (REPO-7.3, #2801).'
+    RateLimitTerm:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            description: Rate Limit Term schema.
+          - type: 'null'
+            description: Rate Limit Term schema.
+          title: Id
+          description: A handle, unique within the agreement.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Rate Limit Term schema.
+          - type: 'null'
+            description: Rate Limit Term schema.
+          title: Description
+          description: The clause in words.
+        type:
+          type: string
+          const: rate_limit
+          title: Type
+          description: Type.
+          example: rate_limit
+        requests:
+          type: integer
+          exclusiveMinimum: 0.0
+          title: Requests
+          description: How many requests.
+          example: 1
+        per:
+          type: string
+          enum:
+          - second
+          - minute
+          - hour
+          - day
+          title: Per
+          description: The period.
+          example: second
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - requests
+      - per
+      title: RateLimitTerm
+      description: The consumer may send at most this many requests per period.
     RatePresetBody:
       properties:
         key:
@@ -221869,6 +223536,57 @@ components:
         \    username: ``basic``: the user-id (may not contain ``:``, per RFC 7617).\n\
         \    password: ``basic``: the password (may be empty, for APIs that use the\
         \ key as username)."
+    UptimeTerm:
+      properties:
+        id:
+          anyOf:
+          - type: string
+            maxLength: 100
+            minLength: 1
+            description: Uptime Term schema.
+          - type: 'null'
+            description: Uptime Term schema.
+          title: Id
+          description: A handle, unique within the agreement.
+        description:
+          anyOf:
+          - type: string
+            maxLength: 2000
+            description: Uptime Term schema.
+          - type: 'null'
+            description: Uptime Term schema.
+          title: Description
+          description: The clause in words.
+        type:
+          type: string
+          const: uptime
+          title: Type
+          description: Type.
+          example: uptime
+        target_percent:
+          type: number
+          maximum: 100.0
+          exclusiveMinimum: 0.0
+          title: Target Percent
+          description: The availability target, e.g. `99.9`.
+          example: 100.0
+        window:
+          type: string
+          enum:
+          - monthly
+          - quarterly
+          - yearly
+          title: Window
+          description: The period the target is measured over.
+          default: monthly
+          example: monthly
+      additionalProperties: false
+      type: object
+      required:
+      - type
+      - target_percent
+      title: UptimeTerm
+      description: The provider keeps the API available at least this share of the time.
     UrlImportList:
       properties:
         urlImports:
