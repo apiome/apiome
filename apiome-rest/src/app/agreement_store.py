@@ -12,6 +12,10 @@ Reads and writes ``apiome.agreement``, ``agreement_version`` and ``agreement_eve
 * **Lifecycle** — only a ``draft`` is edited or deleted; :data:`app.agreement_model.TRANSITIONS` is
   the one table of allowed moves. A move from any other status is :class:`AgreementConflictError`
   with code ``invalid_transition``.
+* **The activation gate** — CAG-1.4 (#6978): ``activate`` is refused (``approvals_incomplete``, with
+  the ``missing`` parties) until every required party has approved the current version
+  (:func:`app.agreement_negotiation_model.approval_status`). Comments, proposals and approvals are
+  :mod:`app.agreement_negotiation_store`.
 * **Concurrency** — a write locks the row (``FOR UPDATE``); an edit may name the version it was
   based on, and is :class:`AgreementPreconditionError` when the agreement moved on.
 
@@ -25,10 +29,12 @@ from datetime import date
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .agreement_model import TRANSITIONS, AgreementContent, content_hash
+from .agreement_negotiation_model import approval_status
 from .consumer_contract_store import ConsumerActor
 from .revision_deprecation import is_uuid_string
 
 __all__ = [
+    "CODE_APPROVALS_INCOMPLETE",
     "CODE_INVALID_TRANSITION",
     "CODE_NOT_A_DRAFT",
     "CODE_NOT_FOUND",
@@ -52,6 +58,7 @@ CODE_VERSION_NOT_FOUND = "agreement_version_not_found"
 CODE_NOT_A_DRAFT = "agreement_not_a_draft"
 CODE_INVALID_TRANSITION = "invalid_transition"
 CODE_PRECONDITION_FAILED = "precondition_failed"
+CODE_APPROVALS_INCOMPLETE = "approvals_incomplete"
 
 ExecuteQuery = Callable[[str, Tuple[Any, ...]], List[Dict[str, Any]]]
 
@@ -68,14 +75,17 @@ class AgreementConflictError(ValueError):
     """The agreement's status does not allow the change.
 
     Attributes:
-        code: ``agreement_not_a_draft`` or ``invalid_transition``.
+        code: ``agreement_not_a_draft``, ``invalid_transition``, ``approvals_incomplete`` or a
+            negotiation code (``agreement_not_in_review``, ``already_approved``).
         status: The agreement's current status.
+        details: More for the caller, e.g. ``{"missing": [party names]}`` for ``approvals_incomplete``.
     """
 
-    def __init__(self, message: str, *, code: str, status: str) -> None:
+    def __init__(self, message: str, *, code: str, status: str, details: Optional[Dict[str, Any]] = None) -> None:
         super().__init__(message)
         self.code = code
         self.status = status
+        self.details = dict(details or {})
 
 
 class AgreementPreconditionError(ValueError):
@@ -295,7 +305,8 @@ def list_events(
         after: ``(at, id)`` of the previous page's last event.
 
     Returns:
-        ``{id, action, from_status, to_status, version, reason, actor, at}`` rows.
+        ``{id, action, from_status, to_status, version, reason, party, actor, at}`` rows (``party`` is
+        the party an ``approve`` event is for).
 
     Raises:
         AgreementNotFoundError: No such agreement.
@@ -308,7 +319,7 @@ def list_events(
         params.extend(after)
     params.append(limit)
     rows = execute_query(
-        "SELECT e.id::text AS id, e.action, e.from_status, e.to_status, e.version, e.reason, "
+        "SELECT e.id::text AS id, e.action, e.from_status, e.to_status, e.version, e.reason, e.party, "
         "e.actor_label AS actor, e.at FROM apiome.agreement_event e "
         f"WHERE {clauses} ORDER BY e.at DESC, e.id DESC LIMIT %s",
         tuple(params),
@@ -382,13 +393,14 @@ def _insert_event(
     version: int,
     actor: ConsumerActor,
     reason: Optional[str] = None,
+    party: Optional[str] = None,
 ) -> None:
-    """Append one lifecycle event."""
+    """Append one lifecycle event (``party`` names the party an ``approve`` event is for)."""
     cursor.execute(
         """
         INSERT INTO apiome.agreement_event
-          (tenant_id, agreement_id, action, from_status, to_status, version, reason, actor_id, actor_label)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s::uuid, %s)
+          (tenant_id, agreement_id, action, from_status, to_status, version, reason, party, actor_id, actor_label)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, %s::uuid, %s)
         """,
         (
             tenant_id,
@@ -398,10 +410,73 @@ def _insert_event(
             to_status,
             version,
             (reason or "").strip() or None,
+            party,
             _user_id(actor),
             _label(actor),
         ),
     )
+
+
+def _write_content(
+    cursor: Any, tenant_id: str, agreement_id: str, number: int, content: AgreementContent, actor: ConsumerActor
+) -> None:
+    """Replace the live content with ``content`` as version ``number`` and write its snapshot.
+
+    The caller has locked the row, checked the status allows the change and writes the event.
+    """
+    snap = content.snapshot()
+    cursor.execute(
+        """
+        UPDATE apiome.agreement
+           SET title = %s, description = %s, parties = %s::jsonb, terms = %s::jsonb,
+               effective_start = %s, effective_end = %s, renewal_date = %s, legal_text = %s,
+               current_version = %s,
+               updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = %s::uuid AND id = %s::uuid
+        """,
+        (
+            snap["title"],
+            snap["description"],
+            json.dumps(snap["parties"]),
+            json.dumps(snap["terms"]),
+            snap["effective_start"],
+            snap["effective_end"],
+            snap["renewal_date"],
+            snap.get("legal_text"),
+            number,
+            _user_id(actor),
+            _label(actor),
+            tenant_id,
+            agreement_id,
+        ),
+    )
+    _insert_version(cursor, tenant_id, agreement_id, number, content, actor)
+
+
+def _missing_approvals(cursor: Any, tenant_id: str, agreement_id: str, version: int) -> List[str]:
+    """The required parties that have not approved ``version`` of the agreement (CAG-1.4).
+
+    Args:
+        cursor: The transaction's cursor (the agreement row is locked).
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        version: The agreement's current version.
+
+    Returns:
+        Their names, in the agreement's order; empty when the agreement can be activated.
+    """
+    cursor.execute(
+        "SELECT parties FROM apiome.agreement WHERE tenant_id = %s::uuid AND id = %s::uuid",
+        (tenant_id, agreement_id),
+    )
+    parties = dict(cursor.fetchone())["parties"] or []
+    cursor.execute(
+        "SELECT party, version FROM apiome.agreement_approval "
+        "WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid AND version = %s",
+        (tenant_id, agreement_id, version),
+    )
+    approvals = [dict(row) for row in cursor.fetchall()]
+    return approval_status(parties, approvals, version)["missing"]
 
 
 def _lock(cursor: Any, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
@@ -510,7 +585,6 @@ def update_agreement(
         AgreementConflictError: It is not a draft (``agreement_not_a_draft``).
         AgreementPreconditionError: ``expected_version`` is not the current version.
     """
-    snap = content.snapshot()
 
     def work(cursor: Any) -> Dict[str, Any]:
         locked = _lock(cursor, tenant_id, agreement_id)
@@ -519,32 +593,7 @@ def update_agreement(
         if expected_version is not None and expected_version != current:
             raise AgreementPreconditionError(current)
         number = current + 1
-        cursor.execute(
-            """
-            UPDATE apiome.agreement
-               SET title = %s, description = %s, parties = %s::jsonb, terms = %s::jsonb,
-                   effective_start = %s, effective_end = %s, renewal_date = %s, legal_text = %s,
-                   current_version = %s,
-                   updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
-             WHERE tenant_id = %s::uuid AND id = %s::uuid
-            """,
-            (
-                snap["title"],
-                snap["description"],
-                json.dumps(snap["parties"]),
-                json.dumps(snap["terms"]),
-                snap["effective_start"],
-                snap["effective_end"],
-                snap["renewal_date"],
-                snap.get("legal_text"),
-                number,
-                _user_id(actor),
-                _label(actor),
-                tenant_id,
-                agreement_id,
-            ),
-        )
-        _insert_version(cursor, tenant_id, agreement_id, number, content, actor)
+        _write_content(cursor, tenant_id, agreement_id, number, content, actor)
         _insert_event(cursor, tenant_id, agreement_id, "update", "draft", "draft", number, actor)
         return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
 
@@ -577,7 +626,8 @@ def transition_agreement(
         ValueError: An unknown action (a programming error).
         AgreementNotFoundError: No such agreement.
         AgreementConflictError: The agreement is not in the status the action starts from
-            (``invalid_transition``).
+            (``invalid_transition``), or — for ``activate`` — a required party has not approved the
+            current version (``approvals_incomplete``, with ``details["missing"]``).
     """
     if action not in TRANSITIONS:
         raise ValueError(f"unknown agreement transition {action!r}")
@@ -591,6 +641,16 @@ def transition_agreement(
                 code=CODE_INVALID_TRANSITION,
                 status=locked["status"],
             )
+        if action == "activate":
+            missing = _missing_approvals(cursor, tenant_id, agreement_id, int(locked["current_version"]))
+            if missing:
+                raise AgreementConflictError(
+                    f"Version {locked['current_version']} is not approved by every required party; "
+                    f"waiting for {', '.join(missing)}.",
+                    code=CODE_APPROVALS_INCOMPLETE,
+                    status=locked["status"],
+                    details={"missing": missing, "version": int(locked["current_version"])},
+                )
         cursor.execute(
             """
             UPDATE apiome.agreement

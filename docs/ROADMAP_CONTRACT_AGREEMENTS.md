@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.4 ([#960](https://github.com/apiome/private-suite/issues/405)) | Contract Negotiation Workflow | Multi-party review, comment, and approval flow | `enhancement`, `contracts` | No |
 | 1.5 ([#961](https://github.com/apiome/private-suite/issues/406)) | Contract Signing & Activation | Digital signature capture and contract activation | `enhancement`, `contracts`, `rest` | No |
 | 1.6 ([#962](https://github.com/apiome/private-suite/issues/407)) | Contract Dashboard & Lifecycle | Overview of all contracts with status, expiration, and alerts | `enhancement`, `contracts`, `mvp` | Yes |
 
@@ -176,7 +175,9 @@ Backend endpoints include `GET /api/v1/contracts/templates` (list), `GET /api/v1
 
 ---
 
-#### 1.4 · [#6978](https://github.com/apiome/apiome/issues/6978) ([#960](https://github.com/apiome/private-suite/issues/405)) — Contract Negotiation Workflow
+#### ✅ 1.4 · [#6978](https://github.com/apiome/apiome/issues/6978) ([#960](https://github.com/apiome/private-suite/issues/405)) — Contract Negotiation Workflow — Complete
+
+**Shipped:** (apiome-rest 1.945.0 / OpenAPI 1.766.0, apiome-db 0.311.0 V483, apiome-ui 0.777.0, apiome-docs 0.700.0.) Named for **agreements**: `GET`/`POST …/agreements/{id}/comments`, `POST …/propose`, `POST …/approve`, plus `GET …/approvals` (the checklist); UI at `/ade/dashboard/agreements/[id]/negotiate` (the **Negotiate** tab). Negotiation happens only while `in_review`. **Comments** (`agreement_comment`, append-only, ≤ 4,000 chars) are on a clause (`term_id`; every term now gets an id `term-<n>`, V483 backfills live terms) or on the agreement, with one level of replies. **Proposals** take a `PATCH`-shaped body plus `summary`, write the next version under `If-Match` and a `propose` event; approvals are keyed by version (`agreement_approval`, unique per agreement, version and party), so a proposal resets them without deleting anything. **Approvals** (user choice): any member with `agreements:edit` records one on behalf of a named party; providers and consumers are required, observers do not approve; an approval cannot be withdrawn. `POST …/activate` answers `409 approvals_incomplete` with `missing` until every required party approved the current version. **Email** (user choice: participants, email only, no inbox rows): the creator, editors, commenters, proposers and approvers who are still active members, minus the actor, are mailed on submit (approval requested), on a comment and on a proposal, through the existing mailer as a background task (a no-op when email is not configured). The tab shows the checklist, a diff of the previous version when the current one came from a proposal, clause popovers (Radix `Popover`), a diff before a proposal is sent, the general discussion and the history; it also gives the UI its first **Submit for review** and **Activate agreement** buttons. Not done here: editing or resolving comments, counter-proposals and a revisions inbox (6.3), external counterparties approving for themselves (11.1), in-app and webhook notifications (11.3), signatures (1.5).
 
 The Contract Negotiation Workflow enables multi-party review and approval of contract terms before activation. When a contract is submitted for review, all parties receive notifications and can comment on specific clauses, propose changes (creating a new version), or approve the current version. The contract activates only when all required parties have approved the same version.
 

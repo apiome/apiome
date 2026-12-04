@@ -5,7 +5,10 @@ version snapshots and events. :mod:`app.agreement_model` checks the content; :mo
 keeps the rows.
 
 * **Lifecycle**: ``draft`` → ``POST …/submit`` → ``in_review`` → ``POST …/activate`` → ``active`` →
-  ``POST …/terminate`` → ``terminated``. Any other move is ``409 invalid_transition``. Only a draft is
+  ``POST …/terminate`` → ``terminated``. Any other move is ``409 invalid_transition``. While it is in
+  review an agreement is negotiated (:mod:`app.agreement_negotiation_routes`, CAG-1.4): ``activate`` is
+  ``409 approvals_incomplete`` until every required party has approved the current version, and
+  ``submit`` emails the agreement's participants an approval request. Only a draft is
   edited (``PUT``, or ``PATCH`` for some fields — the terms editor, CAG-1.2)
   or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
 * **Versions**: creating writes version 1; every edit writes the next number. ``ETag`` is
@@ -23,7 +26,7 @@ import re
 from datetime import date, datetime
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Body, Depends, Header, HTTPException, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, Header, HTTPException, Path, Query, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field, ValidationError
 
@@ -36,6 +39,7 @@ from .agreement_model import (
     Party,
     Term,
 )
+from .agreement_negotiation_email import email_negotiation
 from .agreement_store import (
     AgreementConflictError,
     AgreementNotFoundError,
@@ -135,11 +139,16 @@ class AgreementEventOut(BaseModel):
     """One lifecycle event."""
 
     id: str
-    action: Literal["create", "update", "submit", "activate", "terminate"]
+    action: Literal["create", "update", "submit", "activate", "terminate", "propose", "approve"] = Field(
+        description="`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4)."
+    )
     from_status: Optional[Status] = None
     to_status: Status
     version: int = Field(description="The version the agreement was at after the event.")
-    reason: Optional[str] = None
+    reason: Optional[str] = Field(
+        default=None, description="Why; for `propose` the proposal's summary, for `approve` the approval's note."
+    )
+    party: Optional[str] = Field(default=None, description="For `approve`, the party the approval is for.")
     actor: Optional[str] = None
     at: datetime
 
@@ -170,11 +179,17 @@ def _tenant_id(auth_data: Dict[str, Any]) -> str:
 
 
 def _http_error(exc: Exception) -> HTTPException:
-    """A store error as the HTTP error it answers: ``404``, ``409`` (with ``status``) or ``412``."""
+    """A store error as the HTTP error it answers: ``404``, ``409`` (with ``status``) or ``412``.
+
+    A conflict's ``details`` join its body — ``missing`` for ``approvals_incomplete`` (CAG-1.4).
+    """
     if isinstance(exc, AgreementNotFoundError):
         return HTTPException(status_code=404, detail={"code": exc.code, "message": str(exc)})
     if isinstance(exc, AgreementConflictError):
-        return HTTPException(status_code=409, detail={"code": exc.code, "message": str(exc), "status": exc.status})
+        return HTTPException(
+            status_code=409,
+            detail={"code": exc.code, "message": str(exc), "status": exc.status, **exc.details},
+        )
     if isinstance(exc, AgreementPreconditionError):
         return HTTPException(
             status_code=412,
@@ -548,20 +563,35 @@ def _transition(action: str, agreement_id: str, body: Optional[AgreementTransiti
     "/{tenant_slug}/agreements/{agreement_id}/submit",
     summary="Submit an agreement for review",
     description=(
-        "Move a draft to `in_review`. Any other status is `409 invalid_transition`. An optional `reason` is "
-        "kept on the event. Requires `agreements:edit`; API keys need `agreements:write`."
+        "Move a draft to `in_review`, where its parties negotiate it: comment on clauses, propose changes and "
+        "approve (`…/comments`, `…/propose`, `…/approve`). Any other status is `409 invalid_transition`. An "
+        "optional `reason` is kept on the event. The agreement's participants are emailed an approval request "
+        "when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`."
     ),
     response_model=AgreementOut,
 )
 def submit_workspace_agreement(
     tenant_slug: str,
+    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     body: Optional[AgreementTransitionBody] = Body(None),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
-    """draft → in_review."""
+    """draft → in_review, then the approval request email."""
     del tenant_slug
-    return _transition("submit", agreement_id, body, auth_data)
+    agreement = _transition("submit", agreement_id, body, auth_data)
+    actor = actor_from_auth(auth_data)
+    background_tasks.add_task(
+        email_negotiation,
+        db,
+        "approval",
+        tenant_id=_tenant_id(auth_data),
+        agreement_id=agreement["id"],
+        actor_id=actor.user_id,
+        actor=actor.label,
+        text=body.reason if body else None,
+    )
+    return agreement
 
 
 @router.post(
@@ -569,7 +599,9 @@ def submit_workspace_agreement(
     summary="Activate an agreement",
     description=(
         "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` "
-        "is `409 invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`."
+        "is `409 invalid_transition`. Every required party — each provider and each consumer — must have "
+        "approved the current version (`POST …/approve`); otherwise `409 approvals_incomplete`, with the "
+        "parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`."
     ),
     response_model=AgreementOut,
 )

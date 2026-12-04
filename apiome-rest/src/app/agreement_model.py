@@ -23,13 +23,15 @@ is written:
 
   ``window`` is ``rolling_24h``, ``monthly``, ``quarterly`` or ``yearly``; ``breach_consequence`` is
   ``{type: notification}``, ``{type: credit, credit_percent}`` or ``{type: termination}``. Every term
-  may also carry an ``id`` (unique within the agreement), a ``title``, a ``description``, the
-  ``exclusions`` and the ``scope`` of its measurement in words. The order of ``terms`` is the order
-  the clauses are shown in.
+  has an ``id`` (unique within the agreement; a term sent without one is given the next free
+  ``term-<n>``, CAG-1.4 — it is what a negotiation comment names its clause by) and may carry a
+  ``title``, a ``description``, the ``exclusions`` and the ``scope`` of its measurement in words.
+  The order of ``terms`` is the order the clauses are shown in.
 * **Dates** — ``effective_start``, ``effective_end`` (on or after the start) and ``renewal_date``.
 * **Legal text** — CAG-1.3 (#6977): the agreement's clauses in words (paragraphs separated by a blank
   line), optional. A draft made from a template starts with the template's legal text.
-* **Lifecycle** — :data:`TRANSITIONS` is the one table of allowed status moves.
+* **Lifecycle** — :data:`TRANSITIONS` is the one table of allowed status moves. While an agreement
+  is ``in_review`` it is negotiated (:mod:`app.agreement_negotiation_model`, CAG-1.4).
 
 The database repeats the coarse shapes (JSON kinds, sizes, date order) in V480.
 """
@@ -38,6 +40,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from datetime import date
 from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 
@@ -64,6 +67,7 @@ __all__ = [
     "Term",
     "UptimeTerm",
     "Window",
+    "assign_term_ids",
     "content_hash",
 ]
 
@@ -141,7 +145,13 @@ class _TermBase(_Strict):
     """Fields every term carries; each type narrows ``metric`` and ``target``."""
 
     id: Optional[str] = Field(
-        default=None, min_length=1, max_length=100, description="A handle, unique within the agreement."
+        default=None,
+        min_length=1,
+        max_length=100,
+        description=(
+            "A handle, unique within the agreement. A term sent without one is given the next free "
+            "`term-<n>`; negotiation comments name their clause by it."
+        ),
     )
     title: Optional[str] = Field(
         default=None, max_length=200, description="The clause's heading, e.g. `Uptime Guarantee`."
@@ -210,6 +220,30 @@ Term = Annotated[
 ]
 
 
+_TERM_ID = re.compile(r"^term-([0-9]{1,9})$")
+
+
+def assign_term_ids(terms: List[Any]) -> None:
+    """Give every term without an ``id`` the next free ``term-<n>``, in place — CAG-1.4 (#6978).
+
+    ``n`` counts up from the highest number a term of the list already uses as ``term-<n>``, so an id
+    is never reused within the list and the ids of the other terms do not change (V483 does the same
+    for the terms stored before CAG-1.4).
+
+    Args:
+        terms: The agreement's terms, in order (models with an ``id`` attribute).
+    """
+    taken = 0
+    for term in terms:
+        match = _TERM_ID.match(term.id or "")
+        if match:
+            taken = max(taken, int(match.group(1)))
+    for term in terms:
+        if not term.id:
+            taken += 1
+            term.id = f"term-{taken}"
+
+
 class AgreementContent(_Strict):
     """The editable content of an agreement — what a version snapshots."""
 
@@ -232,7 +266,10 @@ class AgreementContent(_Strict):
 
     @model_validator(mode="after")
     def _check(self) -> "AgreementContent":
-        """Refuse a blank title, a missing provider or consumer, duplicates and reversed dates."""
+        """Refuse a blank title, a missing provider or consumer, duplicates and reversed dates.
+
+        Terms without an id are given one (:func:`assign_term_ids`).
+        """
         if not self.title.strip():
             raise ValueError("title must not be blank")
         roles = {party.role for party in self.parties}
@@ -244,6 +281,7 @@ class AgreementContent(_Strict):
         ids = [term.id for term in self.terms if term.id]
         if len(set(ids)) != len(ids):
             raise ValueError("term ids must be unique within an agreement")
+        assign_term_ids(self.terms)
         if self.effective_start and self.effective_end and self.effective_end < self.effective_start:
             raise ValueError("effective_end must be on or after effective_start")
         return self

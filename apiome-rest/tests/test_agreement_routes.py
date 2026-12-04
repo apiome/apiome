@@ -223,6 +223,55 @@ def test_an_invalid_move_is_409(calls: Dict[str, List[Any]], monkeypatch) -> Non
     assert calls["audit"] == []
 
 
+def test_activating_before_every_party_approved_is_409_with_the_missing_parties(
+    calls: Dict[str, List[Any]], monkeypatch
+) -> None:
+    """CAG-1.4 (#6978): the activation gate names who has not approved the current version."""
+
+    def refuse(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
+        raise AgreementConflictError(
+            "Version 2 is not approved by every required party; waiting for Globex.",
+            code="approvals_incomplete",
+            status="in_review",
+            details={"missing": ["Globex"], "version": 2},
+        )
+
+    monkeypatch.setattr(agreement_routes, "transition_agreement", refuse)
+    response = client.post(f"{BASE}/{ID}/activate")
+    assert response.status_code == 409
+    assert response.json()["detail"] == {
+        "code": "approvals_incomplete",
+        "message": "Version 2 is not approved by every required party; waiting for Globex.",
+        "status": "in_review",
+        "missing": ["Globex"],
+        "version": 2,
+    }
+    assert calls["audit"] == []
+
+
+def test_submitting_emails_an_approval_request_after_the_response(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    """CAG-1.4 (#6978): only ``submit`` asks for approvals; the other moves send nothing."""
+    sent: List[Any] = []
+    monkeypatch.setattr(agreement_routes, "email_negotiation", lambda _db, kind, **kw: sent.append((kind, kw)))
+    monkeypatch.setattr(agreement_routes, "transition_agreement", lambda *a, **k: _agreement(status="in_review"))
+    assert client.post(f"{BASE}/{ID}/submit", json={"reason": "ready"}).status_code == 200
+    assert sent == [
+        (
+            "approval",
+            {
+                "tenant_id": "tenant-1",
+                "agreement_id": ID,
+                "actor_id": "user-1",
+                "actor": "dev@example.com",
+                "text": "ready",
+            },
+        )
+    ]
+    monkeypatch.setattr(agreement_routes, "transition_agreement", lambda *a, **k: _agreement(status="active"))
+    assert client.post(f"{BASE}/{ID}/activate").status_code == 200
+    assert len(sent) == 1
+
+
 def test_delete_needs_the_delete_permission_and_audits(calls: Dict[str, List[Any]], monkeypatch) -> None:
     monkeypatch.setattr(agreement_routes, "delete_agreement", lambda *a: {"id": ID, "version": 2})
     response = client.delete(f"{BASE}/{ID}")

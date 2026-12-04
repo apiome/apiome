@@ -6,6 +6,43 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.945.0] - 2026-12-04
+
+### Added
+- **Agreements: the negotiation workflow (CAG-1.4, #6978).** OpenAPI 1.766.0, apiome-db V483. While an agreement is
+  `in_review` its parties comment on clauses, propose changes and approve; it is activated only when every required
+  party has approved the same version.
+  - `POST /v1/tenants/{tenant}/agreements/{id}/comments` comments on one clause (`term_id`, a term's `id`;
+    `422 unknown_term`) or on the agreement as a whole, or answers a comment (`parent_id`; threads are one level
+    deep, `422 reply_to_reply`). `GET …/comments` lists the discussion oldest first, paged, filter `term_id`.
+    Comments are append-only and keep the version they were written at.
+  - `POST …/propose` proposes a revision: the fields to change, as for `PATCH`, and an optional `summary`. It is
+    written as the next version with a `propose` event; `422 no_changes` when it is the current content; `If-Match`
+    as for `PATCH` (`412`).
+  - `POST …/approve` records that a party approves the current version (`{party, version?, note?}`). Any workspace
+    member who may edit agreements records it on the party's behalf, and the approval keeps who did. Providers and
+    consumers approve; an observer does not (`422 party_does_not_approve`; `422 unknown_party`), once per version
+    (`409 already_approved`), `412` when `version` is no longer current. Approvals name a version, so a proposal
+    resets them without deleting anything.
+  - `GET …/approvals` is the checklist: per party `approved`, `approved_by`, `approved_at`,
+    `last_approved_version`, plus `complete`, `missing` and the approval `history`.
+  - The three writes take only an agreement in review (`409 agreement_not_in_review`); the reads work in every
+    status, so the history stays readable.
+  - Events gained the actions `propose` and `approve` and a `party` field.
+  - Email (when the installation has a mailer): an approval request on `submit`, and a message for each comment and
+    proposal, to the workspace members who took part in the agreement, minus whoever acted.
+  - Permissions: `agreements:view` / `agreements:read` for the reads, `agreements:edit` / `agreements:write` for the
+    writes. Audit `agreements.comment.create`, `agreements.agreement.propose`, `agreements.agreement.approve`.
+    Matrix rows `comments`, `comment`, `propose`, `approve`, `approvals`.
+
+### Changed
+- **`POST …/agreements/{id}/activate` needs the approvals (CAG-1.4, #6978).** It is `409 approvals_incomplete`, with
+  the `missing` parties and the `version`, until every provider and consumer has approved the current version.
+  Agreements already in review when V483 is applied have no approvals yet and need them before they activate.
+- **Every agreement term has an `id` (CAG-1.4, #6978).** A term sent without one is given the next free `term-<n>`
+  (a comment names its clause by it); ids already sent are kept. V483 does the same for stored terms.
+
+
 ## [1.944.0] - 2026-12-04
 
 ### Added

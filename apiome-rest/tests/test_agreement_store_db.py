@@ -23,6 +23,7 @@ import psycopg2
 import pytest
 
 from app.agreement_model import AgreementContent
+from app.agreement_negotiation_store import approve_agreement
 from app.agreement_store import (
     CODE_INVALID_TRANSITION,
     CODE_NOT_A_DRAFT,
@@ -116,7 +117,7 @@ def test_create_writes_version_one_and_a_create_event(env: Dict[str, Any]) -> No
     assert agreement["status"] == "draft" and agreement["version"] == 1
     assert agreement["effective_start"] == date(2027, 1, 1)
     assert [party["role"] for party in agreement["parties"]] == ["provider", "consumer", "observer"]
-    assert agreement["terms"][0] == UPTIME
+    assert agreement["terms"][0] == {**UPTIME, "id": "term-1"}
     assert agreement["created_by"] == "ada@example.com"
 
     versions = list_versions(env["q"], env["a"], agreement["id"], limit=10)
@@ -158,6 +159,9 @@ def test_the_lifecycle_moves_in_order_and_logs_each_move(env: Dict[str, Any]) ->
     assert caught.value.code == CODE_INVALID_TRANSITION and caught.value.status == "draft"
 
     assert transition_agreement(env["db"], env["a"], agreement["id"], "submit", actor=ACTOR)["status"] == "in_review"
+    # CAG-1.4: every provider and consumer approves the current version before it is activated.
+    for party in ("Acme", "Globex"):
+        approve_agreement(env["db"], env["a"], agreement["id"], party, actor=ACTOR)
     assert transition_agreement(env["db"], env["a"], agreement["id"], "activate", actor=ACTOR)["status"] == "active"
     done = transition_agreement(env["db"], env["a"], agreement["id"], "terminate", actor=ACTOR, reason=" breach ")
     assert done["status"] == "terminated"
@@ -166,7 +170,9 @@ def test_the_lifecycle_moves_in_order_and_logs_each_move(env: Dict[str, Any]) ->
             transition_agreement(env["db"], env["a"], agreement["id"], action, actor=ACTOR)
 
     events = list_events(env["q"], env["a"], agreement["id"], limit=10)
-    moves = sorted((e["action"], e["from_status"], e["to_status"], e["reason"]) for e in events)
+    moves = sorted(
+        (e["action"], e["from_status"], e["to_status"], e["reason"]) for e in events if e["action"] != "approve"
+    )
     assert moves == [
         ("activate", "in_review", "active", None),
         ("create", None, "draft", None),

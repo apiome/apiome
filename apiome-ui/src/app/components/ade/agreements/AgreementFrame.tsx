@@ -2,17 +2,18 @@
 
 /**
  * The frame of one agreement's pages — CAG-1.2 (#6976): the header (title, status, parties) and the
- * **Terms** / **Preview** tab row, around the tab's content. The header's **Save as template**
+ * **Terms** / **Preview** / **Negotiate** tab row (Negotiate from CAG-1.4, #6978), around the tab's
+ * content. The header's **Save as template**
  * (CAG-1.3, #6977) saves the agreement as a custom template of the workspace.
  *
  * It reads the agreement once and hands it to the tab, with a setter so a save updates the header
- * too. Each tab is a route (`/ade/dashboard/agreements/[id]/terms`, `…/preview`), so the row is a
+ * too. Each tab is a route (`/ade/dashboard/agreements/[id]/terms`, `…/preview`, `…/negotiate`), so the row is a
  * `<nav>` of links wearing the shared tab classes, `aria-current="page"` on the open one.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
-import { BookmarkPlus, FileText, ListChecks, RefreshCw } from 'lucide-react';
+import { BookmarkPlus, FileText, ListChecks, MessagesSquare, RefreshCw } from 'lucide-react';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { Badge, Button, EmptyState } from '@/app/components/ui';
@@ -29,7 +30,14 @@ import { SaveAsTemplateDialog } from './SaveAsTemplateDialog';
 import { AGREEMENT_STATUS_BADGE } from './statusBadge';
 
 /** One tab of an agreement. */
-export type AgreementTab = 'terms' | 'preview';
+export type AgreementTab = 'terms' | 'preview' | 'negotiate';
+
+/** The tabs in order, with the name each shows (also the last crumb of the breadcrumb). */
+const TABS = [
+  { id: 'terms' as const, label: 'Terms', Icon: ListChecks },
+  { id: 'preview' as const, label: 'Preview', Icon: FileText },
+  { id: 'negotiate' as const, label: 'Negotiate', Icon: MessagesSquare },
+];
 
 /** What the frame hands its tab. */
 export interface AgreementFrameApi {
@@ -42,16 +50,12 @@ export interface AgreementFrameApi {
  * The tab row.
  *
  * @param props - The agreement's id and the open tab.
- * @returns A navigation landmark with the two links.
+ * @returns A navigation landmark with one link per tab.
  */
 function AgreementTabs({ id, active }: { id: string; active: AgreementTab }) {
-  const tabs = [
-    { id: 'terms' as const, label: 'Terms', Icon: ListChecks },
-    { id: 'preview' as const, label: 'Preview', Icon: FileText },
-  ];
   return (
     <nav aria-label="Agreement" className={TAB_LIST_CLASS} data-testid="agr-tabs">
-      {tabs.map(({ id: tab, label, Icon }) => (
+      {TABS.map(({ id: tab, label, Icon }) => (
         <Link
           key={tab}
           href={agreementTabHref(id, tab)}
@@ -105,7 +109,7 @@ export function AgreementFrame({
     [load],
   );
 
-  const tabLabel = tab === 'terms' ? 'Terms' : 'Preview';
+  const tabLabel = TABS.find((entry) => entry.id === tab)?.label ?? 'Terms';
   return (
     <Page>
       <PageHeader

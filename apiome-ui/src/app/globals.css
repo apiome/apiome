@@ -41288,6 +41288,308 @@ a.apx-name:focus-visible,
   }
 }
 
+/* ---- Agreements: the Negotiate tab (CAG-1.4, #6978) ------------------------
+   `/ade/dashboard/agreements/[id]/negotiate`: the approval checklist, the clauses with their
+   comment popovers, the diff of a proposal, the general discussion and the history. Sections are
+   stacked; a clause is a row (text, then its actions); a thread indents its replies. Tokens only. */
+.agn {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.agn-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agn-approvals {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agn-approvals__action {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.agn-checklist,
+.agn-clauses,
+.agn-thread-list,
+.agn-history {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agn-check,
+.agn-clause {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+
+.agn-check__icon {
+  flex-shrink: 0;
+  inline-size: var(--fs-lg);
+  block-size: var(--fs-lg);
+  color: var(--fg-subtle);
+}
+
+.agn-check[data-state='approved'] .agn-check__icon {
+  color: var(--ok-fg);
+}
+
+.agn-check__text,
+.agn-clause__text {
+  display: grid;
+  flex: 1;
+  gap: var(--space-1);
+  min-inline-size: 12rem;
+}
+
+.agn-check__party,
+.agn-clause__title {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.agn-check__role {
+  margin-inline-start: var(--space-1);
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+
+.agn-check__note,
+.agn-history__detail {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.agn-clause__summary {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.agn-clause__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+/* The comment popover of a clause: a fixed reading width, scrolling inside when the thread is long. */
+.agn-pop {
+  display: grid;
+  gap: var(--space-3);
+  inline-size: 24rem;
+  max-inline-size: calc(100vw - 2rem);
+  max-block-size: min(32rem, var(--radix-popover-content-available-height, 32rem));
+  padding: var(--space-3);
+  overflow-y: auto;
+}
+
+.agn-pop__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.agn-pop__title {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.agn-threads {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agn-thread {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+
+.agn-thread__reply {
+  justify-self: start;
+}
+
+.agn-comment {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.agn-comment[data-reply='true'] {
+  margin-inline-start: var(--space-4);
+  padding-inline-start: var(--space-3);
+  border-inline-start: 2px solid var(--border);
+}
+
+.agn-comment__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+}
+
+.agn-comment__author,
+.agn-history__actor {
+  color: var(--fg);
+  font-weight: 600;
+}
+
+.agn-comment__body {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-xs);
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.agn-composer {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.agn-composer__label {
+  color: var(--fg);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+}
+
+.agn-composer__replying {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.agn-composer__actions {
+  display: flex;
+  justify-content: flex-end;
+}
+
+/* The diff: the current wording beside the proposed one; the side that goes away is struck out. */
+.agn-diff {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agn-diff__table th[scope='row'] {
+  color: var(--fg);
+  font-size: var(--fs-xs);
+  font-weight: 600;
+  letter-spacing: normal;
+  text-transform: none;
+  vertical-align: top;
+}
+
+.agn-diff__table tbody tr:last-child th {
+  border-block-end: 0;
+}
+
+.agn-diff__table td {
+  vertical-align: top;
+}
+
+.agn-diff__table tr[data-change='changed'] .agn-diff__before,
+.agn-diff__table tr[data-change='removed'] .agn-diff__before {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+
+.agn-diff__fields {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.agn-diff__field {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--fs-xs);
+}
+
+.agn-diff__field dt {
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+
+.agn-diff__field dd {
+  margin: 0;
+  color: var(--fg);
+  overflow-wrap: anywhere;
+}
+
+.agn-diff__field .agn-diff__before {
+  color: var(--fg-muted);
+  text-decoration: line-through;
+}
+
+.agn-history__item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding-block: var(--space-2);
+  border-block-end: 1px solid var(--border);
+  color: var(--fg);
+  font-size: var(--fs-xs);
+}
+
+.agn-history__item:last-child {
+  border-block-end: 0;
+}
+
+.agn-history__icon {
+  flex-shrink: 0;
+  inline-size: var(--fs-md);
+  block-size: var(--fs-md);
+  margin-block-start: calc(var(--space-1) / 2);
+  color: var(--fg-subtle);
+}
+
+.agn-history__text {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 0;
+}
+
+.agn-history__text p {
+  margin: 0;
+}
+
 .apx-section {
   display: grid;
   gap: var(--space-3);

@@ -374,6 +374,23 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-1.4 (#6978): an agreement's Negotiate tab — the approval checklist, what a proposal
+    // changed, the clauses and the history — with a clause's comment popover and the Propose
+    // changes dialog over it. Dumped by `tests/agreement-negotiation-ui.test.tsx`. No page mockup
+    // in this repository (the CAG mockups live with the private roadmap).
+    id: 'agreement-negotiation',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: [
+        'agreement-negotiate.html',
+        'agreement-negotiate-comments.html',
+        'agreement-negotiate-propose.html',
+      ],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

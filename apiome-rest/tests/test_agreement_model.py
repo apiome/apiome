@@ -93,7 +93,7 @@ def test_optional_wording_is_kept_in_the_snapshot() -> None:
         scope="All endpoints",
     )
     snapshot = AgreementContent.model_validate(_body(terms=[term])).snapshot()
-    assert snapshot["terms"] == [term]
+    assert snapshot["terms"] == [{**term, "id": "term-1"}]
 
 
 @pytest.mark.parametrize(
@@ -191,7 +191,7 @@ def test_snapshot_is_json_ready_and_the_hash_is_stable() -> None:
     snap = content.snapshot()
     assert snap["effective_start"] == "2027-01-01"
     assert snap["renewal_date"] is None
-    assert snap["terms"][0] == _term("uptime", "uptime_percent", 99.9)
+    assert snap["terms"][0] == {**_term("uptime", "uptime_percent", 99.9), "id": "term-1"}
     first = content_hash(snap)
     assert len(first) == 64 and first == content_hash(AgreementContent.model_validate(_body()).snapshot())
     assert first != content_hash(AgreementContent.model_validate(_body(title="Other")).snapshot())
@@ -203,3 +203,18 @@ def test_the_transition_table_is_the_issue_lifecycle() -> None:
         "activate": ("in_review", "active"),
         "terminate": ("active", "terminated"),
     }
+
+
+def test_terms_without_an_id_get_the_next_free_one() -> None:
+    """CAG-1.4: a comment names its clause by id, so every term has one; existing ids are kept."""
+    terms = [
+        _term("uptime", "uptime_percent", 99.9),
+        _term("latency", "p95", 200, id="term-4"),
+        _term("error_rate", "error_percent", 1),
+        _term("rate_limit", "requests_per_minute", 600, id="throughput"),
+    ]
+    content = AgreementContent.model_validate(_body(terms=terms))
+    assert [term.id for term in content.terms] == ["term-5", "term-4", "term-6", "throughput"]
+    # Writing the answer back changes nothing: the ids are stable.
+    again = AgreementContent.model_validate(_body(terms=content.snapshot()["terms"]))
+    assert again.snapshot() == content.snapshot()

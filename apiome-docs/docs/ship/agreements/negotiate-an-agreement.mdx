@@ -1,0 +1,164 @@
+---
+title: "Negotiate an agreement"
+description: Comment on clauses, propose changes and collect each party's approval before activating an agreement.
+sidebar_position: 3
+tags: [agreements, negotiation, comments, proposals, approvals, review, activate, history, email]
+---
+
+Before an [agreement](agreements-overview.mdx) takes effect, its parties review it. On the
+agreement's **Negotiate** tab your workspace comments on single clauses, proposes changes, and
+records each party's approval. The agreement can only be activated when every provider and every
+consumer has approved **the same version**.
+
+Everything here happens while the agreement is **In review**. A draft is edited freely in the
+[SLA terms editor](sla-terms-editor.mdx); once submitted, it changes through proposals only.
+
+## Submit a draft for review
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Negotiate"** in the tab row.
+3. **Click "Submit for review"**.
+
+The status changes to **In review**, and the people who have worked on the agreement get an email
+asking for approval (see [Email](#email)).
+
+## Read the Negotiate tab
+
+<Screenshot id="agreement-negotiate" alt="The Negotiate tab of Acme ↔ Globex Data API, status In review. Approvals for version 3: 1 of 2 required parties have approved version 3. Acme, Provider — Approved version 2; version 3 is waiting for approval, with an Approve for Acme button. Globex, Consumer — Approved version 3, recorded by grace@globex.example, with the note Signed off by legal. Audit LLP, Observer — follows the agreement and does not approve. A disabled Activate agreement button. What changed in version 3, proposed by grace@globex.example: Uptime Guarantee, Changed, from 99.9% to 99.95% uptime. Then Clauses, each with a comment count, Propose change and Propose removal; General discussion; and History." />
+
+From top to bottom:
+
+| Section | What it shows |
+|---|---|
+| **Approvals for version N** | One row per party: whether it has approved the current version, who recorded the approval and when, and the last version it approved. |
+| **What changed in version N** | When the current version came from a proposal: who proposed it, why, and the previous wording beside the new one. |
+| **Clauses** | Each clause with its one-line summary, its comment icon with the number of comments, **Propose change** and **Propose removal**. |
+| **General discussion** | Comments on the agreement as a whole. |
+| **History** | Every step, newest first: created, edited, submitted, each comment, proposal and approval, activated. |
+
+## Comment on a clause
+
+1. **Click the comment icon** on the clause. A popover opens with the clause's threads.
+2. Type in **Comment on this clause** and **click "Comment"**.
+
+To answer someone, **click "Reply"** under their thread, type in **Your reply** and
+**click "Reply"**. Replies stay under the comment that opened the thread.
+
+<Screenshot id="agreement-negotiate-comments" alt="The comment popover of the clause Uptime Guarantee, open over the Negotiate tab: Comments on Uptime Guarantee, with one thread — grace@globex.example on version 2, Can we raise the target to 99.95%? Our checkout depends on it., and the reply from ada@acme.example, Yes, if the credit stays at 15%. — a Reply button, and a Comment on this clause box with a Comment button." />
+
+For anything that is not about one clause, such as the dates or who signs, use
+**Comment on the agreement** under **General discussion**.
+
+Each comment shows who wrote it, when (in UTC) and which version the agreement was at. Comments
+cannot be edited or deleted: they are the record of the negotiation. A comment holds up to 4,000
+characters.
+
+## Propose a change
+
+1. On the clause, **click "Propose change"**. To suggest a new clause, **click "Propose a clause"**;
+   to drop one, **click "Propose removal"**.
+2. Change the clause in the dialog, for example set the target to `150`, and
+   **click "Review proposal"**.
+3. Check the comparison: the **Current** wording beside the **Proposed** one, for each clause that
+   differs.
+4. Type a **Summary**, for example `Tighten latency to 150 ms.` The other participants read it in
+   the email and in the history.
+5. **Click "Send proposal"**.
+
+<Screenshot id="agreement-negotiate-propose" alt="The Propose changes dialog over the Negotiate tab: Sending writes version 4. Approvals of version 3 do not carry over: every party approves again. A table with the columns Clause, Change, Current (version 3) and Proposed — Response Latency, Changed, p95 latency under 200 ms beside p95 latency under 150 ms — the note 2 clauses are unchanged, a Summary box reading Tighten latency to 150 ms., and the buttons Cancel and Send proposal." />
+
+The proposal is saved as the **next version** of the agreement and becomes the version on screen.
+**Approvals do not carry over**: every party is asked to approve the new version, and the rows of
+the checklist say which version each party approved before. The earlier version, and the approvals
+of it, stay in the history.
+
+A proposal that changes nothing cannot be sent. If someone else sent a proposal while you were
+writing yours, Apiome does not overwrite theirs: the page shows their version, and you propose
+again from there.
+
+## Approve a version
+
+A workspace member records an approval **on behalf of a party**.
+
+1. Read the version on screen.
+2. In the checklist, **click "Approve for Globex"** (the button names the party).
+3. Optionally type a **Note**, for example `Signed off by legal.`
+4. **Click "Record approval"**.
+
+The row shows the approval with your name and the time. An approval is for the version on screen
+only and cannot be withdrawn; a later proposal asks for a new one.
+
+| Role | Approves? |
+|---|---|
+| **Provider** | Required. |
+| **Consumer** | Required. |
+| **Observer** | No. An observer follows the agreement and is listed without an approval. |
+
+## Activate the agreement
+
+**Activate agreement** is under the checklist. Until every provider and consumer has approved the
+current version it is unavailable, and its tooltip names who it is waiting for, for example
+*Waiting for the approval of Acme.* Once the checklist is complete, **click "Activate agreement"**.
+The status changes to **Active** and the negotiation closes: the tab stays readable, with its
+approvals, comments and history, and takes no more changes.
+
+## Email
+
+Apiome emails the workspace members who have taken part in the agreement — whoever created or
+edited it, commented, proposed or recorded an approval — except the person who just acted:
+
+| When | Subject |
+|---|---|
+| The agreement is submitted for review | **[Apiome] Approval requested: _title_** |
+| Someone comments or replies | **[Apiome] New comment on _title_** |
+| Someone sends a proposal | **[Apiome] Changes proposed to _title_** (it asks for approval of the new version) |
+
+Each email quotes the comment or the proposal's summary and links to the **Negotiate** tab.
+Email is sent when your Apiome deployment has outgoing email set up; members who have left the
+workspace get none.
+
+## With the REST API
+
+All routes are under `/v1/tenants/{tenant}/agreements/{id}`; see the
+[REST reference](/reference/rest/agreements).
+
+| Action | Route | Notes |
+|---|---|---|
+| List comments | `GET …/comments` | Oldest first, 50 at a time (`limit` up to 200, `cursor`); `term_id` keeps one clause's. |
+| Comment | `POST …/comments` | `{body, term_id?}` for a comment, `{body, parent_id}` for a reply. |
+| Propose | `POST …/propose` | The fields to change, as on `PATCH`, plus `summary`. Writes the next version. Send `If-Match: "v<n>"`. |
+| Approve | `POST …/approve` | `{party, version?, note?}`. |
+| Read the checklist | `GET …/approvals` | Per party: `approved`, `approved_by`, `approved_at`, `last_approved_version`; plus `complete` and `missing`. |
+
+```bash
+# Comment on the clause term-1
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/comments" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"term_id": "term-1", "body": "Can we raise the uptime target to 99.95%?"}'
+
+# Approve version 3 for Globex
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/approve" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"party": "Globex", "version": 3, "note": "Signed off by legal."}'
+```
+
+A clause is named by its `id`. Apiome gives every clause one (`term-1`, `term-2`, …) when the
+agreement is saved, and a clause keeps its id when it is changed.
+
+| Refusal | Meaning |
+|---|---|
+| `409 agreement_not_in_review` | Comments, proposals and approvals need an agreement that is in review. |
+| `409 approvals_incomplete` | `POST …/activate` before every required party approved the current version; `missing` names them. |
+| `409 already_approved` | The party has already approved this version. |
+| `412 precondition_failed` | The `version` (or `If-Match`) sent is not the current one: read the agreement again. |
+| `422 unknown_term`, `unknown_party`, `party_does_not_approve`, `reply_to_reply`, `no_changes` | The clause or party does not exist, the party is an observer, the reply answers a reply, or the proposal changes nothing. |
+
+## Who can do what
+
+| Permission | Allows | Built-in roles |
+|---|---|---|
+| **View** (`agreements:read`) | Read the comments, the checklist and the history | Owner, Admin, Editor, Viewer |
+| **Edit** (`agreements:write`) | Submit for review, comment, propose, record an approval, activate | Owner, Admin, Editor |
+
+Proposals, approvals and comments are recorded in the
+[Access audit](../../govern/access-audit.mdx#agreements-events).

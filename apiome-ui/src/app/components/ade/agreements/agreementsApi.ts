@@ -1,7 +1,8 @@
 /**
  * Browser calls for the agreements screens — CAG-1.2 (#6976) — through the `/api/agreements`
- * proxy, and for the template library — CAG-1.3 (#6977) — through `/api/agreement-templates`.
- * Nothing here talks to apiome-rest directly.
+ * proxy, for the template library — CAG-1.3 (#6977) — through `/api/agreement-templates`, and for
+ * the negotiation of an agreement in review — CAG-1.4 (#6978). Nothing here talks to apiome-rest
+ * directly.
  *
  * Every call answers `{ ok: true, … }` or `{ ok: false, message, code?, status }`, so a screen can
  * tell a save someone else got in front of (`412`) or an agreement that is no longer a draft
@@ -9,6 +10,13 @@
  */
 
 import type { AgreementTemplate, TemplateCategory } from '@lib/agreement-templates';
+import {
+  MAX_COMMENTS_SHOWN,
+  type AgreementComment,
+  type AgreementContentLike,
+  type AgreementEvent,
+  type ApprovalState,
+} from '@lib/agreement-negotiation';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
 /** A refused or failed call. */
@@ -22,6 +30,8 @@ export interface AgreementCallFailure {
   status: number;
   /** The placeholders a template's draft is missing or refused (CAG-1.3), when REST named them. */
   names?: string[];
+  /** The parties an activation is still waiting for (CAG-1.4), when REST named them. */
+  missing?: string[];
 }
 
 /**
@@ -50,6 +60,7 @@ async function call(
       message: typeof body.error === 'string' && body.error ? body.error : fallback,
       ...(typeof body.code === 'string' ? { code: body.code } : {}),
       ...(Array.isArray(body.names) ? { names: body.names as string[] } : {}),
+      ...(Array.isArray(body.missing) ? { missing: body.missing as string[] } : {}),
       status: response.status,
     };
   }
@@ -223,4 +234,210 @@ export async function saveAsTemplate(
   );
   if (!answer.ok) return answer;
   return { ok: true, template: answer.body as unknown as AgreementTemplate };
+}
+
+// ------------------------------------------------------------------------ negotiation (CAG-1.4)
+
+/**
+ * A JSON `POST` to the proxy.
+ *
+ * @param body - The body, or nothing.
+ * @returns The request.
+ */
+function post(body?: unknown): RequestInit {
+  return body === undefined
+    ? { method: 'POST' }
+    : {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      };
+}
+
+/**
+ * Every negotiation comment of an agreement, oldest first — read page by page, up to
+ * {@link MAX_COMMENTS_SHOWN}.
+ *
+ * @param id - The agreement's id.
+ * @returns The comments and whether there are more than were read, or the failure.
+ */
+export async function fetchComments(
+  id: string,
+): Promise<{ ok: true; comments: AgreementComment[]; more: boolean } | AgreementCallFailure> {
+  const comments: AgreementComment[] = [];
+  let cursor: string | null = null;
+  do {
+    const query: string = cursor ? `&cursor=${encodeURIComponent(cursor)}` : '';
+    const answer = await call(
+      `/api/agreements/${encodeURIComponent(id)}/comments?limit=200${query}`,
+      { method: 'GET' },
+      'Could not read the comments.',
+    );
+    if (!answer.ok) return answer;
+    comments.push(...((answer.body.items as AgreementComment[] | undefined) ?? []));
+    cursor = typeof answer.body.next_cursor === 'string' ? answer.body.next_cursor : null;
+  } while (cursor && comments.length < MAX_COMMENTS_SHOWN);
+  return { ok: true, comments, more: cursor !== null };
+}
+
+/** What a new comment is on: a clause, a thread, or the agreement (neither). */
+export interface CommentTarget {
+  termId?: string | null;
+  parentId?: string | null;
+}
+
+/**
+ * Add a comment on a clause or the agreement, or a reply to a thread.
+ *
+ * @param id - The agreement's id.
+ * @param body - The comment's text.
+ * @param target - The clause or the thread it belongs to.
+ * @returns The comment, or the failure.
+ */
+export async function addComment(
+  id: string,
+  body: string,
+  target: CommentTarget,
+): Promise<{ ok: true; comment: AgreementComment } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/comments`,
+    post({
+      body,
+      ...(target.parentId
+        ? { parent_id: target.parentId }
+        : target.termId
+          ? { term_id: target.termId }
+          : {}),
+    }),
+    'Could not add the comment.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, comment: answer.body as unknown as AgreementComment };
+}
+
+/**
+ * An agreement's approval checklist.
+ *
+ * @param id - The agreement's id.
+ * @returns The approval state, or the failure.
+ */
+export async function fetchApprovals(
+  id: string,
+): Promise<{ ok: true; approvals: ApprovalState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/approvals`,
+    { method: 'GET' },
+    'Could not read the approvals.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, approvals: answer.body as unknown as ApprovalState };
+}
+
+/**
+ * Record that a party approves the version the page shows.
+ *
+ * @param id - The agreement's id.
+ * @param party - The party's name.
+ * @param version - The version the page read.
+ * @param note - An optional note kept with the approval.
+ * @returns The approval state after it, or the failure (`412` when a proposal moved the agreement).
+ */
+export async function approveForParty(
+  id: string,
+  party: string,
+  version: number,
+  note: string,
+): Promise<{ ok: true; approvals: ApprovalState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/approve`,
+    post({ party, version, ...(note.trim() ? { note } : {}) }),
+    'Could not record the approval.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, approvals: answer.body as unknown as ApprovalState };
+}
+
+/**
+ * Propose a new list of clauses for an agreement in review, against the version the page read.
+ *
+ * @param id - The agreement's id.
+ * @param terms - The whole proposed list, in order.
+ * @param version - The version the page read.
+ * @param summary - What changes and why.
+ * @returns The agreement at its new version, or the failure.
+ */
+export async function proposeTerms(
+  id: string,
+  terms: AgreementTerm[],
+  version: number,
+  summary: string,
+): Promise<{ ok: true; agreement: Agreement } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/propose`,
+    post({ terms, version, ...(summary.trim() ? { summary } : {}) }),
+    'Could not send the proposal.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, agreement: answer.body as unknown as Agreement };
+}
+
+/**
+ * Move an agreement along its lifecycle: submit a draft for review, or activate one in review.
+ *
+ * @param id - The agreement's id.
+ * @param action - `submit` or `activate`.
+ * @returns The agreement after the move, or the failure (`approvals_incomplete` with `missing`).
+ */
+export async function moveAgreementStatus(
+  id: string,
+  action: 'submit' | 'activate',
+): Promise<{ ok: true; agreement: Agreement } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/${action}`,
+    post(),
+    action === 'submit' ? 'Could not submit the agreement.' : 'Could not activate the agreement.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, agreement: answer.body as unknown as Agreement };
+}
+
+/**
+ * An agreement's events, newest first (up to 200).
+ *
+ * @param id - The agreement's id.
+ * @returns The events, or the failure.
+ */
+export async function fetchEvents(
+  id: string,
+): Promise<{ ok: true; events: AgreementEvent[] } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/events`,
+    { method: 'GET' },
+    'Could not read the history.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    events: (answer.body.items as AgreementEvent[] | undefined) ?? [],
+  };
+}
+
+/**
+ * The agreement's content as it was at one version.
+ *
+ * @param id - The agreement's id.
+ * @param number - The version number.
+ * @returns The snapshot, or the failure.
+ */
+export async function fetchVersion(
+  id: string,
+  number: number,
+): Promise<{ ok: true; version: AgreementContentLike } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/versions/${number}`,
+    { method: 'GET' },
+    'Could not read the earlier version.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, version: answer.body as unknown as AgreementContentLike };
 }
