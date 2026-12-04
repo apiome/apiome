@@ -49,6 +49,12 @@ describe('apiKeyScopes', () => {
 
   test('the Contracts scopes stand on their own (SCT-1.4)', () => {
     expect(normalizeApiKeyScopes('contracts:check')).toEqual(['contracts:check']);
+    // CAG-1.1 (#6975): the agreements scopes read fine (no preset yet).
+    expect(normalizeApiKeyScopes('agreements:read,agreements:write')).toEqual([
+      'agreements:read',
+      'agreements:write',
+    ]);
+    expect(formatApiKeyScopes(['agreements:read'])).toBe('agreements:read');
     expect(normalizeApiKeyScopes('contracts:read,contracts:write')).toEqual([
       'contracts:read',
       'contracts:write',

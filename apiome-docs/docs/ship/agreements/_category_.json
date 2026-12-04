@@ -1,0 +1,12 @@
+{
+  "label": "Agreements",
+  "position": 5.6,
+  "collapsible": true,
+  "collapsed": true,
+  "link": {
+    "type": "generated-index",
+    "title": "Agreements",
+    "description": "Record the SLA agreements between your API's providers and consumers: parties, terms, dates and status.",
+    "slug": "/ship/agreements"
+  }
+}

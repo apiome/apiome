@@ -65,6 +65,8 @@ export const RESOURCES: readonly PermissionResource[] = [
   { key: 'pacts', label: 'Pacts' },
   // SCT-1.4 (#7377): Contracts — saved contracts, their cases, runs and the area's settings.
   { key: 'contracts', label: 'Contracts' },
+  // CAG-1.1 (#6975): SLA agreements — drafts, their versions, events and status moves.
+  { key: 'agreements', label: 'Agreements' },
   // COA-5.15 (#7092): where the workspace's documents are kept. Its only action is `manage`.
   { key: 'document_store', label: 'Document storage' },
 ];
@@ -106,7 +108,7 @@ function actionsFor(resource: string): PermissionAction[] {
 }
 
 /**
- * How many cells a complete matrix has — 15 content resources × 5 actions, plus `manage` on each
+ * How many cells a complete matrix has — 18 content resources × 5 actions, plus `manage` on each
  * setting resource.
  */
 export const TOTAL_CELLS = RESOURCES.reduce((total, resource) => total + actionsFor(resource.key).length, 0);

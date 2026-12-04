@@ -129,6 +129,24 @@ project a check is run against.
 
 <Screenshot id="api-keys-contracts-scope" alt="The Create API key dialog with the CI: contract tests preset chosen: the contracts:check, contracts:read and contracts:write scopes, an Orders contract tests name and 365 days to expiry" />
 
+### A key for agreements
+
+A job that reads or records [agreements](../ship/agreements/agreements-overview.mdx) uses the
+`agreements:read` scope for reads, and adds `agreements:write` to create and edit drafts and to
+submit, activate and terminate them. The key reaches `/v1/tenants/{tenant}/agreements` and nothing
+else. Deleting a draft needs a **Full access** key, and the key's member still needs **Agreements**
+in their [role](./roles.mdx#the-permission-matrix).
+
+The **Create API key** dialog has no preset for these scopes yet. An operator creates the key with
+the database CLI:
+
+```bash
+apiome-db api-keys create --tenant acme --name agreements-sync \
+  --scopes agreements:read,agreements:write --expires-days 365
+```
+
+The key shows in the keys table with its scopes, like any other.
+
 ## Create a key
 
 1. **Click “Create API key”** (or press <Kbd keys="N"/>).

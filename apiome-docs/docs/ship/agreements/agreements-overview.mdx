@@ -1,0 +1,161 @@
+---
+title: "Agreements overview"
+description: Record SLA agreements between organizations, with typed terms, versions and status.
+sidebar_position: 0.5
+tags: [agreements, sla, contracts, rest, lifecycle, overview]
+---
+
+An **agreement** is a machine-readable API agreement between organizations: who takes part, the
+service levels they agree to, when it is in effect, and where it is in its lifecycle. Each edit is
+kept as a version, and each change of status is logged, so you can always see how the terms
+changed during negotiation and who moved the agreement on.
+
+Agreements are available through the [REST API](/reference/rest/agreements). The editor and the
+agreements screens come in later releases.
+
+:::note Agreements and Contracts
+An agreement is a promise between organizations about how an API is run: its uptime, its latency,
+its rate limits and how long data is kept. A [contract](../contracts/contracts-overview.mdx) in
+Apiome is a set of saved requests and responses checked against a spec. The two are separate:
+creating an agreement saves no contract, and deleting a contract leaves agreements alone.
+:::
+
+## What an agreement holds
+
+| Field | What it is |
+|---|---|
+| `title`, `description` | What the agreement is called and what it is for. |
+| `parties` | The organizations taking part, each with a role (see [Parties](#parties)). |
+| `terms` | The service-level clauses (see [Terms](#terms)). |
+| `effective_start`, `effective_end` | The first and last day the agreement is in effect. The end must be on or after the start; leave either out for an open-ended agreement. |
+| `renewal_date` | When the agreement is up for renewal. |
+| `status` | Where it is in its [lifecycle](#lifecycle). |
+| `version` | The number of its current [version](#versions-and-events). |
+
+### Parties
+
+Each party is `name`, `role` and, optionally, an `organization` identifier (a domain or a registry
+id) and free-form `metadata` (contacts, legal entity).
+
+| Role | Meaning |
+|---|---|
+| `provider` | Offers the API and is bound by the terms. |
+| `consumer` | Uses the API and is bound by its limits. |
+| `observer` | Follows the agreement without obligations — an auditor, a regulator, a parent company. |
+
+An agreement has at least one provider and one consumer and can have more of either, plus any
+number of observers. Party names are unique within an agreement, ignoring case.
+
+### Terms
+
+Each term is an object whose `type` says what kind of clause it is. Every term may also carry an
+`id` (unique within the agreement) and a `description` in words.
+
+| `type` | Fields | Example |
+|---|---|---|
+| `uptime` | `target_percent` (above 0, at most 100); `window`: `monthly` (default), `quarterly` or `yearly` | 99.9% each month |
+| `latency` | `percentile`: `p50`, `p90`, `p95` or `p99`; `threshold_ms` (above 0) | p95 under 300 ms |
+| `rate_limit` | `requests` (above 0); `per`: `second`, `minute`, `hour` or `day` | 1,000 requests a minute |
+| `data_retention` | `max_days` (0 or more; 0 means not stored); `delete_on_termination` (default `true`) | Kept 30 days, deleted at the end |
+
+A term of an unknown `type`, or with a field its type does not have, is refused with `422`.
+
+## Lifecycle
+
+```text
+draft ──submit──▶ in_review ──activate──▶ active ──terminate──▶ terminated
+```
+
+| Action | Route | From | To |
+|---|---|---|---|
+| Create | `POST /v1/tenants/{tenant}/agreements` | — | `draft` |
+| Submit | `POST …/agreements/{id}/submit` | `draft` | `in_review` |
+| Activate | `POST …/agreements/{id}/activate` | `in_review` | `active` |
+| Terminate | `POST …/agreements/{id}/terminate` | `active` | `terminated` |
+
+Any other move is refused with `409` and the code `invalid_transition`; the answer names the
+agreement's current `status`. You cannot activate a draft without submitting it first. Each move
+takes an optional `reason`, kept with the move.
+
+Only a **draft** can be edited (`PUT`) or deleted (`DELETE`); for any other status both answer
+`409 agreement_not_a_draft`. An agreement that was ever submitted keeps its whole history.
+
+The statuses `expired` and `violated` are reserved for agreements that run past their end date or
+break a term. No route sets them yet.
+
+## Versions and events
+
+Creating an agreement writes **version 1**. Every edit replaces the whole content and writes the
+next version. Versions can't be changed afterwards, and each carries a `content_hash` (SHA-256 of
+its content), so you can show what the terms were at any point. List them with
+`GET …/agreements/{id}/versions` (newest first) and read one with `GET …/versions/{number}`.
+
+The **events** of an agreement, `GET …/agreements/{id}/events`, list what happened to it, newest
+first: `create`, `update`, `submit`, `activate` and `terminate`, each with the status before and
+after, the version, who did it and the reason given.
+
+A read answers `ETag: "v<number>"`. Send it back as `If-Match` on an edit: if someone else edited the
+draft in between, the edit is refused with `412` and the current version, so nothing is overwritten.
+
+## Find agreements
+
+`GET /v1/tenants/{tenant}/agreements` lists the workspace's agreements, newest first, 50 at a time
+(up to 200 with `limit`). Pass the answer's `next_cursor` as `cursor` for the next page. Filters:
+
+| Filter | Keeps |
+|---|---|
+| `status` | Agreements in this status. Repeat it for several: `?status=draft&status=in_review`. |
+| `party` | Agreements with a party of exactly this name (case matters). |
+| `effective_from`, `effective_to` | Agreements in effect at some point between the two days. An agreement with no start or end date is open-ended on that side. |
+
+## Try it
+
+Create a draft between a provider and a consumer:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "title": "Orders API SLA",
+    "parties": [
+      {"name": "Acme", "role": "provider"},
+      {"name": "Globex", "role": "consumer"},
+      {"name": "Audit LLP", "role": "observer"}
+    ],
+    "terms": [
+      {"type": "uptime", "target_percent": 99.9},
+      {"type": "latency", "percentile": "p95", "threshold_ms": 300},
+      {"type": "rate_limit", "requests": 1000, "per": "minute"},
+      {"type": "data_retention", "max_days": 30}
+    ],
+    "effective_start": "2027-01-01",
+    "effective_end": "2027-12-31"
+  }'
+```
+
+The answer is the draft, with its `id`, `status: "draft"` and `version: 1`. Then move it on:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/submit" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"reason": "Ready for legal review"}'
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/activate" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+## Who can do what
+
+Agreements have their own permission, **Agreements** (`agreements`), in the
+[role matrix](../../workspace/roles.mdx#the-permission-matrix):
+
+| Permission | Allows | Built-in roles |
+|---|---|---|
+| **View** | List and read agreements, their versions and events | Owner, Admin, Editor, Viewer |
+| **Create** | Create a draft | Owner, Admin, Editor |
+| **Edit** | Edit a draft; submit, activate and terminate | Owner, Admin, Editor |
+| **Delete** | Delete a draft | Owner, Admin |
+
+An [API key](../../workspace/api-keys.mdx#scopes) needs `agreements:read` for the reads and
+`agreements:write` for creating, editing and moving agreements. Deleting a draft needs a
+full-access key. Every change is recorded in the
+[Access audit](../../govern/access-audit.mdx#agreements-events).
