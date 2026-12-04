@@ -67,7 +67,11 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 ---
 
-## Epic 1: Contract Builder & Templates
+## ✅ Epic 1 · [#6967](https://github.com/apiome/apiome/issues/6967) — Contract Builder & Templates
+
+✅ **Done** (2026-12-04).
+
+**Status.** All six issues of this epic are complete (CAG-1.6 #6980 was the last). #6967 turned `apiome-docs/docs/ship/agreements/agreements-overview.mdx` into the epic's overview (when to use agreements · where you work from · at a glance · how the pieces fit) and added the release-notes post `2026-12-04-agreements-overview.mdx` and a What's new line. The docs live under `ship/agreements/`, not `contracts/`: **Contracts** names spec-payload contract testing.
 
 ### Summary Table
 
