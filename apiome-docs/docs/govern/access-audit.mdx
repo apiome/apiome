@@ -185,6 +185,9 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.agreement.create` | A draft agreement is created. From a [template](../ship/agreements/agreement-templates.mdx), the detail also holds the `template_id`. |
 | `agreements.agreement.update` | A draft's content is replaced; the detail holds the new `version`. |
 | `agreements.agreement.submit` | A draft is submitted for review. |
+| `agreements.agreement.propose` | A change is [proposed](../ship/agreements/negotiate-an-agreement.mdx#propose-a-change) to an agreement in review; the detail holds the new `version`. |
+| `agreements.agreement.approve` | An approval is recorded for a party; the detail holds the `party` and the `version` approved. |
+| `agreements.comment.create` | A comment is added to an agreement in review; the detail holds the `comment_id`. The comment's text is not copied into the audit. |
 | `agreements.agreement.activate` | An agreement in review is activated. |
 | `agreements.agreement.terminate` | An active agreement is terminated. |
 | `agreements.agreement.delete` | A draft is deleted. |

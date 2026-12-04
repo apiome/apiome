@@ -250,10 +250,10 @@ export function isAgreementId(value: string): boolean {
  * The address of an agreement's tab.
  *
  * @param id - The agreement's id.
- * @param tab - `terms` or `preview`.
+ * @param tab - `terms`, `preview` or `negotiate` (CAG-1.4).
  * @returns The app path.
  */
-export function agreementTabHref(id: string, tab: 'terms' | 'preview'): string {
+export function agreementTabHref(id: string, tab: 'terms' | 'preview' | 'negotiate'): string {
   return `${AGREEMENTS_ROUTE}/${encodeURIComponent(id)}/${tab}`;
 }
 

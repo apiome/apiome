@@ -1,6 +1,6 @@
 /**
  * The BFF side of the agreements screens — CAG-1.2 (#6976); templates and legal text from CAG-1.3
- * (#6977).
+ * (#6977); the negotiation of an agreement in review from CAG-1.4 (#6978).
  *
  * Each function runs one checked request as the signed-in user and passes REST's answer through:
  * the tenant and the `agreements` permission are REST's to decide. A refusal comes back as
@@ -22,8 +22,9 @@ const LIST_PARAMS = ['status', 'cursor', 'limit'] as const;
 
 /**
  * REST's refusal as the BFF's ({@link refusal}), keeping what the agreement screens use besides
- * the message: the placeholder `names` a template's draft is missing (CAG-1.3), and the first
- * message of a validation list (a FastAPI `422` whose `detail` is an array).
+ * the message: the placeholder `names` a template's draft is missing (CAG-1.3), the parties an
+ * activation is `missing` approvals from (CAG-1.4), and the first message of a validation list (a
+ * FastAPI `422` whose `detail` is an array).
  *
  * @param status - REST's status.
  * @param body - REST's body.
@@ -36,6 +37,10 @@ export function agreementRefusal(status: number, body: unknown): ProxyAnswer {
   if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
     const names = (detail as Record<string, unknown>).names;
     if (Array.isArray(names) && names.every((name) => typeof name === 'string')) out.names = names;
+    // CAG-1.4: the parties an activation is still waiting for (`approvals_incomplete`).
+    const missing = (detail as Record<string, unknown>).missing;
+    if (Array.isArray(missing) && missing.every((name) => typeof name === 'string'))
+      out.missing = missing;
   }
   if (Array.isArray(detail) && detail.length) {
     const first = detail[0] as { msg?: unknown } | null;
@@ -195,4 +200,144 @@ export async function instantiateTemplate(
   return passThrough(
     await call('POST', `agreement-templates/${encodeURIComponent(id)}/instantiate`, body),
   );
+}
+
+// ------------------------------------------------------------------------ negotiation (CAG-1.4)
+
+/**
+ * The path of one agreement in REST, with an optional tail.
+ *
+ * @param id - The agreement's id (checked by the route).
+ * @param tail - E.g. `comments`.
+ * @returns The path under the tenant.
+ */
+function agreementPath(id: string, tail = ''): string {
+  return `agreements/${encodeURIComponent(id)}${tail ? `/${tail}` : ''}`;
+}
+
+/**
+ * List an agreement's negotiation comments, oldest first (`GET /agreements/{id}/comments`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param query - The checked query (`pickCommentsQuery`).
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listComments(
+  call: RestCall,
+  id: string,
+  query: string,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('GET', `${agreementPath(id, 'comments')}${query ? `?${query}` : ''}`),
+  );
+}
+
+/**
+ * Add a comment or a reply (`POST /agreements/{id}/comments`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param body - The checked body (`pickCommentBody`).
+ * @returns The comment, or REST's refusal (404, 409 or 422).
+ */
+export async function createComment(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'comments'), body));
+}
+
+/**
+ * Propose a revision of an agreement in review (`POST /agreements/{id}/propose`), under `If-Match`
+ * when the version the page read is known.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param body - The checked body (`pickProposeBody`).
+ * @param version - The version the page read, or `null`.
+ * @returns The agreement at its new version, or REST's refusal (409, 412 or 422).
+ */
+export async function proposeRevision(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+  version: number | null,
+): Promise<ProxyAnswer> {
+  const headers = version ? { 'If-Match': `"v${version}"` } : undefined;
+  return passThrough(await call('POST', agreementPath(id, 'propose'), body, headers));
+}
+
+/**
+ * Record a party's approval of the current version (`POST /agreements/{id}/approve`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param body - The checked body (`pickApproveBody`).
+ * @returns The approval state, or REST's refusal (409, 412 or 422).
+ */
+export async function approveVersion(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'approve'), body));
+}
+
+/**
+ * Read an agreement's approval state (`GET /agreements/{id}/approvals`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @returns The checklist and history, or REST's refusal.
+ */
+export async function readApprovals(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'approvals')));
+}
+
+/**
+ * Move an agreement along its lifecycle (`POST /agreements/{id}/submit` or `…/activate`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param action - `submit` (draft → in review) or `activate` (in review → active).
+ * @param body - The checked body (`pickTransitionBody`), or `null`.
+ * @returns The agreement after the move, or REST's refusal — `409 approvals_incomplete` with the
+ *   `missing` parties when an activation is still waiting for approvals.
+ */
+export async function moveAgreement(
+  call: RestCall,
+  id: string,
+  action: 'submit' | 'activate',
+  body: Record<string, unknown> | null,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, action), body ?? undefined));
+}
+
+/**
+ * List an agreement's events, newest first (`GET /agreements/{id}/events`): one page of up to 200.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listEvents(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `${agreementPath(id, 'events')}?limit=200`));
+}
+
+/**
+ * Read one version snapshot (`GET /agreements/{id}/versions/{number}`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param number - The version number (checked by the route).
+ * @returns The snapshot, or REST's refusal.
+ */
+export async function readVersion(
+  call: RestCall,
+  id: string,
+  number: number,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, `versions/${number}`)));
 }

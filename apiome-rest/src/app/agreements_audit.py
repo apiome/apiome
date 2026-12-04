@@ -12,12 +12,16 @@ Action                           When
 ``agreements.agreement.activate``  An agreement in review is activated.
 ``agreements.agreement.terminate``  An active agreement is terminated.
 ``agreements.agreement.delete``  A draft is deleted.
+``agreements.agreement.propose``  A revision is proposed during review (CAG-1.4, #6978).
+``agreements.agreement.approve``  A party's approval of a version is recorded (CAG-1.4).
+``agreements.comment.create``    A negotiation comment is added (CAG-1.4).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
 The row's ``target`` is ``agreement/{id}`` and its detail carries the id, the version the agreement
 is at and, for a move, the status it went from and to — never the terms themselves (they stay in
-``agreement_version``). A draft created from a template also names the template (``template_id``).
+``agreement_version``). A draft created from a template also names the template (``template_id``);
+an approval names its ``party`` and a comment its ``comment_id`` — never the comment's text.
 A template's row targets ``agreement_template/{id}`` and names the agreement it was saved from, if
 any. Auditing is best-effort: a failed insert is logged and never fails the change.
 ``docs/agreements-permission-matrix.json`` names the action each write route records.
@@ -42,6 +46,9 @@ AUDIT_ACTIONS = (
     "agreements.agreement.activate",
     "agreements.agreement.terminate",
     "agreements.agreement.delete",
+    "agreements.agreement.propose",
+    "agreements.agreement.approve",
+    "agreements.comment.create",
     "agreements.template.create",
 )
 
@@ -56,6 +63,8 @@ def record_agreement_audit(
     version: Optional[int] = None,
     from_status: Optional[str] = None,
     to_status: Optional[str] = None,
+    party: Optional[str] = None,
+    comment_id: Optional[str] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -68,6 +77,8 @@ def record_agreement_audit(
         version: The version the agreement is at after the change.
         from_status: For a move, the status it left.
         to_status: For a move, the status it entered.
+        party: For an approval, the party it is for.
+        comment_id: For a comment, its id.
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -94,6 +105,10 @@ def record_agreement_audit(
         detail["from_status"] = from_status
     if to_status:
         detail["to_status"] = to_status
+    if party:
+        detail["party"] = party
+    if comment_id:
+        detail["comment_id"] = str(comment_id)
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")

@@ -1311,6 +1311,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['agreements', 'placeholders', 'legal text', 'save as template', 'DPA', 'data sharing', 'partner', 'internal SLA', 'boilerplate', 'gallery'],
   },
   {
+    id: 'negotiate-an-agreement',
+    title: 'Negotiate an agreement',
+    summary: 'Comment on clauses, propose changes and collect each party’s approval before activating.',
+    page: 'apiome-docs/docs/ship/agreements/negotiate-an-agreement.mdx',
+    section: 'reference',
+    keywords: ['agreements', 'negotiation', 'comment', 'thread', 'propose', 'proposal', 'approve', 'approval', 'submit for review', 'in review', 'activate', 'diff', 'history', 'email'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

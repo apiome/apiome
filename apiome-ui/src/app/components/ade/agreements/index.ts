@@ -1,5 +1,6 @@
 // The agreements screens — CAG-1.2 (#6976): the list, an agreement's frame, the SLA terms editor
-// and the legal-style preview; CAG-1.3 (#6977): the template gallery and its dialogs.
+// and the legal-style preview; CAG-1.3 (#6977): the template gallery and its dialogs; CAG-1.4
+// (#6978): the Negotiate tab — approvals, clause comments, proposals and history.
 export { AgreementsListClient } from './AgreementsListClient';
 export { AgreementFrame, type AgreementFrameApi, type AgreementTab } from './AgreementFrame';
 export { TermsEditor } from './TermsEditor';
@@ -9,3 +10,10 @@ export { TemplateGalleryClient } from './TemplateGalleryClient';
 export { UseTemplateDialog } from './UseTemplateDialog';
 export { SaveAsTemplateDialog } from './SaveAsTemplateDialog';
 export { LegalTextDialog } from './LegalTextDialog';
+export { NegotiationView } from './NegotiationView';
+export { ApprovalChecklist } from './ApprovalChecklist';
+export { ClauseComments } from './ClauseComments';
+export { CommentThreads } from './CommentThreads';
+export { AgreementDiffView } from './AgreementDiffView';
+export { ProposeDialog } from './ProposeDialog';
+export { NegotiationHistory } from './NegotiationHistory';

@@ -103,6 +103,8 @@ API_KEY_SCOPE_CONTRACTS_WRITE = "contracts:write"
 #: moves. Deleting a draft takes a full-access key. CAG-1.3 (#6977): the agreement templates at
 #: ``/v1/tenants/{tenant}/agreement-templates`` — ``agreements:read`` lists and reads them,
 #: ``agreements:write`` saves a custom one and creates a draft from one.
+#: CAG-1.4 (#6978): negotiating an agreement in review — ``agreements:read`` reads its comments and
+#: approval state, ``agreements:write`` comments, proposes a revision and records an approval.
 API_KEY_SCOPE_AGREEMENTS_READ = "agreements:read"
 API_KEY_SCOPE_AGREEMENTS_WRITE = "agreements:write"
 
@@ -341,6 +343,10 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # CAG-1.2 (#6976): PATCH changes some fields of a draft — the terms editor sends the terms alone.
     ("PATCH", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("POST", re.compile(_AGREEMENT_PATH + r"/(submit|activate|terminate)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-1.4 (#6978): negotiation. Reads with agreements:read; commenting, proposing a revision and
+    # recording a party's approval with agreements:write.
+    ("GET", re.compile(_AGREEMENT_PATH + r"/(comments|approvals)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/(comments|propose|approve)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),

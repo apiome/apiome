@@ -114,12 +114,15 @@ export function TermDialog({
   term,
   onSave,
   busy = false,
+  saveLabel,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   term: AgreementTerm | null;
   onSave: (term: AgreementTerm) => void;
   busy?: boolean;
+  /** The submit button's text when the clause is not saved at once (a proposal, CAG-1.4). */
+  saveLabel?: string;
 }) {
   const [draft, setDraft] = React.useState<Draft>(() => startDraft(term));
   const [tried, setTried] = React.useState(false);
@@ -384,7 +387,7 @@ export function TermDialog({
               Cancel
             </Button>
             <Button type="submit" disabled={busy} data-testid="agr-term-save">
-              {term ? 'Save clause' : 'Add clause'}
+              {saveLabel ?? (term ? 'Save clause' : 'Add clause')}
             </Button>
           </DialogFooter>
         </form>

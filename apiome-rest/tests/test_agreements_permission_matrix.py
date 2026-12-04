@@ -1,6 +1,7 @@
 """The agreements permission matrix, API key scopes and built-in grants — CAG-1.1 (#6975).
 
-The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates``.
+The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates`` and the
+negotiation routes of CAG-1.4 (#6978) under ``…/agreements/{id}``.
 
 ``docs/agreements-permission-matrix.json`` tables every route of the agreements area: the RBAC
 permission it needs, the API key scope that admits it, the ``access_audit`` action it writes, and a
@@ -102,7 +103,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976, 6977), row["id"]
+        assert row["issue"] in (6975, 6976, 6977, 6978), row["id"]
         assert row["path"].startswith(
             ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
         ), row["id"]
@@ -159,6 +160,16 @@ def test_a_read_key_reads_and_cannot_write() -> None:
     assert _admits((READ,), "GET", "/v1/tenants/acme/agreements")
     assert not _admits((READ,), "POST", "/v1/tenants/acme/agreements")
     assert not _admits((READ,), "POST", _sample("/v1/tenants/{tenant}/agreements/{agreement}/activate"))
+
+
+def test_a_read_key_follows_a_negotiation_and_cannot_take_part() -> None:
+    """``agreements:read`` reads comments and approvals; commenting, proposing and approving need write."""
+    agreement = _sample("/v1/tenants/{tenant}/agreements/{agreement}")
+    for tail in ("/comments", "/approvals"):
+        assert _admits((READ,), "GET", agreement + tail)
+    for tail in ("/comments", "/propose", "/approve"):
+        assert not _admits((READ,), "POST", agreement + tail)
+        assert _admits((WRITE,), "POST", agreement + tail)
 
 
 def test_a_full_access_key_reaches_every_route() -> None:

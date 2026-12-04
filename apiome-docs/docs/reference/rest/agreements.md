@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 16 operations."
+description: "REST endpoints tagged agreements: 21 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.765.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.766.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 16 operations
+Tag: `agreements` · 21 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -294,7 +294,7 @@ Operation id: `delete_workspace_agreement_v1_tenants__tenant_slug__agreements__a
 
 **Activate an agreement**
 
-Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.
+Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party — each provider and each consumer — must have approved the current version (`POST …/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `activate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__activate_post`
 
@@ -318,6 +318,117 @@ Request body for activate an agreement.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for activate an agreement. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/approvals` {#read-agreement-approvals-v1-tenants-tenant-slug-agreements-agreement-id-approvals-get}
+
+**Read an agreement's approval state**
+
+The approval checklist: one row per party saying whether it has approved the current version, who recorded it, and the newest version it ever approved — and `history`, every approval recorded. `complete` is true when every required party (each provider and consumer) has approved the current version, which is what `POST …/activate` needs. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_approvals_v1_tenants__tenant_slug__agreements__agreement_id__approvals_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's approval state. | `application/json` [`AgreementApprovalsOut`](#schema-agreementapprovalsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/approve` {#approve-agreement-version-v1-tenants-tenant-slug-agreements-agreement-id-approve-post}
+
+**Approve the current version for a party**
+
+Record that a party approves the agreement's current version. Any workspace member who may edit agreements records it on the party's behalf; the approval keeps who did. Only a provider or a consumer approves (`422 party_does_not_approve` for an observer, `422 unknown_party` for a name the agreement does not have), once per version (`409 already_approved`). Send the `version` you read: the call is `412` when a proposal has moved the agreement on. Only an agreement in review is approved (`409 agreement_not_in_review`). When every required party has approved the same version, `POST …/activate` is allowed. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `approve_agreement_version_v1_tenants__tenant_slug__agreements__agreement_id__approve_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for approve the current version for a party.
+
+- `application/json` — [`AgreementApproveBody`](#schema-agreementapprovebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for approve the current version for a party. | `application/json` [`AgreementApprovalsOut`](#schema-agreementapprovalsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/comments` {#list-agreement-comments-v1-tenants-tenant-slug-agreements-agreement-id-comments-get}
+
+**List an agreement's negotiation comments**
+
+The discussion of an agreement, oldest first. A comment is on one clause (`term_id`) or on the agreement as a whole; a reply names the comment that opened its thread in `parent_id`. `term_id` keeps one clause's comments. Comments are never edited or deleted, and stay readable after the agreement leaves review. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_comments_v1_tenants__tenant_slug__agreements__agreement_id__comments_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `term_id` | query | string or null | no | Only the comments on the clause with this id. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's negotiation comments. | `application/json` [`AgreementCommentPage`](#schema-agreementcommentpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/comments` {#create-agreement-comment-v1-tenants-tenant-slug-agreements-agreement-id-comments-post}
+
+**Comment on an agreement in review**
+
+Add a comment on one clause (`term_id`, a term's `id` in the current version — `422 unknown_term` otherwise) or on the agreement as a whole, or answer a comment (`parent_id`: the comment that opened the thread; `422 reply_to_reply` for a reply). Only an agreement in review is commented on (`409 agreement_not_in_review`). The other participants are emailed when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `create_agreement_comment_v1_tenants__tenant_slug__agreements__agreement_id__comments_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for comment on an agreement in review.
+
+- `application/json` — [`AgreementCommentBody`](#schema-agreementcommentbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for comment on an agreement in review. | `application/json` [`AgreementCommentOut`](#schema-agreementcommentout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/events` {#list-agreement-events-v1-tenants-tenant-slug-agreements-agreement-id-events-get}
@@ -346,11 +457,42 @@ Operation id: `list_agreement_events_v1_tenants__tenant_slug__agreements__agreem
 | 200 | Successful response for list an agreement's events. | `application/json` [`AgreementEventPage`](#schema-agreementeventpage) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/propose` {#propose-agreement-revision-v1-tenants-tenant-slug-agreements-agreement-id-propose-post}
+
+**Propose changes to an agreement in review**
+
+Propose a revision: send the fields to change, as for `PATCH` (`terms` is the whole new list), and an optional `summary`. The merged content is checked as a whole and written as the next version with a `propose` event. Approvals name the version they are for, so the new version has none: every required party approves again. A proposal that changes nothing is `422 no_changes`; only an agreement in review takes one (`409 agreement_not_in_review`). With `If-Match: "v<n>"` the proposal is `412` when the agreement is no longer at version n. The other participants are emailed when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `propose_agreement_revision_v1_tenants__tenant_slug__agreements__agreement_id__propose_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `If-Match` | header | string or null | no | ETag of the resource version being updated (optimistic concurrency). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for propose changes to an agreement in review.
+
+- `application/json` — [`AgreementProposeBody`](#schema-agreementproposebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for propose changes to an agreement in review. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/submit` {#submit-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-submit-post}
 
 **Submit an agreement for review**
 
-Move a draft to `in_review`. Any other status is `409 invalid_transition`. An optional `reason` is kept on the event. Requires `agreements:edit`; API keys need `agreements:write`.
+Move a draft to `in_review`, where its parties negotiate it: comment on clauses, propose changes and approve (`…/comments`, `…/propose`, `…/approve`). Any other status is `409 invalid_transition`. An optional `reason` is kept on the event. The agreement's participants are emailed an approval request when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `submit_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__submit_post`
 
@@ -459,6 +601,62 @@ Operation id: `read_agreement_version_v1_tenants__tenant_slug__agreements__agree
 
 ## Schemas used {#schemas-used}
 
+### `AgreementApprovalsOut` {#schema-agreementapprovalsout}
+
+An agreement's approval state.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `version` | integer | yes | The agreement's current version — the one the checklist is about. |
+| `complete` | boolean | yes | Whether every required party has approved the current version. |
+| `missing` | array of string | yes | The required parties that have not approved the current version. |
+| `parties` | array of `AgreementPartyApprovalOut` | yes | The checklist, in the agreement's party order. |
+| `history` | array of `AgreementApprovalOut` | yes | Every approval recorded, newest version first (the newest 1,000). |
+
+### `AgreementApproveBody` {#schema-agreementapprovebody}
+
+The body of ``POST …/agreements/{id}/approve``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `party` | string | yes | The name of the party the approval is for: a provider or a consumer of the agreement. |
+| `version` | integer or null | no | The version being approved. When it is no longer the current one the call is `412`, so nobody approves terms they have not read. |
+| `note` | string or null | no | A note kept with the approval. |
+
+### `AgreementCommentBody` {#schema-agreementcommentbody}
+
+The body of ``POST …/agreements/{id}/comments``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `body` | string | yes | The comment, as plain text. |
+| `term_id` | string or null | no | The `id` of the clause the comment is on; leave out to comment on the agreement as a whole. |
+| `parent_id` | string or null | no | The comment this one answers (the one that opened the thread). A reply is on its thread's clause. |
+
+### `AgreementCommentOut` {#schema-agreementcommentout}
+
+One negotiation comment.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `term_id` | string or null | no | The `id` of the clause it is on; `null` for the agreement as a whole. |
+| `parent_id` | string or null | no | The comment it answers; `null` for a comment that opens a thread. |
+| `version` | integer | yes | The version the agreement was at when the comment was written. |
+| `body` | string | yes | Body. |
+| `author` | string or null | no | Author. |
+| `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
+
+### `AgreementCommentPage` {#schema-agreementcommentpage}
+
+One page of an agreement's comments, oldest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of [`AgreementCommentOut`](#schema-agreementcommentout) | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
+
 ### `AgreementCreateBody` {#schema-agreementcreatebody}
 
 The body of ``POST …/agreements``: a new draft.
@@ -552,6 +750,25 @@ merged content is checked as a whole, as ``PUT`` checks it.
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
 | `legal_text` | string or null | no | The legal text. |
+
+### `AgreementProposeBody` {#schema-agreementproposebody}
+
+The body of ``POST …/agreements/{id}/propose``: the fields to change, and why.
+
+The fields are those of ``PATCH …/agreements/{id}``; only the ones sent change. ``terms`` is the
+whole new list.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | string or null | no | Title. |
+| `description` | string or null | no | Free-text description. |
+| `parties` | array of `Party` or null | no | Parties. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` or null | no | The whole new list. |
+| `effective_start` | string (date) or null | no | Effective Start. |
+| `effective_end` | string (date) or null | no | Effective End. |
+| `renewal_date` | string (date) or null | no | Renewal Date. |
+| `legal_text` | string or null | no | The legal text. |
+| `summary` | string or null | no | What the proposal changes and why, kept on the `propose` event. |
 
 ### `AgreementTemplateCreateBody` {#schema-agreementtemplatecreatebody}
 

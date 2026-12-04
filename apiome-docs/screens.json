@@ -3236,6 +3236,55 @@
       ]
     },
     {
+      "id": "agreement-negotiate",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/negotiate",
+      "waitFor": "[data-testid=\"agn-checklist\"]",
+      "data": "fixture:hive-a11y/agreement-negotiate.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/NegotiationView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ApprovalChecklist.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementDiffView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/NegotiationHistory.tsx",
+        "apiome-ui/src/app/components/ade/agreements/CommentThreads.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ClauseComments.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-negotiation.ts"
+      ]
+    },
+    {
+      "id": "agreement-negotiate-comments",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/negotiate",
+      "waitFor": "[data-testid=\"agn-clause-0-popover\"]",
+      "data": "fixture:hive-a11y/agreement-negotiate-comments.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/NegotiationView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ApprovalChecklist.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementDiffView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/NegotiationHistory.tsx",
+        "apiome-ui/src/app/components/ade/agreements/CommentThreads.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ClauseComments.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-negotiation.ts"
+      ]
+    },
+    {
+      "id": "agreement-negotiate-propose",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/negotiate",
+      "waitFor": "[data-testid=\"agn-propose-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-negotiate-propose.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ProposeDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/NegotiationView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ApprovalChecklist.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementDiffView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/NegotiationHistory.tsx",
+        "apiome-ui/src/app/components/ade/agreements/CommentThreads.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ClauseComments.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-negotiation.ts"
+      ]
+    },
+    {
       "id": "pact-export-scaffold",
       "route": "/ade/dashboard/pacts/export?kind=tests",
       "waitFor": "[data-testid=\"pexp-tests-states\"]",

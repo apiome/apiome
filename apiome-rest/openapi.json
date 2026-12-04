@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.765.0",
+    "version": "1.766.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -35728,7 +35728,7 @@
           "agreements"
         ],
         "summary": "Submit an agreement for review",
-        "description": "Move a draft to `in_review`. Any other status is `409 invalid_transition`. An optional `reason` is kept on the event. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "description": "Move a draft to `in_review`, where its parties negotiate it: comment on clauses, propose changes and approve (`\u2026/comments`, `\u2026/propose`, `\u2026/approve`). Any other status is `409 invalid_transition`. An optional `reason` is kept on the event. The agreement's participants are emailed an approval request when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.",
         "operationId": "submit_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__submit_post",
         "parameters": [
           {
@@ -35846,7 +35846,7 @@
           "agreements"
         ],
         "summary": "Activate an agreement",
-        "description": "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "description": "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party \u2014 each provider and each consumer \u2014 must have approved the current version (`POST \u2026/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`.",
         "operationId": "activate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__activate_post",
         "parameters": [
           {
@@ -36443,6 +36443,606 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for listanagreementseventsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/comments": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "List an agreement's negotiation comments",
+        "description": "The discussion of an agreement, oldest first. A comment is on one clause (`term_id`) or on the agreement as a whole; a reply names the comment that opened its thread in `parent_id`. `term_id` keeps one clause's comments. Comments are never edited or deleted, and stay readable after the agreement leaves review. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "list_agreement_comments_v1_tenants__tenant_slug__agreements__agreement_id__comments_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "term_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 100,
+                  "description": "Listanagreementsnegotiationcommentstermid schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsnegotiationcommentstermid schema."
+                }
+              ],
+              "description": "Only the comments on the clause with this id.",
+              "title": "Term Id"
+            },
+            "description": "Only the comments on the clause with this id."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Page size.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Page size."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsnegotiationcommentscursor schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsnegotiationcommentscursor schema."
+                }
+              ],
+              "description": "The previous page's `next_cursor`.",
+              "title": "Cursor"
+            },
+            "description": "The previous page's `next_cursor`."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsnegotiationcommentsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsnegotiationcommentsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsnegotiationcomments Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsnegotiationcomments Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for list an agreement's negotiation comments.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementCommentPage",
+                  "description": "Response payload for listanagreementsnegotiationcommentsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for listanagreementsnegotiationcommentsresponse422."
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Comment on an agreement in review",
+        "description": "Add a comment on one clause (`term_id`, a term's `id` in the current version \u2014 `422 unknown_term` otherwise) or on the agreement as a whole, or answer a comment (`parent_id`: the comment that opened the thread; `422 reply_to_reply` for a reply). Only an agreement in review is commented on (`409 agreement_not_in_review`). The other participants are emailed when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "create_agreement_comment_v1_tenants__tenant_slug__agreements__agreement_id__comments_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Commentonanagreementinreviewauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Commentonanagreementinreviewauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Commentonanagreementinreview Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Commentonanagreementinreview Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementCommentBody",
+                "description": "Request body for commentonanagreementinreviewrequest."
+              }
+            }
+          },
+          "description": "Request body for comment on an agreement in review."
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response for comment on an agreement in review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementCommentOut",
+                  "description": "Response payload for commentonanagreementinreviewresponse201."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for commentonanagreementinreviewresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/propose": {
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Propose changes to an agreement in review",
+        "description": "Propose a revision: send the fields to change, as for `PATCH` (`terms` is the whole new list), and an optional `summary`. The merged content is checked as a whole and written as the next version with a `propose` event. Approvals name the version they are for, so the new version has none: every required party approves again. A proposal that changes nothing is `422 no_changes`; only an agreement in review takes one (`409 agreement_not_in_review`). With `If-Match: \"v<n>\"` the proposal is `412` when the agreement is no longer at version n. The other participants are emailed when the installation sends email. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "propose_agreement_revision_v1_tenants__tenant_slug__agreements__agreement_id__propose_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Proposechangestoanagreementinreview If Match schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Proposechangestoanagreementinreview If Match schema."
+                }
+              ],
+              "title": "If-Match",
+              "description": "If-Match schema."
+            },
+            "description": "ETag of the resource version being updated (optimistic concurrency)."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Proposechangestoanagreementinreviewauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Proposechangestoanagreementinreviewauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Proposechangestoanagreementinreview Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Proposechangestoanagreementinreview Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementProposeBody",
+                "description": "Request body for proposechangestoanagreementinreviewrequest."
+              }
+            }
+          },
+          "description": "Request body for propose changes to an agreement in review."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for propose changes to an agreement in review.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementOut",
+                  "description": "Response payload for proposechangestoanagreementinreviewresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for proposechangestoanagreementinreviewresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/approve": {
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Approve the current version for a party",
+        "description": "Record that a party approves the agreement's current version. Any workspace member who may edit agreements records it on the party's behalf; the approval keeps who did. Only a provider or a consumer approves (`422 party_does_not_approve` for an observer, `422 unknown_party` for a name the agreement does not have), once per version (`409 already_approved`). Send the `version` you read: the call is `412` when a proposal has moved the agreement on. Only an agreement in review is approved (`409 agreement_not_in_review`). When every required party has approved the same version, `POST \u2026/activate` is allowed. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "approve_agreement_version_v1_tenants__tenant_slug__agreements__agreement_id__approve_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Approvethecurrentversionforapartyauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Approvethecurrentversionforapartyauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Approvethecurrentversionforaparty Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Approvethecurrentversionforaparty Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementApproveBody",
+                "description": "Request body for approvethecurrentversionforapartyrequest."
+              }
+            }
+          },
+          "description": "Request body for approve the current version for a party."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for approve the current version for a party.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementApprovalsOut",
+                  "description": "Response payload for approvethecurrentversionforapartyresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for approvethecurrentversionforapartyresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/approvals": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Read an agreement's approval state",
+        "description": "The approval checklist: one row per party saying whether it has approved the current version, who recorded it, and the newest version it ever approved \u2014 and `history`, every approval recorded. `complete` is true when every required party (each provider and consumer) has approved the current version, which is what `POST \u2026/activate` needs. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "read_agreement_approvals_v1_tenants__tenant_slug__agreements__agreement_id__approvals_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementsapprovalstateauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementsapprovalstateauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementsapprovalstate Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementsapprovalstate Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read an agreement's approval state.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementApprovalsOut",
+                  "description": "Response payload for readanagreementsapprovalstateresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readanagreementsapprovalstateresponse422."
                 }
               }
             }
@@ -169367,7 +169967,7 @@
               }
             ],
             "title": "Id",
-            "description": "A handle, unique within the agreement."
+            "description": "A handle, unique within the agreement. A term sent without one is given the next free `term-<n>`; negotiation comments name their clause by it."
           },
           "title": {
             "anyOf": [
@@ -174599,10 +175199,12 @@
               "update",
               "submit",
               "activate",
-              "terminate"
+              "terminate",
+              "propose",
+              "approve"
             ],
             "title": "Action",
-            "description": "Action.",
+            "description": "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4).",
             "example": "create"
           },
           "from_status": {
@@ -174659,7 +175261,21 @@
               }
             ],
             "title": "Reason",
-            "description": "Reason."
+            "description": "Why; for `propose` the proposal's summary, for `approve` the approval's note."
+          },
+          "party": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement event."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement event."
+              }
+            ],
+            "title": "Party",
+            "description": "For `approve`, the party the approval is for."
           },
           "actor": {
             "anyOf": [
@@ -174726,6 +175342,647 @@
         ],
         "title": "AgreementEventPage",
         "description": "One page of an agreement's events, newest first."
+      },
+      "AgreementApprovalOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "party": {
+            "type": "string",
+            "title": "Party",
+            "description": "Party.",
+            "example": "example"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version approved.",
+            "example": 1
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement approval."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "actor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement approval."
+              }
+            ],
+            "title": "Actor",
+            "description": "Who recorded it on the party's behalf."
+          },
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "At",
+            "description": "At.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "party",
+          "version",
+          "at"
+        ],
+        "title": "AgreementApprovalOut",
+        "description": "One recorded approval."
+      },
+      "AgreementApprovalsOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "active",
+              "expired",
+              "terminated",
+              "violated"
+            ],
+            "title": "Status",
+            "description": "Status.",
+            "example": "draft"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The agreement's current version \u2014 the one the checklist is about.",
+            "example": 1
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "Whether every required party has approved the current version.",
+            "example": false
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "The required parties that have not approved the current version.",
+            "maxItems": 1000
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementPartyApprovalOut"
+            },
+            "type": "array",
+            "title": "Parties",
+            "description": "The checklist, in the agreement's party order.",
+            "maxItems": 1000
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementApprovalOut"
+            },
+            "type": "array",
+            "title": "History",
+            "description": "Every approval recorded, newest version first (the newest 1,000).",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "complete",
+          "missing",
+          "parties",
+          "history"
+        ],
+        "title": "AgreementApprovalsOut",
+        "description": "An agreement's approval state."
+      },
+      "AgreementApproveBody": {
+        "properties": {
+          "party": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Party",
+            "description": "The name of the party the approval is for: a provider or a consumer of the agreement.",
+            "examples": [
+              "Globex"
+            ]
+          },
+          "version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0,
+                "description": "Request body for agreement approve."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement approve."
+              }
+            ],
+            "title": "Version",
+            "description": "The version being approved. When it is no longer the current one the call is `412`, so nobody approves terms they have not read.",
+            "examples": [
+              3
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for agreement approve."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement approve."
+              }
+            ],
+            "title": "Note",
+            "description": "A note kept with the approval.",
+            "examples": [
+              "Signed off by legal."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "party"
+        ],
+        "title": "AgreementApproveBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/approve``."
+      },
+      "AgreementCommentBody": {
+        "properties": {
+          "body": {
+            "type": "string",
+            "maxLength": 4000,
+            "minLength": 1,
+            "title": "Body",
+            "description": "The comment, as plain text.",
+            "examples": [
+              "Can we raise the uptime target to 99.95%?"
+            ]
+          },
+          "term_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100,
+                "minLength": 1,
+                "description": "Request body for agreement comment."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement comment."
+              }
+            ],
+            "title": "Term Id",
+            "description": "The `id` of the clause the comment is on; leave out to comment on the agreement as a whole.",
+            "examples": [
+              "term-1"
+            ]
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}$",
+                "description": "Request body for agreement comment."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement comment."
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The comment this one answers (the one that opened the thread). A reply is on its thread's clause.",
+            "examples": [
+              "7f3f0c06-51a5-4d8c-9d3c-0d0a3e6f1b11"
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "body"
+        ],
+        "title": "AgreementCommentBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/comments``."
+      },
+      "AgreementCommentOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "term_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement comment."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement comment."
+              }
+            ],
+            "title": "Term Id",
+            "description": "The `id` of the clause it is on; `null` for the agreement as a whole."
+          },
+          "parent_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement comment."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement comment."
+              }
+            ],
+            "title": "Parent Id",
+            "description": "The comment it answers; `null` for a comment that opens a thread."
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version the agreement was at when the comment was written.",
+            "example": 1
+          },
+          "body": {
+            "type": "string",
+            "title": "Body",
+            "description": "Body.",
+            "example": "example"
+          },
+          "author": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement comment."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement comment."
+              }
+            ],
+            "title": "Author",
+            "description": "Author."
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (ISO 8601).",
+            "example": "2026-07-12T00:00:00Z"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "version",
+          "body",
+          "created_at"
+        ],
+        "title": "AgreementCommentOut",
+        "description": "One negotiation comment."
+      },
+      "AgreementCommentPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementCommentOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Items.",
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Agreement Comment Page schema."
+              },
+              {
+                "type": "null",
+                "description": "Agreement Comment Page schema."
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as `cursor` for the next page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "AgreementCommentPage",
+        "description": "One page of an agreement's comments, oldest first."
+      },
+      "AgreementPartyApprovalOut": {
+        "properties": {
+          "party": {
+            "type": "string",
+            "title": "Party",
+            "description": "Party.",
+            "example": "example"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer",
+              "observer"
+            ],
+            "title": "Role",
+            "description": "Role.",
+            "example": "provider"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "Whether activation needs this party's approval (providers and consumers).",
+            "example": false
+          },
+          "approved": {
+            "type": "boolean",
+            "title": "Approved",
+            "description": "Whether the party has approved the current version.",
+            "example": false
+          },
+          "approved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement party approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party approval."
+              }
+            ],
+            "title": "Approved By",
+            "description": "Who recorded the approval of the current version."
+          },
+          "approved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for agreement party approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party approval."
+              }
+            ],
+            "title": "Approved At",
+            "description": "Approved At timestamp (ISO 8601)."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement party approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party approval."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "last_approved_version": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "description": "Response payload for agreement party approval."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party approval."
+              }
+            ],
+            "title": "Last Approved Version",
+            "description": "The newest version the party ever approved; below the current version after a proposal, `null` when it never approved."
+          }
+        },
+        "type": "object",
+        "required": [
+          "party",
+          "role",
+          "required",
+          "approved"
+        ],
+        "title": "AgreementPartyApprovalOut",
+        "description": "One party's place in the approval checklist."
+      },
+      "AgreementProposeBody": {
+        "properties": {
+          "title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "minLength": 1,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Title",
+            "description": "Title."
+          },
+          "description": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 4000,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Description",
+            "description": "Free-text description."
+          },
+          "parties": {
+            "anyOf": [
+              {
+                "items": {
+                  "$ref": "#/components/schemas/Party"
+                },
+                "type": "array",
+                "maxItems": 50,
+                "minItems": 2,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Parties",
+            "description": "Parties."
+          },
+          "terms": {
+            "anyOf": [
+              {
+                "items": {
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/UptimeTerm"
+                    },
+                    {
+                      "$ref": "#/components/schemas/LatencyTerm"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ErrorRateTerm"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RateLimitTerm"
+                    },
+                    {
+                      "$ref": "#/components/schemas/DataRetentionTerm"
+                    }
+                  ],
+                  "discriminator": {
+                    "propertyName": "type",
+                    "mapping": {
+                      "data_retention": "#/components/schemas/DataRetentionTerm",
+                      "error_rate": "#/components/schemas/ErrorRateTerm",
+                      "latency": "#/components/schemas/LatencyTerm",
+                      "rate_limit": "#/components/schemas/RateLimitTerm",
+                      "uptime": "#/components/schemas/UptimeTerm"
+                    }
+                  }
+                },
+                "type": "array",
+                "maxItems": 200,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Terms",
+            "description": "The whole new list."
+          },
+          "effective_start": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Effective Start",
+            "description": "Effective Start."
+          },
+          "effective_end": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Effective End",
+            "description": "Effective End."
+          },
+          "renewal_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date",
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Renewal Date",
+            "description": "Renewal Date."
+          },
+          "legal_text": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100000,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Legal Text",
+            "description": "The legal text."
+          },
+          "summary": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for agreement propose."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement propose."
+              }
+            ],
+            "title": "Summary",
+            "description": "What the proposal changes and why, kept on the `propose` event.",
+            "examples": [
+              "Raise the uptime target to 99.95% as discussed."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgreementProposeBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/propose``: the fields to change, and why.\n\nThe fields are those of ``PATCH \u2026/agreements/{id}``; only the ones sent change. ``terms`` is the\nwhole new list."
       },
       "AgreementOut": {
         "properties": {
@@ -202751,7 +204008,7 @@
               }
             ],
             "title": "Id",
-            "description": "A handle, unique within the agreement."
+            "description": "A handle, unique within the agreement. A term sent without one is given the next free `term-<n>`; negotiation comments name their clause by it."
           },
           "title": {
             "anyOf": [
@@ -208412,7 +209669,7 @@
               }
             ],
             "title": "Id",
-            "description": "A handle, unique within the agreement."
+            "description": "A handle, unique within the agreement. A term sent without one is given the next free `term-<n>`; negotiation comments name their clause by it."
           },
           "title": {
             "anyOf": [
@@ -262781,7 +264038,7 @@
               }
             ],
             "title": "Id",
-            "description": "A handle, unique within the agreement."
+            "description": "A handle, unique within the agreement. A term sent without one is given the next free `term-<n>`; negotiation comments name their clause by it."
           },
           "title": {
             "anyOf": [
@@ -297624,7 +298881,7 @@
               }
             ],
             "title": "Id",
-            "description": "A handle, unique within the agreement."
+            "description": "A handle, unique within the agreement. A term sent without one is given the next free `term-<n>`; negotiation comments name their clause by it."
           },
           "title": {
             "anyOf": [

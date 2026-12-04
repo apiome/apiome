@@ -199,6 +199,7 @@ from .contract_check_routes import router as contract_check_router
 from .contract_public_check_routes import router as contract_public_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
+from .agreement_negotiation_routes import router as agreement_negotiation_router
 from .agreement_routes import router as agreement_router
 from .agreement_template_routes import router as agreement_template_router
 from .contract_badge_routes import public_router as contract_public_badge_router
@@ -517,6 +518,8 @@ app.include_router(contract_settings_router)
 app.include_router(contract_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
+# agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).
+app.include_router(agreement_negotiation_router)
 # agreement_template_router: the Contract Template Library at /v1/tenants/{t}/agreement-templates (CAG-1.3, #6977).
 app.include_router(agreement_template_router)
 # contract_run_router: runs of saved contracts, their exports and status (SCT-3.3, #7387).
