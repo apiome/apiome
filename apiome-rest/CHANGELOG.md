@@ -6,6 +6,29 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.944.0] - 2026-12-04
+
+### Added
+- **Agreements: the Contract Template Library (CAG-1.3, #6977).** OpenAPI 1.765.0. Agreement templates at
+  `/v1/tenants/{tenant}/agreement-templates` (named for agreements: SCT owns `/contracts`).
+  - `GET` lists the templates a workspace sees — five built-ins (Standard API, Data Sharing, Data Processing (DPA),
+    Internal Service Level, Partner Integration; apiome-db V482) first, then the workspace's custom templates, at
+    most 500, filter `category` (`api`, `data_sharing`, `data_processing`, `internal`, `partner`, `other`).
+    `GET …/{id}` reads one; another workspace's custom template is `404 agreement_template_not_found`.
+  - `POST` saves a custom template, only this workspace sees it: from `content`, or **Save as template** with
+    `source_agreement_id` (copies title, parties, terms and legal text; `replace_party_names` turns each party's name
+    into `{{provider_name}}`, `{{consumer_name}}`…). Every `{{name}}` in the text becomes a placeholder. Names are
+    unique per workspace (`409 template_name_taken`), 200 per workspace (`409 template_limit_reached`).
+  - `POST …/{id}/instantiate` creates a draft agreement from a template: every `{{placeholder}}` filled from
+    `variables` or its default, optional `title` and dates. `422 missing_variables` / `unknown_variables` /
+    `invalid_variables` name the placeholders in `names`. The `create` event names the template.
+  - Templates belong to the `agreements` resource: `agreements:view` / `agreements:read` read them,
+    `agreements:create` / `agreements:write` save one and instantiate. Audit `agreements.template.create`; a draft
+    from a template writes `agreements.agreement.create` with `template_id`. Matrix rows `templates-*`.
+- **Agreements have a `legal_text` (CAG-1.3, #6977).** Optional, up to 100,000 characters, on `AgreementOut`,
+  `POST` / `PUT` / `PATCH` bodies and `AgreementVersionOut`. It is part of a version's content hash only when set, so
+  the hash of an agreement without legal text is unchanged.
+
 ## [1.943.0] - 2026-12-03
 
 ### Added

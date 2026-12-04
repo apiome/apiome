@@ -16,10 +16,10 @@ summary of every clause, and the **Preview** tab shows all of them as a legal-st
    the workspace, newest first, with its parties, status, number of clauses and version.
 2. **Click the agreement's title**. It opens on the **Terms** tab.
 
-<Screenshot id="agreements-list" alt="The Agreements page: a table with the columns Agreement, Parties, Status, Clauses and Version, and one row — Acme ↔ Globex Data API, between Acme and Globex, Draft, 4 clauses, v3." />
+<Screenshot id="agreements-list" alt="The Agreements page with a Templates button in its header: a table with the columns Agreement, Parties, Status, Clauses and Version, and one row — Acme ↔ Globex Data API, between Acme and Globex, Draft, 4 clauses, v3." />
 
-To create an agreement, use the [REST API](agreements-overview.mdx#try-it). The agreements
-dashboard, with a **New agreement** button, comes in a later release.
+To create an agreement, **click "Templates"** and start a draft from an
+[agreement template](agreement-templates.mdx), or use the [REST API](agreements-overview.mdx#try-it).
 
 ## Read the terms
 
@@ -95,7 +95,10 @@ read-only and the editor says so.
 description, the parties by role, when it is in effect and up for renewal, then **Service levels** —
 one numbered section per clause, in the editor's order, written as sentences.
 
-<Screenshot id="agreement-preview" alt="The Preview tab of Acme ↔ Globex Data API: Draft · version 3 and a Print button above a document titled Acme ↔ Globex Data API, with its description, Parties — Provider Acme (acme.example), Consumer Globex, Observer Audit LLP — the sentence This agreement is in effect from 2027-01-01 to 2027-12-31, and is up for renewal on 2027-11-01, and Service levels: 1. Uptime Guarantee, 2. Response Latency, 3. Rate Limits and 4. Data Retention, each a sentence such as 99.95% uptime measured monthly; breach triggers 15% service credit. Excluded from the measurement: Scheduled maintenance (up to 4h/month)." />
+<Screenshot id="agreement-preview" alt="The Preview tab of Acme ↔ Globex Data API, with Save as template in the header: Draft · version 3 and the Edit legal text and Print buttons above a document titled Acme ↔ Globex Data API, with its description, Parties — Provider Acme (acme.example), Consumer Globex, Observer Audit LLP — the sentence This agreement is in effect from 2027-01-01 to 2027-12-31, and is up for renewal on 2027-11-01, and Service levels: 1. Uptime Guarantee, 2. Response Latency, 3. Rate Limits and 4. Data Retention, each a sentence such as 99.95% uptime measured monthly; breach triggers 15% service credit. Excluded from the measurement: Scheduled maintenance (up to 4h/month); then Terms and conditions, with the paragraphs 1. Scope. and 2. Service levels." />
+
+After the service levels comes the agreement's legal text, under **Terms and conditions**, when it
+has one. To change it, see [Read and edit the legal text](agreement-templates.mdx#read-and-edit-the-legal-text).
 
 **Click "Print"** to print it or save it as a PDF; the tab row and the buttons are left out of the
 printout.

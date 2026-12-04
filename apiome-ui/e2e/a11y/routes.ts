@@ -357,6 +357,23 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-1.3 (#6977): the agreement template gallery, its Use template dialog, and an agreement's
+    // Save as template and Edit legal text dialogs. Dumped by `tests/agreement-templates-ui.test.tsx`.
+    // No page mockup in this repository (the CAG mockups live with the private roadmap).
+    id: 'agreement-templates',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: [
+        'agreement-templates.html',
+        'agreement-template-use.html',
+        'agreement-save-template.html',
+        'agreement-legal-text.html',
+      ],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

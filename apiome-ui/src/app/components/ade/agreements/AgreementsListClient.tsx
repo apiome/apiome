@@ -5,16 +5,17 @@
  *
  * The workspace's SLA agreements, newest first: title (opening its **Terms**), parties, status,
  * how many clauses, and when it last changed. A plain list until the agreements dashboard
- * (CAG-1.6) replaces it; agreements are created over the REST API for now, which the empty state
- * says.
+ * (CAG-1.6) replaces it. **Templates** (CAG-1.3, #6977) opens the template gallery, where a draft is
+ * started from a template; the REST API creates one from scratch.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
-import { RefreshCw } from 'lucide-react';
+import { LayoutTemplate, RefreshCw } from 'lucide-react';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { Badge, Button, EmptyState } from '@/app/components/ui';
+import { AGREEMENT_TEMPLATES_ROUTE } from '@lib/agreement-templates';
 import { STATUS_LABELS, agreementTabHref, partiesLine, type Agreement } from '@lib/agreements';
 import { fetchAgreements } from './agreementsApi';
 import { AGREEMENT_STATUS_BADGE } from './statusBadge';
@@ -52,6 +53,14 @@ export function AgreementsListClient() {
         ]}
         title="Agreements"
         description="SLA agreements between organizations: their terms, parties and status."
+        actions={
+          <Button asChild variant="primary" data-testid="agr-open-templates">
+            <Link href={AGREEMENT_TEMPLATES_ROUTE}>
+              <LayoutTemplate aria-hidden />
+              Templates
+            </Link>
+          </Button>
+        }
       />
       <PageBody>
         {failure ? (
@@ -77,7 +86,15 @@ export function AgreementsListClient() {
             variant="compact"
             surface={false}
             title="No agreements yet"
-            description="Create one with the REST API (POST /v1/tenants/{tenant}/agreements); it then shows here."
+            description="Start one from a template, or create one with the REST API."
+            action={
+              <Button asChild variant="soft">
+                <Link href={AGREEMENT_TEMPLATES_ROUTE}>
+                  <LayoutTemplate aria-hidden />
+                  Browse templates
+                </Link>
+              </Button>
+            }
             data-testid="agr-list-empty"
           />
         ) : (

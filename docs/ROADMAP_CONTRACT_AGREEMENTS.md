@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.3 ([#959](https://github.com/apiome/private-suite/issues/404)) | Contract Template Library | Pre-built and custom templates for common agreement types | `enhancement`, `contracts`, `mvp` | Yes |
 | 1.4 ([#960](https://github.com/apiome/private-suite/issues/405)) | Contract Negotiation Workflow | Multi-party review, comment, and approval flow | `enhancement`, `contracts` | No |
 | 1.5 ([#961](https://github.com/apiome/private-suite/issues/406)) | Contract Signing & Activation | Digital signature capture and contract activation | `enhancement`, `contracts`, `rest` | No |
 | 1.6 ([#962](https://github.com/apiome/private-suite/issues/407)) | Contract Dashboard & Lifecycle | Overview of all contracts with status, expiration, and alerts | `enhancement`, `contracts`, `mvp` | Yes |
@@ -155,7 +154,9 @@ The SLA terms are persisted via `PATCH /api/v1/contracts/{id}` updating the `ter
 
 ---
 
-#### 1.3 · [#6977](https://github.com/apiome/apiome/issues/6977) ([#959](https://github.com/apiome/private-suite/issues/404)) — Contract Template Library
+#### ✅ 1.3 · [#6977](https://github.com/apiome/apiome/issues/6977) ([#959](https://github.com/apiome/private-suite/issues/404)) — Contract Template Library — Complete
+
+**Shipped:** (apiome-rest 1.944.0 / OpenAPI 1.765.0, apiome-db 0.310.0 V482, apiome-ui 0.776.0, apiome-docs 0.699.0.) Named for **agreements**: routes `/v1/tenants/{tenant}/agreement-templates` (list, read, create custom, `…/{id}/instantiate`), table `agreement_template` (built-ins have no tenant, user choice; custom per tenant, 200 max, names unique per tenant). Five built-ins seeded by V482. Placeholders `{{name}}` in title, description, party names, term text and legal text; `{name, label, description?, default?}`, undeclared ones are added; `422 missing_variables` / `unknown_variables` / `invalid_variables` with `names`. **Save as template** copies an agreement (`source_agreement_id`, optional `replace_party_names`). Agreements gained `legal_text` (column on `agreement` and `agreement_version`; in the content hash only when set; user choice), edited from the Preview's **Edit legal text**. Permissions reuse the `agreements` resource; audit `agreements.template.create`. UI: `/ade/dashboard/agreements/templates` gallery, Use template / Save as template / Edit legal text dialogs. No delete or edit of custom templates yet. Docs: `ship/agreements/agreement-templates.mdx`; screenshots `agreement-templates`, `agreement-template-use`, `agreement-save-template`, `agreement-legal-text` (and the four CAG-1.2 ids recaptured).
 
 The Contract Template Library provides pre-built contract templates that accelerate agreement creation. Templates cover common scenarios: Standard API Agreement, Data Sharing Agreement, Data Processing Agreement (DPA), Internal Service Level Agreement, and Partner Integration Agreement. Each template includes pre-populated SLA clauses, boilerplate legal text, and placeholder fields for customization.
 

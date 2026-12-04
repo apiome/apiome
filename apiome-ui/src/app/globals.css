@@ -41183,6 +41183,93 @@ a.apx-name:focus-visible,
   font-weight: 600;
 }
 
+/* CAG-1.3 (#6977): the Preview's actions and legal text, and the template gallery — a filter bar
+   over a grid of template cards (`/ade/dashboard/agreements/templates`). */
+.agr-preview__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.agr-doc__legal {
+  margin-block-end: var(--space-2);
+  white-space: pre-line;
+}
+
+.agr-legal-text {
+  font-family: var(--font-mono);
+  font-size: var(--fs-sm);
+}
+
+.agr-tpl {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.agr-tpl__bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.agr-tpl__filter {
+  display: grid;
+  gap: var(--space-1);
+  min-inline-size: 14rem;
+}
+
+.agr-tpl-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(18rem, 1fr));
+  gap: var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agr-tpl-grid__item {
+  display: flex;
+}
+
+.agr-tpl-card {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--card-pad);
+}
+
+.agr-tpl-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.agr-tpl-card__name {
+  margin: 0;
+  font-size: var(--fs-md);
+  font-weight: 600;
+}
+
+.agr-tpl-card__facts {
+  margin: 0;
+}
+
+.agr-tpl-card__summary {
+  margin: 0;
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+}
+
+.agr-tpl-card__actions {
+  display: flex;
+  justify-content: flex-end;
+  margin-block-start: auto;
+  padding-block-start: var(--space-2);
+}
+
 @media (max-width: 40rem) {
   .agr-doc {
     padding: var(--space-4);

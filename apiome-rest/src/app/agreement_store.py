@@ -96,7 +96,7 @@ class AgreementPreconditionError(ValueError):
 
 _AGREEMENT_COLUMNS = """
     a.id::text AS id, a.title, a.description, a.status, a.parties, a.terms,
-    a.effective_start, a.effective_end, a.renewal_date, a.current_version AS version,
+    a.effective_start, a.effective_end, a.renewal_date, a.legal_text, a.current_version AS version,
     a.created_by_label, a.updated_by_label, a.created_at, a.updated_at
 """
 
@@ -113,6 +113,7 @@ def _out(row: Dict[str, Any]) -> Dict[str, Any]:
         "effective_start": row.get("effective_start"),
         "effective_end": row.get("effective_end"),
         "renewal_date": row.get("renewal_date"),
+        "legal_text": row.get("legal_text"),
         "version": row["version"],
         "created_by": row.get("created_by_label"),
         "updated_by": row.get("updated_by_label"),
@@ -209,6 +210,7 @@ def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:
         "effective_start": row.get("effective_start"),
         "effective_end": row.get("effective_end"),
         "renewal_date": row.get("renewal_date"),
+        "legal_text": row.get("legal_text"),
         "content_hash": row["content_hash"],
         "author": row.get("author_label"),
         "created_at": row["created_at"],
@@ -217,7 +219,7 @@ def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:
 
 _VERSION_COLUMNS = """
     v.number, v.title, v.description, v.parties, v.terms, v.effective_start, v.effective_end,
-    v.renewal_date, v.content_hash, v.author_label, v.created_at
+    v.renewal_date, v.legal_text, v.content_hash, v.author_label, v.created_at
 """
 
 
@@ -348,8 +350,8 @@ def _insert_version(
         """
         INSERT INTO apiome.agreement_version
           (tenant_id, agreement_id, number, title, description, parties, terms,
-           effective_start, effective_end, renewal_date, content_hash, author_id, author_label)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::uuid, %s)
+           effective_start, effective_end, renewal_date, legal_text, content_hash, author_id, author_label)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s::uuid, %s)
         """,
         (
             tenant_id,
@@ -362,6 +364,7 @@ def _insert_version(
             snap["effective_start"],
             snap["effective_end"],
             snap["renewal_date"],
+            snap.get("legal_text"),
             content_hash(snap),
             _user_id(actor),
             _label(actor),
@@ -429,7 +432,9 @@ def _require_draft(locked: Dict[str, Any], doing: str) -> None:
         )
 
 
-def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, actor: ConsumerActor) -> Dict[str, Any]:
+def create_agreement(
+    db: Any, tenant_id: str, content: AgreementContent, *, actor: ConsumerActor, reason: Optional[str] = None
+) -> Dict[str, Any]:
     """Save a new draft with version 1 and a ``create`` event.
 
     Args:
@@ -437,6 +442,7 @@ def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, acto
         tenant_id: The caller's tenant.
         content: The validated content.
         actor: Who creates it.
+        reason: Kept on the ``create`` event, e.g. the template the draft was made from (CAG-1.3).
 
     Returns:
         The agreement (see :func:`read_agreement`).
@@ -448,8 +454,9 @@ def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, acto
             """
             INSERT INTO apiome.agreement
               (tenant_id, title, description, status, parties, terms, effective_start, effective_end,
-               renewal_date, current_version, created_by, updated_by, created_by_label, updated_by_label)
-            VALUES (%s::uuid, %s, %s, 'draft', %s::jsonb, %s::jsonb, %s, %s, %s, 1, %s::uuid, %s::uuid, %s, %s)
+               renewal_date, legal_text, current_version, created_by, updated_by, created_by_label,
+               updated_by_label)
+            VALUES (%s::uuid, %s, %s, 'draft', %s::jsonb, %s::jsonb, %s, %s, %s, %s, 1, %s::uuid, %s::uuid, %s, %s)
             RETURNING id::text AS id
             """,
             (
@@ -461,6 +468,7 @@ def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, acto
                 snap["effective_start"],
                 snap["effective_end"],
                 snap["renewal_date"],
+                snap.get("legal_text"),
                 _user_id(actor),
                 _user_id(actor),
                 _label(actor),
@@ -469,7 +477,7 @@ def create_agreement(db: Any, tenant_id: str, content: AgreementContent, *, acto
         )
         agreement_id = dict(cursor.fetchone())["id"]
         _insert_version(cursor, tenant_id, agreement_id, 1, content, actor)
-        _insert_event(cursor, tenant_id, agreement_id, "create", None, "draft", 1, actor)
+        _insert_event(cursor, tenant_id, agreement_id, "create", None, "draft", 1, actor, reason)
         return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
 
     return db._guarded_tx(work)
@@ -515,7 +523,8 @@ def update_agreement(
             """
             UPDATE apiome.agreement
                SET title = %s, description = %s, parties = %s::jsonb, terms = %s::jsonb,
-                   effective_start = %s, effective_end = %s, renewal_date = %s, current_version = %s,
+                   effective_start = %s, effective_end = %s, renewal_date = %s, legal_text = %s,
+                   current_version = %s,
                    updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
              WHERE tenant_id = %s::uuid AND id = %s::uuid
             """,
@@ -527,6 +536,7 @@ def update_agreement(
                 snap["effective_start"],
                 snap["effective_end"],
                 snap["renewal_date"],
+                snap.get("legal_text"),
                 number,
                 _user_id(actor),
                 _label(actor),

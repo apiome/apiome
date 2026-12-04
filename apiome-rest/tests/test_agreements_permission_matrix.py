@@ -1,5 +1,7 @@
 """The agreements permission matrix, API key scopes and built-in grants — CAG-1.1 (#6975).
 
+The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates``.
+
 ``docs/agreements-permission-matrix.json`` tables every route of the agreements area: the RBAC
 permission it needs, the API key scope that admits it, the ``access_audit`` action it writes, and a
 list's bounds. This suite checks that:
@@ -45,8 +47,13 @@ READ = API_KEY_SCOPE_AGREEMENTS_READ
 WRITE = API_KEY_SCOPE_AGREEMENTS_WRITE
 AGREEMENT_SCOPES = {READ, WRITE}
 
-PATH_VALUES = {"tenant": "acme", "agreement": "00000000-0000-4000-8000-000000000001", "n": "3"}
-_AREA_PREFIX = "/v1/tenants/{tenant_slug}/agreements"
+PATH_VALUES = {
+    "tenant": "acme",
+    "agreement": "00000000-0000-4000-8000-000000000001",
+    "template": "c4a90000-0000-4000-8000-000000000001",
+    "n": "3",
+}
+_AREA_PREFIXES = ("/v1/tenants/{tenant_slug}/agreements", "/v1/tenants/{tenant_slug}/agreement-templates")
 _WRITE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 
@@ -63,7 +70,7 @@ def _sample(path: str) -> str:
 def _area_routes() -> Iterator[Tuple[str, APIRoute]]:
     """Every mounted (method, route) pair under the agreements path."""
     for route in app.routes:
-        if isinstance(route, APIRoute) and route.path.startswith(_AREA_PREFIX):
+        if isinstance(route, APIRoute) and route.path.startswith(_AREA_PREFIXES):
             for method in sorted(route.methods - {"HEAD", "OPTIONS"}):
                 yield method, route
 
@@ -95,8 +102,10 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976), row["id"]
-        assert row["path"].startswith("/v1/tenants/{tenant}/agreements"), row["id"]
+        assert row["issue"] in (6975, 6976, 6977), row["id"]
+        assert row["path"].startswith(
+            ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
+        ), row["id"]
         assert row["permission"] in grants, row["id"]
         assert row["scope"] in set(MATRIX["scopes"]) | {None}, row["id"]
         assert row["audit"] in set(AUDIT_ACTIONS) | {None}, row["id"]
@@ -133,6 +142,16 @@ def test_agreements_scopes_admit_no_route_outside_the_area() -> None:
         ("GET", "/v1/tenants/acme/pact-broker/pacticipants"),
     ]:
         assert not _admits((READ, WRITE), method, path), path
+
+
+def test_a_read_key_reads_templates_and_cannot_use_them() -> None:
+    """``agreements:read`` lists and reads templates; saving one or creating a draft needs write."""
+    templates = "/v1/tenants/acme/agreement-templates"
+    assert _admits((READ,), "GET", templates)
+    assert _admits((READ,), "GET", templates + "/" + PATH_VALUES["template"])
+    assert not _admits((READ,), "POST", templates)
+    assert not _admits((READ,), "POST", templates + "/" + PATH_VALUES["template"] + "/instantiate")
+    assert _admits((WRITE,), "POST", templates + "/" + PATH_VALUES["template"] + "/instantiate")
 
 
 def test_a_read_key_reads_and_cannot_write() -> None:

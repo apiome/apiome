@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 12 operations."
+description: "REST endpoints tagged agreements: 16 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,116 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.764.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.765.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 12 operations
+Tag: `agreements` · 16 operations
+
+## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
+
+**List agreement templates**
+
+The templates this workspace can create an agreement from: the built-in ones (Standard API, Data Sharing, Data Processing, Internal SLA, Partner Integration) first, then the workspace's custom templates, each by name. At most 500. `category` keeps one kind. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_templates_v1_tenants__tenant_slug__agreement_templates_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `category` | query | enum `"api"`, `"data_sharing"`, `"data_processing"`, `"internal"`, `"partner"`, `"other"` or null | no | Keep only this kind of template. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list agreement templates. | `application/json` [`AgreementTemplateList`](#schema-agreementtemplatelist) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreement-templates` {#create-agreement-template-v1-tenants-tenant-slug-agreement-templates-post}
+
+**Save a custom agreement template**
+
+Save a template only this workspace sees. Send either `source_agreement_id` — **Save as template**: the agreement's title, parties, terms and legal text are copied, and with `replace_party_names` each party's name becomes a placeholder (`{{provider_name}}`, `{{consumer_name}}`…) — or `content`. Every `{{name}}` the text uses becomes a placeholder. Names are unique in the workspace (`409 template_name_taken`); a workspace keeps at most 200 (`409 template_limit_reached`). Requires `agreements:create`; API keys need `agreements:write`.
+
+Operation id: `create_agreement_template_v1_tenants__tenant_slug__agreement_templates_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for save a custom agreement template.
+
+- `application/json` — [`AgreementTemplateCreateBody`](#schema-agreementtemplatecreatebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for save a custom agreement template. | `application/json` [`AgreementTemplateOut`](#schema-agreementtemplateout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreement-templates/{template_id}` {#read-agreement-template-v1-tenants-tenant-slug-agreement-templates-template-id-get}
+
+**Read an agreement template**
+
+A template with its parties, terms, legal text and placeholders. Another workspace's custom template is `404`. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_template_v1_tenants__tenant_slug__agreement_templates__template_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `template_id` | path | string | yes | The template's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement template. | `application/json` [`AgreementTemplateOut`](#schema-agreementtemplateout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreement-templates/{template_id}/instantiate` {#instantiate-agreement-template-v1-tenants-tenant-slug-agreement-templates-template-id-instantiate-post}
+
+**Create a draft agreement from a template**
+
+Create a draft agreement pre-filled with the template's title, parties, terms and legal text, every `{{placeholder}}` replaced by its value in `variables` (or its default). The draft is an ordinary draft: every field stays editable. `title` and the effective dates may be sent too. A placeholder with neither a value nor a default is `422 missing_variables`, a variable the template does not have `422 unknown_variables`; both name them in `names`. Writes version 1 and a `create` event naming the template. `ETag` is the version. Requires `agreements:create`; API keys need `agreements:write`.
+
+Operation id: `instantiate_agreement_template_v1_tenants__tenant_slug__agreement_templates__template_id__instantiate_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `template_id` | path | string | yes | The template's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (optional)
+
+Request body for create a draft agreement from a template.
+
+- `application/json` — [`AgreementInstantiateBody`](#schema-agreementinstantiatebody) or null
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for create a draft agreement from a template. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements` {#list-workspace-agreements-v1-tenants-tenant-slug-agreements-get}
 
@@ -365,6 +472,7 @@ The body of ``POST …/agreements``: a new draft.
 | `effective_start` | string (date) or null | no | The first day the agreement is in effect. |
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
+| `legal_text` | string or null | no | The agreement's legal text in words; paragraphs are separated by a blank line. |
 
 ### `AgreementDeletedOut` {#schema-agreementdeletedout}
 
@@ -384,6 +492,18 @@ One page of an agreement's events, newest first.
 | `items` | array of `AgreementEventOut` | yes | Items. |
 | `next_cursor` | string or null | no | Next Cursor. |
 
+### `AgreementInstantiateBody` {#schema-agreementinstantiatebody}
+
+The body of ``POST …/agreement-templates/{id}/instantiate``: a new draft from a template.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `variables` | map of string | no | A value for each placeholder, by name. Defaults fill the rest. |
+| `title` | string or null | no | The draft's title instead of the template's. |
+| `effective_start` | string (date) or null | no | The first day the agreement is in effect. |
+| `effective_end` | string (date) or null | no | The last day it is in effect. |
+| `renewal_date` | string (date) or null | no | When it is up for renewal. |
+
 ### `AgreementOut` {#schema-agreementout}
 
 An agreement with its current content.
@@ -399,6 +519,7 @@ An agreement with its current content.
 | `effective_start` | string (date) or null | no | Effective Start. |
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
+| `legal_text` | string or null | no | The legal text in words (CAG-1.3). |
 | `version` | integer | yes | The number of the current version. |
 | `created_by` | string or null | no | Created By. |
 | `updated_by` | string or null | no | Updated By. |
@@ -430,6 +551,53 @@ merged content is checked as a whole, as ``PUT`` checks it.
 | `effective_start` | string (date) or null | no | Effective Start. |
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
+| `legal_text` | string or null | no | The legal text. |
+
+### `AgreementTemplateCreateBody` {#schema-agreementtemplatecreatebody}
+
+The body of ``POST …/agreement-templates``: a custom template for this workspace.
+
+Either ``source_agreement_id`` (**Save as template**: the agreement's content is copied) or the
+content itself (``title``, ``parties``… as :class:`AgreementTemplateContent`), not both.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `name` | string | yes | The template's name, unique in the workspace. |
+| `category` | enum `"api"`, `"data_sharing"`, `"data_processing"`, `"internal"`, `"partner"`, `"other"` | no | The kind of agreement it is for. |
+| `summary` | string or null | no | What it is for, shown on its card. |
+| `source_agreement_id` | string or null | no | Save this agreement of the workspace as a template. |
+| `replace_party_names` | boolean | no | With `source_agreement_id`: turn each party's name into a placeholder (`{{provider_name}}`, `{{consumer_name}}`…) wherever it appears. |
+| `content` | `AgreementTemplateContent` or null | no | The template's content, when it is not copied from an agreement. |
+
+### `AgreementTemplateList` {#schema-agreementtemplatelist}
+
+The templates a workspace sees: built-ins first, then its own, each by name (at most 500).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of [`AgreementTemplateOut`](#schema-agreementtemplateout) | yes | Items. |
+
+### `AgreementTemplateOut` {#schema-agreementtemplateout}
+
+A template a draft agreement can be created from.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `builtin` | boolean | yes | A template every workspace has; it cannot be changed. |
+| `name` | string | yes | Human-readable name. |
+| `category` | enum `"api"`, `"data_sharing"`, `"data_processing"`, `"internal"`, `"partner"`, `"other"` | yes | Classification category for the primitive type. |
+| `summary` | string or null | no | What the template is for. |
+| `title` | string | yes | The title a draft starts with; may hold placeholders. |
+| `description` | string or null | no | Free-text description. |
+| `parties` | array of `Party` | yes | Parties. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` | yes | The pre-populated SLA clauses. |
+| `legal_text` | string or null | no | The legal boilerplate; may hold placeholders. |
+| `placeholders` | array of `AgreementTemplatePlaceholder` | yes | The variables filled when a draft is created. |
+| `source_agreement_id` | string or null | no | The agreement it was saved from. |
+| `created_by` | string or null | no | Created By. |
+| `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
+| `updated_at` | string (date-time) | yes | Last update timestamp (ISO 8601). |
 
 ### `AgreementTransitionBody` {#schema-agreementtransitionbody}
 
@@ -452,6 +620,7 @@ The body of ``PUT …/agreements/{id}``: the draft's whole new content (a full r
 | `effective_start` | string (date) or null | no | The first day the agreement is in effect. |
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
+| `legal_text` | string or null | no | The agreement's legal text in words; paragraphs are separated by a blank line. |
 
 ### `AgreementVersionOut` {#schema-agreementversionout}
 
@@ -467,6 +636,7 @@ A write-once snapshot of an agreement's content.
 | `effective_start` | string (date) or null | no | Effective Start. |
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
+| `legal_text` | string or null | no | The legal text at this version (CAG-1.3). |
 | `content_hash` | string | yes | SHA-256 (hex) of the canonical JSON of the content. |
 | `author` | string or null | no | Author. |
 | `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |

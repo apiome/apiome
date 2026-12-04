@@ -3186,7 +3186,53 @@
         "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
         "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
         "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
-        "apiome-ui/lib/agreements.ts"
+        "apiome-ui/lib/agreements.ts",
+        "apiome-ui/lib/agreement-templates.ts"
+      ]
+    },
+    {
+      "id": "agreement-templates",
+      "route": "/ade/dashboard/agreements/templates",
+      "waitFor": "[data-testid=\"agr-tpl-grid\"]",
+      "data": "fixture:hive-a11y/agreement-templates.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/TemplateGalleryClient.tsx",
+        "apiome-ui/lib/agreement-templates.ts"
+      ]
+    },
+    {
+      "id": "agreement-template-use",
+      "route": "/ade/dashboard/agreements/templates",
+      "waitFor": "[data-testid=\"agr-use-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-template-use.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/UseTemplateDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TemplateGalleryClient.tsx",
+        "apiome-ui/lib/agreement-templates.ts"
+      ]
+    },
+    {
+      "id": "agreement-save-template",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/preview",
+      "waitFor": "[data-testid=\"agr-save-tpl-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-save-template.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/SaveAsTemplateDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/lib/agreement-templates.ts"
+      ]
+    },
+    {
+      "id": "agreement-legal-text",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/preview",
+      "waitFor": "[data-testid=\"agr-legal-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-legal-text.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/LegalTextDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-templates.ts"
       ]
     },
     {

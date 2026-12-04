@@ -86,6 +86,7 @@ class AgreementOut(BaseModel):
     effective_start: Optional[date] = None
     effective_end: Optional[date] = None
     renewal_date: Optional[date] = None
+    legal_text: Optional[str] = Field(default=None, description="The legal text in words (CAG-1.3).")
     version: int = Field(description="The number of the current version.")
     created_by: Optional[str] = None
     updated_by: Optional[str] = None
@@ -117,6 +118,7 @@ class AgreementVersionOut(BaseModel):
     effective_start: Optional[date] = None
     effective_end: Optional[date] = None
     renewal_date: Optional[date] = None
+    legal_text: Optional[str] = Field(default=None, description="The legal text at this version (CAG-1.3).")
     content_hash: str = Field(description="SHA-256 (hex) of the canonical JSON of the content.")
     author: Optional[str] = None
     created_at: datetime
@@ -409,6 +411,7 @@ def _merged_content(current: Dict[str, Any], patch: AgreementPatchBody) -> Agree
         "effective_start": current.get("effective_start"),
         "effective_end": current.get("effective_end"),
         "renewal_date": current.get("renewal_date"),
+        "legal_text": current.get("legal_text"),
     }
     merged.update(patch.model_dump(mode="json", exclude_unset=True, exclude_none=False))
     # Nested models dump their unset optional fields as null; the content model takes them back.

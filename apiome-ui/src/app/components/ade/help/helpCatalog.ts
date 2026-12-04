@@ -1303,6 +1303,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['agreements', 'clause', 'uptime', 'latency', 'error rate', 'rate limit', 'data retention', 'breach', 'service credit', 'window', 'preview', 'drag and drop'],
   },
   {
+    id: 'agreement-templates',
+    title: 'Agreement templates',
+    summary: 'Start draft agreements from ready-made SLA clauses and legal text, or save your own.',
+    page: 'apiome-docs/docs/ship/agreements/agreement-templates.mdx',
+    section: 'reference',
+    keywords: ['agreements', 'placeholders', 'legal text', 'save as template', 'DPA', 'data sharing', 'partner', 'internal SLA', 'boilerplate', 'gallery'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

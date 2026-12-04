@@ -94,6 +94,8 @@ const AGREEMENT: Agreement = {
   effective_start: '2027-01-01',
   effective_end: '2027-12-31',
   renewal_date: '2027-11-01',
+  legal_text:
+    '1. Scope. Acme ("Provider") makes the Acme Data API available to Globex ("Consumer") on the terms of this agreement.\n\n2. Service levels. Provider measures each service level over the window stated for it.',
   version: 3,
 };
 
@@ -182,8 +184,21 @@ describe('the agreements list', () => {
   it('says how to create one when there are none', async () => {
     list = () => ({ status: 200, body: { success: true, items: [], next_cursor: null } });
     render(<AgreementsListClient />);
-    expect(await screen.findByTestId('agr-list-empty')).toHaveTextContent(
-      'POST /v1/tenants/{tenant}/agreements',
+    const empty = await screen.findByTestId('agr-list-empty');
+    // CAG-1.3 (#6977): a draft starts from a template.
+    expect(empty).toHaveTextContent('Start one from a template, or create one with the REST API.');
+    expect(within(empty).getByRole('link', { name: /Browse templates/ })).toHaveAttribute(
+      'href',
+      '/ade/dashboard/agreements/templates',
+    );
+  });
+
+  it('links the template gallery from the header', async () => {
+    render(<AgreementsListClient />);
+    await screen.findByTestId('agr-list');
+    expect(screen.getByTestId('agr-open-templates')).toHaveAttribute(
+      'href',
+      '/ade/dashboard/agreements/templates',
     );
   });
 
@@ -467,6 +482,10 @@ describe('the Preview tab', () => {
     );
     expect(screen.getByTestId('agr-preview-clause-3')).toHaveTextContent(
       'Data kept at most 30 days measured monthly, deleted when the agreement ends; breach triggers a right to terminate.',
+    );
+    // CAG-1.3 (#6977): the legal text follows the service levels.
+    expect(screen.getByTestId('agr-preview-legal')).toHaveTextContent(
+      'Terms and conditions1. Scope. Acme ("Provider") makes the Acme Data API available',
     );
     const tabs = screen.getByRole('navigation', { name: 'Agreement' });
     expect(within(tabs).getByRole('link', { name: 'Preview' })).toHaveAttribute(
