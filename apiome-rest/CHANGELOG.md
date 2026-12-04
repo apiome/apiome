@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.943.0] - 2026-12-03
+
+### Added
+- **Agreements: `PATCH …/agreements/{id}` for the SLA Definition Editor (CAG-1.2, #6976).** OpenAPI 1.764.0. Changes
+  only the fields sent — the editor sends `terms` alone, the whole list in display order. The merged content is
+  checked as `PUT` checks it and written as the next version with an `update` event; only a draft (`409
+  agreement_not_a_draft`). `If-Match: "v<n>"` guards it as on `PUT`; without one, the write is pinned to the version
+  the call read (`412` if someone wrote in between). `agreements:edit` / `agreements:write`; matrix row `patch`.
+
+### Changed
+- **Agreement terms have one shape (CAG-1.2, #6976).** Every term is `{type, metric, target, window,
+  breach_consequence}` plus the optional `id`, `title`, `description`, `exclusions`, `scope` (and
+  `delete_on_termination` for data retention). New type `error_rate` (`error_percent` / `server_error_percent`).
+  `window` is `rolling_24h`, `monthly`, `quarterly` or `yearly`; `breach_consequence` is `notification`, `credit`
+  (`credit_percent` above 0, at most 100) or `termination`. Each type checks its metric and target range (uptime
+  (0, 100], error rate [0, 100), latency and rate limit whole numbers above 0, retention whole days ≥ 0).
+  **Breaking** for CAG-1.1 bodies: `target_percent`, `percentile` / `threshold_ms`, `requests` / `per` and `max_days`
+  are refused. apiome-db V481 converts the live terms of existing agreements; version snapshots keep the shape they
+  were written in, so `AgreementVersionOut.terms` is now a list of objects as stored.
+
 ## [1.942.0] - 2026-12-03
 
 ### Added

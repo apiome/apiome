@@ -95,7 +95,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] == 6975, row["id"]
+        assert row["issue"] in (6975, 6976), row["id"]
         assert row["path"].startswith("/v1/tenants/{tenant}/agreements"), row["id"]
         assert row["permission"] in grants, row["id"]
         assert row["scope"] in set(MATRIX["scopes"]) | {None}, row["id"]

@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 11 operations."
+description: "REST endpoints tagged agreements: 12 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.763.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.764.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 11 operations
+Tag: `agreements` · 12 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreements` {#list-workspace-agreements-v1-tenants-tenant-slug-agreements-get}
 
@@ -126,6 +126,37 @@ Request body for edit a draft agreement.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for edit a draft agreement. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PATCH /v1/tenants/{tenant_slug}/agreements/{agreement_id}` {#patch-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-patch}
+
+**Change some fields of a draft agreement**
+
+Change only the fields sent — the terms editor sends `terms` alone, the whole list in the order the clauses are shown. The merged content is checked as `PUT` checks it, then written as the next version with an `update` event. Only a draft can be edited (`409 agreement_not_a_draft`). With `If-Match: "v<n>"` the edit is `412` when the agreement is no longer at version n; without it, the edit is `412` when someone else wrote between this call's read and its write. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `patch_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__patch`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `If-Match` | header | string or null | no | ETag of the resource version being updated (optimistic concurrency). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for change some fields of a draft agreement.
+
+- `application/json` — [`AgreementPatchBody`](#schema-agreementpatchbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for change some fields of a draft agreement. | `application/json` [`AgreementOut`](#schema-agreementout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `DELETE /v1/tenants/{tenant_slug}/agreements/{agreement_id}` {#delete-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-delete}
@@ -330,7 +361,7 @@ The body of ``POST …/agreements``: a new draft.
 | `title` | string | yes | The agreement's title. |
 | `description` | string or null | no | What the agreement is for. |
 | `parties` | array of `Party` | yes | The organizations taking part: at least one provider and one consumer. |
-| `terms` | array of `UptimeTerm` or `LatencyTerm` or `RateLimitTerm` or `DataRetentionTerm` | no | The SLA clauses. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` | no | The SLA clauses. |
 | `effective_start` | string (date) or null | no | The first day the agreement is in effect. |
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
@@ -364,7 +395,7 @@ An agreement with its current content.
 | `description` | string or null | no | Free-text description. |
 | `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
 | `parties` | array of `Party` | yes | Parties. |
-| `terms` | array of `UptimeTerm` or `LatencyTerm` or `RateLimitTerm` or `DataRetentionTerm` | yes | Terms. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` | yes | Terms. |
 | `effective_start` | string (date) or null | no | Effective Start. |
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
@@ -383,6 +414,23 @@ One page of agreements.
 | `items` | array of [`AgreementOut`](#schema-agreementout) | yes | Items. |
 | `next_cursor` | string or null | no | Send as `cursor` for the next page. |
 
+### `AgreementPatchBody` {#schema-agreementpatchbody}
+
+The body of ``PATCH …/agreements/{id}``: only the fields sent change — CAG-1.2 (#6976).
+
+The terms editor sends ``terms`` alone: the whole list, in the order the clauses are shown. The
+merged content is checked as a whole, as ``PUT`` checks it.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `title` | string or null | no | Title. |
+| `description` | string or null | no | Free-text description. |
+| `parties` | array of `Party` or null | no | Parties. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` or null | no | The whole new list. |
+| `effective_start` | string (date) or null | no | Effective Start. |
+| `effective_end` | string (date) or null | no | Effective End. |
+| `renewal_date` | string (date) or null | no | Renewal Date. |
+
 ### `AgreementTransitionBody` {#schema-agreementtransitionbody}
 
 The optional body of ``POST …/{id}/submit|activate|terminate``.
@@ -400,7 +448,7 @@ The body of ``PUT …/agreements/{id}``: the draft's whole new content (a full r
 | `title` | string | yes | The agreement's title. |
 | `description` | string or null | no | What the agreement is for. |
 | `parties` | array of `Party` | yes | The organizations taking part: at least one provider and one consumer. |
-| `terms` | array of `UptimeTerm` or `LatencyTerm` or `RateLimitTerm` or `DataRetentionTerm` | no | The SLA clauses. |
+| `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` | no | The SLA clauses. |
 | `effective_start` | string (date) or null | no | The first day the agreement is in effect. |
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
@@ -415,7 +463,7 @@ A write-once snapshot of an agreement's content.
 | `title` | string | yes | Title. |
 | `description` | string or null | no | Free-text description. |
 | `parties` | array of `Party` | yes | Parties. |
-| `terms` | array of `UptimeTerm` or `LatencyTerm` or `RateLimitTerm` or `DataRetentionTerm` | yes | Terms. |
+| `terms` | array of object | yes | The terms as they were at this version, in the shape of their time: snapshots are write-once, so a version written before CAG-1.2 keeps the per-type fields of CAG-1.1 (`target_percent`, `threshold_ms`…). The live agreement's `terms` are always in the current `Term` shape. |
 | `effective_start` | string (date) or null | no | Effective Start. |
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |

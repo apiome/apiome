@@ -1,5 +1,5 @@
 {
-  "$comment": "Every route of the agreements area (CAG-1.1, #6975): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
+  "$comment": "Every route of the agreements area (CAG-1.1, #6975; PATCH from CAG-1.2, #6976): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
   "roles": {
     "viewer": {
       "label": "Viewer",
@@ -80,6 +80,16 @@
       "label": "Edit a draft agreement",
       "issue": 6975,
       "method": "PUT",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.update"
+    },
+    {
+      "id": "patch",
+      "label": "Change some fields of a draft agreement",
+      "issue": 6976,
+      "method": "PATCH",
       "path": "/v1/tenants/{tenant}/agreements/{agreement}",
       "permission": "agreements:edit",
       "scope": "agreements:write",

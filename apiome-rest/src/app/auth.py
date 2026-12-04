@@ -333,6 +333,8 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # agreements:write — create and edit drafts, and the status moves.
     ("POST", re.compile(_AGREEMENTS_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("PUT", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-1.2 (#6976): PATCH changes some fields of a draft — the terms editor sends the terms alone.
+    ("PATCH", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("POST", re.compile(_AGREEMENT_PATH + r"/(submit|activate|terminate)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
 )
 

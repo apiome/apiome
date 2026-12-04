@@ -48,6 +48,15 @@ pytestmark = pytest.mark.requires_db
 
 ACTOR = ConsumerActor(user_id=None, label="ada@example.com")
 
+#: A term as the editor writes it (CAG-1.2).
+UPTIME = {
+    "type": "uptime",
+    "metric": "uptime_percent",
+    "target": 99.9,
+    "window": "monthly",
+    "breach_consequence": {"type": "credit", "credit_percent": 10},
+}
+
 
 def _content(title: str = "Orders API SLA", **overrides: Any) -> AgreementContent:
     body: Dict[str, Any] = {
@@ -58,8 +67,14 @@ def _content(title: str = "Orders API SLA", **overrides: Any) -> AgreementConten
             {"name": "Auditor", "role": "observer"},
         ],
         "terms": [
-            {"type": "uptime", "target_percent": 99.9},
-            {"type": "rate_limit", "requests": 100, "per": "second"},
+            UPTIME,
+            {
+                "type": "rate_limit",
+                "metric": "requests_per_second",
+                "target": 100,
+                "window": "rolling_24h",
+                "breach_consequence": {"type": "notification"},
+            },
         ],
         "effective_start": "2027-01-01",
         "effective_end": "2027-12-31",
@@ -101,7 +116,7 @@ def test_create_writes_version_one_and_a_create_event(env: Dict[str, Any]) -> No
     assert agreement["status"] == "draft" and agreement["version"] == 1
     assert agreement["effective_start"] == date(2027, 1, 1)
     assert [party["role"] for party in agreement["parties"]] == ["provider", "consumer", "observer"]
-    assert agreement["terms"][0] == {"type": "uptime", "target_percent": 99.9, "window": "monthly"}
+    assert agreement["terms"][0] == UPTIME
     assert agreement["created_by"] == "ada@example.com"
 
     versions = list_versions(env["q"], env["a"], agreement["id"], limit=10)

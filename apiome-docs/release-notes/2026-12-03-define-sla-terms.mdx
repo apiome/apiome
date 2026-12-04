@@ -1,0 +1,24 @@
+---
+slug: define-sla-terms
+title: "Define SLA terms without writing JSON"
+description: "Write an agreement's uptime, latency, error-rate, rate-limit and retention clauses in the app."
+authors: [apiome]
+---
+
+Agreements now have a screen: **Ship → Agreements**, with an editor for their service levels and a
+preview of them as a document.
+
+{/* truncate */}
+
+- **SLA terms editor**: an agreement's **Terms** tab lists its clauses as cards, each with a
+  plain-language summary such as *99.9% uptime measured monthly; breach triggers 10% service credit*.
+  **Add clause** asks what is measured (uptime, response latency, error rate, rate limit or data
+  retention), the target, the measurement window and what a breach triggers. Targets are checked as you
+  type, clauses reorder by drag and drop, and every change is saved as a new version. See
+  [SLA terms editor](/ship/agreements/sla-terms-editor).
+- **Preview**: the **Preview** tab shows the parties, the dates and every clause as a numbered,
+  legal-style document you can print. See [Preview the agreement](/ship/agreements/sla-terms-editor#preview-the-agreement).
+- **One shape for every term**: in the REST API, every term is now `type`, `metric`, `target`, `window`
+  and `breach_consequence`, with the new `error_rate` type, and `PATCH /v1/tenants/{tenant}/agreements/{id}`
+  changes only the fields you send. Terms written in the earlier shape are refused; existing agreements
+  were converted. See [Terms](/ship/agreements/agreements-overview#terms).
