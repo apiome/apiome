@@ -1,0 +1,32 @@
+---
+slug: agreements-dashboard
+title: "Track agreements on a dashboard"
+description: "See status, dates and compliance; agreements now expire, flag violations and send renewal notices."
+authors: [apiome]
+---
+
+**Ship → Agreements** is now a dashboard, and agreements look after themselves once they are active.
+
+{/* truncate */}
+
+- **Dashboard**: a summary bar shows **Active**, **Expiring this month** and **Violations**. Three
+  tabs — **All agreements**, **Expiring soon** and **Violations** — filter a table of agreements with
+  their parties, status, start and end dates and compliance score. See the
+  [Agreements dashboard](/ship/agreements/agreements-dashboard).
+- **Status badges**: green for an active agreement in good standing, yellow when it ends within 90
+  days, red when it is violated, gray for a draft or an expired one. See
+  [Status badges](/ship/agreements/agreements-dashboard#status-badges).
+- **Expiration**: every hour, an agreement whose end date has passed becomes **Expired**. See
+  [Expiration](/ship/agreements/agreements-dashboard#expiration).
+- **Violations**: report a breach of a clause over the REST API, from your monitoring tool or by
+  hand. The agreement becomes **Violated** until every breach is resolved, and its compliance score
+  is the share of clauses without an open breach. See
+  [Violations and breaches](/ship/agreements/agreements-dashboard#violations-and-breaches).
+- **Renewal notices**: 90, 60 and 30 days before an agreement ends, the people who worked on it get
+  an email. See [Renewal notices](/ship/agreements/agreements-dashboard#renewal-notices).
+- **History**: `expire`, `violate` and `restore` events record each automatic status change.
+- **REST API**: `GET …/agreements/dashboard`, `GET …/agreements?view=expiring|violations`,
+  `POST …/agreements/{id}/breaches`, `GET …/breaches` and `POST …/breaches/{breach_id}/resolve`.
+  Agreements now carry `open_breaches`, `compliance_score` and `health`. See the
+  [REST reference](/reference/rest/agreements).
+- **Changed**: an **Expired** agreement's badge is gray instead of red.

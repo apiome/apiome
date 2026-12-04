@@ -1,8 +1,9 @@
 // The agreements screens — CAG-1.2 (#6976): the list, an agreement's frame, the SLA terms editor
 // and the legal-style preview; CAG-1.3 (#6977): the template gallery and its dialogs; CAG-1.4
 // (#6978): the Negotiate tab — approvals, clause comments, proposals and history; CAG-1.5 (#6979):
-// the Sign tab — the read-only agreement, the signature block and the signature record.
-export { AgreementsListClient } from './AgreementsListClient';
+// the Sign tab — the read-only agreement, the signature block and the signature record; CAG-1.6
+// (#6980): the dashboard, which replaced the plain list.
+export { AgreementsDashboard } from './AgreementsDashboard';
 export { AgreementFrame, type AgreementFrameApi, type AgreementTab } from './AgreementFrame';
 export { TermsEditor } from './TermsEditor';
 export { TermDialog } from './TermDialog';

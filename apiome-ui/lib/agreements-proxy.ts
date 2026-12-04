@@ -1,7 +1,7 @@
 /**
  * The BFF side of the agreements screens — CAG-1.2 (#6976); templates and legal text from CAG-1.3
  * (#6977); the negotiation of an agreement in review from CAG-1.4 (#6978); signing from CAG-1.5
- * (#6979).
+ * (#6979); the dashboard's views and counts from CAG-1.6 (#6980).
  *
  * Each function runs one checked request as the signed-in user and passes REST's answer through:
  * the tenant and the `agreements` permission are REST's to decide. A refusal comes back as
@@ -12,6 +12,7 @@
  * Pure apart from the injected {@link RestCall}.
  */
 
+import { pickView } from '@lib/agreement-dashboard';
 import { refusal, type ProxyAnswer, type RestCall } from '@lib/contracts-proxy';
 
 /** What the browser is told when apiome-rest cannot be reached. */
@@ -19,7 +20,7 @@ export const AGREEMENTS_UNAVAILABLE =
   'Agreements are unavailable (apiome-rest not reachable). Try again shortly.';
 
 /** The list filters the screens send through, and the page size bounds REST accepts. */
-const LIST_PARAMS = ['status', 'cursor', 'limit'] as const;
+const LIST_PARAMS = ['status', 'view', 'cursor', 'limit'] as const;
 
 /**
  * REST's refusal as the BFF's ({@link refusal}), keeping what the agreement screens use besides
@@ -81,6 +82,10 @@ export function pickListQuery(
     if (!/^[a-z_]{1,20}$/.test(status)) return { ok: false, error: 'status is not a status.' };
     query.append('status', status);
   }
+  // CAG-1.6: the dashboard's view. `all` is REST's default and is not sent on.
+  const view = pickView(search.get('view'));
+  if (view === null) return { ok: false, error: 'view is all, expiring or violations.' };
+  if (view !== 'all') query.set('view', view);
   const cursor = search.get('cursor');
   if (cursor !== null) {
     if (!cursor || cursor.length > 500) return { ok: false, error: 'cursor is empty or too long.' };
@@ -105,6 +110,16 @@ export function pickListQuery(
  */
 export async function listAgreements(call: RestCall, query: string): Promise<ProxyAnswer> {
   return passThrough(await call('GET', `agreements${query ? `?${query}` : ''}`));
+}
+
+/**
+ * Read the dashboard's counts (`GET /agreements/dashboard`) — CAG-1.6 (#6980).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @returns REST's `{ total, active, expiring_this_month, expiring_soon, violations, as_of }`, or its refusal.
+ */
+export async function readDashboard(call: RestCall): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', 'agreements/dashboard'));
 }
 
 /**

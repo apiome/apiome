@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.6 ([#962](https://github.com/apiome/private-suite/issues/407)) | Contract Dashboard & Lifecycle | Overview of all contracts with status, expiration, and alerts | `enhancement`, `contracts`, `mvp` | Yes |
 
 ### Detailed Issue Descriptions
 
@@ -218,7 +217,9 @@ Backend endpoints include `POST /api/v1/contracts/{id}/sign` (record signature),
 
 ---
 
-#### 1.6 · [#6980](https://github.com/apiome/apiome/issues/6980) ([#962](https://github.com/apiome/private-suite/issues/407)) — Contract Dashboard & Lifecycle
+#### ✅ 1.6 · [#6980](https://github.com/apiome/apiome/issues/6980) ([#962](https://github.com/apiome/private-suite/issues/407)) — Contract Dashboard & Lifecycle — Complete
+
+**Shipped:** (apiome-rest 1.947.0 / OpenAPI 1.768.0, apiome-db 0.313.0 V485, apiome-ui 0.779.0, apiome-docs 0.702.0.) Named for **agreements**: the dashboard is `/ade/dashboard/agreements` (it replaced the 1.2 list) with `GET …/agreements/dashboard` (counts) and `GET …/agreements?view=all|expiring|violations`. Summary bar **Active** / **Expiring this month** / **Violations** (Hive `Stat`), three Radix `Tabs` with counts, and the table (title, parties, status badge, start, end, compliance, action); the table is the existing `agr-table`, not a Radix Themes `Table`. **Violations come from reported breaches** (user choice — nothing measures an SLA yet): `agreement_breach` rows written by `POST …/agreements/{id}/breaches` (`term_id`, `observed?`, `note?`, `occurred_at?`; a person or a monitoring tool's `agreements:write` key) and closed once by `POST …/breaches/{breach_id}/resolve`; `GET …/breaches` lists them. An open breach moves `active` → `violated` in the reporting call and the last resolution moves it back (`violate` / `restore` events); CAG-2.4 and CAG-5.3 are expected to write the same table. **Compliance score** = the share of clauses without an open breach, whole percent rounded down (`compliance_score`, with `open_breaches` and `health` on every agreement); 6.2 may replace the formula. **Warning** (user choice) is not a status: an active agreement ending within 90 days reads **Expiring soon** in yellow (`health: warning`). **Lifecycle engine** (`app.agreement_lifecycle`, hourly, `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`, every instance, claims with `FOR UPDATE SKIP LOCKED`): expires `active` / `violated` agreements the day after `effective_end` (`expire` event), flags and clears violations nothing else did, and sends the 90 / 60 / 30 day **renewal notices** — by email to the agreement's participants (user choice; no inbox rows, no webhook), once per threshold and end date (`agreement_renewal_notice`), only the nearest threshold when several were missed. Engine moves are `agreement_event` rows by `Lifecycle engine`; they have no `access_audit` row (no caller). Not done here: a UI to report or resolve a breach, terminating a violated agreement, a Drafts tab, MRR and the activity chart (6.2), renewal configuration and auto-renewal (2.3), measured SLAs (2.4, 5.3), in-app and webhook notifications (11.3).
 
 The Contract Dashboard provides a centralized view of all contracts with their current status, key dates, and health indicators. Contracts are displayed in a Radix `Table` with columns for title, parties, status, start date, end date, compliance score, and actions. Status badges use color coding: green (active, compliant), yellow (active, warning), red (violated), gray (draft, expired).
 

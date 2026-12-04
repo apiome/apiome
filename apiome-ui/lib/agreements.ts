@@ -125,6 +125,12 @@ export interface Agreement {
   legal_text?: string | null;
   version: number;
   updated_at?: string;
+  /** How many reported breaches of its clauses are open (CAG-1.6, #6980). */
+  open_breaches?: number;
+  /** The share of its clauses without an open breach, 0–100; `null` when it is not in effect or has no clause. */
+  compliance_score?: number | null;
+  /** For an agreement in effect: violated, ending within 90 days (`warning`) or compliant. */
+  health?: 'compliant' | 'warning' | 'violated' | null;
 }
 
 /** One metric a term type takes. */

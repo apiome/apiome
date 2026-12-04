@@ -199,6 +199,7 @@ from .contract_check_routes import router as contract_check_router
 from .contract_public_check_routes import router as contract_public_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
+from .agreement_lifecycle_routes import router as agreement_lifecycle_router
 from .agreement_negotiation_routes import router as agreement_negotiation_router
 from .agreement_routes import router as agreement_router
 from .agreement_signing_routes import router as agreement_signing_router
@@ -517,6 +518,9 @@ app.include_router(contract_workspace_run_router)
 app.include_router(contract_settings_router)
 # contract_router: saved contracts, their cases and revisions at /v1/tenants/{t}/contracts (SCT-3.2, #7386).
 app.include_router(contract_router)
+# agreement_lifecycle_router: the agreements dashboard counts and reported breaches (CAG-1.6, #6980). Mounted
+# before agreement_router so GET …/agreements/dashboard is not read as an agreement id.
+app.include_router(agreement_lifecycle_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
 # agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).
@@ -935,6 +939,7 @@ _repository_webhook_secret_task: asyncio.Task | None = None
 _repository_webhook_ip_range_task: asyncio.Task | None = None
 _sdk_regen_task: asyncio.Task | None = None
 _export_auto_task: asyncio.Task | None = None
+_agreement_lifecycle_task: asyncio.Task | None = None
 
 
 @app.on_event("startup")
@@ -1721,6 +1726,37 @@ async def startup_event():
             except Exception:
                 log.exception("sdk regen sweep")
 
+    async def _agreement_lifecycle_sweep(interval_seconds: int) -> None:
+        """Periodically run the agreement lifecycle engine (CAG-1.6, #6980).
+
+        Each pass expires agreements whose end date has passed, flags and clears violations from
+        their open breaches, and sends the 90 / 60 / 30 day renewal notices. Ticks on
+        ``APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`` (default one hour); the first pass runs a
+        minute after startup so a restart does not postpone the engine by a whole interval. Every
+        step claims its rows, so several instances running at once do not repeat a move or a
+        notice. Runs on a dedicated DB connection like the other sweeps.
+        """
+        log = logging.getLogger(__name__)
+        # One handle for every tick: its connection is reused, not reopened (DBP-1.2).
+        sweep_db = sweep_database()
+        delay = min(60, interval_seconds)
+        while True:
+            await asyncio.sleep(delay)
+            delay = interval_seconds
+            try:
+
+                def _run_lifecycle() -> dict:
+                    with sweep_tick(sweep_db) as thread_db:
+                        from .agreement_lifecycle import process_agreement_lifecycle
+
+                        return process_agreement_lifecycle(thread_db)
+
+                await asyncio.to_thread(_run_lifecycle)
+            except asyncio.CancelledError:
+                raise
+            except Exception:
+                log.exception("agreement lifecycle sweep")
+
     global _webhook_delivery_task
     _webhook_delivery_task = asyncio.create_task(_webhook_delivery_sweep())
     global _repository_file_scan_task
@@ -1780,6 +1816,11 @@ async def startup_event():
     _sdk_regen_task = asyncio.create_task(_sdk_regen_sweep())
     global _export_auto_task
     _export_auto_task = asyncio.create_task(_export_auto_sweep())
+    global _agreement_lifecycle_task
+    if int(settings.agreement_lifecycle_interval_seconds) > 0:
+        _agreement_lifecycle_task = asyncio.create_task(
+            _agreement_lifecycle_sweep(int(settings.agreement_lifecycle_interval_seconds))
+        )
 
 
 @app.on_event("shutdown")
@@ -1973,6 +2014,14 @@ async def shutdown_event():
         except asyncio.CancelledError:
             pass
         _export_auto_task = None
+    global _agreement_lifecycle_task
+    if _agreement_lifecycle_task is not None:
+        _agreement_lifecycle_task.cancel()
+        try:
+            await _agreement_lifecycle_task
+        except asyncio.CancelledError:
+            pass
+        _agreement_lifecycle_task = None
     close_sweep_databases()
     db.close()
 

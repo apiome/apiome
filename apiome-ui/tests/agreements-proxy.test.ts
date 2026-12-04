@@ -9,6 +9,7 @@ import {
   AGREEMENTS_UNAVAILABLE,
   listAgreements,
   pickListQuery,
+  readDashboard,
   readAgreement,
   saveTerms,
 } from '../lib/agreements-proxy';
@@ -34,14 +35,59 @@ describe('pickListQuery', () => {
     expect(picked).toEqual({ ok: true, query: 'status=draft&status=active&cursor=abc&limit=200' });
   });
 
+  it('sends a dashboard view on, and leaves the default out (CAG-1.6)', () => {
+    expect(pickListQuery(new URLSearchParams('view=expiring&limit=200'))).toEqual({
+      ok: true,
+      query: 'view=expiring&limit=200',
+    });
+    expect(pickListQuery(new URLSearchParams('view=violations&status=violated'))).toEqual({
+      ok: true,
+      query: 'status=violated&view=violations',
+    });
+    expect(pickListQuery(new URLSearchParams('view=all&limit=50'))).toEqual({
+      ok: true,
+      query: 'limit=50',
+    });
+  });
+
   it.each([
     ['party=Acme', 'party is not a parameter of this list.'],
     ['limit=0', 'limit is 1 to 200.'],
     ['limit=500', 'limit is 1 to 200.'],
     ['status=DROP%20TABLE', 'status is not a status.'],
     ['cursor=', 'cursor is empty or too long.'],
+    ['view=drafts', 'view is all, expiring or violations.'],
+    ['view=', 'view is all, expiring or violations.'],
   ])('refuses %s', (query, error) => {
     expect(pickListQuery(new URLSearchParams(query))).toEqual({ ok: false, error });
+  });
+});
+
+describe('the dashboard counts (CAG-1.6)', () => {
+  const COUNTS = {
+    total: 12,
+    active: 7,
+    expiring_this_month: 2,
+    expiring_soon: 4,
+    violations: 1,
+    as_of: '2026-12-04',
+  };
+
+  it('reads them from REST', async () => {
+    const { call, calls } = rest({ status: 200, body: COUNTS });
+    expect(await readDashboard(call)).toEqual({ status: 200, body: { success: true, ...COUNTS } });
+    expect(calls.map((c) => `${c.method} ${c.path}`)).toEqual(['GET agreements/dashboard']);
+  });
+
+  it('passes a refusal and an unreachable REST through', async () => {
+    const refused = rest({ status: 403, body: { detail: 'Missing permission agreements:view.' } });
+    const answer = await readDashboard(refused.call);
+    expect(answer.status).toBe(403);
+    expect(answer.body).toMatchObject({ success: false });
+    expect(await readDashboard(rest(null).call)).toEqual({
+      status: 503,
+      body: { success: false, error: AGREEMENTS_UNAVAILABLE },
+    });
   });
 });
 

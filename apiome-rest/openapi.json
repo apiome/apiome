@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.767.0",
+    "version": "1.768.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -34960,13 +34960,100 @@
         }
       }
     },
+    "/v1/tenants/{tenant_slug}/agreements/dashboard": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Read the agreements dashboard counts",
+        "description": "The counts the agreements dashboard shows above its list: `active` agreements, agreements in effect that end this calendar month (`expiring_this_month`), those that end within 90 days (`expiring_soon`, the `view=expiring` list) and those that are violated or have an open breach (`violations`, the `view=violations` list). Days are counted in UTC from `as_of`. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "read_agreements_dashboard_v1_tenants__tenant_slug__agreements_dashboard_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readtheagreementsdashboardcountsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readtheagreementsdashboardcountsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readtheagreementsdashboardcounts Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readtheagreementsdashboardcounts Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read the agreements dashboard counts.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementDashboardOut",
+                  "description": "Response payload for readtheagreementsdashboardcountsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readtheagreementsdashboardcountsresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/v1/tenants/{tenant_slug}/agreements": {
       "get": {
         "tags": [
           "agreements"
         ],
         "summary": "List agreements",
-        "description": "One page of the workspace's agreements, newest first.\n\nFilters: `status` (repeat for several), `party` (a party with exactly this name), and `effective_from` / `effective_to` (agreements in effect at some point in the range; an agreement with no start or end date is open-ended on that side). Requires `agreements:view`; API keys need `agreements:read`.",
+        "description": "One page of the workspace's agreements, newest first.\n\nFilters: `status` (repeat for several), `party` (a party with exactly this name), and `effective_from` / `effective_to` (agreements in effect at some point in the range; an agreement with no start or end date is open-ended on that side). `view` is one of the dashboard's views: `expiring` keeps agreements in effect whose end date is today or within the next 90 days, `violations` those that are violated or have an open breach; it combines with the other filters. Each agreement carries its `open_breaches`, `compliance_score` and `health`. Requires `agreements:view`; API keys need `agreements:read`.",
         "operationId": "list_workspace_agreements_v1_tenants__tenant_slug__agreements_get",
         "parameters": [
           {
@@ -35073,6 +35160,23 @@
               "title": "Effective To"
             },
             "description": "In effect on or before this day."
+          },
+          {
+            "name": "view",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "all",
+                "expiring",
+                "violations"
+              ],
+              "type": "string",
+              "description": "A dashboard view: every agreement, those expiring soon, or violations.",
+              "default": "all",
+              "title": "View"
+            },
+            "description": "A dashboard view: every agreement, those expiring soon, or violations."
           },
           {
             "name": "limit",
@@ -37347,6 +37451,399 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for downloadanagreementssigned pdfresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/breaches": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "List an agreement's breaches",
+        "description": "The breaches reported against the agreement's clauses, newest report first. `state=open` keeps the ones that still make the agreement violated, `state=resolved` the closed ones. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "list_agreement_breaches_v1_tenants__tenant_slug__agreements__agreement_id__breaches_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "state",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "open",
+                    "resolved"
+                  ],
+                  "type": "string",
+                  "description": "Listanagreementsbreachesstate schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsbreachesstate schema."
+                }
+              ],
+              "description": "Keep only open or only resolved breaches.",
+              "title": "State"
+            },
+            "description": "Keep only open or only resolved breaches."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Page size.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Page size."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsbreachescursor schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsbreachescursor schema."
+                }
+              ],
+              "description": "The previous page's `next_cursor`.",
+              "title": "Cursor"
+            },
+            "description": "The previous page's `next_cursor`."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsbreachesauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsbreachesauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsbreaches Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsbreaches Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for list an agreement's breaches.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementBreachPage",
+                  "description": "Response payload for listanagreementsbreachesresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for listanagreementsbreachesresponse422."
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Report a breach of a clause",
+        "description": "Record that one clause of the agreement was breached: `term_id` names the clause (a term's `id` \u2014 `422 unknown_term` otherwise), `observed` what was measured, `note` what happened and `occurred_at` when (now when left out; `422 occurred_in_future` for a later time). Apiome does not measure SLAs itself, so this is how a person or a monitoring tool flags a violation.\n\nOnly an agreement in effect takes a breach (`active` or `violated`; otherwise `409 agreement_not_in_effect`). The breach is open until it is resolved, and an `active` agreement becomes `violated` in the same call (`moved: violate`, logged as a `violate` event). Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "report_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Reportabreachofaclauseauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Reportabreachofaclauseauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Reportabreachofaclause Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Reportabreachofaclause Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementBreachBody",
+                "description": "Request body for reportabreachofaclauserequest."
+              }
+            }
+          },
+          "description": "Request body for report a breach of a clause."
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response for report a breach of a clause.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementBreachChangeOut",
+                  "description": "Response payload for reportabreachofaclauseresponse201."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for reportabreachofaclauseresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/breaches/{breach_id}/resolve": {
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Resolve a breach",
+        "description": "Close an open breach, with an optional `note` saying what resolved it. A breach is resolved once (`409 breach_already_resolved`); `404 agreement_breach_not_found` when the agreement has no such breach. When it was the agreement's last open breach, a `violated` agreement becomes `active` again in the same call (`moved: restore`, logged as a `restore` event). A breach of an agreement that has since expired or been terminated can still be resolved; the status then stays as it is. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "resolve_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches__breach_id__resolve_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "breach_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The breach's id.",
+              "title": "Breach Id"
+            },
+            "description": "The breach's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Resolveabreachauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Resolveabreachauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Resolveabreach Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Resolveabreach Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/AgreementBreachResolveBody"
+                  },
+                  {
+                    "type": "null",
+                    "description": "Request body for resolveabreachrequest."
+                  }
+                ],
+                "title": "Body",
+                "description": "Body schema."
+              }
+            }
+          },
+          "description": "Request body for resolve a breach."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for resolve a breach.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementBreachChangeOut",
+                  "description": "Response payload for resolveabreachresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for resolveabreachresponse422."
                 }
               }
             }
@@ -175506,10 +176003,13 @@
               "terminate",
               "propose",
               "approve",
-              "sign"
+              "sign",
+              "expire",
+              "violate",
+              "restore"
             ],
             "title": "Action",
-            "description": "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` records a party's signature (CAG-1.5).",
+            "description": "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` records a party's signature (CAG-1.5). `expire` (its end date passed), `violate` (a breach is open) and `restore` (every breach is resolved; `violated` \u2192 `active`) are the moves of an agreement in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`.",
             "example": "create"
           },
           "from_status": {
@@ -176871,6 +177371,48 @@
             "title": "Updated At",
             "description": "Last update timestamp (ISO 8601).",
             "example": "2026-07-12T00:00:00Z"
+          },
+          "open_breaches": {
+            "type": "integer",
+            "title": "Open Breaches",
+            "description": "How many reported breaches of its clauses are open (CAG-1.6).",
+            "default": 0,
+            "example": 1
+          },
+          "compliance_score": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 100.0,
+                "minimum": 0.0,
+                "description": "Response payload for agreement."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement."
+              }
+            ],
+            "title": "Compliance Score",
+            "description": "The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the agreement is not in effect (`active` or `violated`) or has no clause."
+          },
+          "health": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "compliant",
+                  "warning",
+                  "violated"
+                ],
+                "description": "Response payload for agreement."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement."
+              }
+            ],
+            "title": "Health",
+            "description": "For an agreement in effect: `violated` (it has an open breach), `warning` (it ends within 90 days) or `compliant`. `null` for every other status."
           }
         },
         "type": "object",
@@ -327389,6 +327931,483 @@
         ],
         "title": "AgreementTemplatePlaceholder",
         "description": "One variable a template's text uses."
+      },
+      "AgreementDashboardOut": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total",
+            "description": "Every agreement of the workspace, whatever its status.",
+            "example": 1
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active",
+            "description": "Agreements whose status is `active`.",
+            "example": 1
+          },
+          "expiring_this_month": {
+            "type": "integer",
+            "title": "Expiring This Month",
+            "description": "Agreements in effect whose end date is between today and the end of this calendar month.",
+            "example": 1
+          },
+          "expiring_soon": {
+            "type": "integer",
+            "title": "Expiring Soon",
+            "description": "Agreements in effect whose end date is today or within the next 90 days (`view=expiring`).",
+            "example": 1
+          },
+          "violations": {
+            "type": "integer",
+            "title": "Violations",
+            "description": "Agreements that are violated or have an open breach (`view=violations`).",
+            "example": 1
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date",
+            "title": "As Of",
+            "description": "The day (UTC) the counts are taken on.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "active",
+          "expiring_this_month",
+          "expiring_soon",
+          "violations",
+          "as_of"
+        ],
+        "title": "AgreementDashboardOut",
+        "description": "The counts of the agreements dashboard."
+      },
+      "AgreementBreachBody": {
+        "properties": {
+          "term_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Term Id",
+            "description": "The `id` of the breached clause in the agreement's `terms`.",
+            "examples": [
+              "term-1"
+            ]
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Request body for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement breach."
+              }
+            ],
+            "title": "Observed",
+            "description": "What was measured, in the unit of the clause's target (percent, milliseconds, requests, days).",
+            "examples": [
+              99.2
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement breach."
+              }
+            ],
+            "title": "Note",
+            "description": "What happened, in words.",
+            "examples": [
+              "Checkout API was unavailable for 5h 40m on 3 December."
+            ]
+          },
+          "occurred_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Request body for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement breach."
+              }
+            ],
+            "title": "Occurred At",
+            "description": "When the breach happened; now when left out. Not in the future."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "term_id"
+        ],
+        "title": "AgreementBreachBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/breaches``: a breach of one clause."
+      },
+      "AgreementBreachResolveBody": {
+        "properties": {
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for agreement breach resolve."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement breach resolve."
+              }
+            ],
+            "title": "Note",
+            "description": "What resolved the breach, in words.",
+            "examples": [
+              "Service credit of 10% issued for December."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "AgreementBreachResolveBody",
+        "description": "The optional body of ``POST \u2026/breaches/{breach_id}/resolve``."
+      },
+      "AgreementBreachOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "term_id": {
+            "type": "string",
+            "title": "Term Id",
+            "description": "The `id` of the breached clause in the agreement's `terms`.",
+            "example": "term_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Observed",
+            "description": "What was measured, in the unit of the clause's target."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At",
+            "description": "When the breach happened.",
+            "example": "2026-12-04T18:36:24Z"
+          },
+          "reported_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Reported By",
+            "description": "Reported By."
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At",
+            "description": "Reported At timestamp (ISO 8601).",
+            "example": "2026-12-04T18:36:24Z"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Whether the breach is still open. An open breach keeps the agreement violated.",
+            "example": false
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Resolved At",
+            "description": "Resolved At timestamp (ISO 8601)."
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Resolved By",
+            "description": "Resolved By."
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach."
+              }
+            ],
+            "title": "Resolution",
+            "description": "What resolved the breach, in words."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "term_id",
+          "occurred_at",
+          "reported_at",
+          "open"
+        ],
+        "title": "AgreementBreachOut",
+        "description": "A reported breach of one clause."
+      },
+      "AgreementBreachChangeOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "term_id": {
+            "type": "string",
+            "title": "Term Id",
+            "description": "The `id` of the breached clause in the agreement's `terms`.",
+            "example": "term_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "observed": {
+            "anyOf": [
+              {
+                "type": "number",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Observed",
+            "description": "What was measured, in the unit of the clause's target."
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "occurred_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Occurred At",
+            "description": "When the breach happened.",
+            "example": "2026-12-04T18:36:24Z"
+          },
+          "reported_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Reported By",
+            "description": "Reported By."
+          },
+          "reported_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reported At",
+            "description": "Reported At timestamp (ISO 8601).",
+            "example": "2026-12-04T18:36:24Z"
+          },
+          "open": {
+            "type": "boolean",
+            "title": "Open",
+            "description": "Whether the breach is still open. An open breach keeps the agreement violated.",
+            "example": false
+          },
+          "resolved_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Resolved At",
+            "description": "Resolved At timestamp (ISO 8601)."
+          },
+          "resolved_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Resolved By",
+            "description": "Resolved By."
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Resolution",
+            "description": "What resolved the breach, in words."
+          },
+          "agreement_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "active",
+              "expired",
+              "terminated",
+              "violated"
+            ],
+            "title": "Agreement Status",
+            "description": "The agreement's status after the call.",
+            "example": "draft"
+          },
+          "moved": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "violate",
+                  "restore"
+                ],
+                "description": "Response payload for agreement breach change."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement breach change."
+              }
+            ],
+            "title": "Moved",
+            "description": "The status move the call made: `violate` (`active` \u2192 `violated`), `restore` (`violated` \u2192 `active`) or `null` when the status did not change."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "term_id",
+          "occurred_at",
+          "reported_at",
+          "open",
+          "agreement_status"
+        ],
+        "title": "AgreementBreachChangeOut",
+        "description": "A breach after it was reported or resolved, with what that did to the agreement."
+      },
+      "AgreementBreachPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementBreachOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Items.",
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Agreement Breach Page schema."
+              },
+              {
+                "type": "null",
+                "description": "Agreement Breach Page schema."
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as `cursor` for the next page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "AgreementBreachPage",
+        "description": "One page of an agreement's breaches, newest report first."
       }
     },
     "securitySchemes": {

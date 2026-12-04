@@ -16,6 +16,8 @@ Action                           When
 ``agreements.agreement.approve``  A party's approval of a version is recorded (CAG-1.4).
 ``agreements.agreement.sign``    A party's signature of a version is recorded (CAG-1.5, #6979).
 ``agreements.comment.create``    A negotiation comment is added (CAG-1.4).
+``agreements.breach.report``     A breach of a clause is reported (CAG-1.6, #6980).
+``agreements.breach.resolve``    A reported breach is resolved (CAG-1.6).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
@@ -23,7 +25,10 @@ The row's ``target`` is ``agreement/{id}`` and its detail carries the id, the ve
 is at and, for a move, the status it went from and to — never the terms themselves (they stay in
 ``agreement_version``). A draft created from a template also names the template (``template_id``);
 an approval or a signature names its ``party`` and a comment its ``comment_id`` — never the comment's
-text, and never the signer's address (it stays in ``agreement_signature``).
+text, and never the signer's address (it stays in ``agreement_signature``). A breach's row names its
+``breach_id`` and, when reporting or resolving it moved the agreement (``active`` ⇄ ``violated``), the
+status it went from and to — never the breach's note. The lifecycle engine's own moves (``expire``,
+``violate``, ``restore``) have no caller to audit: they are ``agreement_event`` rows.
 A template's row targets ``agreement_template/{id}`` and names the agreement it was saved from, if
 any. Auditing is best-effort: a failed insert is logged and never fails the change.
 ``docs/agreements-permission-matrix.json`` names the action each write route records.
@@ -52,6 +57,8 @@ AUDIT_ACTIONS = (
     "agreements.agreement.approve",
     "agreements.agreement.sign",
     "agreements.comment.create",
+    "agreements.breach.report",
+    "agreements.breach.resolve",
     "agreements.template.create",
 )
 
@@ -68,6 +75,7 @@ def record_agreement_audit(
     to_status: Optional[str] = None,
     party: Optional[str] = None,
     comment_id: Optional[str] = None,
+    breach_id: Optional[str] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -82,6 +90,7 @@ def record_agreement_audit(
         to_status: For a move, the status it entered.
         party: For an approval or a signature, the party it is for.
         comment_id: For a comment, its id.
+        breach_id: For a breach, its id.
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -112,6 +121,8 @@ def record_agreement_audit(
         detail["party"] = party
     if comment_id:
         detail["comment_id"] = str(comment_id)
+    if breach_id:
+        detail["breach_id"] = str(breach_id)
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")

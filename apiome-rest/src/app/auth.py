@@ -353,6 +353,12 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # POST …/sign is admitted by no restricted scope, and the route refuses every API key: a signature
     # is a person's.
     ("GET", re.compile(_AGREEMENT_PATH + r"/(signatures|signed-document)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    # CAG-1.6 (#6980): the dashboard counts (GET …/agreements/dashboard is admitted by the agreement
+    # read above) and reported breaches — agreements:read lists them, agreements:write reports and
+    # resolves one (a monitoring tool's key).
+    ("GET", re.compile(_AGREEMENT_PATH + r"/breaches/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/breaches/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/breaches/[^/]+/resolve/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
