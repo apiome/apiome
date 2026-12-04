@@ -10,17 +10,10 @@ service levels they agree to, when it is in effect, and where it is in its lifec
 kept as a version, and each change of status is logged, so you can always see how the terms
 changed during negotiation and who moved the agreement on.
 
-Open them under **Ship → Agreements**: the [dashboard](agreements-dashboard.mdx) lists every agreement
-with its status, dates and compliance, and the [SLA terms editor](sla-terms-editor.mdx) writes an
-agreement's clauses and previews them as a document. Or use the [REST API](/reference/rest/agreements).
-Start a draft from one of the [agreement templates](agreement-templates.mdx), or create one with the
-REST API. An agreement's **Negotiate** tab submits it for review and collects comments, proposals and
-each party's approval: see [Negotiate an agreement](negotiate-an-agreement.mdx). Its **Sign** tab
-then takes each party's signature, and the last one activates it: see
-[Sign an agreement](sign-an-agreement.mdx). Once it is active, Apiome expires it after its end date,
-marks it violated while a breach is open and sends renewal notices: see the
-[Agreements dashboard](agreements-dashboard.mdx). Terminating an agreement and reporting a breach are
-REST-only for now.
+Open them under **Ship → Agreements**, or use the [REST API](/reference/rest/agreements). This page
+is the map: [when to use agreements](#when-to-use-agreements), [where you work from](#where-you-work-from),
+each step [at a glance](#at-a-glance) and [how the pieces fit](#how-the-pieces-fit). The rest of the
+page is the detail of what an agreement holds and how it moves.
 
 :::note Agreements and Contracts
 An agreement is a promise between organizations about how an API is run: its uptime, its latency,
@@ -28,6 +21,60 @@ its rate limits and how long data is kept. A [contract](../contracts/contracts-o
 Apiome is a set of saved requests and responses checked against a spec. The two are separate:
 creating an agreement saves no contract, and deleting a contract leaves agreements alone.
 :::
+
+## When to use agreements
+
+- **You promise service levels to another organization.** Write the uptime, latency, error rate,
+  rate limits and data retention you agree to as typed clauses, each with a target, a measurement
+  window and what a breach triggers, instead of a PDF nobody can query.
+- **You want a first draft in minutes.** Five built-in templates come with clauses and legal text
+  filled in, and your workspace can save its own.
+- **Both sides need to agree on the wording.** Comments, proposals and approvals are kept per
+  clause and per version, so you can show who agreed to what and when.
+- **You need a signed record.** Each party signs in Apiome; the last signature activates the
+  agreement and stores a signed PDF.
+- **You track many agreements.** One dashboard shows which are active, which end soon and which
+  have an open breach, and renewal emails go out before an agreement ends.
+
+## Where you work from
+
+| Surface | What it does |
+|---|---|
+| **Ship → Agreements** | The [dashboard](agreements-dashboard.mdx): every agreement with its status, parties, dates and compliance score. **Click a title** to open the agreement. |
+| **Ship → Agreements → Templates** | The [template gallery](agreement-templates.mdx): start a draft from a built-in template or one of your own. |
+| An agreement's **Terms**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, read them as a document, agree on them and sign them. |
+| [REST API](/reference/rest/agreements) | Everything the screens do except signing, plus what has no screen yet: terminating an agreement, and reporting and resolving a breach. |
+
+## At a glance
+
+| Step | Where | Details |
+|---|---|---|
+| 1. Start a draft | **Templates** → **"Use template"**, or `POST …/agreements` | [Agreement templates](agreement-templates.mdx#create-a-draft-from-a-template) |
+| 2. Define the terms | The agreement's **Terms** tab → **"Add clause"** | [SLA terms editor](sla-terms-editor.mdx#add-a-clause) |
+| 3. Read it as a document | The **Preview** tab | [Preview the agreement](sla-terms-editor.mdx#preview-the-agreement) |
+| 4. Negotiate | The **Negotiate** tab → **"Submit for review"**, then comment, propose and approve | [Negotiate an agreement](negotiate-an-agreement.mdx) |
+| 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |
+| 6. Track it | **Ship → Agreements** | [Agreements dashboard](agreements-dashboard.mdx) |
+| 7. Reuse it | The agreement's header → **"Save as template"** | [Save an agreement as a template](agreement-templates.mdx#save-an-agreement-as-a-template) |
+
+## How the pieces fit
+
+1. **One record, every surface.** The agreement described on this page — parties, terms, dates,
+   status — is what the templates create, the editor writes, the negotiation changes and the
+   dashboard lists. The screens and the REST API read and write the same record.
+2. **Every edit is a version.** Saving a clause, editing the legal text or sending a proposal writes
+   the next version; earlier ones can't be changed. See [Versions and events](#versions-and-events).
+3. **Approvals and signatures belong to a version.** A proposal writes a new version, so every
+   party approves again. Once every provider and consumer has approved the same version, each signs
+   that version, and the last signature activates the agreement.
+4. **An active agreement looks after itself.** Every hour Apiome expires agreements whose end date
+   has passed and keeps one **Violated** while a reported breach is open. The people who worked on
+   the agreement get a renewal email 90, 60 and 30 days before the end date. See the [lifecycle](#lifecycle).
+5. **Everything is on record.** The agreement's events list each step with who took it, and the
+   [Access audit](../../govern/access-audit.mdx#agreements-events) records every change.
+
+**Not yet available:** Apiome does not measure service levels itself — a breach is reported by a
+person or by your monitoring tool through the REST API. Terminating an agreement is also REST-only.
 
 ## What an agreement holds
 
