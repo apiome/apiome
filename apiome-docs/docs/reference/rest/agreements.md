@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 24 operations."
+description: "REST endpoints tagged agreements: 28 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.767.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.768.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 24 operations
+Tag: `agreements` · 28 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -126,7 +126,7 @@ Request body for create a draft agreement from a template.
 
 One page of the workspace's agreements, newest first.
 
-Filters: `status` (repeat for several), `party` (a party with exactly this name), and `effective_from` / `effective_to` (agreements in effect at some point in the range; an agreement with no start or end date is open-ended on that side). Requires `agreements:view`; API keys need `agreements:read`.
+Filters: `status` (repeat for several), `party` (a party with exactly this name), and `effective_from` / `effective_to` (agreements in effect at some point in the range; an agreement with no start or end date is open-ended on that side). `view` is one of the dashboard's views: `expiring` keeps agreements in effect whose end date is today or within the next 90 days, `violations` those that are violated or have an open breach; it combines with the other filters. Each agreement carries its `open_breaches`, `compliance_score` and `health`. Requires `agreements:view`; API keys need `agreements:read`.
 
 Operation id: `list_workspace_agreements_v1_tenants__tenant_slug__agreements_get`
 
@@ -139,6 +139,7 @@ Operation id: `list_workspace_agreements_v1_tenants__tenant_slug__agreements_get
 | `party` | query | string or null | no | Keep only agreements with this party. |
 | `effective_from` | query | string (date) or null | no | In effect on or after this day. |
 | `effective_to` | query | string (date) or null | no | In effect on or before this day. |
+| `view` | query | enum `"all"`, `"expiring"`, `"violations"` | no | A dashboard view: every agreement, those expiring soon, or violations. |
 | `limit` | query | integer | no | Page size. |
 | `cursor` | query | string or null | no | The previous page's `next_cursor`. |
 | `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
@@ -178,6 +179,29 @@ Request body for create an agreement.
 | Status | Description | Body |
 | --- | --- | --- |
 | 201 | Successful response for create an agreement. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/dashboard` {#read-agreements-dashboard-v1-tenants-tenant-slug-agreements-dashboard-get}
+
+**Read the agreements dashboard counts**
+
+The counts the agreements dashboard shows above its list: `active` agreements, agreements in effect that end this calendar month (`expiring_this_month`), those that end within 90 days (`expiring_soon`, the `view=expiring` list) and those that are violated or have an open breach (`violations`, the `view=violations` list). Days are counted in UTC from `as_of`. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreements_dashboard_v1_tenants__tenant_slug__agreements_dashboard_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read the agreements dashboard counts. | `application/json` [`AgreementDashboardOut`](#schema-agreementdashboardout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}` {#read-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-get}
@@ -372,6 +396,96 @@ Request body for approve the current version for a party.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for approve the current version for a party. | `application/json` [`AgreementApprovalsOut`](#schema-agreementapprovalsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/breaches` {#list-agreement-breaches-v1-tenants-tenant-slug-agreements-agreement-id-breaches-get}
+
+**List an agreement's breaches**
+
+The breaches reported against the agreement's clauses, newest report first. `state=open` keeps the ones that still make the agreement violated, `state=resolved` the closed ones. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_breaches_v1_tenants__tenant_slug__agreements__agreement_id__breaches_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `state` | query | enum `"open"`, `"resolved"` or null | no | Keep only open or only resolved breaches. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's breaches. | `application/json` [`AgreementBreachPage`](#schema-agreementbreachpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/breaches` {#report-agreement-breach-v1-tenants-tenant-slug-agreements-agreement-id-breaches-post}
+
+**Report a breach of a clause**
+
+Record that one clause of the agreement was breached: `term_id` names the clause (a term's `id` — `422 unknown_term` otherwise), `observed` what was measured, `note` what happened and `occurred_at` when (now when left out; `422 occurred_in_future` for a later time). Apiome does not measure SLAs itself, so this is how a person or a monitoring tool flags a violation.
+
+Only an agreement in effect takes a breach (`active` or `violated`; otherwise `409 agreement_not_in_effect`). The breach is open until it is resolved, and an `active` agreement becomes `violated` in the same call (`moved: violate`, logged as a `violate` event). Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `report_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for report a breach of a clause.
+
+- `application/json` — [`AgreementBreachBody`](#schema-agreementbreachbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for report a breach of a clause. | `application/json` [`AgreementBreachChangeOut`](#schema-agreementbreachchangeout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/breaches/{breach_id}/resolve` {#resolve-agreement-breach-v1-tenants-tenant-slug-agreements-agreement-id-breaches-breach-id-resolve-post}
+
+**Resolve a breach**
+
+Close an open breach, with an optional `note` saying what resolved it. A breach is resolved once (`409 breach_already_resolved`); `404 agreement_breach_not_found` when the agreement has no such breach. When it was the agreement's last open breach, a `violated` agreement becomes `active` again in the same call (`moved: restore`, logged as a `restore` event). A breach of an agreement that has since expired or been terminated can still be resolved; the status then stays as it is. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `resolve_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches__breach_id__resolve_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `breach_id` | path | string | yes | The breach's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (optional)
+
+Request body for resolve a breach.
+
+- `application/json` — [`AgreementBreachResolveBody`](#schema-agreementbreachresolvebody) or null
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for resolve a breach. | `application/json` [`AgreementBreachChangeOut`](#schema-agreementbreachchangeout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/comments` {#list-agreement-comments-v1-tenants-tenant-slug-agreements-agreement-id-comments-get}
@@ -707,6 +821,54 @@ The body of ``POST …/agreements/{id}/approve``.
 | `version` | integer or null | no | The version being approved. When it is no longer the current one the call is `412`, so nobody approves terms they have not read. |
 | `note` | string or null | no | A note kept with the approval. |
 
+### `AgreementBreachBody` {#schema-agreementbreachbody}
+
+The body of ``POST …/agreements/{id}/breaches``: a breach of one clause.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `term_id` | string | yes | The `id` of the breached clause in the agreement's `terms`. |
+| `observed` | number or null | no | What was measured, in the unit of the clause's target (percent, milliseconds, requests, days). |
+| `note` | string or null | no | What happened, in words. |
+| `occurred_at` | string (date-time) or null | no | When the breach happened; now when left out. Not in the future. |
+
+### `AgreementBreachChangeOut` {#schema-agreementbreachchangeout}
+
+A breach after it was reported or resolved, with what that did to the agreement.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | Stable resource identifier. |
+| `term_id` | string | yes | The `id` of the breached clause in the agreement's `terms`. |
+| `observed` | number or null | no | What was measured, in the unit of the clause's target. |
+| `note` | string or null | no | Note. |
+| `occurred_at` | string (date-time) | yes | When the breach happened. |
+| `reported_by` | string or null | no | Reported By. |
+| `reported_at` | string (date-time) | yes | Reported At timestamp (ISO 8601). |
+| `open` | boolean | yes | Whether the breach is still open. An open breach keeps the agreement violated. |
+| `resolved_at` | string (date-time) or null | no | Resolved At timestamp (ISO 8601). |
+| `resolved_by` | string or null | no | Resolved By. |
+| `resolution` | string or null | no | What resolved the breach, in words. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | The agreement's status after the call. |
+| `moved` | enum `"violate"`, `"restore"` or null | no | The status move the call made: `violate` (`active` → `violated`), `restore` (`violated` → `active`) or `null` when the status did not change. |
+
+### `AgreementBreachPage` {#schema-agreementbreachpage}
+
+One page of an agreement's breaches, newest report first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `AgreementBreachOut` | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
+
+### `AgreementBreachResolveBody` {#schema-agreementbreachresolvebody}
+
+The optional body of ``POST …/breaches/{breach_id}/resolve``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `note` | string or null | no | What resolved the breach, in words. |
+
 ### `AgreementCommentBody` {#schema-agreementcommentbody}
 
 The body of ``POST …/agreements/{id}/comments``.
@@ -754,6 +916,19 @@ The body of ``POST …/agreements``: a new draft.
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
 | `legal_text` | string or null | no | The agreement's legal text in words; paragraphs are separated by a blank line. |
+
+### `AgreementDashboardOut` {#schema-agreementdashboardout}
+
+The counts of the agreements dashboard.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `total` | integer | yes | Every agreement of the workspace, whatever its status. |
+| `active` | integer | yes | Agreements whose status is `active`. |
+| `expiring_this_month` | integer | yes | Agreements in effect whose end date is between today and the end of this calendar month. |
+| `expiring_soon` | integer | yes | Agreements in effect whose end date is today or within the next 90 days (`view=expiring`). |
+| `violations` | integer | yes | Agreements that are violated or have an open breach (`view=violations`). |
+| `as_of` | string (date) | yes | The day (UTC) the counts are taken on. |
 
 ### `AgreementDeletedOut` {#schema-agreementdeletedout}
 
@@ -806,6 +981,9 @@ An agreement with its current content.
 | `updated_by` | string or null | no | Updated By. |
 | `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
 | `updated_at` | string (date-time) | yes | Last update timestamp (ISO 8601). |
+| `open_breaches` | integer | no | How many reported breaches of its clauses are open (CAG-1.6). |
+| `compliance_score` | integer or null | no | The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the agreement is not in effect (`active` or `violated`) or has no clause. |
+| `health` | enum `"compliant"`, `"warning"`, `"violated"` or null | no | For an agreement in effect: `violated` (it has an open breach), `warning` (it ends within 90 days) or `compliant`. `null` for every other status. |
 
 ### `AgreementPage` {#schema-agreementpage}
 

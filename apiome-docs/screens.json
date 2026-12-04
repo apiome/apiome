@@ -3142,13 +3142,35 @@
       ]
     },
     {
-      "id": "agreements-list",
+      "id": "agreements-dashboard",
       "route": "/ade/dashboard/agreements",
       "waitFor": "[data-testid=\"agr-list\"]",
-      "data": "fixture:hive-a11y/agreements-list.html",
+      "data": "fixture:hive-a11y/agreements-dashboard.html",
       "sources": [
-        "apiome-ui/src/app/components/ade/agreements/AgreementsListClient.tsx",
-        "apiome-ui/src/app/components/ade/agreements/statusBadge.ts",
+        "apiome-ui/src/app/components/ade/agreements/AgreementsDashboard.tsx",
+        "apiome-ui/lib/agreement-dashboard.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreements-dashboard-expiring",
+      "route": "/ade/dashboard/agreements",
+      "waitFor": "[data-testid=\"agr-list\"]",
+      "data": "fixture:hive-a11y/agreements-dashboard-expiring.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/AgreementsDashboard.tsx",
+        "apiome-ui/lib/agreement-dashboard.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreements-dashboard-violations",
+      "route": "/ade/dashboard/agreements",
+      "waitFor": "[data-testid=\"agr-list\"]",
+      "data": "fixture:hive-a11y/agreements-dashboard-violations.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/AgreementsDashboard.tsx",
+        "apiome-ui/lib/agreement-dashboard.ts",
         "apiome-ui/lib/agreements.ts"
       ]
     },

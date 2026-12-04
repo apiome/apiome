@@ -10,7 +10,8 @@ export const AGREEMENT_STATUS_BADGE: Readonly<Record<AgreementStatus, string>> =
   draft: 'draft',
   in_review: 'review',
   active: 'active',
-  expired: 'sunset',
+  // Gray, like a draft: an agreement that ran its course is not an error (CAG-1.6, #6980).
+  expired: 'paused',
   terminated: 'archived',
   violated: 'failed',
 };

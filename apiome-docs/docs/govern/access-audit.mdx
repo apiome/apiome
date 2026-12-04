@@ -192,11 +192,16 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.agreement.activate` | An agreement in review is activated by its last required signature. |
 | `agreements.agreement.terminate` | An active agreement is terminated. |
 | `agreements.agreement.delete` | A draft is deleted. |
+| `agreements.breach.report` | A [breach](../ship/agreements/agreements-dashboard.mdx#violations-and-breaches) of a clause is reported; the detail holds the `breach_id` and, when it made the agreement violated, `from_status` and `to_status`. The breach's note is not copied into the audit. |
+| `agreements.breach.resolve` | A breach is resolved; the detail holds the `breach_id` and, when it was the last open one, the move back to `active`. |
 | `agreements.template.create` | An agreement is saved as a custom [template](../ship/agreements/agreement-templates.mdx). The target is `agreement_template/<template id>`; the detail holds the `template_id` and the `agreement_id` it was saved from. |
 
 The detail holds the `agreement_id`, the `version` and, for a status move, `from_status` and
 `to_status`. The terms themselves stay in the agreement's [versions](../ship/agreements/agreements-overview.mdx#versions-and-events),
-and the reason given for a move is kept on the agreement's events.
+and the reason given for a move is kept on the agreement's events. The status changes the
+[lifecycle engine](../ship/agreements/agreements-dashboard.mdx) makes by itself (`expire`, and a
+`violate` or `restore` it catches) have no caller, so they are recorded in the agreement's events
+only, by **Lifecycle engine**.
 
 ## Security probe consent events
 

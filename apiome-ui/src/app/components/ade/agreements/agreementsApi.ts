@@ -9,6 +9,7 @@
  * (`409`) from any other refusal.
  */
 
+import type { DashboardSummary, DashboardView } from '@lib/agreement-dashboard';
 import type { AgreementTemplate, TemplateCategory } from '@lib/agreement-templates';
 import {
   MAX_COMMENTS_SHOWN,
@@ -71,18 +72,40 @@ async function call(
 /**
  * The workspace's agreements, newest first (one page of up to 200).
  *
- * @returns The agreements, or the failure.
+ * @param view - A dashboard view (CAG-1.6): every agreement, those expiring soon, or violations.
+ * @returns The agreements and whether there are more than the page holds, or the failure.
  */
-export async function fetchAgreements(): Promise<
-  { ok: true; agreements: Agreement[] } | AgreementCallFailure
-> {
+export async function fetchAgreements(
+  view: DashboardView = 'all',
+): Promise<{ ok: true; agreements: Agreement[]; more: boolean } | AgreementCallFailure> {
   const answer = await call(
-    '/api/agreements?limit=200',
+    `/api/agreements?limit=200${view === 'all' ? '' : `&view=${view}`}`,
     { method: 'GET' },
     'Could not read the agreements.',
   );
   if (!answer.ok) return answer;
-  return { ok: true, agreements: (answer.body.items as Agreement[] | undefined) ?? [] };
+  return {
+    ok: true,
+    agreements: (answer.body.items as Agreement[] | undefined) ?? [],
+    more: Boolean(answer.body.next_cursor),
+  };
+}
+
+/**
+ * The dashboard's counts — CAG-1.6 (#6980).
+ *
+ * @returns The counts, or the failure.
+ */
+export async function fetchDashboardSummary(): Promise<
+  { ok: true; summary: DashboardSummary } | AgreementCallFailure
+> {
+  const answer = await call(
+    '/api/agreements/dashboard',
+    { method: 'GET' },
+    'Could not read the agreement counts.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, summary: answer.body as unknown as DashboardSummary };
 }
 
 /**

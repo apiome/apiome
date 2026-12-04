@@ -344,16 +344,31 @@ const ADDITIONAL: A11yRoute[] = [
     subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['pact-setup.html'] },
   },
   {
-    // CAG-1.2 (#6976): the agreements list, an agreement's Terms editor (cards, the first open),
-    // the Add clause dialog over it, and the legal-style Preview. Dumped by
-    // `tests/agreements-terms-ui.test.tsx`. No page mockup in this repository (the CAG mockups
-    // live with the private roadmap).
+    // CAG-1.2 (#6976): an agreement's Terms editor (cards, the first open), the Add clause dialog
+    // over it, and the legal-style Preview. Dumped by `tests/agreements-terms-ui.test.tsx`. No page
+    // mockup in this repository (the CAG mockups live with the private roadmap).
     id: 'agreements',
     mockup: null,
     subject: {
       kind: 'fixtures',
       dir: 'hive-a11y',
-      files: ['agreements-list.html', 'agreement-terms.html', 'agreement-term-dialog.html', 'agreement-preview.html'],
+      files: ['agreement-terms.html', 'agreement-term-dialog.html', 'agreement-preview.html'],
+    },
+  },
+  {
+    // CAG-1.6 (#6980): the agreements dashboard — the summary bar, the view tabs and the table —
+    // on All agreements, Expiring soon and Violations. Dumped by
+    // `tests/agreement-dashboard-ui.test.tsx`. No page mockup in this repository.
+    id: 'agreements-dashboard',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: [
+        'agreements-dashboard.html',
+        'agreements-dashboard-expiring.html',
+        'agreements-dashboard-violations.html',
+      ],
     },
   },
   {

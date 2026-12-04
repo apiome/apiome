@@ -1,6 +1,5 @@
 /**
  * The agreements screens — CAG-1.2 (#6976), the SLA Definition Editor:
- * * the list: rows that open the Terms tab, the empty state, a failed read with **Try again**;
  * * the Terms tab: a card per clause with its heading and auto-generated summary, the facts when a
  *   card is opened, the tab row with Terms current;
  * * **Add clause**: type, metric, target, window and breach consequence; an inconsistent target is
@@ -9,7 +8,9 @@
  * * a save someone else got in front of (412) offers **Reload**; a non-draft is read-only;
  * * the Preview tab: the parties, the dates and a numbered clause per term, as sentences; axe.
  *
- * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `agreements-list`, `agreement-terms`,
+ * The agreements dashboard (the list) is `tests/agreement-dashboard-ui.test.tsx` (CAG-1.6).
+ *
+ * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `agreement-terms`,
  * `agreement-term-dialog` and `agreement-preview`.
  */
 
@@ -34,7 +35,6 @@ jest.mock('next/link', () => ({
 
 import {
   AgreementFrame,
-  AgreementsListClient,
   TermsEditor,
   TermsPreview,
 } from '../src/app/components/ade/agreements';
@@ -162,55 +162,6 @@ async function choose(label: RegExp, option: string) {
 
 /** The dialog markup with the page behind it, for the dialog fixture. */
 const bodyMarkup = () => liveMarkup(document.body).replace(/^<body[^>]*>|<\/body>$/g, '');
-
-describe('the agreements list', () => {
-  it('lists each agreement with its parties, status and clause count, linking to its Terms', async () => {
-    const { container } = render(<AgreementsListClient />);
-    const table = await screen.findByTestId('agr-list');
-    const row = within(table).getAllByRole('row')[1];
-    expect(within(row).getByRole('link', { name: 'Acme ↔ Globex Data API' })).toHaveAttribute(
-      'href',
-      `/ade/dashboard/agreements/${ID}/terms`,
-    );
-    expect(row).toHaveTextContent('Acme ↔ Globex');
-    expect(row).toHaveTextContent('Draft');
-    expect(row).toHaveTextContent('4');
-    expect(row).toHaveTextContent('v3');
-    expect(calls).toEqual([{ method: 'GET', url: '/api/agreements?limit=200', body: null }]);
-    expect(await axe(container, AXE_OPTIONS)).toHaveNoViolations();
-    writeA11yFixture('agreements-list', liveMarkup(container.firstElementChild!));
-  });
-
-  it('says how to create one when there are none', async () => {
-    list = () => ({ status: 200, body: { success: true, items: [], next_cursor: null } });
-    render(<AgreementsListClient />);
-    const empty = await screen.findByTestId('agr-list-empty');
-    // CAG-1.3 (#6977): a draft starts from a template.
-    expect(empty).toHaveTextContent('Start one from a template, or create one with the REST API.');
-    expect(within(empty).getByRole('link', { name: /Browse templates/ })).toHaveAttribute(
-      'href',
-      '/ade/dashboard/agreements/templates',
-    );
-  });
-
-  it('links the template gallery from the header', async () => {
-    render(<AgreementsListClient />);
-    await screen.findByTestId('agr-list');
-    expect(screen.getByTestId('agr-open-templates')).toHaveAttribute(
-      'href',
-      '/ade/dashboard/agreements/templates',
-    );
-  });
-
-  it('shows a failed read with Try again', async () => {
-    list = () => ({ status: 503, body: { success: false, error: 'Agreements are unavailable.' } });
-    render(<AgreementsListClient />);
-    expect(await screen.findByText('Agreements are unavailable.')).toBeInTheDocument();
-    list = () => ({ status: 200, body: { success: true, items: [AGREEMENT], next_cursor: null } });
-    fireEvent.click(screen.getByRole('button', { name: /Try again/ }));
-    expect(await screen.findByTestId('agr-list')).toBeInTheDocument();
-  });
-});
 
 describe('the Terms tab', () => {
   it('draws a card per clause with its heading and summary, the first one open', async () => {

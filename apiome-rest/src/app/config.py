@@ -2082,6 +2082,16 @@ class Settings(BaseSettings):
             "agreement_signature_trusted_proxy_hops",
         ),
     )
+    # CAG-1.6 (#6980): how often the agreement lifecycle engine runs a pass (expiration, compliance,
+    # renewal notices). Hourly by default; 0 or less turns the engine off on this instance. The first
+    # pass runs a minute after startup (or after one interval, when that is shorter).
+    agreement_lifecycle_interval_seconds: int = Field(
+        default=3600,
+        validation_alias=AliasChoices(
+            "APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS",
+            "agreement_lifecycle_interval_seconds",
+        ),
+    )
     repository_webhook_ip_refresh_interval_seconds: int = Field(
         default=86400,
         validation_alias=AliasChoices(

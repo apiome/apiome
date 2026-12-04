@@ -1,8 +1,8 @@
 """The agreements permission matrix, API key scopes and built-in grants — CAG-1.1 (#6975).
 
 The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates``, the
-negotiation routes of CAG-1.4 (#6978) and the signing routes of CAG-1.5 (#6979) under
-``…/agreements/{id}``.
+negotiation routes of CAG-1.4 (#6978), the signing routes of CAG-1.5 (#6979) and the breaches of
+CAG-1.6 (#6980) under ``…/agreements/{id}``, and the dashboard counts at ``…/agreements/dashboard``.
 
 ``docs/agreements-permission-matrix.json`` tables every route of the agreements area: the RBAC
 permission it needs, the API key scope that admits it, the ``access_audit`` action it writes, and a
@@ -53,6 +53,7 @@ PATH_VALUES = {
     "tenant": "acme",
     "agreement": "00000000-0000-4000-8000-000000000001",
     "template": "c4a90000-0000-4000-8000-000000000001",
+    "breach": "b4ea0000-0000-4000-8000-000000000001",
     "n": "3",
 }
 _AREA_PREFIXES = ("/v1/tenants/{tenant_slug}/agreements", "/v1/tenants/{tenant_slug}/agreement-templates")
@@ -104,7 +105,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976, 6977, 6978, 6979), row["id"]
+        assert row["issue"] in (6975, 6976, 6977, 6978, 6979, 6980), row["id"]
         assert row["path"].startswith(
             ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
         ), row["id"]
@@ -114,7 +115,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
         if row["method"] == "GET":
             assert row["audit"] is None and row["scope"] == READ, row["id"]
             if row.get("returns"):
-                # A download (the signed PDF) answers a file, not a JSON list: it has no bounds to class.
+                # A download (the signed PDF) or plain counts (the dashboard) is not a JSON list: no bounds to class.
                 assert "listBounds" not in row, row["id"]
             else:
                 assert row["listBounds"] in {"paged"} | set(REASONS), row["id"]
@@ -185,6 +186,18 @@ def test_a_read_key_reads_the_signatures_and_no_restricted_key_signs() -> None:
     assert not _admits((READ, WRITE), "POST", agreement + "/sign")
     # A full-access key gets past the scope check; the route itself refuses it (signature_needs_user).
     assert _admits(("*",), "POST", agreement + "/sign")
+
+
+def test_a_read_key_reads_the_dashboard_and_breaches_and_a_write_key_reports_them() -> None:
+    """``agreements:read`` reads the counts and the breaches; reporting and resolving need write."""
+    assert _admits((READ,), "GET", "/v1/tenants/acme/agreements/dashboard")
+    assert not _admits((WRITE,), "GET", "/v1/tenants/acme/agreements/dashboard")
+    breaches = _sample("/v1/tenants/{tenant}/agreements/{agreement}/breaches")
+    resolve = breaches + "/" + PATH_VALUES["breach"] + "/resolve"
+    assert _admits((READ,), "GET", breaches)
+    for path in (breaches, resolve):
+        assert not _admits((READ,), "POST", path)
+        assert _admits((WRITE,), "POST", path)
 
 
 def test_a_full_access_key_reaches_every_route() -> None:

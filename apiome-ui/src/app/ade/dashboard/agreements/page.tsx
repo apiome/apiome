@@ -1,11 +1,11 @@
-import { AgreementsListClient } from '@/app/components/ade/agreements';
+import { AgreementsDashboard } from '@/app/components/ade/agreements';
 
 /**
- * Ship → Agreements — `/ade/dashboard/agreements` (CAG-1.2, #6976): the workspace's SLA
- * agreements. A thin server wrapper; the list is client-side.
+ * Ship → Agreements — `/ade/dashboard/agreements` (CAG-1.6, #6980): the agreements dashboard —
+ * summary, views and the list. A thin server wrapper; the dashboard is client-side.
  *
  * @returns The page.
  */
 export default function AgreementsPage() {
-  return <AgreementsListClient />;
+  return <AgreementsDashboard />;
 }

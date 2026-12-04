@@ -307,10 +307,30 @@ def test_list_passes_filters_and_pages(calls: Dict[str, List[Any]], monkeypatch)
     assert seen["statuses"] == ["draft", "active"]
     assert seen["party"] == "Globex"
     assert seen["effective_from"] == date(2027, 1, 1) and seen["effective_to"] == date(2027, 6, 30)
-    assert seen["limit"] == 2 and seen["after"] is None
+    assert seen["limit"] == 2 and seen["after"] is None and seen["view"] == "all"
+    # An agreement the store answers without the CAG-1.6 fields still has them.
+    assert (body["items"][0]["open_breaches"], body["items"][0]["compliance_score"]) == (0, None)
+    assert body["items"][0]["health"] is None
 
     client.get(BASE, params={"cursor": body["next_cursor"]})
     assert seen["after"] == (NOW, ID)
+
+
+@pytest.mark.parametrize("view", ["all", "expiring", "violations"])
+def test_list_takes_a_dashboard_view(calls: Dict[str, List[Any]], monkeypatch, view: str) -> None:
+    """CAG-1.6: the view reaches the store, and the health fields reach the caller."""
+    seen: Dict[str, Any] = {}
+
+    def page(_q: Any, tenant_id: str, **kwargs: Any) -> List[Dict[str, Any]]:
+        seen.update(kwargs)
+        return [_agreement(status="violated", open_breaches=2, compliance_score=50, health="violated")]
+
+    monkeypatch.setattr(agreement_routes, "list_agreements", page)
+    response = client.get(BASE, params={"view": view, "status": "violated"})
+    assert response.status_code == 200, response.text
+    assert seen["view"] == view and seen["statuses"] == ["violated"]
+    (item,) = response.json()["items"]
+    assert (item["open_breaches"], item["compliance_score"], item["health"]) == (2, 50, "violated")
 
 
 def test_list_refuses_bad_filters(calls: Dict[str, List[Any]]) -> None:
@@ -319,6 +339,7 @@ def test_list_refuses_bad_filters(calls: Dict[str, List[Any]]) -> None:
     reversed_range = client.get(BASE, params={"effective_from": "2027-02-01", "effective_to": "2027-01-01"})
     assert reversed_range.status_code == 422
     assert client.get(BASE, params={"limit": 0}).status_code == 422
+    assert client.get(BASE, params={"view": "drafts"}).status_code == 422
 
 
 def test_versions_page_by_number(calls: Dict[str, List[Any]], monkeypatch) -> None:

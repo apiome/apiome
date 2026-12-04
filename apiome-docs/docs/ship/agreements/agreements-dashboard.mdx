@@ -1,0 +1,192 @@
+---
+title: "Agreements dashboard"
+description: See every agreement's status, dates and compliance; track expirations, violations and renewals.
+sidebar_position: 5
+tags: [agreements, dashboard, expiring, violations, breach, compliance score, renewal, expired, lifecycle, sla]
+---
+
+**Ship → Agreements** is the dashboard of your workspace's [agreements](agreements-overview.mdx):
+every agreement with its status, parties, dates and compliance score, a summary of what needs
+attention, and views for the agreements that end soon or are in violation.
+
+Behind it, a lifecycle engine checks every agreement in effect once an hour. It
+[expires](#expiration) agreements whose end date has passed, [flags violations](#violations-and-breaches)
+and sends [renewal notices](#renewal-notices).
+
+## Read the dashboard
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar.
+
+<Screenshot id="agreements-dashboard" alt="The Agreements page with a Templates button in its header. A summary bar shows Active 3, Expiring this month 2 and Violations 2. Three tabs: All agreements 7 (selected), Expiring soon 3 and Violations 2. A table with the columns Agreement, Parties, Status, Start, End and Compliance lists seven agreements: Orders API SLA, Active, 100%; Payments API SLA, Expiring soon, ending Dec 16, 2026 in 12 days, 100%; Search API SLA, Violated with 2 open breaches, 50%; Billing API SLA, Violated with 1 open breach, ending in 27 days, 75%; Inventory API SLA, In review; Shipping API SLA, Draft; Legacy Reports SLA, Expired. Each row ends with a View, Negotiate or Edit terms link." />
+
+### The summary bar
+
+| Figure | Counts |
+|---|---|
+| **Active** | Agreements whose status is **Active**. |
+| **Expiring this month** | Agreements in effect whose end date is between today and the last day of this calendar month. |
+| **Violations** | Agreements with an open [breach](#violations-and-breaches). |
+
+An agreement is **in effect** while it is active or violated. Days are counted in UTC.
+
+### The views
+
+| Tab | Shows |
+|---|---|
+| **All agreements** | Every agreement, newest first. |
+| **Expiring soon** | Agreements in effect whose end date is today or within the next 90 days. |
+| **Violations** | Agreements that are violated or have an open breach. |
+
+Each tab shows how many agreements it holds. A view lists its newest 200 agreements; the
+[REST API](#use-the-rest-api) pages through the rest.
+
+<Screenshot id="agreements-dashboard-expiring" alt="The Agreements page on the Expiring soon tab: the summary bar, then a table with three agreements that end within 90 days — Payments API SLA, Expiring soon, ending Dec 16, 2026 in 12 days; Search API SLA, Violated with 2 open breaches, ending Feb 15, 2027 in 73 days; Billing API SLA, Violated with 1 open breach, ending Dec 31, 2026 in 27 days." />
+
+### The table
+
+| Column | Shows |
+|---|---|
+| **Agreement** | The title. **Click it** to open the agreement's [**Terms**](sla-terms-editor.mdx) tab. |
+| **Parties** | The providers and consumers, as *providers ↔ consumers*. |
+| **Status** | A [status badge](#status-badges) and, when there are any, the number of open breaches. |
+| **Start**, **End** | The first and last day the agreement is in effect. An end date within 90 days also says how many days are left. |
+| **Compliance** | The [compliance score](#compliance-score). |
+| Last column | **Edit terms** for a draft, **Negotiate** for an agreement in review, **View** (the **Preview** tab) for the rest. |
+
+### Status badges
+
+| Badge | Colour | Means |
+|---|---|---|
+| **Active** | Green | In effect, no open breach, more than 90 days left (or no end date). |
+| **Expiring soon** | Yellow | Active, and its end date is within 90 days. |
+| **Violated** | Red | A breach of one of its clauses is open. |
+| **In review** | Yellow | Being [negotiated](negotiate-an-agreement.mdx) or [signed](sign-an-agreement.mdx). |
+| **Draft**, **Expired** | Gray | Not yet submitted, or past its end date. |
+| **Terminated** | Outline | Ended early. |
+
+### Compliance score
+
+The compliance score is the share of an agreement's clauses that have **no open breach**, as a whole
+percentage, rounded down. An agreement with four clauses and an open breach of one scores 75%; two
+breaches of the same clause still count as one clause. The bar is green at 100%, yellow below it and
+red below 50%.
+
+Only an agreement in effect with at least one clause has a score. For the others the column shows a
+dash.
+
+## Expiration
+
+An agreement is in effect through its **end date**. From the day after, the lifecycle engine changes
+its status from **Active** or **Violated** to **Expired**. An agreement without an end date never
+expires.
+
+The change is recorded in the agreement's history as an `expire` event by **Lifecycle engine**, with
+the reason "The agreement ended on *date*."
+
+## Violations and breaches
+
+Apiome does not measure service levels itself. A **breach** is reported — by a person, or by your
+monitoring tool with an [API key](../../workspace/api-keys.mdx#scopes) — against one clause of an
+agreement in effect. Reporting and resolving a breach is REST-only for now.
+
+- A breach is **open** until someone resolves it.
+- An active agreement with an open breach becomes **Violated**, in the same call (a `violate` event).
+- When its last open breach is resolved, the agreement becomes **Active** again (a `restore` event).
+- A resolved breach can't be changed or reopened. Report a new one if the clause is breached again.
+
+<Screenshot id="agreements-dashboard-violations" alt="The Agreements page on the Violations tab: the summary bar, then a table with two agreements — Search API SLA between Acme and Umbrella, Violated with 2 open breaches, compliance 50%; Billing API SLA between Acme and Hooli, Violated with 1 open breach, compliance 75%." />
+
+The engine also checks compliance every hour, so a breach written by another integration is flagged
+without anyone calling the API.
+
+### Report a breach
+
+`term_id` is the `id` of the breached clause (`term-1`, `term-2`, …; read them with
+`GET …/agreements/{id}`). `observed`, `note` and `occurred_at` are optional.
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/breaches" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "term_id": "term-1",
+    "observed": 99.2,
+    "note": "Checkout API was unavailable for 5h 40m on 3 December.",
+    "occurred_at": "2026-12-03T08:30:00Z"
+  }'
+```
+
+The answer is the breach, with `agreement_status` and `moved` (`violate` when this breach changed
+the status, otherwise `null`).
+
+| Refusal | When |
+|---|---|
+| `409 agreement_not_in_effect` | The agreement is not active or violated. |
+| `422 unknown_term` | The agreement has no clause with that `term_id`. |
+| `422 occurred_in_future` | `occurred_at` is later than now. |
+
+### Resolve a breach
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/breaches/$BREACH_ID/resolve" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{"note": "Service credit of 10% issued for December."}'
+```
+
+`moved` is `restore` when it was the last open breach. Resolving twice answers
+`409 breach_already_resolved`. A breach of an agreement that has since expired or been terminated
+can still be resolved; the agreement's status stays as it is.
+
+List an agreement's breaches, newest first, with `GET …/agreements/{id}/breaches`; add
+`?state=open` or `?state=resolved` to keep one kind.
+
+## Renewal notices
+
+**90, 60 and 30 days** before an agreement in effect ends, Apiome emails a renewal notice to the
+workspace members who took part in it: whoever created, edited, submitted, approved, signed or
+commented on it and is still an active member.
+
+- Each notice is sent once. Changing the end date starts the notices again for the new date.
+- An agreement that becomes active with fewer than 90 days left gets only the next notice that is
+  due, not the ones it missed.
+- The notice links to the agreement. Agree a renewal with the other parties before the end date, or
+  the agreement expires.
+- Notices are email only, and are sent only when your Apiome deployment has outgoing email set up,
+  as for [negotiation emails](negotiate-an-agreement.mdx#email).
+
+## Use the REST API
+
+| Call | Answers |
+|---|---|
+| `GET /v1/tenants/{tenant}/agreements/dashboard` | The counts: `total`, `active`, `expiring_this_month`, `expiring_soon`, `violations` and `as_of` (the UTC day counted from). |
+| `GET /v1/tenants/{tenant}/agreements?view=expiring` | The **Expiring soon** list. |
+| `GET /v1/tenants/{tenant}/agreements?view=violations` | The **Violations** list. |
+
+`view` combines with the other [list filters](agreements-overview.mdx#find-agreements). Every
+agreement in an answer carries:
+
+| Field | What it is |
+|---|---|
+| `open_breaches` | How many of its breaches are open. |
+| `compliance_score` | The [compliance score](#compliance-score), 0 to 100, or `null`. |
+| `health` | For an agreement in effect: `violated`, `warning` (it ends within 90 days) or `compliant`. `null` otherwise. |
+
+See the [REST reference](/reference/rest/agreements) for every field.
+
+## Set how often the engine runs
+
+The lifecycle engine runs on the REST service, one hour apart, and for the first time a minute
+after the service starts. Set `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` on the REST service to
+change the interval (default `3600`); `0` turns the engine off on that instance. With several
+instances, each one runs the engine, and a status change or a notice still happens once.
+
+## Who can do what
+
+| Permission | Allows | Built-in roles |
+|---|---|---|
+| **Agreements → View** | Open the dashboard; read the counts and an agreement's breaches | Owner, Admin, Editor, Viewer |
+| **Agreements → Edit** | Report and resolve a breach | Owner, Admin, Editor |
+
+An API key needs `agreements:read` for the reads and `agreements:write` to report or resolve a
+breach. Reporting and resolving a breach are recorded in the
+[Access audit](../../govern/access-audit.mdx#agreements-events); the engine's own status changes
+are recorded in the agreement's history.

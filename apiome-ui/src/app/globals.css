@@ -52945,3 +52945,40 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
   font-family: var(--font-mono);
   overflow-wrap: anywhere;
 }
+
+/* ---- Agreements: the dashboard (CAG-1.6, #6980) ----------------------------
+   `/ade/dashboard/agreements`: the summary bar, the view tabs and the table's status, end-date and
+   compliance cells. The table itself is `.agr-table` (CAG-1.2). Tokens only. */
+.agd-page,
+.agd-list {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.agd-list {
+  gap: var(--space-2);
+}
+
+.agd-status,
+.agd-end {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agd-score {
+  display: inline-block;
+  inline-size: 100%;
+  min-inline-size: 6rem;
+  max-inline-size: 9rem;
+}
+
+.agd-score--none {
+  color: var(--fg-muted);
+}
+
+.agd-actions {
+  text-align: end;
+  white-space: nowrap;
+}

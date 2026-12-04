@@ -6,6 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.947.0] - 2026-12-04
+
+### Added
+- **Agreements: the dashboard and the lifecycle engine (CAG-1.6, #6980).** OpenAPI 1.768.0, apiome-db V485. After
+  activation an agreement now expires, is flagged when a clause is breached, and sends renewal notices — and the
+  list has the views and counts a dashboard needs.
+  - **The lifecycle engine** runs on every instance, hourly (`APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`, default
+    `3600`; `0` turns it off; the first pass runs a minute after startup). Each pass, for every workspace:
+    1. **Expiration** — an `active` or `violated` agreement whose `effective_end` has passed becomes `expired` (an
+       `expire` event, reason "The agreement ended on <date>."). An agreement is in effect through its end date and
+       expires the day after, counted in UTC.
+    2. **Compliance** — an `active` agreement with an open breach becomes `violated` (`violate`), and a `violated`
+       one with none left becomes `active` again (`restore`).
+    3. **Renewal** — 90, 60 and 30 days before `effective_end` the agreement's participants (the workspace members
+       who created, edited, moved, approved, signed or commented on it and are still active) are emailed a renewal
+       notice, once per threshold and end date. An agreement first seen with 20 days left gets the 30-day notice
+       only; moving the end date arms the notices again. Email only, and a no-op when no mailer is configured.
+    The engine's moves are recorded as `agreement_event` rows by `Lifecycle engine`. Its steps claim their rows, so
+    replicas running at once neither repeat a move nor send a notice twice.
+  - **Breaches.** Apiome does not measure SLAs yet, so a breach is reported:
+    `POST /v1/tenants/{tenant}/agreements/{id}/breaches` (`{term_id, observed?, note?, occurred_at?}`) records a
+    breach of one clause of an agreement in effect (`409 agreement_not_in_effect` otherwise; `422 unknown_term`;
+    `422 occurred_in_future`). It stays open until `POST …/breaches/{breach_id}/resolve` (`{note?}`) closes it, once
+    (`409 breach_already_resolved`; `404 agreement_breach_not_found`). Both answer the breach with
+    `agreement_status` and `moved`: the status follows in the same call — `violate` on the first open breach,
+    `restore` when the last one is resolved. `GET …/breaches` lists them, newest first (`state=open|resolved`,
+    paged). A resolved breach never changes.
+  - `GET /v1/tenants/{tenant}/agreements/dashboard` answers the counts: `total`, `active`, `expiring_this_month`,
+    `expiring_soon` (in effect, ending within 90 days), `violations` (violated, or with an open breach) and `as_of`.
+  - `GET /v1/tenants/{tenant}/agreements` takes `view`: `all` (default), `expiring` or `violations` — the same rules
+    as the counts; it combines with `status`, `party` and the date range.
+  - Every agreement is answered with `open_breaches`, `compliance_score` (the share of its clauses without an open
+    breach, a whole percentage rounded down; `null` when it is not in effect or has no clause) and `health`
+    (`violated`, `warning` when it ends within 90 days, `compliant`; `null` when it is not in effect).
+  - Events gained the actions `expire`, `violate` and `restore`.
+  - Permissions: `agreements:view` / `agreements:read` for the dashboard counts and the breach list;
+    `agreements:edit` / `agreements:write` to report and resolve a breach (a monitoring tool's key can). Audit
+    `agreements.breach.report` and `agreements.breach.resolve`. Matrix rows `dashboard`, `breaches-list`,
+    `breaches-report`, `breaches-resolve`.
+
+
 ## [1.946.0] - 2026-12-04
 
 ### Added

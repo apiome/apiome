@@ -1327,6 +1327,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['agreements', 'signature', 'signing', 'acknowledgment', 'activate', 'active', 'signed PDF', 'download', 'IP address', 'click-to-sign'],
   },
   {
+    id: 'agreements-dashboard',
+    title: 'Agreements dashboard',
+    summary: 'See every agreement’s status, dates and compliance; track expirations, violations and renewals.',
+    page: 'apiome-docs/docs/ship/agreements/agreements-dashboard.mdx',
+    section: 'reference',
+    keywords: ['expiring soon', 'expired', 'breach', 'violated', 'compliance score', 'renewal notice', 'lifecycle engine', 'summary', 'status badge', 'sla'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

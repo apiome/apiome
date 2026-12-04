@@ -19,6 +19,10 @@ Reads and writes ``apiome.agreement``, ``agreement_version`` and ``agreement_eve
   (``signatures_incomplete``) until every required party has signed that version — and the last
   signature activates the agreement itself (:mod:`app.agreement_signing_store`), so ``activate`` only
   ever answers what is still missing.
+* **After activation** — CAG-1.6 (#6980): every agreement is answered with its ``open_breaches``,
+  its ``compliance_score`` and its ``health`` (:mod:`app.agreement_lifecycle_model`), and the list
+  takes a dashboard ``view``. Breaches, the dashboard counts and the engine's moves are
+  :mod:`app.agreement_lifecycle_store`.
 * **Concurrency** — a write locks the row (``FOR UPDATE``); an edit may name the version it was
   based on, and is :class:`AgreementPreconditionError` when the agreement moved on.
 
@@ -28,9 +32,16 @@ Reads take ``execute_query`` (``db.execute_query`` or a transaction cursor twin)
 from __future__ import annotations
 
 import json
-from datetime import date
+from datetime import date, timedelta
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from .agreement_lifecycle_model import (
+    EXPIRING_WINDOW_DAYS,
+    IN_EFFECT_STATUSES,
+    agreement_health,
+    compliance_score,
+    utc_today,
+)
 from .agreement_model import TRANSITIONS, AgreementContent, content_hash
 from .agreement_negotiation_model import approval_status
 from .agreement_signing_model import signature_status
@@ -47,6 +58,7 @@ __all__ = [
     "AgreementConflictError",
     "AgreementNotFoundError",
     "AgreementPreconditionError",
+    "OPEN_BREACH_EXISTS",
     "create_agreement",
     "delete_agreement",
     "list_agreements",
@@ -114,19 +126,38 @@ class AgreementPreconditionError(ValueError):
 _AGREEMENT_COLUMNS = """
     a.id::text AS id, a.title, a.description, a.status, a.parties, a.terms,
     a.effective_start, a.effective_end, a.renewal_date, a.legal_text, a.current_version AS version,
-    a.created_by_label, a.updated_by_label, a.created_at, a.updated_at
+    a.created_by_label, a.updated_by_label, a.created_at, a.updated_at,
+    (SELECT count(*) FROM apiome.agreement_breach b
+      WHERE b.agreement_id = a.id AND b.resolved_at IS NULL) AS open_breaches,
+    (SELECT count(DISTINCT b.term_id) FROM apiome.agreement_breach b
+      WHERE b.agreement_id = a.id AND b.resolved_at IS NULL) AS breached_terms
 """
 
+#: An agreement has an open breach (CAG-1.6) — the Violations view and the engine's compliance check.
+OPEN_BREACH_EXISTS = (
+    "EXISTS (SELECT 1 FROM apiome.agreement_breach b WHERE b.agreement_id = a.id AND b.resolved_at IS NULL)"
+)
 
-def _out(row: Dict[str, Any]) -> Dict[str, Any]:
-    """An agreement row as the API answers it."""
+
+def _out(row: Dict[str, Any], today: Optional[date] = None) -> Dict[str, Any]:
+    """An agreement row as the API answers it.
+
+    Args:
+        row: A row of :data:`_AGREEMENT_COLUMNS`.
+        today: The day ``health`` is judged on; the current UTC day when left out.
+
+    Returns:
+        The agreement, with ``open_breaches``, ``compliance_score`` and ``health`` (CAG-1.6).
+    """
+    terms = row["terms"] or []
+    open_breaches = int(row.get("open_breaches") or 0)
     return {
         "id": row["id"],
         "title": row["title"],
         "description": row.get("description"),
         "status": row["status"],
         "parties": row["parties"] or [],
-        "terms": row["terms"] or [],
+        "terms": terms,
         "effective_start": row.get("effective_start"),
         "effective_end": row.get("effective_end"),
         "renewal_date": row.get("renewal_date"),
@@ -136,6 +167,9 @@ def _out(row: Dict[str, Any]) -> Dict[str, Any]:
         "updated_by": row.get("updated_by_label"),
         "created_at": row["created_at"],
         "updated_at": row["updated_at"],
+        "open_breaches": open_breaches,
+        "compliance_score": compliance_score(row["status"], len(terms), int(row.get("breached_terms") or 0)),
+        "health": agreement_health(row["status"], row.get("effective_end"), open_breaches, today or utc_today()),
     }
 
 
@@ -172,6 +206,8 @@ def list_agreements(
     party: Optional[str] = None,
     effective_from: Optional[date] = None,
     effective_to: Optional[date] = None,
+    view: str = "all",
+    today: Optional[date] = None,
     limit: int,
     after: Optional[Tuple[Any, str]] = None,
 ) -> List[Dict[str, Any]]:
@@ -184,6 +220,10 @@ def list_agreements(
         party: Keep only agreements with a party of exactly this name.
         effective_from: Keep only agreements in effect on or after this day (no end = open-ended).
         effective_to: Keep only agreements in effect on or before this day (no start = open-ended).
+        view: A dashboard view (CAG-1.6): ``all``; ``expiring`` — agreements in effect whose end date is
+            today or within the next :data:`~app.agreement_lifecycle_model.EXPIRING_WINDOW_DAYS` days;
+            ``violations`` — agreements that are violated or have an open breach.
+        today: The day ``expiring`` and ``health`` count from; the current UTC day when left out.
         limit: How many rows to read (the route asks for one more than the page to see if there is more).
         after: ``(created_at, id)`` of the previous page's last row.
 
@@ -204,6 +244,14 @@ def list_agreements(
     if effective_to:
         clauses.append("(a.effective_start IS NULL OR a.effective_start <= %s)")
         params.append(effective_to)
+    today = today or utc_today()
+    if view == "expiring":
+        clauses.append("a.status = ANY(%s::text[])")
+        params.append(list(IN_EFFECT_STATUSES))
+        clauses.append("a.effective_end BETWEEN %s AND %s")
+        params.extend([today, today + timedelta(days=EXPIRING_WINDOW_DAYS)])
+    elif view == "violations":
+        clauses.append(f"(a.status = 'violated' OR {OPEN_BREACH_EXISTS})")
     if after is not None:
         clauses.append("(a.created_at, a.id) < (%s, %s::uuid)")
         params.extend(after)
@@ -213,7 +261,7 @@ def list_agreements(
         "ORDER BY a.created_at DESC, a.id DESC LIMIT %s",
         tuple(params),
     )
-    return [_out(row) for row in rows]
+    return [_out(row, today) for row in rows]
 
 
 def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:

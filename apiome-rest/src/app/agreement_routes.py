@@ -13,6 +13,10 @@ keeps the rows.
   ``activate`` is ``409 signatures_incomplete`` until then. Only a draft is
   edited (``PUT``, or ``PATCH`` for some fields — the terms editor, CAG-1.2)
   or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
+* **After activation** (CAG-1.6, :mod:`app.agreement_lifecycle_routes`): the lifecycle engine moves an
+  agreement to ``expired`` once its end date has passed and to ``violated`` while a breach is open.
+  Every agreement is answered with its ``open_breaches``, ``compliance_score`` and ``health``, and the
+  list takes the dashboard's ``view`` (``all``, ``expiring``, ``violations``).
 * **Versions**: creating writes version 1; every edit writes the next number. ``ETag`` is
   ``"v<number>"``; an edit that sends it back as ``If-Match`` is ``412`` when the agreement moved on.
 * **Permissions** (``docs/agreements-permission-matrix.json``): ``agreements:view`` reads,
@@ -75,6 +79,7 @@ __all__ = ["router"]
 router = APIRouter(prefix="/v1/tenants", tags=["agreements"])
 
 Status = Literal["draft", "in_review", "active", "expired", "terminated", "violated"]
+View = Literal["all", "expiring", "violations"]
 
 
 # ---------------------------------------------------------------------------------------- models
@@ -98,6 +103,23 @@ class AgreementOut(BaseModel):
     updated_by: Optional[str] = None
     created_at: datetime
     updated_at: datetime
+    open_breaches: int = Field(default=0, description="How many reported breaches of its clauses are open (CAG-1.6).")
+    compliance_score: Optional[int] = Field(
+        default=None,
+        ge=0,
+        le=100,
+        description=(
+            "The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the "
+            "agreement is not in effect (`active` or `violated`) or has no clause."
+        ),
+    )
+    health: Optional[Literal["compliant", "warning", "violated"]] = Field(
+        default=None,
+        description=(
+            "For an agreement in effect: `violated` (it has an open breach), `warning` (it ends within 90 days) "
+            "or `compliant`. `null` for every other status."
+        ),
+    )
 
 
 class AgreementPage(BaseModel):
@@ -141,10 +163,24 @@ class AgreementEventOut(BaseModel):
     """One lifecycle event."""
 
     id: str
-    action: Literal["create", "update", "submit", "activate", "terminate", "propose", "approve", "sign"] = Field(
+    action: Literal[
+        "create",
+        "update",
+        "submit",
+        "activate",
+        "terminate",
+        "propose",
+        "approve",
+        "sign",
+        "expire",
+        "violate",
+        "restore",
+    ] = Field(
         description=(
             "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` "
-            "records a party's signature (CAG-1.5)."
+            "records a party's signature (CAG-1.5). `expire` (its end date passed), `violate` (a breach is "
+            "open) and `restore` (every breach is resolved; `violated` → `active`) are the moves of an "
+            "agreement in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`."
         )
     )
     from_status: Optional[Status] = None
@@ -247,8 +283,11 @@ _ID = Path(..., description="The agreement's id.")
         "One page of the workspace's agreements, newest first.\n\n"
         "Filters: `status` (repeat for several), `party` (a party with exactly this name), and "
         "`effective_from` / `effective_to` (agreements in effect at some point in the range; an agreement "
-        "with no start or end date is open-ended on that side). Requires `agreements:view`; API keys need "
-        "`agreements:read`."
+        "with no start or end date is open-ended on that side). `view` is one of the dashboard's views: "
+        "`expiring` keeps agreements in effect whose end date is today or within the next 90 days, "
+        "`violations` those that are violated or have an open breach; it combines with the other filters. "
+        "Each agreement carries its `open_breaches`, `compliance_score` and `health`. "
+        "Requires `agreements:view`; API keys need `agreements:read`."
     ),
     response_model=AgreementPage,
 )
@@ -258,6 +297,7 @@ def list_workspace_agreements(
     party: Optional[str] = Query(None, max_length=200, description="Keep only agreements with this party."),
     effective_from: Optional[date] = Query(None, description="In effect on or after this day."),
     effective_to: Optional[date] = Query(None, description="In effect on or before this day."),
+    view: View = Query("all", description="A dashboard view: every agreement, those expiring soon, or violations."),
     limit: int = _LIMIT,
     cursor: Optional[str] = _CURSOR,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
@@ -270,6 +310,7 @@ def list_workspace_agreements(
         party: Party name filter.
         effective_from: Start of the date range.
         effective_to: End of the date range.
+        view: The dashboard view (CAG-1.6).
         limit: Page size.
         cursor: The previous page's ``next_cursor``.
         auth_data: The authenticated principal.
@@ -292,6 +333,7 @@ def list_workspace_agreements(
         party=(party or "").strip() or None,
         effective_from=effective_from,
         effective_to=effective_to,
+        view=view,
         limit=limit + 1,
         after=parse_time_id_cursor(cursor),
     )
