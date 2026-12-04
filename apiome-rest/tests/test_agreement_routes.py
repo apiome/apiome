@@ -391,6 +391,20 @@ def test_patch_can_clear_the_description_but_not_the_title(calls: Dict[str, List
     assert client.patch(f"{BASE}/{ID}", json={"status": "active"}).status_code == 422
 
 
+def test_patch_sets_and_keeps_the_legal_text(calls: Dict[str, List[Any]], monkeypatch) -> None:
+    """CAG-1.3 (#6977): the legal text is patched alone, and a terms save keeps it."""
+    seen: Dict[str, Any] = {}
+    _patch_store(monkeypatch, _agreement(legal_text="1. Old."), seen)
+    assert client.patch(f"{BASE}/{ID}", json={"legal_text": "1. Scope.\n\n2. Term."}).status_code == 200
+    assert seen["content"].legal_text == "1. Scope.\n\n2. Term."
+    assert seen["content"].terms[0].type == "uptime"
+    assert client.patch(f"{BASE}/{ID}", json={"terms": []}).status_code == 200
+    assert seen["content"].legal_text == "1. Old."
+    assert client.patch(f"{BASE}/{ID}", json={"legal_text": None}).status_code == 200
+    assert seen["content"].legal_text is None
+    assert client.patch(f"{BASE}/{ID}", json={"legal_text": "x" * 100_001}).status_code == 422
+
+
 def test_patch_checks_the_merged_content(calls: Dict[str, List[Any]], monkeypatch) -> None:
     seen: Dict[str, Any] = {}
     _patch_store(monkeypatch, _agreement(), seen)

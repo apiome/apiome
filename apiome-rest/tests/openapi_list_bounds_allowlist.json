@@ -201,6 +201,8 @@
     "/v1/workspace/{tenant_slug}/version/{version_id}/consumption": "single-resource",
     "/v1/workspace/{tenant_slug}/version/{version_id}/summary": "single-resource",
     "/v1/tenants/{tenant_slug}/agreements/{agreement_id}": "single-resource",
-    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions/{number}": "single-resource"
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions/{number}": "single-resource",
+    "/v1/tenants/{tenant_slug}/agreement-templates": "capped-in-sql",
+    "/v1/tenants/{tenant_slug}/agreement-templates/{template_id}": "single-resource"
   }
 }

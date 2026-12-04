@@ -100,7 +100,9 @@ API_KEY_SCOPE_CONTRACTS_WRITE = "contracts:write"
 #: in ``docs/agreements-permission-matrix.json``; ``tests/test_agreements_permission_matrix.py`` proves
 #: the allowlist below matches it. ``agreements:read`` admits the list, an agreement, its versions and
 #: events; ``agreements:write`` creating and editing drafts and the submit / activate / terminate
-#: moves. Deleting a draft takes a full-access key.
+#: moves. Deleting a draft takes a full-access key. CAG-1.3 (#6977): the agreement templates at
+#: ``/v1/tenants/{tenant}/agreement-templates`` — ``agreements:read`` lists and reads them,
+#: ``agreements:write`` saves a custom one and creates a draft from one.
 API_KEY_SCOPE_AGREEMENTS_READ = "agreements:read"
 API_KEY_SCOPE_AGREEMENTS_WRITE = "agreements:write"
 
@@ -121,6 +123,9 @@ _CONTRACT_PATH = _CONTRACTS_PATH + r"/[^/]+"
 #: The agreements collection (CAG-1.1) and one agreement under it, addressed by its id.
 _AGREEMENTS_PATH = r"^/v1/tenants/[^/]+/agreements"
 _AGREEMENT_PATH = _AGREEMENTS_PATH + r"/[^/]+"
+#: The agreement templates (CAG-1.3) and one template, addressed by its id.
+_AGREEMENT_TEMPLATES_PATH = r"^/v1/tenants/[^/]+/agreement-templates"
+_AGREEMENT_TEMPLATE_PATH = _AGREEMENT_TEMPLATES_PATH + r"/[^/]+"
 
 #: (HTTP method, path regex) → an acceptable scope for restricted machine keys. A route may have
 #: several entries; holding **any** of the matched scopes admits the call.
@@ -336,6 +341,12 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # CAG-1.2 (#6976): PATCH changes some fields of a draft — the terms editor sends the terms alone.
     ("PATCH", re.compile(_AGREEMENT_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("POST", re.compile(_AGREEMENT_PATH + r"/(submit|activate|terminate)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
+    # creating a draft from one with agreements:write.
+    ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("GET", re.compile(_AGREEMENT_TEMPLATE_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("POST", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_TEMPLATE_PATH + r"/instantiate/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
 )
 
 

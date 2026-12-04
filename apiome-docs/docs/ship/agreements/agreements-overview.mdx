@@ -12,7 +12,8 @@ changed during negotiation and who moved the agreement on.
 
 Open them under **Ship → Agreements**, where the [SLA terms editor](sla-terms-editor.mdx) writes an
 agreement's clauses and previews them as a document, or use the [REST API](/reference/rest/agreements).
-Creating an agreement and moving it through its lifecycle are REST-only for now.
+Start a draft from one of the [agreement templates](agreement-templates.mdx), or create one with the
+REST API. Moving an agreement through its lifecycle is REST-only for now.
 
 :::note Agreements and Contracts
 An agreement is a promise between organizations about how an API is run: its uptime, its latency,
@@ -30,6 +31,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 | `terms` | The service-level clauses (see [Terms](#terms)). |
 | `effective_start`, `effective_end` | The first and last day the agreement is in effect. The end must be on or after the start; leave either out for an open-ended agreement. |
 | `renewal_date` | When the agreement is up for renewal. |
+| `legal_text` | Optional: the agreement's legal text in words, paragraphs separated by a blank line. A draft made from a [template](agreement-templates.mdx) starts with the template's. |
 | `status` | Where it is in its [lifecycle](#lifecycle). |
 | `version` | The number of its current [version](#versions-and-events). |
 
@@ -178,8 +180,8 @@ Agreements have their own permission, **Agreements** (`agreements`), in the
 
 | Permission | Allows | Built-in roles |
 |---|---|---|
-| **View** | List and read agreements, their versions and events | Owner, Admin, Editor, Viewer |
-| **Create** | Create a draft | Owner, Admin, Editor |
+| **View** | List and read agreements, their versions and events, and the agreement templates | Owner, Admin, Editor, Viewer |
+| **Create** | Create a draft, also from a [template](agreement-templates.mdx); save an agreement as a template | Owner, Admin, Editor |
 | **Edit** | Edit a draft (and its terms in the editor); submit, activate and terminate | Owner, Admin, Editor |
 | **Delete** | Delete a draft | Owner, Admin |
 

@@ -6,11 +6,13 @@
  * The agreement's title, its parties by role, when it is in effect, then a **Service levels**
  * article with one numbered section per clause, in the editor's order. Each section is the clause's
  * summary as a sentence, followed by what is measured, the exclusions, what happens to data on
- * termination and the clause's own description. Read-only; **Print** uses the browser's print.
+ * termination and the clause's own description. Then the agreement's legal text (CAG-1.3, #6977) as
+ * a **Terms and conditions** article, one paragraph per blank-line-separated block; a draft has
+ * **Edit legal text** ({@link LegalTextDialog}). **Print** uses the browser's print.
  */
 
 import * as React from 'react';
-import { Printer } from 'lucide-react';
+import { PencilLine, Printer } from 'lucide-react';
 import { Button } from '@/app/components/ui';
 import {
   STATUS_LABELS,
@@ -19,7 +21,9 @@ import {
   type Agreement,
   type AgreementTerm,
 } from '@lib/agreements';
+import { legalParagraphs } from '@lib/agreement-templates';
 import type { AgreementFrameApi } from './AgreementFrame';
+import { LegalTextDialog } from './LegalTextDialog';
 
 /** How each role is named in the document. */
 const ROLE_TITLES = { provider: 'Provider', consumer: 'Consumer', observer: 'Observer' } as const;
@@ -75,7 +79,9 @@ export function effectiveSentence(agreement: Agreement): string {
  * @param props - The agreement.
  * @returns The document.
  */
-export function TermsPreview({ agreement }: AgreementFrameApi) {
+export function TermsPreview({ agreement, update }: AgreementFrameApi) {
+  const [editing, setEditing] = React.useState(false);
+  const paragraphs = legalParagraphs(agreement.legal_text);
   const roles = (['provider', 'consumer', 'observer'] as const).filter((role) =>
     agreement.parties.some((party) => party.role === role),
   );
@@ -85,15 +91,28 @@ export function TermsPreview({ agreement }: AgreementFrameApi) {
         <p className="agr-note">
           {STATUS_LABELS[agreement.status]} · version {agreement.version}
         </p>
-        <Button
-          size="sm"
-          variant="soft"
-          onClick={() => window.print()}
-          data-testid="agr-preview-print"
-        >
-          <Printer aria-hidden />
-          Print
-        </Button>
+        <div className="agr-preview__actions">
+          {agreement.status === 'draft' ? (
+            <Button
+              size="sm"
+              variant="soft"
+              onClick={() => setEditing(true)}
+              data-testid="agr-preview-edit-legal"
+            >
+              <PencilLine aria-hidden />
+              Edit legal text
+            </Button>
+          ) : null}
+          <Button
+            size="sm"
+            variant="soft"
+            onClick={() => window.print()}
+            data-testid="agr-preview-print"
+          >
+            <Printer aria-hidden />
+            Print
+          </Button>
+        </div>
       </div>
       <article className="agr-doc" aria-labelledby="agr-doc-title" data-testid="agr-preview">
         <h2 id="agr-doc-title" className="agr-doc__title">
@@ -138,7 +157,26 @@ export function TermsPreview({ agreement }: AgreementFrameApi) {
             ))}
           </ol>
         )}
+
+        {paragraphs.length ? (
+          <section aria-labelledby="agr-doc-legal" data-testid="agr-preview-legal">
+            <h3 id="agr-doc-legal" className="agr-doc__heading">
+              Terms and conditions
+            </h3>
+            {paragraphs.map((paragraph, index) => (
+              <p key={index} className="agr-doc__text agr-doc__legal">
+                {paragraph}
+              </p>
+            ))}
+          </section>
+        ) : null}
       </article>
+      <LegalTextDialog
+        open={editing}
+        onOpenChange={setEditing}
+        agreement={agreement}
+        onSaved={(next) => update(next)}
+      />
     </div>
   );
 }

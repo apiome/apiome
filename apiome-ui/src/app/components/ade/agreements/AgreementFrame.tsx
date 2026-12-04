@@ -2,7 +2,8 @@
 
 /**
  * The frame of one agreement's pages — CAG-1.2 (#6976): the header (title, status, parties) and the
- * **Terms** / **Preview** tab row, around the tab's content.
+ * **Terms** / **Preview** tab row, around the tab's content. The header's **Save as template**
+ * (CAG-1.3, #6977) saves the agreement as a custom template of the workspace.
  *
  * It reads the agreement once and hands it to the tab, with a setter so a save updates the header
  * too. Each tab is a route (`/ade/dashboard/agreements/[id]/terms`, `…/preview`), so the row is a
@@ -11,7 +12,7 @@
 
 import * as React from 'react';
 import Link from 'next/link';
-import { FileText, ListChecks, RefreshCw } from 'lucide-react';
+import { BookmarkPlus, FileText, ListChecks, RefreshCw } from 'lucide-react';
 import PageHeader from '@/app/components/shell/PageHeader';
 import { Page, PageBody } from '@/app/components/shell/pageChrome';
 import { Badge, Button, EmptyState } from '@/app/components/ui';
@@ -24,6 +25,7 @@ import {
   type Agreement,
 } from '@lib/agreements';
 import { fetchAgreement } from './agreementsApi';
+import { SaveAsTemplateDialog } from './SaveAsTemplateDialog';
 import { AGREEMENT_STATUS_BADGE } from './statusBadge';
 
 /** One tab of an agreement. */
@@ -82,6 +84,7 @@ export function AgreementFrame({
 }) {
   const [agreement, setAgreement] = React.useState<Agreement | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
+  const [saving, setSaving] = React.useState(false);
 
   const load = React.useCallback(async () => {
     setFailure(null);
@@ -122,6 +125,18 @@ export function AgreementFrame({
         }
         description={agreement ? partiesLine(agreement.parties) : undefined}
         tabs={<AgreementTabs id={id} active={tab} />}
+        actions={
+          agreement ? (
+            <Button
+              variant="outline"
+              onClick={() => setSaving(true)}
+              data-testid="agr-save-template"
+            >
+              <BookmarkPlus aria-hidden />
+              Save as template
+            </Button>
+          ) : null
+        }
       />
       <PageBody>
         {failure ? (
@@ -146,6 +161,9 @@ export function AgreementFrame({
           children({ agreement, update })
         )}
       </PageBody>
+      {agreement ? (
+        <SaveAsTemplateDialog open={saving} onOpenChange={setSaving} agreement={agreement} />
+      ) : null}
     </Page>
   );
 }

@@ -121,6 +121,8 @@ export interface Agreement {
   effective_start?: string | null;
   effective_end?: string | null;
   renewal_date?: string | null;
+  /** The legal text in words, paragraphs separated by a blank line (CAG-1.3, #6977). */
+  legal_text?: string | null;
   version: number;
   updated_at?: string;
 }

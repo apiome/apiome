@@ -1,5 +1,5 @@
 {
-  "$comment": "Every route of the agreements area (CAG-1.1, #6975; PATCH from CAG-1.2, #6976): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
+  "$comment": "Every route of the agreements area (CAG-1.1, #6975; PATCH from CAG-1.2, #6976; agreement templates from CAG-1.3, #6977): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
   "roles": {
     "viewer": {
       "label": "Viewer",
@@ -39,8 +39,8 @@
     }
   },
   "scopes": {
-    "agreements:read": "Reads of agreements, their versions and events.",
-    "agreements:write": "Create and edit drafts; submit, activate and terminate."
+    "agreements:read": "Reads of agreements, their versions and events, and of agreement templates.",
+    "agreements:write": "Create and edit drafts; submit, activate and terminate; save a custom template and create a draft from a template."
   },
   "routes": [
     {
@@ -168,6 +168,48 @@
       "scope": "agreements:read",
       "audit": null,
       "listBounds": "paged"
+    },
+    {
+      "id": "templates-list",
+      "label": "List agreement templates",
+      "issue": 6977,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreement-templates",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "capped-in-sql"
+    },
+    {
+      "id": "templates-create",
+      "label": "Save a custom agreement template",
+      "issue": 6977,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreement-templates",
+      "permission": "agreements:create",
+      "scope": "agreements:write",
+      "audit": "agreements.template.create"
+    },
+    {
+      "id": "templates-read",
+      "label": "Read an agreement template",
+      "issue": 6977,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreement-templates/{template}",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "single-resource"
+    },
+    {
+      "id": "templates-instantiate",
+      "label": "Create a draft agreement from a template",
+      "issue": 6977,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreement-templates/{template}/instantiate",
+      "permission": "agreements:create",
+      "scope": "agreements:write",
+      "audit": "agreements.agreement.create"
     }
   ]
 }

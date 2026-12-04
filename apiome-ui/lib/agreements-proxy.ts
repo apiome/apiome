@@ -1,5 +1,6 @@
 /**
- * The BFF side of the agreements screens — CAG-1.2 (#6976).
+ * The BFF side of the agreements screens — CAG-1.2 (#6976); templates and legal text from CAG-1.3
+ * (#6977).
  *
  * Each function runs one checked request as the signed-in user and passes REST's answer through:
  * the tenant and the `agreements` permission are REST's to decide. A refusal comes back as
@@ -20,6 +21,30 @@ export const AGREEMENTS_UNAVAILABLE =
 const LIST_PARAMS = ['status', 'cursor', 'limit'] as const;
 
 /**
+ * REST's refusal as the BFF's ({@link refusal}), keeping what the agreement screens use besides
+ * the message: the placeholder `names` a template's draft is missing (CAG-1.3), and the first
+ * message of a validation list (a FastAPI `422` whose `detail` is an array).
+ *
+ * @param status - REST's status.
+ * @param body - REST's body.
+ * @returns The BFF's answer.
+ */
+export function agreementRefusal(status: number, body: unknown): ProxyAnswer {
+  const answer = refusal(status, body);
+  const detail = (body as { detail?: unknown } | null)?.detail;
+  const out = { ...(answer.body as Record<string, unknown>) };
+  if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
+    const names = (detail as Record<string, unknown>).names;
+    if (Array.isArray(names) && names.every((name) => typeof name === 'string')) out.names = names;
+  }
+  if (Array.isArray(detail) && detail.length) {
+    const first = detail[0] as { msg?: unknown } | null;
+    if (first && typeof first.msg === 'string') out.error = first.msg.replace(/^Value error, /, '');
+  }
+  return { status: answer.status, body: out };
+}
+
+/**
  * REST's answer as the BFF's: a success passes through with `success: true`.
  *
  * @param answer - REST's status and body, or `null` when unreachable.
@@ -27,7 +52,7 @@ const LIST_PARAMS = ['status', 'cursor', 'limit'] as const;
  */
 function passThrough(answer: { status: number; body: unknown } | null): ProxyAnswer {
   if (!answer) return { status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } };
-  if (answer.status >= 400) return refusal(answer.status, answer.body);
+  if (answer.status >= 400) return agreementRefusal(answer.status, answer.body);
   const body =
     answer.body && typeof answer.body === 'object' ? (answer.body as Record<string, unknown>) : {};
   return { status: answer.status, body: { success: true, ...body } };
@@ -105,5 +130,69 @@ export async function saveTerms(
   const headers = version ? { 'If-Match': `"v${version}"` } : undefined;
   return passThrough(
     await call('PATCH', `agreements/${encodeURIComponent(id)}`, { terms }, headers),
+  );
+}
+
+/**
+ * Save an agreement's legal text (`PATCH /agreements/{id}` with `legal_text` alone) — CAG-1.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param legalText - The text, or `null` to clear it.
+ * @param version - The version the screen read, or `null`.
+ * @returns The agreement at its new version, or REST's refusal (409, 412 or 422).
+ */
+export async function saveLegalText(
+  call: RestCall,
+  id: string,
+  legalText: string | null,
+  version: number | null,
+): Promise<ProxyAnswer> {
+  const headers = version ? { 'If-Match': `"v${version}"` } : undefined;
+  return passThrough(
+    await call('PATCH', `agreements/${encodeURIComponent(id)}`, { legal_text: legalText }, headers),
+  );
+}
+
+/**
+ * List the agreement templates the workspace sees (`GET /agreement-templates`) — CAG-1.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @returns REST's `{ items }`, or its refusal.
+ */
+export async function listTemplates(call: RestCall): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', 'agreement-templates'));
+}
+
+/**
+ * Save an agreement as a custom template (`POST /agreement-templates`) — CAG-1.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param body - The checked body (`pickTemplateCreateBody`).
+ * @returns The template, or REST's refusal (404, 409 or 422).
+ */
+export async function createTemplate(
+  call: RestCall,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', 'agreement-templates', body));
+}
+
+/**
+ * Create a draft agreement from a template (`POST /agreement-templates/{id}/instantiate`) —
+ * CAG-1.3. A refusal for missing placeholders carries REST's `names` through.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The template's id (checked by the route).
+ * @param body - The checked body (`pickInstantiateBody`).
+ * @returns The new draft agreement, or REST's refusal (404 or 422).
+ */
+export async function instantiateTemplate(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('POST', `agreement-templates/${encodeURIComponent(id)}/instantiate`, body),
   );
 }

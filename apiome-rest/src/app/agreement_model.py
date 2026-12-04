@@ -27,6 +27,8 @@ is written:
   ``exclusions`` and the ``scope`` of its measurement in words. The order of ``terms`` is the order
   the clauses are shown in.
 * **Dates** — ``effective_start``, ``effective_end`` (on or after the start) and ``renewal_date``.
+* **Legal text** — CAG-1.3 (#6977): the agreement's clauses in words (paragraphs separated by a blank
+  line), optional. A draft made from a template starts with the template's legal text.
 * **Lifecycle** — :data:`TRANSITIONS` is the one table of allowed status moves.
 
 The database repeats the coarse shapes (JSON kinds, sizes, date order) in V480.
@@ -42,6 +44,7 @@ from typing import Annotated, Any, Dict, List, Literal, Optional, Union
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
+    "MAX_LEGAL_TEXT",
     "STATUSES",
     "TRANSITIONS",
     "AgreementContent",
@@ -78,6 +81,8 @@ TRANSITIONS: Dict[str, tuple] = {
 #: The most parties and terms one agreement holds (the database checks the same numbers).
 MAX_PARTIES = 50
 MAX_TERMS = 200
+#: The longest legal text, in characters (V482 checks the same number).
+MAX_LEGAL_TEXT = 100_000
 
 
 class _Strict(BaseModel):
@@ -219,6 +224,11 @@ class AgreementContent(_Strict):
     effective_start: Optional[date] = Field(default=None, description="The first day the agreement is in effect.")
     effective_end: Optional[date] = Field(default=None, description="The last day; on or after the start.")
     renewal_date: Optional[date] = Field(default=None, description="When the agreement is up for renewal.")
+    legal_text: Optional[str] = Field(
+        default=None,
+        max_length=MAX_LEGAL_TEXT,
+        description="The agreement's legal text in words; paragraphs are separated by a blank line.",
+    )
 
     @model_validator(mode="after")
     def _check(self) -> "AgreementContent":
@@ -242,9 +252,11 @@ class AgreementContent(_Strict):
         """The content as JSON-ready data: dates as ISO text, unset optional term fields left out.
 
         Returns:
-            ``{title, description, parties, terms, effective_start, effective_end, renewal_date}``.
+            ``{title, description, parties, terms, effective_start, effective_end, renewal_date}``, plus
+            ``legal_text`` when the agreement has one (left out otherwise, so the content hash of an
+            agreement without legal text is what it was before CAG-1.3).
         """
-        return {
+        snap: Dict[str, Any] = {
             "title": self.title.strip(),
             "description": self.description,
             "parties": [party.model_dump(exclude_none=True) for party in self.parties],
@@ -253,6 +265,10 @@ class AgreementContent(_Strict):
             "effective_end": self.effective_end.isoformat() if self.effective_end else None,
             "renewal_date": self.renewal_date.isoformat() if self.renewal_date else None,
         }
+        legal_text = (self.legal_text or "").strip()
+        if legal_text:
+            snap["legal_text"] = legal_text
+        return snap
 
 
 class AgreementCreateBody(AgreementContent):
@@ -277,6 +293,7 @@ class AgreementPatchBody(_Strict):
     effective_start: Optional[date] = None
     effective_end: Optional[date] = None
     renewal_date: Optional[date] = None
+    legal_text: Optional[str] = Field(default=None, max_length=MAX_LEGAL_TEXT, description="The legal text.")
 
     @model_validator(mode="after")
     def _something(self) -> "AgreementPatchBody":

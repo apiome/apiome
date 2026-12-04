@@ -1,0 +1,127 @@
+---
+title: "Agreement templates"
+description: Start draft agreements from ready-made SLA clauses and legal text, or save your own.
+sidebar_position: 2
+tags: [agreements, templates, sla, legal text, placeholders, dpa, data sharing, partner, save as template]
+---
+
+**Agreement templates** give you a head start on an [agreement](agreements-overview.mdx): each one
+carries a title, the parties' roles, pre-populated SLA clauses and the legal boilerplate. Words that
+change from one agreement to the next — the organizations' names, the API, the purpose — are
+**placeholders** written `{{provider_name}}`, which you fill in when you create a draft from the
+template. Everything in the draft stays editable.
+
+Apiome ships five built-in templates, and you can save any agreement as a template of your own.
+
+## The built-in templates
+
+| Template | Category | What it pre-populates |
+| --- | --- | --- |
+| **Standard API Agreement** | API | 99.9% monthly uptime with a 10% service credit, p95 latency, server errors and a request rate limit; scope, access, changes, termination and liability clauses. |
+| **Data Sharing Agreement** | Data sharing | 90-day data retention with deletion when the agreement ends, feed availability and latency; permitted purpose, onward sharing, security, retention and audit clauses. |
+| **Data Processing Agreement (DPA)** | Data processing | 30-day retention of personal data and availability with a credit; controller and processor roles, instructions, confidentiality, sub-processors, breach notice, deletion and audit clauses. |
+| **Internal Service Level Agreement** | Internal | Availability, p99 latency and an error budget between two teams, with notifications instead of credits; escalation, consumer obligations and review clauses. |
+| **Partner Integration Agreement** | Partner | 99.95% uptime with a 15% credit, latency, a server-error rate that allows termination, and throughput; branding, support and renewal clauses. |
+
+:::caution Review the legal text
+The built-in legal text is a starting point, not legal advice. Have it reviewed before an agreement
+is signed.
+:::
+
+## Browse the templates
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar.
+2. **Click "Templates"** in the page header.
+
+The gallery shows the built-in templates first, then your workspace's own. Each card shows the
+template's name, its category, **Built-in** or **Custom**, how many clauses it pre-populates, how
+many fields you must fill in, and what it is for. Choose a **Category** to see only one kind.
+
+<Screenshot id="agreement-templates" alt="The Agreement templates page: a Category select set to All categories and 6 templates, above a grid of cards — the five built-ins, Data Processing Agreement (DPA), Data Sharing Agreement, Internal Service Level Agreement, Partner Integration Agreement and Standard API Agreement, then Acme partner terms, marked Custom. Each card shows its category, Built-in or Custom, a line such as 4 clauses · 2 fields to fill in, a summary and a Use template button." />
+
+## Create a draft from a template
+
+1. **Click "Use template"** on the template's card.
+2. Fill in the template's fields. Fields marked with **\*** are required; the others show the value
+   used when you leave them blank, for example *Optional; “the API” when left blank.*
+3. Optionally, type a **Title** to use instead of the template's, and the **In effect from** and
+   **In effect until** dates.
+4. **Click "Create draft"**.
+
+<Screenshot id="agreement-template-use" alt="The Use “Standard API Agreement” dialog over the gallery: The draft starts with 4 clauses and the legal text; everything stays editable. Fill in the template with Provider name Acme, Consumer name Globex and API name, optional, “the API” when left blank; then Title, In effect from and In effect until, with Cancel and Create draft." />
+
+The draft opens on its **Terms** tab, with every placeholder filled in: the parties' names, the
+clause text and the legal text. From there, change the clauses in the
+[SLA terms editor](sla-terms-editor.mdx). The draft's history records which template it came
+from.
+
+If a required field is blank, the dialog names it and creates nothing.
+
+## Read and edit the legal text
+
+An agreement's **Preview** tab shows its legal text under **Terms and conditions**, after the
+service levels, one paragraph per block.
+
+To change it on a draft:
+
+1. **Click "Preview"**, then **click "Edit legal text"**.
+2. Edit the text. Separate paragraphs with a blank line; clear the box to remove the legal text.
+3. **Click "Save text"**. The change is saved as the agreement's next version.
+
+<Screenshot id="agreement-legal-text" alt="The Edit legal text dialog over an agreement's Preview: a large text box holding two numbered paragraphs, 1. Scope. and 2. Access., with Cancel and Save text." />
+
+If someone else changed the agreement after you opened it, the text is not saved: the dialog says
+so. Close it, reload the page and edit again. Only a draft's legal text can be changed.
+
+## Save an agreement as a template
+
+Any agreement can become a template that only your workspace sees.
+
+1. Open the agreement and **click "Save as template"** in its header.
+2. Give the template a **Template name** — names are unique in the workspace — and choose its
+   **Category**. Optionally, write a **Summary** for its card.
+3. Keep **Replace party names with placeholders** ticked to turn each party's name into a field to
+   fill in, wherever the name appears: the first provider becomes `{{provider_name}}`, the first
+   consumer `{{consumer_name}}`, a second consumer `{{consumer_2_name}}`, and so on. Untick it to
+   keep the names as they are.
+4. **Click "Save template"**, then **click "Open the templates"** to see it in the gallery.
+
+<Screenshot id="agreement-save-template" alt="The Save as template dialog over an agreement's Preview: Template name Our API terms, Category API, Summary What we offer partners., and Replace party names with placeholders ticked, with Cancel and Save template." />
+
+The template copies the agreement's title, parties, clauses and legal text as they are now; later
+changes to the agreement do not change the template. A workspace keeps up to 200 templates.
+
+## From the API
+
+The templates are at `/v1/tenants/{tenant}/agreement-templates`:
+
+| Call | What it does |
+| --- | --- |
+| `GET …/agreement-templates` | The built-in templates, then your workspace's own (`?category=` for one kind). |
+| `GET …/agreement-templates/{id}` | One template, with its parties, terms, legal text and placeholders. |
+| `POST …/agreement-templates` | Save a template: `source_agreement_id` copies an agreement (with `replace_party_names`), or send `content` with your own title, parties, terms, legal text and placeholders. |
+| `POST …/agreement-templates/{id}/instantiate` | Create a draft from a template: `variables` fills the placeholders; `title` and the dates are optional. |
+
+Create a draft from the Standard API Agreement:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreement-templates/c4a90000-0000-4000-8000-000000000001/instantiate" \
+  -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
+  -d '{
+    "variables": {"provider_name": "Acme", "consumer_name": "Globex", "api_name": "the Orders API"},
+    "effective_start": "2027-01-01"
+  }'
+```
+
+The answer is the new draft agreement. A required placeholder left out is refused with
+`422 missing_variables`, and a variable the template does not have with `422 unknown_variables`;
+both list the placeholders in `names`. Any `{{name}}` you write in a template's text becomes a
+placeholder; give it a `default` in `placeholders` to make it optional. See the
+[REST reference](/reference/rest/agreements) for every field.
+
+## Who can do what
+
+Templates use the **Agreements** permission: **View** browses them, and **Create** saves a template
+and creates a draft from one. An [API key](../../workspace/api-keys.mdx#scopes) needs
+`agreements:read` to read templates and `agreements:write` to save one or create a draft. Saving a
+template is recorded in the [Access audit](../../govern/access-audit.mdx#agreements-events).

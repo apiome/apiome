@@ -1,0 +1,26 @@
+---
+slug: agreement-templates
+title: "Start agreements from templates"
+description: "Five built-in agreement templates with SLA clauses and legal text, and your own."
+authors: [apiome]
+---
+
+Agreements now start from templates: **Ship → Agreements → Templates**.
+
+{/* truncate */}
+
+- **Template gallery**: five built-in templates — Standard API Agreement, Data Sharing Agreement, Data
+  Processing Agreement (DPA), Internal Service Level Agreement and Partner Integration Agreement — each
+  with pre-populated SLA clauses and legal boilerplate. Cards show the category, how many clauses a
+  template brings and how many fields it asks for. See [Agreement templates](/ship/agreements/agreement-templates).
+- **Placeholders**: words that change between agreements are written `{{provider_name}}`.
+  **Use template** asks for them and creates a draft with every one filled in — parties, clauses and
+  legal text — and everything still editable. See
+  [Create a draft from a template](/ship/agreements/agreement-templates#create-a-draft-from-a-template).
+- **Save as template**: any agreement can become a template only your workspace sees, with the party
+  names optionally turned into placeholders. See
+  [Save an agreement as a template](/ship/agreements/agreement-templates#save-an-agreement-as-a-template).
+- **Legal text**: agreements have a `legal_text`, shown under **Terms and conditions** on the
+  **Preview** tab and editable there for a draft.
+- **REST API**: `GET` / `POST /v1/tenants/{tenant}/agreement-templates`, `GET …/{id}` and
+  `POST …/{id}/instantiate`. See the [REST reference](/reference/rest/agreements).

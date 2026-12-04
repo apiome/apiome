@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.764.0
+  version: 1.765.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -24927,6 +24927,301 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for listanagreementseventsresponse422.
+  /v1/tenants/{tenant_slug}/agreement-templates:
+    get:
+      tags:
+      - agreements
+      summary: List agreement templates
+      description: 'The templates this workspace can create an agreement from: the built-in
+        ones (Standard API, Data Sharing, Data Processing, Internal SLA, Partner Integration)
+        first, then the workspace''s custom templates, each by name. At most 500. `category`
+        keeps one kind. Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: list_agreement_templates_v1_tenants__tenant_slug__agreement_templates_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: category
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - api
+            - data_sharing
+            - data_processing
+            - internal
+            - partner
+            - other
+            type: string
+            description: Listagreementtemplatescategory schema.
+          - type: 'null'
+            description: Listagreementtemplatescategory schema.
+          description: Keep only this kind of template.
+          title: Category
+        description: Keep only this kind of template.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listagreementtemplatesauthorization schema.
+          - type: 'null'
+            description: Listagreementtemplatesauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listagreementtemplates Xapikey schema.
+          - type: 'null'
+            description: Listagreementtemplates Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list agreement templates.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementTemplateList'
+                description: Response payload for listagreementtemplatesresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listagreementtemplatesresponse422.
+    post:
+      tags:
+      - agreements
+      summary: Save a custom agreement template
+      description: 'Save a template only this workspace sees. Send either `source_agreement_id`
+        — **Save as template**: the agreement''s title, parties, terms and legal text
+        are copied, and with `replace_party_names` each party''s name becomes a placeholder
+        (`{{provider_name}}`, `{{consumer_name}}`…) — or `content`. Every `{{name}}`
+        the text uses becomes a placeholder. Names are unique in the workspace (`409
+        template_name_taken`); a workspace keeps at most 200 (`409 template_limit_reached`).
+        Requires `agreements:create`; API keys need `agreements:write`.'
+      operationId: create_agreement_template_v1_tenants__tenant_slug__agreement_templates_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Saveacustomagreementtemplateauthorization schema.
+          - type: 'null'
+            description: Saveacustomagreementtemplateauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Saveacustomagreementtemplate Xapikey schema.
+          - type: 'null'
+            description: Saveacustomagreementtemplate Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementTemplateCreateBody'
+              description: Request body for saveacustomagreementtemplaterequest.
+        description: Request body for save a custom agreement template.
+      responses:
+        '201':
+          description: Successful response for save a custom agreement template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementTemplateOut'
+                description: Response payload for saveacustomagreementtemplateresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for saveacustomagreementtemplateresponse422.
+  /v1/tenants/{tenant_slug}/agreement-templates/{template_id}:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement template
+      description: A template with its parties, terms, legal text and placeholders.
+        Another workspace's custom template is `404`. Requires `agreements:view`; API
+        keys need `agreements:read`.
+      operationId: read_agreement_template_v1_tenants__tenant_slug__agreement_templates__template_id__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The template's id.
+          title: Template Id
+        description: The template's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementtemplateauthorization schema.
+          - type: 'null'
+            description: Readanagreementtemplateauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementtemplate Xapikey schema.
+          - type: 'null'
+            description: Readanagreementtemplate Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementTemplateOut'
+                description: Response payload for readanagreementtemplateresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementtemplateresponse422.
+  /v1/tenants/{tenant_slug}/agreement-templates/{template_id}/instantiate:
+    post:
+      tags:
+      - agreements
+      summary: Create a draft agreement from a template
+      description: 'Create a draft agreement pre-filled with the template''s title,
+        parties, terms and legal text, every `{{placeholder}}` replaced by its value
+        in `variables` (or its default). The draft is an ordinary draft: every field
+        stays editable. `title` and the effective dates may be sent too. A placeholder
+        with neither a value nor a default is `422 missing_variables`, a variable the
+        template does not have `422 unknown_variables`; both name them in `names`. Writes
+        version 1 and a `create` event naming the template. `ETag` is the version. Requires
+        `agreements:create`; API keys need `agreements:write`.'
+      operationId: instantiate_agreement_template_v1_tenants__tenant_slug__agreement_templates__template_id__instantiate_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: template_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The template's id.
+          title: Template Id
+        description: The template's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createadraftagreementfromatemplateauthorization schema.
+          - type: 'null'
+            description: Createadraftagreementfromatemplateauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Createadraftagreementfromatemplate Xapikey schema.
+          - type: 'null'
+            description: Createadraftagreementfromatemplate Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/AgreementInstantiateBody'
+              - type: 'null'
+                description: Request body for createadraftagreementfromatemplaterequest.
+              title: Body
+              description: Body schema.
+        description: Request body for create a draft agreement from a template.
+      responses:
+        '201':
+          description: Successful response for create a draft agreement from a template.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementOut'
+                description: Response payload for createadraftagreementfromatemplateresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for createadraftagreementfromatemplateresponse422.
   /v1/tenants/{tenant_slug}/contracts/{contract_slug}/runs:
     post:
       tags:
@@ -127335,8 +127630,7 @@ components:
           maxItems: 50
           minItems: 2
           title: Parties
-          description: 'The organizations taking part: at least one provider and one
-            consumer.'
+          description: 'The organizations taking part: at least one provider and one consumer.'
         terms:
           items:
             oneOf:
@@ -127384,6 +127678,16 @@ components:
             description: Request body for agreement create.
           title: Renewal Date
           description: When the agreement is up for renewal.
+        legal_text:
+          anyOf:
+          - type: string
+            maxLength: 100000
+            description: Request body for agreement create.
+          - type: 'null'
+            description: Request body for agreement create.
+          title: Legal Text
+          description: The agreement's legal text in words; paragraphs are separated by
+            a blank line.
       additionalProperties: false
       type: object
       required:
@@ -127598,6 +127902,14 @@ components:
             description: Response payload for agreement.
           title: Renewal Date
           description: Renewal Date.
+        legal_text:
+          anyOf:
+          - type: string
+            description: Response payload for agreement.
+          - type: 'null'
+            description: Response payload for agreement.
+          title: Legal Text
+          description: The legal text in words (CAG-1.3).
         version:
           type: integer
           title: Version
@@ -127749,11 +128061,20 @@ components:
             description: Request body for agreement patch.
           title: Renewal Date
           description: Renewal Date.
+        legal_text:
+          anyOf:
+          - type: string
+            maxLength: 100000
+            description: Request body for agreement patch.
+          - type: 'null'
+            description: Request body for agreement patch.
+          title: Legal Text
+          description: The legal text.
       additionalProperties: false
       type: object
       title: AgreementPatchBody
-      description: 'The body of ``PATCH …/agreements/{id}``: only the fields sent
-        change — CAG-1.2 (#6976).
+      description: 'The body of ``PATCH …/agreements/{id}``: only the fields sent change
+        — CAG-1.2 (#6976).
 
 
         The terms editor sends ``terms`` alone: the whole list, in the order the clauses
@@ -127800,8 +128121,7 @@ components:
           maxItems: 50
           minItems: 2
           title: Parties
-          description: 'The organizations taking part: at least one provider and one
-            consumer.'
+          description: 'The organizations taking part: at least one provider and one consumer.'
         terms:
           items:
             oneOf:
@@ -127849,14 +128169,24 @@ components:
             description: Request body for agreement update.
           title: Renewal Date
           description: When the agreement is up for renewal.
+        legal_text:
+          anyOf:
+          - type: string
+            maxLength: 100000
+            description: Request body for agreement update.
+          - type: 'null'
+            description: Request body for agreement update.
+          title: Legal Text
+          description: The agreement's legal text in words; paragraphs are separated by
+            a blank line.
       additionalProperties: false
       type: object
       required:
       - title
       - parties
       title: AgreementUpdateBody
-      description: 'The body of ``PUT …/agreements/{id}``: the draft''s whole new
-        content (a full replacement).'
+      description: 'The body of ``PUT …/agreements/{id}``: the draft''s whole new content
+        (a full replacement).'
     AgreementVersionOut:
       properties:
         number:
@@ -127892,8 +128222,8 @@ components:
           title: Terms
           description: 'The terms as they were at this version, in the shape of their
             time: snapshots are write-once, so a version written before CAG-1.2 keeps
-            the per-type fields of CAG-1.1 (`target_percent`, `threshold_ms`…). The
-            live agreement''s `terms` are always in the current `Term` shape.'
+            the per-type fields of CAG-1.1 (`target_percent`, `threshold_ms`…). The live
+            agreement''s `terms` are always in the current `Term` shape.'
           maxItems: 1000
         effective_start:
           anyOf:
@@ -127922,6 +128252,14 @@ components:
             description: Response payload for agreement version.
           title: Renewal Date
           description: Renewal Date.
+        legal_text:
+          anyOf:
+          - type: string
+            description: Response payload for agreement version.
+          - type: 'null'
+            description: Response payload for agreement version.
+          title: Legal Text
+          description: The legal text at this version (CAG-1.3).
         content_hash:
           type: string
           title: Content Hash
@@ -244462,6 +244800,385 @@ components:
       - schemas
       title: SchemaSuggestions
       description: What ``detect`` found.
+    AgreementInstantiateBody:
+      properties:
+        variables:
+          additionalProperties:
+            type: string
+          type: object
+          title: Variables
+          description: A value for each placeholder, by name. Defaults fill the rest.
+        title:
+          anyOf:
+          - type: string
+            maxLength: 200
+            minLength: 1
+            description: Request body for agreement instantiate.
+          - type: 'null'
+            description: Request body for agreement instantiate.
+          title: Title
+          description: The draft's title instead of the template's.
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement instantiate.
+          - type: 'null'
+            description: Request body for agreement instantiate.
+          title: Effective Start
+          description: The first day the agreement is in effect.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement instantiate.
+          - type: 'null'
+            description: Request body for agreement instantiate.
+          title: Effective End
+          description: The last day it is in effect.
+        renewal_date:
+          anyOf:
+          - type: string
+            format: date
+            description: Request body for agreement instantiate.
+          - type: 'null'
+            description: Request body for agreement instantiate.
+          title: Renewal Date
+          description: When it is up for renewal.
+      additionalProperties: false
+      type: object
+      title: AgreementInstantiateBody
+      description: 'The body of ``POST …/agreement-templates/{id}/instantiate``: a new
+        draft from a template.'
+    AgreementTemplateContent:
+      properties:
+        title:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Title
+          description: The title a draft starts with.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            maxLength: 4000
+            description: Agreement Template Content schema.
+          - type: 'null'
+            description: Agreement Template Content schema.
+          title: Description
+          description: The draft's description.
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          maxItems: 50
+          minItems: 2
+          title: Parties
+          description: 'The parties: at least one provider and one consumer. Names may
+            be placeholders.'
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/ErrorRateTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                error_rate: '#/components/schemas/ErrorRateTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          maxItems: 200
+          title: Terms
+          description: The SLA clauses.
+        legal_text:
+          anyOf:
+          - type: string
+            maxLength: 100000
+            description: Agreement Template Content schema.
+          - type: 'null'
+            description: Agreement Template Content schema.
+          title: Legal Text
+          description: The legal boilerplate.
+        placeholders:
+          items:
+            $ref: '#/components/schemas/AgreementTemplatePlaceholder'
+          type: array
+          maxItems: 50
+          title: Placeholders
+          description: The variables; any `{{name}}` used in the text and not listed is
+            added.
+      additionalProperties: false
+      type: object
+      required:
+      - title
+      - parties
+      title: AgreementTemplateContent
+      description: 'What a template holds: an agreement''s content, with placeholders
+        in its text.'
+    AgreementTemplateCreateBody:
+      properties:
+        name:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Name
+          description: The template's name, unique in the workspace.
+          example: Pet
+        category:
+          type: string
+          enum:
+          - api
+          - data_sharing
+          - data_processing
+          - internal
+          - partner
+          - other
+          title: Category
+          description: The kind of agreement it is for.
+          default: other
+          example: other
+        summary:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for agreement template create.
+          - type: 'null'
+            description: Request body for agreement template create.
+          title: Summary
+          description: What it is for, shown on its card.
+        source_agreement_id:
+          anyOf:
+          - type: string
+            description: Request body for agreement template create.
+          - type: 'null'
+            description: Request body for agreement template create.
+          title: Source Agreement Id
+          description: Save this agreement of the workspace as a template.
+        replace_party_names:
+          type: boolean
+          title: Replace Party Names
+          description: 'With `source_agreement_id`: turn each party''s name into a placeholder
+            (`{{provider_name}}`, `{{consumer_name}}`…) wherever it appears.'
+          default: false
+          example: false
+        content:
+          anyOf:
+          - $ref: '#/components/schemas/AgreementTemplateContent'
+          - type: 'null'
+            description: Request body for agreement template create.
+          description: The template's content, when it is not copied from an agreement.
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      title: AgreementTemplateCreateBody
+      description: 'The body of ``POST …/agreement-templates``: a custom template for
+        this workspace.
+
+
+        Either ``source_agreement_id`` (**Save as template**: the agreement''s content
+        is copied) or the
+
+        content itself (``title``, ``parties``… as :class:`AgreementTemplateContent`),
+        not both.'
+    AgreementTemplateList:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgreementTemplateOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+      type: object
+      required:
+      - items
+      title: AgreementTemplateList
+      description: 'The templates a workspace sees: built-ins first, then its own, each
+        by name (at most 500).'
+    AgreementTemplateOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        builtin:
+          type: boolean
+          title: Builtin
+          description: A template every workspace has; it cannot be changed.
+          example: false
+        name:
+          type: string
+          title: Name
+          description: Human-readable name.
+          example: Pet
+        category:
+          type: string
+          enum:
+          - api
+          - data_sharing
+          - data_processing
+          - internal
+          - partner
+          - other
+          title: Category
+          description: Classification category for the primitive type.
+          example: api
+        summary:
+          anyOf:
+          - type: string
+            description: Response payload for agreement template.
+          - type: 'null'
+            description: Response payload for agreement template.
+          title: Summary
+          description: What the template is for.
+        title:
+          type: string
+          title: Title
+          description: The title a draft starts with; may hold placeholders.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            description: Response payload for agreement template.
+          - type: 'null'
+            description: Response payload for agreement template.
+          title: Description
+          description: Free-text description.
+        parties:
+          items:
+            $ref: '#/components/schemas/Party'
+          type: array
+          title: Parties
+          description: Parties.
+          maxItems: 1000
+        terms:
+          items:
+            oneOf:
+            - $ref: '#/components/schemas/UptimeTerm'
+            - $ref: '#/components/schemas/LatencyTerm'
+            - $ref: '#/components/schemas/ErrorRateTerm'
+            - $ref: '#/components/schemas/RateLimitTerm'
+            - $ref: '#/components/schemas/DataRetentionTerm'
+            discriminator:
+              propertyName: type
+              mapping:
+                data_retention: '#/components/schemas/DataRetentionTerm'
+                error_rate: '#/components/schemas/ErrorRateTerm'
+                latency: '#/components/schemas/LatencyTerm'
+                rate_limit: '#/components/schemas/RateLimitTerm'
+                uptime: '#/components/schemas/UptimeTerm'
+          type: array
+          title: Terms
+          description: The pre-populated SLA clauses.
+          maxItems: 1000
+        legal_text:
+          anyOf:
+          - type: string
+            description: Response payload for agreement template.
+          - type: 'null'
+            description: Response payload for agreement template.
+          title: Legal Text
+          description: The legal boilerplate; may hold placeholders.
+        placeholders:
+          items:
+            $ref: '#/components/schemas/AgreementTemplatePlaceholder'
+          type: array
+          title: Placeholders
+          description: The variables filled when a draft is created.
+          maxItems: 1000
+        source_agreement_id:
+          anyOf:
+          - type: string
+            description: Response payload for agreement template.
+          - type: 'null'
+            description: Response payload for agreement template.
+          title: Source Agreement Id
+          description: The agreement it was saved from.
+        created_by:
+          anyOf:
+          - type: string
+            description: Response payload for agreement template.
+          - type: 'null'
+            description: Response payload for agreement template.
+          title: Created By
+          description: Created By.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+        updated_at:
+          type: string
+          format: date-time
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+      type: object
+      required:
+      - id
+      - builtin
+      - name
+      - category
+      - title
+      - parties
+      - terms
+      - placeholders
+      - created_at
+      - updated_at
+      title: AgreementTemplateOut
+      description: A template a draft agreement can be created from.
+    AgreementTemplatePlaceholder:
+      properties:
+        name:
+          type: string
+          pattern: ^[a-z][a-z0-9_]{0,49}$
+          title: Name
+          description: Written `{{name}}` in the text, e.g. `provider_name`.
+          examples:
+          - provider_name
+        label:
+          type: string
+          maxLength: 120
+          minLength: 1
+          title: Label
+          description: What the form asks for, e.g. `Provider name`.
+          example: example
+        description:
+          anyOf:
+          - type: string
+            maxLength: 500
+            description: Agreement Template Placeholder schema.
+          - type: 'null'
+            description: Agreement Template Placeholder schema.
+          title: Description
+          description: A hint for the form.
+        default:
+          anyOf:
+          - type: string
+            maxLength: 500
+            description: Agreement Template Placeholder schema.
+          - type: 'null'
+            description: Agreement Template Placeholder schema.
+          title: Default
+          description: The value used when none is given. A placeholder without one must
+            be filled.
+      additionalProperties: false
+      type: object
+      required:
+      - name
+      - label
+      title: AgreementTemplatePlaceholder
+      description: One variable a template's text uses.
   securitySchemes:
     Bearer:
       type: http
