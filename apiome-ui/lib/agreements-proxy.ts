@@ -1,6 +1,7 @@
 /**
  * The BFF side of the agreements screens — CAG-1.2 (#6976); templates and legal text from CAG-1.3
- * (#6977); the negotiation of an agreement in review from CAG-1.4 (#6978).
+ * (#6977); the negotiation of an agreement in review from CAG-1.4 (#6978); signing from CAG-1.5
+ * (#6979).
  *
  * Each function runs one checked request as the signed-in user and passes REST's answer through:
  * the tenant and the `agreements` permission are REST's to decide. A refusal comes back as
@@ -37,7 +38,8 @@ export function agreementRefusal(status: number, body: unknown): ProxyAnswer {
   if (detail && typeof detail === 'object' && !Array.isArray(detail)) {
     const names = (detail as Record<string, unknown>).names;
     if (Array.isArray(names) && names.every((name) => typeof name === 'string')) out.names = names;
-    // CAG-1.4: the parties an activation is still waiting for (`approvals_incomplete`).
+    // CAG-1.4: the parties an activation is still waiting for (`approvals_incomplete`); CAG-1.5:
+    // also the parties a signature is waiting for the approval of.
     const missing = (detail as Record<string, unknown>).missing;
     if (Array.isArray(missing) && missing.every((name) => typeof name === 'string'))
       out.missing = missing;
@@ -340,4 +342,37 @@ export async function readVersion(
   number: number,
 ): Promise<ProxyAnswer> {
   return passThrough(await call('GET', agreementPath(id, `versions/${number}`)));
+}
+
+// ---------------------------------------------------------------------------- signing (CAG-1.5)
+
+/**
+ * Read an agreement's signing state (`GET /agreements/{id}/signatures`).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @returns The checklist, every signature and the signed PDF's description, or REST's refusal.
+ */
+export async function readSignatures(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'signatures')));
+}
+
+/**
+ * Sign the current version for a party (`POST /agreements/{id}/sign`). The last required signature
+ * activates the agreement.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param body - The checked body (`pickSignBody`).
+ * @param addressHeader - `signerAddressHeader(…)`: the signer's address for REST to record, or nothing.
+ * @returns The signing state, or REST's refusal — `409 approvals_incomplete` with the `missing`
+ *   parties, `409 already_signed`, `412` when a proposal moved the agreement on, or `422`.
+ */
+export async function signAgreement(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+  addressHeader?: Record<string, string>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'sign'), body, addressHeader));
 }

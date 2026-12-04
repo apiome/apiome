@@ -105,6 +105,8 @@ API_KEY_SCOPE_CONTRACTS_WRITE = "contracts:write"
 #: ``agreements:write`` saves a custom one and creates a draft from one.
 #: CAG-1.4 (#6978): negotiating an agreement in review — ``agreements:read`` reads its comments and
 #: approval state, ``agreements:write`` comments, proposes a revision and records an approval.
+#: CAG-1.5 (#6979): signing — ``agreements:read`` reads the signatures and the signed PDF; no API key
+#: signs (``POST …/sign`` is for a signed-in person).
 API_KEY_SCOPE_AGREEMENTS_READ = "agreements:read"
 API_KEY_SCOPE_AGREEMENTS_WRITE = "agreements:write"
 
@@ -347,6 +349,10 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     # recording a party's approval with agreements:write.
     ("GET", re.compile(_AGREEMENT_PATH + r"/(comments|approvals)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
     ("POST", re.compile(_AGREEMENT_PATH + r"/(comments|propose|approve)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-1.5 (#6979): signing. agreements:read reads the signatures and downloads the signed PDF.
+    # POST …/sign is admitted by no restricted scope, and the route refuses every API key: a signature
+    # is a person's.
+    ("GET", re.compile(_AGREEMENT_PATH + r"/(signatures|signed-document)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),

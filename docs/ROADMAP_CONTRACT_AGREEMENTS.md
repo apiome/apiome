@@ -73,7 +73,6 @@ The product's agreement half is large. RC10 ships it in two bands so the Pact wo
 
 | #   | Title | Description | Labels | Parallel |
 |-----|-------|-------------|--------|----------|
-| 1.5 ([#961](https://github.com/apiome/private-suite/issues/406)) | Contract Signing & Activation | Digital signature capture and contract activation | `enhancement`, `contracts`, `rest` | No |
 | 1.6 ([#962](https://github.com/apiome/private-suite/issues/407)) | Contract Dashboard & Lifecycle | Overview of all contracts with status, expiration, and alerts | `enhancement`, `contracts`, `mvp` | Yes |
 
 ### Detailed Issue Descriptions
@@ -197,7 +196,9 @@ Backend endpoints include `POST /api/v1/contracts/{id}/comments` (add comment on
 
 ---
 
-#### 1.5 · [#6979](https://github.com/apiome/apiome/issues/6979) ([#961](https://github.com/apiome/private-suite/issues/406)) — Contract Signing & Activation
+#### ✅ 1.5 · [#6979](https://github.com/apiome/apiome/issues/6979) ([#961](https://github.com/apiome/private-suite/issues/406)) — Contract Signing & Activation — Complete
+
+**Shipped:** (apiome-rest 1.946.0 / OpenAPI 1.767.0, apiome-db 0.312.0 V484, apiome-ui 0.778.0, apiome-docs 0.701.0.) Named for **agreements**: `POST …/agreements/{id}/sign`, `GET …/signatures`, `GET …/signed-document`; UI at `/ade/dashboard/agreements/[id]/sign` (the **Sign** tab). **Sign after approval** (user choice): signing opens once every required party approved the current version; signatures are keyed by version (`agreement_signature`, unique per agreement, version and party, write-once), so a proposal voids them as it voids approvals; the last required signature activates the agreement in the same transaction. `POST …/activate` stays and answers `409 signatures_incomplete` until fully signed, so it never activates anything on its own; the Negotiate tab's **Activate agreement** became **Sign agreement**. **Who signs** (user choice): any signed-in member with `agreements:edit`, on a named party's behalf, with their name (pre-filled from the profile), optional title and the required acknowledgment (`acknowledged: true`, text stored word for word); one member may sign for several parties; an API key is refused (`403 signature_needs_user`). Each signature records user, name, title, account, time and IP address (last `X-Forwarded-For` entry written by the apiome-ui BFF; `APIOME_AGREEMENT_SIGNATURE_TRUSTED_PROXY_HOPS`, default 1). **Signed PDF** (user choice): rendered with fpdf2 at activation and stored write-once with its SHA-256 in `agreement_signed_document`; downloadable with `agreements:view`. Not done here: emails on signing, a pre-signing draft PDF and hash binding (6.5), external counterparties signing for themselves (11.1), DocuSign / Adobe Sign / PKI (11.4).
 
 Contract Signing & Activation captures digital consent from all parties and transitions the contract from in-review to active status. Each party's authorized representative must digitally sign the contract, which records their identity, timestamp, and IP address. Signing uses a click-to-sign mechanism with a legal acknowledgment checkbox rather than cryptographic digital signatures (enterprise tier may add PKI signing).
 

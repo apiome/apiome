@@ -15,7 +15,10 @@ Reads and writes ``apiome.agreement``, ``agreement_version`` and ``agreement_eve
 * **The activation gate** — CAG-1.4 (#6978): ``activate`` is refused (``approvals_incomplete``, with
   the ``missing`` parties) until every required party has approved the current version
   (:func:`app.agreement_negotiation_model.approval_status`). Comments, proposals and approvals are
-  :mod:`app.agreement_negotiation_store`.
+  :mod:`app.agreement_negotiation_store`. CAG-1.5 (#6979): it is then refused
+  (``signatures_incomplete``) until every required party has signed that version — and the last
+  signature activates the agreement itself (:mod:`app.agreement_signing_store`), so ``activate`` only
+  ever answers what is still missing.
 * **Concurrency** — a write locks the row (``FOR UPDATE``); an edit may name the version it was
   based on, and is :class:`AgreementPreconditionError` when the agreement moved on.
 
@@ -30,6 +33,7 @@ from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 from .agreement_model import TRANSITIONS, AgreementContent, content_hash
 from .agreement_negotiation_model import approval_status
+from .agreement_signing_model import signature_status
 from .consumer_contract_store import ConsumerActor
 from .revision_deprecation import is_uuid_string
 
@@ -39,6 +43,7 @@ __all__ = [
     "CODE_NOT_A_DRAFT",
     "CODE_NOT_FOUND",
     "CODE_PRECONDITION_FAILED",
+    "CODE_SIGNATURES_INCOMPLETE",
     "AgreementConflictError",
     "AgreementNotFoundError",
     "AgreementPreconditionError",
@@ -59,6 +64,7 @@ CODE_NOT_A_DRAFT = "agreement_not_a_draft"
 CODE_INVALID_TRANSITION = "invalid_transition"
 CODE_PRECONDITION_FAILED = "precondition_failed"
 CODE_APPROVALS_INCOMPLETE = "approvals_incomplete"
+CODE_SIGNATURES_INCOMPLETE = "signatures_incomplete"
 
 ExecuteQuery = Callable[[str, Tuple[Any, ...]], List[Dict[str, Any]]]
 
@@ -75,8 +81,9 @@ class AgreementConflictError(ValueError):
     """The agreement's status does not allow the change.
 
     Attributes:
-        code: ``agreement_not_a_draft``, ``invalid_transition``, ``approvals_incomplete`` or a
-            negotiation code (``agreement_not_in_review``, ``already_approved``).
+        code: ``agreement_not_a_draft``, ``invalid_transition``, ``approvals_incomplete``,
+            ``signatures_incomplete`` or a negotiation or signing code (``agreement_not_in_review``,
+            ``already_approved``, ``already_signed``).
         status: The agreement's current status.
         details: More for the caller, e.g. ``{"missing": [party names]}`` for ``approvals_incomplete``.
     """
@@ -479,6 +486,66 @@ def _missing_approvals(cursor: Any, tenant_id: str, agreement_id: str, version: 
     return approval_status(parties, approvals, version)["missing"]
 
 
+def _missing_signatures(cursor: Any, tenant_id: str, agreement_id: str, version: int) -> List[str]:
+    """The required parties that have not signed ``version`` of the agreement (CAG-1.5).
+
+    Args:
+        cursor: The transaction's cursor (the agreement row is locked).
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        version: The agreement's current version.
+
+    Returns:
+        Their names, in the agreement's order; empty when every required party has signed.
+    """
+    cursor.execute(
+        "SELECT parties FROM apiome.agreement WHERE tenant_id = %s::uuid AND id = %s::uuid",
+        (tenant_id, agreement_id),
+    )
+    parties = dict(cursor.fetchone())["parties"] or []
+    cursor.execute(
+        "SELECT party, version FROM apiome.agreement_signature "
+        "WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid AND version = %s",
+        (tenant_id, agreement_id, version),
+    )
+    signatures = [dict(row) for row in cursor.fetchall()]
+    return signature_status(parties, signatures, version)["missing"]
+
+
+def _set_status(
+    cursor: Any,
+    tenant_id: str,
+    agreement_id: str,
+    action: str,
+    version: int,
+    actor: ConsumerActor,
+    reason: Optional[str] = None,
+) -> None:
+    """Move a locked agreement along :data:`TRANSITIONS` and append the move's event.
+
+    The caller has locked the row and checked that the agreement is in the status ``action`` starts from.
+
+    Args:
+        cursor: The transaction's cursor.
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+        action: A key of :data:`app.agreement_model.TRANSITIONS`.
+        version: The agreement's current version.
+        actor: Who moves it.
+        reason: Why, kept on the event.
+    """
+    from_status, to_status = TRANSITIONS[action]
+    cursor.execute(
+        """
+        UPDATE apiome.agreement
+           SET status = %s, updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
+         WHERE tenant_id = %s::uuid AND id = %s::uuid
+        """,
+        (to_status, _user_id(actor), _label(actor), tenant_id, agreement_id),
+    )
+    _insert_event(cursor, tenant_id, agreement_id, action, from_status, to_status, version, actor, reason)
+
+
 def _lock(cursor: Any, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
     """Lock an agreement's row for a change and return its status and version.
 
@@ -627,11 +694,12 @@ def transition_agreement(
         AgreementNotFoundError: No such agreement.
         AgreementConflictError: The agreement is not in the status the action starts from
             (``invalid_transition``), or — for ``activate`` — a required party has not approved the
-            current version (``approvals_incomplete``, with ``details["missing"]``).
+            current version (``approvals_incomplete``, with ``details["missing"]``) or has not
+            signed it (``signatures_incomplete``, CAG-1.5).
     """
     if action not in TRANSITIONS:
         raise ValueError(f"unknown agreement transition {action!r}")
-    from_status, to_status = TRANSITIONS[action]
+    from_status = TRANSITIONS[action][0]
 
     def work(cursor: Any) -> Dict[str, Any]:
         locked = _lock(cursor, tenant_id, agreement_id)
@@ -641,35 +709,27 @@ def transition_agreement(
                 code=CODE_INVALID_TRANSITION,
                 status=locked["status"],
             )
+        version = int(locked["current_version"])
         if action == "activate":
-            missing = _missing_approvals(cursor, tenant_id, agreement_id, int(locked["current_version"]))
+            missing = _missing_approvals(cursor, tenant_id, agreement_id, version)
             if missing:
                 raise AgreementConflictError(
-                    f"Version {locked['current_version']} is not approved by every required party; "
+                    f"Version {version} is not approved by every required party; "
                     f"waiting for {', '.join(missing)}.",
                     code=CODE_APPROVALS_INCOMPLETE,
                     status=locked["status"],
-                    details={"missing": missing, "version": int(locked["current_version"])},
+                    details={"missing": missing, "version": version},
                 )
-        cursor.execute(
-            """
-            UPDATE apiome.agreement
-               SET status = %s, updated_by = %s::uuid, updated_by_label = %s, updated_at = CURRENT_TIMESTAMP
-             WHERE tenant_id = %s::uuid AND id = %s::uuid
-            """,
-            (to_status, _user_id(actor), _label(actor), tenant_id, agreement_id),
-        )
-        _insert_event(
-            cursor,
-            tenant_id,
-            agreement_id,
-            action,
-            from_status,
-            to_status,
-            int(locked["current_version"]),
-            actor,
-            reason,
-        )
+            unsigned = _missing_signatures(cursor, tenant_id, agreement_id, version)
+            if unsigned:
+                raise AgreementConflictError(
+                    f"Version {version} is not signed by every required party; "
+                    f"waiting for {', '.join(unsigned)}. The last signature activates the agreement.",
+                    code=CODE_SIGNATURES_INCOMPLETE,
+                    status=locked["status"],
+                    details={"missing": unsigned, "version": version},
+                )
+        _set_status(cursor, tenant_id, agreement_id, action, version, actor, reason)
         return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
 
     return db._guarded_tx(work)

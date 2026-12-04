@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.946.0] - 2026-12-04
+
+### Added
+- **Agreements: signing and activation (CAG-1.5, #6979).** OpenAPI 1.767.0, apiome-db V484. Once every required
+  party has approved the current version of an agreement in review, each of them signs it; the last signature
+  activates the agreement and stores its signed PDF.
+  - `POST /v1/tenants/{tenant}/agreements/{id}/sign` records a party's signature of the current version
+    (`{party, version, signer_name, signer_title?, acknowledged}`). It is click-to-sign consent, not a cryptographic
+    signature: `acknowledged` must be `true` (`422`). A signed-in workspace member who may edit agreements signs on
+    the party's behalf — one member may sign for several parties. The signature keeps the signer (user, name, title,
+    account), the time, the address the request came from and the acknowledgment text, word for word.
+  - Signing takes an agreement in review (`409 agreement_not_in_review`) whose current version every required party
+    has approved (`409 approvals_incomplete`, with the `missing` parties). Providers and consumers sign; an observer
+    does not (`422 party_does_not_sign`; `422 unknown_party`), once per version (`409 already_signed`), `412` when
+    `version` is no longer current. Signatures name a version, so a proposal leaves the new version unsigned.
+  - **Activation is automatic.** The signature that completes the set moves the agreement `in_review` → `active`
+    (an `activate` event, reason "Every required party signed version n.") and stores the signed PDF, all in the
+    same transaction.
+  - `GET …/signatures` is the checklist: per party `signed`, `signer_name`, `signer_title`, `signed_at`, plus
+    `can_sign`, `approvals_missing`, `complete`, `missing`, every signature recorded (`signatures`, with
+    `ip_address` and `acknowledgment_text`), the `acknowledgment_text` a signer accepts, and `signed_document`
+    (`version`, `sha256`, `bytes`) once the PDF is stored.
+  - `GET …/signed-document` downloads the PDF (`application/pdf`; `X-Content-SHA256`): the signed version's
+    parties, dates, service levels and legal text, then one signature block per party. The stored bytes never
+    change. `404 signed_document_not_found` for an agreement that signatures have not activated.
+  - Signatures and the signed document are immutable: the database refuses every update, and an agreement that was
+    ever in review is never deleted.
+  - Events gained the action `sign` (with `party`).
+  - Permissions: `agreements:view` / `agreements:read` for the reads; `agreements:edit` to sign. **No API key
+    signs** — `POST …/sign` answers `403 signature_needs_user` to every key. Audit `agreements.agreement.sign`, and
+    `agreements.agreement.activate` for the activation it causes. Matrix rows `sign`, `signatures`,
+    `signed-document`.
+  - `APIOME_AGREEMENT_SIGNATURE_TRUSTED_PROXY_HOPS` (default `1`) says which `X-Forwarded-For` entry is recorded as
+    the signer's address: the last one, which apiome-ui writes. Add one for each reverse proxy between apiome-ui and
+    apiome-rest; `0` records the socket peer.
+
+### Changed
+- **`POST …/agreements/{id}/activate` no longer activates by itself (CAG-1.5, #6979).** After the approvals it is
+  `409 signatures_incomplete`, with the `missing` parties and the `version`, until every provider and consumer has
+  signed — and the last signature activates the agreement in the same call, so there is nothing left for `activate`
+  to do. Agreements already in review when V484 is applied need their signatures before they become active;
+  agreements that were already active keep their status and have no signed document.
+
+
 ## [1.945.0] - 2026-12-04
 
 ### Added

@@ -1,0 +1,150 @@
+---
+title: "Sign an agreement"
+description: Sign an approved agreement for each party; the last signature activates it.
+sidebar_position: 4
+tags: [agreements, signing, signature, sign, activate, acknowledgment, pdf, signed document, ip address]
+---
+
+When every provider and consumer has [approved](negotiate-an-agreement.mdx#approve-a-version) the
+same version of an [agreement](agreements-overview.mdx), each of them signs it on the agreement's
+**Sign** tab. The last signature **activates the agreement** and stores a PDF of what was signed.
+
+Signing is click-to-sign: the signer gives their name and title, ticks a legal acknowledgment and
+signs. Apiome records who signed, when and from which IP address. It is a record of consent, not a
+cryptographic signature.
+
+## Before you sign
+
+| The agreement is | The Sign tab |
+|---|---|
+| A **draft** | Shows the agreement and says to submit it for review on the **Negotiate** tab. |
+| **In review**, approvals missing | Names the parties whose approval it is waiting for. Nothing can be signed yet. |
+| **In review**, every required party approved | Shows the **Signature block**. |
+| **Active** | Shows who signed and offers **Download signed PDF**. |
+
+## Sign for a party
+
+A workspace member signs **on behalf of a party**, as with approvals.
+
+<Screenshot id="agreement-sign" alt="The Sign tab of Acme ↔ Globex Data API, status In review, with the tabs Terms, Preview, Negotiate and Sign. Signatures for version 3: 1 of 2 required parties have signed version 3. The last signature activates the agreement. Acme, Provider — Version 3 is waiting for this party's signature. Globex, Consumer — Signed version 3 by Grace Hopper, CTO on Dec 4, 2026, 3:10 PM UTC. Audit LLP, Observer — follows the agreement and does not sign. Then Agreement — Version 3, as it is signed. It cannot be edited here. — and the start of the document: its parties, its dates and the first service level." />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Sign"** in the tab row. On the **Negotiate** tab, **Sign agreement** under the checklist
+   opens the same tab once the approvals are complete.
+3. Read the agreement under **Agreement**. It shows the version being signed in full — parties,
+   dates, every service level and the legal text — and cannot be edited here.
+4. Under **Signature block**, choose the party in **Signing for**. When one party is left, it is
+   already chosen.
+5. Check **Full name**. It is filled in from your profile; change it if it is not your legal name.
+6. Optionally type your **Title**, for example `VP Engineering`.
+7. **Tick the acknowledgment.** **Sign agreement** is unavailable until you do.
+8. **Click "Sign agreement"**.
+
+<Screenshot id="agreement-sign-block" alt="The lower part of the Sign tab: the end of the read-only agreement with its service levels and terms and conditions, then the Signature block — Signing for Acme, Full name Ada Lovelace, Title VP Engineering, the acknowledgment ticked: I confirm that I have read this agreement, that I am authorized to sign it on behalf of the party named, and that selecting Sign agreement is my electronic signature, binding that party to its terms. A note that the name, account, time and IP address are recorded and that a signature cannot be changed or withdrawn, and a Sign agreement button. Below it the Signature record with Globex's signature." />
+
+The party's row in **Signatures for version N** now shows your name, title and the time. A party
+signs a version once, and a signature cannot be changed or withdrawn. You can sign for more than
+one party; the block asks for the acknowledgment again each time.
+
+| Role | Signs? |
+|---|---|
+| **Provider** | Required. |
+| **Consumer** | Required. |
+| **Observer** | No. An observer follows the agreement and is listed without a signature. |
+
+:::note A proposal starts signing over
+A signature is for one version. If someone sends a
+[proposal](negotiate-an-agreement.mdx#propose-a-change) before the last party signs, it becomes the
+next version: every party approves and signs again. The earlier signatures stay in the
+**Signature record** and in the history. If that happens while you have the tab open, your
+signature is refused and the page shows the new version.
+:::
+
+## What a signature records
+
+| Recorded | Where it comes from |
+|---|---|
+| **Party** and **version** | The party you chose and the version on screen. |
+| **Signed by** | The name and title in the signature block. |
+| **Account** | The workspace member who was signed in. |
+| **Signed** | The time Apiome received the signature, in UTC. |
+| **IP address** | The address your browser connected from. |
+| **Acknowledgment** | The sentence you ticked, word for word. |
+
+The **Signature record** at the bottom of the tab lists every signature of the agreement, newest
+first, and each one is a **signed** line in the **History** of the **Negotiate** tab.
+
+<Screenshot id="agreement-sign-record" alt="The Signature record of the active agreement, under the read-only document: Signed PDF of version 3: 34 KB, with its SHA-256, and a table with the columns Party, Signed by, Account, Signed, IP address and Version — Acme, Ada Lovelace, ada@acme.example, Dec 4, 2026, 4:30 PM UTC, 203.0.113.7, v3; and Globex, Grace Hopper, CTO, grace@globex.example, Dec 4, 2026, 3:10 PM UTC, 198.51.100.9, v3." />
+
+## Activation and the signed PDF
+
+When the last required party signs, in the same step:
+
+- the status changes to **Active** and the negotiation closes;
+- Apiome stores a **signed PDF**: the agreement as signed, followed by a **Signatures** section
+  with each signature's name, title, account, time, IP address and acknowledgment.
+
+**Click "Download signed PDF"** at the top of the **Sign** tab to save it. Anyone who can view the
+agreement can download it, as often as needed, and always gets the same file. The
+**Signature record** shows its size and **SHA-256**, so a copy sent to a party can be checked
+against the record.
+
+<Screenshot id="agreement-sign-active" alt="The Sign tab of the same agreement, status Active. A notice: Every required party signed version 3, which activated this agreement. The signed PDF is stored with it. — with a Download signed PDF button. Signatures for version 3: Every required party has signed version 3. Acme, Provider — Signed version 3 by Ada Lovelace. Globex, Consumer — Signed version 3 by Grace Hopper, CTO. Audit LLP, Observer — follows the agreement and does not sign. Then the agreement as a read-only document." />
+
+There is no separate activation step. An agreement activated before signing existed has no
+signatures and no signed PDF; its **Sign** tab says so.
+
+## With the REST API
+
+All routes are under `/v1/tenants/{tenant}/agreements/{id}`; see the
+[REST reference](/reference/rest/agreements).
+
+| Action | Route | Notes |
+|---|---|---|
+| Read the signing state | `GET …/signatures` | `can_sign`, `approvals_missing`, per party `signed`, `signer_name`, `signed_at`; every signature; `acknowledgment_text`; `signed_document` once active. |
+| Sign | `POST …/sign` | `{party, version, signer_name, signer_title?, acknowledged: true}`. Signed-in members only. |
+| Download the signed PDF | `GET …/signed-document` | `application/pdf`; `X-Content-SHA256` carries its hash. |
+
+```bash
+# Who has signed, and can the agreement be signed?
+curl "$APIOME_URL/v1/tenants/acme/agreements/$ID/signatures" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+
+# Save the signed PDF of an active agreement
+curl -o orders-api-sla-signed.pdf "$APIOME_URL/v1/tenants/acme/agreements/$ID/signed-document" \
+  -H "Authorization: Bearer $APIOME_API_KEY"
+```
+
+A signature needs a person: `POST …/sign` with an API key answers `403 signature_needs_user`. An
+API key can read the signing state and download the PDF.
+
+| Refusal | Meaning |
+|---|---|
+| `403 signature_needs_user` | The call was made with an API key. Sign in the app. |
+| `404 signed_document_not_found` | The agreement has no signed PDF: it is not active yet, or it was activated before signing existed. |
+| `409 agreement_not_in_review` | Only an agreement in review is signed. |
+| `409 approvals_incomplete` | Not every required party approved the current version; `missing` names them. |
+| `409 already_signed` | The party has already signed this version. |
+| `409 signatures_incomplete` | `POST …/activate` before every required party signed; `missing` names them. The last signature activates the agreement, so this route is never needed. |
+| `412 precondition_failed` | The `version` sent is not the current one: read the agreement again. |
+| `422 unknown_party`, `party_does_not_sign` | The party is not in the agreement, or it is an observer. |
+| `422` | `acknowledged` is not `true`, or the name is blank. |
+
+### The recorded IP address
+
+The app calls the REST API on the signer's behalf and passes the signer's address in
+`X-Forwarded-For`. The REST service reads the **last** entry of that header. If your deployment
+runs reverse proxies between the app and the REST service, set
+`APIOME_AGREEMENT_SIGNATURE_TRUSTED_PROXY_HOPS` on the REST service to `1` plus the number of
+proxies (default `1`); `0` records the address of the direct connection. The address is kept as
+evidence with the signature and is never used to allow or refuse a request.
+
+## Who can do what
+
+| Permission | Allows | Built-in roles |
+|---|---|---|
+| **View** (`agreements:read`) | Open the Sign tab, read the signatures, download the signed PDF | Owner, Admin, Editor, Viewer |
+| **Edit** (`agreements:write`) | Sign for a party | Owner, Admin, Editor |
+
+Signatures and the activation they cause are recorded in the
+[Access audit](../../govern/access-audit.mdx#agreements-events).

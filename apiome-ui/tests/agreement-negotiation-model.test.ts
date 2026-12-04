@@ -225,7 +225,7 @@ describe('approvals', () => {
     ).toBe('1 of 2 required parties have approved version 3.');
     expect(approvalSummary(state([row({})]))).toBe('0 of 1 required party has approved version 3.');
     expect(approvalSummary(state([row({ approved: true })], true))).toBe(
-      'Every required party has approved version 3. The agreement can be activated.',
+      'Every required party has approved version 3. The agreement can be signed.',
     );
   });
 

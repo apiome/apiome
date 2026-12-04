@@ -1,0 +1,29 @@
+---
+slug: agreement-signing
+title: "Sign agreements to activate them"
+description: "Each party signs the approved version; the last signature activates the agreement and stores a PDF."
+authors: [apiome]
+---
+
+Agreements are now signed: an agreement has a **Sign** tab, and the last signature activates it.
+
+{/* truncate */}
+
+- **Sign tab**: once every provider and consumer has approved the same version, the tab shows the
+  whole agreement read-only and a **Signature block** — the party you sign for, your name (filled in
+  from your profile), your title and a legal acknowledgment. **Sign agreement** is unavailable until
+  the acknowledgment is ticked. See [Sign an agreement](/ship/agreements/sign-an-agreement).
+- **What a signature records**: the party, the version, the signer's name, title and account, the
+  time and the IP address, plus the acknowledgment word for word. Signatures cannot be changed or
+  withdrawn. See [What a signature records](/ship/agreements/sign-an-agreement#what-a-signature-records).
+- **Automatic activation**: the last required signature changes the status to **Active**. On the
+  **Negotiate** tab, **Sign agreement** replaces **Activate agreement**. A proposal sent before the
+  last signature writes a new version, which every party approves and signs again.
+- **Signed PDF**: activation stores a PDF of the signed version with a **Signatures** section;
+  **Download signed PDF** saves it, and its SHA-256 is shown beside the signature record. See
+  [Activation and the signed PDF](/ship/agreements/sign-an-agreement#activation-and-the-signed-pdf).
+- **REST API**: `POST …/agreements/{id}/sign` (signed-in members only), `GET …/signatures` and
+  `GET …/signed-document`. `POST …/activate` now answers `409 signatures_incomplete` until every
+  required party has signed. See the [REST reference](/reference/rest/agreements).
+- **Changed**: an agreement in review can no longer be activated by approvals alone. API-only
+  flows that called `POST …/activate` after the approvals need the parties to sign in the app.

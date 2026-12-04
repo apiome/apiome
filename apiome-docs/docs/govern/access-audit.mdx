@@ -188,7 +188,8 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.agreement.propose` | A change is [proposed](../ship/agreements/negotiate-an-agreement.mdx#propose-a-change) to an agreement in review; the detail holds the new `version`. |
 | `agreements.agreement.approve` | An approval is recorded for a party; the detail holds the `party` and the `version` approved. |
 | `agreements.comment.create` | A comment is added to an agreement in review; the detail holds the `comment_id`. The comment's text is not copied into the audit. |
-| `agreements.agreement.activate` | An agreement in review is activated. |
+| `agreements.agreement.sign` | A party's [signature](../ship/agreements/sign-an-agreement.mdx) is recorded; the detail holds the `party` and the `version` signed. The signer's name and IP address stay with the signature. |
+| `agreements.agreement.activate` | An agreement in review is activated by its last required signature. |
 | `agreements.agreement.terminate` | An active agreement is terminated. |
 | `agreements.agreement.delete` | A draft is deleted. |
 | `agreements.template.create` | An agreement is saved as a custom [template](../ship/agreements/agreement-templates.mdx). The target is `agreement_template/<template id>`; the detail holds the `template_id` and the `agreement_id` it was saved from. |

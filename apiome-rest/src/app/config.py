@@ -2069,6 +2069,19 @@ class Settings(BaseSettings):
             "repository_webhook_trusted_proxy_hops",
         ),
     )
+    # CAG-1.5 (#6979): the address recorded with an agreement signature. apiome-ui (the BFF) calls
+    # this service on the signer's behalf and names the signer's address as the last
+    # X-Forwarded-For entry, so the default 1 reads that entry. Raise it by one for each reverse
+    # proxy the deployment runs between apiome-ui and apiome-rest; 0 records the socket peer and
+    # ignores the header. A request that carries fewer entries than this is recorded with its
+    # socket peer. The address is evidence kept with the signature, never an access check.
+    agreement_signature_trusted_proxy_hops: int = Field(
+        default=1,
+        validation_alias=AliasChoices(
+            "APIOME_AGREEMENT_SIGNATURE_TRUSTED_PROXY_HOPS",
+            "agreement_signature_trusted_proxy_hops",
+        ),
+    )
     repository_webhook_ip_refresh_interval_seconds: int = Field(
         default=86400,
         validation_alias=AliasChoices(

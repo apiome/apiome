@@ -1,7 +1,8 @@
 """The agreements permission matrix, API key scopes and built-in grants — CAG-1.1 (#6975).
 
-The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates`` and the
-negotiation routes of CAG-1.4 (#6978) under ``…/agreements/{id}``.
+The area also covers the agreement templates of CAG-1.3 (#6977) at ``…/agreement-templates``, the
+negotiation routes of CAG-1.4 (#6978) and the signing routes of CAG-1.5 (#6979) under
+``…/agreements/{id}``.
 
 ``docs/agreements-permission-matrix.json`` tables every route of the agreements area: the RBAC
 permission it needs, the API key scope that admits it, the ``access_audit`` action it writes, and a
@@ -103,7 +104,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976, 6977, 6978), row["id"]
+        assert row["issue"] in (6975, 6976, 6977, 6978, 6979), row["id"]
         assert row["path"].startswith(
             ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
         ), row["id"]
@@ -112,7 +113,11 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
         assert row["audit"] in set(AUDIT_ACTIONS) | {None}, row["id"]
         if row["method"] == "GET":
             assert row["audit"] is None and row["scope"] == READ, row["id"]
-            assert row["listBounds"] in {"paged"} | set(REASONS), row["id"]
+            if row.get("returns"):
+                # A download (the signed PDF) answers a file, not a JSON list: it has no bounds to class.
+                assert "listBounds" not in row, row["id"]
+            else:
+                assert row["listBounds"] in {"paged"} | set(REASONS), row["id"]
         else:
             assert row["audit"], f"{row['id']}: every write is audited"
             if row["scope"] is None:
@@ -170,6 +175,16 @@ def test_a_read_key_follows_a_negotiation_and_cannot_take_part() -> None:
     for tail in ("/comments", "/propose", "/approve"):
         assert not _admits((READ,), "POST", agreement + tail)
         assert _admits((WRITE,), "POST", agreement + tail)
+
+
+def test_a_read_key_reads_the_signatures_and_no_restricted_key_signs() -> None:
+    """``agreements:read`` reads the signatures and the signed PDF; no agreements scope admits ``sign``."""
+    agreement = _sample("/v1/tenants/{tenant}/agreements/{agreement}")
+    for tail in ("/signatures", "/signed-document"):
+        assert _admits((READ,), "GET", agreement + tail)
+    assert not _admits((READ, WRITE), "POST", agreement + "/sign")
+    # A full-access key gets past the scope check; the route itself refuses it (signature_needs_user).
+    assert _admits(("*",), "POST", agreement + "/sign")
 
 
 def test_a_full_access_key_reaches_every_route() -> None:

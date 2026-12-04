@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 21 operations."
+description: "REST endpoints tagged agreements: 24 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.766.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.767.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 21 operations
+Tag: `agreements` · 24 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -294,7 +294,7 @@ Operation id: `delete_workspace_agreement_v1_tenants__tenant_slug__agreements__a
 
 **Activate an agreement**
 
-Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party — each provider and each consumer — must have approved the current version (`POST …/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`.
+Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party — each provider and each consumer — must have approved the current version (`POST …/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Every required party must then have signed it (`POST …/sign`); otherwise `409 signatures_incomplete`, with the parties still `missing`. The last signature activates the agreement itself, so this call is not needed: it answers what an agreement in review is still waiting for. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `activate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__activate_post`
 
@@ -486,6 +486,89 @@ Request body for propose changes to an agreement in review.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for propose changes to an agreement in review. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/sign` {#sign-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-sign-post}
+
+**Sign the current version for a party**
+
+Record a party's signature of the agreement's current version: click-to-sign consent, not a cryptographic signature. A signed-in workspace member who may edit agreements signs on the party's behalf, with their name and title; the signature keeps who signed, when, from which address, and the acknowledgment text. `acknowledged` must be `true` (`422`). Send the `version` you read: the call is `412` when a proposal has moved the agreement on.
+
+An agreement is signed while it is in review (`409 agreement_not_in_review`) and once every required party has approved the current version (`409 approvals_incomplete`, with the parties still `missing`). Only a provider or a consumer signs (`422 party_does_not_sign` for an observer, `422 unknown_party` for a name the agreement does not have), once per version (`409 already_signed`). Signatures are never changed or deleted.
+
+When the last required party signs, the agreement becomes `active` in the same call and its signed PDF is stored (`signed_document`). Requires `agreements:edit`. API keys cannot sign (`403 signature_needs_user`).
+
+Operation id: `sign_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__sign_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for sign the current version for a party.
+
+- `application/json` — [`AgreementSignBody`](#schema-agreementsignbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for sign the current version for a party. | `application/json` [`AgreementSignaturesOut`](#schema-agreementsignaturesout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/signatures` {#read-agreement-signatures-v1-tenants-tenant-slug-agreements-agreement-id-signatures-get}
+
+**Read an agreement's signatures**
+
+The signing checklist: one row per party saying whether it has signed the current version and who signed — and `signatures`, every signature recorded, with the signer, the time, the address and the acknowledgment text. `can_sign` is true while the agreement is in review and its current version is approved; `complete` when every required party (each provider and consumer) has signed, which is what activates the agreement. `signed_document` describes the stored PDF once there is one. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_signatures_v1_tenants__tenant_slug__agreements__agreement_id__signatures_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's signatures. | `application/json` [`AgreementSignaturesOut`](#schema-agreementsignaturesout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/signed-document` {#download-agreement-signed-document-v1-tenants-tenant-slug-agreements-agreement-id-signed-document-get}
+
+**Download an agreement's signed PDF**
+
+The PDF stored when the last required party signed: the signed version's parties, dates, service levels and legal text, then one signature block per party (signer, time, address, acknowledgment). The bytes never change; `X-Content-SHA256` carries their SHA-256, the `sha256` of `GET …/signatures`. `404 signed_document_not_found` for an agreement that signatures have not activated. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `download_agreement_signed_document_v1_tenants__tenant_slug__agreements__agreement_id__signed_document_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | The signed agreement as a PDF. | `application/pdf` any |
+| 404 | No such agreement, or it has no signed document. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/submit` {#submit-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-submit-post}
@@ -769,6 +852,35 @@ whole new list.
 | `renewal_date` | string (date) or null | no | Renewal Date. |
 | `legal_text` | string or null | no | The legal text. |
 | `summary` | string or null | no | What the proposal changes and why, kept on the `propose` event. |
+
+### `AgreementSignBody` {#schema-agreementsignbody}
+
+The body of ``POST …/agreements/{id}/sign``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `party` | string | yes | The name of the party the signature is for: a provider or a consumer of the agreement. |
+| `version` | integer | yes | The version being signed — the one the signer read. When it is no longer the current one the call is `412`, so nobody signs terms they have not read. |
+| `signer_name` | string | yes | The signer's full name, as it appears in the signature block. |
+| `signer_title` | string or null | no | The signer's title at the party, e.g. `VP Engineering`. |
+| `acknowledged` | boolean | yes | Must be `true`: the signer ticked the legal acknowledgment (`acknowledgment_text` of `GET …/signatures`). Anything else is `422`. |
+
+### `AgreementSignaturesOut` {#schema-agreementsignaturesout}
+
+An agreement's signing state.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `version` | integer | yes | The agreement's current version — the one the checklist is about. |
+| `can_sign` | boolean | yes | Whether a party can sign now: the agreement is in review and its current version is approved. |
+| `approvals_missing` | array of string | yes | For an agreement in review, the required parties that have not approved the current version. |
+| `complete` | boolean | yes | Whether every required party has signed the current version. |
+| `missing` | array of string | yes | The required parties that have not signed the current version. |
+| `parties` | array of `AgreementPartySignatureOut` | yes | The checklist, in the agreement's party order. |
+| `signatures` | array of `AgreementSignatureOut` | yes | Every signature recorded, newest version first (the newest 1,000). |
+| `acknowledgment_text` | string | yes | The legal acknowledgment a signer accepts with `acknowledged: true`. |
+| `signed_document` | `AgreementSignedDocumentOut` or null | no | The stored signed PDF; `null` until the agreement is activated by its signatures. |
 
 ### `AgreementTemplateCreateBody` {#schema-agreementtemplatecreatebody}
 
