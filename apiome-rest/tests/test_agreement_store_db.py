@@ -24,6 +24,8 @@ import pytest
 
 from app.agreement_model import AgreementContent
 from app.agreement_negotiation_store import approve_agreement
+from app.agreement_signing_model import AgreementSignBody
+from app.agreement_signing_store import sign_agreement
 from app.agreement_store import (
     CODE_INVALID_TRANSITION,
     CODE_NOT_A_DRAFT,
@@ -162,7 +164,11 @@ def test_the_lifecycle_moves_in_order_and_logs_each_move(env: Dict[str, Any]) ->
     # CAG-1.4: every provider and consumer approves the current version before it is activated.
     for party in ("Acme", "Globex"):
         approve_agreement(env["db"], env["a"], agreement["id"], party, actor=ACTOR)
-    assert transition_agreement(env["db"], env["a"], agreement["id"], "activate", actor=ACTOR)["status"] == "active"
+    # CAG-1.5: each of them then signs it, and the last signature activates it.
+    for party in ("Acme", "Globex"):
+        body = AgreementSignBody(party=party, version=1, signer_name="Ada Lovelace", acknowledged=True)
+        signed = sign_agreement(env["db"], env["a"], agreement["id"], body, actor=ACTOR)
+    assert signed["status"] == "active"
     done = transition_agreement(env["db"], env["a"], agreement["id"], "terminate", actor=ACTOR, reason=" breach ")
     assert done["status"] == "terminated"
     for action in ("submit", "activate", "terminate"):
@@ -171,10 +177,12 @@ def test_the_lifecycle_moves_in_order_and_logs_each_move(env: Dict[str, Any]) ->
 
     events = list_events(env["q"], env["a"], agreement["id"], limit=10)
     moves = sorted(
-        (e["action"], e["from_status"], e["to_status"], e["reason"]) for e in events if e["action"] != "approve"
+        (e["action"], e["from_status"], e["to_status"], e["reason"])
+        for e in events
+        if e["action"] not in ("approve", "sign")
     )
     assert moves == [
-        ("activate", "in_review", "active", None),
+        ("activate", "in_review", "active", "Every required party signed version 1."),
         ("create", None, "draft", None),
         ("submit", "draft", "in_review", None),
         ("terminate", "active", "terminated", "breach"),

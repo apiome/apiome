@@ -1,8 +1,8 @@
 /**
  * Browser calls for the agreements screens — CAG-1.2 (#6976) — through the `/api/agreements`
  * proxy, for the template library — CAG-1.3 (#6977) — through `/api/agreement-templates`, and for
- * the negotiation of an agreement in review — CAG-1.4 (#6978). Nothing here talks to apiome-rest
- * directly.
+ * the negotiation of an agreement in review — CAG-1.4 (#6978) — and its signing — CAG-1.5 (#6979).
+ * Nothing here talks to apiome-rest directly.
  *
  * Every call answers `{ ok: true, … }` or `{ ok: false, message, code?, status }`, so a screen can
  * tell a save someone else got in front of (`412`) or an agreement that is no longer a draft
@@ -17,6 +17,7 @@ import {
   type AgreementEvent,
   type ApprovalState,
 } from '@lib/agreement-negotiation';
+import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
 /** A refused or failed call. */
@@ -30,7 +31,7 @@ export interface AgreementCallFailure {
   status: number;
   /** The placeholders a template's draft is missing or refused (CAG-1.3), when REST named them. */
   names?: string[];
-  /** The parties an activation is still waiting for (CAG-1.4), when REST named them. */
+  /** The parties an activation or a signature is still waiting for (CAG-1.4, CAG-1.5), when REST named them. */
   missing?: string[];
 }
 
@@ -440,4 +441,54 @@ export async function fetchVersion(
   );
   if (!answer.ok) return answer;
   return { ok: true, version: answer.body as unknown as AgreementContentLike };
+}
+
+// ---------------------------------------------------------------------------- signing (CAG-1.5)
+
+/**
+ * An agreement's signing state: who has signed the current version, every signature recorded, the
+ * acknowledgment a signer accepts and the stored signed PDF.
+ *
+ * @param id - The agreement's id.
+ * @returns The state, or the failure.
+ */
+export async function fetchSignatures(
+  id: string,
+): Promise<{ ok: true; signing: SigningState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/signatures`,
+    { method: 'GET' },
+    'Could not read the signatures.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, signing: answer.body as unknown as SigningState };
+}
+
+/**
+ * Sign the version on screen for a party. The last required signature activates the agreement.
+ *
+ * @param id - The agreement's id.
+ * @param version - The version the page shows; a 412 means a proposal moved the agreement on.
+ * @param block - The filled-in signature block, its acknowledgment ticked.
+ * @returns The signing state after the signature, or the failure (409 `approvals_incomplete` with
+ *   the `missing` parties, 409 `already_signed`, 412).
+ */
+export async function signForParty(
+  id: string,
+  version: number,
+  block: SignatureBlock,
+): Promise<{ ok: true; signing: SigningState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/sign`,
+    post({
+      party: block.party,
+      version,
+      signer_name: block.signerName,
+      ...(block.signerTitle.trim() ? { signer_title: block.signerTitle } : {}),
+      acknowledged: block.acknowledged,
+    }),
+    'Could not record the signature.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, signing: answer.body as unknown as SigningState };
 }

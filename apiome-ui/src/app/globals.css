@@ -52895,3 +52895,53 @@ html[data-motion='reduce'] .pvl-progress--striped::-webkit-progress-value {
 .cts-add__actions {
   grid-column: 1 / -1;
 }
+
+/* ---- Agreements: the Sign tab (CAG-1.5, #6979) ------------------------------
+   `/ade/dashboard/agreements/[id]/sign`: where the agreement stands, the signing checklist (the
+   Negotiate tab's checklist rows), the agreement as a read-only document, the signature block and
+   the signature record. Sections are stacked; the block is a bordered form whose acknowledgment
+   is a tick box beside its text. Tokens only. */
+.ags {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.ags-block {
+  display: grid;
+  gap: var(--space-4);
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--r-md);
+  background: var(--bg-surface);
+}
+
+.ags-ack {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border-radius: var(--r-sm);
+  background: var(--bg-subtle);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  line-height: var(--lh-normal);
+}
+
+.ags-block__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.ags-block__actions .agr-note {
+  flex: 1;
+  min-inline-size: 16rem;
+  margin: 0;
+}
+
+.ags-hash {
+  font-family: var(--font-mono);
+  overflow-wrap: anywhere;
+}

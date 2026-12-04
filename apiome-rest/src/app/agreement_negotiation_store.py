@@ -436,8 +436,8 @@ def approve_agreement(
 def participant_user_ids(execute_query: ExecuteQuery, tenant_id: str, agreement_id: str) -> List[str]:
     """The workspace members who took part in an agreement — the people a negotiation email goes to.
 
-    Whoever created or last edited it, wrote one of its versions, moved or approved it, or commented
-    on it — and is still an active member of the workspace.
+    Whoever created or last edited it, wrote one of its versions, moved, approved or signed it
+    (CAG-1.5), or commented on it — and is still an active member of the workspace.
 
     Args:
         execute_query: ``db.execute_query``.
@@ -465,12 +465,15 @@ def participant_user_ids(execute_query: ExecuteQuery, tenant_id: str, agreement_
             SELECT author_id FROM apiome.agreement_comment WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
             UNION
             SELECT actor_id FROM apiome.agreement_approval WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
+            UNION
+            SELECT signer_user_id FROM apiome.agreement_signature
+             WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
         ) AS u
         JOIN apiome.tenant_users tu
           ON tu.user_id = u.user_id AND tu.tenant_id = %s::uuid AND tu.status = 'active'
         WHERE u.user_id IS NOT NULL
         ORDER BY 1
         """,
-        key * 6 + (tenant_id,),
+        key * 7 + (tenant_id,),
     )
     return [str(row["user_id"]) for row in rows]

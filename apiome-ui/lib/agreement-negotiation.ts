@@ -67,7 +67,8 @@ export interface ApprovalState {
 /** One lifecycle event (`AgreementEventOut`). */
 export interface AgreementEvent {
   id: string;
-  action: 'create' | 'update' | 'submit' | 'activate' | 'terminate' | 'propose' | 'approve';
+  action:
+    'create' | 'update' | 'submit' | 'activate' | 'terminate' | 'propose' | 'approve' | 'sign';
   from_status?: AgreementStatus | null;
   to_status: AgreementStatus;
   version: number;
@@ -315,7 +316,7 @@ export function approvalSummary(state: ApprovalState): string {
   const done = required.filter((party) => party.approved).length;
   if (required.length === 0) return 'This agreement has no party that must approve.';
   if (state.complete)
-    return `Every required party has approved version ${state.version}. The agreement can be activated.`;
+    return `Every required party has approved version ${state.version}. The agreement can be signed.`;
   return `${done} of ${required.length} required ${required.length === 1 ? 'party has' : 'parties have'} approved version ${state.version}.`;
 }
 
@@ -378,6 +379,8 @@ function eventText(event: AgreementEvent): string {
       return `proposed changes (version ${event.version})`;
     case 'approve':
       return `recorded the approval of version ${event.version} for ${event.party ?? 'a party'}`;
+    case 'sign':
+      return `signed version ${event.version} for ${event.party ?? 'a party'}`;
     case 'activate':
       return `activated the agreement at version ${event.version}`;
     case 'terminate':

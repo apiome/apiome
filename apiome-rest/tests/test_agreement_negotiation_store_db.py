@@ -44,8 +44,11 @@ from app.agreement_negotiation_store import (
     propose_revision,
     read_approvals,
 )
+from app.agreement_signing_model import AgreementSignBody
+from app.agreement_signing_store import sign_agreement
 from app.agreement_store import (
     CODE_APPROVALS_INCOMPLETE,
+    CODE_SIGNATURES_INCOMPLETE,
     AgreementConflictError,
     AgreementNotFoundError,
     AgreementPreconditionError,
@@ -122,6 +125,12 @@ def _in_review(env: Dict[str, Any], tenant: str = "a", actor: ConsumerActor = AD
     """An agreement submitted for review."""
     agreement = create_agreement(env["db"], env[tenant], _content(**overrides), actor=actor)
     return transition_agreement(env["db"], env[tenant], agreement["id"], "submit", actor=actor)
+
+
+def _sign(env: Dict[str, Any], agreement_id: str, party: str, version: int) -> Dict[str, Any]:
+    """Sign ``version`` for ``party`` (CAG-1.5): the last required signature activates the agreement."""
+    body = AgreementSignBody(party=party, version=version, signer_name="Ada Lovelace", acknowledged=True)
+    return sign_agreement(env["db"], env["a"], agreement_id, body, actor=ADA)
 
 
 def _say(env: Dict[str, Any], agreement: Dict[str, Any], body: str, **fields: Any) -> Dict[str, Any]:
@@ -299,8 +308,14 @@ def test_activation_waits_for_every_required_party_on_the_same_version(env: Dict
 
     approve_agreement(*key, "Acme", actor=ADA)
     assert read_approvals(env["q"], env["a"], agreement["id"])["complete"] is True
-    # The observer never approved, and is not waited for.
-    assert transition_agreement(*key, "activate", actor=ADA)["status"] == "active"
+    # The observer never approved, and is not waited for. CAG-1.5: the approved version is then signed,
+    # and the last signature — not this call — activates it.
+    with pytest.raises(AgreementConflictError) as unsigned:
+        transition_agreement(*key, "activate", actor=ADA)
+    assert unsigned.value.code == CODE_SIGNATURES_INCOMPLETE
+    assert unsigned.value.details == {"missing": ["Acme", "Globex"], "version": 2}
+    assert _sign(env, agreement["id"], "Acme", 2)["status"] == "in_review"
+    assert _sign(env, agreement["id"], "Globex", 2)["status"] == "active"
 
 
 def test_only_an_agreement_in_review_is_negotiated_and_its_history_stays_readable(env: Dict[str, Any]) -> None:
@@ -309,7 +324,8 @@ def test_only_an_agreement_in_review_is_negotiated_and_its_history_stays_readabl
     comment = _say(env, active, "Before activation", term_id="term-1")
     for party in ("Acme", "Globex"):
         approve_agreement(env["db"], env["a"], active["id"], party, actor=ADA)
-    transition_agreement(env["db"], env["a"], active["id"], "activate", actor=ADA)
+    for party in ("Acme", "Globex"):
+        _sign(env, active["id"], party, 1)
 
     for agreement, status in ((draft, "draft"), (active, "active")):
         for attempt in (

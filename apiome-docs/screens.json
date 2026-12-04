@@ -3285,6 +3285,60 @@
       ]
     },
     {
+      "id": "agreement-sign",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
+      "waitFor": "[data-testid=\"ags-block\"]",
+      "data": "fixture:hive-a11y/agreement-sign.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/SigningView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-signing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-sign-block",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
+      "waitFor": "[data-testid=\"ags-block\"]",
+      "data": "fixture:hive-a11y/agreement-sign.html",
+      "scrollTo": "[data-testid=\"ags-sign\"]",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/SigningView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-signing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-sign-active",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
+      "waitFor": "[data-testid=\"ags-download\"]",
+      "data": "fixture:hive-a11y/agreement-sign-active.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/SigningView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-signing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-sign-record",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
+      "waitFor": "[data-testid=\"ags-download\"]",
+      "data": "fixture:hive-a11y/agreement-sign-active.html",
+      "scrollTo": "[data-testid=\"ags-record\"]",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/SigningView.tsx",
+        "apiome-ui/src/app/components/ade/agreements/TermsPreview.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-signing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "pact-export-scaffold",
       "route": "/ade/dashboard/pacts/export?kind=tests",
       "waitFor": "[data-testid=\"pexp-tests-states\"]",

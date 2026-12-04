@@ -1313,10 +1313,18 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
   {
     id: 'negotiate-an-agreement',
     title: 'Negotiate an agreement',
-    summary: 'Comment on clauses, propose changes and collect each party’s approval before activating.',
+    summary: 'Comment on clauses, propose changes and collect each party’s approval before signing.',
     page: 'apiome-docs/docs/ship/agreements/negotiate-an-agreement.mdx',
     section: 'reference',
     keywords: ['agreements', 'negotiation', 'comment', 'thread', 'propose', 'proposal', 'approve', 'approval', 'submit for review', 'in review', 'activate', 'diff', 'history', 'email'],
+  },
+  {
+    id: 'sign-an-agreement',
+    title: 'Sign an agreement',
+    summary: 'Sign an approved agreement for each party; the last signature activates it.',
+    page: 'apiome-docs/docs/ship/agreements/sign-an-agreement.mdx',
+    section: 'reference',
+    keywords: ['agreements', 'signature', 'signing', 'acknowledgment', 'activate', 'active', 'signed PDF', 'download', 'IP address', 'click-to-sign'],
   },
   {
     id: 'contracts-vs-pacts',

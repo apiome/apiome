@@ -8,7 +8,9 @@ keeps the rows.
   ``POST …/terminate`` → ``terminated``. Any other move is ``409 invalid_transition``. While it is in
   review an agreement is negotiated (:mod:`app.agreement_negotiation_routes`, CAG-1.4): ``activate`` is
   ``409 approvals_incomplete`` until every required party has approved the current version, and
-  ``submit`` emails the agreement's participants an approval request. Only a draft is
+  ``submit`` emails the agreement's participants an approval request. It is then signed
+  (:mod:`app.agreement_signing_routes`, CAG-1.5): the last required signature activates it, and
+  ``activate`` is ``409 signatures_incomplete`` until then. Only a draft is
   edited (``PUT``, or ``PATCH`` for some fields — the terms editor, CAG-1.2)
   or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
 * **Versions**: creating writes version 1; every edit writes the next number. ``ETag`` is
@@ -139,8 +141,11 @@ class AgreementEventOut(BaseModel):
     """One lifecycle event."""
 
     id: str
-    action: Literal["create", "update", "submit", "activate", "terminate", "propose", "approve"] = Field(
-        description="`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4)."
+    action: Literal["create", "update", "submit", "activate", "terminate", "propose", "approve", "sign"] = Field(
+        description=(
+            "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` "
+            "records a party's signature (CAG-1.5)."
+        )
     )
     from_status: Optional[Status] = None
     to_status: Status
@@ -148,7 +153,7 @@ class AgreementEventOut(BaseModel):
     reason: Optional[str] = Field(
         default=None, description="Why; for `propose` the proposal's summary, for `approve` the approval's note."
     )
-    party: Optional[str] = Field(default=None, description="For `approve`, the party the approval is for.")
+    party: Optional[str] = Field(default=None, description="For `approve` and `sign`, the party it is for.")
     actor: Optional[str] = None
     at: datetime
 
@@ -601,7 +606,10 @@ def submit_workspace_agreement(
         "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` "
         "is `409 invalid_transition`. Every required party — each provider and each consumer — must have "
         "approved the current version (`POST …/approve`); otherwise `409 approvals_incomplete`, with the "
-        "parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`."
+        "parties still `missing`. Every required party must then have signed it (`POST …/sign`); otherwise "
+        "`409 signatures_incomplete`, with the parties still `missing`. The last signature activates the "
+        "agreement itself, so this call is not needed: it answers what an agreement in review is still "
+        "waiting for. Requires `agreements:edit`; API keys need `agreements:write`."
     ),
     response_model=AgreementOut,
 )

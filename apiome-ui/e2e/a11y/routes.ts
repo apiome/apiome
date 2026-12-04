@@ -391,6 +391,20 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-1.5 (#6979): an agreement's Sign tab — the signing checklist, the agreement read-only and
+    // the signature block with its acknowledgment ticked; and the same tab once the last signature
+    // activated the agreement (Download signed PDF, the signature record). Dumped by
+    // `tests/agreement-signing-ui.test.tsx`. No page mockup in this repository (the CAG mockups
+    // live with the private roadmap).
+    id: 'agreement-signing',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['agreement-sign.html', 'agreement-sign-active.html'],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

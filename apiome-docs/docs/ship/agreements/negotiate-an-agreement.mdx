@@ -1,14 +1,14 @@
 ---
 title: "Negotiate an agreement"
-description: Comment on clauses, propose changes and collect each party's approval before activating an agreement.
+description: Comment on clauses, propose changes and collect each party's approval before signing.
 sidebar_position: 3
-tags: [agreements, negotiation, comments, proposals, approvals, review, activate, history, email]
+tags: [agreements, negotiation, comments, proposals, approvals, review, sign, history, email]
 ---
 
 Before an [agreement](agreements-overview.mdx) takes effect, its parties review it. On the
 agreement's **Negotiate** tab your workspace comments on single clauses, proposes changes, and
-records each party's approval. The agreement can only be activated when every provider and every
-consumer has approved **the same version**.
+records each party's approval. The agreement can only be [signed](sign-an-agreement.mdx), which
+activates it, when every provider and every consumer has approved **the same version**.
 
 Everything here happens while the agreement is **In review**. A draft is edited freely in the
 [SLA terms editor](sla-terms-editor.mdx); once submitted, it changes through proposals only.
@@ -24,7 +24,7 @@ asking for approval (see [Email](#email)).
 
 ## Read the Negotiate tab
 
-<Screenshot id="agreement-negotiate" alt="The Negotiate tab of Acme ↔ Globex Data API, status In review. Approvals for version 3: 1 of 2 required parties have approved version 3. Acme, Provider — Approved version 2; version 3 is waiting for approval, with an Approve for Acme button. Globex, Consumer — Approved version 3, recorded by grace@globex.example, with the note Signed off by legal. Audit LLP, Observer — follows the agreement and does not approve. A disabled Activate agreement button. What changed in version 3, proposed by grace@globex.example: Uptime Guarantee, Changed, from 99.9% to 99.95% uptime. Then Clauses, each with a comment count, Propose change and Propose removal; General discussion; and History." />
+<Screenshot id="agreement-negotiate" alt="The Negotiate tab of Acme ↔ Globex Data API, status In review. Approvals for version 3: 1 of 2 required parties have approved version 3. Acme, Provider — Approved version 2; version 3 is waiting for approval, with an Approve for Acme button. Globex, Consumer — Approved version 3, recorded by grace@globex.example, with the note Signed off by legal. Audit LLP, Observer — follows the agreement and does not approve. A disabled Sign agreement button. What changed in version 3, proposed by grace@globex.example: Uptime Guarantee, Changed, from 99.9% to 99.95% uptime. Then Clauses, each with a comment count, Propose change and Propose removal; General discussion; and History." />
 
 From top to bottom:
 
@@ -34,7 +34,7 @@ From top to bottom:
 | **What changed in version N** | When the current version came from a proposal: who proposed it, why, and the previous wording beside the new one. |
 | **Clauses** | Each clause with its one-line summary, its comment icon with the number of comments, **Propose change** and **Propose removal**. |
 | **General discussion** | Comments on the agreement as a whole. |
-| **History** | Every step, newest first: created, edited, submitted, each comment, proposal and approval, activated. |
+| **History** | Every step, newest first: created, edited, submitted, each comment, proposal, approval and signature, activated. |
 
 ## Comment on a clause
 
@@ -94,13 +94,14 @@ only and cannot be withdrawn; a later proposal asks for a new one.
 | **Consumer** | Required. |
 | **Observer** | No. An observer follows the agreement and is listed without an approval. |
 
-## Activate the agreement
+## Sign and activate
 
-**Activate agreement** is under the checklist. Until every provider and consumer has approved the
+**Sign agreement** is under the checklist. Until every provider and consumer has approved the
 current version it is unavailable, and its tooltip names who it is waiting for, for example
-*Waiting for the approval of Acme.* Once the checklist is complete, **click "Activate agreement"**.
-The status changes to **Active** and the negotiation closes: the tab stays readable, with its
-approvals, comments and history, and takes no more changes.
+*Waiting for the approval of Acme.* Once the checklist is complete, **click "Sign agreement"** to
+open the **Sign** tab, where each party signs the approved version. The last signature changes the
+status to **Active** and closes the negotiation: this tab stays readable, with its approvals,
+comments and history, and takes no more changes. See [Sign an agreement](sign-an-agreement.mdx).
 
 ## Email
 
@@ -148,7 +149,7 @@ agreement is saved, and a clause keeps its id when it is changed.
 | Refusal | Meaning |
 |---|---|
 | `409 agreement_not_in_review` | Comments, proposals and approvals need an agreement that is in review. |
-| `409 approvals_incomplete` | `POST …/activate` before every required party approved the current version; `missing` names them. |
+| `409 approvals_incomplete` | `POST …/sign` or `POST …/activate` before every required party approved the current version; `missing` names them. |
 | `409 already_approved` | The party has already approved this version. |
 | `412 precondition_failed` | The `version` (or `If-Match`) sent is not the current one: read the agreement again. |
 | `422 unknown_term`, `unknown_party`, `party_does_not_approve`, `reply_to_reply`, `no_changes` | The clause or party does not exist, the party is an observer, the reply answers a reply, or the proposal changes nothing. |
@@ -158,7 +159,7 @@ agreement is saved, and a clause keeps its id when it is changed.
 | Permission | Allows | Built-in roles |
 |---|---|---|
 | **View** (`agreements:read`) | Read the comments, the checklist and the history | Owner, Admin, Editor, Viewer |
-| **Edit** (`agreements:write`) | Submit for review, comment, propose, record an approval, activate | Owner, Admin, Editor |
+| **Edit** (`agreements:write`) | Submit for review, comment, propose, record an approval, [sign](sign-an-agreement.mdx) | Owner, Admin, Editor |
 
 Proposals, approvals and comments are recorded in the
 [Access audit](../../govern/access-audit.mdx#agreements-events).

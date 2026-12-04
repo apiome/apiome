@@ -5,7 +5,8 @@
  * before it is activated.
  *
  * - **Approvals** ({@link ApprovalChecklist}) — which parties have approved the current version;
- *   **Activate agreement** works once every provider and consumer has.
+ *   **Sign agreement** opens the Sign tab (CAG-1.5, #6979) once every provider and consumer has.
+ *   The last signature there activates the agreement.
  * - **What changed** — when the current version came from a proposal, the previous version beside
  *   it ({@link AgreementDiffView}).
  * - **Clauses** — each clause with its comment icon ({@link ClauseComments}, a popover thread) and,
@@ -20,7 +21,8 @@
  */
 
 import * as React from 'react';
-import { Pencil, Plus, RefreshCw, Rocket, Send, Trash2 } from 'lucide-react';
+import Link from 'next/link';
+import { PenLine, Pencil, Plus, RefreshCw, Send, Trash2 } from 'lucide-react';
 import { Alert, Button, EmptyState } from '@/app/components/ui';
 import {
   buildThreads,
@@ -33,7 +35,13 @@ import {
   type AgreementEvent,
   type ApprovalState,
 } from '@lib/agreement-negotiation';
-import { MAX_TERMS, summarizeTerm, termHeading, type AgreementTerm } from '@lib/agreements';
+import {
+  MAX_TERMS,
+  agreementTabHref,
+  summarizeTerm,
+  termHeading,
+  type AgreementTerm,
+} from '@lib/agreements';
 import type { AgreementFrameApi } from './AgreementFrame';
 import { AgreementDiffView } from './AgreementDiffView';
 import {
@@ -164,28 +172,15 @@ export function NegotiationView({ agreement, update }: AgreementFrameApi) {
     return null;
   };
 
-  /**
-   * Submit the draft for review, or activate the agreement.
-   *
-   * @param action - `submit` or `activate`.
-   */
-  const move = async (action: 'submit' | 'activate') => {
+  /** Submit the draft for review. */
+  const submitForReview = async () => {
     setBusy(true);
     setNotice(null);
-    const answer = await moveAgreementStatus(id, action);
+    const answer = await moveAgreementStatus(id, 'submit');
     setBusy(false);
     if (answer.ok) {
       update(answer.agreement);
-      setStatus(
-        action === 'submit'
-          ? 'Submitted for review. Each party can now comment, propose changes and approve.'
-          : 'The agreement is active.',
-      );
-      return;
-    }
-    if (answer.code === 'approvals_incomplete') {
-      setNotice({ tone: 'warn', text: answer.message });
-      void load();
+      setStatus('Submitted for review. Each party can now comment, propose changes and approve.');
     } else if (answer.status === 409) {
       onStale();
     } else {
@@ -230,7 +225,7 @@ export function NegotiationView({ agreement, update }: AgreementFrameApi) {
   }
 
   const general = threadsOn(threads, null);
-  const canActivate = inReview && loaded.approvals.complete;
+  const canSign = inReview && loaded.approvals.complete;
   return (
     <div className="agn" data-testid="agn">
       {agreement.status === 'draft' ? (
@@ -241,7 +236,7 @@ export function NegotiationView({ agreement, update }: AgreementFrameApi) {
               changes and approve. Once submitted it is changed through proposals only.
             </span>
             <Button
-              onClick={() => void move('submit')}
+              onClick={() => void submitForReview()}
               disabled={busy}
               title={busy ? 'Submitting the agreement…' : undefined}
               data-testid="agn-submit"
@@ -282,21 +277,23 @@ export function NegotiationView({ agreement, update }: AgreementFrameApi) {
         />
         {inReview ? (
           <div className="agn-approvals__action">
-            <Button
-              onClick={() => void move('activate')}
-              disabled={busy || !canActivate}
-              title={
-                !canActivate
-                  ? `Waiting for the approval of ${loaded.approvals.missing.join(', ')}.`
-                  : busy
-                    ? 'Activating the agreement…'
-                    : undefined
-              }
-              data-testid="agn-activate"
-            >
-              <Rocket aria-hidden />
-              Activate agreement
-            </Button>
+            {canSign ? (
+              <Button asChild>
+                <Link href={agreementTabHref(id, 'sign')} data-testid="agn-sign">
+                  <PenLine aria-hidden />
+                  Sign agreement
+                </Link>
+              </Button>
+            ) : (
+              <Button
+                disabled
+                title={`Waiting for the approval of ${loaded.approvals.missing.join(', ')}.`}
+                data-testid="agn-sign"
+              >
+                <PenLine aria-hidden />
+                Sign agreement
+              </Button>
+            )}
           </div>
         ) : null}
       </div>

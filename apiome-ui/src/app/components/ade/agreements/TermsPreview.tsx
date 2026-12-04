@@ -74,6 +74,87 @@ export function effectiveSentence(agreement: Agreement): string {
 }
 
 /**
+ * The agreement as a read-only, legal-style document: title, parties by role, effective dates, one
+ * numbered section per clause and the legal text. The **Preview** tab shows it, and the **Sign**
+ * tab (CAG-1.5, #6979) shows the same document above the signature block, so what a party signs is
+ * what the preview showed.
+ *
+ * @param props - The agreement, and the test id of the article (`agr-preview` by default).
+ * @returns The document.
+ */
+export function AgreementDocument({
+  agreement,
+  testId = 'agr-preview',
+}: {
+  agreement: Agreement;
+  testId?: string;
+}) {
+  const paragraphs = legalParagraphs(agreement.legal_text);
+  const roles = (['provider', 'consumer', 'observer'] as const).filter((role) =>
+    agreement.parties.some((party) => party.role === role),
+  );
+  return (
+    <article className="agr-doc" aria-labelledby="agr-doc-title" data-testid={testId}>
+      <h2 id="agr-doc-title" className="agr-doc__title">
+        {agreement.title}
+      </h2>
+      {agreement.description ? <p className="agr-doc__lead">{agreement.description}</p> : null}
+
+      <h3 className="agr-doc__heading">Parties</h3>
+      <dl className="agr-doc__parties">
+        {roles.map((role) => (
+          <div key={role} className="agr-doc__party">
+            <dt>{ROLE_TITLES[role]}</dt>
+            <dd>
+              {agreement.parties
+                .filter((party) => party.role === role)
+                .map((party) =>
+                  party.organization ? `${party.name} (${party.organization})` : party.name,
+                )
+                .join('; ')}
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="agr-doc__text">{effectiveSentence(agreement)}</p>
+
+      <h3 className="agr-doc__heading">Service levels</h3>
+      {agreement.terms.length === 0 ? (
+        <p className="agr-doc__text">No service levels have been agreed.</p>
+      ) : (
+        <ol className="agr-doc__clauses">
+          {agreement.terms.map((term, index) => (
+            <li
+              key={term.id ?? index}
+              className="agr-doc__clause"
+              data-testid={`agr-preview-clause-${index}`}
+            >
+              <h4 className="agr-doc__clause-title">
+                {index + 1}. {termHeading(term)}
+              </h4>
+              <p className="agr-doc__text">{clauseSentences(term).join(' ')}</p>
+            </li>
+          ))}
+        </ol>
+      )}
+
+      {paragraphs.length ? (
+        <section aria-labelledby="agr-doc-legal" data-testid="agr-preview-legal">
+          <h3 id="agr-doc-legal" className="agr-doc__heading">
+            Terms and conditions
+          </h3>
+          {paragraphs.map((paragraph, index) => (
+            <p key={index} className="agr-doc__text agr-doc__legal">
+              {paragraph}
+            </p>
+          ))}
+        </section>
+      ) : null}
+    </article>
+  );
+}
+
+/**
  * The Preview tab.
  *
  * @param props - The agreement.
@@ -81,10 +162,6 @@ export function effectiveSentence(agreement: Agreement): string {
  */
 export function TermsPreview({ agreement, update }: AgreementFrameApi) {
   const [editing, setEditing] = React.useState(false);
-  const paragraphs = legalParagraphs(agreement.legal_text);
-  const roles = (['provider', 'consumer', 'observer'] as const).filter((role) =>
-    agreement.parties.some((party) => party.role === role),
-  );
   return (
     <div className="agr-preview">
       <div className="agr-preview__bar">
@@ -114,63 +191,7 @@ export function TermsPreview({ agreement, update }: AgreementFrameApi) {
           </Button>
         </div>
       </div>
-      <article className="agr-doc" aria-labelledby="agr-doc-title" data-testid="agr-preview">
-        <h2 id="agr-doc-title" className="agr-doc__title">
-          {agreement.title}
-        </h2>
-        {agreement.description ? <p className="agr-doc__lead">{agreement.description}</p> : null}
-
-        <h3 className="agr-doc__heading">Parties</h3>
-        <dl className="agr-doc__parties">
-          {roles.map((role) => (
-            <div key={role} className="agr-doc__party">
-              <dt>{ROLE_TITLES[role]}</dt>
-              <dd>
-                {agreement.parties
-                  .filter((party) => party.role === role)
-                  .map((party) =>
-                    party.organization ? `${party.name} (${party.organization})` : party.name,
-                  )
-                  .join('; ')}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <p className="agr-doc__text">{effectiveSentence(agreement)}</p>
-
-        <h3 className="agr-doc__heading">Service levels</h3>
-        {agreement.terms.length === 0 ? (
-          <p className="agr-doc__text">No service levels have been agreed.</p>
-        ) : (
-          <ol className="agr-doc__clauses">
-            {agreement.terms.map((term, index) => (
-              <li
-                key={term.id ?? index}
-                className="agr-doc__clause"
-                data-testid={`agr-preview-clause-${index}`}
-              >
-                <h4 className="agr-doc__clause-title">
-                  {index + 1}. {termHeading(term)}
-                </h4>
-                <p className="agr-doc__text">{clauseSentences(term).join(' ')}</p>
-              </li>
-            ))}
-          </ol>
-        )}
-
-        {paragraphs.length ? (
-          <section aria-labelledby="agr-doc-legal" data-testid="agr-preview-legal">
-            <h3 id="agr-doc-legal" className="agr-doc__heading">
-              Terms and conditions
-            </h3>
-            {paragraphs.map((paragraph, index) => (
-              <p key={index} className="agr-doc__text agr-doc__legal">
-                {paragraph}
-              </p>
-            ))}
-          </section>
-        ) : null}
-      </article>
+      <AgreementDocument agreement={agreement} />
       <LegalTextDialog
         open={editing}
         onOpenChange={setEditing}

@@ -13,9 +13,10 @@ changed during negotiation and who moved the agreement on.
 Open them under **Ship → Agreements**, where the [SLA terms editor](sla-terms-editor.mdx) writes an
 agreement's clauses and previews them as a document, or use the [REST API](/reference/rest/agreements).
 Start a draft from one of the [agreement templates](agreement-templates.mdx), or create one with the
-REST API. An agreement's **Negotiate** tab submits it for review, collects comments, proposals and
-each party's approval, and activates it: see [Negotiate an agreement](negotiate-an-agreement.mdx).
-Terminating an agreement is REST-only for now.
+REST API. An agreement's **Negotiate** tab submits it for review and collects comments, proposals and
+each party's approval: see [Negotiate an agreement](negotiate-an-agreement.mdx). Its **Sign** tab
+then takes each party's signature, and the last one activates it: see
+[Sign an agreement](sign-an-agreement.mdx). Terminating an agreement is REST-only for now.
 
 :::note Agreements and Contracts
 An agreement is a promise between organizations about how an API is run: its uptime, its latency,
@@ -90,23 +91,26 @@ the old fields.
 ## Lifecycle
 
 ```text
-draft ──submit──▶ in_review ──activate──▶ active ──terminate──▶ terminated
+draft ──submit──▶ in_review ──last signature──▶ active ──terminate──▶ terminated
 ```
 
 | Action | Route | From | To |
 |---|---|---|---|
 | Create | `POST /v1/tenants/{tenant}/agreements` | — | `draft` |
 | Submit | `POST …/agreements/{id}/submit` | `draft` | `in_review` |
-| Activate | `POST …/agreements/{id}/activate` | `in_review` | `active` |
+| Sign | `POST …/agreements/{id}/sign` | `in_review` | `active`, when it is the last required signature |
 | Terminate | `POST …/agreements/{id}/terminate` | `active` | `terminated` |
 
 Any other move is refused with `409` and the code `invalid_transition`; the answer names the
-agreement's current `status`. You cannot activate a draft without submitting it first. Each move
+agreement's current `status`. You cannot sign a draft without submitting it first. Each move
 takes an optional `reason`, kept with the move.
 
-**Activate** also needs every provider and every consumer to have approved the agreement's current
-version. Until then it answers `409 approvals_incomplete`, and `missing` names the parties it is
-waiting for. See [Negotiate an agreement](negotiate-an-agreement.mdx).
+An agreement becomes **active** by being signed. Every provider and every consumer first approves
+the current version, then signs it; the last required signature activates the agreement and stores
+a signed PDF. See [Negotiate an agreement](negotiate-an-agreement.mdx) and
+[Sign an agreement](sign-an-agreement.mdx). `POST …/agreements/{id}/activate` remains, and answers
+`409 approvals_incomplete` or `409 signatures_incomplete` (with `missing` naming the parties) for an
+agreement in review that is not fully signed.
 
 Only a **draft** can be edited (`PUT`, or `PATCH` to change only some fields) or deleted
 (`DELETE`); for any other status they answer `409 agreement_not_a_draft`. An agreement in review
@@ -124,9 +128,9 @@ its content), so you can show what the terms were at any point. List them with
 `GET …/agreements/{id}/versions` (newest first) and read one with `GET …/versions/{number}`.
 
 The **events** of an agreement, `GET …/agreements/{id}/events`, list what happened to it, newest
-first: `create`, `update`, `submit`, `propose`, `approve`, `activate` and `terminate`, each with the
-status before and after, the version, who did it and the reason given. An `approve` event also
-names the `party` approved for.
+first: `create`, `update`, `submit`, `propose`, `approve`, `sign`, `activate` and `terminate`, each with the
+status before and after, the version, who did it and the reason given. An `approve` or `sign` event also
+names the `party` it is for.
 
 A read answers `ETag: "v<number>"`. Send it back as `If-Match` on an edit: if someone else edited the
 draft in between, the edit is refused with `412` and the current version, so nothing is overwritten. A
@@ -186,8 +190,14 @@ curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/approve" \
 curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/approve" \
   -H "Authorization: Bearer $APIOME_API_KEY" -H "Content-Type: application/json" \
   -d '{"party": "Globex"}'
-# …then it can be activated.
-curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$ID/activate" \
+```
+
+Once both have approved, each party signs on the agreement's **Sign** tab — a signature needs a
+signed-in person, so an API key cannot sign — and the last signature activates the agreement. Then
+download what was signed:
+
+```bash
+curl -o orders-api-sla-signed.pdf "$APIOME_URL/v1/tenants/acme/agreements/$ID/signed-document" \
   -H "Authorization: Bearer $APIOME_API_KEY"
 ```
 
@@ -198,12 +208,12 @@ Agreements have their own permission, **Agreements** (`agreements`), in the
 
 | Permission | Allows | Built-in roles |
 |---|---|---|
-| **View** | List and read agreements, their versions, events, comments and approvals, and the agreement templates | Owner, Admin, Editor, Viewer |
+| **View** | List and read agreements, their versions, events, comments, approvals and signatures, the signed PDF, and the agreement templates | Owner, Admin, Editor, Viewer |
 | **Create** | Create a draft, also from a [template](agreement-templates.mdx); save an agreement as a template | Owner, Admin, Editor |
-| **Edit** | Edit a draft (and its terms in the editor); submit, comment, propose, approve, activate and terminate | Owner, Admin, Editor |
+| **Edit** | Edit a draft (and its terms in the editor); submit, comment, propose, approve, sign and terminate | Owner, Admin, Editor |
 | **Delete** | Delete a draft | Owner, Admin |
 
 An [API key](../../workspace/api-keys.mdx#scopes) needs `agreements:read` for the reads and
-`agreements:write` for creating, editing and moving agreements. Deleting a draft needs a
+`agreements:write` for creating, editing and moving agreements. Signing needs a signed-in member, not a key. Deleting a draft needs a
 full-access key. Every change is recorded in the
 [Access audit](../../govern/access-audit.mdx#agreements-events).

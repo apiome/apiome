@@ -1,7 +1,8 @@
 /**
  * The Negotiate tab — CAG-1.4 (#6978), the Contract Negotiation Workflow:
  * * the tab row with Negotiate current, the approval checklist (who approved which version) and
- *   **Activate agreement**, which waits for every required party;
+ *   **Sign agreement**, which waits for every required party and then opens the Sign tab
+ *   (CAG-1.5, #6979);
  * * **Approve for …**: the dialog records the approval of the version on screen, with a note;
  * * a clause's comment icon opens a popover with its threads; a comment and a reply are sent with
  *   the clause or the thread they belong to; the general discussion comments on the agreement;
@@ -304,11 +305,6 @@ function respond({ method, url, body }: Call): Answer {
     approvals = { ...approvals, status: 'in_review' };
     return ok(current);
   }
-  if (method === 'POST' && url === `${BASE}/activate`) {
-    current = { ...current, status: 'active' };
-    approvals = { ...approvals, status: 'active' };
-    return ok(current);
-  }
   return {
     status: 404,
     body: { success: false, error: `No double for ${method} ${url}` },
@@ -380,10 +376,10 @@ describe('the Negotiate tab', () => {
     expect(observer).toHaveTextContent('Observer: follows the agreement and does not approve.');
     expect(within(observer).queryByRole('button')).not.toBeInTheDocument();
 
-    // Activation waits, and says for whom.
-    const activate = screen.getByTestId('agn-activate');
-    expect(activate).toBeDisabled();
-    expect(activate).toHaveAttribute('title', 'Waiting for the approval of Acme.');
+    // Signing waits, and says for whom.
+    const sign = screen.getByTestId('agn-sign');
+    expect(sign).toBeDisabled();
+    expect(sign).toHaveAttribute('title', 'Waiting for the approval of Acme.');
 
     // The current version came from a proposal: version 2 beside version 3.
     expect(screen.getByRole('heading', { name: 'What changed in version 3' })).toBeInTheDocument();
@@ -437,7 +433,7 @@ describe('the Negotiate tab', () => {
     writeA11yFixture('agreement-negotiate', liveMarkup(container.firstElementChild!));
   });
 
-  it('records an approval of the version on screen, with a note, then lets the agreement activate', async () => {
+  it('records an approval of the version on screen, with a note, then opens signing', async () => {
     await openNegotiate();
     fireEvent.click(screen.getByTestId('agn-check-0-approve'));
     const dialog = await screen.findByTestId('agn-approve-dialog');
@@ -462,21 +458,17 @@ describe('the Negotiate tab', () => {
     ]);
     expect(screen.getByTestId('agn-check-0')).toHaveAttribute('data-state', 'approved');
     expect(screen.getByTestId('agn-approvals-summary')).toHaveTextContent(
-      'Every required party has approved version 3. The agreement can be activated.',
+      'Every required party has approved version 3. The agreement can be signed.',
     );
     expect(screen.getByTestId('agn-status')).toHaveTextContent('Approval recorded.');
 
-    const activate = screen.getByTestId('agn-activate');
-    expect(activate).toBeEnabled();
-    fireEvent.click(activate);
-    await waitFor(() => expect(screen.getByTestId('agr-status')).toHaveTextContent('Active'));
-    expect(posts()[1]).toEqual({
-      method: 'POST',
-      url: `${BASE}/activate`,
-      body: null,
-    });
-    expect(await screen.findByTestId('agn-closed')).toHaveTextContent('The negotiation is closed');
-    expect(screen.queryByTestId('agn-activate')).not.toBeInTheDocument();
+    // CAG-1.5: nothing activates from here. The approved version is signed on the Sign tab.
+    const sign = screen.getByTestId('agn-sign');
+    expect(sign.tagName).toBe('A');
+    expect(sign).toHaveAttribute('href', `/ade/dashboard/agreements/${ID}/sign`);
+    expect(sign).toHaveTextContent('Sign agreement');
+    expect(posts()).toHaveLength(1);
+    expect(screen.getByTestId('agr-status')).toHaveTextContent('In review');
   });
 
   it('keeps the approval dialog open on a refusal, and reloads when a proposal got in first', async () => {
@@ -520,29 +512,6 @@ describe('the Negotiate tab', () => {
         true,
       ),
     );
-  });
-
-  it('says who an activation is waiting for when REST refuses it', async () => {
-    await openNegotiate(AGREEMENT, {
-      ...APPROVALS,
-      complete: true,
-      missing: [],
-    });
-    override = (call) =>
-      call.url.endsWith('/activate')
-        ? {
-            status: 409,
-            body: {
-              success: false,
-              code: 'approvals_incomplete',
-              error: 'Version 3 is not approved by every required party; waiting for Acme.',
-              missing: ['Acme'],
-            },
-          }
-        : null;
-    fireEvent.click(screen.getByTestId('agn-activate'));
-    expect(await screen.findByTestId('agn-notice')).toHaveTextContent('waiting for Acme');
-    expect(screen.getByTestId('agr-status')).toHaveTextContent('In review');
   });
 });
 
@@ -686,7 +655,7 @@ describe('proposals', () => {
       await screen.findByRole('heading', { name: 'Approvals for version 4' }),
     ).toBeInTheDocument();
     expect(screen.getByTestId('agn-check-1')).toHaveAttribute('data-state', 'waiting');
-    expect(screen.getByTestId('agn-activate')).toBeDisabled();
+    expect(screen.getByTestId('agn-sign')).toBeDisabled();
   });
 
   it('proposes a removal and a new clause', async () => {
@@ -782,7 +751,7 @@ describe('outside review', () => {
     comments = [];
     await openNegotiate({ ...AGREEMENT, status: 'draft', version: 1 }, NOBODY);
     expect(screen.getByTestId('agn-draft')).toHaveTextContent('This agreement is a draft.');
-    expect(screen.queryByTestId('agn-activate')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agn-sign')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agn-check-0-approve')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agn-propose-clause')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agn-general-send')).not.toBeInTheDocument();
@@ -802,7 +771,7 @@ describe('outside review', () => {
       { ...APPROVALS, complete: true, missing: [] },
     );
     expect(screen.getByTestId('agn-closed')).toBeInTheDocument();
-    expect(screen.queryByTestId('agn-activate')).not.toBeInTheDocument();
+    expect(screen.queryByTestId('agn-sign')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agn-clause-0-propose')).not.toBeInTheDocument();
     expect(screen.queryByTestId('agn-general-send')).not.toBeInTheDocument();
     fireEvent.click(screen.getByTestId('agn-clause-0-comments'));

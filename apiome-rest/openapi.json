@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.766.0",
+    "version": "1.767.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -35846,7 +35846,7 @@
           "agreements"
         ],
         "summary": "Activate an agreement",
-        "description": "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party \u2014 each provider and each consumer \u2014 must have approved the current version (`POST \u2026/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "description": "Move an agreement in review to `active`. A draft must be submitted first: any status but `in_review` is `409 invalid_transition`. Every required party \u2014 each provider and each consumer \u2014 must have approved the current version (`POST \u2026/approve`); otherwise `409 approvals_incomplete`, with the parties still `missing`. Every required party must then have signed it (`POST \u2026/sign`); otherwise `409 signatures_incomplete`, with the parties still `missing`. The last signature activates the agreement itself, so this call is not needed: it answers what an agreement in review is still waiting for. Requires `agreements:edit`; API keys need `agreements:write`.",
         "operationId": "activate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__activate_post",
         "parameters": [
           {
@@ -37043,6 +37043,310 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for readanagreementsapprovalstateresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/sign": {
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Sign the current version for a party",
+        "description": "Record a party's signature of the agreement's current version: click-to-sign consent, not a cryptographic signature. A signed-in workspace member who may edit agreements signs on the party's behalf, with their name and title; the signature keeps who signed, when, from which address, and the acknowledgment text. `acknowledged` must be `true` (`422`). Send the `version` you read: the call is `412` when a proposal has moved the agreement on.\n\nAn agreement is signed while it is in review (`409 agreement_not_in_review`) and once every required party has approved the current version (`409 approvals_incomplete`, with the parties still `missing`). Only a provider or a consumer signs (`422 party_does_not_sign` for an observer, `422 unknown_party` for a name the agreement does not have), once per version (`409 already_signed`). Signatures are never changed or deleted.\n\nWhen the last required party signs, the agreement becomes `active` in the same call and its signed PDF is stored (`signed_document`). Requires `agreements:edit`. API keys cannot sign (`403 signature_needs_user`).",
+        "operationId": "sign_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__sign_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Signthecurrentversionforapartyauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Signthecurrentversionforapartyauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Signthecurrentversionforaparty Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Signthecurrentversionforaparty Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AgreementSignBody",
+                "description": "Request body for signthecurrentversionforapartyrequest."
+              }
+            }
+          },
+          "description": "Request body for sign the current version for a party."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for sign the current version for a party.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementSignaturesOut",
+                  "description": "Response payload for signthecurrentversionforapartyresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for signthecurrentversionforapartyresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/signatures": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Read an agreement's signatures",
+        "description": "The signing checklist: one row per party saying whether it has signed the current version and who signed \u2014 and `signatures`, every signature recorded, with the signer, the time, the address and the acknowledgment text. `can_sign` is true while the agreement is in review and its current version is approved; `complete` when every required party (each provider and consumer) has signed, which is what activates the agreement. `signed_document` describes the stored PDF once there is one. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "read_agreement_signatures_v1_tenants__tenant_slug__agreements__agreement_id__signatures_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementssignaturesauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementssignaturesauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementssignatures Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementssignatures Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read an agreement's signatures.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AgreementSignaturesOut",
+                  "description": "Response payload for readanagreementssignaturesresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readanagreementssignaturesresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/signed-document": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Download an agreement's signed PDF",
+        "description": "The PDF stored when the last required party signed: the signed version's parties, dates, service levels and legal text, then one signature block per party (signer, time, address, acknowledgment). The bytes never change; `X-Content-SHA256` carries their SHA-256, the `sha256` of `GET \u2026/signatures`. `404 signed_document_not_found` for an agreement that signatures have not activated. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "download_agreement_signed_document_v1_tenants__tenant_slug__agreements__agreement_id__signed_document_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Downloadanagreementssigned Pdfauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Downloadanagreementssigned Pdfauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Downloadanagreementssigned Pdfxapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Downloadanagreementssigned Pdfxapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The signed agreement as a PDF.",
+            "content": {
+              "application/pdf": {}
+            }
+          },
+          "404": {
+            "description": "No such agreement, or it has no signed document."
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for downloadanagreementssigned pdfresponse422."
                 }
               }
             }
@@ -175201,10 +175505,11 @@
               "activate",
               "terminate",
               "propose",
-              "approve"
+              "approve",
+              "sign"
             ],
             "title": "Action",
-            "description": "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4).",
+            "description": "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` records a party's signature (CAG-1.5).",
             "example": "create"
           },
           "from_status": {
@@ -175275,7 +175580,7 @@
               }
             ],
             "title": "Party",
-            "description": "For `approve`, the party the approval is for."
+            "description": "For `approve` and `sign`, the party it is for."
           },
           "actor": {
             "anyOf": [
@@ -175803,6 +176108,396 @@
         ],
         "title": "AgreementPartyApprovalOut",
         "description": "One party's place in the approval checklist."
+      },
+      "AgreementPartySignatureOut": {
+        "properties": {
+          "party": {
+            "type": "string",
+            "title": "Party",
+            "description": "Party.",
+            "example": "example"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "provider",
+              "consumer",
+              "observer"
+            ],
+            "title": "Role",
+            "description": "Role.",
+            "example": "provider"
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "description": "Whether activation needs this party's signature (providers and consumers).",
+            "example": false
+          },
+          "signed": {
+            "type": "boolean",
+            "title": "Signed",
+            "description": "Whether the party has signed the current version.",
+            "example": false
+          },
+          "signer_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement party signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party signature."
+              }
+            ],
+            "title": "Signer Name",
+            "description": "Who signed the current version for the party."
+          },
+          "signer_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement party signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party signature."
+              }
+            ],
+            "title": "Signer Title",
+            "description": "Signer Title."
+          },
+          "signed_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for agreement party signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement party signature."
+              }
+            ],
+            "title": "Signed At",
+            "description": "Signed At timestamp (ISO 8601)."
+          }
+        },
+        "type": "object",
+        "required": [
+          "party",
+          "role",
+          "required",
+          "signed"
+        ],
+        "title": "AgreementPartySignatureOut",
+        "description": "One party's place in the signing checklist."
+      },
+      "AgreementSignBody": {
+        "properties": {
+          "party": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Party",
+            "description": "The name of the party the signature is for: a provider or a consumer of the agreement.",
+            "examples": [
+              "Globex"
+            ]
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version",
+            "description": "The version being signed \u2014 the one the signer read. When it is no longer the current one the call is `412`, so nobody signs terms they have not read.",
+            "examples": [
+              3
+            ]
+          },
+          "signer_name": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Signer Name",
+            "description": "The signer's full name, as it appears in the signature block.",
+            "examples": [
+              "Ada Lovelace"
+            ]
+          },
+          "signer_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 200,
+                "description": "Request body for agreement sign."
+              },
+              {
+                "type": "null",
+                "description": "Request body for agreement sign."
+              }
+            ],
+            "title": "Signer Title",
+            "description": "The signer's title at the party, e.g. `VP Engineering`.",
+            "examples": [
+              "VP Engineering"
+            ]
+          },
+          "acknowledged": {
+            "type": "boolean",
+            "title": "Acknowledged",
+            "description": "Must be `true`: the signer ticked the legal acknowledgment (`acknowledgment_text` of `GET \u2026/signatures`). Anything else is `422`.",
+            "examples": [
+              true
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "party",
+          "version",
+          "signer_name",
+          "acknowledged"
+        ],
+        "title": "AgreementSignBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/sign``."
+      },
+      "AgreementSignatureOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "Stable resource identifier.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "party": {
+            "type": "string",
+            "title": "Party",
+            "description": "Party.",
+            "example": "example"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version signed.",
+            "example": 1
+          },
+          "signer_name": {
+            "type": "string",
+            "title": "Signer Name",
+            "description": "The signer's name, as written in the signature block.",
+            "example": "Example"
+          },
+          "signer_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement signature."
+              }
+            ],
+            "title": "Signer Title",
+            "description": "Signer Title."
+          },
+          "signer": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement signature."
+              }
+            ],
+            "title": "Signer",
+            "description": "The signer's account (email)."
+          },
+          "signed_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Signed At",
+            "description": "Signed At timestamp (ISO 8601).",
+            "example": "2026-12-04T16:35:19Z"
+          },
+          "ip_address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for agreement signature."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement signature."
+              }
+            ],
+            "title": "Ip Address",
+            "description": "The address the signature came from; `null` when it could not be established."
+          },
+          "acknowledgment_text": {
+            "type": "string",
+            "title": "Acknowledgment Text",
+            "description": "The legal acknowledgment the signer ticked, word for word.",
+            "example": "example"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "party",
+          "version",
+          "signer_name",
+          "signed_at",
+          "acknowledgment_text"
+        ],
+        "title": "AgreementSignatureOut",
+        "description": "One recorded signature. Signatures are immutable."
+      },
+      "AgreementSignaturesOut": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "active",
+              "expired",
+              "terminated",
+              "violated"
+            ],
+            "title": "Status",
+            "description": "Status.",
+            "example": "draft"
+          },
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The agreement's current version \u2014 the one the checklist is about.",
+            "example": 1
+          },
+          "can_sign": {
+            "type": "boolean",
+            "title": "Can Sign",
+            "description": "Whether a party can sign now: the agreement is in review and its current version is approved.",
+            "example": false
+          },
+          "approvals_missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Approvals Missing",
+            "description": "For an agreement in review, the required parties that have not approved the current version.",
+            "maxItems": 1000
+          },
+          "complete": {
+            "type": "boolean",
+            "title": "Complete",
+            "description": "Whether every required party has signed the current version.",
+            "example": false
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "The required parties that have not signed the current version.",
+            "maxItems": 1000
+          },
+          "parties": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementPartySignatureOut"
+            },
+            "type": "array",
+            "title": "Parties",
+            "description": "The checklist, in the agreement's party order.",
+            "maxItems": 1000
+          },
+          "signatures": {
+            "items": {
+              "$ref": "#/components/schemas/AgreementSignatureOut"
+            },
+            "type": "array",
+            "title": "Signatures",
+            "description": "Every signature recorded, newest version first (the newest 1,000).",
+            "maxItems": 1000
+          },
+          "acknowledgment_text": {
+            "type": "string",
+            "title": "Acknowledgment Text",
+            "description": "The legal acknowledgment a signer accepts with `acknowledged: true`.",
+            "example": "example"
+          },
+          "signed_document": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AgreementSignedDocumentOut"
+              },
+              {
+                "type": "null",
+                "description": "Response payload for agreement signatures."
+              }
+            ],
+            "description": "The stored signed PDF; `null` until the agreement is activated by its signatures."
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "version",
+          "can_sign",
+          "approvals_missing",
+          "complete",
+          "missing",
+          "parties",
+          "signatures",
+          "acknowledgment_text"
+        ],
+        "title": "AgreementSignaturesOut",
+        "description": "An agreement's signing state."
+      },
+      "AgreementSignedDocumentOut": {
+        "properties": {
+          "version": {
+            "type": "integer",
+            "title": "Version",
+            "description": "The version the PDF shows \u2014 the one that was signed and activated.",
+            "example": 1
+          },
+          "sha256": {
+            "type": "string",
+            "title": "Sha256",
+            "description": "SHA-256 (hex) of the PDF.",
+            "example": "example"
+          },
+          "bytes": {
+            "type": "integer",
+            "title": "Bytes",
+            "description": "The PDF's size in bytes.",
+            "example": 1
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At",
+            "description": "Creation timestamp (ISO 8601).",
+            "example": "2026-07-12T00:00:00Z"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version",
+          "sha256",
+          "bytes",
+          "created_at"
+        ],
+        "title": "AgreementSignedDocumentOut",
+        "description": "The stored signed PDF, without its bytes (`GET \u2026/signed-document` downloads it)."
       },
       "AgreementProposeBody": {
         "properties": {
