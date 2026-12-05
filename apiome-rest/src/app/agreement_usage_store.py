@@ -723,6 +723,7 @@ def report_usage(
             "alerts": alerts,
             "breaches": [alert["breach_id"] for alert in alerts if alert["breach_id"]],
             "moved": moved,
+            "from_status": locked["status"],
             "agreement": agreement,
         }
 

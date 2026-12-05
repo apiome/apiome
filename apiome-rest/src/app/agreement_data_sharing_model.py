@@ -317,7 +317,8 @@ def build_spec(
         ``{format, enabled, disabled_reason, agreement, shares}``: ``enabled`` is whether the sharing
         is in force (:func:`sharing_state`, CAG-2.3); per share the class address, the JSON Schema
         ``$id``, the included properties with their types, the access level, the handling
-        requirements and the daily usage limits (CAG-2.4).
+        requirements, the daily usage limits (CAG-2.4) and whether a consent revocation suspended
+        the share (CAG-2.5) — an enforcement tool stops sharing a suspended class.
     """
 
     def _iso(value: Any) -> Optional[str]:
@@ -340,6 +341,7 @@ def build_spec(
                 "access_level": element["access_level"],
                 "handling_requirements": dict(element["handling_requirements"]),
                 "usage_limits": usage_limits_of(element.get("usage_limits")),
+                "suspended": bool(element.get("suspended")),
             }
         )
     enabled, disabled_reason = sharing_state(str(agreement["status"]))

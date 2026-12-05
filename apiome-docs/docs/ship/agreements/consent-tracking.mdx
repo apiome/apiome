@@ -20,7 +20,9 @@ You work on the agreement's **Consent** tab, or with the [REST API](/reference/r
 - **Append-only.** A grant is never edited. Revoking it, or its expiry, adds a new entry to the log,
   so the log always shows what was true at any time.
 - **When it can be recorded.** Consent is recorded while the agreement is **In review**,
-  **Active** or **Violated**. It can be revoked whatever the agreement's status.
+  **Active**, **Partially active** or **Violated**. It can be revoked whatever the agreement's
+  status — and revoking sends a data recall (see
+  [Consent revocation and data recall](consent-revocation-and-data-recall.mdx)).
 
 Each grant holds:
 
@@ -37,7 +39,7 @@ Each grant holds:
 
 ## See where consent stands
 
-<Screenshot id="agreement-consent" alt="The Consent tab of Acme ↔ Globex Customer Data, status Active, with the tabs Terms, Data sharing, Consent, Usage, Preview, Negotiate, Sign and Renewal. Consent, with Export CSV, Export JSON and Record consent buttons. A summary: Consent status Partial — some shared classes have no active consent; Classes consented 1 of 2, 2 active grants; Expiring within 30 days 1. Shared classes: crm · 2.1.0 · Customer, Consented, 2 active grants, 1 expiring soon, next expiry Dec 20, 2026; crm · 2.1.0 · Order, Missing. Then the Consent log, showing All grants: Globex Corporation (Organization · CRM-20417), Contractual obligation, granted Mar 2, 2026, Active, expires Mar 1, 2027, 2 links; Ada Byron (Data subject), Explicit opt-in, Active, expires Dec 20, 2026; Charles Babbage (Data subject), Implied, Revoked Nov 18, 2026. Each row has a View button." />
+<Screenshot id="agreement-consent" alt="The Consent tab of Acme ↔ Globex Customer Data (Acme ↔ Globex, Initech), status Active, with the tabs Terms, Data sharing, Consent, Usage, Preview, Negotiate, Sign and Renewal. Consent, with Export CSV, Export JSON and Record consent buttons. A summary: Consent status Partial — some shared classes have no active consent; Classes consented 1 of 2, 2 active grants; Expiring within 30 days 1. Shared classes: crm · 2.1.0 · Customer, Consented, 2 active grants, 1 expiring soon, next expiry Dec 20, 2026; crm · 2.1.0 · Order, Missing. Then Data recall, showing Open notices: crm · 2.1.0 · Customer — Charles Babbage revoked consent: Withdrew consent by email — for Globex, Initech, due Dec 18, 2026 with 14 days left, Acknowledged by Globex, with a Confirm deletion button. Then the Consent log, showing All grants: Globex Corporation (Organization · CRM-20417), Contractual obligation, granted Mar 2, 2026, Active, expires Mar 1, 2027, 2 links; Ada Byron (Data subject), Explicit opt-in, Active, expires Dec 20, 2026; Charles Babbage (Data subject), Implied, Revoked Nov 18, 2026. Each row has a View button." />
 
 1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
 2. **Click "Consent"** in the tab row.
@@ -51,8 +53,8 @@ The summary shows the agreement's **Consent status**:
 | **Missing** | No shared class has active consent yet. |
 | **No data shared** | The agreement shares no class, so it needs no consent. Name the classes on the **Data sharing** tab first. |
 
-**Shared classes** lists each class with **Consented** or **Missing**, its active grants and the
-soonest one expires. The **Consent log** lists every grant, newest first. Use **Show** to see only
+**Shared classes** lists each class with **Consented**, **Missing** or **Suspended** (a revocation
+took its last active consent), its active grants and the soonest one expires. The **Consent log** lists every grant, newest first. Use **Show** to see only
 **Active**, **Expired** or **Revoked** grants.
 
 ## Record consent
@@ -76,10 +78,12 @@ says why. If someone gives consent again, record a new grant: the log keeps both
 <Screenshot id="agreement-consent-grant" alt="The grant dialog for Globex Corporation: Consent to share crm · 2.1.0 · Customer, status Active. Party type Organization, Reference CRM-20417, Collection method Contractual obligation, Granted Mar 2, 2026, Expires Mar 1, 2027, Note Signed DPA on file. Evidence: two links. Log: Granted Mar 2, 2026 by ada@acme.example. Revoke consent and Close buttons." />
 
 1. **Click "View"** on a grant. The dialog shows what it covers, its evidence links and its log.
-2. To withdraw it, **click "Revoke consent"**, type the **Reason for revoking** and **click
-   "Revoke consent"** again.
+2. To withdraw it, **click "Revoke consent"**. The **Revoke consent?** confirm asks for the
+   **Reason for revoking** and a **Deletion deadline**, then **click "Revoke and send recall"**.
 
-The grant then reads **Revoked**, and its log shows who revoked it, when and why. A grant that is
+The grant then reads **Revoked**, and its log shows who revoked it, when and why. Revoking also
+sends the consumer parties a data recall notice and can suspend the class — see
+[Consent revocation and data recall](consent-revocation-and-data-recall.mdx). A grant that is
 already revoked or expired cannot be revoked again.
 
 ## Expiry and renewal notices
@@ -97,7 +101,7 @@ When the agreement itself expires, its data sharing is disabled and every active
 
 :::note Who is emailed
 Notices go to the workspace members who took part in the agreement — who created, edited,
-negotiated or signed it, or recorded or revoked its consent. The granting party is a name, not a
+negotiated or signed it, recorded or revoked its consent, or recorded a data recall step. The granting party is a name, not a
 mailbox, so it is never emailed. With no mail server configured, nothing is sent.
 :::
 
@@ -122,7 +126,7 @@ apiome.agreement-consent-log/v1`, the agreement and the same `entries`. An expor
 | `GET …/agreements/{id}/consent` | The grants, newest first. `status` keeps `active`, `expired` or `revoked`; `class_schema_id` keeps one class. Paged with `limit` and `cursor`. |
 | `GET …/agreements/{id}/consent/status` | The aggregate status — `all_consented`, `partial`, `missing` or `no_data_sharing` — and each shared class. |
 | `GET …/agreements/{id}/consent/{grant}` | One grant with its log. |
-| `POST …/agreements/{id}/consent/{grant}/revoke` | Revoke a grant; `reason` is required. |
+| `POST …/agreements/{id}/consent/{grant}/revoke` | Revoke a grant; `reason` is required, `recall_deadline_days` sets the [data recall](consent-revocation-and-data-recall.mdx) deadline (default 30). |
 | `GET …/agreements/{id}/consent/export?format=csv` | Download the log as CSV, or `format=json`. |
 
 ```bash
@@ -137,7 +141,7 @@ curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/consent" \
 
 | Answer | When |
 |---|---|
-| `409 agreement_not_open_for_consent` | The agreement is not in review, active or violated. |
+| `409 agreement_not_open_for_consent` | The agreement is not in review, active, partially active or violated. |
 | `409 consent_not_active` | The grant was already revoked or has expired. |
 | `422 unknown_shared_class` | The agreement's data sharing names no class with that `class_schema_id`. |
 | `422 granted_in_future` | `granted_at` is in the future. |

@@ -405,13 +405,55 @@
     },
     {
       "id": "consent-revoke",
-      "label": "Revoke consent",
+      "label": "Revoke consent and send the data recall",
       "issue": 6982,
       "method": "POST",
       "path": "/v1/tenants/{tenant}/agreements/{agreement}/consent/{grant}/revoke",
       "permission": "agreements:edit",
       "scope": "agreements:write",
       "audit": "agreements.consent.revoke"
+    },
+    {
+      "id": "recall-list",
+      "label": "List an agreement's data recall notices",
+      "issue": 6985,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/recall-notices",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "recall-read",
+      "label": "Read a data recall notice",
+      "issue": 6985,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/recall-notices/{notice}",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "returns": "one notice"
+    },
+    {
+      "id": "recall-acknowledge",
+      "label": "Acknowledge a data recall notice for a consumer party",
+      "issue": 6985,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/recall-notices/{notice}/acknowledge",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.recall.acknowledge"
+    },
+    {
+      "id": "recall-confirm-deletion",
+      "label": "Confirm the deletion of recalled data for a consumer party",
+      "issue": 6985,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/consent/{grant}/confirm-deletion",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.recall.confirm_deletion"
     },
     {
       "id": "renewal-config-read",

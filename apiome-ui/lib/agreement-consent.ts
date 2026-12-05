@@ -68,6 +68,8 @@ export interface ConsentClass {
   active_grants: number;
   expiring_soon: number;
   next_expiry?: string | null;
+  /** A revocation took the class's last consent: its sharing is suspended (CAG-2.5, #6985). */
+  suspended?: boolean;
 }
 
 /** `GET …/consent/status`. */
@@ -80,6 +82,8 @@ export interface ConsentSummary {
   classes_consented: number;
   active_grants: number;
   expiring_soon: number;
+  /** Shared classes suspended by a revocation (CAG-2.5). */
+  classes_suspended?: number;
   classes: ConsentClass[];
 }
 
@@ -343,27 +347,6 @@ export function pickConsentGrant(
   )
     return { ok: false, error: 'evidence_urls must be a list of links.' };
   return { ok: true, body: doc };
-}
-
-/**
- * Check a `POST /api/agreements/[id]/consent/[grantId]/revoke` body: a non-blank `reason`.
- *
- * @param body - The parsed request body.
- * @returns The reason, or why the body is refused.
- */
-export function pickRevokeBody(
-  body: unknown,
-): { ok: true; reason: string } | { ok: false; error: string } {
-  if (!body || typeof body !== 'object' || Array.isArray(body))
-    return { ok: false, error: 'Send a JSON object.' };
-  const doc = body as Record<string, unknown>;
-  const extra = Object.keys(doc).find((key) => key !== 'reason');
-  if (extra) return { ok: false, error: `${extra} is not a field of a revocation.` };
-  if (typeof doc.reason !== 'string' || !doc.reason.trim())
-    return { ok: false, error: 'Say why consent is revoked.' };
-  if (doc.reason.length > 1000)
-    return { ok: false, error: 'The reason is at most 1000 characters.' };
-  return { ok: true, reason: doc.reason.trim() };
 }
 
 /**

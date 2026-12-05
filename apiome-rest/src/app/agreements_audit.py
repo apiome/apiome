@@ -21,7 +21,10 @@ Action                           When
 ``agreements.data_sharing.define``  A draft's data sharing is defined (CAG-2.1, #6981; a new version).
 ``agreements.data_sharing.update``  A draft's data sharing is replaced or removed (CAG-2.1; a new version).
 ``agreements.consent.record``    A consent grant for a shared class is recorded (CAG-2.2, #6982).
-``agreements.consent.revoke``    A consent grant is revoked (CAG-2.2; a new log entry).
+``agreements.consent.revoke``    A consent grant is revoked (CAG-2.2; a new log entry), its recall sent (CAG-2.5).
+``agreements.recall.acknowledge``  A consumer party acknowledged a data recall (CAG-2.5, #6985).
+``agreements.recall.confirm_deletion``  A consumer party confirmed recalled data is deleted (CAG-2.5).
+``agreements.recall.escalate``   The lifecycle engine escalates an overdue data recall (CAG-2.5).
 ``agreements.renewal.configure``  An agreement's renewal settings are saved (CAG-2.3, #6983).
 ``agreements.renewal.renew``     A manual renewal starts: a successor draft is created (CAG-2.3).
 ``agreements.renewal.opt_out``   A party opts out of an agreement's auto-renewal (CAG-2.3).
@@ -41,10 +44,15 @@ grant) — never the granting party or the reason, which stay in ``agreement_con
 row names its ``renewal_id`` (and, for a manual renewal, the ``successor_id`` draft; for an opt-out,
 the ``party``) — never the reason. A usage report's row counts the ``events`` it recorded and names
 the ``breach_ids`` it opened (and the move to ``violated``) — never the accessing party or the
-detail, which stay in ``agreement_usage_event``. The lifecycle engine's own moves (``renew``, ``expire``,
-``violate``, ``restore``), the auto-renewals it schedules and consent expiries have no caller to
-audit: they are ``agreement_event`` rows, ``agreement_renewal`` rows and ``expired`` entries of the
-consent log.
+detail, which stay in ``agreement_usage_event``. A recall row (CAG-2.5) names its ``recall_notice_id``
+and ``consent_id``, the consumer ``party`` of an acknowledgement or a confirmation, and — for a
+revocation that moved the agreement (to ``partially_active`` or ``terminated``) or an escalation —
+the status it went from and to and the ``breach_id`` the escalation opened; never the reason or the
+note, which stay in ``agreement_consent`` and ``agreement_recall_notice``. The lifecycle engine's own
+moves (``renew``, ``expire``, ``violate``, ``restore``, ``suspend``, ``reinstate``), the
+auto-renewals it schedules and consent expiries have no caller to audit: they are ``agreement_event``
+rows, ``agreement_renewal`` rows and ``expired`` entries of the consent log. Its one audited act is
+escalating an overdue recall (:data:`ENGINE_AUDIT_ACTIONS`, :func:`record_engine_agreement_audit`).
 A template's row targets ``agreement_template/{id}`` and names the agreement it was saved from, if
 any. Auditing is best-effort: a failed insert is logged and never fails the change.
 ``docs/agreements-permission-matrix.json`` names the action each write route records.
@@ -59,7 +67,7 @@ from .contracts_audit import _actor_id
 
 logger = logging.getLogger(__name__)
 
-__all__ = ["AUDIT_ACTIONS", "record_agreement_audit"]
+__all__ = ["AUDIT_ACTIONS", "ENGINE_AUDIT_ACTIONS", "record_agreement_audit", "record_engine_agreement_audit"]
 
 #: The ``access_audit`` actions of agreements.
 AUDIT_ACTIONS = (
@@ -79,6 +87,9 @@ AUDIT_ACTIONS = (
     "agreements.data_sharing.update",
     "agreements.consent.record",
     "agreements.consent.revoke",
+    "agreements.recall.acknowledge",
+    "agreements.recall.confirm_deletion",
+    "agreements.recall.escalate",
     "agreements.renewal.configure",
     "agreements.renewal.renew",
     "agreements.renewal.opt_out",
@@ -86,6 +97,9 @@ AUDIT_ACTIONS = (
     "agreements.usage.configure",
     "agreements.template.create",
 )
+
+#: The actions only the lifecycle engine writes (no route does): :func:`record_engine_agreement_audit`.
+ENGINE_AUDIT_ACTIONS = ("agreements.recall.escalate",)
 
 
 def record_agreement_audit(
@@ -106,6 +120,7 @@ def record_agreement_audit(
     successor_id: Optional[str] = None,
     events: Optional[int] = None,
     breach_ids: Optional[Sequence[str]] = None,
+    recall_notice_id: Optional[str] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -126,6 +141,7 @@ def record_agreement_audit(
         successor_id: For a manual renewal, the successor draft's id.
         events: For a usage report, how many events were recorded (CAG-2.4).
         breach_ids: For a usage report, the breaches it opened.
+        recall_notice_id: For a revocation or a recall step, the data recall notice (CAG-2.5).
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -168,6 +184,8 @@ def record_agreement_audit(
         detail["events"] = int(events)
     if breach_ids:
         detail["breach_ids"] = [str(value) for value in breach_ids]
+    if recall_notice_id:
+        detail["recall_notice_id"] = str(recall_notice_id)
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")
@@ -185,6 +203,50 @@ def record_agreement_audit(
             detail=detail,
         )
     except Exception:  # noqa: BLE001 - auditing never fails the governed action
+        logger.warning("Failed to audit %s on %s for tenant %s", action, target, tenant_id, exc_info=True)
+        return False
+    return True
+
+
+#: Who the lifecycle engine's own audit rows are recorded as.
+ENGINE_LABEL = "Lifecycle engine"
+
+
+def record_engine_agreement_audit(
+    db: Any, tenant_id: str, action: str, *, agreement_id: str, detail: Mapping[str, Any]
+) -> bool:
+    """Append one ``access_audit`` row for a change the lifecycle engine made (best-effort).
+
+    The engine has no caller to audit as: the row has no actor id, the label "Lifecycle engine" and
+    the source ``system``. Used for the escalation of an overdue data recall (CAG-2.5, #6985).
+
+    Args:
+        db: The database handle.
+        tenant_id: The agreement's tenant.
+        action: One of :data:`ENGINE_AUDIT_ACTIONS`.
+        agreement_id: The agreement.
+        detail: Ids and statuses for the row (never a reason or a note).
+
+    Returns:
+        ``True`` when the row was written; ``False`` when the insert failed.
+
+    Raises:
+        ValueError: An unknown action (a programming error).
+    """
+    if action not in ENGINE_AUDIT_ACTIONS:
+        raise ValueError(f"unknown agreements engine audit action {action!r}")
+    target = f"agreement/{agreement_id}"
+    try:
+        db.write_access_audit(
+            tenant_id=str(tenant_id),
+            action=action,
+            actor_id=None,
+            actor_label=ENGINE_LABEL,
+            target=target,
+            source="system",
+            detail={"agreement_id": str(agreement_id), **{k: v for k, v in detail.items() if v is not None}},
+        )
+    except Exception:  # noqa: BLE001 - auditing never stops the engine
         logger.warning("Failed to audit %s on %s for tenant %s", action, target, tenant_id, exc_info=True)
         return False
     return True

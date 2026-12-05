@@ -12,12 +12,18 @@
  *   **Expired**). **View** opens the grant: its evidence, its log and **Revoke consent**.
  * * **Record consent** adds a grant (only while the agreement is in review or in effect);
  *   **Export CSV** / **Export JSON** download the whole log for compliance reporting.
+ * * **Data recall** — CAG-2.5 (#6985): **Revoke consent** (from a grant, or the
+ *   `/consent/revoke?grant=<id>` link) asks for a reason and a deletion deadline, then sends the
+ *   consumer parties a recall notice; the section tracks each notice's acknowledgement and deletion
+ *   confirmation. A class whose last consent was revoked reads **Suspended**, and the agreement
+ *   **Partially active**.
  */
 
 import * as React from 'react';
 import Link from 'next/link';
 import { Download, Plus, RefreshCw } from 'lucide-react';
 import {
+  Alert,
   Badge,
   Button,
   EmptyState,
@@ -41,11 +47,24 @@ import {
   type ConsentStatus,
   type ConsentSummary,
 } from '@lib/agreement-consent';
+import {
+  REVOCATION_MOVES,
+  consumerParties,
+  formatRecallDay,
+  type ConsentRevocation,
+} from '@lib/agreement-recall';
 import { agreementTabHref } from '@lib/agreements';
 import type { AgreementFrameApi } from './AgreementFrame';
-import { consentExportUrl, fetchConsentGrants, fetchConsentSummary } from './agreementsApi';
+import {
+  consentExportUrl,
+  fetchConsentGrant,
+  fetchConsentGrants,
+  fetchConsentSummary,
+} from './agreementsApi';
 import { ConsentGrantDialog } from './ConsentGrantDialog';
+import { RecallNotices } from './RecallNotices';
 import { RecordConsentDialog } from './RecordConsentDialog';
+import { RevokeConsentDialog, type RevokeTarget } from './RevokeConsentDialog';
 
 /** The status filter's value: one status, or every grant. */
 type Filter = ConsentStatus | 'all';
@@ -98,9 +117,15 @@ function SharedClasses({ summary, agreementId }: { summary: ConsentSummary; agre
             >
               <td>{consentClassLine(row)}</td>
               <td>
-                <Badge status={row.consented ? 'active' : 'failed'} dot>
-                  {row.consented ? 'Consented' : 'Missing'}
-                </Badge>
+                {row.suspended ? (
+                  <Badge status="revoked" dot title="Consent was revoked: sharing is suspended">
+                    Suspended
+                  </Badge>
+                ) : (
+                  <Badge status={row.consented ? 'active' : 'failed'} dot>
+                    {row.consented ? 'Consented' : 'Missing'}
+                  </Badge>
+                )}
               </td>
               <td className="agr-num">
                 {row.active_grants}
@@ -200,16 +225,56 @@ function GrantTable({ grants, onView }: { grants: ConsentGrant[]; onView: (id: s
 }
 
 /**
+ * What to say after a revocation: the recall sent, its deadline, and the status move it made.
+ *
+ * @param revocation - REST's answer.
+ * @returns One or two sentences.
+ */
+function revocationMessage(revocation: ConsentRevocation): string {
+  const notice = revocation.recall_notice;
+  const parties = notice.consumer_parties.length ? notice.consumer_parties.join(', ') : 'The consumer parties';
+  const lead = `Consent revoked. ${parties} must confirm the ${notice.class_name} data is deleted by ${formatRecallDay(notice.deadline_at)}.`;
+  const moved = revocation.moved ? REVOCATION_MOVES[revocation.moved] : undefined;
+  return moved ? `${lead} ${moved}` : lead;
+}
+
+/**
  * The tab.
  *
- * @param props - The agreement from the frame.
+ * @param props - The agreement and `update` from the frame; `revokeGrantId` opens **Revoke consent**
+ *   for that grant at once (the `/consent/revoke?grant=<id>` route, CAG-2.5).
  * @returns The tab's content.
  */
-export function ConsentTracker({ agreement }: AgreementFrameApi) {
+export function ConsentTracker({
+  agreement,
+  update,
+  revokeGrantId,
+}: AgreementFrameApi & { revokeGrantId?: string | null }) {
   const [filter, setFilter] = React.useState<Filter>('all');
   const [loaded, setLoaded] = React.useState<Loaded>({ phase: 'loading' });
   const [recording, setRecording] = React.useState(false);
   const [viewing, setViewing] = React.useState<string | null>(null);
+  const [revoking, setRevoking] = React.useState<RevokeTarget | null>(null);
+  const [revokeLinkFailure, setRevokeLinkFailure] = React.useState<string | null>(null);
+  const [revoked, setRevoked] = React.useState<string | null>(null);
+  const [recallKey, setRecallKey] = React.useState(0);
+  const consumers = React.useMemo(() => consumerParties(agreement.parties), [agreement.parties]);
+
+  // The `/consent/revoke?grant=<id>` route: read the grant, then open the confirm for it.
+  React.useEffect(() => {
+    if (!revokeGrantId) return;
+    let live = true;
+    void fetchConsentGrant(agreement.id, revokeGrantId).then((answer) => {
+      if (!live) return;
+      if (!answer.ok) setRevokeLinkFailure(answer.message);
+      else if (answer.grant.status !== 'active')
+        setRevokeLinkFailure(`This consent grant is already ${answer.grant.status}.`);
+      else setRevoking(answer.grant);
+    });
+    return () => {
+      live = false;
+    };
+  }, [agreement.id, revokeGrantId]);
 
   const load = React.useCallback(async () => {
     const [summary, grants] = await Promise.all([
@@ -257,6 +322,15 @@ export function ConsentTracker({ agreement }: AgreementFrameApi) {
   }
 
   const { summary, grants, more } = loaded;
+
+  const onRevoked = (revocation: ConsentRevocation) => {
+    setRevoking(null);
+    setViewing(null);
+    setRevoked(revocationMessage(revocation));
+    setRecallKey((key) => key + 1);
+    void load();
+    if (revocation.moved) update();
+  };
   const aggregate = AGGREGATE_CONSENT[summary.status];
   const canRecord = summary.accepts_consent && summary.classes.some((row) => row.class_schema_id);
   const recordHint = !summary.accepts_consent
@@ -312,6 +386,16 @@ export function ConsentTracker({ agreement }: AgreementFrameApi) {
           {recordHint}
         </p>
       ) : null}
+      {revoked ? (
+        <Alert variant="ok" onClose={() => setRevoked(null)} data-testid="agr-consent-revoked">
+          {revoked}
+        </Alert>
+      ) : null}
+      {revokeLinkFailure ? (
+        <Alert variant="warn" onClose={() => setRevokeLinkFailure(null)} data-testid="agr-revoke-link-failure">
+          {revokeLinkFailure}
+        </Alert>
+      ) : null}
 
       <StatGrid
         columns={3}
@@ -329,7 +413,11 @@ export function ConsentTracker({ agreement }: AgreementFrameApi) {
         <Stat
           label="Classes consented"
           value={`${summary.classes_consented} of ${summary.classes_total}`}
-          footnote={`${summary.active_grants} active ${summary.active_grants === 1 ? 'grant' : 'grants'}`}
+          footnote={
+            summary.classes_suspended
+              ? `${summary.classes_suspended} suspended by a revocation`
+              : `${summary.active_grants} active ${summary.active_grants === 1 ? 'grant' : 'grants'}`
+          }
           data-testid="agr-consent-classes-count"
         />
         <Stat
@@ -346,6 +434,13 @@ export function ConsentTracker({ agreement }: AgreementFrameApi) {
         </h3>
         <SharedClasses summary={summary} agreementId={agreement.id} />
       </section>
+
+      <RecallNotices
+        agreementId={agreement.id}
+        consumers={consumers}
+        reloadKey={recallKey}
+        onChanged={() => void load()}
+      />
 
       <section className="agc-section" aria-labelledby="agc-grants-title">
         <div className="agc-section__head">
@@ -413,7 +508,19 @@ export function ConsentTracker({ agreement }: AgreementFrameApi) {
         onOpenChange={(open) => {
           if (!open) setViewing(null);
         }}
-        onRevoked={() => void load()}
+        onRevoke={(grant) => {
+          setViewing(null);
+          setRevoking(grant);
+        }}
+      />
+      <RevokeConsentDialog
+        agreementId={agreement.id}
+        consumers={consumers}
+        grant={revoking}
+        onOpenChange={(open) => {
+          if (!open) setRevoking(null);
+        }}
+        onRevoked={onRevoked}
       />
     </div>
   );

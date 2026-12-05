@@ -17,7 +17,7 @@
  * - {@link pickView}: the BFF's check of the `view` parameter.
  */
 
-import { STATUS_LABELS, type Agreement, type AgreementStatus } from '@lib/agreements';
+import { STATUS_LABELS, isInEffect, type Agreement, type AgreementStatus } from '@lib/agreements';
 
 /** The dashboard's views (REST's `view`). */
 export const DASHBOARD_VIEW_IDS = ['all', 'expiring', 'violations'] as const;
@@ -95,6 +95,7 @@ const STATUS_WORDS: Readonly<Record<AgreementStatus, string>> = {
   expired: 'paused',
   terminated: 'archived',
   violated: 'failed',
+  partially_active: 'partial',
 };
 
 /**
@@ -102,14 +103,15 @@ const STATUS_WORDS: Readonly<Record<AgreementStatus, string>> = {
  *
  * An agreement in effect is drawn by its health: **Active** in green when it is compliant,
  * **Expiring soon** in yellow when it ends within 90 days, **Violated** in red when a breach is
- * open (also while the lifecycle engine has not moved its status yet). Every other status reads as
- * itself: a draft and an expired agreement in gray.
+ * open (also while the lifecycle engine has not moved its status yet). **Partially active** (a
+ * consent revocation suspended a shared class, CAG-2.5) reads in yellow. Every other status reads
+ * as itself: a draft and an expired agreement in gray.
  *
  * @param agreement - Its `status` and `health`.
  * @returns The badge.
  */
 export function statusBadge(agreement: Pick<Agreement, 'status' | 'health'>): StatusBadge {
-  const inEffect = agreement.status === 'active' || agreement.status === 'violated';
+  const inEffect = isInEffect(agreement.status);
   if (inEffect && agreement.health === 'violated') return { word: 'failed', label: 'Violated' };
   if (agreement.status === 'active' && agreement.health === 'warning')
     return { word: 'needs_attention', label: 'Expiring soon' };
@@ -164,7 +166,7 @@ export function endHint(
   agreement: Pick<Agreement, 'status' | 'effective_end'>,
   asOf: string | null | undefined,
 ): string | null {
-  if (agreement.status !== 'active' && agreement.status !== 'violated') return null;
+  if (!isInEffect(agreement.status)) return null;
   const days = daysUntil(agreement.effective_end, asOf);
   if (days === null || days > 90) return null;
   if (days < 0) return 'Ended';
@@ -194,7 +196,7 @@ export function scoreText(
 ): string {
   const score = agreement.compliance_score;
   if (score === null || score === undefined) {
-    const inEffect = agreement.status === 'active' || agreement.status === 'violated';
+    const inEffect = isInEffect(agreement.status);
     return inEffect ? 'No clauses to score' : 'Scored once the agreement is in effect';
   }
   const clauses = agreement.terms.length;

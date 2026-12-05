@@ -105,6 +105,8 @@ export interface DataSharingElement {
   usage_limits?: UsageLimits;
   /** Whether the class schema is still there. */
   available: boolean;
+  /** A consent revocation took the class's last consent: its sharing is suspended (CAG-2.5, #6985). */
+  suspended?: boolean;
   /** The class schema's JSON Schema `$id`. */
   schema_id?: string | null;
   /** Every property the class schema declares (empty when it is no longer available). */

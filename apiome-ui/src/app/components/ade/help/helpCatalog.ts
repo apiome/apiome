@@ -1351,6 +1351,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['data subject', 'granting party', 'opt-in', 'revoke', 'expiry', 'evidence', 'audit trail', 'export', 'compliance'],
   },
   {
+    id: 'consent-revocation-and-data-recall',
+    title: 'Consent revocation and data recall',
+    summary: 'Withdraw consent, recall shared data by a deadline and escalate overdue deletions.',
+    page: 'apiome-docs/docs/ship/agreements/consent-revocation-and-data-recall.mdx',
+    section: 'reference',
+    keywords: ['revoke', 'withdraw', 'deadline', 'acknowledge', 'deletion', 'partially active', 'suspended', 'escalation', 'compliance violation', 'consumer party'],
+  },
+  {
     id: 'data-usage-monitoring',
     title: 'Data usage monitoring',
     summary: 'Track reads, writes and exports of shared data against an agreement’s daily limits.',

@@ -29,10 +29,28 @@ export const AGREEMENT_STATUSES = [
   'expired',
   'terminated',
   'violated',
+  'partially_active',
 ] as const;
 
 /** One lifecycle status. */
 export type AgreementStatus = (typeof AGREEMENT_STATUSES)[number];
+
+/**
+ * The statuses of an agreement in effect (REST's `IN_EFFECT_STATUSES`): it can expire, be breached
+ * and renew. `partially_active` (CAG-2.5, #6985) is in effect with a shared class suspended by a
+ * consent revocation.
+ */
+export const IN_EFFECT_STATUSES: readonly AgreementStatus[] = ['active', 'violated', 'partially_active'];
+
+/**
+ * Whether an agreement is in effect.
+ *
+ * @param status - Its lifecycle status.
+ * @returns `true` for `active`, `violated` and `partially_active`.
+ */
+export function isInEffect(status: AgreementStatus | string): boolean {
+  return (IN_EFFECT_STATUSES as readonly string[]).includes(status);
+}
 
 /** How each status reads on screen. */
 export const STATUS_LABELS: Readonly<Record<AgreementStatus, string>> = {
@@ -42,6 +60,7 @@ export const STATUS_LABELS: Readonly<Record<AgreementStatus, string>> = {
   expired: 'Expired',
   terminated: 'Terminated',
   violated: 'Violated',
+  partially_active: 'Partially active',
 };
 
 /** The five kinds of clause. */

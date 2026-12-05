@@ -3341,6 +3341,10 @@
         "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
         "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
         "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RevokeConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallNotices.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallStepDialog.tsx",
+        "apiome-ui/lib/agreement-recall.ts",
         "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
         "apiome-ui/lib/agreement-consent.ts",
         "apiome-ui/lib/agreements.ts"
@@ -3355,6 +3359,10 @@
         "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
         "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
         "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RevokeConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallNotices.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallStepDialog.tsx",
+        "apiome-ui/lib/agreement-recall.ts",
         "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
         "apiome-ui/lib/agreement-consent.ts",
         "apiome-ui/lib/agreements.ts"
@@ -3369,6 +3377,46 @@
         "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
         "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
         "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RevokeConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallNotices.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallStepDialog.tsx",
+        "apiome-ui/lib/agreement-recall.ts",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-consent.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-consent-revoke",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/consent/revoke?grant=c0a50000-0000-4000-8000-000000000001",
+      "waitFor": "[data-testid=\"agr-revoke-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-consent-revoke.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RevokeConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallNotices.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallStepDialog.tsx",
+        "apiome-ui/lib/agreement-recall.ts",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-consent.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-recall-confirm",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/consent",
+      "waitFor": "[data-testid=\"agr-recall-step-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-recall-confirm.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RevokeConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallNotices.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecallStepDialog.tsx",
+        "apiome-ui/lib/agreement-recall.ts",
         "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
         "apiome-ui/lib/agreement-consent.ts",
         "apiome-ui/lib/agreements.ts"

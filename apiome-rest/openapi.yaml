@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.772.0
+  version: 1.773.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -24142,6 +24142,7 @@ paths:
               - expired
               - terminated
               - violated
+              - partially_active
               type: string
             description: Listagreementsstatus schema.
           - type: 'null'
@@ -24804,8 +24805,9 @@ paths:
       tags:
       - agreements
       summary: Terminate an agreement
-      description: Move an active agreement to `terminated`. Any other status is `409
-        invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.
+      description: Move an active or partially active agreement to `terminated`. Any
+        other status is `409 invalid_transition`. Requires `agreements:edit`; API keys
+        need `agreements:write`.
       operationId: terminate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__terminate_post
       parameters:
       - name: tenant_slug
@@ -25892,10 +25894,11 @@ paths:
         itself, so this is how a person or a monitoring tool flags a violation.
 
 
-        Only an agreement in effect takes a breach (`active` or `violated`; otherwise
-        `409 agreement_not_in_effect`). The breach is open until it is resolved, and
-        an `active` agreement becomes `violated` in the same call (`moved: violate`,
-        logged as a `violate` event). Requires `agreements:edit`; API keys need `agreements:write`.'
+        Only an agreement in effect takes a breach (`active`, `partially_active` or
+        `violated`; otherwise `409 agreement_not_in_effect`). The breach is open until
+        it is resolved, and an `active` agreement becomes `violated` in the same call
+        (`moved: violate`, logged as a `violate` event). Requires `agreements:edit`;
+        API keys need `agreements:write`.'
       operationId: report_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches_post
       parameters:
       - name: tenant_slug
@@ -26316,13 +26319,14 @@ paths:
       - agreements
       summary: Export an agreement's data-sharing spec
       description: 'The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`)
-        as a JSON download, for a gateway, a data catalog or a review to enforce:
-        `enabled` (the sharing is in force only while the agreement is in effect;
-        `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`),
-        the agreement (id, title, status, version, the version''s `content_hash`,
-        parties, dates) and per shared class its address, JSON Schema `$id`, included
-        properties with their types, access level and handling requirements. Requires
-        `agreements:view`; API keys need `agreements:read`.'
+        as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled`
+        (the sharing is in force only while the agreement is in effect; `disabled_reason`
+        says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id,
+        title, status, version, the version''s `content_hash`, parties, dates) and per
+        shared class its address, JSON Schema `$id`, included properties with their
+        types, access level, handling requirements, daily `usage_limits` and `suspended`
+        (a consent revocation took the class''s last consent, CAG-2.5: stop sharing
+        it). Requires `agreements:view`; API keys need `agreements:read`.'
       operationId: export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get
       parameters:
       - name: tenant_slug
@@ -26352,8 +26356,8 @@ paths:
             description: Exportanagreementsdatasharingspecauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -26368,8 +26372,7 @@ paths:
         description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
       responses:
         '200':
-          description: Successful response for export an agreement's data-sharing
-            spec.
+          description: Successful response for export an agreement's data-sharing spec.
           content:
             application/json:
               schema:
@@ -26818,11 +26821,16 @@ paths:
       tags:
       - agreements
       summary: Revoke consent
-      description: 'Revoke an active consent grant, with a `reason`: a `revoked` entry
-        is appended to the log and the grant reads `revoked` from then on. Consent can
-        be revoked whatever the agreement''s status. A grant that has already been revoked
-        or has expired answers `409 consent_not_active`. Requires `agreements:edit`;
-        API keys need `agreements:write`.'
+      description: 'Revoke an active consent grant, with a mandatory `reason`: a `revoked`
+        entry (who, when, why) is appended to the log and the grant reads `revoked`
+        from then on. Consent can be revoked whatever the agreement''s status. The revocation
+        sets off the cascade (CAG-2.5): a data recall notice tells the consumer parties
+        to delete or return the data by a compliance deadline (`recall_deadline_days`,
+        default 30, 1–365; the participants are emailed); the shared class is suspended
+        when no active grant is left for it; and an agreement in effect moves to `partially_active`
+        — or to `terminated` when every shared class is suspended and it has no clause.
+        A grant that has already been revoked or has expired answers `409 consent_not_active`.
+        Requires `agreements:edit`; API keys need `agreements:write`.'
       operationId: revoke_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__revoke_post
       parameters:
       - name: tenant_slug
@@ -26888,7 +26896,7 @@ paths:
           content:
             application/json:
               schema:
-                $ref: '#/components/schemas/ConsentGrantDetailOut'
+                $ref: '#/components/schemas/ConsentRevocationOut'
                 description: Response payload for revokeconsentresponse200.
         '422':
           description: Validation Error
@@ -27888,6 +27896,356 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for setanagreementsusageretentionresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices:
+    get:
+      tags:
+      - agreements
+      summary: List an agreement's data recall notices
+      description: 'The data recall notices consent revocations sent, newest first,
+        each with its `status`: `pending`, `acknowledged`, `completed` (the deletion
+        is confirmed; `late` when after the deadline) or `overdue`. `state` keeps `open`
+        notices (the default: deletion not confirmed yet), `overdue` ones, `completed`
+        ones or `all`. Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: list_agreement_recall_notices_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: state
+        in: query
+        required: false
+        schema:
+          enum:
+          - open
+          - overdue
+          - completed
+          - all
+          type: string
+          description: Which notices to keep.
+          default: open
+          title: State
+        description: Which notices to keep.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdatarecallnoticescursor schema.
+          - type: 'null'
+            description: Listanagreementsdatarecallnoticescursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdatarecallnoticesauthorization schema.
+          - type: 'null'
+            description: Listanagreementsdatarecallnoticesauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdatarecallnotices Xapikey schema.
+          - type: 'null'
+            description: Listanagreementsdatarecallnotices Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list an agreement's data recall notices.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallNoticePage'
+                description: Response payload for listanagreementsdatarecallnoticesresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listanagreementsdatarecallnoticesresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices/{notice_id}:
+    get:
+      tags:
+      - agreements
+      summary: Read a data recall notice
+      description: One data recall notice with its acknowledgement, deletion confirmation
+        and escalation. Requires `agreements:view`; API keys need `agreements:read`.
+      operationId: read_agreement_recall_notice_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices__notice_id__get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: notice_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The recall notice's id.
+          title: Notice Id
+        description: The recall notice's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readadatarecallnoticeauthorization schema.
+          - type: 'null'
+            description: Readadatarecallnoticeauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readadatarecallnotice Xapikey schema.
+          - type: 'null'
+            description: Readadatarecallnotice Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read a data recall notice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallNoticeOut'
+                description: Response payload for readadatarecallnoticeresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readadatarecallnoticeresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices/{notice_id}/acknowledge:
+    post:
+      tags:
+      - agreements
+      summary: Acknowledge a data recall notice
+      description: 'Record that a consumer party received the recall: `party` names
+        one of the agreement''s `consumer` parties (`422 unknown_consumer_party` otherwise),
+        with an optional `note`. A notice is acknowledged once (`409 recall_already_acknowledged`).
+        Acknowledging does not stop the escalation: only confirming the deletion before
+        the deadline does (`POST …/consent/{grant_id}/confirm-deletion`). Requires `agreements:edit`;
+        API keys need `agreements:write`.'
+      operationId: acknowledge_agreement_recall_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices__notice_id__acknowledge_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: notice_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The recall notice's id.
+          title: Notice Id
+        description: The recall notice's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Acknowledgeadatarecallnoticeauthorization schema.
+          - type: 'null'
+            description: Acknowledgeadatarecallnoticeauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Acknowledgeadatarecallnotice Xapikey schema.
+          - type: 'null'
+            description: Acknowledgeadatarecallnotice Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecallAcknowledgeBody'
+              description: Request body for acknowledgeadatarecallnoticerequest.
+        description: Request body for acknowledge a data recall notice.
+      responses:
+        '200':
+          description: Successful response for acknowledge a data recall notice.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallNoticeOut'
+                description: Response payload for acknowledgeadatarecallnoticeresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for acknowledgeadatarecallnoticeresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/confirm-deletion:
+    post:
+      tags:
+      - agreements
+      summary: Confirm the deletion of recalled data
+      description: 'Record that a consumer party deleted or returned the data a revoked
+        consent grant covered: `party` names one of the agreement''s `consumer` parties
+        (`422 unknown_consumer_party` otherwise), with an optional `note` and `evidence_url`
+        (`http`/`https`). It completes the grant''s recall notice — and acknowledges
+        it too when nobody had. A grant with no recall notice answers `404 agreement_recall_notice_not_found`;
+        a deletion is confirmed once (`409 recall_already_completed`). A confirmation
+        after the deadline is kept as `late`; a breach the escalation opened stays open
+        until it is resolved. Requires `agreements:edit`; API keys need `agreements:write`.'
+      operationId: confirm_agreement_recall_deletion_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__confirm_deletion_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: grant_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The revoked consent grant's id.
+          title: Grant Id
+        description: The revoked consent grant's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Confirmthedeletionofrecalleddataauthorization schema.
+          - type: 'null'
+            description: Confirmthedeletionofrecalleddataauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Confirmthedeletionofrecalleddata Xapikey schema.
+          - type: 'null'
+            description: Confirmthedeletionofrecalleddata Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RecallDeletionBody'
+              description: Request body for confirmthedeletionofrecalleddatarequest.
+        description: Request body for confirm the deletion of recalled data.
+      responses:
+        '200':
+          description: Successful response for confirm the deletion of recalled data.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RecallNoticeOut'
+                description: Response payload for confirmthedeletionofrecalleddataresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for confirmthedeletionofrecalleddataresponse422.
   /v1/tenants/{tenant_slug}/agreement-templates:
     get:
       tags:
@@ -130700,12 +131058,11 @@ components:
           title: Action
           description: '`propose` and `approve` are the negotiation events of an agreement
             in review (CAG-1.4); `sign` records a party''s signature (CAG-1.5). `expire`
-            (its end date passed), `violate` (a breach is open) and `restore` (every
-            breach is resolved; `violated` → `active`) are the moves of an agreement
-            in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`.
-            `renew` records an auto-renewal the engine applied (the next version,
-            the next period''s dates) and `opt_out` a party opting out of the auto-renewal
-            (CAG-2.3).'
+            (its end date passed), `violate` (a breach is open) and `restore` (every breach
+            is resolved; `violated` → `active`) are the moves of an agreement in effect
+            (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`. `renew`
+            records an auto-renewal the engine applied (the next version, the next period''s
+            dates) and `opt_out` a party opting out of the auto-renewal (CAG-2.3).'
           example: create
         from_status:
           anyOf:
@@ -130717,6 +131074,7 @@ components:
             - expired
             - terminated
             - violated
+            - partially_active
             description: Response payload for agreement event.
           - type: 'null'
             description: Response payload for agreement event.
@@ -130731,6 +131089,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: To Status
           description: To Status.
           example: draft
@@ -130746,8 +131105,8 @@ components:
           - type: 'null'
             description: Response payload for agreement event.
           title: Reason
-          description: Why; for `propose` the proposal's summary, for `approve` the
-            approval's note.
+          description: Why; for `propose` the proposal's summary, for `approve` the approval's
+            note.
         party:
           anyOf:
           - type: string
@@ -130859,14 +131218,14 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
         version:
           type: integer
           title: Version
-          description: The agreement's current version — the one the checklist is
-            about.
+          description: The agreement's current version — the one the checklist is about.
           example: 1
         complete:
           type: boolean
@@ -131326,28 +131685,28 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
         version:
           type: integer
           title: Version
-          description: The agreement's current version — the one the checklist is
-            about.
+          description: The agreement's current version — the one the checklist is about.
           example: 1
         can_sign:
           type: boolean
           title: Can Sign
-          description: 'Whether a party can sign now: the agreement is in review and
-            its current version is approved.'
+          description: 'Whether a party can sign now: the agreement is in review and its
+            current version is approved.'
           example: false
         approvals_missing:
           items:
             type: string
           type: array
           title: Approvals Missing
-          description: For an agreement in review, the required parties that have
-            not approved the current version.
+          description: For an agreement in review, the required parties that have not
+            approved the current version.
           maxItems: 1000
         complete:
           type: boolean
@@ -131373,8 +131732,7 @@ components:
             $ref: '#/components/schemas/AgreementSignatureOut'
           type: array
           title: Signatures
-          description: Every signature recorded, newest version first (the newest
-            1,000).
+          description: Every signature recorded, newest version first (the newest 1,000).
           maxItems: 1000
         acknowledgment_text:
           type: string
@@ -131578,6 +131936,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
@@ -131692,8 +132051,8 @@ components:
             description: Response payload for agreement.
           title: Compliance Score
           description: The share of the agreement's clauses without an open breach, as
-            a whole percentage. `null` when the agreement is not in effect (`active` or
-            `violated`) or has no clause.
+            a whole percentage. `null` when the agreement is not in effect (`active`,
+            `partially_active` or `violated`) or has no clause.
         health:
           anyOf:
           - type: string
@@ -199818,6 +200177,7 @@ components:
             - expired
             - terminated
             - violated
+            - partially_active
             description: Response payload for renewal.
           - type: 'null'
             description: Response payload for renewal.
@@ -199829,8 +200189,8 @@ components:
           - auto
           - manual
           title: Renewal Type
-          description: '`auto`: the engine renews the same agreement; `manual`: a
-            successor draft is negotiated.'
+          description: '`auto`: the engine renews the same agreement; `manual`: a successor
+            draft is negotiated.'
           example: auto
         status:
           type: string
@@ -199842,9 +200202,9 @@ components:
           - cancelled
           title: Status
           description: '`scheduled`: an auto-renewal in its opt-out window; `pending`:
-            a manual renewal''s successor is not active yet; `renewed`; `opted_out`:
-            a party opted out; `cancelled`: the agreement stopped being in effect,
-            or was set back to manual.'
+            a manual renewal''s successor is not active yet; `renewed`; `opted_out`: a
+            party opted out; `cancelled`: the agreement stopped being in effect, or was
+            set back to manual.'
           example: scheduled
         previous_end:
           anyOf:
@@ -199885,8 +200245,8 @@ components:
           - type: 'null'
             description: Response payload for renewal.
           title: New Version
-          description: 'Once renewed: the version that carries the next period (the
-            successor''s activated version).'
+          description: 'Once renewed: the version that carries the next period (the successor''s
+            activated version).'
         opt_out_until:
           anyOf:
           - type: string
@@ -199895,8 +200255,7 @@ components:
           - type: 'null'
             description: Response payload for renewal.
           title: Opt Out Until
-          description: An auto-renewal's last day to opt out; it is applied the day
-            after.
+          description: An auto-renewal's last day to opt out; it is applied the day after.
         requested_by:
           anyOf:
           - type: string
@@ -200060,6 +200419,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
@@ -200145,8 +200505,8 @@ components:
           - type: 'null'
             description: Response payload for renewal state.
           title: Decision Deadline
-          description: The day the renewal decision is due; for `auto`, the day it
-            is scheduled.
+          description: The day the renewal decision is due; for `auto`, the day it is
+            scheduled.
         next_period:
           anyOf:
           - $ref: '#/components/schemas/RenewalPeriodOut'
@@ -201917,6 +202277,300 @@ components:
         canonical
 
         construct key by :func:`explanation_for`.'
+    RecallAcknowledgeBody:
+      properties:
+        party:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Party
+          description: 'The consumer party this is recorded for: the name of one of the
+            agreement''s `consumer` parties.'
+          examples:
+          - Northwind Traders
+        note:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for recall acknowledge.
+          - type: 'null'
+            description: Request body for recall acknowledge.
+          title: Note
+          description: A note, kept with the step.
+      additionalProperties: false
+      type: object
+      required:
+      - party
+      title: RecallAcknowledgeBody
+      description: The body of ``POST …/recall-notices/{notice_id}/acknowledge``.
+    RecallDeletionBody:
+      properties:
+        party:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Party
+          description: 'The consumer party this is recorded for: the name of one of the
+            agreement''s `consumer` parties.'
+          examples:
+          - Northwind Traders
+        note:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for recall deletion.
+          - type: 'null'
+            description: Request body for recall deletion.
+          title: Note
+          description: A note, kept with the step.
+        evidence_url:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            description: Request body for recall deletion.
+          - type: 'null'
+            description: Request body for recall deletion.
+          title: Evidence Url
+          description: A link to the evidence of the deletion (a deletion certificate,
+            a ticket), `http` or `https`.
+          examples:
+          - https://tickets.example.com/DPO-311
+      additionalProperties: false
+      type: object
+      required:
+      - party
+      title: RecallDeletionBody
+      description: The body of ``POST …/consent/{grant_id}/confirm-deletion``.
+    RecallNoticeOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: The notice's id.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        grant_id:
+          type: string
+          title: Grant Id
+          description: The revoked consent grant.
+          example: grant_01h2xcejqtf3fz5y5j0v8k9m2p
+        revocation_id:
+          type: string
+          title: Revocation Id
+          description: The `revoked` entry of the consent log.
+          example: revocation_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: The shared class the grant covered.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        project_slug:
+          type: string
+          title: Project Slug
+          description: Project Slug.
+          example: example-resource
+        version_label:
+          type: string
+          title: Version Label
+          description: Version Label.
+          example: 1.0.0
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        granting_party:
+          type: string
+          title: Granting Party
+          description: Who had granted the consent that was revoked.
+          example: example
+        consumer_parties:
+          items:
+            type: string
+          type: array
+          title: Consumer Parties
+          description: The agreement's consumer parties when the notice was sent.
+          maxItems: 1000
+        reason:
+          type: string
+          title: Reason
+          description: Why consent was revoked.
+          example: example
+        deadline_days:
+          type: integer
+          title: Deadline Days
+          description: Days the consumer had from the revocation.
+          example: 1
+        deadline_at:
+          type: string
+          format: date-time
+          title: Deadline At
+          description: When the deletion must be confirmed by.
+          example: '2026-12-05T04:09:40Z'
+        sent_by:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Sent By
+          description: Who revoked the consent.
+        sent_at:
+          type: string
+          format: date-time
+          title: Sent At
+          description: When consent was revoked and the notice sent.
+          example: '2026-12-05T04:09:40Z'
+        status:
+          type: string
+          enum:
+          - pending
+          - acknowledged
+          - completed
+          - overdue
+          title: Status
+          description: '`pending` (sent), `acknowledged`, `completed` (deletion confirmed)
+            or `overdue` (the deadline passed without a confirmation; the engine escalates
+            it within the hour).'
+          example: pending
+        late:
+          type: boolean
+          title: Late
+          description: The deletion was confirmed after the deadline.
+          example: false
+        acknowledged_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Acknowledged At
+          description: Acknowledged At timestamp (ISO 8601).
+        acknowledged_party:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Acknowledged Party
+          description: The consumer party that acknowledged.
+        acknowledged_by:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Acknowledged By
+          description: Who recorded the acknowledgement.
+        acknowledged_note:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Acknowledged Note
+          description: Acknowledged Note.
+        deletion_confirmed_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Deletion Confirmed At
+          description: Deletion Confirmed At timestamp (ISO 8601).
+        deletion_party:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Deletion Party
+          description: The consumer party that confirmed the deletion.
+        deletion_confirmed_by:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Deletion Confirmed By
+          description: Who recorded the confirmation.
+        deletion_note:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Deletion Note
+          description: Deletion Note.
+        deletion_evidence_url:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Deletion Evidence Url
+          description: Deletion Evidence URL.
+        escalated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Escalated At
+          description: When the overdue notice was escalated to the workspace administrators.
+        breach_id:
+          anyOf:
+          - type: string
+            description: Response payload for recall notice.
+          - type: 'null'
+            description: Response payload for recall notice.
+          title: Breach Id
+          description: The breach the escalation opened (`term_id` `consent-recall/<notice
+            id>`).
+      type: object
+      required:
+      - id
+      - grant_id
+      - revocation_id
+      - class_schema_id
+      - project_slug
+      - version_label
+      - class_name
+      - granting_party
+      - consumer_parties
+      - reason
+      - deadline_days
+      - deadline_at
+      - sent_at
+      - status
+      - late
+      title: RecallNoticeOut
+      description: 'A data recall notice: what must be deleted or returned, by when, and
+        how far the consumer got.'
+    RecallNoticePage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RecallNoticeOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Recall Notice Page schema.
+          - type: 'null'
+            description: Recall Notice Page schema.
+          title: Next Cursor
+          description: Send as `cursor` for the next page.
+      type: object
+      required:
+      - items
+      title: RecallNoticePage
+      description: One page of an agreement's recall notices, newest first.
     RecentlyViewedProject:
       properties:
         id:
@@ -249768,6 +250422,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Agreement Status
           description: The agreement's status after the call.
           example: draft
@@ -249781,8 +250436,10 @@ components:
           - type: 'null'
             description: Response payload for agreement breach change.
           title: Moved
-          description: 'The status move the call made: `violate` (`active` → `violated`),
-            `restore` (`violated` → `active`) or `null` when the status did not change.'
+          description: 'The status move the call made: `violate` (`active` or `partially_active`
+            → `violated`), `restore` (`violated` → `active`, or `partially_active` while
+            a shared class is still suspended, CAG-2.5) or `null` when the status did
+            not change.'
       type: object
       required:
       - id
@@ -249854,6 +250511,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
@@ -249865,9 +250523,10 @@ components:
         enabled:
           type: boolean
           title: Enabled
-          description: 'Whether the sharing is in force: only while the agreement
-            is in effect (`active` or `violated`). An expired or terminated agreement''s
-            data sharing is disabled; the definition is kept for the record (CAG-2.3).'
+          description: 'Whether the sharing is in force: only while the agreement is in
+            effect (`active`, `partially_active` or `violated`). An expired or terminated
+            agreement''s data sharing is disabled; the definition is kept for the record
+            (CAG-2.3).'
           default: false
           example: true
         disabled_reason:
@@ -249881,8 +250540,8 @@ components:
           - type: 'null'
             description: Response payload for data sharing change.
           title: Disabled Reason
-          description: 'Why the sharing is not in force: `not_in_effect` (draft or
-            in review), `expired`, `terminated`.'
+          description: 'Why the sharing is not in force: `not_in_effect` (draft or in
+            review), `expired`, `terminated`.'
         elements:
           items:
             $ref: '#/components/schemas/DataSharingElementOut'
@@ -250004,6 +250663,13 @@ components:
           description: Whether the class schema is still there. `false` when its project
             version was deleted.
           example: false
+        suspended:
+          type: boolean
+          title: Suspended
+          description: 'A consent revocation took the class''s last active consent (CAG-2.5):
+            its sharing is suspended until consent is recorded again.'
+          default: false
+          example: false
         schema_id:
           anyOf:
           - type: string
@@ -250062,6 +250728,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Status
           description: Status.
           example: draft
@@ -250073,9 +250740,10 @@ components:
         enabled:
           type: boolean
           title: Enabled
-          description: 'Whether the sharing is in force: only while the agreement
-            is in effect (`active` or `violated`). An expired or terminated agreement''s
-            data sharing is disabled; the definition is kept for the record (CAG-2.3).'
+          description: 'Whether the sharing is in force: only while the agreement is in
+            effect (`active`, `partially_active` or `violated`). An expired or terminated
+            agreement''s data sharing is disabled; the definition is kept for the record
+            (CAG-2.3).'
           default: false
           example: true
         disabled_reason:
@@ -250089,8 +250757,8 @@ components:
           - type: 'null'
             description: Response payload for data sharing.
           title: Disabled Reason
-          description: 'Why the sharing is not in force: `not_in_effect` (draft or
-            in review), `expired`, `terminated`.'
+          description: 'Why the sharing is not in force: `not_in_effect` (draft or in
+            review), `expired`, `terminated`.'
         elements:
           items:
             $ref: '#/components/schemas/DataSharingElementOut'
@@ -250308,6 +250976,13 @@ components:
           title: Next Expiry
           description: The soonest an active grant ends; `null` when none is active or
             one never expires.
+        suspended:
+          type: boolean
+          title: Suspended
+          description: 'A revocation took the class''s last active consent (CAG-2.5):
+            its sharing is suspended until consent is recorded again.'
+          default: false
+          example: false
       type: object
       required:
       - project_slug
@@ -250891,6 +251566,207 @@ components:
       - items
       title: ConsentGrantPage
       description: One page of an agreement's consent grants, newest first.
+    ConsentRevocationOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: The grant's id.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: The shared class the consent covers.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        project_slug:
+          type: string
+          title: Project Slug
+          description: Project Slug.
+          example: example-resource
+        version_label:
+          type: string
+          title: Version Label
+          description: Version Label.
+          example: 1.0.0
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        granting_party:
+          type: string
+          title: Granting Party
+          description: Granting Party.
+          example: example
+        granting_party_kind:
+          type: string
+          enum:
+          - organization
+          - data_subject
+          title: Granting Party Kind
+          description: Granting Party Kind.
+          example: organization
+        granting_party_reference:
+          anyOf:
+          - type: string
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Granting Party Reference
+          description: Granting Party Reference.
+        collection_method:
+          type: string
+          enum:
+          - explicit_opt_in
+          - implied
+          - contractual_obligation
+          title: Collection Method
+          description: Collection Method.
+          example: explicit_opt_in
+        granted_at:
+          type: string
+          format: date-time
+          title: Granted At
+          description: Granted At timestamp (ISO 8601).
+          example: '2026-12-05T04:09:40Z'
+        expires_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Expires At
+          description: '`null`: the consent never expires.'
+        evidence_urls:
+          items:
+            type: string
+          type: array
+          title: Evidence Urls
+          description: Evidence Urls.
+          maxItems: 1000
+        note:
+          anyOf:
+          - type: string
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Note
+          description: Note.
+        recorded_by:
+          anyOf:
+          - type: string
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Recorded By
+          description: Recorded By.
+        recorded_at:
+          type: string
+          format: date-time
+          title: Recorded At
+          description: Recorded At timestamp (ISO 8601).
+          example: '2026-12-05T04:09:40Z'
+        status:
+          type: string
+          enum:
+          - active
+          - revoked
+          - expired
+          title: Status
+          description: '`active`, `revoked` or `expired` — an active grant past its expiry
+            already reads `expired`.'
+          example: active
+        expiring_soon:
+          type: boolean
+          title: Expiring Soon
+          description: An active grant that expires within 30 days.
+          example: false
+        ended_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Ended At
+          description: When the grant was revoked or expired.
+        ended_by:
+          anyOf:
+          - type: string
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Ended By
+          description: Ended By.
+        ended_reason:
+          anyOf:
+          - type: string
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Ended Reason
+          description: The revocation reason, or the expiry note.
+        entries:
+          items:
+            $ref: '#/components/schemas/ConsentEntryOut'
+          type: array
+          title: Entries
+          description: Entries.
+          maxItems: 100
+        recall_notice:
+          $ref: '#/components/schemas/RecallNoticeOut'
+          description: The data recall notice sent to the consumer parties.
+        agreement_status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          - partially_active
+          title: Agreement Status
+          description: The agreement's status after the revocation.
+          example: draft
+        moved:
+          anyOf:
+          - type: string
+            enum:
+            - suspend
+            - terminate
+            - violate
+            - restore
+            - reinstate
+            description: Response payload for consent revocation.
+          - type: 'null'
+            description: Response payload for consent revocation.
+          title: Moved
+          description: 'The status move the revocation made: `suspend` (`active` → `partially_active`:
+            a shared class lost its last consent), `terminate` (nothing valid is left:
+            every shared class is suspended and the agreement has no clause) or `null`
+            when the status did not change.'
+      type: object
+      required:
+      - id
+      - class_schema_id
+      - project_slug
+      - version_label
+      - class_name
+      - granting_party
+      - granting_party_kind
+      - collection_method
+      - granted_at
+      - evidence_urls
+      - recorded_at
+      - status
+      - expiring_soon
+      - entries
+      - recall_notice
+      - agreement_status
+      title: ConsentRevocationOut
+      description: A revoked grant with what the revocation set off (CAG-2.5).
     ConsentRevokeBody:
       properties:
         reason:
@@ -250901,6 +251777,17 @@ components:
           description: Why consent is revoked, in words. Kept in the audit trail.
           examples:
           - The data subject withdrew consent by email on 4 December.
+        recall_deadline_days:
+          type: integer
+          maximum: 365.0
+          minimum: 1.0
+          title: Recall Deadline Days
+          description: 'How many days the consumer parties have to delete or return the
+            data shared under the grant and confirm it (CAG-2.5): the data recall notice''s
+            compliance deadline. 30 when left out.'
+          default: 30
+          examples:
+          - 30
       additionalProperties: false
       type: object
       required:
@@ -250923,6 +251810,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Agreement Status
           description: Agreement Status.
           example: draft
@@ -250961,6 +251849,12 @@ components:
           type: integer
           title: Expiring Soon
           description: Expiring Soon.
+          example: 1
+        classes_suspended:
+          type: integer
+          title: Classes Suspended
+          description: Shared classes suspended by a revocation (CAG-2.5).
+          default: 0
           example: 1
         classes:
           items:
@@ -251173,6 +252067,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Agreement Status
           description: Agreement Status.
           example: draft
@@ -251600,12 +252495,19 @@ components:
         moved:
           anyOf:
           - type: string
-            const: violate
+            enum:
+            - suspend
+            - terminate
+            - violate
+            - restore
+            - reinstate
             description: Response payload for agreement usage report.
           - type: 'null'
             description: Response payload for agreement usage report.
           title: Moved
-          description: '`violate` when the agreement became violated.'
+          description: '`violate` when the agreement became violated; another move when
+            the report caught up with a change the engine had not applied yet (CAG-2.5);
+            `null` when the status did not change.'
         agreement:
           $ref: '#/components/schemas/AgreementOut'
           description: Agreement.
@@ -251710,6 +252612,7 @@ components:
           - expired
           - terminated
           - violated
+          - partially_active
           title: Agreement Status
           description: Agreement Status.
           example: draft

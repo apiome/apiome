@@ -26,6 +26,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from .agreement_consent_store import CLASS_SUSPENDED
 from .agreement_data_sharing_model import (
     DataSharingBody,
     build_spec,
@@ -167,6 +168,7 @@ def _element_out(row: Dict[str, Any]) -> Dict[str, Any]:
         **element,
         "usage_limits": usage_limits_of(row.get("usage_limits")),
         "available": available,
+        "suspended": bool(row.get("suspended")),
         "schema_id": schema.get("$id") if available else None,
         "properties": properties,
         "unknown_properties": (
@@ -176,12 +178,14 @@ def _element_out(row: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _elements(execute_query: ExecuteQuery, tenant_id: str, agreement_id: str) -> List[Dict[str, Any]]:
-    """The agreement's elements in order, each with its schema when it is still available."""
+    """The agreement's elements in order, each with its schema when it is still available and whether a
+    consent revocation suspended it (CAG-2.5, #6985)."""
     rows = execute_query(
-        """
+        f"""
         SELECT ds.class_schema_id::text AS class_schema_id, ds.project_slug, ds.version_label, ds.class_name,
                ds.included_properties, ds.access_level, ds.handling_requirements, ds.usage_limits, cs.schema,
-               (cs.id IS NOT NULL AND v.deleted_at IS NULL AND p.deleted_at IS NULL) AS available
+               (cs.id IS NOT NULL AND v.deleted_at IS NULL AND p.deleted_at IS NULL) AS available,
+               {CLASS_SUSPENDED} AS suspended
           FROM apiome.agreement_data_sharing ds
           LEFT JOIN apiome.class_schema cs ON cs.id = ds.class_schema_id
           LEFT JOIN apiome.versions v ON v.id = cs.version_id

@@ -1,0 +1,30 @@
+---
+slug: consent-revocation
+title: "Revoke consent and recall shared data"
+description: "Revoking consent now recalls the shared data by a deadline and escalates overdue deletions."
+authors: [apiome]
+---
+
+Withdrawing consent for an agreement's data sharing now does what it should: the other side is told
+to delete the data, the class stops being shared, and a recall nobody confirms is escalated.
+
+{/* truncate */}
+
+- **Revoke consent**: on the **Consent** tab, **click "View"** on a grant, then **"Revoke
+  consent"**. The confirm says what revoking sets off and asks for the **Reason for revoking** and
+  a **Deletion deadline** (30 days by default). A link —
+  `/ade/dashboard/agreements/<id>/consent/revoke?grant=<grant id>` — opens it directly. See
+  [Revoke consent](/ship/agreements/consent-revocation-and-data-recall#revoke-consent).
+- **Data recall**: each revocation sends the agreement's consumer parties a recall notice. The new
+  **Data recall** section lists the notices with their deadline and status, and records a consumer
+  party's **Acknowledge** and **Confirm deletion** (with an optional evidence link).
+- **Escalation**: a recall not confirmed by its deadline is escalated — the workspace's owners and
+  administrators are emailed and a breach is opened, so the agreement shows as **Violated**.
+- **Partially active**: when a revocation takes a shared class's last consent, the class reads
+  **Suspended** (and **Sharing suspended** on the **Data sharing** tab and in the spec) and the
+  agreement becomes **Partially active**. Recording consent again makes it **Active**; with no
+  shared class and no clause left, the agreement is **Terminated**.
+- **REST API**: `POST …/consent/{grant}/revoke` takes `recall_deadline_days` and answers the recall
+  notice; `GET …/recall-notices`, `POST …/recall-notices/{notice}/acknowledge` and
+  `POST …/consent/{grant}/confirm-deletion` follow it up. See the
+  [REST reference](/reference/rest/agreements).

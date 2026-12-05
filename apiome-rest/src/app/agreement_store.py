@@ -43,7 +43,7 @@ from .agreement_lifecycle_model import (
     compliance_score,
     utc_today,
 )
-from .agreement_model import TRANSITIONS, AgreementContent, content_hash
+from .agreement_model import TRANSITIONS, AgreementContent, content_hash, starts_from
 from .agreement_negotiation_model import approval_status
 from .agreement_signing_model import signature_status
 from .consumer_contract_store import ConsumerActor
@@ -605,6 +605,7 @@ def _set_status(
     version: int,
     actor: ConsumerActor,
     reason: Optional[str] = None,
+    from_status: Optional[str] = None,
 ) -> None:
     """Move a locked agreement along :data:`TRANSITIONS` and append the move's event.
 
@@ -619,8 +620,11 @@ def _set_status(
         version: The agreement's current version.
         actor: Who moves it.
         reason: Why, kept on the event.
+        from_status: The status it leaves, when the action starts from more than one
+            (:data:`app.agreement_model.ALSO_FROM`); the action's own start when left out.
     """
-    from_status, to_status = TRANSITIONS[action]
+    start, to_status = TRANSITIONS[action]
+    from_status = from_status or start
     cursor.execute(
         """
         UPDATE apiome.agreement
@@ -805,13 +809,13 @@ def transition_agreement(
     """
     if action not in TRANSITIONS:
         raise ValueError(f"unknown agreement transition {action!r}")
-    from_status = TRANSITIONS[action][0]
+    allowed = starts_from(action)
 
     def work(cursor: Any) -> Dict[str, Any]:
         locked = _lock(cursor, tenant_id, agreement_id)
-        if locked["status"] != from_status:
+        if locked["status"] not in allowed:
             raise AgreementConflictError(
-                f"Cannot {action} an agreement that is {locked['status']}; it must be {from_status}.",
+                f"Cannot {action} an agreement that is {locked['status']}; it must be {' or '.join(allowed)}.",
                 code=CODE_INVALID_TRANSITION,
                 status=locked["status"],
             )
@@ -835,8 +839,10 @@ def transition_agreement(
                     status=locked["status"],
                     details={"missing": unsigned, "version": version},
                 )
-        _set_status(cursor, tenant_id, agreement_id, action, version, actor, reason)
-        return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
+        _set_status(cursor, tenant_id, agreement_id, action, version, actor, reason, from_status=locked["status"])
+        agreement = read_agreement(_cursor_query(cursor), tenant_id, agreement_id)
+        agreement["from_status"] = locked["status"]
+        return agreement
 
     return db._guarded_tx(work)
 

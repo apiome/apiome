@@ -180,6 +180,8 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
 
     # The usage retention step (CAG-2.4) purges one agreement's log.
     monkeypatch.setattr(engine, "purge_expired_usage", purge)
+    # The recall escalation step (CAG-2.5) finds nothing here; tests/test_agreement_recall_engine.py covers it.
+    monkeypatch.setattr(engine, "escalate_overdue_recalls", lambda db, **_kwargs: [])
     return calls
 
 
@@ -211,11 +213,15 @@ def test_a_pass_renews_then_expires_then_checks_compliance_then_schedules_and_no
         "expired": 2,
         "violated": 2,
         "restored": 1,
+        "suspended": 0,
+        "reinstated": 0,
+        "terminated": 0,
         "renewals_scheduled": 1,
         "renewal_notices": 2,
         "consent_expired": 0,
         "consent_notices": 0,
         "usage_purged": 1,
+        "recalls_escalated": 0,
         "emails": 6,
     }
 
@@ -241,11 +247,15 @@ def test_a_failing_step_does_not_stop_the_others(steps: List[Any], monkeypatch: 
         "expired": 0,
         "violated": 2,
         "restored": 1,
+        "suspended": 0,
+        "reinstated": 0,
+        "terminated": 0,
         "renewals_scheduled": 1,
         "renewal_notices": 2,
         "consent_expired": 0,
         "consent_notices": 0,
         "usage_purged": 1,
+        "recalls_escalated": 0,
         "emails": 2,
     }
 

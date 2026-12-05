@@ -68,7 +68,7 @@ COLLECTION_METHODS = ("explicit_opt_in", "implied", "contractual_obligation")
 CollectionMethod = Literal["explicit_opt_in", "implied", "contractual_obligation"]
 
 #: The agreement statuses that take new consent: under negotiation or in effect.
-CONSENT_OPEN_STATUSES = ("in_review", "active", "violated")
+CONSENT_OPEN_STATUSES = ("in_review", "active", "violated", "partially_active")
 
 #: The agreement-wide consent statuses :func:`aggregate_status` answers.
 AGGREGATE_STATUSES = ("all_consented", "partial", "missing", "no_data_sharing")
@@ -208,6 +208,16 @@ class ConsentRevokeBody(_Strict):
         max_length=1000,
         description="Why consent is revoked, in words. Kept in the audit trail.",
         examples=["The data subject withdrew consent by email on 4 December."],
+    )
+    recall_deadline_days: int = Field(
+        default=30,
+        ge=1,
+        le=365,
+        description=(
+            "How many days the consumer parties have to delete or return the data shared under the grant and "
+            "confirm it (CAG-2.5): the data recall notice's compliance deadline. 30 when left out."
+        ),
+        examples=[30],
     )
 
     @field_validator("reason")

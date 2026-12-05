@@ -27,7 +27,7 @@ and sends [renewal notices](#renewal-notices).
 | **Expiring this month** | Agreements in effect whose end date is between today and the last day of this calendar month. |
 | **Violations** | Agreements with an open [breach](#violations-and-breaches). |
 
-An agreement is **in effect** while it is active or violated. Days are counted in UTC.
+An agreement is **in effect** while it is active, partially active or violated. Days are counted in UTC.
 
 ### The views
 
@@ -60,6 +60,7 @@ Each tab shows how many agreements it holds. A view lists its newest 200 agreeme
 | **Active** | Green | In effect, no open breach, more than 90 days left (or no end date). |
 | **Expiring soon** | Yellow | Active, and its end date is within 90 days. |
 | **Violated** | Red | A breach of one of its clauses is open. |
+| **Partially active** | Yellow | In effect, but a [consent revocation](consent-revocation-and-data-recall.mdx) suspended one of its shared classes. |
 | **In review** | Yellow | Being [negotiated](negotiate-an-agreement.mdx) or [signed](sign-an-agreement.mdx). |
 | **Draft**, **Expired** | Gray | Not yet submitted, or past its end date. |
 | **Terminated** | Outline | Ended early. |

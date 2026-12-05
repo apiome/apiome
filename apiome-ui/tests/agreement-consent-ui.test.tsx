@@ -4,12 +4,17 @@
  *   shared classes with Consented / Missing; the consent log with party, class, method, status;
  * * **Record consent** checks the form (party, dates, links) and sends the grant; the tab reloads;
  * * the status filter asks REST for one status;
- * * **View** opens a grant: facts, evidence links, its log; **Revoke consent** needs a reason;
+ * * **View** opens a grant: facts, evidence links, its log;
+ * * CAG-2.5 (#6985): **Revoke consent** opens the confirm — a reason and a deletion deadline — and
+ *   sends the data recall; the **Data recall** section lists the notices, **Acknowledge** and
+ *   **Confirm deletion** record a consumer party's steps; a suspended class reads **Suspended**; the
+ *   `/consent/revoke?grant=` route opens the confirm at once;
  * * Record consent is off for an agreement that is not in review or in effect, or shares nothing;
  * * **Export CSV / JSON** link the audit-trail downloads; axe.
  *
  * `A11Y_FIXTURE_DUMP=1` writes the docs-screenshot fixtures `agreement-consent`,
- * `agreement-consent-record` and `agreement-consent-grant`.
+ * `agreement-consent-record`, `agreement-consent-grant`, `agreement-consent-revoke` and
+ * `agreement-recall-confirm`.
  */
 
 import React from 'react';
@@ -33,6 +38,7 @@ jest.mock('next/link', () => ({
 
 import { AgreementFrame, ConsentTracker } from '../src/app/components/ade/agreements';
 import type { ConsentGrant, ConsentGrantDetail, ConsentSummary } from '../lib/agreement-consent';
+import type { RecallNotice } from '../lib/agreement-recall';
 import type { Agreement } from '../lib/agreements';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
 
@@ -51,9 +57,35 @@ const AGREEMENT: Agreement = {
   parties: [
     { name: 'Acme', role: 'provider' },
     { name: 'Globex', role: 'consumer' },
+    { name: 'Initech', role: 'consumer' },
   ],
   terms: [],
   version: 6,
+};
+
+const N1 = '70000000-0000-4000-8000-000000000001';
+
+/** The recall notice Charles Babbage's revocation sent (CAG-2.5). */
+const NOTICE: RecallNotice = {
+  id: N1,
+  grant_id: G3,
+  revocation_id: 'c0a50000-0000-4000-8000-000000000013',
+  class_schema_id: CUSTOMER_ID,
+  project_slug: 'crm',
+  version_label: '2.1.0',
+  class_name: 'Customer',
+  granting_party: 'Charles Babbage',
+  consumer_parties: ['Globex', 'Initech'],
+  reason: 'Withdrew consent by email.',
+  deadline_days: 30,
+  deadline_at: '2026-12-18T10:00:00Z',
+  sent_by: 'ada@acme.example',
+  sent_at: '2026-11-18T10:00:00Z',
+  status: 'acknowledged',
+  late: false,
+  acknowledged_at: '2026-11-19T09:00:00Z',
+  acknowledged_party: 'Globex',
+  acknowledged_by: 'ada@acme.example',
 };
 
 const BASE_GRANT = {
@@ -158,6 +190,7 @@ type Call = { method: string; url: string; body: Record<string, unknown> | null 
 let calls: Call[];
 let summary: ConsentSummary;
 let grants: ConsentGrant[];
+let notices: RecallNotice[];
 
 function detail(grant: ConsentGrant): ConsentGrantDetail {
   const entries = [
@@ -188,10 +221,19 @@ beforeAll(() => {
   Element.prototype.releasePointerCapture = jest.fn();
 });
 
+/** The time the tab's deadlines count from, so the fixtures and the assertions do not drift. */
+const NOW = Date.parse('2026-12-04T12:00:00Z');
+
+afterEach(() => {
+  jest.restoreAllMocks();
+});
+
 beforeEach(() => {
+  jest.spyOn(Date, 'now').mockReturnValue(NOW);
   calls = [];
   summary = SUMMARY;
   grants = GRANTS;
+  notices = [NOTICE];
   global.fetch = jest.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const method = (init?.method ?? 'GET').toUpperCase();
     const url = String(input);
@@ -210,7 +252,56 @@ beforeEach(() => {
         ended_reason: String(body?.reason),
       };
       grants = grants.map((row) => (row.id === grant.id ? revoked : row));
-      answer = { status: 200, body: { success: true, ...detail(revoked) } };
+      const notice: RecallNotice = {
+        ...NOTICE,
+        id: '70000000-0000-4000-8000-000000000002',
+        grant_id: grant.id,
+        granting_party: grant.granting_party,
+        reason: String(body?.reason),
+        deadline_days: Number(body?.recall_deadline_days),
+        deadline_at: '2026-12-18T12:00:00Z',
+        status: 'pending',
+        acknowledged_at: null,
+        acknowledged_party: null,
+      };
+      notices = [notice, ...notices];
+      answer = {
+        status: 200,
+        body: {
+          success: true,
+          ...detail(revoked),
+          recall_notice: notice,
+          agreement_status: 'partially_active',
+          moved: 'suspend',
+        },
+      };
+    } else if (method === 'POST' && (path.endsWith('/acknowledge') || path.endsWith('/confirm-deletion'))) {
+      const confirm = path.endsWith('/confirm-deletion');
+      const notice = notices.find((row) => path.includes(confirm ? row.grant_id : row.id))!;
+      const done: RecallNotice = confirm
+        ? {
+            ...notice,
+            status: 'completed',
+            deletion_confirmed_at: '2026-12-05T09:00:00Z',
+            deletion_party: String(body?.party),
+            deletion_evidence_url: (body?.evidence_url as string) ?? null,
+            acknowledged_at: notice.acknowledged_at ?? '2026-12-05T09:00:00Z',
+            acknowledged_party: notice.acknowledged_party ?? String(body?.party),
+          }
+        : {
+            ...notice,
+            status: 'acknowledged',
+            acknowledged_at: '2026-12-05T09:00:00Z',
+            acknowledged_party: String(body?.party),
+          };
+      notices = notices.map((row) => (row.id === notice.id ? done : row));
+      answer = { status: 200, body: { success: true, ...done } };
+    } else if (path.endsWith('/recall-notices')) {
+      const state = new URL(url, 'http://x').searchParams.get('state');
+      const items = notices.filter((row) =>
+        state === 'all' ? true : state === 'completed' ? row.status === 'completed' : row.status !== 'completed',
+      );
+      answer = { status: 200, body: { success: true, items, next_cursor: null } };
     } else if (method === 'POST') {
       const created: ConsentGrant = {
         ...GRANTS[0],
@@ -352,7 +443,7 @@ describe('the Consent tab', () => {
     expect(screen.getByTestId(`agr-consent-row-${G3}`)).toBeInTheDocument();
   });
 
-  it('opens a grant with its evidence and log, and revokes it with a reason', async () => {
+  it('opens a grant with its evidence and log', async () => {
     await openTab();
     fireEvent.click(screen.getByTestId(`agr-consent-view-${G1}`));
     const dialog = await screen.findByTestId('agr-consent-grant-dialog');
@@ -372,24 +463,147 @@ describe('the Consent tab', () => {
     );
     expect(await axe(dialog, AXE_OPTIONS)).toHaveNoViolations();
     writeA11yFixture('agreement-consent-grant', bodyMarkup());
+  });
 
-    fireEvent.click(within(dialog).getByTestId('agr-consent-revoke'));
-    fireEvent.click(within(dialog).getByTestId('agr-consent-revoke-confirm'));
+  it('revokes a grant with a reason and a deadline, and sends the data recall', async () => {
+    await openTab();
+    fireEvent.click(screen.getByTestId(`agr-consent-view-${G1}`));
+    const grantDialog = await screen.findByTestId('agr-consent-grant-dialog');
+    fireEvent.click(await within(grantDialog).findByTestId('agr-consent-revoke'));
+
+    const dialog = await screen.findByTestId('agr-revoke-dialog');
+    expect(screen.queryByTestId('agr-consent-grant-dialog')).toBeNull();
+    expect(within(dialog).getByRole('heading', { name: 'Revoke consent?' })).toBeInTheDocument();
+    expect(within(dialog).getByTestId('agr-revoke-effects')).toHaveTextContent(
+      'A data recall notice asks Globex, Initech to delete or return the data',
+    );
+    expect(within(dialog).getByTestId('agr-revoke-days')).toHaveValue(30);
+    fireEvent.click(within(dialog).getByTestId('agr-revoke-confirm'));
     expect(await within(dialog).findByText('Say why consent is revoked.')).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByTestId('agr-consent-revoke-reason'), {
+    fireEvent.change(within(dialog).getByTestId('agr-revoke-days'), { target: { value: '400' } });
+    fireEvent.click(within(dialog).getByTestId('agr-revoke-confirm'));
+    expect(
+      await within(dialog).findByText('Enter a whole number of days from 1 to 365.'),
+    ).toBeInTheDocument();
+    expect(calls.some((call) => call.url.endsWith('/revoke'))).toBe(false);
+
+    fireEvent.change(within(dialog).getByTestId('agr-revoke-reason'), {
       target: { value: 'Contract ended early.' },
     });
-    fireEvent.click(within(dialog).getByTestId('agr-consent-revoke-confirm'));
-    await waitFor(() =>
-      expect(within(dialog).getByTestId('agr-consent-grant-status')).toHaveTextContent('Revoked'),
-    );
+    fireEvent.change(within(dialog).getByTestId('agr-revoke-days'), { target: { value: '14' } });
+    expect(await axe(dialog, AXE_OPTIONS)).toHaveNoViolations();
+    writeA11yFixture('agreement-consent-revoke', bodyMarkup());
+
+    fireEvent.click(within(dialog).getByTestId('agr-revoke-confirm'));
+    await waitFor(() => expect(screen.queryByTestId('agr-revoke-dialog')).toBeNull());
     const revoke = calls.find((call) => call.url.endsWith('/revoke'))!;
     expect(revoke.url).toBe(`/api/agreements/${ID}/consent/${G1}/revoke`);
-    expect(revoke.body).toEqual({ reason: 'Contract ended early.' });
-    expect(within(dialog).getByTestId('agr-consent-log')).toHaveTextContent(
-      'Contract ended early.',
+    expect(revoke.body).toEqual({ reason: 'Contract ended early.', recall_deadline_days: 14 });
+    expect(await screen.findByTestId('agr-consent-revoked')).toHaveTextContent(
+      'Consent revoked. Globex, Initech must confirm the Customer data is deleted by Dec 18, 2026. ' +
+        'The class has no consent left: its sharing is suspended and the agreement is partially active.',
     );
-    expect(within(dialog).queryByTestId('agr-consent-revoke')).toBeNull();
+    const row = await screen.findByTestId('agr-recall-row-70000000-0000-4000-8000-000000000002');
+    expect(row).toHaveTextContent('Globex Corporation revoked consent: Contract ended early.');
+    expect(row).toHaveTextContent('Awaiting acknowledgement');
+  });
+
+  it('lists the recall notices and records the consumer steps', async () => {
+    await openTab();
+    const row = await screen.findByTestId(`agr-recall-row-${N1}`);
+    expect(row).toHaveTextContent('crm · 2.1.0 · Customer');
+    expect(row).toHaveTextContent('Globex, Initech');
+    expect(row).toHaveTextContent('Due Dec 18, 2026 · 14 days left');
+    expect(screen.getByTestId(`agr-recall-status-${N1}`)).toHaveTextContent('Acknowledged');
+    expect(row).toHaveTextContent('By Globex');
+    // Acknowledged already: only the deletion is left.
+    expect(screen.queryByTestId(`agr-recall-acknowledge-${N1}`)).toBeNull();
+    expect(calls.some((call) => call.url === `/api/agreements/${ID}/recall-notices?state=open&limit=200`)).toBe(
+      true,
+    );
+
+    fireEvent.click(screen.getByTestId(`agr-recall-confirm-${N1}`));
+    const dialog = await screen.findByTestId('agr-recall-step-dialog');
+    expect(within(dialog).getByRole('heading', { name: 'Confirm deletion' })).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByTestId('agr-recall-evidence'), { target: { value: 'nope' } });
+    fireEvent.click(within(dialog).getByTestId('agr-recall-step-submit'));
+    expect(await within(dialog).findByText('“nope” is not an http or https link.')).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByTestId('agr-recall-evidence'), {
+      target: { value: 'https://tickets.globex.example/DPO-311' },
+    });
+    expect(await axe(dialog, AXE_OPTIONS)).toHaveNoViolations();
+    writeA11yFixture('agreement-recall-confirm', bodyMarkup());
+    fireEvent.click(within(dialog).getByTestId('agr-recall-step-submit'));
+    await waitFor(() => expect(screen.queryByTestId('agr-recall-step-dialog')).toBeNull());
+    const post = calls.find((call) => call.url.endsWith('/confirm-deletion'))!;
+    expect(post.url).toBe(`/api/agreements/${ID}/consent/${G3}/confirm-deletion`);
+    expect(post.body).toEqual({ party: 'Globex', evidence_url: 'https://tickets.globex.example/DPO-311' });
+    // A completed notice leaves the Open view.
+    await waitFor(() => expect(screen.queryByTestId(`agr-recall-row-${N1}`)).toBeNull());
+  });
+
+  it('acknowledges a pending notice for the chosen consumer party', async () => {
+    notices = [{ ...NOTICE, status: 'pending', acknowledged_at: null, acknowledged_party: null }];
+    await openTab();
+    fireEvent.click(await screen.findByTestId(`agr-recall-acknowledge-${N1}`));
+    const dialog = await screen.findByTestId('agr-recall-step-dialog');
+    fireEvent.click(within(dialog).getByTestId('agr-recall-step-submit'));
+    expect(await within(dialog).findByText('Choose the consumer party this is for.')).toBeInTheDocument();
+    fireEvent.keyDown(within(dialog).getByTestId('agr-recall-party'), { key: 'ArrowDown' });
+    fireEvent.click(await screen.findByRole('option', { name: 'Initech' }));
+    fireEvent.change(within(dialog).getByTestId('agr-recall-note'), { target: { value: 'Forwarded to the DPO.' } });
+    fireEvent.click(within(dialog).getByTestId('agr-recall-step-submit'));
+    await waitFor(() => expect(screen.queryByTestId('agr-recall-step-dialog')).toBeNull());
+    const post = calls.find((call) => call.url.endsWith('/acknowledge'))!;
+    expect(post.url).toBe(`/api/agreements/${ID}/recall-notices/${N1}/acknowledge`);
+    expect(post.body).toEqual({ party: 'Initech', note: 'Forwarded to the DPO.' });
+    await waitFor(() => expect(screen.getByTestId(`agr-recall-status-${N1}`)).toHaveTextContent('Acknowledged'));
+  });
+
+  it('shows an overdue notice and a suspended class', async () => {
+    notices = [
+      {
+        ...NOTICE,
+        status: 'overdue',
+        deadline_at: '2026-11-30T10:00:00Z',
+        escalated_at: '2026-11-30T11:00:00Z',
+        breach_id: 'b4ea0000-0000-4000-8000-000000000001',
+      },
+    ];
+    summary = {
+      ...SUMMARY,
+      classes_suspended: 1,
+      classes: [SUMMARY.classes[0], { ...SUMMARY.classes[1], suspended: true }],
+    };
+    await openTab();
+    const row = await screen.findByTestId(`agr-recall-row-${N1}`);
+    expect(screen.getByTestId(`agr-recall-status-${N1}`)).toHaveTextContent('Overdue');
+    expect(row).toHaveTextContent('Was due Nov 30, 2026');
+    expect(row).toHaveTextContent('Escalated as a compliance violation');
+    expect(screen.getByTestId('agr-consent-class-Order')).toHaveTextContent('Suspended');
+    expect(screen.getByTestId('agr-consent-classes-count')).toHaveTextContent('1 suspended by a revocation');
+  });
+
+  it('opens the confirm at once from the revoke link', async () => {
+    render(
+      <AgreementFrame id={ID} tab="consent">
+        {(api) => <ConsentTracker {...api} revokeGrantId={G2} />}
+      </AgreementFrame>,
+    );
+    const dialog = await screen.findByTestId('agr-revoke-dialog');
+    expect(dialog).toHaveTextContent("Ada Byron's consent to share crm · 2.1.0 · Customer.");
+  });
+
+  it('says so when the revoke link names a grant that has ended', async () => {
+    render(
+      <AgreementFrame id={ID} tab="consent">
+        {(api) => <ConsentTracker {...api} revokeGrantId={G3} />}
+      </AgreementFrame>,
+    );
+    expect(await screen.findByTestId('agr-revoke-link-failure')).toHaveTextContent(
+      'This consent grant is already revoked.',
+    );
+    expect(screen.queryByTestId('agr-revoke-dialog')).toBeNull();
   });
 
   it('turns Record consent off when the agreement takes no consent', async () => {

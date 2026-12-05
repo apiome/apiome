@@ -15,6 +15,8 @@ keeps the rows.
   or deleted (``DELETE``); otherwise ``409 agreement_not_a_draft``.
 * **After activation** (CAG-1.6, :mod:`app.agreement_lifecycle_routes`): the lifecycle engine moves an
   agreement to ``expired`` once its end date has passed and to ``violated`` while a breach is open.
+  A consent revocation that suspends a shared class makes it ``partially_active`` (CAG-2.5,
+  :mod:`app.agreement_recall_routes`).
   Every agreement is answered with its ``open_breaches``, ``compliance_score`` and ``health``, and the
   list takes the dashboard's ``view`` (``all``, ``expiring``, ``violations``).
 * **Versions**: creating writes version 1; every edit writes the next number. ``ETag`` is
@@ -78,7 +80,7 @@ __all__ = ["router"]
 
 router = APIRouter(prefix="/v1/tenants", tags=["agreements"])
 
-Status = Literal["draft", "in_review", "active", "expired", "terminated", "violated"]
+Status = Literal["draft", "in_review", "active", "expired", "terminated", "violated", "partially_active"]
 View = Literal["all", "expiring", "violations"]
 
 
@@ -110,7 +112,7 @@ class AgreementOut(BaseModel):
         le=100,
         description=(
             "The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the "
-            "agreement is not in effect (`active` or `violated`) or has no clause."
+            "agreement is not in effect (`active`, `partially_active` or `violated`) or has no clause."
         ),
     )
     health: Optional[Literal["compliant", "warning", "violated"]] = Field(
@@ -605,7 +607,8 @@ def _transition(action: str, agreement_id: str, body: Optional[AgreementTransiti
         )
     except _ERRORS as exc:
         raise _http_error(exc) from exc
-    from_status, to_status = TRANSITIONS[action]
+    to_status = TRANSITIONS[action][1]
+    from_status = agreement.pop("from_status", None) or TRANSITIONS[action][0]
     record_agreement_audit(
         db,
         auth_data,
@@ -682,7 +685,8 @@ def activate_workspace_agreement(
     "/{tenant_slug}/agreements/{agreement_id}/terminate",
     summary="Terminate an agreement",
     description=(
-        "Move an active agreement to `terminated`. Any other status is `409 invalid_transition`. "
+        "Move an active or partially active agreement to `terminated`. Any other status is "
+        "`409 invalid_transition`. "
         "Requires `agreements:edit`; API keys need `agreements:write`."
     ),
     response_model=AgreementOut,
@@ -693,7 +697,7 @@ def terminate_workspace_agreement(
     body: Optional[AgreementTransitionBody] = Body(None),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
-    """active → terminated."""
+    """active (or partially_active) → terminated."""
     del tenant_slug
     return _transition("terminate", agreement_id, body, auth_data)
 

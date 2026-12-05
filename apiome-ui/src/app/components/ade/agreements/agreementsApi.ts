@@ -30,6 +30,12 @@ import type {
   ConsentStatus,
   ConsentSummary,
 } from '@lib/agreement-consent';
+import type {
+  ConsentRevocation,
+  RecallNotice,
+  RecallState,
+  RecallStep,
+} from '@lib/agreement-recall';
 import type { Renewal, RenewalConfigBody, RenewalState } from '@lib/agreement-renewal';
 import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
 import type {
@@ -710,25 +716,89 @@ export async function fetchConsentGrant(
 }
 
 /**
- * Revoke a consent grant — CAG-2.2.
+ * Revoke a consent grant — CAG-2.2, with the recall cascade of CAG-2.5 (#6985).
  *
  * @param id - The agreement's id.
  * @param grantId - The grant's id.
  * @param reason - Why.
- * @returns The grant, now revoked, or the failure (`409 consent_not_active`).
+ * @param deadlineDays - The data recall's compliance deadline, in days (1–365).
+ * @returns The grant, now revoked, with the recall notice sent and the agreement's status move, or
+ *   the failure (`409 consent_not_active`).
  */
 export async function revokeConsentGrant(
   id: string,
   grantId: string,
   reason: string,
-): Promise<{ ok: true; grant: ConsentGrantDetail } | AgreementCallFailure> {
+  deadlineDays: number,
+): Promise<{ ok: true; revocation: ConsentRevocation } | AgreementCallFailure> {
   const answer = await call(
     `/api/agreements/${encodeURIComponent(id)}/consent/${encodeURIComponent(grantId)}/revoke`,
-    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) },
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ reason, recall_deadline_days: deadlineDays }),
+    },
     'Could not revoke the consent.',
   );
   if (!answer.ok) return answer;
-  return { ok: true, grant: answer.body as unknown as ConsentGrantDetail };
+  return { ok: true, revocation: answer.body as unknown as ConsentRevocation };
+}
+
+// ---------------------------------------------------------------------------- recall (CAG-2.5)
+
+/**
+ * An agreement's data recall notices, newest first — CAG-2.5 (#6985): one page of up to 200.
+ *
+ * @param id - The agreement's id.
+ * @param state - `open` (deletion not confirmed yet), `overdue`, `completed` or `all`.
+ * @returns The notices and whether there are more, or the failure.
+ */
+export async function fetchRecallNotices(
+  id: string,
+  state: RecallState,
+): Promise<{ ok: true; notices: RecallNotice[]; more: boolean } | AgreementCallFailure> {
+  const query = new URLSearchParams({ state, limit: '200' });
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/recall-notices?${query.toString()}`,
+    { method: 'GET' },
+    'Could not read the recall notices.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    notices: (answer.body.items as RecallNotice[] | undefined) ?? [],
+    more: Boolean(answer.body.next_cursor),
+  };
+}
+
+/**
+ * Record one consumer step on a recall notice — CAG-2.5: acknowledging the notice, or confirming
+ * that the data is deleted (by the revoked grant).
+ *
+ * @param id - The agreement's id.
+ * @param notice - The notice (its `id` and `grant_id`).
+ * @param step - `acknowledge` or `confirm`.
+ * @param body - `{ party, note?, evidence_url? }` (`toRecallStepBody`).
+ * @returns The notice after the step, or the failure (`422 unknown_consumer_party`, `409`).
+ */
+export async function recordRecallStep(
+  id: string,
+  notice: Pick<RecallNotice, 'id' | 'grant_id'>,
+  step: RecallStep,
+  body: Record<string, string>,
+): Promise<{ ok: true; notice: RecallNotice } | AgreementCallFailure> {
+  const agreement = encodeURIComponent(id);
+  const url =
+    step === 'acknowledge'
+      ? `/api/agreements/${agreement}/recall-notices/${encodeURIComponent(notice.id)}/acknowledge`
+      : `/api/agreements/${agreement}/consent/${encodeURIComponent(notice.grant_id)}/confirm-deletion`;
+  const answer = await call(
+    url,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    step === 'acknowledge' ? 'Could not record the acknowledgement.' : 'Could not record the deletion.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, notice: answer.body as unknown as RecallNotice };
 }
 
 // ---------------------------------------------------------------------------- renewal (CAG-2.3)

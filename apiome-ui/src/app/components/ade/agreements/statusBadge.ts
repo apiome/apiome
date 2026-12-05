@@ -14,4 +14,6 @@ export const AGREEMENT_STATUS_BADGE: Readonly<Record<AgreementStatus, string>> =
   expired: 'paused',
   terminated: 'archived',
   violated: 'failed',
+  // Yellow: in effect, but a consent revocation suspended a shared class (CAG-2.5, #6985).
+  partially_active: 'partial',
 };

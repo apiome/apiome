@@ -50,7 +50,8 @@ __all__ = [
 ]
 
 #: The statuses of an agreement that is in effect: the ones that can expire, be breached and renew.
-IN_EFFECT_STATUSES = ("active", "violated")
+#: ``partially_active`` (CAG-2.5, #6985) is in effect with a shared class suspended.
+IN_EFFECT_STATUSES = ("active", "violated", "partially_active")
 
 #: An agreement in effect that ends within this many days is *expiring soon*.
 EXPIRING_WINDOW_DAYS = 90

@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 50 operations."
+description: "REST endpoints tagged agreements: 54 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.772.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.773.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 50 operations
+Tag: `agreements` · 54 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -135,7 +135,7 @@ Operation id: `list_workspace_agreements_v1_tenants__tenant_slug__agreements_get
 | Name | In | Type | Required | Description |
 | --- | --- | --- | --- | --- |
 | `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
-| `status` | query | array of enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` or null | no | Keep only these statuses. |
+| `status` | query | array of enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … or null | no | Keep only these statuses. |
 | `party` | query | string or null | no | Keep only agreements with this party. |
 | `effective_from` | query | string (date) or null | no | In effect on or after this day. |
 | `effective_to` | query | string (date) or null | no | In effect on or before this day. |
@@ -458,7 +458,7 @@ Operation id: `list_agreement_breaches_v1_tenants__tenant_slug__agreements__agre
 
 Record that one clause of the agreement was breached: `term_id` names the clause (a term's `id` — `422 unknown_term` otherwise), `observed` what was measured, `note` what happened and `occurred_at` when (now when left out; `422 occurred_in_future` for a later time). Apiome does not measure SLAs itself, so this is how a person or a monitoring tool flags a violation.
 
-Only an agreement in effect takes a breach (`active` or `violated`; otherwise `409 agreement_not_in_effect`). The breach is open until it is resolved, and an `active` agreement becomes `violated` in the same call (`moved: violate`, logged as a `violate` event). Requires `agreements:edit`; API keys need `agreements:write`.
+Only an agreement in effect takes a breach (`active`, `partially_active` or `violated`; otherwise `409 agreement_not_in_effect`). The breach is open until it is resolved, and an `active` agreement becomes `violated` in the same call (`moved: violate`, logged as a `violate` event). Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `report_agreement_breach_v1_tenants__tenant_slug__agreements__agreement_id__breaches_post`
 
@@ -704,11 +704,42 @@ Operation id: `read_agreement_consent_v1_tenants__tenant_slug__agreements__agree
 | 200 | Successful response for read a consent grant. | `application/json` [`ConsentGrantDetailOut`](#schema-consentgrantdetailout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/confirm-deletion` {#confirm-agreement-recall-deletion-v1-tenants-tenant-slug-agreements-agreement-id-consent-grant-id-confirm-deletion-post}
+
+**Confirm the deletion of recalled data**
+
+Record that a consumer party deleted or returned the data a revoked consent grant covered: `party` names one of the agreement's `consumer` parties (`422 unknown_consumer_party` otherwise), with an optional `note` and `evidence_url` (`http`/`https`). It completes the grant's recall notice — and acknowledges it too when nobody had. A grant with no recall notice answers `404 agreement_recall_notice_not_found`; a deletion is confirmed once (`409 recall_already_completed`). A confirmation after the deadline is kept as `late`; a breach the escalation opened stays open until it is resolved. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `confirm_agreement_recall_deletion_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__confirm_deletion_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `grant_id` | path | string | yes | The revoked consent grant's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for confirm the deletion of recalled data.
+
+- `application/json` — [`RecallDeletionBody`](#schema-recalldeletionbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for confirm the deletion of recalled data. | `application/json` [`RecallNoticeOut`](#schema-recallnoticeout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/revoke` {#revoke-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-grant-id-revoke-post}
 
 **Revoke consent**
 
-Revoke an active consent grant, with a `reason`: a `revoked` entry is appended to the log and the grant reads `revoked` from then on. Consent can be revoked whatever the agreement's status. A grant that has already been revoked or has expired answers `409 consent_not_active`. Requires `agreements:edit`; API keys need `agreements:write`.
+Revoke an active consent grant, with a mandatory `reason`: a `revoked` entry (who, when, why) is appended to the log and the grant reads `revoked` from then on. Consent can be revoked whatever the agreement's status. The revocation sets off the cascade (CAG-2.5): a data recall notice tells the consumer parties to delete or return the data by a compliance deadline (`recall_deadline_days`, default 30, 1–365; the participants are emailed); the shared class is suspended when no active grant is left for it; and an agreement in effect moves to `partially_active` — or to `terminated` when every shared class is suspended and it has no clause. A grant that has already been revoked or has expired answers `409 consent_not_active`. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `revoke_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__revoke_post`
 
@@ -732,7 +763,7 @@ Request body for revoke consent.
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for revoke consent. | `application/json` [`ConsentGrantDetailOut`](#schema-consentgrantdetailout) |
+| 200 | Successful response for revoke consent. | `application/json` [`ConsentRevocationOut`](#schema-consentrevocationout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing` {#read-agreement-data-sharing-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-get}
@@ -825,7 +856,7 @@ Request body for define an agreement's data sharing.
 
 **Export an agreement's data-sharing spec**
 
-The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level and handling requirements. Requires `agreements:view`; API keys need `agreements:read`.
+The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level, handling requirements, daily `usage_limits` and `suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). Requires `agreements:view`; API keys need `agreements:read`.
 
 Operation id: `export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get`
 
@@ -930,6 +961,89 @@ Request body for propose changes to an agreement in review.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for propose changes to an agreement in review. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices` {#list-agreement-recall-notices-v1-tenants-tenant-slug-agreements-agreement-id-recall-notices-get}
+
+**List an agreement's data recall notices**
+
+The data recall notices consent revocations sent, newest first, each with its `status`: `pending`, `acknowledged`, `completed` (the deletion is confirmed; `late` when after the deadline) or `overdue`. `state` keeps `open` notices (the default: deletion not confirmed yet), `overdue` ones, `completed` ones or `all`. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_recall_notices_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `state` | query | enum `"open"`, `"overdue"`, `"completed"`, `"all"` | no | Which notices to keep. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's data recall notices. | `application/json` [`RecallNoticePage`](#schema-recallnoticepage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices/{notice_id}` {#read-agreement-recall-notice-v1-tenants-tenant-slug-agreements-agreement-id-recall-notices-notice-id-get}
+
+**Read a data recall notice**
+
+One data recall notice with its acknowledgement, deletion confirmation and escalation. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_recall_notice_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices__notice_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `notice_id` | path | string | yes | The recall notice's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a data recall notice. | `application/json` [`RecallNoticeOut`](#schema-recallnoticeout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/recall-notices/{notice_id}/acknowledge` {#acknowledge-agreement-recall-v1-tenants-tenant-slug-agreements-agreement-id-recall-notices-notice-id-acknowledge-post}
+
+**Acknowledge a data recall notice**
+
+Record that a consumer party received the recall: `party` names one of the agreement's `consumer` parties (`422 unknown_consumer_party` otherwise), with an optional `note`. A notice is acknowledged once (`409 recall_already_acknowledged`). Acknowledging does not stop the escalation: only confirming the deletion before the deadline does (`POST …/consent/{grant_id}/confirm-deletion`). Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `acknowledge_agreement_recall_v1_tenants__tenant_slug__agreements__agreement_id__recall_notices__notice_id__acknowledge_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `notice_id` | path | string | yes | The recall notice's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for acknowledge a data recall notice.
+
+- `application/json` — [`RecallAcknowledgeBody`](#schema-recallacknowledgebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for acknowledge a data recall notice. | `application/json` [`RecallNoticeOut`](#schema-recallnoticeout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renew` {#renew-agreement-v1-tenants-tenant-slug-agreements-agreement-id-renew-post}
@@ -1159,7 +1273,7 @@ Request body for submit an agreement for review.
 
 **Terminate an agreement**
 
-Move an active agreement to `terminated`. Any other status is `409 invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.
+Move an active or partially active agreement to `terminated`. Any other status is `409 invalid_transition`. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `terminate_workspace_agreement_v1_tenants__tenant_slug__agreements__agreement_id__terminate_post`
 
@@ -1412,7 +1526,7 @@ An agreement's approval state.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `version` | integer | yes | The agreement's current version — the one the checklist is about. |
 | `complete` | boolean | yes | Whether every required party has approved the current version. |
 | `missing` | array of string | yes | The required parties that have not approved the current version. |
@@ -1457,8 +1571,8 @@ A breach after it was reported or resolved, with what that did to the agreement.
 | `resolved_at` | string (date-time) or null | no | Resolved At timestamp (ISO 8601). |
 | `resolved_by` | string or null | no | Resolved By. |
 | `resolution` | string or null | no | What resolved the breach, in words. |
-| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | The agreement's status after the call. |
-| `moved` | enum `"violate"`, `"restore"` or null | no | The status move the call made: `violate` (`active` → `violated`), `restore` (`violated` → `active`) or `null` when the status did not change. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | The agreement's status after the call. |
+| `moved` | enum `"violate"`, `"restore"` or null | no | The status move the call made: `violate` (`active` or `partially_active` → `violated`), `restore` (`violated` → `active`, or `partially_active` while a shared class is still suspended, CAG-2.5) or `null` when the status did not change. |
 
 ### `AgreementBreachPage` {#schema-agreementbreachpage}
 
@@ -1577,7 +1691,7 @@ An agreement with its current content.
 | `id` | string | yes | Stable resource identifier. |
 | `title` | string | yes | Title. |
 | `description` | string or null | no | Free-text description. |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `parties` | array of `Party` | yes | Parties. |
 | `terms` | array of `UptimeTerm` or `LatencyTerm` or `ErrorRateTerm` or `RateLimitTerm` or `DataRetentionTerm` | yes | Terms. |
 | `effective_start` | string (date) or null | no | Effective Start. |
@@ -1590,7 +1704,7 @@ An agreement with its current content.
 | `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
 | `updated_at` | string (date-time) | yes | Last update timestamp (ISO 8601). |
 | `open_breaches` | integer | no | How many reported breaches of its clauses are open (CAG-1.6). |
-| `compliance_score` | integer or null | no | The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the agreement is not in effect (`active` or `violated`) or has no clause. |
+| `compliance_score` | integer or null | no | The share of the agreement's clauses without an open breach, as a whole percentage. `null` when the agreement is not in effect (`active`, `partially_active` or `violated`) or has no clause. |
 | `health` | enum `"compliant"`, `"warning"`, `"violated"` or null | no | For an agreement in effect: `violated` (it has an open breach), `warning` (it ends within 90 days) or `compliant`. `null` for every other status. |
 
 ### `AgreementPage` {#schema-agreementpage}
@@ -1657,7 +1771,7 @@ An agreement's signing state.
 
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `version` | integer | yes | The agreement's current version — the one the checklist is about. |
 | `can_sign` | boolean | yes | Whether a party can sign now: the agreement is in review and its current version is approved. |
 | `approvals_missing` | array of string | yes | For an agreement in review, the required parties that have not approved the current version. |
@@ -1744,7 +1858,7 @@ An agreement's usage compliance.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
-| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Agreement Status. |
 | `from` | string (date) | yes | From. |
 | `to` | string (date) | yes | To. |
 | `as_of` | string (date) | yes | As Of. |
@@ -1783,7 +1897,7 @@ What a usage report recorded.
 | `duplicates` | integer | yes | Events skipped: their `external_id` was already reported. |
 | `alerts` | array of `AgreementUsageAlertOut` | yes | Alerts. |
 | `breaches` | array of string | yes | The ids of the breaches opened. |
-| `moved` | `"violate"` or null | no | `violate` when the agreement became violated. |
+| `moved` | enum `"suspend"`, `"terminate"`, `"violate"`, `"restore"`, `"reinstate"` or null | no | `violate` when the agreement became violated; another move when the report caught up with a change the engine had not applied yet (CAG-2.5); `null` when the status did not change. |
 | `agreement` | [`AgreementOut`](#schema-agreementout) | yes | Agreement. |
 
 ### `AgreementUsageSettingsBody` {#schema-agreementusagesettingsbody}
@@ -1815,7 +1929,7 @@ An agreement's data usage against its limits.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
-| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Agreement Status. |
 | `accepts_usage` | boolean | yes | Whether usage can be reported (the agreement is in effect). |
 | `from` | string (date) | yes | The first day of the range (UTC). |
 | `to` | string (date) | yes | The last day of the range (UTC). |
@@ -1908,6 +2022,37 @@ One page of an agreement's consent grants, newest first.
 | `items` | array of `ConsentGrantOut` | yes | Items. |
 | `next_cursor` | string or null | no | Send as `cursor` for the next page. |
 
+### `ConsentRevocationOut` {#schema-consentrevocationout}
+
+A revoked grant with what the revocation set off (CAG-2.5).
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | The grant's id. |
+| `class_schema_id` | string | yes | The shared class the consent covers. |
+| `project_slug` | string | yes | Project Slug. |
+| `version_label` | string | yes | Version Label. |
+| `class_name` | string | yes | Class Name. |
+| `granting_party` | string | yes | Granting Party. |
+| `granting_party_kind` | enum `"organization"`, `"data_subject"` | yes | Granting Party Kind. |
+| `granting_party_reference` | string or null | no | Granting Party Reference. |
+| `collection_method` | enum `"explicit_opt_in"`, `"implied"`, `"contractual_obligation"` | yes | Collection Method. |
+| `granted_at` | string (date-time) | yes | Granted At timestamp (ISO 8601). |
+| `expires_at` | string (date-time) or null | no | `null`: the consent never expires. |
+| `evidence_urls` | array of string | yes | Evidence Urls. |
+| `note` | string or null | no | Note. |
+| `recorded_by` | string or null | no | Recorded By. |
+| `recorded_at` | string (date-time) | yes | Recorded At timestamp (ISO 8601). |
+| `status` | enum `"active"`, `"revoked"`, `"expired"` | yes | `active`, `revoked` or `expired` — an active grant past its expiry already reads `expired`. |
+| `expiring_soon` | boolean | yes | An active grant that expires within 30 days. |
+| `ended_at` | string (date-time) or null | no | When the grant was revoked or expired. |
+| `ended_by` | string or null | no | Ended By. |
+| `ended_reason` | string or null | no | The revocation reason, or the expiry note. |
+| `entries` | array of `ConsentEntryOut` | yes | Entries. |
+| `recall_notice` | [`RecallNoticeOut`](#schema-recallnoticeout) | yes | The data recall notice sent to the consumer parties. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | The agreement's status after the revocation. |
+| `moved` | enum `"suspend"`, `"terminate"`, `"violate"`, `"restore"`, `"reinstate"` or null | no | The status move the revocation made: `suspend` (`active` → `partially_active`: a shared class lost its last consent), `terminate` (nothing valid is left: every shared class is suspended and the agreement has no clause) or `null` when the status did not change. |
+
 ### `ConsentRevokeBody` {#schema-consentrevokebody}
 
 The body of ``POST …/consent/{grant_id}/revoke``.
@@ -1915,6 +2060,7 @@ The body of ``POST …/consent/{grant_id}/revoke``.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `reason` | string | yes | Why consent is revoked, in words. Kept in the audit trail. |
+| `recall_deadline_days` | integer | no | How many days the consumer parties have to delete or return the data shared under the grant and confirm it (CAG-2.5): the data recall notice's compliance deadline. 30 when left out. |
 
 ### `ConsentStatusOut` {#schema-consentstatusout}
 
@@ -1923,13 +2069,14 @@ An agreement's consent status.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
-| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Agreement Status. |
 | `accepts_consent` | boolean | yes | Whether new consent can be recorded (in review or in effect). |
 | `status` | enum `"all_consented"`, `"partial"`, `"missing"`, `"no_data_sharing"` | yes | `all_consented`: every shared class has an active grant; `partial`: some do; `missing`: none do; `no_data_sharing`: the agreement shares no class. |
 | `classes_total` | integer | yes | Classes Total. |
 | `classes_consented` | integer | yes | Classes Consented. |
 | `active_grants` | integer | yes | Active Grants. |
 | `expiring_soon` | integer | yes | Expiring Soon. |
+| `classes_suspended` | integer | no | Shared classes suspended by a revocation (CAG-2.5). |
 | `classes` | array of `ConsentClassOut` | yes | Classes. |
 
 ### `DataSharingBody` {#schema-datasharingbody}
@@ -1948,9 +2095,9 @@ The definition after a save.
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
 | `version` | integer | yes | The agreement's current version. |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
-| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
+| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active`, `partially_active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
 | `disabled_reason` | enum `"not_in_effect"`, `"expired"`, `"terminated"` or null | no | Why the sharing is not in force: `not_in_effect` (draft or in review), `expired`, `terminated`. |
 | `elements` | array of `DataSharingElementOut` | yes | Elements. |
 | `changed` | boolean | yes | `false` when the definition sent was already the agreement's: nothing was written. |
@@ -1963,9 +2110,9 @@ An agreement's data-sharing definition.
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
 | `version` | integer | yes | The agreement's current version. |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
-| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
+| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active`, `partially_active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
 | `disabled_reason` | enum `"not_in_effect"`, `"expired"`, `"terminated"` or null | no | Why the sharing is not in force: `not_in_effect` (draft or in review), `expired`, `terminated`. |
 | `elements` | array of `DataSharingElementOut` | yes | Elements. |
 
@@ -1976,6 +2123,68 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `RecallAcknowledgeBody` {#schema-recallacknowledgebody}
+
+The body of ``POST …/recall-notices/{notice_id}/acknowledge``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `party` | string | yes | The consumer party this is recorded for: the name of one of the agreement's `consumer` parties. |
+| `note` | string or null | no | A note, kept with the step. |
+
+### `RecallDeletionBody` {#schema-recalldeletionbody}
+
+The body of ``POST …/consent/{grant_id}/confirm-deletion``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `party` | string | yes | The consumer party this is recorded for: the name of one of the agreement's `consumer` parties. |
+| `note` | string or null | no | A note, kept with the step. |
+| `evidence_url` | string or null | no | A link to the evidence of the deletion (a deletion certificate, a ticket), `http` or `https`. |
+
+### `RecallNoticeOut` {#schema-recallnoticeout}
+
+A data recall notice: what must be deleted or returned, by when, and how far the consumer got.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | The notice's id. |
+| `grant_id` | string | yes | The revoked consent grant. |
+| `revocation_id` | string | yes | The `revoked` entry of the consent log. |
+| `class_schema_id` | string | yes | The shared class the grant covered. |
+| `project_slug` | string | yes | Project Slug. |
+| `version_label` | string | yes | Version Label. |
+| `class_name` | string | yes | Class Name. |
+| `granting_party` | string | yes | Who had granted the consent that was revoked. |
+| `consumer_parties` | array of string | yes | The agreement's consumer parties when the notice was sent. |
+| `reason` | string | yes | Why consent was revoked. |
+| `deadline_days` | integer | yes | Days the consumer had from the revocation. |
+| `deadline_at` | string (date-time) | yes | When the deletion must be confirmed by. |
+| `sent_by` | string or null | no | Who revoked the consent. |
+| `sent_at` | string (date-time) | yes | When consent was revoked and the notice sent. |
+| `status` | enum `"pending"`, `"acknowledged"`, `"completed"`, `"overdue"` | yes | `pending` (sent), `acknowledged`, `completed` (deletion confirmed) or `overdue` (the deadline passed without a confirmation; the engine escalates it within the hour). |
+| `late` | boolean | yes | The deletion was confirmed after the deadline. |
+| `acknowledged_at` | string (date-time) or null | no | Acknowledged At timestamp (ISO 8601). |
+| `acknowledged_party` | string or null | no | The consumer party that acknowledged. |
+| `acknowledged_by` | string or null | no | Who recorded the acknowledgement. |
+| `acknowledged_note` | string or null | no | Acknowledged Note. |
+| `deletion_confirmed_at` | string (date-time) or null | no | Deletion Confirmed At timestamp (ISO 8601). |
+| `deletion_party` | string or null | no | The consumer party that confirmed the deletion. |
+| `deletion_confirmed_by` | string or null | no | Who recorded the confirmation. |
+| `deletion_note` | string or null | no | Deletion Note. |
+| `deletion_evidence_url` | string or null | no | Deletion Evidence URL. |
+| `escalated_at` | string (date-time) or null | no | When the overdue notice was escalated to the workspace administrators. |
+| `breach_id` | string or null | no | The breach the escalation opened (`term_id` `consent-recall/<notice id>`). |
+
+### `RecallNoticePage` {#schema-recallnoticepage}
+
+One page of an agreement's recall notices, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of [`RecallNoticeOut`](#schema-recallnoticeout) | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
 
 ### `RenewalConfigBody` {#schema-renewalconfigbody}
 
@@ -2030,7 +2239,7 @@ How an agreement renews and where its renewal stands.
 | --- | --- | --- | --- |
 | `agreement_id` | string | yes | Agreement ID. |
 | `title` | string | yes | Title. |
-| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"`, … | yes | Status. |
 | `version` | integer | yes | Version. |
 | `mode` | enum `"manual"`, `"auto"` | yes | `manual` (the default) or `auto`. |
 | `notice_days` | array of integer | yes | Days before the end date the renewal notices are emailed, longest first. |

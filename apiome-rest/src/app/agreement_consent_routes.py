@@ -10,7 +10,10 @@ Consent is recorded per class an agreement's data sharing names (CAG-2.1), in an
   ``missing``, ``no_data_sharing``) and how each shared class stands.
 * ``GET  …/agreements/{id}/consent/export`` — the whole log as a CSV or JSON download, for compliance.
 * ``GET  …/agreements/{id}/consent/{grant_id}`` — one grant with every entry of its log.
-* ``POST …/agreements/{id}/consent/{grant_id}/revoke`` — revoke a grant (a new ``revoked`` entry).
+* ``POST …/agreements/{id}/consent/{grant_id}/revoke`` — revoke a grant (a new ``revoked`` entry) and
+  run the revocation cascade of CAG-2.5 (#6985): a data recall notice to the consumer parties, the
+  shared class suspended, the agreement moved to ``partially_active`` or ``terminated``
+  (:mod:`app.agreement_recall_routes` follows the notice up).
 
 * **Permissions** (``docs/agreements-permission-matrix.json``): ``agreements:view`` reads and exports,
   ``agreements:edit`` records and revokes. API keys: ``agreements:read`` / ``agreements:write``.
@@ -25,7 +28,7 @@ import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Literal, Optional
 
-from fastapi import APIRouter, Body, Depends, HTTPException, Path, Query, Response
+from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Path, Query, Response
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 
@@ -46,8 +49,10 @@ from .agreement_consent_store import (
     list_consent_log,
     read_consent_grant,
     record_consent,
-    revoke_consent,
 )
+from .agreement_recall_email import email_recall_notice
+from .agreement_recall_routes import RecallNoticeOut
+from .agreement_recall_store import revoke_with_recall
 from .agreement_routes import _CURSOR, _ERRORS, _ID, _LIMIT, Status, _http_error, _page, _tenant_id
 from .agreements_audit import record_agreement_audit
 from .auth import validate_authentication
@@ -121,6 +126,21 @@ class ConsentGrantDetailOut(ConsentGrantOut):
     entries: List[ConsentEntryOut]
 
 
+class ConsentRevocationOut(ConsentGrantDetailOut):
+    """A revoked grant with what the revocation set off (CAG-2.5)."""
+
+    recall_notice: RecallNoticeOut = Field(description="The data recall notice sent to the consumer parties.")
+    agreement_status: Status = Field(description="The agreement's status after the revocation.")
+    moved: Optional[Literal["suspend", "terminate", "violate", "restore", "reinstate"]] = Field(
+        default=None,
+        description=(
+            "The status move the revocation made: `suspend` (`active` → `partially_active`: a shared class lost "
+            "its last consent), `terminate` (nothing valid is left: every shared class is suspended and the "
+            "agreement has no clause) or `null` when the status did not change."
+        ),
+    )
+
+
 class ConsentGrantPage(BaseModel):
     """One page of an agreement's consent grants, newest first."""
 
@@ -141,6 +161,13 @@ class ConsentClassOut(BaseModel):
     next_expiry: Optional[datetime] = Field(
         default=None, description="The soonest an active grant ends; `null` when none is active or one never expires."
     )
+    suspended: bool = Field(
+        default=False,
+        description=(
+            "A revocation took the class's last active consent (CAG-2.5): its sharing is suspended until consent "
+            "is recorded again."
+        ),
+    )
 
 
 class ConsentStatusOut(BaseModel):
@@ -159,6 +186,7 @@ class ConsentStatusOut(BaseModel):
     classes_consented: int
     active_grants: int
     expiring_soon: int
+    classes_suspended: int = Field(default=0, description="Shared classes suspended by a revocation (CAG-2.5).")
     classes: List[ConsentClassOut]
 
 
@@ -252,8 +280,17 @@ def record_agreement_consent(
         grant = record_consent(db, _tenant_id(auth_data), agreement_id, body, actor=actor_from_auth(auth_data, user_id))
     except _CONSENT_ERRORS as exc:
         raise _consent_error(exc) from exc
+    moved = grant.pop("moved", None)
+    from_status = grant.pop("from_status", None)
+    to_status = grant.pop("to_status", None)
     record_agreement_audit(
-        db, auth_data, "agreements.consent.record", agreement_id=agreement_id, consent_id=grant["id"]
+        db,
+        auth_data,
+        "agreements.consent.record",
+        agreement_id=agreement_id,
+        consent_id=grant["id"],
+        from_status=from_status if moved else None,
+        to_status=to_status,
     )
     return grant
 
@@ -374,33 +411,55 @@ def read_agreement_consent(
     "/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/revoke",
     summary="Revoke consent",
     description=(
-        "Revoke an active consent grant, with a `reason`: a `revoked` entry is appended to the log and the grant "
-        "reads `revoked` from then on. Consent can be revoked whatever the agreement's status. A grant that has "
-        "already been revoked or has expired answers `409 consent_not_active`. " + _WRITE
+        "Revoke an active consent grant, with a mandatory `reason`: a `revoked` entry (who, when, why) is appended "
+        "to the log and the grant reads `revoked` from then on. Consent can be revoked whatever the agreement's "
+        "status. The revocation sets off the cascade (CAG-2.5): a data recall notice tells the consumer parties to "
+        "delete or return the data by a compliance deadline (`recall_deadline_days`, default 30, 1–365; the "
+        "participants are emailed); the shared class is suspended when no active grant is left for it; and an "
+        "agreement in effect moves to `partially_active` — or to `terminated` when every shared class is "
+        "suspended and it has no clause. A grant that has already been revoked or has expired answers "
+        "`409 consent_not_active`. " + _WRITE
     ),
-    response_model=ConsentGrantDetailOut,
+    response_model=ConsentRevocationOut,
 )
 def revoke_agreement_consent(
     tenant_slug: str,
+    background_tasks: BackgroundTasks,
     agreement_id: str = _ID,
     grant_id: str = _GRANT_ID,
     body: ConsentRevokeBody = Body(...),
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
-    """Revoke a grant.
+    """Revoke a grant, then email the recall notice.
 
     Raises:
         HTTPException: 404 or 409.
     """
     del tenant_slug
     user_id = enforce_permission(db, auth_data, Resource.AGREEMENTS, Action.EDIT)
+    tenant_id = _tenant_id(auth_data)
     try:
-        grant = revoke_consent(
-            db, _tenant_id(auth_data), agreement_id, grant_id, body, actor=actor_from_auth(auth_data, user_id)
+        result = revoke_with_recall(
+            db, tenant_id, agreement_id, grant_id, body, actor=actor_from_auth(auth_data, user_id)
         )
     except _ERRORS as exc:
         raise _http_error(exc) from exc
+    notice = result["recall_notice"]
+    moved = result["moved"]
     record_agreement_audit(
-        db, auth_data, "agreements.consent.revoke", agreement_id=agreement_id, consent_id=grant["id"]
+        db,
+        auth_data,
+        "agreements.consent.revoke",
+        agreement_id=agreement_id,
+        consent_id=result["id"],
+        recall_notice_id=notice["id"],
+        version=result["agreement_version"],
+        from_status=result["from_status"] if moved else None,
+        to_status=result["agreement_status"] if moved else None,
     )
-    return grant
+    background_tasks.add_task(
+        email_recall_notice,
+        db,
+        {**notice, "tenant_id": tenant_id, "agreement_id": agreement_id, "title": result["agreement_title"]},
+    )
+    return result

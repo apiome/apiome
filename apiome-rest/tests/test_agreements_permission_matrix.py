@@ -28,7 +28,7 @@ from fastapi import HTTPException
 from fastapi.routing import APIRoute
 from starlette.requests import Request
 
-from app.agreements_audit import AUDIT_ACTIONS
+from app.agreements_audit import AUDIT_ACTIONS, ENGINE_AUDIT_ACTIONS
 from app.auth import (
     API_KEY_SCOPE_AGREEMENTS_READ,
     API_KEY_SCOPE_AGREEMENTS_WRITE,
@@ -55,6 +55,7 @@ PATH_VALUES = {
     "template": "c4a90000-0000-4000-8000-000000000001",
     "breach": "b4ea0000-0000-4000-8000-000000000001",
     "grant": "c0a50000-0000-4000-8000-000000000001",
+    "notice": "70000000-0000-4000-8000-000000000001",
     "n": "3",
 }
 _AREA_PREFIXES = ("/v1/tenants/{tenant_slug}/agreements", "/v1/tenants/{tenant_slug}/agreement-templates")
@@ -106,7 +107,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976, 6977, 6978, 6979, 6980, 6981, 6982, 6983, 6984), row["id"]
+        assert row["issue"] in (6975, 6976, 6977, 6978, 6979, 6980, 6981, 6982, 6983, 6984, 6985), row["id"]
         assert row["path"].startswith(
             ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
         ), row["id"]
@@ -127,8 +128,8 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
 
 
 def test_every_audit_action_is_written_by_a_row() -> None:
-    """An action no route writes is a filter nobody can hit."""
-    assert {row["audit"] for row in ROWS if row["audit"]} == set(AUDIT_ACTIONS)
+    """An action no route writes is a filter nobody can hit — except the lifecycle engine's own (CAG-2.5)."""
+    assert {row["audit"] for row in ROWS if row["audit"]} == set(AUDIT_ACTIONS) - set(ENGINE_AUDIT_ACTIONS)
 
 
 @pytest.mark.parametrize("row", ROWS, ids=lambda row: row["id"])
