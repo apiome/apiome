@@ -32,6 +32,9 @@ export const MAX_ELEMENTS = 50;
 /** The longest retention limit, in days (REST's `MAX_RETENTION_DAYS`). */
 export const MAX_RETENTION_DAYS = 36500;
 
+/** The largest daily usage limit (REST's `MAX_USAGE_LIMIT`) — CAG-2.4 (#6984). */
+export const MAX_USAGE_LIMIT = 1_000_000_000;
+
 /** One property a class schema declares. */
 export interface SchemaProperty {
   name: string;
@@ -63,6 +66,31 @@ export interface HandlingRequirements {
   retention_days: number | null;
 }
 
+/**
+ * How much of one shared class the receiving party may use a day — CAG-2.4 (#6984). Each limit
+ * counts reported records or calls per UTC day; `null` sets no limit. Usage monitoring (the
+ * **Usage** tab) compares the access log against them.
+ */
+export interface UsageLimits {
+  reads_per_day: number | null;
+  writes_per_day: number | null;
+  exports_per_day: number | null;
+}
+
+/** No usage limit. */
+export const NO_USAGE_LIMITS: UsageLimits = Object.freeze({
+  reads_per_day: null,
+  writes_per_day: null,
+  exports_per_day: null,
+});
+
+/** The limit fields in the order the editor shows them, with their labels. */
+export const USAGE_LIMIT_FIELDS: ReadonlyArray<{ key: keyof UsageLimits; label: string }> = [
+  { key: 'reads_per_day', label: 'Reads a day' },
+  { key: 'writes_per_day', label: 'Writes a day' },
+  { key: 'exports_per_day', label: 'Exports a day' },
+];
+
 /** One shared schema class, as REST answers it. */
 export interface DataSharingElement {
   /** `null` once the class's project version was deleted. */
@@ -73,6 +101,8 @@ export interface DataSharingElement {
   included_properties: string[];
   access_level: AccessLevel;
   handling_requirements: HandlingRequirements;
+  /** The daily usage limits (CAG-2.4); REST answers them on every element. */
+  usage_limits?: UsageLimits;
   /** Whether the class schema is still there. */
   available: boolean;
   /** The class schema's JSON Schema `$id`. */
@@ -128,6 +158,7 @@ export interface DataSharingElementBody {
   included_properties: string[];
   access_level: AccessLevel;
   handling_requirements: HandlingRequirements;
+  usage_limits: UsageLimits;
 }
 
 /** No handling requirement. */
@@ -153,6 +184,7 @@ export function elementFromSchema(schema: ShareableSchema): DataSharingElement {
     included_properties: schema.properties.map((property) => property.name),
     access_level: 'read',
     handling_requirements: { ...NO_HANDLING },
+    usage_limits: { ...NO_USAGE_LIMITS },
     available: true,
     schema_id: null,
     properties: schema.properties,
@@ -232,6 +264,8 @@ export function toggleAllProperties(
 export interface ElementProblems {
   properties?: string;
   retention?: string;
+  /** A daily usage limit that is not a whole number from 1 to {@link MAX_USAGE_LIMIT} (CAG-2.4). */
+  limits?: string;
   schema?: string;
 }
 
@@ -255,6 +289,14 @@ export function checkElement(element: DataSharingElement): ElementProblems {
   const days = element.handling_requirements.retention_days;
   if (days !== null && (!Number.isInteger(days) || days < 1 || days > MAX_RETENTION_DAYS)) {
     problems.retention = `A retention limit is 1 to ${MAX_RETENTION_DAYS} days.`;
+  }
+  const limits = element.usage_limits ?? NO_USAGE_LIMITS;
+  const badLimit = USAGE_LIMIT_FIELDS.some(({ key }) => {
+    const value = limits[key];
+    return value !== null && (!Number.isInteger(value) || value < 1 || value > MAX_USAGE_LIMIT);
+  });
+  if (badLimit) {
+    problems.limits = `A daily limit is a whole number from 1 to ${MAX_USAGE_LIMIT.toLocaleString('en-US')}.`;
   }
   return problems;
 }
@@ -281,6 +323,7 @@ export function toElementBodies(elements: readonly DataSharingElement[]): DataSh
     included_properties: [...element.included_properties],
     access_level: element.access_level,
     handling_requirements: { ...element.handling_requirements },
+    usage_limits: { ...NO_USAGE_LIMITS, ...(element.usage_limits ?? {}) },
   }));
 }
 
@@ -395,6 +438,51 @@ export function pickShareableQuery(
 }
 
 /**
+ * Read an element's `usage_limits` from a save body (CAG-2.4, #6984): an object of the three daily
+ * limits, each a whole number from 1 to {@link MAX_USAGE_LIMIT} or `null`; missing means none.
+ *
+ * @param raw - The body's `usage_limits`.
+ * @returns The limits, or why they are refused.
+ */
+export function pickUsageLimits(
+  raw: unknown,
+): { ok: true; limits: UsageLimits } | { ok: false; error: string } {
+  if (raw === undefined || raw === null) return { ok: true, limits: { ...NO_USAGE_LIMITS } };
+  if (typeof raw !== 'object' || Array.isArray(raw))
+    return { ok: false, error: 'usage_limits must be an object.' };
+  const doc = raw as Record<string, unknown>;
+  const keys = USAGE_LIMIT_FIELDS.map(({ key }) => key as string);
+  const extra = Object.keys(doc).find((key) => !keys.includes(key));
+  if (extra) return { ok: false, error: `${extra} is not a usage limit.` };
+  const limits: UsageLimits = { ...NO_USAGE_LIMITS };
+  for (const { key } of USAGE_LIMIT_FIELDS) {
+    const value = doc[key];
+    if (value === undefined || value === null) continue;
+    if (typeof value !== 'number' || !Number.isInteger(value) || value < 1 || value > MAX_USAGE_LIMIT)
+      return { ok: false, error: `${key} is a whole number from 1 to ${MAX_USAGE_LIMIT}.` };
+    limits[key] = value;
+  }
+  return { ok: true, limits };
+}
+
+/**
+ * The daily usage limits in words (`4,000 reads · 10 exports a day`) — CAG-2.4.
+ *
+ * @param limits - The limits (none when left out).
+ * @returns The line, or `No usage limits`.
+ */
+export function usageLimitsSummary(limits: UsageLimits | undefined): string {
+  const value = limits ?? NO_USAGE_LIMITS;
+  const parts: string[] = [];
+  const word = { reads_per_day: 'reads', writes_per_day: 'writes', exports_per_day: 'exports' };
+  for (const { key } of USAGE_LIMIT_FIELDS) {
+    const limit = value[key];
+    if (limit !== null) parts.push(`${limit.toLocaleString('en-US')} ${word[key]}`);
+  }
+  return parts.length ? `${parts.join(' · ')} a day` : 'No usage limits';
+}
+
+/**
  * Read a save of the tab: `{ elements, version }` — the whole definition in order and the version
  * the tab read (sent to REST as `If-Match`). The shape is checked here; what each element names is
  * REST's to check.
@@ -433,6 +521,8 @@ export function pickDataSharingSave(
       (!handling || typeof handling !== 'object' || Array.isArray(handling))
     )
       return { ok: false, error: 'handling_requirements must be an object.' };
+    const limits = pickUsageLimits(element.usage_limits);
+    if (!limits.ok) return limits;
     elements.push({
       class_schema_id: element.class_schema_id,
       included_properties: names as string[],
@@ -441,6 +531,7 @@ export function pickDataSharingSave(
         ...NO_HANDLING,
         ...((handling as Partial<HandlingRequirements>) ?? {}),
       },
+      usage_limits: limits.limits,
     });
   }
   let version: number | null = null;

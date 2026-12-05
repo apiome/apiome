@@ -34,7 +34,7 @@ An agreement shares up to 50 classes, and each class once.
 
 ## Define what an agreement shares
 
-<Screenshot id="agreement-data-sharing" alt="The Data sharing tab of Acme ↔ Globex Customer Data, status Draft, with the tabs Terms, Data sharing, Consent, Preview, Negotiate, Sign and Renewal. Shared schemas, with Export spec and Add schema buttons. One card, Customer — crm · 2.1.0 · Customer · Aggregate only · Encrypted at rest · No export · Kept 90 days. Under Properties, the All properties of Customer checkbox is partly ticked and id, country and lifetimeSpend are ticked while email is not, each with its type. Beside it Access is Aggregate only, and Handling requirements has Encrypted at rest, No export and Retention limit ticked with Keep for (days) 90. At the bottom Discard changes and Save data sharing." />
+<Screenshot id="agreement-data-sharing" alt="The Data sharing tab of Acme ↔ Globex Customer Data, status Draft, with the tabs Terms, Data sharing, Consent, Usage, Preview, Negotiate, Sign and Renewal. Shared schemas, with Export spec and Add schema buttons. One card, Customer — crm · 2.1.0 · Customer · Aggregate only · Encrypted at rest · No export · Kept 90 days · No usage limits. Under Properties, the All properties of Customer checkbox is partly ticked and id, country and lifetimeSpend are ticked while email is not, each with its type. Beside it Access is Aggregate only, Handling requirements has Encrypted at rest, No export and Retention limit ticked with Keep for (days) 90, and Usage limits has empty Reads a day, Writes a day and Exports a day fields reading No limit. At the bottom Discard changes and Save data sharing." />
 
 1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title. It must
    be a **draft**.
@@ -50,14 +50,17 @@ An agreement shares up to 50 classes, and each class once.
 7. Under **Handling requirements**, tick **Encrypted at rest** and **No export** as needed. Tick
    **Retention limit** and type the number of days in **Keep for (days)** to limit how long the data
    may be kept.
-8. Add more classes the same way, or **click "Remove"** on a card to stop sharing that class.
-9. **Click "Save data sharing"**.
+8. Under **Usage limits**, type the most **Reads a day**, **Writes a day** and **Exports a day** the
+   receiving party may make, or leave a field empty for no limit. The **Usage** tab measures the
+   reported access against them — see [Data usage monitoring](data-usage-monitoring.mdx).
+9. Add more classes the same way, or **click "Remove"** on a card to stop sharing that class.
+10. **Click "Save data sharing"**.
 
 <Screenshot id="agreement-schema-picker" alt="The Add a schema dialog over the Data sharing tab: a search box, then the classes grouped by project version — CRM 2.1.0 with Customer (4 properties, Shared, unavailable) and Order (2 properties · A placed order., with an Add button), and Telemetry 0.9.0, marked Frozen, with EventLog (1 property, Add)." />
 
 Changes stay on the page until you save, and the status line says **You have unsaved changes.**
 **Discard changes** puts back what was saved. **Save data sharing** is unavailable while a card
-has no property ticked or a retention limit outside 1 to 36,500 days.
+has no property ticked, a retention limit outside 1 to 36,500 days, or a usage limit below 1.
 
 :::note Each save is a new version
 Saving writes the agreement's next [version](agreements-overview.mdx#versions-and-events). The

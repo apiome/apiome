@@ -173,6 +173,13 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
     # The consent steps (CAG-2.2) find nothing here; tests/test_agreement_consent_email.py covers them.
     monkeypatch.setattr(engine, "expire_due_consent", lambda db, **_kwargs: [])
     monkeypatch.setattr(engine, "claim_consent_expiry_notices", lambda db, **_kwargs: [])
+
+    def purge(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
+        calls.append(("purge", today, limit))
+        return [{"agreement_id": "p1", "events": 3, "alerts": 1}]
+
+    # The usage retention step (CAG-2.4) purges one agreement's log.
+    monkeypatch.setattr(engine, "purge_expired_usage", purge)
     return calls
 
 
@@ -193,6 +200,7 @@ def test_a_pass_renews_then_expires_then_checks_compliance_then_schedules_and_no
         ("reconcile", 25),
         ("schedule", today, 25),
         ("claim", today, 25),
+        ("purge", today, 25),
     ]
     assert notified == [ID, "a6"]
     # Only a renewal that was applied is announced; a cancelled one is not.
@@ -207,6 +215,7 @@ def test_a_pass_renews_then_expires_then_checks_compliance_then_schedules_and_no
         "renewal_notices": 2,
         "consent_expired": 0,
         "consent_notices": 0,
+        "usage_purged": 1,
         "emails": 6,
     }
 
@@ -236,6 +245,7 @@ def test_a_failing_step_does_not_stop_the_others(steps: List[Any], monkeypatch: 
         "renewal_notices": 2,
         "consent_expired": 0,
         "consent_notices": 0,
+        "usage_purged": 1,
         "emails": 2,
     }
 

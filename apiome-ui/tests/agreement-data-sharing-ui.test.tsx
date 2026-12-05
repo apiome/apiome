@@ -264,6 +264,7 @@ describe('the Data sharing tab', () => {
               no_export: true,
               retention_days: 90,
             },
+            usage_limits: { reads_per_day: null, writes_per_day: null, exports_per_day: null },
           },
           {
             class_schema_id: ORDER_ID,
@@ -274,6 +275,7 @@ describe('the Data sharing tab', () => {
               no_export: false,
               retention_days: null,
             },
+            usage_limits: { reads_per_day: null, writes_per_day: null, exports_per_day: null },
           },
         ],
       },
@@ -318,6 +320,34 @@ describe('the Data sharing tab', () => {
       encryption_at_rest: true,
       no_export: true,
       retention_days: null,
+    });
+  });
+
+  it('sets daily usage limits and blocks one below 1 (CAG-2.4)', async () => {
+    await openTab();
+    const card = screen.getByTestId('agr-ds-element-Customer');
+    expect(within(card).getByTestId('agr-ds-limits')).toHaveTextContent('Usage limits');
+    fireEvent.change(within(card).getByTestId('agr-ds-limit-reads_per_day'), {
+      target: { value: '0' },
+    });
+    expect(within(card).getByTestId('agr-ds-limits-error')).toHaveTextContent(
+      'A daily limit is a whole number from 1',
+    );
+    expect(screen.getByTestId('agr-ds-save')).toBeDisabled();
+    fireEvent.change(within(card).getByTestId('agr-ds-limit-reads_per_day'), {
+      target: { value: '4000' },
+    });
+    fireEvent.change(within(card).getByTestId('agr-ds-limit-exports_per_day'), {
+      target: { value: '10' },
+    });
+    expect(card).toHaveTextContent('4,000 reads · 10 exports a day');
+    fireEvent.click(screen.getByTestId('agr-ds-save'));
+    await waitFor(() => expect(saves()).toHaveLength(1));
+    const sent = (saves()[0].body!.elements as { usage_limits: unknown }[])[0];
+    expect(sent.usage_limits).toEqual({
+      reads_per_day: 4000,
+      writes_per_day: null,
+      exports_per_day: 10,
     });
   });
 

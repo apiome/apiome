@@ -1,0 +1,156 @@
+---
+title: "Data usage monitoring"
+description: Track reads, writes and exports of shared data against an agreement's daily limits.
+sidebar_position: 1.65
+tags: [agreements, data sharing, usage, limits, reads, writes, exports, access log, gateway, compliance, breach, retention]
+---
+
+When an agreement [shares data](data-sharing-agreements.mdx), it also says how much of it the
+receiving party may use. **Data usage monitoring** compares what the party actually did — every
+read, write and export of the shared data that your gateway reports — with those limits, shows
+whether the agreement is within them, and raises the alarm when it is not.
+
+You set the limits on the agreement's **Data sharing** tab, watch usage on its **Usage** tab, and
+report access with the [REST API](/reference/rest/agreements).
+
+## How usage is measured
+
+- **Per shared class, access type and day.** Each class the agreement shares can have a daily limit
+  for **Reads**, **Writes** and **Exports**. A day is a UTC day; an access event counts its
+  **quantity** (records or calls).
+- **What a class permits.** Reads are always permitted. Writes are permitted only for a class with
+  **Write** access, and exports unless the class's handling says **No export**. Any use of an
+  access the class does not permit counts as over the limit.
+- **Three levels.**
+
+| Level | Shown as | When |
+|---|---|---|
+| Green | **Within limits** | Below 80% of the daily limit, or the access type has no limit. |
+| Yellow | **Approaching limits** | A day reached 80% of its limit. |
+| Red | **Limit exceeded** | A day reached 100% of its limit, or used an access the class does not permit. |
+
+- **Usage comes from you.** Apiome does not sit in front of your API. A gateway, or the provider's
+  own service, reports each access with an API key; nothing is counted until it does. Usage is
+  reported while the agreement is **Active** or **Violated**.
+
+## Set the daily limits
+
+1. Open a **Draft** agreement and **click "Data sharing"** in the tab row.
+2. On a class's card, under **Usage limits**, type the most **Reads a day**, **Writes a day** and
+   **Exports a day** the receiving party may make. Leave a field empty for no limit.
+3. **Click "Save data sharing"**.
+
+The limits are part of the data sharing: they are saved as the agreement's next version, signed
+with it, copied into a renewal and exported in the [sharing spec](data-sharing-agreements.mdx#export-the-spec).
+A limit is a whole number from 1 to 1,000,000,000.
+
+## Watch usage
+
+<Screenshot id="agreement-usage" alt="The Usage tab of Acme ↔ Globex Customer Data, status Violated, with the tabs Terms, Data sharing, Consent, Usage, Preview, Negotiate, Sign and Renewal. Data usage, with a 7 days, 30 days and 90 days switch on 30 days. A summary: Compliance Limit exceeded, Nov 5 – Dec 4; Today Limit exceeded, 80,050 reads · 1,200 writes · 10 exports in the range; Open usage breaches 1. Deviations: Dec 4, Reads of Customer: 4,210 of 4,000 (105%) and Dec 3, 4,040 of 4,000 (101%), Limit exceeded; Dec 2, 3,820 of 4,000 (95%) and Nov 30, 3,600 of 4,000 (90%), Approaching limits. Shared classes: Customer, crm · 2.1.0 · Reads 4,000 a day · Writes not permitted · Exports 5 a day, Limit exceeded, with a Reads · 76,650 / Exports · 10 switch over a bar chart of daily reads climbing towards the dashed 4,000 limit and the dotted 80% line, the last bars amber and then red" />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Usage"** in the tab row.
+3. Choose **7 days**, **30 days** or **90 days**. The range ends today.
+
+The tab shows:
+
+- **Compliance** — the worst level of any day in the range, and **Today**'s level.
+- **Open usage breaches** — breaches of the data-sharing clause that are still open.
+- **Deviations** — each day, class and access type that reached yellow or red, newest first.
+- **Shared classes** — a card per class with its limits and a bar chart of the daily use. Each bar
+  is coloured by its level; the dashed line is the daily limit and the dotted line its 80% mark.
+  Use the switch above the chart to show **Reads**, **Writes** or **Exports**.
+
+## Search the access log
+
+The **Access log** lists every reported access, newest first: when, which class, the access type,
+the accessing party, the quantity, what was called and which key reported it.
+
+1. Set **From** and **To** to a range of days.
+2. Choose an **Access type** and an **Accessing party** to narrow the list.
+3. **Click "Load more"** to read the next page.
+
+## Alerts and breaches
+
+Usage is checked as soon as it is reported. The first time a day's use of a class and access type
+reaches a level, the people who worked on the agreement are emailed, once per day, class, access
+type and level:
+
+- **At 80%** — a warning that the limit is close.
+- **At 100%**, or for an access the class does not permit — the email says the limit was exceeded,
+  and Apiome opens a **breach of the data-sharing clause** (unless one is already open for that
+  class). An **Active** agreement becomes **Violated**, and the [dashboard](agreements-dashboard.mdx)
+  counts it, until the breach is resolved.
+
+:::note Who is emailed
+Alerts go to the workspace members who took part in the agreement. The accessing party is a name,
+not a mailbox, so it is never emailed. With no mail server configured, nothing is sent.
+:::
+
+## Keep the log for a while after the agreement ends
+
+The access log is kept for as long as the agreement is in effect, and for the **archive period**
+after it expires or is terminated — 365 days unless you change it. After that the lifecycle engine
+deletes the log and its alerts.
+
+1. On the **Usage** tab, under **Retention**, type how many days to **Keep the log after the
+   agreement ends** (0 to 3,650).
+2. **Click "Save retention"**.
+
+Once the agreement has ended, the form says the last day its log is kept.
+
+## Report access from a gateway
+
+Create an API key with the `agreements:write` scope for the gateway, then send each batch of
+accesses:
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/usage/events" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"events": [
+        {"class_schema_id": "c5000000-0000-4000-8000-000000000001", "access_type": "read",
+         "party": "Globex", "quantity": 250, "detail": "GET /customers",
+         "occurred_at": "2026-12-04T14:05:00Z", "external_id": "req-8812"}
+      ]}'
+```
+
+| Field | What it says |
+|---|---|
+| `class_schema_id` | A class the agreement's data sharing shares (the **Data sharing** tab, or `GET …/data-sharing`). |
+| `access_type` | `read`, `write` or `export`. |
+| `party` | Who accessed the data, usually one of the agreement's parties. |
+| `quantity` | How many records or calls the event counts for; 1 when left out. |
+| `occurred_at` | When it happened; now when left out. Never in the future. |
+| `detail` | Optional: the operation, query or export job. |
+| `external_id` | Optional: your id for the event. An event sent again with the same id counts once. |
+
+A batch holds 1 to 500 events. The answer says how many were `accepted`, how many were
+`duplicates`, the `alerts` the batch raised, the `breaches` it opened and whether the agreement
+`moved` to `violated`.
+
+## Use the REST API
+
+| Route | What it does |
+|---|---|
+| `POST /v1/tenants/{tenant}/agreements/{id}/usage/events` | Report access events. |
+| `GET …/agreements/{id}/usage` | Every day of a range per shared class and access type, with the limits, totals, busiest day and level. `from` / `to` set the range (the last 30 days by default, at most 366); `class_schema_id` keeps one class. |
+| `GET …/agreements/{id}/usage/logs` | The access log, newest first. Filter with `from`, `to`, `access_type`, `party` and `class_schema_id`; paged with `limit` and `cursor`. |
+| `GET …/agreements/{id}/usage/compliance` | `status` (`green`, `yellow` or `red`) for the range and `today_status`, the deviations and the open usage breaches. |
+| `GET …/agreements/{id}/usage/settings` | The archive period and, once the agreement has ended, `retained_until`. |
+| `PUT …/agreements/{id}/usage/settings` | Set `archive_days`. |
+
+| Answer | When |
+|---|---|
+| `409 agreement_not_in_effect` | Usage was reported for an agreement that is not active or violated. |
+| `422 unknown_shared_class` | An event names a class the agreement does not share (`ids` lists them). |
+| `422 occurred_in_future` | An event's `occurred_at` is in the future. |
+| `422 invalid_range` | `from` is after `to`, or the range is longer than 366 days. |
+
+A usage breach shows in `GET …/agreements/{id}/breaches` with the `term_id`
+`data-sharing/<class_schema_id>`, and is resolved like any other breach.
+
+Reading needs the `agreements:view` permission, or an API key with `agreements:read`. Reporting
+and setting the retention need `agreements:edit`, or a key with `agreements:write`. Each report is
+one `agreements.usage.report` entry in the [Access audit](../../govern/access-audit.mdx#agreements-events),
+with the number of events and the breaches it opened; saving the retention is
+`agreements.usage.configure`.

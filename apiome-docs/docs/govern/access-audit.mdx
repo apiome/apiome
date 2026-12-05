@@ -200,6 +200,8 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.renewal.configure` | An agreement's [renewal settings](../ship/agreements/expiration-and-renewal.mdx) are saved; the detail holds the version. |
 | `agreements.renewal.renew` | An agreement is renewed by hand; the detail holds the `renewal_id` and the `successor_id` of the new draft. |
 | `agreements.renewal.opt_out` | A party opts out of an agreement's automatic renewal; the detail holds the `renewal_id` and the `party`. The reason stays with the renewal. |
+| `agreements.usage.report` | A gateway reports [data access](../ship/agreements/data-usage-monitoring.mdx) for an agreement (one entry a batch); the detail holds the number of `events` recorded, the `breach_ids` the report opened and, when it made the agreement violated, `from_status` and `to_status`. The accessing party stays in the access log. |
+| `agreements.usage.configure` | How long an agreement's access log is kept after it ends is saved. |
 | `agreements.breach.resolve` | A breach is resolved; the detail holds the `breach_id` and, when it was the last open one, the move back to `active`. |
 | `agreements.template.create` | An agreement is saved as a custom [template](../ship/agreements/agreement-templates.mdx). The target is `agreement_template/<template id>`; the detail holds the `template_id` and the `agreement_id` it was saved from. |
 

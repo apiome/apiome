@@ -3417,6 +3417,18 @@
       ]
     },
     {
+      "id": "agreement-usage",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/usage",
+      "waitFor": "[data-testid=\"agr-usage-log\"]",
+      "data": "fixture:hive-a11y/agreement-usage.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/UsageMonitor.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-usage.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "agreement-sign",
       "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
       "waitFor": "[data-testid=\"ags-block\"]",

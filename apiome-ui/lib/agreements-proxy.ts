@@ -587,3 +587,76 @@ export async function optOutRenewal(
 export async function listRenewals(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
   return passThrough(await call('GET', `${agreementPath(id, 'renewals')}${query ? `?${query}` : ''}`));
 }
+
+// ------------------------------------------------------------------------------- usage (CAG-2.4)
+
+/**
+ * An agreement's data usage against its limits (`GET /agreements/{id}/usage`) — CAG-2.4 (#6984).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param query - The checked query (`pickUsageRangeQuery`).
+ * @returns Every day of the range per shared class and access type, or REST's refusal.
+ */
+export async function readUsage(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `${agreementPath(id, 'usage')}${query ? `?${query}` : ''}`));
+}
+
+/**
+ * An agreement's usage compliance (`GET /agreements/{id}/usage/compliance`) — CAG-2.4.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param query - The checked query (`pickUsageRangeQuery`).
+ * @returns The level of the range and today, and each deviation, or REST's refusal.
+ */
+export async function readUsageCompliance(
+  call: RestCall,
+  id: string,
+  query: string,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('GET', `${agreementPath(id, 'usage/compliance')}${query ? `?${query}` : ''}`),
+  );
+}
+
+/**
+ * One page of an agreement's data access log (`GET /agreements/{id}/usage/logs`) — CAG-2.4.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param query - The checked query (`pickUsageLogQuery`).
+ * @returns `{ items, next_cursor }`, or REST's refusal.
+ */
+export async function listUsageLogs(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('GET', `${agreementPath(id, 'usage/logs')}${query ? `?${query}` : ''}`),
+  );
+}
+
+/**
+ * How long an agreement's access log is kept (`GET /agreements/{id}/usage/settings`) — CAG-2.4.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @returns `{ archive_days, is_default, ended_on, retained_until, … }`, or REST's refusal.
+ */
+export async function readUsageSettings(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'usage/settings')));
+}
+
+/**
+ * Set how long an agreement's access log is kept (`PUT /agreements/{id}/usage/settings`) — CAG-2.4.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id.
+ * @param body - The checked body (`pickUsageSettings`).
+ * @returns The settings after the save, or REST's refusal.
+ */
+export async function saveUsageSettings(
+  call: RestCall,
+  id: string,
+  body: { archive_days: number },
+): Promise<ProxyAnswer> {
+  return passThrough(await call('PUT', agreementPath(id, 'usage/settings'), body));
+}

@@ -459,6 +459,15 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-2.4 (#6984): an agreement's Usage tab — the compliance summary, the deviations, a bar chart
+    // per shared class against its daily limit, the access log and the retention form. Dumped by
+    // `tests/agreement-usage-ui.test.tsx`. No page mockup in this repository (the CAG mockups live
+    // with the private roadmap).
+    id: 'agreement-usage',
+    mockup: null,
+    subject: { kind: 'fixtures', dir: 'hive-a11y', files: ['agreement-usage.html'] },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

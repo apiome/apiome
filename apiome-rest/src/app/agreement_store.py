@@ -424,7 +424,7 @@ def _data_sharing_snapshot(cursor: Any, tenant_id: str, agreement_id: str) -> Li
     cursor.execute(
         """
         SELECT class_schema_id::text AS class_schema_id, project_slug, version_label, class_name,
-               included_properties, access_level, handling_requirements
+               included_properties, access_level, handling_requirements, usage_limits
           FROM apiome.agreement_data_sharing
          WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
          ORDER BY position

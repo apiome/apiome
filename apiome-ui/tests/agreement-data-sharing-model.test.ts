@@ -6,6 +6,7 @@
 
 import {
   NO_HANDLING,
+  NO_USAGE_LIMITS,
   canSave,
   checkElement,
   classAddress,
@@ -107,6 +108,7 @@ describe('checks before a save', () => {
         included_properties: ['id', 'email', 'spend'],
         access_level: 'read',
         handling_requirements: NO_HANDLING,
+        usage_limits: NO_USAGE_LIMITS,
       },
     ]);
   });
@@ -167,6 +169,7 @@ describe('BFF pickers', () => {
           included_properties: ['id'],
           access_level: 'aggregate_only',
           handling_requirements: NO_HANDLING,
+          usage_limits: NO_USAGE_LIMITS,
         },
       ],
     });

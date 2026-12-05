@@ -262,7 +262,7 @@ export function isAgreementId(value: string): boolean {
  */
 export function agreementTabHref(
   id: string,
-  tab: 'terms' | 'data-sharing' | 'consent' | 'preview' | 'negotiate' | 'sign' | 'renewal',
+  tab: 'terms' | 'data-sharing' | 'consent' | 'usage' | 'preview' | 'negotiate' | 'sign' | 'renewal',
 ): string {
   return `${AGREEMENTS_ROUTE}/${encodeURIComponent(id)}/${tab}`;
 }

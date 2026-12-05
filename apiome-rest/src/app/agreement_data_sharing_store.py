@@ -15,6 +15,8 @@ with their included properties, access level and handling requirements
   property one the schema declares (``unknown_properties``).
 * **A deleted schema stays readable.** When the project version behind an element is deleted, the
   element keeps the address it was saved with and reads ``available: false``.
+* **Usage limits** (CAG-2.4, #6984) are part of the definition: each element's daily
+  ``usage_limits`` are saved, versioned and copied with it.
 
 Reads take ``execute_query`` (``db.execute_query`` or a transaction twin); writes take ``db``.
 """
@@ -30,6 +32,7 @@ from .agreement_data_sharing_model import (
     element_snapshot,
     schema_properties,
     sharing_state,
+    usage_limits_of,
 )
 from .agreement_model import AgreementUpdateBody
 from .agreement_store import (
@@ -162,6 +165,7 @@ def _element_out(row: Dict[str, Any]) -> Dict[str, Any]:
     schema = row.get("schema") if isinstance(row.get("schema"), dict) else {}
     return {
         **element,
+        "usage_limits": usage_limits_of(row.get("usage_limits")),
         "available": available,
         "schema_id": schema.get("$id") if available else None,
         "properties": properties,
@@ -176,7 +180,7 @@ def _elements(execute_query: ExecuteQuery, tenant_id: str, agreement_id: str) ->
     rows = execute_query(
         """
         SELECT ds.class_schema_id::text AS class_schema_id, ds.project_slug, ds.version_label, ds.class_name,
-               ds.included_properties, ds.access_level, ds.handling_requirements, cs.schema,
+               ds.included_properties, ds.access_level, ds.handling_requirements, ds.usage_limits, cs.schema,
                (cs.id IS NOT NULL AND v.deleted_at IS NULL AND p.deleted_at IS NULL) AS available
           FROM apiome.agreement_data_sharing ds
           LEFT JOIN apiome.class_schema cs ON cs.id = ds.class_schema_id
@@ -292,6 +296,7 @@ def _resolve(cursor: Any, tenant_id: str, body: DataSharingBody) -> List[Dict[st
                 "included_properties": element.included_properties,
                 "access_level": element.access_level,
                 "handling_requirements": element.handling_requirements.model_dump(),
+                "usage_limits": element.usage_limits.model_dump(),
             }
         )
     return rows
@@ -387,8 +392,8 @@ def save_data_sharing(
                 """
                 INSERT INTO apiome.agreement_data_sharing
                   (tenant_id, agreement_id, position, class_schema_id, project_slug, version_label, class_name,
-                   included_properties, access_level, handling_requirements)
-                VALUES (%s::uuid, %s::uuid, %s, %s::uuid, %s, %s, %s, %s::jsonb, %s, %s::jsonb)
+                   included_properties, access_level, handling_requirements, usage_limits)
+                VALUES (%s::uuid, %s::uuid, %s, %s::uuid, %s, %s, %s, %s::jsonb, %s, %s::jsonb, %s::jsonb)
                 """,
                 (
                     tenant_id,
@@ -401,6 +406,7 @@ def save_data_sharing(
                     json.dumps(row["included_properties"]),
                     row["access_level"],
                     json.dumps(row["handling_requirements"]),
+                    json.dumps({key: value for key, value in row["usage_limits"].items() if value is not None}),
                 ),
             )
         number = current + 1

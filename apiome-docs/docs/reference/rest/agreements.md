@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 44 operations."
+description: "REST endpoints tagged agreements: 50 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.771.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.772.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 44 operations
+Tag: `agreements` · 50 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -763,7 +763,7 @@ Operation id: `read_agreement_data_sharing_v1_tenants__tenant_slug__agreements__
 
 **Replace an agreement's data sharing**
 
-Replace the whole definition of a draft agreement; an empty `elements` removes it. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level` and optional `handling_requirements`; a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
+Replace the whole definition of a draft agreement; an empty `elements` removes it. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level`, optional `handling_requirements` and optional daily `usage_limits` (CAG-2.4); a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `replace_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_put`
 
@@ -794,7 +794,7 @@ Request body for replace an agreement's data sharing.
 
 **Define an agreement's data sharing**
 
-Name the schema classes a draft agreement shares, with at least one element (`422 no_elements`). `409 data_sharing_exists` when it already shares a schema: change it with `PUT`. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level` and optional `handling_requirements`; a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
+Name the schema classes a draft agreement shares, with at least one element (`422 no_elements`). `409 data_sharing_exists` when it already shares a schema: change it with `PUT`. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level`, optional `handling_requirements` and optional daily `usage_limits` (CAG-2.4); a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
 
 Operation id: `define_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_post`
 
@@ -1185,6 +1185,174 @@ Request body for terminate an agreement.
 | 200 | Successful response for terminate an agreement. | `application/json` [`AgreementOut`](#schema-agreementout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage` {#read-agreement-usage-v1-tenants-tenant-slug-agreements-agreement-id-usage-get}
+
+**Read an agreement's data usage**
+
+Daily use of each class the agreement shares, per access type (`read`, `write`, `export`), against the daily limits its data sharing sets: every day of the range with the totals, the busiest day and the worst level per type. A type the class does not permit has a limit of `0`; one without a limit is `null` and always green. Levels: `green` below 80 % of a limit, `yellow` from 80 %, `red` from 100 %. The range covers at most 366 days (`422 invalid_range`). Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_usage_v1_tenants__tenant_slug__agreements__agreement_id__usage_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `from` | query | string (date) or null | no | The first UTC day; 30 days before `to` by default. |
+| `to` | query | string (date) or null | no | The last UTC day; today by default. |
+| `class_schema_id` | query | string or null | no | Keep only this shared class. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's data usage. | `application/json` [`AgreementUsageSummaryOut`](#schema-agreementusagesummaryout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/compliance` {#read-agreement-usage-compliance-v1-tenants-tenant-slug-agreements-agreement-id-usage-compliance-get}
+
+**Read an agreement's usage compliance**
+
+Whether the reported use keeps within the data sharing: `green` (within limits), `yellow` (a day reached 80 % of a limit) or `red` (a day reached 100 %, or used an access type the class does not permit) — the worst of the range, and today's. Each deviation is one day, class and access type at yellow or red, newest first (at most 500, `truncated`). `open_usage_breaches` counts the open breaches of the data-sharing clause. The range covers at most 366 days (`422 invalid_range`). Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_usage_compliance_v1_tenants__tenant_slug__agreements__agreement_id__usage_compliance_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `from` | query | string (date) or null | no | The first UTC day; 30 days before `to` by default. |
+| `to` | query | string (date) or null | no | The last UTC day; today by default. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's usage compliance. | `application/json` [`AgreementUsageComplianceOut`](#schema-agreementusagecomplianceout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/events` {#report-agreement-usage-v1-tenants-tenant-slug-agreements-agreement-id-usage-events-post}
+
+**Report data access events**
+
+Report 1 to 500 accesses to the agreement's shared data — the integration point for a gateway or the provider's service. Each event names a `class_schema_id` the agreement's data sharing shares (`422 unknown_shared_class` with `ids`), the `access_type` (`read`, `write`, `export`), the accessing `party`, a `quantity` of records or calls (default 1), `occurred_at` (now when left out; `422 occurred_in_future`), an optional `detail` and an optional `external_id`: an event reported again with the same id counts once (`duplicates`). Only an agreement in effect takes reports (`409 agreement_not_in_effect`). The days the events touch are checked at once: the first time a day's use of a class and access type reaches 80 % of its daily limit the participants are emailed a warning; reaching 100 % — or any use of a type the class does not permit — emails them and opens a breach of the data-sharing clause (`term_id` `data-sharing/<class_schema_id>`, unless one is open for the class), which makes an active agreement `violated`. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `report_agreement_usage_v1_tenants__tenant_slug__agreements__agreement_id__usage_events_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for report data access events.
+
+- `application/json` — [`AgreementUsageEventsBody`](#schema-agreementusageeventsbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for report data access events. | `application/json` [`AgreementUsageReportOut`](#schema-agreementusagereportout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/logs` {#list-agreement-usage-logs-v1-tenants-tenant-slug-agreements-agreement-id-usage-logs-get}
+
+**List an agreement's data access log**
+
+The reported access events, newest first: class, access type, accessing party, quantity, what was called and when. `from` / `to` keep a range of UTC days, `access_type` one type, `party` one accessing party (any case) and `class_schema_id` one class. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_usage_logs_v1_tenants__tenant_slug__agreements__agreement_id__usage_logs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `from` | query | string (date) or null | no | Keep events on or after this UTC day. |
+| `to` | query | string (date) or null | no | Keep events on or before this UTC day. |
+| `access_type` | query | enum `"read"`, `"write"`, `"export"` or null | no | Keep only this access type. |
+| `party` | query | string or null | no | Keep only this accessing party. |
+| `class_schema_id` | query | string or null | no | Keep only this class. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's data access log. | `application/json` [`AgreementUsageEventPage`](#schema-agreementusageeventpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/settings` {#read-agreement-usage-settings-v1-tenants-tenant-slug-agreements-agreement-id-usage-settings-get}
+
+**Read an agreement's usage retention**
+
+How long the agreement's access log is kept after it expires or is terminated (`archive_days`, default 365), and — once it has ended — the last day it is kept (`retained_until`). The lifecycle engine deletes the log and its alerts after that. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_usage_settings_v1_tenants__tenant_slug__agreements__agreement_id__usage_settings_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's usage retention. | `application/json` [`AgreementUsageSettingsOut`](#schema-agreementusagesettingsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/settings` {#set-agreement-usage-settings-v1-tenants-tenant-slug-agreements-agreement-id-usage-settings-put}
+
+**Set an agreement's usage retention**
+
+Set how many days the agreement's access log is kept after it expires or is terminated (`archive_days`, 0 to 3650). Works at any status; shortening it on an agreement that has ended lets the next lifecycle pass delete the log. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `set_agreement_usage_settings_v1_tenants__tenant_slug__agreements__agreement_id__usage_settings_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for set an agreement's usage retention.
+
+- `application/json` — [`AgreementUsageSettingsBody`](#schema-agreementusagesettingsbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for set an agreement's usage retention. | `application/json` [`AgreementUsageSettingsOut`](#schema-agreementusagesettingsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/versions` {#list-agreement-versions-v1-tenants-tenant-slug-agreements-agreement-id-versions-get}
 
 **List an agreement's versions**
@@ -1568,6 +1736,95 @@ The body of ``PUT …/agreements/{id}``: the draft's whole new content (a full r
 | `effective_end` | string (date) or null | no | The last day; on or after the start. |
 | `renewal_date` | string (date) or null | no | When the agreement is up for renewal. |
 | `legal_text` | string or null | no | The agreement's legal text in words; paragraphs are separated by a blank line. |
+
+### `AgreementUsageComplianceOut` {#schema-agreementusagecomplianceout}
+
+An agreement's usage compliance.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `from` | string (date) | yes | From. |
+| `to` | string (date) | yes | To. |
+| `as_of` | string (date) | yes | As Of. |
+| `status` | enum `"green"`, `"yellow"`, `"red"` | yes | `green` (within limits), `yellow` (approaching) or `red` (exceeded). |
+| `today_status` | enum `"green"`, `"yellow"`, `"red"` | yes | Today's level. |
+| `thresholds` | `AgreementUsageThresholds` | yes | Thresholds. |
+| `counts` | `AgreementUsageCounts` | yes | Counts. |
+| `open_usage_breaches` | integer | yes | Open breaches of the data-sharing clause. |
+| `deviations` | array of `AgreementUsageDeviationOut` | yes | Newest first, at most 500. |
+| `truncated` | boolean | yes | Truncated. |
+
+### `AgreementUsageEventPage` {#schema-agreementusageeventpage}
+
+One page of the access log, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `AgreementUsageEventOut` | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
+
+### `AgreementUsageEventsBody` {#schema-agreementusageeventsbody}
+
+The body of ``POST …/agreements/{id}/usage/events``: one batch of access events.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `events` | array of `AgreementUsageEventIn` | yes | The access events, 1 to 500. |
+
+### `AgreementUsageReportOut` {#schema-agreementusagereportout}
+
+What a usage report recorded.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `accepted` | integer | yes | Events recorded. |
+| `duplicates` | integer | yes | Events skipped: their `external_id` was already reported. |
+| `alerts` | array of `AgreementUsageAlertOut` | yes | Alerts. |
+| `breaches` | array of string | yes | The ids of the breaches opened. |
+| `moved` | `"violate"` or null | no | `violate` when the agreement became violated. |
+| `agreement` | [`AgreementOut`](#schema-agreementout) | yes | Agreement. |
+
+### `AgreementUsageSettingsBody` {#schema-agreementusagesettingsbody}
+
+The body of ``PUT …/agreements/{id}/usage/settings``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `archive_days` | integer | yes | Days the access log is kept after the agreement expires or is terminated (0 to 3650; default 365). |
+
+### `AgreementUsageSettingsOut` {#schema-agreementusagesettingsout}
+
+How long an agreement's access log is kept.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `archive_days` | integer | yes | Days the log is kept after the agreement ends. |
+| `is_default` | boolean | yes | Whether the default (365 days) applies: nothing was set. |
+| `ended_on` | string (date) or null | no | The day the agreement expired or was terminated. |
+| `retained_until` | string (date) or null | no | The last day the log is kept; `null` while the agreement has not ended. |
+| `updated_by` | string or null | no | Updated By. |
+| `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
+
+### `AgreementUsageSummaryOut` {#schema-agreementusagesummaryout}
+
+An agreement's data usage against its limits.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `accepts_usage` | boolean | yes | Whether usage can be reported (the agreement is in effect). |
+| `from` | string (date) | yes | The first day of the range (UTC). |
+| `to` | string (date) | yes | The last day of the range (UTC). |
+| `as_of` | string (date) | yes | The current day (UTC). |
+| `status` | enum `"green"`, `"yellow"`, `"red"` | yes | The worst level of any class in the range. |
+| `thresholds` | `AgreementUsageThresholds` | yes | Thresholds. |
+| `totals` | `AgreementUsageTypeCounts` | yes | Totals. |
+| `classes` | array of `AgreementUsageClassOut` | yes | Classes. |
+| `parties` | array of string | yes | Every accessing party in the log (at most 200), for the log's filter. |
 
 ### `AgreementVersionOut` {#schema-agreementversionout}
 

@@ -30,6 +30,9 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 - **You share data with another organization.** Name the schema classes and properties shared,
   the access the other side gets and how the data must be handled, and export it as a
   machine-readable spec.
+- **You need to know the shared data is used as agreed.** Set daily read, write and export limits
+  per shared class, let your gateway report each access, and see at a glance whether the agreement
+  is within them — with an email and a breach when it is not.
 - **You need proof of consent.** Record who agreed to share each class, how and until when, with
   links to the evidence, in a log nobody can rewrite and you can export for compliance.
 - **You want a first draft in minutes.** Five built-in templates come with clauses and legal text
@@ -49,7 +52,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 |---|---|
 | **Ship → Agreements** | The [dashboard](agreements-dashboard.mdx): every agreement with its status, parties, dates and compliance score. **Click a title** to open the agreement. |
 | **Ship → Agreements → Templates** | The [template gallery](agreement-templates.mdx): start a draft from a built-in template or one of your own. |
-| An agreement's **Terms**, **Data sharing**, **Consent**, **Preview**, **Negotiate**, **Sign** and **Renewal** tabs | Write the clauses, say what data is shared and who consented, read them as a document, agree on them, sign them and decide how they renew. |
+| An agreement's **Terms**, **Data sharing**, **Consent**, **Usage**, **Preview**, **Negotiate**, **Sign** and **Renewal** tabs | Write the clauses, say what data is shared, who consented and how it is used, read them as a document, agree on them, sign them and decide how they renew. |
 | [REST API](/reference/rest/agreements) | Everything the screens do except signing, plus what has no screen yet: terminating an agreement, and reporting and resolving a breach. |
 
 ## At a glance
@@ -64,6 +67,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 | 4. Negotiate | The **Negotiate** tab → **"Submit for review"**, then comment, propose and approve | [Negotiate an agreement](negotiate-an-agreement.mdx) |
 | 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |
 | 6. Track it | **Ship → Agreements** | [Agreements dashboard](agreements-dashboard.mdx) |
+| 6a. Watch the data usage | The **Usage** tab | [Data usage monitoring](data-usage-monitoring.mdx) |
 | 6b. Renew it | The **Renewal** tab → **"Renew now"**, or **Automatic renewal** | [Expiration and renewal](expiration-and-renewal.mdx) |
 | 7. Reuse it | The agreement's header → **"Save as template"** | [Save an agreement as a template](agreement-templates.mdx#save-an-agreement-as-a-template) |
 
@@ -86,7 +90,9 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
    [Access audit](../../govern/access-audit.mdx#agreements-events) records every change.
 
 **Not yet available:** Apiome does not measure service levels itself — a breach is reported by a
-person or by your monitoring tool through the REST API. Terminating an agreement is also REST-only.
+person or by your monitoring tool through the REST API. Data usage is measured from the access your
+gateway reports ([Data usage monitoring](data-usage-monitoring.mdx)); a day over a usage limit opens
+a breach on its own. Terminating an agreement is also REST-only.
 
 ## What an agreement holds
 

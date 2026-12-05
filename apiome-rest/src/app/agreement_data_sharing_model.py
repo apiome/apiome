@@ -8,7 +8,10 @@ project version is published or frozen) with:
 * ``access_level`` — what the receiving party may do: ``read``, ``write`` or ``aggregate_only``
   (only aggregates over the data, never single records);
 * ``handling_requirements`` — how the data must be handled: ``encryption_at_rest``, ``no_export``
-  and ``retention_days`` (how long the data may be kept; ``null`` = no limit is set).
+  and ``retention_days`` (how long the data may be kept; ``null`` = no limit is set);
+* ``usage_limits`` — CAG-2.4 (#6984): the most reads, writes and exports of the class a day
+  (``reads_per_day``, ``writes_per_day``, ``exports_per_day``; each ``null`` = no limit). Usage
+  monitoring (:mod:`app.agreement_usage_model`) compares the reported access log against them.
 
 This module holds the request bodies, the property list read from a frozen JSON Schema
 (:func:`schema_properties`), the snapshot shape a version stores (:func:`element_snapshot`) and the
@@ -18,6 +21,7 @@ machine-readable sharing spec (:func:`build_spec`) a gateway or a review can enf
 
 from __future__ import annotations
 
+import json
 from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
@@ -27,15 +31,19 @@ __all__ = [
     "MAX_ELEMENTS",
     "MAX_PROPERTIES",
     "MAX_RETENTION_DAYS",
+    "MAX_USAGE_LIMIT",
     "SPEC_FORMAT",
     "AccessLevel",
     "DataSharingBody",
     "DataSharingElementIn",
     "HandlingRequirements",
+    "USAGE_LIMIT_KEYS",
+    "DataSharingUsageLimits",
     "build_spec",
     "element_snapshot",
     "schema_properties",
     "sharing_state",
+    "usage_limits_of",
 ]
 
 #: What the receiving party may do with the shared data.
@@ -48,6 +56,11 @@ MAX_ELEMENTS = 50
 MAX_PROPERTIES = 500
 #: The longest retention limit, in days (100 years).
 MAX_RETENTION_DAYS = 36500
+
+#: The largest daily usage limit (CAG-2.4, #6984).
+MAX_USAGE_LIMIT = 1_000_000_000
+#: The keys of ``usage_limits``, in the order they are shown.
+USAGE_LIMIT_KEYS = ("reads_per_day", "writes_per_day", "exports_per_day")
 
 #: The ``format`` of the exported spec; a consumer checks it before reading the rest.
 SPEC_FORMAT = "apiome.agreement-data-sharing/v1"
@@ -74,6 +87,48 @@ class HandlingRequirements(_Strict):
     )
 
 
+def _limit_field(what: str) -> Any:
+    """A daily usage limit field: a whole number of 1 or more, or ``null`` for no limit."""
+    return Field(
+        default=None,
+        ge=1,
+        le=MAX_USAGE_LIMIT,
+        description=f"The most {what} of the class a day (UTC); `null` sets no limit.",
+    )
+
+
+class DataSharingUsageLimits(_Strict):
+    """How much of one shared class the receiving party may use a day — CAG-2.4 (#6984).
+
+    A limit counts the ``quantity`` of the reported access events (records or calls) per UTC day.
+    An access type the element does not permit at all (a ``write`` of a ``read`` class, an ``export``
+    under ``no_export``) needs no limit: any use of it is a deviation.
+    """
+
+    reads_per_day: Optional[int] = _limit_field("reads")
+    writes_per_day: Optional[int] = _limit_field("writes")
+    exports_per_day: Optional[int] = _limit_field("exports")
+
+
+def usage_limits_of(value: Any) -> Dict[str, Optional[int]]:
+    """A stored ``usage_limits`` value with its three keys (``None`` for a key not set).
+
+    Args:
+        value: The ``usage_limits`` column (a dict, JSON text or ``None``).
+
+    Returns:
+        ``{reads_per_day, writes_per_day, exports_per_day}``.
+    """
+    if isinstance(value, str):
+        value = json.loads(value)
+    value = value if isinstance(value, dict) else {}
+    out: Dict[str, Optional[int]] = {}
+    for key in USAGE_LIMIT_KEYS:
+        limit = value.get(key)
+        out[key] = int(limit) if isinstance(limit, (int, float)) and not isinstance(limit, bool) else None
+    return out
+
+
 class DataSharingElementIn(_Strict):
     """One shared schema class, as a client sends it."""
 
@@ -95,6 +150,10 @@ class DataSharingElementIn(_Strict):
     )
     handling_requirements: HandlingRequirements = Field(
         default_factory=HandlingRequirements, description="How the data must be handled."
+    )
+    usage_limits: DataSharingUsageLimits = Field(
+        default_factory=DataSharingUsageLimits,
+        description="The most reads, writes and exports of the class a day (CAG-2.4); leave a limit out for none.",
     )
 
     @field_validator("included_properties")
@@ -193,10 +252,12 @@ def element_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
 
     Returns:
         ``{class_schema_id, project_slug, version_label, class_name, included_properties, access_level,
-        handling_requirements}``; ``handling_requirements`` always carries its three keys.
+        handling_requirements}``; ``handling_requirements`` always carries its three keys. ``usage_limits``
+        (CAG-2.4) joins only when at least one limit is set, so versions saved before limits existed keep
+        their snapshot and content hash.
     """
     handling = dict(row.get("handling_requirements") or {})
-    return {
+    snapshot: Dict[str, Any] = {
         "class_schema_id": str(row["class_schema_id"]) if row.get("class_schema_id") else None,
         "project_slug": row["project_slug"],
         "version_label": row["version_label"],
@@ -209,6 +270,10 @@ def element_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
             "retention_days": handling.get("retention_days"),
         },
     }
+    limits = usage_limits_of(row.get("usage_limits"))
+    if any(value is not None for value in limits.values()):
+        snapshot["usage_limits"] = limits
+    return snapshot
 
 
 #: Why an agreement's data sharing is off, by the agreement's status (CAG-2.3, #6983). Data is shared
@@ -251,8 +316,8 @@ def build_spec(
     Returns:
         ``{format, enabled, disabled_reason, agreement, shares}``: ``enabled`` is whether the sharing
         is in force (:func:`sharing_state`, CAG-2.3); per share the class address, the JSON Schema
-        ``$id``, the included properties with their types, the access level and the handling
-        requirements.
+        ``$id``, the included properties with their types, the access level, the handling
+        requirements and the daily usage limits (CAG-2.4).
     """
 
     def _iso(value: Any) -> Optional[str]:
@@ -274,6 +339,7 @@ def build_spec(
                 "properties": [{"name": name, "type": types.get(name)} for name in element["included_properties"]],
                 "access_level": element["access_level"],
                 "handling_requirements": dict(element["handling_requirements"]),
+                "usage_limits": usage_limits_of(element.get("usage_limits")),
             }
         )
     enabled, disabled_reason = sharing_state(str(agreement["status"]))

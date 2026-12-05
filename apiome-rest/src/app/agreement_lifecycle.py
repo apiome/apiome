@@ -20,6 +20,9 @@ this order:
    ``expired`` entry in the append-only consent log, and the participants are told; a grant that
    expires within 30 days gets that notice, once (:mod:`app.agreement_consent_email`). A grant the
    party has already renewed with a longer one is not noticed.
+5. **Usage retention** (CAG-2.4, #6984) — the data access log and usage alerts of an agreement that
+   expired or was terminated more than its ``archive_days`` ago (default 365) are deleted
+   (:func:`app.agreement_usage_store.purge_expired_usage`).
 
 Expiration runs before the other checks so an agreement that has ended is neither flagged nor
 notified. Every status move is logged as an ``agreement_event`` (``renew`` / ``expire`` / ``violate``
@@ -41,6 +44,7 @@ from .agreement_lifecycle_model import utc_today
 from .agreement_lifecycle_store import claim_renewal_notices, expire_due, reconcile_due
 from .agreement_renewal_email import email_auto_renewal, email_renewal
 from .agreement_renewal_store import apply_due_renewals, schedule_auto_renewals
+from .agreement_usage_store import purge_expired_usage
 
 logger = logging.getLogger(__name__)
 
@@ -85,10 +89,11 @@ def process_agreement_lifecycle(
 
     Returns:
         ``{renewed, renewals_cancelled, expired, violated, restored, renewals_scheduled,
-        renewal_notices, consent_expired, consent_notices, emails}``: how many auto-renewals were
-        applied or cancelled, how many agreements each step moved, how many auto-renewals were
-        scheduled, how many renewal notices were claimed, how many consent grants expired, how many
-        consent notices were sent for and how many emails were accepted.
+        renewal_notices, consent_expired, consent_notices, usage_purged, emails}``: how many
+        auto-renewals were applied or cancelled, how many agreements each step moved, how many
+        auto-renewals were scheduled, how many renewal notices were claimed, how many consent grants
+        expired, how many consent notices were sent for, how many agreements' usage logs were purged
+        and how many emails were accepted.
     """
     today = today or utc_today()
     now = now or datetime.now(timezone.utc)
@@ -130,6 +135,7 @@ def process_agreement_lifecycle(
             emails += int(notify_consent(database, notice, expired=lapsed) or 0)
         except Exception:  # noqa: BLE001 - one notice never stops the rest
             logger.warning("agreement lifecycle: consent notice for %s failed", notice.get("grant_id"), exc_info=True)
+    usage_purged = _step("usage retention", lambda: purge_expired_usage(database, today=today, limit=limit))
     result = {
         "renewed": sum(1 for row in applied if row["outcome"] == "renewed"),
         "renewals_cancelled": sum(1 for row in applied if row["outcome"] == "cancelled"),
@@ -140,6 +146,7 @@ def process_agreement_lifecycle(
         "renewal_notices": len(notices),
         "consent_expired": len(consent_expired),
         "consent_notices": len(consent_notices),
+        "usage_purged": len(usage_purged),
         "emails": emails,
     }
     if any(result.values()):

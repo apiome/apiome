@@ -466,6 +466,70 @@
       "listBounds": "paged"
     },
     {
+      "id": "usage-read",
+      "label": "Read an agreement's data usage",
+      "issue": 6984,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "bounded-by-parent"
+    },
+    {
+      "id": "usage-logs",
+      "label": "List an agreement's data access log",
+      "issue": 6984,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage/logs",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "usage-compliance",
+      "label": "Read an agreement's usage compliance",
+      "issue": 6984,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage/compliance",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "bounded-by-parent"
+    },
+    {
+      "id": "usage-report",
+      "label": "Report data access events",
+      "issue": 6984,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage/events",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.usage.report"
+    },
+    {
+      "id": "usage-settings-read",
+      "label": "Read an agreement's usage retention",
+      "issue": 6984,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage/settings",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "returns": "settings"
+    },
+    {
+      "id": "usage-settings-set",
+      "label": "Set an agreement's usage retention",
+      "issue": 6984,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/usage/settings",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.usage.configure"
+    },
+    {
       "id": "templates-list",
       "label": "List agreement templates",
       "issue": 6977,
