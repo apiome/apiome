@@ -433,6 +433,19 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-2.2 (#6982): an agreement's Consent tab — the consent summary, the shared classes and the
+    // consent log — with the Record consent dialog and a grant's dialog (evidence, log, revoke).
+    // Dumped by `tests/agreement-consent-ui.test.tsx`. No page mockup in this repository (the CAG
+    // mockups live with the private roadmap).
+    id: 'agreement-consent',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['agreement-consent.html', 'agreement-consent-record.html', 'agreement-consent-grant.html'],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

@@ -437,3 +437,77 @@ export async function saveDataSharing(
   const headers = version ? { 'If-Match': `"v${version}"` } : undefined;
   return passThrough(await call('PUT', agreementPath(id, 'data-sharing'), { elements }, headers));
 }
+
+// ---------------------------------------------------------------------------- consent (CAG-2.2)
+
+/**
+ * List an agreement's consent grants, newest first (`GET /agreements/{id}/consent`) — CAG-2.2 (#6982).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param query - The checked query (`pickConsentListQuery`).
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listConsent(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `${agreementPath(id, 'consent')}${query ? `?${query}` : ''}`));
+}
+
+/**
+ * Record a consent grant (`POST /agreements/{id}/consent`) — CAG-2.2.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param body - The checked body (`pickConsentGrant`).
+ * @returns The grant with its log, or REST's refusal — `409 agreement_not_open_for_consent`, `422`
+ *   `unknown_shared_class` / `granted_in_future` / `expiry_before_grant`.
+ */
+export async function recordConsent(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'consent'), body));
+}
+
+/**
+ * An agreement's consent status (`GET /agreements/{id}/consent/status`) — CAG-2.2.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @returns The aggregate and per-class status, or REST's refusal.
+ */
+export async function readConsentStatus(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'consent/status')));
+}
+
+/**
+ * One consent grant with its log (`GET /agreements/{id}/consent/{grant}`) — CAG-2.2.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param grantId - The grant's id (checked by the route).
+ * @returns The grant, or REST's refusal.
+ */
+export async function readConsentGrant(call: RestCall, id: string, grantId: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, `consent/${encodeURIComponent(grantId)}`)));
+}
+
+/**
+ * Revoke a consent grant (`POST /agreements/{id}/consent/{grant}/revoke`) — CAG-2.2.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param grantId - The grant's id (checked by the route).
+ * @param reason - Why (`pickRevokeBody`).
+ * @returns The grant, now revoked, or REST's refusal (`409 consent_not_active`).
+ */
+export async function revokeConsent(
+  call: RestCall,
+  id: string,
+  grantId: string,
+  reason: string,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('POST', agreementPath(id, `consent/${encodeURIComponent(grantId)}/revoke`), { reason }),
+  );
+}

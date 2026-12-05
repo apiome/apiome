@@ -3,7 +3,7 @@
   "info": {
     "title": "Apiome REST API",
     "description": "REST API for managing tenants, projects, versions, primitives, classes, paths, operations, catalog items, imports, exports, governance, and MCP catalog surfaces.",
-    "version": "1.769.0",
+    "version": "1.770.0",
     "contact": {
       "name": "Apiome",
       "url": "https://apiome.dev"
@@ -38459,6 +38459,740 @@
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError",
                   "description": "Response payload for exportanagreementsdatasharingspecresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "List an agreement's consent grants",
+        "description": "The consent grants recorded for the agreement's shared classes, newest first, each with its status: `active`, `revoked` or `expired` (an active grant past its `expires_at` already reads `expired`; the lifecycle engine appends its `expired` entry within the hour). `status` keeps one status, `class_schema_id` one shared class. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "list_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "enum": [
+                    "active",
+                    "revoked",
+                    "expired"
+                  ],
+                  "type": "string",
+                  "description": "Listanagreementsconsentgrantsstatus schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsconsentgrantsstatus schema."
+                }
+              ],
+              "description": "Keep only grants of this status.",
+              "title": "Status"
+            },
+            "description": "Keep only grants of this status."
+          },
+          {
+            "name": "class_schema_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 64,
+                  "description": "Listanagreementsconsentgrantsclassschemaid schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsconsentgrantsclassschemaid schema."
+                }
+              ],
+              "description": "Keep only grants for this class.",
+              "title": "Class Schema Id"
+            },
+            "description": "Keep only grants for this class."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 200,
+              "minimum": 1,
+              "description": "Page size.",
+              "default": 50,
+              "title": "Limit"
+            },
+            "description": "Page size."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsconsentgrantscursor schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsconsentgrantscursor schema."
+                }
+              ],
+              "description": "The previous page's `next_cursor`.",
+              "title": "Cursor"
+            },
+            "description": "The previous page's `next_cursor`."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsconsentgrantsauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsconsentgrantsauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Listanagreementsconsentgrants Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Listanagreementsconsentgrants Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for list an agreement's consent grants.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentGrantPage",
+                  "description": "Response payload for listanagreementsconsentgrantsresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for listanagreementsconsentgrantsresponse422."
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Record consent",
+        "description": "Record one consent grant for a class the agreement shares: `class_schema_id` names an element of its data sharing (`422 unknown_shared_class` otherwise), `granting_party` and `granting_party_kind` (`organization` or `data_subject`) who granted it, `collection_method` how (`explicit_opt_in`, `implied`, `contractual_obligation`), `granted_at` when (now when left out; `422 granted_in_future`), `expires_at` until when (`422 expiry_before_grant` when not after the grant) and `evidence_urls` up to 10 links to a signed form or a confirming email. Only an agreement in review or in effect takes consent (`409 agreement_not_open_for_consent`). The log is append-only: the grant is never edited. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "record_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Recordconsentauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Recordconsentauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Recordconsent Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Recordconsent Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentGrantBody",
+                "description": "Request body for recordconsentrequest."
+              }
+            }
+          },
+          "description": "Request body for record consent."
+        },
+        "responses": {
+          "201": {
+            "description": "Successful response for record consent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentGrantDetailOut",
+                  "description": "Response payload for recordconsentresponse201."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for recordconsentresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/status": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Read an agreement's consent status",
+        "description": "How consent stands: per class the agreement's data sharing names, whether it has an active grant, how many, how many expire within 30 days and the soonest expiry; for the agreement, `all_consented`, `partial`, `missing` or `no_data_sharing`. `accepts_consent` says whether new consent can be recorded. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "read_agreement_consent_status_v1_tenants__tenant_slug__agreements__agreement_id__consent_status_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementsconsentstatusauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementsconsentstatusauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readanagreementsconsentstatus Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readanagreementsconsentstatus Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read an agreement's consent status.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentStatusOut",
+                  "description": "Response payload for readanagreementsconsentstatusresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readanagreementsconsentstatusresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/export": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Export an agreement's consent audit trail",
+        "description": "Every entry of the agreement's consent log, oldest first, as a download for compliance reporting: `format=csv` (default; columns `entry_id`, `grant_id`, `status`, `recorded_at`, `recorded_by`, `project_slug`, `version_label`, `class_name`, `class_schema_id`, `granting_party`, `granting_party_kind`, `granting_party_reference`, `collection_method`, `granted_at`, `expires_at`, `evidence_urls`, `note`; evidence URLs joined by `;`) or `format=json` (`format: apiome.agreement-consent-log/v1`, the agreement and `entries`). Each entry repeats what its grant covered, so a revocation or an expiry reads on its own. At most 50,000 entries: a longer log is cut (`X-Apiome-Truncated: true`, `truncated` in JSON). Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "export_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_export_get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "enum": [
+                "csv",
+                "json"
+              ],
+              "type": "string",
+              "description": "`csv` or `json`.",
+              "default": "csv",
+              "title": "Format"
+            },
+            "description": "`csv` or `json`."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Exportanagreementsconsentaudittrailauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Exportanagreementsconsentaudittrailauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Exportanagreementsconsentaudittrail Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Exportanagreementsconsentaudittrail Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for export an agreement's consent audit trail.",
+            "content": {
+              "text/csv": {
+                "schema": {
+                  "type": "string",
+                  "description": "Response payload for exportanagreementsconsentaudittrailresponse200."
+                }
+              },
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "description": "Response payload for exportanagreementsconsentaudittrailresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for exportanagreementsconsentaudittrailresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}": {
+      "get": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Read a consent grant",
+        "description": "One consent grant with every entry of its log, oldest first: the grant and, once it has ended, the `revoked` or `expired` entry with its reason. Requires `agreements:view`; API keys need `agreements:read`.",
+        "operationId": "read_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__get",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The consent grant's id.",
+              "title": "Grant Id"
+            },
+            "description": "The consent grant's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaconsentgrantauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaconsentgrantauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Readaconsentgrant Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Readaconsentgrant Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful response for read a consent grant.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentGrantDetailOut",
+                  "description": "Response payload for readaconsentgrantresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for readaconsentgrantresponse422."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/revoke": {
+      "post": {
+        "tags": [
+          "agreements"
+        ],
+        "summary": "Revoke consent",
+        "description": "Revoke an active consent grant, with a `reason`: a `revoked` entry is appended to the log and the grant reads `revoked` from then on. Consent can be revoked whatever the agreement's status. A grant that has already been revoked or has expired answers `409 consent_not_active`. Requires `agreements:edit`; API keys need `agreements:write`.",
+        "operationId": "revoke_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__revoke_post",
+        "parameters": [
+          {
+            "name": "tenant_slug",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Tenant Slug",
+              "description": "Tenant Slug schema."
+            },
+            "description": "URL-safe tenant slug that scopes the request."
+          },
+          {
+            "name": "agreement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The agreement's id.",
+              "title": "Agreement Id"
+            },
+            "description": "The agreement's id."
+          },
+          {
+            "name": "grant_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "description": "The consent grant's id.",
+              "title": "Grant Id"
+            },
+            "description": "The consent grant's id."
+          },
+          {
+            "name": "authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Revokeconsentauthorization schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Revokeconsentauthorization schema."
+                }
+              ],
+              "title": "Authorization",
+              "description": "Authorization schema."
+            },
+            "description": "JWT bearer token for authenticated access (``Authorization: Bearer <token>``)."
+          },
+          {
+            "name": "X-API-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "description": "Revokeconsent Xapikey schema."
+                },
+                {
+                  "type": "null",
+                  "description": "Revokeconsent Xapikey schema."
+                }
+              ],
+              "title": "X-Api-Key",
+              "description": "X-Api-Key schema."
+            },
+            "description": "Tenant-scoped API key used as an alternative to JWT bearer authentication."
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConsentRevokeBody",
+                "description": "Request body for revokeconsentrequest."
+              }
+            }
+          },
+          "description": "Request body for revoke consent."
+        },
+        "responses": {
+          "200": {
+            "description": "Successful response for revoke consent.",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConsentGrantDetailOut",
+                  "description": "Response payload for revokeconsentresponse200."
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError",
+                  "description": "Response payload for revokeconsentresponse422."
                 }
               }
             }
@@ -329541,6 +330275,983 @@
         ],
         "title": "ShareableSchemaPage",
         "description": "One page of shareable class schemas, by project, version and class."
+      },
+      "ConsentClassOut": {
+        "properties": {
+          "class_schema_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent class."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent class."
+              }
+            ],
+            "title": "Class Schema Id",
+            "description": "Class Schema ID."
+          },
+          "project_slug": {
+            "type": "string",
+            "title": "Project Slug",
+            "description": "Project Slug.",
+            "example": "example-resource"
+          },
+          "version_label": {
+            "type": "string",
+            "title": "Version Label",
+            "description": "Version Label.",
+            "example": "1.0.0"
+          },
+          "class_name": {
+            "type": "string",
+            "title": "Class Name",
+            "description": "Class Name.",
+            "example": "Example"
+          },
+          "consented": {
+            "type": "boolean",
+            "title": "Consented",
+            "description": "Whether the class has at least one active grant.",
+            "example": false
+          },
+          "active_grants": {
+            "type": "integer",
+            "title": "Active Grants",
+            "description": "Active Grants.",
+            "example": 1
+          },
+          "expiring_soon": {
+            "type": "integer",
+            "title": "Expiring Soon",
+            "description": "Active grants that expire within 30 days.",
+            "example": 1
+          },
+          "next_expiry": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent class."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent class."
+              }
+            ],
+            "title": "Next Expiry",
+            "description": "The soonest an active grant ends; `null` when none is active or one never expires."
+          }
+        },
+        "type": "object",
+        "required": [
+          "project_slug",
+          "version_label",
+          "class_name",
+          "consented",
+          "active_grants",
+          "expiring_soon"
+        ],
+        "title": "ConsentClassOut",
+        "description": "How consent stands for one class the agreement shares."
+      },
+      "ConsentEntryOut": {
+        "properties": {
+          "entry_id": {
+            "type": "string",
+            "title": "Entry Id",
+            "description": "Entry ID.",
+            "example": "entry_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "grant_id": {
+            "type": "string",
+            "title": "Grant Id",
+            "description": "Grant ID.",
+            "example": "grant_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked",
+              "expired"
+            ],
+            "title": "Status",
+            "description": "`active` for the grant entry; `revoked` / `expired` for its end.",
+            "example": "active"
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At",
+            "description": "Recorded At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent entry."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent entry."
+              }
+            ],
+            "title": "Recorded By",
+            "description": "Recorded By."
+          },
+          "project_slug": {
+            "type": "string",
+            "title": "Project Slug",
+            "description": "Project Slug.",
+            "example": "example-resource"
+          },
+          "version_label": {
+            "type": "string",
+            "title": "Version Label",
+            "description": "Version Label.",
+            "example": "1.0.0"
+          },
+          "class_name": {
+            "type": "string",
+            "title": "Class Name",
+            "description": "Class Name.",
+            "example": "Example"
+          },
+          "class_schema_id": {
+            "type": "string",
+            "title": "Class Schema Id",
+            "description": "Class Schema ID.",
+            "example": "class_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "granting_party": {
+            "type": "string",
+            "title": "Granting Party",
+            "description": "Granting Party.",
+            "example": "example"
+          },
+          "granting_party_kind": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "data_subject"
+            ],
+            "title": "Granting Party Kind",
+            "description": "Granting Party Kind.",
+            "example": "organization"
+          },
+          "granting_party_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent entry."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent entry."
+              }
+            ],
+            "title": "Granting Party Reference",
+            "description": "Granting Party Reference."
+          },
+          "collection_method": {
+            "type": "string",
+            "enum": [
+              "explicit_opt_in",
+              "implied",
+              "contractual_obligation"
+            ],
+            "title": "Collection Method",
+            "description": "Collection Method.",
+            "example": "explicit_opt_in"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At",
+            "description": "Granted At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent entry."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent entry."
+              }
+            ],
+            "title": "Expires At",
+            "description": "Expires At timestamp (ISO 8601)."
+          },
+          "evidence_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Urls",
+            "description": "Evidence Urls.",
+            "maxItems": 1000
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent entry."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent entry."
+              }
+            ],
+            "title": "Note",
+            "description": "The grant's note, the revocation reason or the expiry."
+          }
+        },
+        "type": "object",
+        "required": [
+          "entry_id",
+          "grant_id",
+          "status",
+          "recorded_at",
+          "project_slug",
+          "version_label",
+          "class_name",
+          "class_schema_id",
+          "granting_party",
+          "granting_party_kind",
+          "collection_method",
+          "granted_at",
+          "evidence_urls"
+        ],
+        "title": "ConsentEntryOut",
+        "description": "One entry of the consent log: a grant, or the revocation or expiry that ended it."
+      },
+      "ConsentGrantBody": {
+        "properties": {
+          "class_schema_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Class Schema Id",
+            "description": "The shared class the consent covers: an element's `class_schema_id` from `GET \u2026/data-sharing`.",
+            "example": "class_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "granting_party": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Granting Party",
+            "description": "Who granted consent: the data subject's or the organization's name.",
+            "examples": [
+              "Northwind Traders"
+            ]
+          },
+          "granting_party_kind": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "data_subject"
+            ],
+            "title": "Granting Party Kind",
+            "description": "`organization`, or `data_subject` for a person whose data is shared.",
+            "example": "organization"
+          },
+          "granting_party_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Request body for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Request body for consent grant."
+              }
+            ],
+            "title": "Granting Party Reference",
+            "description": "An outside reference for the party, such as a CRM or customer id.",
+            "examples": [
+              "CRM-20417"
+            ]
+          },
+          "collection_method": {
+            "type": "string",
+            "enum": [
+              "explicit_opt_in",
+              "implied",
+              "contractual_obligation"
+            ],
+            "title": "Collection Method",
+            "description": "How consent was collected: `explicit_opt_in`, `implied` or `contractual_obligation`.",
+            "example": "explicit_opt_in"
+          },
+          "granted_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Request body for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Request body for consent grant."
+              }
+            ],
+            "title": "Granted At",
+            "description": "When consent was given; now when left out. Not in the future."
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Request body for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Request body for consent grant."
+              }
+            ],
+            "title": "Expires At",
+            "description": "When consent ends; never when left out. After `granted_at`."
+          },
+          "evidence_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Evidence Urls",
+            "description": "Links to the evidence \u2014 a signed form, a confirming email \u2014 `http` or `https`, up to 10.",
+            "examples": [
+              [
+                "https://docs.example.com/consent/northwind-2026.pdf"
+              ]
+            ]
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000,
+                "description": "Request body for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Request body for consent grant."
+              }
+            ],
+            "title": "Note",
+            "description": "A note on the grant."
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "class_schema_id",
+          "granting_party",
+          "granting_party_kind",
+          "collection_method"
+        ],
+        "title": "ConsentGrantBody",
+        "description": "The body of ``POST \u2026/agreements/{id}/consent``: one consent grant for one shared class."
+      },
+      "ConsentGrantDetailOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The grant's id.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "class_schema_id": {
+            "type": "string",
+            "title": "Class Schema Id",
+            "description": "The shared class the consent covers.",
+            "example": "class_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "project_slug": {
+            "type": "string",
+            "title": "Project Slug",
+            "description": "Project Slug.",
+            "example": "example-resource"
+          },
+          "version_label": {
+            "type": "string",
+            "title": "Version Label",
+            "description": "Version Label.",
+            "example": "1.0.0"
+          },
+          "class_name": {
+            "type": "string",
+            "title": "Class Name",
+            "description": "Class Name.",
+            "example": "Example"
+          },
+          "granting_party": {
+            "type": "string",
+            "title": "Granting Party",
+            "description": "Granting Party.",
+            "example": "example"
+          },
+          "granting_party_kind": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "data_subject"
+            ],
+            "title": "Granting Party Kind",
+            "description": "Granting Party Kind.",
+            "example": "organization"
+          },
+          "granting_party_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Granting Party Reference",
+            "description": "Granting Party Reference."
+          },
+          "collection_method": {
+            "type": "string",
+            "enum": [
+              "explicit_opt_in",
+              "implied",
+              "contractual_obligation"
+            ],
+            "title": "Collection Method",
+            "description": "Collection Method.",
+            "example": "explicit_opt_in"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At",
+            "description": "Granted At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Expires At",
+            "description": "`null`: the consent never expires."
+          },
+          "evidence_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Urls",
+            "description": "Evidence Urls.",
+            "maxItems": 1000
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Recorded By",
+            "description": "Recorded By."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At",
+            "description": "Recorded At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked",
+              "expired"
+            ],
+            "title": "Status",
+            "description": "`active`, `revoked` or `expired` \u2014 an active grant past its expiry already reads `expired`.",
+            "example": "active"
+          },
+          "expiring_soon": {
+            "type": "boolean",
+            "title": "Expiring Soon",
+            "description": "An active grant that expires within 30 days.",
+            "example": false
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Ended At",
+            "description": "When the grant was revoked or expired."
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Ended By",
+            "description": "Ended By."
+          },
+          "ended_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant detail."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant detail."
+              }
+            ],
+            "title": "Ended Reason",
+            "description": "The revocation reason, or the expiry note."
+          },
+          "entries": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentEntryOut"
+            },
+            "type": "array",
+            "title": "Entries",
+            "description": "Entries.",
+            "maxItems": 100
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "class_schema_id",
+          "project_slug",
+          "version_label",
+          "class_name",
+          "granting_party",
+          "granting_party_kind",
+          "collection_method",
+          "granted_at",
+          "evidence_urls",
+          "recorded_at",
+          "status",
+          "expiring_soon",
+          "entries"
+        ],
+        "title": "ConsentGrantDetailOut",
+        "description": "One grant with every entry of its log, oldest first."
+      },
+      "ConsentGrantOut": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id",
+            "description": "The grant's id.",
+            "example": "res_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "class_schema_id": {
+            "type": "string",
+            "title": "Class Schema Id",
+            "description": "The shared class the consent covers.",
+            "example": "class_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "project_slug": {
+            "type": "string",
+            "title": "Project Slug",
+            "description": "Project Slug.",
+            "example": "example-resource"
+          },
+          "version_label": {
+            "type": "string",
+            "title": "Version Label",
+            "description": "Version Label.",
+            "example": "1.0.0"
+          },
+          "class_name": {
+            "type": "string",
+            "title": "Class Name",
+            "description": "Class Name.",
+            "example": "Example"
+          },
+          "granting_party": {
+            "type": "string",
+            "title": "Granting Party",
+            "description": "Granting Party.",
+            "example": "example"
+          },
+          "granting_party_kind": {
+            "type": "string",
+            "enum": [
+              "organization",
+              "data_subject"
+            ],
+            "title": "Granting Party Kind",
+            "description": "Granting Party Kind.",
+            "example": "organization"
+          },
+          "granting_party_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Granting Party Reference",
+            "description": "Granting Party Reference."
+          },
+          "collection_method": {
+            "type": "string",
+            "enum": [
+              "explicit_opt_in",
+              "implied",
+              "contractual_obligation"
+            ],
+            "title": "Collection Method",
+            "description": "Collection Method.",
+            "example": "explicit_opt_in"
+          },
+          "granted_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Granted At",
+            "description": "Granted At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Expires At",
+            "description": "`null`: the consent never expires."
+          },
+          "evidence_urls": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Evidence Urls",
+            "description": "Evidence Urls.",
+            "maxItems": 1000
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Note",
+            "description": "Note."
+          },
+          "recorded_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Recorded By",
+            "description": "Recorded By."
+          },
+          "recorded_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Recorded At",
+            "description": "Recorded At timestamp (ISO 8601).",
+            "example": "2026-12-05T01:37:55Z"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "revoked",
+              "expired"
+            ],
+            "title": "Status",
+            "description": "`active`, `revoked` or `expired` \u2014 an active grant past its expiry already reads `expired`.",
+            "example": "active"
+          },
+          "expiring_soon": {
+            "type": "boolean",
+            "title": "Expiring Soon",
+            "description": "An active grant that expires within 30 days.",
+            "example": false
+          },
+          "ended_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Ended At",
+            "description": "When the grant was revoked or expired."
+          },
+          "ended_by": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Ended By",
+            "description": "Ended By."
+          },
+          "ended_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Response payload for consent grant."
+              },
+              {
+                "type": "null",
+                "description": "Response payload for consent grant."
+              }
+            ],
+            "title": "Ended Reason",
+            "description": "The revocation reason, or the expiry note."
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "class_schema_id",
+          "project_slug",
+          "version_label",
+          "class_name",
+          "granting_party",
+          "granting_party_kind",
+          "collection_method",
+          "granted_at",
+          "evidence_urls",
+          "recorded_at",
+          "status",
+          "expiring_soon"
+        ],
+        "title": "ConsentGrantOut",
+        "description": "One consent grant and how it stands."
+      },
+      "ConsentGrantPage": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentGrantOut"
+            },
+            "type": "array",
+            "title": "Items",
+            "description": "Items.",
+            "maxItems": 100
+          },
+          "next_cursor": {
+            "anyOf": [
+              {
+                "type": "string",
+                "description": "Consent Grant Page schema."
+              },
+              {
+                "type": "null",
+                "description": "Consent Grant Page schema."
+              }
+            ],
+            "title": "Next Cursor",
+            "description": "Send as `cursor` for the next page."
+          }
+        },
+        "type": "object",
+        "required": [
+          "items"
+        ],
+        "title": "ConsentGrantPage",
+        "description": "One page of an agreement's consent grants, newest first."
+      },
+      "ConsentRevokeBody": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Reason",
+            "description": "Why consent is revoked, in words. Kept in the audit trail.",
+            "examples": [
+              "The data subject withdrew consent by email on 4 December."
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "ConsentRevokeBody",
+        "description": "The body of ``POST \u2026/consent/{grant_id}/revoke``."
+      },
+      "ConsentStatusOut": {
+        "properties": {
+          "agreement_id": {
+            "type": "string",
+            "title": "Agreement Id",
+            "description": "Agreement ID.",
+            "example": "agreement_01h2xcejqtf3fz5y5j0v8k9m2p"
+          },
+          "agreement_status": {
+            "type": "string",
+            "enum": [
+              "draft",
+              "in_review",
+              "active",
+              "expired",
+              "terminated",
+              "violated"
+            ],
+            "title": "Agreement Status",
+            "description": "Agreement Status.",
+            "example": "draft"
+          },
+          "accepts_consent": {
+            "type": "boolean",
+            "title": "Accepts Consent",
+            "description": "Whether new consent can be recorded (in review or in effect).",
+            "example": false
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "all_consented",
+              "partial",
+              "missing",
+              "no_data_sharing"
+            ],
+            "title": "Status",
+            "description": "`all_consented`: every shared class has an active grant; `partial`: some do; `missing`: none do; `no_data_sharing`: the agreement shares no class.",
+            "example": "all_consented"
+          },
+          "classes_total": {
+            "type": "integer",
+            "title": "Classes Total",
+            "description": "Classes Total.",
+            "example": 1
+          },
+          "classes_consented": {
+            "type": "integer",
+            "title": "Classes Consented",
+            "description": "Classes Consented.",
+            "example": 1
+          },
+          "active_grants": {
+            "type": "integer",
+            "title": "Active Grants",
+            "description": "Active Grants.",
+            "example": 1
+          },
+          "expiring_soon": {
+            "type": "integer",
+            "title": "Expiring Soon",
+            "description": "Expiring Soon.",
+            "example": 1
+          },
+          "classes": {
+            "items": {
+              "$ref": "#/components/schemas/ConsentClassOut"
+            },
+            "type": "array",
+            "title": "Classes",
+            "description": "Classes.",
+            "maxItems": 1000
+          }
+        },
+        "type": "object",
+        "required": [
+          "agreement_id",
+          "agreement_status",
+          "accepts_consent",
+          "status",
+          "classes_total",
+          "classes_consented",
+          "active_grants",
+          "expiring_soon",
+          "classes"
+        ],
+        "title": "ConsentStatusOut",
+        "description": "An agreement's consent status."
       }
     },
     "securitySchemes": {

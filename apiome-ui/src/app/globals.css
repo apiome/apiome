@@ -41433,6 +41433,146 @@ a.apx-name:focus-visible,
   }
 }
 
+/* CAG-2.2 (#6982): the Consent tab — the consent summary, the shared classes, the consent log and
+   the grant dialog (facts, evidence links, the grant's own log). Tables are `.agr-table`. Tokens only. */
+.agc-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.agc-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.agc-head__text {
+  display: grid;
+  gap: var(--space-1);
+  max-inline-size: 48rem;
+}
+
+.agc-head__text p {
+  margin: 0;
+}
+
+.agc-head__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agc-section {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agc-section__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.agc-filter {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agc-filter__trigger {
+  min-inline-size: 10rem;
+}
+
+.agc-party,
+.agc-status {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+}
+
+.agc-party__name {
+  color: var(--fg);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.agc-status__soon {
+  color: var(--warn-fg);
+  font-size: var(--fs-xs);
+}
+
+.agc-grant-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agc-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  margin: 0;
+}
+
+.agc-facts dt {
+  color: var(--fg-muted);
+  font-size: var(--fs-2xs);
+  font-weight: 600;
+  letter-spacing: var(--track-caps);
+  text-transform: uppercase;
+}
+
+.agc-facts dd {
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.agc-links,
+.agc-log {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agc-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-block-size: var(--target-min);
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  overflow-wrap: anywhere;
+}
+
+.agc-link__glyph {
+  flex: none;
+  inline-size: var(--icon-dense);
+  block-size: var(--icon-dense);
+  color: var(--fg-muted);
+}
+
+.agc-log__entry {
+  display: grid;
+  gap: 0;
+  padding: var(--space-2) var(--space-3);
+  border-inline-start: 2px solid var(--border);
+}
+
+.agc-log__what {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
 /* ---- Agreements: the Negotiate tab (CAG-1.4, #6978) ------------------------
    `/ade/dashboard/agreements/[id]/negotiate`: the approval checklist, the clauses with their
    comment popovers, the diff of a proposal, the general discussion and the history. Sections are

@@ -104,6 +104,9 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
     monkeypatch.setattr(engine, "expire_due", expire)
     monkeypatch.setattr(engine, "reconcile_due", reconcile)
     monkeypatch.setattr(engine, "claim_renewal_notices", claim)
+    # The consent steps (CAG-2.2) find nothing here; tests/test_agreement_consent_email.py covers them.
+    monkeypatch.setattr(engine, "expire_due_consent", lambda db, **_kwargs: [])
+    monkeypatch.setattr(engine, "claim_consent_expiry_notices", lambda db, **_kwargs: [])
     return calls
 
 
@@ -115,7 +118,15 @@ def test_a_pass_expires_then_checks_compliance_then_sends_the_notices(steps: Lis
     )
     assert steps == [("expire", today, 25), ("reconcile", 25), ("claim", today, 25)]
     assert notified == [ID, "a6"]
-    assert result == {"expired": 2, "violated": 2, "restored": 1, "renewal_notices": 2, "emails": 4}
+    assert result == {
+        "expired": 2,
+        "violated": 2,
+        "restored": 1,
+        "renewal_notices": 2,
+        "consent_expired": 0,
+        "consent_notices": 0,
+        "emails": 4,
+    }
 
 
 def test_a_pass_counts_from_the_utc_day_by_default(steps: List[Any], monkeypatch: pytest.MonkeyPatch) -> None:
@@ -130,7 +141,15 @@ def test_a_failing_step_does_not_stop_the_others(steps: List[Any], monkeypatch: 
 
     monkeypatch.setattr(engine, "expire_due", boom)
     result = engine.process_agreement_lifecycle(_Db(), today=date(2026, 12, 4), notify=lambda *_: 1)
-    assert result == {"expired": 0, "violated": 2, "restored": 1, "renewal_notices": 2, "emails": 2}
+    assert result == {
+        "expired": 0,
+        "violated": 2,
+        "restored": 1,
+        "renewal_notices": 2,
+        "consent_expired": 0,
+        "consent_notices": 0,
+        "emails": 2,
+    }
 
 
 def test_a_failing_notice_does_not_stop_the_next(steps: List[Any]) -> None:

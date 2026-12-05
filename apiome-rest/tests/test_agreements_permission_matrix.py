@@ -54,6 +54,7 @@ PATH_VALUES = {
     "agreement": "00000000-0000-4000-8000-000000000001",
     "template": "c4a90000-0000-4000-8000-000000000001",
     "breach": "b4ea0000-0000-4000-8000-000000000001",
+    "grant": "c0a50000-0000-4000-8000-000000000001",
     "n": "3",
 }
 _AREA_PREFIXES = ("/v1/tenants/{tenant_slug}/agreements", "/v1/tenants/{tenant_slug}/agreement-templates")
@@ -105,7 +106,7 @@ def test_rows_are_unique_and_use_the_known_vocabulary() -> None:
     assert len(keys) == len(set(keys))
     grants = {grant for spec in MATRIX["roles"].values() for grant in spec["grants"]}
     for row in ROWS:
-        assert row["issue"] in (6975, 6976, 6977, 6978, 6979, 6980, 6981), row["id"]
+        assert row["issue"] in (6975, 6976, 6977, 6978, 6979, 6980, 6981, 6982), row["id"]
         assert row["path"].startswith(
             ("/v1/tenants/{tenant}/agreements", "/v1/tenants/{tenant}/agreement-templates")
         ), row["id"]

@@ -3333,6 +3333,48 @@
       ]
     },
     {
+      "id": "agreement-consent",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/consent",
+      "waitFor": "[data-testid=\"agr-consent-grants\"]",
+      "data": "fixture:hive-a11y/agreement-consent.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-consent.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-consent-record",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/consent",
+      "waitFor": "[data-testid=\"agr-consent-record-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-consent-record.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-consent.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-consent-grant",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/consent",
+      "waitFor": "[data-testid=\"agr-consent-log\"]",
+      "data": "fixture:hive-a11y/agreement-consent-grant.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/ConsentTracker.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RecordConsentDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/ConsentGrantDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-consent.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "agreement-sign",
       "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
       "waitFor": "[data-testid=\"ags-block\"]",

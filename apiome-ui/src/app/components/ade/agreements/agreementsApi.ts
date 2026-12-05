@@ -23,6 +23,13 @@ import type {
   DataSharingElementBody,
   ShareableSchema,
 } from '@lib/agreement-data-sharing';
+import type {
+  ConsentGrant,
+  ConsentGrantBody,
+  ConsentGrantDetail,
+  ConsentStatus,
+  ConsentSummary,
+} from '@lib/agreement-consent';
 import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
@@ -595,4 +602,123 @@ export async function fetchShareableSchemas(
     schemas: (answer.body.items as ShareableSchema[] | undefined) ?? [],
     more: Boolean(answer.body.next_cursor),
   };
+}
+
+// ---------------------------------------------------------------------------- consent (CAG-2.2)
+
+/**
+ * Where an agreement's consent audit trail downloads from (a link, not a fetch).
+ *
+ * @param id - The agreement's id.
+ * @param format - `csv` or `json`.
+ * @returns The proxy URL.
+ */
+export function consentExportUrl(id: string, format: 'csv' | 'json'): string {
+  return `/api/agreements/${encodeURIComponent(id)}/consent/export?format=${format}`;
+}
+
+/**
+ * An agreement's consent grants, newest first — CAG-2.2 (#6982): one page of up to 200.
+ *
+ * @param id - The agreement's id.
+ * @param status - Keep only grants of this status; every grant when left out.
+ * @returns The grants and whether there are more than the page holds, or the failure.
+ */
+export async function fetchConsentGrants(
+  id: string,
+  status?: ConsentStatus,
+): Promise<{ ok: true; grants: ConsentGrant[]; more: boolean } | AgreementCallFailure> {
+  const query = new URLSearchParams({ limit: '200' });
+  if (status) query.set('status', status);
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/consent?${query.toString()}`,
+    { method: 'GET' },
+    'Could not read the consent grants.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    grants: (answer.body.items as ConsentGrant[] | undefined) ?? [],
+    more: Boolean(answer.body.next_cursor),
+  };
+}
+
+/**
+ * An agreement's consent status — CAG-2.2.
+ *
+ * @param id - The agreement's id.
+ * @returns The aggregate and per-class status, or the failure.
+ */
+export async function fetchConsentSummary(
+  id: string,
+): Promise<{ ok: true; summary: ConsentSummary } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/consent/status`,
+    { method: 'GET' },
+    'Could not read the consent status.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, summary: answer.body as unknown as ConsentSummary };
+}
+
+/**
+ * Record a consent grant — CAG-2.2.
+ *
+ * @param id - The agreement's id.
+ * @param body - The grant (`toConsentBody`).
+ * @returns The grant with its log, or the failure.
+ */
+export async function recordConsentGrant(
+  id: string,
+  body: ConsentGrantBody,
+): Promise<{ ok: true; grant: ConsentGrantDetail } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/consent`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    'Could not record the consent.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, grant: answer.body as unknown as ConsentGrantDetail };
+}
+
+/**
+ * One consent grant with its log — CAG-2.2.
+ *
+ * @param id - The agreement's id.
+ * @param grantId - The grant's id.
+ * @returns The grant, or the failure.
+ */
+export async function fetchConsentGrant(
+  id: string,
+  grantId: string,
+): Promise<{ ok: true; grant: ConsentGrantDetail } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/consent/${encodeURIComponent(grantId)}`,
+    { method: 'GET' },
+    'Could not read the consent grant.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, grant: answer.body as unknown as ConsentGrantDetail };
+}
+
+/**
+ * Revoke a consent grant — CAG-2.2.
+ *
+ * @param id - The agreement's id.
+ * @param grantId - The grant's id.
+ * @param reason - Why.
+ * @returns The grant, now revoked, or the failure (`409 consent_not_active`).
+ */
+export async function revokeConsentGrant(
+  id: string,
+  grantId: string,
+  reason: string,
+): Promise<{ ok: true; grant: ConsentGrantDetail } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/consent/${encodeURIComponent(grantId)}/revoke`,
+    { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ reason }) },
+    'Could not revoke the consent.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, grant: answer.body as unknown as ConsentGrantDetail };
 }
