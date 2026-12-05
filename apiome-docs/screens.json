@@ -3375,6 +3375,48 @@
       ]
     },
     {
+      "id": "agreement-renewal",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/renewal",
+      "waitFor": "[data-testid=\"agr-renewal-history\"]",
+      "data": "fixture:hive-a11y/agreement-renewal.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/RenewalSettings.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RenewDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/OptOutDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-renewal.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-renewal-opt-out",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/renewal",
+      "waitFor": "[data-testid=\"agr-opt-out-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-renewal-opt-out.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/RenewalSettings.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RenewDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/OptOutDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-renewal.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-renewal-renew",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/renewal",
+      "waitFor": "[data-testid=\"agr-renew-dialog\"]",
+      "data": "fixture:hive-a11y/agreement-renewal-renew.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/RenewalSettings.tsx",
+        "apiome-ui/src/app/components/ade/agreements/RenewDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/OptOutDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-renewal.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "agreement-sign",
       "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
       "waitFor": "[data-testid=\"ags-block\"]",

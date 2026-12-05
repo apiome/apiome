@@ -24,7 +24,13 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
-from .agreement_data_sharing_model import DataSharingBody, build_spec, element_snapshot, schema_properties
+from .agreement_data_sharing_model import (
+    DataSharingBody,
+    build_spec,
+    element_snapshot,
+    schema_properties,
+    sharing_state,
+)
 from .agreement_model import AgreementUpdateBody
 from .agreement_store import (
     CODE_NOT_A_DRAFT,
@@ -193,7 +199,8 @@ def read_data_sharing(execute_query: ExecuteQuery, tenant_id: str, agreement_id:
         agreement_id: The agreement's id.
 
     Returns:
-        ``{agreement_id, version, status, editable, elements}``: each element is its snapshot
+        ``{agreement_id, version, status, editable, enabled, disabled_reason, elements}``: ``enabled``
+        says whether the sharing is in force (the agreement is in effect, CAG-2.3); each element is its snapshot
         (:func:`~app.agreement_data_sharing_model.element_snapshot`) plus ``available``, ``schema_id``,
         the schema's ``properties`` and the included ``unknown_properties`` it no longer declares.
 
@@ -201,11 +208,14 @@ def read_data_sharing(execute_query: ExecuteQuery, tenant_id: str, agreement_id:
         AgreementNotFoundError: No such agreement in this workspace.
     """
     agreement = read_agreement(execute_query, tenant_id, agreement_id)
+    enabled, disabled_reason = sharing_state(agreement["status"])
     return {
         "agreement_id": agreement["id"],
         "version": agreement["version"],
         "status": agreement["status"],
         "editable": agreement["status"] == "draft",
+        "enabled": enabled,
+        "disabled_reason": disabled_reason,
         "elements": _elements(execute_query, tenant_id, agreement_id),
     }
 

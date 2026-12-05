@@ -183,12 +183,16 @@ class AgreementEventOut(BaseModel):
         "expire",
         "violate",
         "restore",
+        "renew",
+        "opt_out",
     ] = Field(
         description=(
             "`propose` and `approve` are the negotiation events of an agreement in review (CAG-1.4); `sign` "
             "records a party's signature (CAG-1.5). `expire` (its end date passed), `violate` (a breach is "
             "open) and `restore` (every breach is resolved; `violated` → `active`) are the moves of an "
-            "agreement in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`."
+            "agreement in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`. `renew` records an "
+            "auto-renewal the engine applied (the next version, the next period's dates) and `opt_out` a party "
+            "opting out of the auto-renewal (CAG-2.3)."
         )
     )
     from_status: Optional[Status] = None
@@ -197,7 +201,7 @@ class AgreementEventOut(BaseModel):
     reason: Optional[str] = Field(
         default=None, description="Why; for `propose` the proposal's summary, for `approve` the approval's note."
     )
-    party: Optional[str] = Field(default=None, description="For `approve` and `sign`, the party it is for.")
+    party: Optional[str] = Field(default=None, description="For `approve`, `sign` and `opt_out`, the party it is for.")
     actor: Optional[str] = None
     at: datetime
 

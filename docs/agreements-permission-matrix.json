@@ -414,6 +414,58 @@
       "audit": "agreements.consent.revoke"
     },
     {
+      "id": "renewal-config-read",
+      "label": "Read an agreement's renewal settings",
+      "issue": 6983,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/renewal-config",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "returns": "settings"
+    },
+    {
+      "id": "renewal-config-set",
+      "label": "Set an agreement's renewal settings",
+      "issue": 6983,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/renewal-config",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.renewal.configure"
+    },
+    {
+      "id": "renewal-renew",
+      "label": "Renew an agreement manually",
+      "issue": 6983,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/renew",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.renewal.renew"
+    },
+    {
+      "id": "renewal-opt-out",
+      "label": "Opt out of an agreement's auto-renewal",
+      "issue": 6983,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/opt-out-renewal",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.renewal.opt_out"
+    },
+    {
+      "id": "renewal-list",
+      "label": "List an agreement's renewals",
+      "issue": 6983,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/renewals",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
       "id": "templates-list",
       "label": "List agreement templates",
       "issue": 6977,

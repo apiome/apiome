@@ -1,0 +1,26 @@
+---
+slug: agreement-renewal
+title: "Renew agreements by hand or automatically"
+description: "Renewal settings, auto-renewal with a 14-day opt-out, renewal drafts and history."
+authors: [apiome]
+---
+
+Agreements now decide how they renew before they end, and an expired one stops sharing data.
+
+{/* truncate */}
+
+- **Renewal tab**: open an agreement and **click "Renewal"**. It shows the end date, the decision
+  deadline and the next period, where the renewal stands, and the renewal history. See
+  [Expiration and renewal](/ship/agreements/expiration-and-renewal).
+- **Manual or automatic**: choose **Manual renewal** or **Automatic renewal**, the days before the end
+  when everyone on the agreement is emailed (90, 60, 30 and 7 by default — the 7-day notice is new)
+  and the decision deadline.
+- **Automatic renewal**: on the decision deadline the renewal is scheduled and everyone is emailed. Any
+  provider or consumer can **Opt out** within 14 days; otherwise the agreement renews with the same
+  terms as its next version.
+- **Renew now**: creates a draft for the next period with the same parties, terms, legal text and data
+  sharing, to negotiate and sign again. The original stays in effect until it ends.
+- **Expiry**: an expired agreement's data sharing is disabled — the spec says `"enabled": false` — and
+  its active consent grants end.
+- **REST API**: `GET`/`PUT …/agreements/{id}/renewal-config`, `POST …/renew`,
+  `POST …/opt-out-renewal` and `GET …/renewals`. See the [REST reference](/reference/rest/agreements).

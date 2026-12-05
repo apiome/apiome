@@ -22,6 +22,9 @@ Action                           When
 ``agreements.data_sharing.update``  A draft's data sharing is replaced or removed (CAG-2.1; a new version).
 ``agreements.consent.record``    A consent grant for a shared class is recorded (CAG-2.2, #6982).
 ``agreements.consent.revoke``    A consent grant is revoked (CAG-2.2; a new log entry).
+``agreements.renewal.configure``  An agreement's renewal settings are saved (CAG-2.3, #6983).
+``agreements.renewal.renew``     A manual renewal starts: a successor draft is created (CAG-2.3).
+``agreements.renewal.opt_out``   A party opts out of an agreement's auto-renewal (CAG-2.3).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
@@ -32,9 +35,12 @@ an approval or a signature names its ``party`` and a comment its ``comment_id`` 
 text, and never the signer's address (it stays in ``agreement_signature``). A breach's row names its
 ``breach_id`` and, when reporting or resolving it moved the agreement (``active`` ⇄ ``violated``), the
 status it went from and to — never the breach's note. A consent row names its ``consent_id`` (the
-grant) — never the granting party or the reason, which stay in ``agreement_consent``. The lifecycle
-engine's own moves (``expire``, ``violate``, ``restore``) and consent expiries have no caller to
-audit: they are ``agreement_event`` rows and ``expired`` entries of the consent log.
+grant) — never the granting party or the reason, which stay in ``agreement_consent``. A renewal
+row names its ``renewal_id`` (and, for a manual renewal, the ``successor_id`` draft; for an opt-out,
+the ``party``) — never the reason. The lifecycle engine's own moves (``renew``, ``expire``,
+``violate``, ``restore``), the auto-renewals it schedules and consent expiries have no caller to
+audit: they are ``agreement_event`` rows, ``agreement_renewal`` rows and ``expired`` entries of the
+consent log.
 A template's row targets ``agreement_template/{id}`` and names the agreement it was saved from, if
 any. Auditing is best-effort: a failed insert is logged and never fails the change.
 ``docs/agreements-permission-matrix.json`` names the action each write route records.
@@ -69,6 +75,9 @@ AUDIT_ACTIONS = (
     "agreements.data_sharing.update",
     "agreements.consent.record",
     "agreements.consent.revoke",
+    "agreements.renewal.configure",
+    "agreements.renewal.renew",
+    "agreements.renewal.opt_out",
     "agreements.template.create",
 )
 
@@ -87,6 +96,8 @@ def record_agreement_audit(
     comment_id: Optional[str] = None,
     breach_id: Optional[str] = None,
     consent_id: Optional[str] = None,
+    renewal_id: Optional[str] = None,
+    successor_id: Optional[str] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -103,6 +114,8 @@ def record_agreement_audit(
         comment_id: For a comment, its id.
         breach_id: For a breach, its id.
         consent_id: For a consent action, the grant's id.
+        renewal_id: For a renewal action, the renewal's id (CAG-2.3).
+        successor_id: For a manual renewal, the successor draft's id.
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -137,6 +150,10 @@ def record_agreement_audit(
         detail["breach_id"] = str(breach_id)
     if consent_id:
         detail["consent_id"] = str(consent_id)
+    if renewal_id:
+        detail["renewal_id"] = str(renewal_id)
+    if successor_id:
+        detail["successor_id"] = str(successor_id)
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")

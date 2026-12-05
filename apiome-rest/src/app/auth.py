@@ -370,6 +370,11 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("GET", re.compile(_AGREEMENT_PATH + r"/consent(/[^/]+)?/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
     ("POST", re.compile(_AGREEMENT_PATH + r"/consent/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("POST", re.compile(_AGREEMENT_PATH + r"/consent/[^/]+/revoke/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-2.3 (#6983): expiration and renewal. agreements:read reads the settings and the history;
+    # agreements:write saves the settings, renews manually and opts out.
+    ("GET", re.compile(_AGREEMENT_PATH + r"/(renewal-config|renewals)/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("PUT", re.compile(_AGREEMENT_PATH + r"/renewal-config/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/(renew|opt-out-renewal)/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),

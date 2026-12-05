@@ -40,6 +40,8 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
   agreement and stores a signed PDF.
 - **You track many agreements.** One dashboard shows which are active, which end soon and which
   have an open breach, and renewal emails go out before an agreement ends.
+- **Agreements run for a period and renew.** Renew one by hand into a new draft to renegotiate, or
+  let it renew automatically with the same terms unless a party opts out.
 
 ## Where you work from
 
@@ -47,7 +49,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 |---|---|
 | **Ship → Agreements** | The [dashboard](agreements-dashboard.mdx): every agreement with its status, parties, dates and compliance score. **Click a title** to open the agreement. |
 | **Ship → Agreements → Templates** | The [template gallery](agreement-templates.mdx): start a draft from a built-in template or one of your own. |
-| An agreement's **Terms**, **Data sharing**, **Consent**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, say what data is shared and who consented, read them as a document, agree on them and sign them. |
+| An agreement's **Terms**, **Data sharing**, **Consent**, **Preview**, **Negotiate**, **Sign** and **Renewal** tabs | Write the clauses, say what data is shared and who consented, read them as a document, agree on them, sign them and decide how they renew. |
 | [REST API](/reference/rest/agreements) | Everything the screens do except signing, plus what has no screen yet: terminating an agreement, and reporting and resolving a breach. |
 
 ## At a glance
@@ -62,6 +64,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 | 4. Negotiate | The **Negotiate** tab → **"Submit for review"**, then comment, propose and approve | [Negotiate an agreement](negotiate-an-agreement.mdx) |
 | 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |
 | 6. Track it | **Ship → Agreements** | [Agreements dashboard](agreements-dashboard.mdx) |
+| 6b. Renew it | The **Renewal** tab → **"Renew now"**, or **Automatic renewal** | [Expiration and renewal](expiration-and-renewal.mdx) |
 | 7. Reuse it | The agreement's header → **"Save as template"** | [Save an agreement as a template](agreement-templates.mdx#save-an-agreement-as-a-template) |
 
 ## How the pieces fit
@@ -76,7 +79,9 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
    that version, and the last signature activates the agreement.
 4. **An active agreement looks after itself.** Every hour Apiome expires agreements whose end date
    has passed and keeps one **Violated** while a reported breach is open. The people who worked on
-   the agreement get a renewal email 90, 60 and 30 days before the end date. See the [lifecycle](#lifecycle).
+   the agreement get renewal emails before the end date (90, 60, 30 and 7 days by default), and an
+   agreement set to renew automatically does so unless a party opts out. See the [lifecycle](#lifecycle)
+   and [Expiration and renewal](expiration-and-renewal.mdx).
 5. **Everything is on record.** The agreement's events list each step with who took it, and the
    [Access audit](../../govern/access-audit.mdx#agreements-events) records every change.
 
@@ -156,7 +161,7 @@ draft ──submit──▶ in_review ──last signature──▶ active ─�
                                                  ▼  │
                                                violated
 
-active or violated ──end date passed──▶ expired
+active or violated ──end date passed──▶ expired     (unless renewed: the next period starts instead)
 ```
 
 | Action | Route | From | To |
@@ -168,6 +173,7 @@ active or violated ──end date passed──▶ expired
 | Report a breach | `POST …/agreements/{id}/breaches` | `active` | `violated` |
 | Resolve a breach | `POST …/agreements/{id}/breaches/{breach_id}/resolve` | `violated` | `active`, when it was the last open breach |
 | Expire | Automatic, the day after `effective_end` | `active` or `violated` | `expired` |
+| Renew automatically | Automatic, after the 14-day opt-out window ([renewal](expiration-and-renewal.mdx)) | `active` or `violated` | unchanged; the next version carries the next period |
 
 Any other move is refused with `409` and the code `invalid_transition`; the answer names the
 agreement's current `status`. You cannot sign a draft without submitting it first. Each move
@@ -187,8 +193,9 @@ version. An agreement that was ever submitted keeps its whole history.
 
 An agreement in effect changes by itself. The lifecycle engine checks every hour: it sets
 `expired` once the end date has passed, and `violated` while a reported breach of one of the clauses
-is open. See [Expiration](agreements-dashboard.mdx#expiration) and
-[Violations and breaches](agreements-dashboard.mdx#violations-and-breaches).
+is open. See [Expiration](agreements-dashboard.mdx#expiration),
+[Violations and breaches](agreements-dashboard.mdx#violations-and-breaches) and
+[Expiration and renewal](expiration-and-renewal.mdx).
 
 ## Versions and events
 
@@ -201,9 +208,10 @@ its content), so you can show what the terms were at any point. List them with
 
 The **events** of an agreement, `GET …/agreements/{id}/events`, list what happened to it, newest
 first: `create`, `update`, `submit`, `propose`, `approve`, `sign`, `activate`, `terminate`, `violate`,
-`restore` and `expire`, each with the status before and after, the version, who did it and the reason
-given. An `approve` or `sign` event also names the `party` it is for. `expire`, and any `violate` or
-`restore` nobody triggered by reporting or resolving a breach, are made by **Lifecycle engine**.
+`restore`, `expire`, `renew` and `opt_out`, each with the status before and after, the version, who
+did it and the reason given. An `approve`, `sign` or `opt_out` event also names the `party` it is for.
+`expire`, `renew`, and any `violate` or `restore` nobody triggered by reporting or resolving a breach,
+are made by **Lifecycle engine**.
 
 A read answers `ETag: "v<number>"`. Send it back as `If-Match` on an edit: if someone else edited the
 draft in between, the edit is refused with `412` and the current version, so nothing is overwritten. A

@@ -42,6 +42,7 @@ import {
   elementFromSchema,
   handlingSummary,
   sameDefinition,
+  sharingEndedNotice,
   toElementBodies,
   toggleAllProperties,
   toggleProperty,
@@ -315,6 +316,7 @@ export function DataSharingEditor({ agreement, update }: AgreementFrameApi) {
   }
 
   const editable = definition.editable && agreement.status === 'draft';
+  const endedNotice = sharingEndedNotice(definition);
   const dirty = !sameDefinition(elements, definition.elements);
   const taken = elements.flatMap((element) =>
     element.class_schema_id ? [element.class_schema_id] : [],
@@ -400,6 +402,12 @@ export function DataSharingEditor({ agreement, update }: AgreementFrameApi) {
           ) : null}
         </div>
       </div>
+
+      {endedNotice ? (
+        <Alert variant="info" data-testid="agr-ds-disabled">
+          {endedNotice}
+        </Alert>
+      ) : null}
 
       {problem ? (
         <Alert variant="warn" data-testid="agr-ds-save-problem">

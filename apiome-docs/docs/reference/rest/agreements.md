@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 39 operations."
+description: "REST endpoints tagged agreements: 44 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.770.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.771.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 39 operations
+Tag: `agreements` · 44 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -825,7 +825,7 @@ Request body for define an agreement's data sharing.
 
 **Export an agreement's data-sharing spec**
 
-The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level and handling requirements. Requires `agreements:view`; API keys need `agreements:read`.
+The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level and handling requirements. Requires `agreements:view`; API keys need `agreements:read`.
 
 Operation id: `export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get`
 
@@ -871,6 +871,36 @@ Operation id: `list_agreement_events_v1_tenants__tenant_slug__agreements__agreem
 | 200 | Successful response for list an agreement's events. | `application/json` [`AgreementEventPage`](#schema-agreementeventpage) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/opt-out-renewal` {#opt-out-agreement-renewal-v1-tenants-tenant-slug-agreements-agreement-id-opt-out-renewal-post}
+
+**Opt out of an agreement's auto-renewal**
+
+Record that a provider or consumer (`party`, a name from the agreement's parties) does not want the agreement renewed; it then ends on its end date. Open while a scheduled auto-renewal's window lasts (through `opt_out_until`; `409 opt_out_window_closed` after), and before one is scheduled for an agreement in effect set to `auto` (the opt-out holds for the current end date). Otherwise `409 not_auto_renewing`; a second opt-out for the same end date `409 already_opted_out`; an observer or an unknown name `422 party_cannot_opt_out`. The agreement's participants are emailed. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `opt_out_agreement_renewal_v1_tenants__tenant_slug__agreements__agreement_id__opt_out_renewal_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for opt out of an agreement's auto-renewal.
+
+- `application/json` — [`RenewalOptOutBody`](#schema-renewaloptoutbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for opt out of an agreement's auto-renewal. | `application/json` [`RenewalStateOut`](#schema-renewalstateout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/propose` {#propose-agreement-revision-v1-tenants-tenant-slug-agreements-agreement-id-propose-post}
 
 **Propose changes to an agreement in review**
@@ -900,6 +930,116 @@ Request body for propose changes to an agreement in review.
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for propose changes to an agreement in review. | `application/json` [`AgreementOut`](#schema-agreementout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renew` {#renew-agreement-v1-tenants-tenant-slug-agreements-agreement-id-renew-post}
+
+**Renew an agreement manually**
+
+Copy the agreement into a successor draft for the next period — title, description, parties, terms (with their ids), legal text and data sharing, the dates moved on by one period of the same length — and record a `pending` renewal. The draft is negotiated and signed like any agreement; when it is activated the renewal is `renewed`, and the original stays in effect until its own end date. Only an agreement in effect or expired can be renewed (`409 agreement_not_renewable`); one renewal at a time (`409 renewal_in_progress`, with `renewal_id`). Deleting the draft deletes the pending renewal. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `renew_agreement_v1_tenants__tenant_slug__agreements__agreement_id__renew_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (optional)
+
+Request body for renew an agreement manually.
+
+- `application/json` — [`RenewalRequestBody`](#schema-renewalrequestbody) or null
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for renew an agreement manually. | `application/json` [`RenewalStartedOut`](#schema-renewalstartedout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renewal-config` {#read-agreement-renewal-v1-tenants-tenant-slug-agreements-agreement-id-renewal-config-get}
+
+**Read an agreement's renewal settings**
+
+How the agreement renews (`mode`, `notice_days`, `decision_days`; the defaults — `manual`, 90/60/30/7, 30 — until somebody saves them), its dates, the `decision_deadline`, the `next_period` a renewal covers, the renewal in progress (`current`), the renewal done or opt-out of the current end date (`decided`), the renewal it is the successor of (`renewed_from`) and which actions are open now. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_renewal_v1_tenants__tenant_slug__agreements__agreement_id__renewal_config_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's renewal settings. | `application/json` [`RenewalStateOut`](#schema-renewalstateout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renewal-config` {#set-agreement-renewal-config-v1-tenants-tenant-slug-agreements-agreement-id-renewal-config-put}
+
+**Set an agreement's renewal settings**
+
+Set how the agreement renews. `mode`: `manual` (renewed with `POST …/renew`) or `auto` (the lifecycle engine schedules the renewal at the decision deadline, the parties have 14 days to opt out, then the agreement's next version carries identical terms for the next period). `notice_days`: 1 to 6 lead times (1–365 days) of the renewal emails; `decision_days`: when the decision is due (at least 14 for `auto`). `auto` needs both dates (`409 renewal_needs_dates`) and, unless a renewal is already scheduled, at least 14 days before the end (`409 opt_out_window_too_short`). Switching to `manual` cancels a scheduled auto-renewal. An expired or terminated agreement answers `409 agreement_ended`. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `set_agreement_renewal_config_v1_tenants__tenant_slug__agreements__agreement_id__renewal_config_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for set an agreement's renewal settings.
+
+- `application/json` — [`RenewalConfigBody`](#schema-renewalconfigbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for set an agreement's renewal settings. | `application/json` [`RenewalStateOut`](#schema-renewalstateout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renewals` {#list-agreement-renewals-v1-tenants-tenant-slug-agreements-agreement-id-renewals-get}
+
+**List an agreement's renewals**
+
+The agreement's renewal history, newest first: its auto-renewals (scheduled, renewed, opted out or cancelled) and manual renewals with their successor agreements, plus the renewal it is itself the successor of — so a chain of renewals can be followed both ways. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_renewals_v1_tenants__tenant_slug__agreements__agreement_id__renewals_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's renewals. | `application/json` [`RenewalPage`](#schema-renewalpage) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/sign` {#sign-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-sign-post}
@@ -1553,6 +1693,8 @@ The definition after a save.
 | `version` | integer | yes | The agreement's current version. |
 | `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
 | `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
+| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
+| `disabled_reason` | enum `"not_in_effect"`, `"expired"`, `"terminated"` or null | no | Why the sharing is not in force: `not_in_effect` (draft or in review), `expired`, `terminated`. |
 | `elements` | array of `DataSharingElementOut` | yes | Elements. |
 | `changed` | boolean | yes | `false` when the definition sent was already the agreement's: nothing was written. |
 
@@ -1566,6 +1708,8 @@ An agreement's data-sharing definition.
 | `version` | integer | yes | The agreement's current version. |
 | `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
 | `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
+| `enabled` | boolean | no | Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An expired or terminated agreement's data sharing is disabled; the definition is kept for the record (CAG-2.3). |
+| `disabled_reason` | enum `"not_in_effect"`, `"expired"`, `"terminated"` or null | no | Why the sharing is not in force: `not_in_effect` (draft or in review), `expired`, `terminated`. |
 | `elements` | array of `DataSharingElementOut` | yes | Elements. |
 
 ### `HTTPValidationError` {#schema-httpvalidationerror}
@@ -1575,6 +1719,81 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `RenewalConfigBody` {#schema-renewalconfigbody}
+
+The body of ``PUT …/agreements/{id}/renewal-config``: how the agreement renews.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `mode` | enum `"manual"`, `"auto"` | yes | `manual`: somebody renews the agreement with `POST …/renew` (a successor draft for the next period). `auto`: the lifecycle engine renews it with identical terms at the decision deadline, after a 14-day opt-out window. |
+| `notice_days` | array of integer | no | Days before the end date the renewal notices are emailed: 1 to 6 distinct values of 1–365. |
+| `decision_days` | integer | no | Days before the end date the renewal decision is due. For `auto`, the day the renewal is scheduled; at least 14, so the opt-out window closes before the end. |
+
+### `RenewalOptOutBody` {#schema-renewaloptoutbody}
+
+The body of ``POST …/agreements/{id}/opt-out-renewal``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `party` | string | yes | The provider or consumer the opt-out is recorded for (a party of the agreement). |
+| `reason` | string or null | no | Why the party does not want the agreement renewed. |
+
+### `RenewalPage` {#schema-renewalpage}
+
+One page of an agreement's renewal history, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `RenewalOut` | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
+
+### `RenewalRequestBody` {#schema-renewalrequestbody}
+
+The optional body of ``POST …/agreements/{id}/renew``: a manual renewal.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reason` | string or null | no | Why the agreement is renewed, or what the renegotiation is about. |
+
+### `RenewalStartedOut` {#schema-renewalstartedout}
+
+A manual renewal and its successor draft.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `renewal` | `RenewalOut` | yes | Renewal. |
+| `agreement` | [`AgreementOut`](#schema-agreementout) | yes | The successor draft, for the next period. |
+
+### `RenewalStateOut` {#schema-renewalstateout}
+
+How an agreement renews and where its renewal stands.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `title` | string | yes | Title. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `version` | integer | yes | Version. |
+| `mode` | enum `"manual"`, `"auto"` | yes | `manual` (the default) or `auto`. |
+| `notice_days` | array of integer | yes | Days before the end date the renewal notices are emailed, longest first. |
+| `decision_days` | integer | yes | Days before the end date the renewal decision is due. |
+| `custom` | boolean | yes | `false` while the agreement uses the default settings. |
+| `updated_by` | string or null | no | Updated By. |
+| `updated_at` | string (date-time) or null | no | Last update timestamp (ISO 8601). |
+| `effective_start` | string (date) or null | no | Effective Start. |
+| `effective_end` | string (date) or null | no | Effective End. |
+| `days_left` | integer or null | no | Days until the end date (negative once past). |
+| `decision_deadline` | string (date) or null | no | The day the renewal decision is due; for `auto`, the day it is scheduled. |
+| `next_period` | `RenewalPeriodOut` or null | no | The period a renewal covers; `null` without both dates. |
+| `opt_out_window_days` | integer | yes | How long the parties have to opt out of a scheduled auto-renewal. |
+| `current` | `RenewalOut` or null | no | The renewal in progress, if any. |
+| `decided` | `RenewalOut` or null | no | The renewal done, or the opt-out, of the current end date. |
+| `renewed_from` | `RenewalOut` or null | no | The manual renewal this agreement is the successor of. |
+| `opt_out_parties` | array of string | yes | The providers and consumers, who can opt out. |
+| `can_configure` | boolean | yes | Whether the settings can change (the agreement has not ended). |
+| `can_renew` | boolean | yes | Whether `POST …/renew` is open: in effect or expired, nothing in progress. |
+| `can_opt_out` | boolean | yes | Whether `POST …/opt-out-renewal` is open. |
 
 ### `ShareableSchemaPage` {#schema-shareableschemapage}
 

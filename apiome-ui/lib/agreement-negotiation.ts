@@ -64,11 +64,23 @@ export interface ApprovalState {
   parties: PartyApproval[];
 }
 
-/** One lifecycle event (`AgreementEventOut`). */
+/** One lifecycle event (`AgreementEventOut`); `renew` and `opt_out` come from CAG-2.3 (#6983). */
 export interface AgreementEvent {
   id: string;
   action:
-    'create' | 'update' | 'submit' | 'activate' | 'terminate' | 'propose' | 'approve' | 'sign';
+    | 'create'
+    | 'update'
+    | 'submit'
+    | 'activate'
+    | 'terminate'
+    | 'propose'
+    | 'approve'
+    | 'sign'
+    | 'expire'
+    | 'violate'
+    | 'restore'
+    | 'renew'
+    | 'opt_out';
   from_status?: AgreementStatus | null;
   to_status: AgreementStatus;
   version: number;
@@ -385,6 +397,10 @@ function eventText(event: AgreementEvent): string {
       return `activated the agreement at version ${event.version}`;
     case 'terminate':
       return 'terminated the agreement';
+    case 'renew':
+      return `renewed the agreement for the next period (version ${event.version})`;
+    case 'opt_out':
+      return `recorded that ${event.party ?? 'a party'} opted out of the renewal`;
     default:
       return `moved the agreement to ${STATUS_LABELS[event.to_status] ?? event.to_status}`;
   }

@@ -9,7 +9,12 @@ import {
   AGREEMENTS_UNAVAILABLE,
   listAgreements,
   listConsent,
+  listRenewals,
   listShareableSchemas,
+  optOutRenewal,
+  readRenewal,
+  renewAgreement,
+  saveRenewalConfig,
   readConsentGrant,
   readConsentStatus,
   readDataSharing,
@@ -242,3 +247,35 @@ describe('consent (CAG-2.2)', () => {
   });
 });
 
+describe('renewal (CAG-2.3)', () => {
+  it('reaches the renewal routes with their bodies', async () => {
+    const { call, calls } = rest({ status: 200, body: { mode: 'auto' } });
+    await readRenewal(call, ID);
+    await saveRenewalConfig(call, ID, { mode: 'auto', notice_days: [30], decision_days: 14 });
+    await renewAgreement(call, ID, { reason: 'New year' });
+    await optOutRenewal(call, ID, { party: 'Globex' });
+    await listRenewals(call, ID, 'limit=20');
+    await listRenewals(call, ID, '');
+    expect(calls.map((entry) => `${entry.method} ${entry.path}`)).toEqual([
+      `GET agreements/${ID}/renewal-config`,
+      `PUT agreements/${ID}/renewal-config`,
+      `POST agreements/${ID}/renew`,
+      `POST agreements/${ID}/opt-out-renewal`,
+      `GET agreements/${ID}/renewals?limit=20`,
+      `GET agreements/${ID}/renewals`,
+    ]);
+    expect(calls[1].body).toEqual({ mode: 'auto', notice_days: [30], decision_days: 14 });
+    expect(calls[3].body).toEqual({ party: 'Globex' });
+  });
+
+  it('passes a refusal and an unreachable REST through', async () => {
+    const refused = await optOutRenewal(
+      rest({ status: 409, body: { detail: { code: 'not_auto_renewing', message: 'Manual.' } } }).call,
+      ID,
+      { party: 'Globex' },
+    );
+    expect(refused.status).toBe(409);
+    const down = await readRenewal(rest(null).call, ID);
+    expect(down).toEqual({ status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } });
+  });
+});

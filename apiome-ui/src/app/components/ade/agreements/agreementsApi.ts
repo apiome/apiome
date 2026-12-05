@@ -30,6 +30,7 @@ import type {
   ConsentStatus,
   ConsentSummary,
 } from '@lib/agreement-consent';
+import type { Renewal, RenewalConfigBody, RenewalState } from '@lib/agreement-renewal';
 import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
@@ -721,4 +722,120 @@ export async function revokeConsentGrant(
   );
   if (!answer.ok) return answer;
   return { ok: true, grant: answer.body as unknown as ConsentGrantDetail };
+}
+
+// ---------------------------------------------------------------------------- renewal (CAG-2.3)
+
+/**
+ * An agreement's renewal state — CAG-2.3 (#6983).
+ *
+ * @param id - The agreement's id.
+ * @returns The settings, dates, the renewal in progress and the open actions, or the failure.
+ */
+export async function fetchRenewalState(
+  id: string,
+): Promise<{ ok: true; state: RenewalState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/renewal-config`,
+    { method: 'GET' },
+    'Could not read the renewal settings.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, state: answer.body as unknown as RenewalState };
+}
+
+/**
+ * Save how an agreement renews — CAG-2.3.
+ *
+ * @param id - The agreement's id.
+ * @param body - The settings (`toRenewalBody`).
+ * @returns The renewal state after the save, or the failure.
+ */
+export async function saveRenewalSettings(
+  id: string,
+  body: RenewalConfigBody,
+): Promise<{ ok: true; state: RenewalState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/renewal-config`,
+    { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) },
+    'Could not save the renewal settings.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, state: answer.body as unknown as RenewalState };
+}
+
+/**
+ * Renew an agreement manually: a successor draft for the next period — CAG-2.3.
+ *
+ * @param id - The agreement's id.
+ * @param reason - Why, if the reader said.
+ * @returns The renewal and the successor draft, or the failure.
+ */
+export async function renewAgreementNow(
+  id: string,
+  reason?: string,
+): Promise<{ ok: true; renewal: Renewal; agreement: Agreement } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/renew`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reason ? { reason } : {}),
+    },
+    'Could not renew the agreement.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    renewal: answer.body.renewal as Renewal,
+    agreement: answer.body.agreement as Agreement,
+  };
+}
+
+/**
+ * Record a party's opt-out of an agreement's auto-renewal — CAG-2.3.
+ *
+ * @param id - The agreement's id.
+ * @param party - The provider or consumer opting out.
+ * @param reason - Why, if the reader said.
+ * @returns The renewal state after it, or the failure.
+ */
+export async function optOutOfRenewal(
+  id: string,
+  party: string,
+  reason?: string,
+): Promise<{ ok: true; state: RenewalState } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/opt-out-renewal`,
+    {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(reason ? { party, reason } : { party }),
+    },
+    'Could not record the opt-out.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, state: answer.body as unknown as RenewalState };
+}
+
+/**
+ * An agreement's renewal history, newest first — CAG-2.3: one page of up to 200.
+ *
+ * @param id - The agreement's id.
+ * @returns The renewals and whether there are more than the page holds, or the failure.
+ */
+export async function fetchRenewals(
+  id: string,
+): Promise<{ ok: true; renewals: Renewal[]; more: boolean } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/renewals?limit=200`,
+    { method: 'GET' },
+    'Could not read the renewal history.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    renewals: (answer.body.items as Renewal[] | undefined) ?? [],
+    more: Boolean(answer.body.next_cursor),
+  };
 }

@@ -71,11 +71,30 @@ def test_health_is_violated_then_warning_then_compliant(status, days_to_end, ope
 
 @pytest.mark.parametrize(
     "days_left, expected",
-    [(120, None), (91, None), (90, 90), (61, 90), (60, 60), (31, 60), (30, 30), (1, 30), (0, 30), (-1, None)],
+    [
+        (120, None),
+        (91, None),
+        (90, 90),
+        (61, 90),
+        (60, 60),
+        (31, 60),
+        (30, 30),
+        (8, 30),
+        (7, 7),
+        (1, 7),
+        (0, 7),
+        (-1, None),
+    ],
 )
 def test_the_renewal_notice_due_is_the_nearest_threshold_reached(days_left, expected) -> None:
+    # CAG-2.3 (#6983) added the 7-day notice to the defaults.
     assert renewal_threshold(days_left) == expected
-    assert RENEWAL_THRESHOLDS == (90, 60, 30)
+    assert RENEWAL_THRESHOLDS == (90, 60, 30, 7)
+
+
+@pytest.mark.parametrize("days_left, expected", [(45, None), (14, 14), (3, 3), (2, 3)])
+def test_an_agreement_s_own_lead_times_replace_the_defaults(days_left, expected) -> None:
+    assert renewal_threshold(days_left, (14, 3)) == expected
 
 
 @pytest.mark.parametrize(

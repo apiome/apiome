@@ -511,3 +511,79 @@ export async function revokeConsent(
     await call('POST', agreementPath(id, `consent/${encodeURIComponent(grantId)}/revoke`), { reason }),
   );
 }
+
+// ---------------------------------------------------------------------------- renewal (CAG-2.3)
+
+/**
+ * An agreement's renewal state (`GET /agreements/{id}/renewal-config`) — CAG-2.3 (#6983).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @returns The settings, dates, renewal in progress and open actions, or REST's refusal.
+ */
+export async function readRenewal(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'renewal-config')));
+}
+
+/**
+ * Save how an agreement renews (`PUT /agreements/{id}/renewal-config`) — CAG-2.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param body - The checked body (`pickRenewalConfig`).
+ * @returns The renewal state after the save, or REST's refusal — `409 agreement_ended` /
+ *   `renewal_needs_dates` / `opt_out_window_too_short`.
+ */
+export async function saveRenewalConfig(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('PUT', agreementPath(id, 'renewal-config'), body));
+}
+
+/**
+ * Renew an agreement manually (`POST /agreements/{id}/renew`) — CAG-2.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param body - The checked body (`pickRenewBody`).
+ * @returns `{ renewal, agreement }` (the successor draft), or REST's refusal —
+ *   `409 agreement_not_renewable` / `renewal_in_progress`.
+ */
+export async function renewAgreement(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'renew'), body));
+}
+
+/**
+ * Opt a party out of an agreement's auto-renewal (`POST /agreements/{id}/opt-out-renewal`) — CAG-2.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param body - The checked body (`pickOptOutBody`).
+ * @returns The renewal state after it, or REST's refusal — `409 not_auto_renewing` /
+ *   `opt_out_window_closed` / `already_opted_out`, `422 party_cannot_opt_out`.
+ */
+export async function optOutRenewal(
+  call: RestCall,
+  id: string,
+  body: Record<string, unknown>,
+): Promise<ProxyAnswer> {
+  return passThrough(await call('POST', agreementPath(id, 'opt-out-renewal'), body));
+}
+
+/**
+ * An agreement's renewal history, newest first (`GET /agreements/{id}/renewals`) — CAG-2.3.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param query - The checked query (`pickRenewalListQuery`).
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listRenewals(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `${agreementPath(id, 'renewals')}${query ? `?${query}` : ''}`));
+}

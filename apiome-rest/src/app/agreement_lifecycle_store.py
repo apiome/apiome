@@ -25,6 +25,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
+from .agreement_consent_store import end_agreement_consent
 from .agreement_lifecycle_model import (
     EXPIRING_WINDOW_DAYS,
     IN_EFFECT_STATUSES,
@@ -34,6 +35,7 @@ from .agreement_lifecycle_model import (
     utc_today,
 )
 from .agreement_negotiation_store import CODE_UNKNOWN_TERM, AgreementNegotiationError
+from .agreement_renewal_model import MAX_LEAD_DAYS
 from .agreement_store import (
     OPEN_BREACH_EXISTS,
     AgreementConflictError,
@@ -417,7 +419,10 @@ def expire_due(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
         limit: The most agreements to expire in this call.
 
     Returns:
-        ``{id, tenant_id, from_status, title}`` of each agreement expired — each has an ``expire`` event.
+        ``{id, tenant_id, from_status, title, consent_ended}`` of each agreement expired — each has an
+        ``expire`` event. Its data sharing is disabled from then on (CAG-2.3,
+        :func:`app.agreement_data_sharing_model.sharing_state`), and every active consent grant for it
+        gets an ``expired`` entry (``consent_ended`` counts them).
     """
 
     def work(cursor: Any) -> List[Dict[str, Any]]:
@@ -433,7 +438,9 @@ def expire_due(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
             (list(IN_EFFECT_STATUSES), today, limit),
         )
         due = [dict(row) for row in cursor.fetchall()]
+        expired: List[Dict[str, Any]] = []
         for row in due:
+            ended_on = row["effective_end"].isoformat()
             _move(
                 cursor,
                 row["tenant_id"],
@@ -443,12 +450,24 @@ def expire_due(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
                 "expired",
                 int(row["current_version"]),
                 ENGINE_ACTOR,
-                f"The agreement ended on {row['effective_end'].isoformat()}.",
+                f"The agreement ended on {ended_on}.",
             )
-        return [
-            {"id": row["id"], "tenant_id": row["tenant_id"], "from_status": row["status"], "title": row["title"]}
-            for row in due
-        ]
+            consent_ended = end_agreement_consent(
+                cursor,
+                row["tenant_id"],
+                row["id"],
+                note=f"The agreement expired on {ended_on}; its data sharing ended.",
+            )
+            expired.append(
+                {
+                    "id": row["id"],
+                    "tenant_id": row["tenant_id"],
+                    "from_status": row["status"],
+                    "title": row["title"],
+                    "consent_ended": consent_ended,
+                }
+            )
+        return expired
 
     return db._guarded_tx(work)
 
@@ -493,10 +512,13 @@ def reconcile_due(db: Any, *, limit: int) -> List[Dict[str, Any]]:
 def claim_renewal_notices(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
     """Claim the renewal notices that are due, for every workspace: at most one per agreement.
 
-    An agreement in effect is due the notice of the nearest threshold it has reached
-    (:func:`app.agreement_lifecycle_model.renewal_threshold`) unless that notice was already sent for
-    its end date. The insert is the claim — a notice another replica inserted first is not returned —
-    so each notice is sent once.
+    An agreement in effect is due the notice of the nearest lead time it has reached — its renewal
+    settings' ``notice_days``, or :data:`app.agreement_lifecycle_model.RENEWAL_THRESHOLDS` (90, 60, 30
+    and 7) without settings (:func:`app.agreement_renewal_model.notice_due`) — unless that notice was
+    already sent for its end date. An agreement whose auto-renewal is scheduled, or whose renewal is
+    already done for this end date (CAG-2.3), gets no notice: the renewal emails tell its story. The
+    insert is the claim — a notice another replica inserted first is not returned — so each notice is
+    sent once.
 
     Args:
         db: The database.
@@ -504,22 +526,29 @@ def claim_renewal_notices(db: Any, *, today: date, limit: int) -> List[Dict[str,
         limit: The most notices to claim in this call.
 
     Returns:
-        ``{id, tenant_id, title, effective_end, days_before, days_left}`` of each notice claimed.
+        ``{id, tenant_id, title, effective_end, days_before, days_left, mode}`` of each notice claimed;
+        ``mode`` is the agreement's renewal mode (``manual`` without settings).
     """
-    nearest, middle, farthest = sorted(RENEWAL_THRESHOLDS)
 
     def work(cursor: Any) -> List[Dict[str, Any]]:
         cursor.execute(
             """
-            WITH due AS (
+            WITH reached AS (
                 SELECT a.id, a.tenant_id, a.title, a.effective_end,
                        (a.effective_end - %s::date) AS days_left,
-                       CASE WHEN a.effective_end - %s::date <= %s THEN %s
-                            WHEN a.effective_end - %s::date <= %s THEN %s
-                            ELSE %s END AS days_before
+                       COALESCE(c.mode, 'manual') AS mode,
+                       (SELECT min(t) FROM unnest(COALESCE(c.notice_days, %s::int[])) AS t
+                         WHERE t >= a.effective_end - %s::date) AS days_before
                   FROM apiome.agreement a
+                  LEFT JOIN apiome.agreement_renewal_config c ON c.agreement_id = a.id
                  WHERE a.status = ANY(%s::text[])
                    AND a.effective_end BETWEEN %s::date AND %s::date
+                   AND NOT EXISTS (
+                           SELECT 1 FROM apiome.agreement_renewal r
+                            WHERE r.agreement_id = a.id AND r.previous_end = a.effective_end
+                              AND r.status IN ('scheduled', 'renewed'))
+            ), due AS (
+                SELECT * FROM reached WHERE days_before IS NOT NULL
             ), claimed AS (
                 INSERT INTO apiome.agreement_renewal_notice (agreement_id, tenant_id, effective_end, days_before)
                 SELECT d.id, d.tenant_id, d.effective_end, d.days_before
@@ -534,22 +563,17 @@ def claim_renewal_notices(db: Any, *, today: date, limit: int) -> List[Dict[str,
                 RETURNING agreement_id, days_before
             )
             SELECT d.id::text AS id, d.tenant_id::text AS tenant_id, d.title, d.effective_end,
-                   d.days_before, d.days_left
+                   d.days_before, d.days_left, d.mode
               FROM claimed c JOIN due d ON d.id = c.agreement_id
              ORDER BY d.effective_end, d.id
             """,
             (
                 today,
+                list(RENEWAL_THRESHOLDS),
                 today,
-                nearest,
-                nearest,
-                today,
-                middle,
-                middle,
-                farthest,
                 list(IN_EFFECT_STATUSES),
                 today,
-                today + timedelta(days=farthest),
+                today + timedelta(days=MAX_LEAD_DAYS),
                 limit,
             ),
         )

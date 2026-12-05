@@ -5,7 +5,7 @@ What only the real schema (apiome-db V485) and the real SQL prove:
 * a breach is reported against a clause of an agreement in effect, makes it violated at once, and
   resolving the last open breach makes it active again — each move logged as an event;
 * the engine expires agreements whose end date has passed, flags and clears violations nothing else
-  did, and claims each 90 / 60 / 30 day renewal notice once per end date;
+  did, and claims each 90 / 60 / 30 / 7 day renewal notice once per end date;
 * the list's views, the dashboard counts, the compliance score and the health badge;
 * a resolved breach and a sent notice never change, and nothing crosses a tenant.
 
@@ -432,7 +432,7 @@ def _claimed(env: Dict[str, Any], today: date, agreement_id: str) -> List[Tuple[
     return [(row["days_before"], row["days_left"]) for row in notices if row["id"] == agreement_id]
 
 
-def test_renewal_notices_go_out_at_90_60_and_30_days_once_each(env: Dict[str, Any]) -> None:
+def test_renewal_notices_go_out_at_90_60_30_and_7_days_once_each(env: Dict[str, Any]) -> None:
     end = date(2027, 6, 30)
     agreement = _active(env, effective_end=end.isoformat())
 
@@ -443,6 +443,9 @@ def test_renewal_notices_go_out_at_90_60_and_30_days_once_each(env: Dict[str, An
     assert _claimed(env, end - timedelta(days=60), agreement["id"]) == [(60, 60)]
     assert _claimed(env, end - timedelta(days=45), agreement["id"]) == []
     assert _claimed(env, end - timedelta(days=30), agreement["id"]) == [(30, 30)]
+    assert _claimed(env, end - timedelta(days=8), agreement["id"]) == []
+    # CAG-2.3 (#6983) added the 7-day notice to the defaults.
+    assert _claimed(env, end - timedelta(days=7), agreement["id"]) == [(7, 7)]
     assert _claimed(env, end - timedelta(days=1), agreement["id"]) == []
     assert _claimed(env, end, agreement["id"]) == []
     assert _claimed(env, end + timedelta(days=1), agreement["id"]) == []
@@ -451,7 +454,7 @@ def test_renewal_notices_go_out_at_90_60_and_30_days_once_each(env: Dict[str, An
         "SELECT days_before FROM apiome.agreement_renewal_notice WHERE agreement_id = %s::uuid ORDER BY 1",
         (agreement["id"],),
     )
-    assert [row["days_before"] for row in env["cursor"].fetchall()] == [30, 60, 90]
+    assert [row["days_before"] for row in env["cursor"].fetchall()] == [7, 30, 60, 90]
 
 
 def test_a_missed_threshold_is_not_sent_late_and_a_claim_names_the_agreement(env: Dict[str, Any]) -> None:
@@ -467,6 +470,7 @@ def test_a_missed_threshold_is_not_sent_late_and_a_claim_names_the_agreement(env
         "effective_end": end,
         "days_before": 30,
         "days_left": 20,
+        "mode": "manual",
     }
     assert _claimed(env, end - timedelta(days=19), agreement["id"]) == []
 

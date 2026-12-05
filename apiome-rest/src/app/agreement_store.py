@@ -609,6 +609,7 @@ def _set_status(
     """Move a locked agreement along :data:`TRANSITIONS` and append the move's event.
 
     The caller has locked the row and checked that the agreement is in the status ``action`` starts from.
+    Activating the successor draft of a manual renewal also marks that renewal ``renewed`` (CAG-2.3).
 
     Args:
         cursor: The transaction's cursor.
@@ -629,6 +630,17 @@ def _set_status(
         (to_status, _user_id(actor), _label(actor), tenant_id, agreement_id),
     )
     _insert_event(cursor, tenant_id, agreement_id, action, from_status, to_status, version, actor, reason)
+    if action == "activate":
+        # CAG-2.3 (#6983): activating a manual renewal's successor completes that renewal.
+        cursor.execute(
+            """
+            UPDATE apiome.agreement_renewal
+               SET status = 'renewed', renewed_at = CURRENT_TIMESTAMP, new_version = %s,
+                   decided_by = %s::uuid, decided_by_label = %s
+             WHERE tenant_id = %s::uuid AND new_agreement_id = %s::uuid AND status = 'pending'
+            """,
+            (version, _user_id(actor), _label(actor), tenant_id, agreement_id),
+        )
 
 
 def _lock(cursor: Any, tenant_id: str, agreement_id: str) -> Dict[str, Any]:
@@ -659,6 +671,41 @@ def _require_draft(locked: Dict[str, Any], doing: str) -> None:
         )
 
 
+def _insert_agreement_row(cursor: Any, tenant_id: str, content: AgreementContent, actor: ConsumerActor) -> str:
+    """Insert a new draft's ``agreement`` row at version 1 and return its id.
+
+    The caller writes version 1 (:func:`_insert_version`) and the ``create`` event — after anything
+    the snapshot should carry, such as data sharing copied into a renewal's successor (CAG-2.3).
+    """
+    snap = content.snapshot()
+    cursor.execute(
+        """
+        INSERT INTO apiome.agreement
+          (tenant_id, title, description, status, parties, terms, effective_start, effective_end,
+           renewal_date, legal_text, current_version, created_by, updated_by, created_by_label,
+           updated_by_label)
+        VALUES (%s::uuid, %s, %s, 'draft', %s::jsonb, %s::jsonb, %s, %s, %s, %s, 1, %s::uuid, %s::uuid, %s, %s)
+        RETURNING id::text AS id
+        """,
+        (
+            tenant_id,
+            snap["title"],
+            snap["description"],
+            json.dumps(snap["parties"]),
+            json.dumps(snap["terms"]),
+            snap["effective_start"],
+            snap["effective_end"],
+            snap["renewal_date"],
+            snap.get("legal_text"),
+            _user_id(actor),
+            _user_id(actor),
+            _label(actor),
+            _label(actor),
+        ),
+    )
+    return str(dict(cursor.fetchone())["id"])
+
+
 def create_agreement(
     db: Any, tenant_id: str, content: AgreementContent, *, actor: ConsumerActor, reason: Optional[str] = None
 ) -> Dict[str, Any]:
@@ -674,35 +721,9 @@ def create_agreement(
     Returns:
         The agreement (see :func:`read_agreement`).
     """
-    snap = content.snapshot()
 
     def work(cursor: Any) -> Dict[str, Any]:
-        cursor.execute(
-            """
-            INSERT INTO apiome.agreement
-              (tenant_id, title, description, status, parties, terms, effective_start, effective_end,
-               renewal_date, legal_text, current_version, created_by, updated_by, created_by_label,
-               updated_by_label)
-            VALUES (%s::uuid, %s, %s, 'draft', %s::jsonb, %s::jsonb, %s, %s, %s, %s, 1, %s::uuid, %s::uuid, %s, %s)
-            RETURNING id::text AS id
-            """,
-            (
-                tenant_id,
-                snap["title"],
-                snap["description"],
-                json.dumps(snap["parties"]),
-                json.dumps(snap["terms"]),
-                snap["effective_start"],
-                snap["effective_end"],
-                snap["renewal_date"],
-                snap.get("legal_text"),
-                _user_id(actor),
-                _user_id(actor),
-                _label(actor),
-                _label(actor),
-            ),
-        )
-        agreement_id = dict(cursor.fetchone())["id"]
+        agreement_id = _insert_agreement_row(cursor, tenant_id, content, actor)
         _insert_version(cursor, tenant_id, agreement_id, 1, content, actor)
         _insert_event(cursor, tenant_id, agreement_id, "create", None, "draft", 1, actor, reason)
         return read_agreement(_cursor_query(cursor), tenant_id, agreement_id)

@@ -256,13 +256,13 @@ export function isAgreementId(value: string): boolean {
  * The address of an agreement's tab.
  *
  * @param id - The agreement's id.
- * @param tab - `terms`, `data-sharing` (CAG-2.1), `consent` (CAG-2.2), `preview`, `negotiate` (CAG-1.4)
- *   or `sign` (CAG-1.5).
+ * @param tab - `terms`, `data-sharing` (CAG-2.1), `consent` (CAG-2.2), `preview`, `negotiate` (CAG-1.4),
+ *   `sign` (CAG-1.5) or `renewal` (CAG-2.3).
  * @returns The app path.
  */
 export function agreementTabHref(
   id: string,
-  tab: 'terms' | 'data-sharing' | 'consent' | 'preview' | 'negotiate' | 'sign',
+  tab: 'terms' | 'data-sharing' | 'consent' | 'preview' | 'negotiate' | 'sign' | 'renewal',
 ): string {
   return `${AGREEMENTS_ROUTE}/${encodeURIComponent(id)}/${tab}`;
 }

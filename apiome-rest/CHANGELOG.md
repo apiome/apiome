@@ -6,6 +6,50 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.950.0] - 2026-12-04
+
+### Added
+- **Agreements: expiration and renewal (CAG-2.3, #6983).** OpenAPI 1.771.0, apiome-db V488. Each agreement says how it
+  renews, and the renewals are kept as history.
+  - **Settings**: `GET`/`PUT …/agreements/{id}/renewal-config` — `mode` `manual` (default) or `auto`, `notice_days`
+    (1–6 lead times of 1–365 days; default 90, 60, 30, 7) and `decision_days` (when the decision is due; default 30,
+    at least 14 for `auto`). The read also answers the `decision_deadline`, the `next_period`, the renewal in
+    progress (`current`), the renewal done or opt-out of the current end date (`decided`), the renewal the agreement
+    is the successor of (`renewed_from`) and `can_configure` / `can_renew` / `can_opt_out`. `auto` needs both dates
+    (`409 renewal_needs_dates`) and 14 days before the end (`409 opt_out_window_too_short`); an ended agreement
+    answers `409 agreement_ended`. Switching back to `manual` cancels a scheduled auto-renewal. New table
+    `agreement_renewal_config`.
+  - **Auto-renewal**: at the decision deadline the lifecycle engine schedules the renewal (`scheduled`) and emails the
+    participants; any provider or consumer can opt out for 14 days (never past the end date). The day after the
+    window closes the agreement gets its next version — identical terms, parties, legal text and data sharing, the
+    next period's dates (a period of whole months renews for the same months, otherwise the same days) — and a
+    `renew` event; the participants are emailed. A scheduled renewal of an agreement no longer in effect is
+    `cancelled`. `process_agreement_lifecycle` reports `renewed`, `renewals_cancelled` and `renewals_scheduled`.
+  - **Opt-out**: `POST …/agreements/{id}/opt-out-renewal` (`party`, optional `reason`): closes the scheduled renewal
+    (`opted_out`), or — before one is scheduled — holds for the current end date. `opt_out` event, email to the
+    participants. `409 not_auto_renewing`, `opt_out_window_closed`, `already_opted_out`; `422 party_cannot_opt_out`
+    for an observer or an unknown name.
+  - **Manual renewal**: `POST …/agreements/{id}/renew` (optional `reason`) copies an agreement in effect or expired
+    into a successor draft for the next period (terms keep their ids; data sharing copied) and records a `pending`
+    renewal; activating the successor marks it `renewed`. Deleting the draft deletes the pending renewal.
+    `409 agreement_not_renewable`, `renewal_in_progress` (with `renewal_id`).
+  - **History**: `GET …/agreements/{id}/renewals` — the agreement's renewals and the one it is the successor of,
+    newest first, paged. New table `agreement_renewal` (`old`/`new` agreement and version, `renewal_type`,
+    `renewed_at`).
+  - **Notices**: renewal notices follow each agreement's `notice_days`; the default gains a 7-day notice. No notice
+    while an auto-renewal is scheduled or once the end date's renewal is done; the email says whether the agreement
+    renews on its own and links to the Renewal tab. Claims now answer `mode`.
+  - **Expiry disables data sharing**: `GET …/data-sharing` and the spec answer `enabled` and `disabled_reason`
+    (`not_in_effect`, `expired`, `terminated`); sharing is in force only while the agreement is in effect. When the
+    engine expires an agreement, every active consent grant gets an `expired` entry.
+  - **Signing**: once activated, `GET …/signatures` reports the signed version, so an auto-renewal's later versions
+    do not read as unsigned.
+  - **Events, permissions and audit**: event actions `renew` and `opt_out`. Reads need `agreements:view` (keys
+    `agreements:read`); settings, renew and opt-out need `agreements:edit` (keys `agreements:write`). New audit
+    actions `agreements.renewal.configure`, `agreements.renewal.renew` and `agreements.renewal.opt_out`. Renewal
+    actors count as participants. `docs/agreements-permission-matrix.json` has the five routes.
+
+
 ## [1.949.0] - 2026-12-04
 
 ### Added

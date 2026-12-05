@@ -60,6 +60,7 @@ __all__ = [
     "ConsentNotFoundError",
     "claim_consent_expiry_notices",
     "consent_status",
+    "end_agreement_consent",
     "expire_due_consent",
     "list_consent_grants",
     "list_consent_log",
@@ -521,6 +522,40 @@ def revoke_consent(
         return read_consent_grant(query, tenant_id, agreement_id, grant["id"], now=now)
 
     return db._guarded_tx(work)
+
+
+def end_agreement_consent(cursor: Any, tenant_id: str, agreement_id: str, *, note: str) -> int:
+    """Append an ``expired`` entry to every active grant of an agreement — CAG-2.3 (#6983).
+
+    The lifecycle engine calls it in the transaction that expires the agreement: an expired agreement's
+    data sharing is disabled, so the consent recorded for it ends too. The log stays append-only, and
+    the partial unique index makes a grant another transaction ended first a no-op.
+
+    Args:
+        cursor: The transaction's cursor (the agreement row is locked).
+        tenant_id: The agreement's tenant.
+        agreement_id: The agreement's id.
+        note: The engine's word on the entry, e.g. ``The agreement expired on 2027-06-30.``
+
+    Returns:
+        How many grants were ended.
+    """
+    cursor.execute(
+        """
+        SELECT g.id::text AS id
+          FROM apiome.agreement_consent g
+         WHERE g.tenant_id = %s::uuid AND g.agreement_id = %s::uuid AND g.status = 'active'
+           AND NOT EXISTS (SELECT 1 FROM apiome.agreement_consent e WHERE e.grant_id = g.id AND e.status <> 'active')
+         ORDER BY g.recorded_at, g.id
+        """,
+        (tenant_id, agreement_id),
+    )
+    ended = 0
+    for grant_id in [dict(row)["id"] for row in cursor.fetchall()]:
+        cursor.execute(_END_GRANT, ("expired", note, None, CONSENT_ENGINE_LABEL, grant_id))
+        if cursor.fetchone() is not None:
+            ended += 1
+    return ended
 
 
 # ------------------------------------------------------------------------------ the engine's steps

@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.770.0
+  version: 1.771.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -26317,6 +26317,8 @@ paths:
       summary: Export an agreement's data-sharing spec
       description: 'The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`)
         as a JSON download, for a gateway, a data catalog or a review to enforce:
+        `enabled` (the sharing is in force only while the agreement is in effect;
+        `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`),
         the agreement (id, title, status, version, the version''s `content_hash`,
         parties, dates) and per shared class its address, JSON Schema `$id`, included
         properties with their types, access level and handling requirements. Requires
@@ -26895,6 +26897,408 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for revokeconsentresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renewal-config:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement's renewal settings
+      description: How the agreement renews (`mode`, `notice_days`, `decision_days`;
+        the defaults — `manual`, 90/60/30/7, 30 — until somebody saves them), its
+        dates, the `decision_deadline`, the `next_period` a renewal covers, the renewal
+        in progress (`current`), the renewal done or opt-out of the current end date
+        (`decided`), the renewal it is the successor of (`renewed_from`) and which
+        actions are open now. Requires `agreements:view`; API keys need `agreements:read`.
+      operationId: read_agreement_renewal_v1_tenants__tenant_slug__agreements__agreement_id__renewal_config_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsrenewalsettingsauthorization schema.
+          - type: 'null'
+            description: Readanagreementsrenewalsettingsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsrenewalsettings Xapikey schema.
+          - type: 'null'
+            description: Readanagreementsrenewalsettings Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement's renewal settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalStateOut'
+                description: Response payload for readanagreementsrenewalsettingsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementsrenewalsettingsresponse422.
+    put:
+      tags:
+      - agreements
+      summary: Set an agreement's renewal settings
+      description: 'Set how the agreement renews. `mode`: `manual` (renewed with `POST
+        …/renew`) or `auto` (the lifecycle engine schedules the renewal at the decision
+        deadline, the parties have 14 days to opt out, then the agreement''s next
+        version carries identical terms for the next period). `notice_days`: 1 to
+        6 lead times (1–365 days) of the renewal emails; `decision_days`: when the
+        decision is due (at least 14 for `auto`). `auto` needs both dates (`409 renewal_needs_dates`)
+        and, unless a renewal is already scheduled, at least 14 days before the end
+        (`409 opt_out_window_too_short`). Switching to `manual` cancels a scheduled
+        auto-renewal. An expired or terminated agreement answers `409 agreement_ended`.
+        Requires `agreements:edit`; API keys need `agreements:write`.'
+      operationId: set_agreement_renewal_config_v1_tenants__tenant_slug__agreements__agreement_id__renewal_config_put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Setanagreementsrenewalsettingsauthorization schema.
+          - type: 'null'
+            description: Setanagreementsrenewalsettingsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Setanagreementsrenewalsettings Xapikey schema.
+          - type: 'null'
+            description: Setanagreementsrenewalsettings Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenewalConfigBody'
+              description: Request body for setanagreementsrenewalsettingsrequest.
+        description: Request body for set an agreement's renewal settings.
+      responses:
+        '200':
+          description: Successful response for set an agreement's renewal settings.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalStateOut'
+                description: Response payload for setanagreementsrenewalsettingsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for setanagreementsrenewalsettingsresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renew:
+    post:
+      tags:
+      - agreements
+      summary: Renew an agreement manually
+      description: Copy the agreement into a successor draft for the next period —
+        title, description, parties, terms (with their ids), legal text and data sharing,
+        the dates moved on by one period of the same length — and record a `pending`
+        renewal. The draft is negotiated and signed like any agreement; when it is
+        activated the renewal is `renewed`, and the original stays in effect until
+        its own end date. Only an agreement in effect or expired can be renewed (`409
+        agreement_not_renewable`); one renewal at a time (`409 renewal_in_progress`,
+        with `renewal_id`). Deleting the draft deletes the pending renewal. Requires
+        `agreements:edit`; API keys need `agreements:write`.
+      operationId: renew_agreement_v1_tenants__tenant_slug__agreements__agreement_id__renew_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Renewanagreementmanuallyauthorization schema.
+          - type: 'null'
+            description: Renewanagreementmanuallyauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Renewanagreementmanually Xapikey schema.
+          - type: 'null'
+            description: Renewanagreementmanually Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        content:
+          application/json:
+            schema:
+              anyOf:
+              - $ref: '#/components/schemas/RenewalRequestBody'
+              - type: 'null'
+                description: Request body for renewanagreementmanuallyrequest.
+              title: Body
+              description: Body schema.
+        description: Request body for renew an agreement manually.
+      responses:
+        '201':
+          description: Successful response for renew an agreement manually.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalStartedOut'
+                description: Response payload for renewanagreementmanuallyresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for renewanagreementmanuallyresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/opt-out-renewal:
+    post:
+      tags:
+      - agreements
+      summary: Opt out of an agreement's auto-renewal
+      description: Record that a provider or consumer (`party`, a name from the agreement's
+        parties) does not want the agreement renewed; it then ends on its end date.
+        Open while a scheduled auto-renewal's window lasts (through `opt_out_until`;
+        `409 opt_out_window_closed` after), and before one is scheduled for an agreement
+        in effect set to `auto` (the opt-out holds for the current end date). Otherwise
+        `409 not_auto_renewing`; a second opt-out for the same end date `409 already_opted_out`;
+        an observer or an unknown name `422 party_cannot_opt_out`. The agreement's
+        participants are emailed. Requires `agreements:edit`; API keys need `agreements:write`.
+      operationId: opt_out_agreement_renewal_v1_tenants__tenant_slug__agreements__agreement_id__opt_out_renewal_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Optoutofanagreementsautorenewalauthorization schema.
+          - type: 'null'
+            description: Optoutofanagreementsautorenewalauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Optoutofanagreementsautorenewal Xapikey schema.
+          - type: 'null'
+            description: Optoutofanagreementsautorenewal Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RenewalOptOutBody'
+              description: Request body for optoutofanagreementsautorenewalrequest.
+        description: Request body for opt out of an agreement's auto-renewal.
+      responses:
+        '200':
+          description: Successful response for opt out of an agreement's auto-renewal.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalStateOut'
+                description: Response payload for optoutofanagreementsautorenewalresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for optoutofanagreementsautorenewalresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/renewals:
+    get:
+      tags:
+      - agreements
+      summary: List an agreement's renewals
+      description: 'The agreement''s renewal history, newest first: its auto-renewals
+        (scheduled, renewed, opted out or cancelled) and manual renewals with their
+        successor agreements, plus the renewal it is itself the successor of — so
+        a chain of renewals can be followed both ways. Requires `agreements:view`;
+        API keys need `agreements:read`.'
+      operationId: list_agreement_renewals_v1_tenants__tenant_slug__agreements__agreement_id__renewals_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsrenewalscursor schema.
+          - type: 'null'
+            description: Listanagreementsrenewalscursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsrenewalsauthorization schema.
+          - type: 'null'
+            description: Listanagreementsrenewalsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsrenewals Xapikey schema.
+          - type: 'null'
+            description: Listanagreementsrenewals Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list an agreement's renewals.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/RenewalPage'
+                description: Response payload for listanagreementsrenewalsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listanagreementsrenewalsresponse422.
   /v1/tenants/{tenant_slug}/agreement-templates:
     get:
       tags:
@@ -129702,12 +130106,17 @@ components:
           - expire
           - violate
           - restore
+          - renew
+          - opt_out
           title: Action
           description: '`propose` and `approve` are the negotiation events of an agreement
             in review (CAG-1.4); `sign` records a party''s signature (CAG-1.5). `expire`
-            (its end date passed), `violate` (a breach is open) and `restore` (every breach
-            is resolved; `violated` → `active`) are the moves of an agreement in effect
-            (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`.'
+            (its end date passed), `violate` (a breach is open) and `restore` (every
+            breach is resolved; `violated` → `active`) are the moves of an agreement
+            in effect (CAG-1.6); the lifecycle engine makes them as `Lifecycle engine`.
+            `renew` records an auto-renewal the engine applied (the next version,
+            the next period''s dates) and `opt_out` a party opting out of the auto-renewal
+            (CAG-2.3).'
           example: create
         from_status:
           anyOf:
@@ -129748,8 +130157,8 @@ components:
           - type: 'null'
             description: Response payload for agreement event.
           title: Reason
-          description: Why; for `propose` the proposal's summary, for `approve` the approval's
-            note.
+          description: Why; for `propose` the proposal's summary, for `approve` the
+            approval's note.
         party:
           anyOf:
           - type: string
@@ -129757,7 +130166,7 @@ components:
           - type: 'null'
             description: Response payload for agreement event.
           title: Party
-          description: For `approve` and `sign`, the party it is for.
+          description: For `approve`, `sign` and `opt_out`, the party it is for.
         actor:
           anyOf:
           - type: string
@@ -198703,6 +199112,521 @@ components:
       - url
       title: PublishedResult
       description: The verification result a pact's run was published as.
+    RenewalConfigBody:
+      properties:
+        mode:
+          type: string
+          enum:
+          - manual
+          - auto
+          title: Mode
+          description: '`manual`: somebody renews the agreement with `POST …/renew`
+            (a successor draft for the next period). `auto`: the lifecycle engine
+            renews it with identical terms at the decision deadline, after a 14-day
+            opt-out window.'
+          examples:
+          - auto
+        notice_days:
+          items:
+            type: integer
+          type: array
+          maxItems: 6
+          minItems: 1
+          title: Notice Days
+          description: 'Days before the end date the renewal notices are emailed:
+            1 to 6 distinct values of 1–365.'
+          examples:
+          - - 90
+            - 60
+            - 30
+            - 7
+        decision_days:
+          type: integer
+          maximum: 365.0
+          minimum: 1.0
+          title: Decision Days
+          description: Days before the end date the renewal decision is due. For `auto`,
+            the day the renewal is scheduled; at least 14, so the opt-out window closes
+            before the end.
+          default: 30
+          examples:
+          - 30
+      additionalProperties: false
+      type: object
+      required:
+      - mode
+      title: RenewalConfigBody
+      description: 'The body of ``PUT …/agreements/{id}/renewal-config``: how the
+        agreement renews.'
+    RenewalOptOutBody:
+      properties:
+        party:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Party
+          description: The provider or consumer the opt-out is recorded for (a party
+            of the agreement).
+          examples:
+          - Globex
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for renewal opt out.
+          - type: 'null'
+            description: Request body for renewal opt out.
+          title: Reason
+          description: Why the party does not want the agreement renewed.
+          examples:
+          - Moving to the new Orders v2 API next year.
+      additionalProperties: false
+      type: object
+      required:
+      - party
+      title: RenewalOptOutBody
+      description: The body of ``POST …/agreements/{id}/opt-out-renewal``.
+    RenewalOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        agreement_id:
+          type: string
+          title: Agreement Id
+          description: The agreement renewed.
+          example: agreement_01h2xcejqtf3fz5y5j0v8k9m2p
+        agreement_title:
+          type: string
+          title: Agreement Title
+          description: Agreement Title.
+          example: example
+        new_agreement_id:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Agreement Id
+          description: A manual renewal's successor agreement; `null` for an auto-renewal.
+        new_agreement_title:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Agreement Title
+          description: New Agreement Title.
+        new_agreement_status:
+          anyOf:
+          - type: string
+            enum:
+            - draft
+            - in_review
+            - active
+            - expired
+            - terminated
+            - violated
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Agreement Status
+          description: New Agreement Status.
+        renewal_type:
+          type: string
+          enum:
+          - auto
+          - manual
+          title: Renewal Type
+          description: '`auto`: the engine renews the same agreement; `manual`: a
+            successor draft is negotiated.'
+          example: auto
+        status:
+          type: string
+          enum:
+          - scheduled
+          - pending
+          - renewed
+          - opted_out
+          - cancelled
+          title: Status
+          description: '`scheduled`: an auto-renewal in its opt-out window; `pending`:
+            a manual renewal''s successor is not active yet; `renewed`; `opted_out`:
+            a party opted out; `cancelled`: the agreement stopped being in effect,
+            or was set back to manual.'
+          example: scheduled
+        previous_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Previous End
+          description: The agreement's end date when the renewal began.
+        old_version:
+          type: integer
+          title: Old Version
+          description: The agreement's version when the renewal began.
+          example: 1
+        new_effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Effective Start
+          description: The next period's first day.
+        new_effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Effective End
+          description: The next period's last day.
+        new_version:
+          anyOf:
+          - type: integer
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: New Version
+          description: 'Once renewed: the version that carries the next period (the
+            successor''s activated version).'
+        opt_out_until:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Opt Out Until
+          description: An auto-renewal's last day to opt out; it is applied the day
+            after.
+        requested_by:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Requested By
+          description: Requested By.
+        created_at:
+          type: string
+          format: date-time
+          title: Created At
+          description: Creation timestamp (ISO 8601).
+          example: '2026-07-12T00:00:00Z'
+        renewed_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Renewed At
+          description: Renewed At timestamp (ISO 8601).
+        ended_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Ended At
+          description: When it was opted out of or cancelled.
+        decided_by:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Decided By
+          description: Decided By.
+        opted_out_party:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Opted Out Party
+          description: The party an opt-out was recorded for.
+        reason:
+          anyOf:
+          - type: string
+            description: Response payload for renewal.
+          - type: 'null'
+            description: Response payload for renewal.
+          title: Reason
+          description: Reason.
+      type: object
+      required:
+      - id
+      - agreement_id
+      - agreement_title
+      - renewal_type
+      - status
+      - old_version
+      - created_at
+      title: RenewalOut
+      description: One renewal of an agreement.
+    RenewalPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/RenewalOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Renewal Page schema.
+          - type: 'null'
+            description: Renewal Page schema.
+          title: Next Cursor
+          description: Send as `cursor` for the next page.
+      type: object
+      required:
+      - items
+      title: RenewalPage
+      description: One page of an agreement's renewal history, newest first.
+    RenewalPeriodOut:
+      properties:
+        start:
+          type: string
+          format: date
+          title: Start
+          description: Start.
+          example: example
+        end:
+          type: string
+          format: date
+          title: End
+          description: End.
+          example: example
+      type: object
+      required:
+      - start
+      - end
+      title: RenewalPeriodOut
+      description: A period of an agreement.
+    RenewalRequestBody:
+      properties:
+        reason:
+          anyOf:
+          - type: string
+            maxLength: 1000
+            description: Request body for renewal request.
+          - type: 'null'
+            description: Request body for renewal request.
+          title: Reason
+          description: Why the agreement is renewed, or what the renegotiation is
+            about.
+          examples:
+          - Renew for 2028 with a lower latency target.
+      additionalProperties: false
+      type: object
+      title: RenewalRequestBody
+      description: 'The optional body of ``POST …/agreements/{id}/renew``: a manual
+        renewal.'
+    RenewalStartedOut:
+      properties:
+        renewal:
+          $ref: '#/components/schemas/RenewalOut'
+          description: Renewal.
+        agreement:
+          $ref: '#/components/schemas/AgreementOut'
+          description: The successor draft, for the next period.
+      type: object
+      required:
+      - renewal
+      - agreement
+      title: RenewalStartedOut
+      description: A manual renewal and its successor draft.
+    RenewalStateOut:
+      properties:
+        agreement_id:
+          type: string
+          title: Agreement Id
+          description: Agreement ID.
+          example: agreement_01h2xcejqtf3fz5y5j0v8k9m2p
+        title:
+          type: string
+          title: Title
+          description: Title.
+          example: example
+        status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          title: Status
+          description: Status.
+          example: draft
+        version:
+          type: integer
+          title: Version
+          description: Version.
+          example: 1
+        mode:
+          type: string
+          enum:
+          - manual
+          - auto
+          title: Mode
+          description: '`manual` (the default) or `auto`.'
+          example: manual
+        notice_days:
+          items:
+            type: integer
+          type: array
+          title: Notice Days
+          description: Days before the end date the renewal notices are emailed, longest
+            first.
+          maxItems: 1000
+        decision_days:
+          type: integer
+          title: Decision Days
+          description: Days before the end date the renewal decision is due.
+          example: 1
+        custom:
+          type: boolean
+          title: Custom
+          description: '`false` while the agreement uses the default settings.'
+          example: false
+        updated_by:
+          anyOf:
+          - type: string
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Updated By
+          description: Updated By.
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+        effective_start:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Effective Start
+          description: Effective Start.
+        effective_end:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Effective End
+          description: Effective End.
+        days_left:
+          anyOf:
+          - type: integer
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Days Left
+          description: Days until the end date (negative once past).
+        decision_deadline:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for renewal state.
+          - type: 'null'
+            description: Response payload for renewal state.
+          title: Decision Deadline
+          description: The day the renewal decision is due; for `auto`, the day it
+            is scheduled.
+        next_period:
+          anyOf:
+          - $ref: '#/components/schemas/RenewalPeriodOut'
+          - type: 'null'
+            description: Response payload for renewal state.
+          description: The period a renewal covers; `null` without both dates.
+        opt_out_window_days:
+          type: integer
+          title: Opt Out Window Days
+          description: How long the parties have to opt out of a scheduled auto-renewal.
+          example: 1
+        current:
+          anyOf:
+          - $ref: '#/components/schemas/RenewalOut'
+          - type: 'null'
+            description: Response payload for renewal state.
+          description: The renewal in progress, if any.
+        decided:
+          anyOf:
+          - $ref: '#/components/schemas/RenewalOut'
+          - type: 'null'
+            description: Response payload for renewal state.
+          description: The renewal done, or the opt-out, of the current end date.
+        renewed_from:
+          anyOf:
+          - $ref: '#/components/schemas/RenewalOut'
+          - type: 'null'
+            description: Response payload for renewal state.
+          description: The manual renewal this agreement is the successor of.
+        opt_out_parties:
+          items:
+            type: string
+          type: array
+          title: Opt Out Parties
+          description: The providers and consumers, who can opt out.
+          maxItems: 1000
+        can_configure:
+          type: boolean
+          title: Can Configure
+          description: Whether the settings can change (the agreement has not ended).
+          example: false
+        can_renew:
+          type: boolean
+          title: Can Renew
+          description: 'Whether `POST …/renew` is open: in effect or expired, nothing
+            in progress.'
+          example: false
+        can_opt_out:
+          type: boolean
+          title: Can Opt Out
+          description: Whether `POST …/opt-out-renewal` is open.
+          example: false
+      type: object
+      required:
+      - agreement_id
+      - title
+      - status
+      - version
+      - mode
+      - notice_days
+      - decision_days
+      - custom
+      - opt_out_window_days
+      - opt_out_parties
+      - can_configure
+      - can_renew
+      - can_opt_out
+      title: RenewalStateOut
+      description: How an agreement renews and where its renewal stands.
     PurgeEstimateBody:
       properties:
         scopeKind:
@@ -248349,6 +249273,27 @@ components:
           title: Editable
           description: Whether the definition can be changed (the agreement is a draft).
           example: false
+        enabled:
+          type: boolean
+          title: Enabled
+          description: 'Whether the sharing is in force: only while the agreement
+            is in effect (`active` or `violated`). An expired or terminated agreement''s
+            data sharing is disabled; the definition is kept for the record (CAG-2.3).'
+          default: false
+          example: true
+        disabled_reason:
+          anyOf:
+          - type: string
+            enum:
+            - not_in_effect
+            - expired
+            - terminated
+            description: Response payload for data sharing change.
+          - type: 'null'
+            description: Response payload for data sharing change.
+          title: Disabled Reason
+          description: 'Why the sharing is not in force: `not_in_effect` (draft or
+            in review), `expired`, `terminated`.'
         elements:
           items:
             $ref: '#/components/schemas/DataSharingElementOut'
@@ -248530,6 +249475,27 @@ components:
           title: Editable
           description: Whether the definition can be changed (the agreement is a draft).
           example: false
+        enabled:
+          type: boolean
+          title: Enabled
+          description: 'Whether the sharing is in force: only while the agreement
+            is in effect (`active` or `violated`). An expired or terminated agreement''s
+            data sharing is disabled; the definition is kept for the record (CAG-2.3).'
+          default: false
+          example: true
+        disabled_reason:
+          anyOf:
+          - type: string
+            enum:
+            - not_in_effect
+            - expired
+            - terminated
+            description: Response payload for data sharing.
+          - type: 'null'
+            description: Response payload for data sharing.
+          title: Disabled Reason
+          description: 'Why the sharing is not in force: `not_in_effect` (draft or
+            in review), `expired`, `terminated`.'
         elements:
           items:
             $ref: '#/components/schemas/DataSharingElementOut'

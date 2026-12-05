@@ -9,8 +9,9 @@ engine (:mod:`app.agreement_lifecycle`) checks all three every hour:
   person or a monitoring tool) against one clause, and stays **open** until it is resolved. An
   agreement with an open breach is ``violated``; when its last open breach is resolved it is
   ``active`` again.
-* **Its end comes near.** 90, 60 and 30 days before ``effective_end`` the people who took part in
-  the agreement are sent a renewal notice (:func:`renewal_threshold`).
+* **Its end comes near.** 90, 60, 30 and 7 days before ``effective_end`` (or at the lead times the
+  agreement's renewal settings name, CAG-2.3) the people who took part in the agreement are sent a
+  renewal notice (:func:`renewal_threshold`).
 
 The dashboard reads the same rules:
 
@@ -27,11 +28,12 @@ the rows (apiome-db V485).
 from __future__ import annotations
 
 from datetime import date, datetime, timezone
-from typing import Optional
+from typing import Optional, Tuple
 
 from pydantic import Field, field_validator
 
 from .agreement_model import _Strict
+from .agreement_renewal_model import DEFAULT_NOTICE_DAYS, notice_due
 
 __all__ = [
     "EXPIRING_WINDOW_DAYS",
@@ -53,8 +55,9 @@ IN_EFFECT_STATUSES = ("active", "violated")
 #: An agreement in effect that ends within this many days is *expiring soon*.
 EXPIRING_WINDOW_DAYS = 90
 
-#: How many days before its end date an agreement's renewal notices are sent, earliest first.
-RENEWAL_THRESHOLDS = (90, 60, 30)
+#: How many days before its end date an agreement's renewal notices are sent, earliest first, when its
+#: renewal settings do not say otherwise (CAG-2.3 added 7 and made them configurable).
+RENEWAL_THRESHOLDS = DEFAULT_NOTICE_DAYS
 
 #: The dashboard's views of the agreements list.
 VIEWS = ("all", "expiring", "violations")
@@ -159,24 +162,21 @@ def agreement_health(status: str, effective_end: Optional[date], open_breaches: 
     return "compliant"
 
 
-def renewal_threshold(days_left: int) -> Optional[int]:
+def renewal_threshold(days_left: int, thresholds: Optional[Tuple[int, ...]] = None) -> Optional[int]:
     """The renewal notice an agreement is due, from the days it has left.
 
     Args:
         days_left: ``effective_end - today`` in days.
+        thresholds: The agreement's notice lead times; :data:`RENEWAL_THRESHOLDS` when left out.
 
     Returns:
-        The nearest threshold of :data:`RENEWAL_THRESHOLDS` the agreement has reached — ``30`` with
-        30 days or fewer left, ``60`` with 31 to 60, ``90`` with 61 to 90 — or ``None`` when it has
-        more than 90 days left or has already ended. One notice per threshold: an agreement activated
-        with 20 days left gets the 30-day notice only.
+        The nearest threshold the agreement has reached — with the defaults ``7`` with 7 days or fewer
+        left, ``30`` with 8 to 30, ``60`` with 31 to 60, ``90`` with 61 to 90 — or ``None`` when it has
+        more days left than the longest or has already ended. One notice per threshold: an agreement
+        activated with 20 days left gets the 30-day notice, then the 7-day one.
+        (:func:`app.agreement_renewal_model.notice_due`.)
     """
-    if days_left < 0:
-        return None
-    for threshold in sorted(RENEWAL_THRESHOLDS):
-        if days_left <= threshold:
-            return threshold
-    return None
+    return notice_due(days_left, RENEWAL_THRESHOLDS if thresholds is None else thresholds)
 
 
 def month_end(today: date) -> date:

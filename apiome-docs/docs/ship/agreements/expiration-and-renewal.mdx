@@ -1,0 +1,139 @@
+---
+title: "Expiration and renewal"
+description: Renew agreements by hand or automatically, with notices and a 14-day opt-out.
+sidebar_position: 1.7
+tags: [agreements, renewal, auto-renewal, expiry, opt out, notices, deadline, data sharing]
+---
+
+Every agreement with an end date ends on it. **Expiration and renewal** decides what happens before
+then: who is reminded and when, whether the agreement renews on its own or is renegotiated, and
+what an expired agreement stops doing.
+
+You work on the agreement's **Renewal** tab, or with the [REST API](/reference/rest/agreements).
+
+## How renewal works
+
+An agreement has three dates that matter here:
+
+| Date | What it is |
+|---|---|
+| **End date** | The agreement's last day in effect. The day after, it becomes **Expired**. |
+| **Decision deadline** | A number of days before the end (30 by default) by when the renewal should be decided. |
+| **Next period** | What a renewal covers: it starts the day after the end and is as long as the current period. A period of whole months (a calendar year, a quarter) renews for the same months; any other period for the same number of days. |
+
+Each agreement renews in one of two ways:
+
+- **Manual renewal** (the default). Somebody **clicks "Renew now"**. Apiome creates a new draft for
+  the next period, copied from the agreement — title, parties, terms, legal text and data sharing —
+  to negotiate and sign like any agreement. The original stays in effect until its end date, and
+  the renewal is complete when the new draft is signed.
+- **Automatic renewal**. On the decision deadline the renewal is **scheduled** and everyone on the
+  agreement is emailed. Any provider or consumer can **opt out** for 14 days. If nobody does, the
+  agreement renews with identical terms: its next version carries the next period's dates, and
+  everyone is emailed again. If somebody opts out, the agreement ends on its end date.
+
+:::note Renewal notices
+Everyone who worked on the agreement is emailed at each **notice lead time** — 90, 60, 30 and 7
+days before the end by default — once per end date. A notice missed while Apiome was down is not
+sent late: only the nearest one is. No notice goes out while an automatic renewal is scheduled or
+once the renewal for that end date is done; the renewal emails take over. With no mail server
+configured, nothing is sent.
+:::
+
+## See where an agreement stands
+
+<Screenshot id="agreement-renewal" alt="The Renewal tab of Acme ↔ Globex Orders API, status Active, with the tabs Terms, Data sharing, Consent, Preview, Negotiate, Sign and Renewal. Renewal, with a disabled Renew now button. A banner: Renews automatically with the same terms for Jul 1, 2027 – Jun 30, 2028. Any provider or consumer can opt out until Jun 14, 2027, with an Opt out button. End date Jun 30, 2027 — Ends in 26 days; Decision deadline May 31, 2027 — 30 days before the end; Next period Jul 1, 2027 – Jun 30, 2028. Settings: How it renews, Automatic renewal chosen; Renewal notices 90, 60, 30 and 7 days with Add notice; Decision deadline 30 days, with Last saved by ada@acme.example on Jul 2, 2026 and Save settings." />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Renewal"** in the tab row.
+
+The tab shows the **End date** and how many days are left, the **Decision deadline** and the
+**Next period**. A banner says where the renewal stands: scheduled (with the last day to opt out),
+being negotiated in a renewal draft, opted out of, or done. A renewal draft says which agreement it
+renews, with a link back. **Renewal history** lists every renewal, opt-out and renewal draft.
+
+## Choose how an agreement renews
+
+1. On the **Renewal** tab, under **How it renews**, choose **Manual renewal** or **Automatic
+   renewal**.
+2. Under **Renewal notices**, set the days before the end when everyone is emailed — up to six, from
+   1 to 365. **Click "Add notice"** for another; the bin button removes one.
+3. Set the **Decision deadline** in days before the end. For automatic renewal it is at least 14,
+   so the opt-out window closes before the agreement ends.
+4. **Click "Save settings"**.
+
+Automatic renewal needs a start and an end date (the next period is as long as this one), and at
+least 14 days left before the end. Switching an agreement back to **Manual renewal** cancels a
+scheduled renewal. Once the agreement has expired or been terminated, its settings are kept as
+they were and cannot change.
+
+## Opt out of an automatic renewal
+
+<Screenshot id="agreement-renewal-opt-out" alt="The Opt out of renewal dialog over the Renewal tab: The agreement is not renewed and ends on Jun 30, 2027. Everyone on it is emailed. The window to opt out closes after Jun 14, 2027. Party opting out, required, with Choose the party opting out. Reason, optional. Cancel and Opt out buttons." />
+
+1. On the **Renewal** tab, **click "Opt out"** — on the banner while a renewal is scheduled, or at
+   the top before the decision deadline.
+2. Choose the **Party opting out**. Only providers and consumers can opt out; observers cannot.
+3. Type a **Reason** if you want to, and **click "Opt out"**.
+
+The banner then says who opted out and when the agreement ends, and everyone on the agreement is
+emailed. An opt-out holds for the current end date: to continue the relationship, renew manually.
+
+## Renew an agreement now
+
+<Screenshot id="agreement-renewal-renew" alt="The Renew agreement dialog over the Renewal tab: A draft for Jul 1, 2027 – Jun 30, 2028 is created from this agreement, to negotiate and sign again. The draft copies the title, parties, terms, legal text and data sharing. This agreement stays in effect until it ends. Reason, optional: what the renegotiation is about. Cancel and Create renewal draft buttons." />
+
+1. On the **Renewal** tab, **click "Renew now"**.
+2. Type a **Reason** if you want to — what the renegotiation is about.
+3. **Click "Create renewal draft"**. The new draft opens on its **Terms** tab.
+4. Change what the next period needs, then [negotiate](negotiate-an-agreement.mdx) and
+   [sign](sign-an-agreement.mdx) it as usual. When it is signed, the renewal reads **Renewed**.
+
+**Renew now** works for an agreement that is **Active**, **Violated** or **Expired**, one renewal at
+a time. Deleting the renewal draft drops the renewal with it.
+
+## When an agreement expires
+
+The day after its end date — unless it was renewed — the agreement becomes **Expired**, and:
+
+- its [data sharing](data-sharing-agreements.mdx) is **disabled**. The definition is kept for the
+  record, the **Data sharing** tab says so, and the exported spec says `"enabled": false` with
+  `"disabled_reason": "expired"`, so a gateway or catalog reading it stops sharing;
+- every active [consent](consent-tracking.mdx) grant gets an **Expired** entry in the consent log.
+
+A terminated agreement's data sharing is disabled the same way (`"disabled_reason": "terminated"`).
+
+## Use the REST API
+
+| Route | What it does |
+|---|---|
+| `GET /v1/tenants/{tenant}/agreements/{id}/renewal-config` | The renewal state: `mode`, `notice_days`, `decision_days`, the `decision_deadline`, the `next_period`, the renewal in progress (`current`), the decided one (`decided`), the one it is the successor of (`renewed_from`) and `can_configure` / `can_renew` / `can_opt_out`. |
+| `PUT …/agreements/{id}/renewal-config` | Save `mode` (`manual` or `auto`), `notice_days` and `decision_days`. |
+| `POST …/agreements/{id}/renew` | Renew manually: answers the `renewal` and the successor draft (`agreement`). `reason` is optional. |
+| `POST …/agreements/{id}/opt-out-renewal` | Opt a `party` out of the automatic renewal; `reason` is optional. |
+| `GET …/agreements/{id}/renewals` | The renewal history, newest first. Paged with `limit` and `cursor`. |
+
+```bash
+curl -X PUT "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/renewal-config" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"mode": "auto", "notice_days": [90, 60, 30, 7], "decision_days": 30}'
+```
+
+| Answer | When |
+|---|---|
+| `409 renewal_needs_dates` | Automatic renewal without a start or an end date. |
+| `409 opt_out_window_too_short` | Automatic renewal with fewer than 14 days left. |
+| `409 agreement_ended` | The settings of an expired or terminated agreement. |
+| `409 agreement_not_renewable` | **Renew now** on a draft, an agreement in review or a terminated one. |
+| `409 renewal_in_progress` | A renewal is already scheduled or being negotiated (`renewal_id`). |
+| `409 not_auto_renewing` | An opt-out when the agreement does not renew automatically. |
+| `409 opt_out_window_closed` | An opt-out after `opt_out_until`. |
+| `409 already_opted_out` | The renewal for this end date was already opted out of. |
+| `422 party_cannot_opt_out` | The `party` is an observer or not on the agreement. |
+
+Reading needs the `agreements:view` permission, or an API key with `agreements:read`. Saving,
+renewing and opting out need `agreements:edit`, or a key with `agreements:write`. Each is recorded
+in the [Access audit](../../govern/access-audit.mdx#agreements-events) as
+`agreements.renewal.configure`, `agreements.renewal.renew` or `agreements.renewal.opt_out`. The
+lifecycle engine's own scheduling and renewals appear in the agreement's history as `renew` events
+by **Lifecycle engine**.
