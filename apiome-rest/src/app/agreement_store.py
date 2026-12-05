@@ -35,6 +35,7 @@ import json
 from datetime import date, timedelta
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
+from .agreement_data_sharing_model import element_snapshot
 from .agreement_lifecycle_model import (
     EXPIRING_WINDOW_DAYS,
     IN_EFFECT_STATUSES,
@@ -276,6 +277,7 @@ def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:
         "effective_end": row.get("effective_end"),
         "renewal_date": row.get("renewal_date"),
         "legal_text": row.get("legal_text"),
+        "data_sharing": row.get("data_sharing"),
         "content_hash": row["content_hash"],
         "author": row.get("author_label"),
         "created_at": row["created_at"],
@@ -284,7 +286,7 @@ def _version_out(row: Dict[str, Any]) -> Dict[str, Any]:
 
 _VERSION_COLUMNS = """
     v.number, v.title, v.description, v.parties, v.terms, v.effective_start, v.effective_end,
-    v.renewal_date, v.legal_text, v.content_hash, v.author_label, v.created_at
+    v.renewal_date, v.legal_text, v.data_sharing, v.content_hash, v.author_label, v.created_at
 """
 
 
@@ -407,17 +409,51 @@ def _label(actor: ConsumerActor) -> str:
     return actor.label or "unknown"
 
 
+def _data_sharing_snapshot(cursor: Any, tenant_id: str, agreement_id: str) -> List[Dict[str, Any]]:
+    """The agreement's live data-sharing elements as a version stores them — CAG-2.1 (#6981).
+
+    Args:
+        cursor: The transaction's cursor (it sees the transaction's own writes).
+        tenant_id: The caller's tenant.
+        agreement_id: The agreement's id.
+
+    Returns:
+        :func:`app.agreement_data_sharing_model.element_snapshot` per element, in order; empty when the
+        agreement shares no schema.
+    """
+    cursor.execute(
+        """
+        SELECT class_schema_id::text AS class_schema_id, project_slug, version_label, class_name,
+               included_properties, access_level, handling_requirements
+          FROM apiome.agreement_data_sharing
+         WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
+         ORDER BY position
+        """,
+        (tenant_id, agreement_id),
+    )
+    return [element_snapshot(dict(row)) for row in cursor.fetchall()]
+
+
 def _insert_version(
     cursor: Any, tenant_id: str, agreement_id: str, number: int, content: AgreementContent, actor: ConsumerActor
 ) -> None:
-    """Write the write-once snapshot ``number`` of the content."""
+    """Write the write-once snapshot ``number`` of the content.
+
+    The snapshot also carries the agreement's data-sharing elements (CAG-2.1), read from
+    ``agreement_data_sharing`` in the same transaction; they join the content hash only when there
+    are some, so the hash of an agreement that shares no schema is what it was before.
+    """
     snap = content.snapshot()
+    data_sharing = _data_sharing_snapshot(cursor, tenant_id, agreement_id)
+    if data_sharing:
+        snap["data_sharing"] = data_sharing
     cursor.execute(
         """
         INSERT INTO apiome.agreement_version
           (tenant_id, agreement_id, number, title, description, parties, terms,
-           effective_start, effective_end, renewal_date, legal_text, content_hash, author_id, author_label)
-        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s::uuid, %s)
+           effective_start, effective_end, renewal_date, legal_text, data_sharing, content_hash,
+           author_id, author_label)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s::jsonb, %s, %s::uuid, %s)
         """,
         (
             tenant_id,
@@ -431,6 +467,7 @@ def _insert_version(
             snap["effective_end"],
             snap["renewal_date"],
             snap.get("legal_text"),
+            json.dumps(data_sharing) if data_sharing else None,
             content_hash(snap),
             _user_id(actor),
             _label(actor),

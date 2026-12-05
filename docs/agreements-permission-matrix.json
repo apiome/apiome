@@ -1,5 +1,5 @@
 {
-  "$comment": "Every route of the agreements area (CAG-1.1, #6975; PATCH from CAG-1.2, #6976; agreement templates from CAG-1.3, #6977; negotiation from CAG-1.4, #6978; signing from CAG-1.5, #6979; the dashboard and breaches from CAG-1.6, #6980): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. A GET that answers no list — a file, or the dashboard's plain counts — says so in `returns` and has no listBounds. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
+  "$comment": "Every route of the agreements area (CAG-1.1, #6975; PATCH from CAG-1.2, #6976; agreement templates from CAG-1.3, #6977; negotiation from CAG-1.4, #6978; signing from CAG-1.5, #6979; the dashboard and breaches from CAG-1.6, #6980; data sharing from CAG-2.1, #6981): the RBAC permission it needs, the API key scope that admits it (null = full-access keys only) and the access_audit action it writes. A GET that answers no list — a file, or the dashboard's plain counts — says so in `returns` and has no listBounds. apiome-rest tests/test_agreements_permission_matrix.py checks app.auth, the mounted routes and apiome.seed_builtin_roles against this table.",
   "roles": {
     "viewer": {
       "label": "Viewer",
@@ -39,8 +39,8 @@
     }
   },
   "scopes": {
-    "agreements:read": "Reads of agreements, the dashboard counts, their versions, events, negotiation comments, approval state, signatures, signed PDF and breaches, and of agreement templates.",
-    "agreements:write": "Create and edit drafts; submit, activate and terminate; comment, propose a revision and record a party's approval during review; report and resolve a breach; save a custom template and create a draft from a template. Signing is not a key's to do: POST …/sign refuses every API key."
+    "agreements:read": "Reads of agreements, the dashboard counts, their versions, events, negotiation comments, approval state, signatures, signed PDF, breaches, data-sharing definitions and their exported spec, of the shareable schemas, and of agreement templates.",
+    "agreements:write": "Create and edit drafts; submit, activate and terminate; comment, propose a revision and record a party's approval during review; report and resolve a breach; define and replace a draft's data sharing; save a custom template and create a draft from a template. Signing is not a key's to do: POST …/sign refuses every API key."
   },
   "routes": [
     {
@@ -295,6 +295,59 @@
       "permission": "agreements:edit",
       "scope": "agreements:write",
       "audit": "agreements.breach.resolve"
+    },
+    {
+      "id": "shareable-schemas",
+      "label": "List the schemas an agreement can share",
+      "issue": 6981,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/shareable-schemas",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "paged"
+    },
+    {
+      "id": "data-sharing-read",
+      "label": "Read an agreement's data sharing",
+      "issue": 6981,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/data-sharing",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "listBounds": "bounded-by-parent"
+    },
+    {
+      "id": "data-sharing-define",
+      "label": "Define an agreement's data sharing",
+      "issue": 6981,
+      "method": "POST",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/data-sharing",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.data_sharing.define"
+    },
+    {
+      "id": "data-sharing-replace",
+      "label": "Replace an agreement's data sharing",
+      "issue": 6981,
+      "method": "PUT",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/data-sharing",
+      "permission": "agreements:edit",
+      "scope": "agreements:write",
+      "audit": "agreements.data_sharing.update"
+    },
+    {
+      "id": "data-sharing-spec",
+      "label": "Export an agreement's data-sharing spec",
+      "issue": 6981,
+      "method": "GET",
+      "path": "/v1/tenants/{tenant}/agreements/{agreement}/data-sharing/spec",
+      "permission": "agreements:view",
+      "scope": "agreements:read",
+      "audit": null,
+      "returns": "application/json download"
     },
     {
       "id": "templates-list",

@@ -1335,6 +1335,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['expiring soon', 'expired', 'breach', 'violated', 'compliance score', 'renewal notice', 'lifecycle engine', 'summary', 'status badge', 'sla'],
   },
   {
+    id: 'data-sharing-agreements',
+    title: 'Data sharing agreements',
+    summary: 'Name the schema classes and properties an agreement shares, with access and handling rules.',
+    page: 'apiome-docs/docs/ship/agreements/data-sharing-agreements.mdx',
+    section: 'reference',
+    keywords: ['schema', 'class', 'property', 'access level', 'aggregate only', 'encryption at rest', 'no export', 'retention', 'spec', 'export'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

@@ -1,0 +1,25 @@
+---
+slug: agreement-data-sharing
+title: "Say what data an agreement shares"
+description: "Bind schema classes and properties to an agreement, with access and handling rules, and export the spec."
+authors: [apiome]
+---
+
+An agreement can now say exactly which data it shares, using your Apiome schemas instead of prose.
+
+{/* truncate */}
+
+- **Data sharing tab**: open an agreement and **click "Data sharing"**. **Add schema** lists the
+  classes of your published and frozen project versions; pick one and untick the properties you do
+  not share. See [Data sharing agreements](/ship/agreements/data-sharing-agreements).
+- **Access and handling**: each shared class gets an access level — **Read**, **Write** or
+  **Aggregate only** — and handling requirements: **Encrypted at rest**, **No export** and a
+  **Retention limit** in days.
+- **Versioned**: saving what a draft shares writes the agreement's next version, and the shared
+  classes are part of the version's content hash.
+- **Export spec**: download the agreement's data sharing as a machine-readable JSON spec, bound to the
+  current version's content hash, for a gateway or a review to enforce. See
+  [Export the spec](/ship/agreements/data-sharing-agreements#export-the-spec).
+- **REST API**: `GET …/agreements/shareable-schemas`, and `GET`, `POST` and `PUT
+  …/agreements/{id}/data-sharing` with `GET …/data-sharing/spec`. Versions carry `data_sharing`. See
+  the [REST reference](/reference/rest/agreements).

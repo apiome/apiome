@@ -18,6 +18,8 @@ Action                           When
 ``agreements.comment.create``    A negotiation comment is added (CAG-1.4).
 ``agreements.breach.report``     A breach of a clause is reported (CAG-1.6, #6980).
 ``agreements.breach.resolve``    A reported breach is resolved (CAG-1.6).
+``agreements.data_sharing.define``  A draft's data sharing is defined (CAG-2.1, #6981; a new version).
+``agreements.data_sharing.update``  A draft's data sharing is replaced or removed (CAG-2.1; a new version).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
@@ -59,6 +61,8 @@ AUDIT_ACTIONS = (
     "agreements.comment.create",
     "agreements.breach.report",
     "agreements.breach.resolve",
+    "agreements.data_sharing.define",
+    "agreements.data_sharing.update",
     "agreements.template.create",
 )
 

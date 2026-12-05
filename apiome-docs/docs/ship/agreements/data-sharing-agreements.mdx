@@ -1,0 +1,157 @@
+---
+title: "Data sharing agreements"
+description: Name the schema classes and properties an agreement shares, with access and handling rules.
+sidebar_position: 1.5
+tags: [agreements, data sharing, schema, class, property, access level, aggregate only, encryption, no export, retention, spec]
+---
+
+A data sharing agreement says exactly **what data** one organization shares with another. Instead
+of describing it in prose, the [agreement](agreements-overview.mdx) names the Apiome **schema
+classes** it covers and, for each class, the **properties** shared, the **access** the receiving
+party gets and how the data must be **handled**. The result is a machine-readable spec you can
+export and enforce.
+
+You set this up on the agreement's **Data sharing** tab, or with the
+[REST API](/reference/rest/agreements).
+
+## What you can share
+
+Only classes of a project version that has been **published** or **frozen** can be shared. Apiome
+keeps a frozen copy of each class's schema when a version is published or frozen, and the agreement
+points at that copy. A draft version's classes are not listed until the version is captured.
+
+For each shared class you choose:
+
+| Setting | Values |
+|---|---|
+| **Properties** | One or more properties of the class. |
+| **Access** | **Read** (single records), **Write** (read and write single records) or **Aggregate only** (only aggregates such as counts, sums and averages, never single records). |
+| **Encrypted at rest** | The receiving party must encrypt the data where it is stored. |
+| **No export** | The data must not be copied out of the receiving party's systems. |
+| **Retention limit** | How many days the data may be kept, from 1 to 36,500. Leave it off for no limit. |
+
+An agreement shares up to 50 classes, and each class once.
+
+## Define what an agreement shares
+
+<Screenshot id="agreement-data-sharing" alt="The Data sharing tab of Acme ↔ Globex Customer Data, status Draft, with the tabs Terms, Data sharing, Preview, Negotiate and Sign. Shared schemas, with Export spec and Add schema buttons. One card, Customer — crm · 2.1.0 · Customer · Aggregate only · Encrypted at rest · No export · Kept 90 days. Under Properties, the All properties of Customer checkbox is partly ticked and id, country and lifetimeSpend are ticked while email is not, each with its type. Beside it Access is Aggregate only, and Handling requirements has Encrypted at rest, No export and Retention limit ticked with Keep for (days) 90. At the bottom Discard changes and Save data sharing." />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title. It must
+   be a **draft**.
+2. **Click "Data sharing"** in the tab row.
+3. **Click "Add schema"**. The picker lists the classes you can share, grouped by project and
+   version; a version that is frozen but not published is marked **Frozen**. Type in the search box
+   to narrow the list by class or project name.
+4. **Click "Add"** beside a class. It is added with every property ticked, **Read** access and no
+   handling requirements. A class the agreement already shares shows **Shared** instead.
+5. Under **Properties**, **untick the properties you do not share**. The **All properties of …**
+   box ticks or unticks them all.
+6. Choose the **Access** level.
+7. Under **Handling requirements**, tick **Encrypted at rest** and **No export** as needed. Tick
+   **Retention limit** and type the number of days in **Keep for (days)** to limit how long the data
+   may be kept.
+8. Add more classes the same way, or **click "Remove"** on a card to stop sharing that class.
+9. **Click "Save data sharing"**.
+
+<Screenshot id="agreement-schema-picker" alt="The Add a schema dialog over the Data sharing tab: a search box, then the classes grouped by project version — CRM 2.1.0 with Customer (4 properties, Shared, unavailable) and Order (2 properties · A placed order., with an Add button), and Telemetry 0.9.0, marked Frozen, with EventLog (1 property, Add)." />
+
+Changes stay on the page until you save, and the status line says **You have unsaved changes.**
+**Discard changes** puts back what was saved. **Save data sharing** is unavailable while a card
+has no property ticked or a retention limit outside 1 to 36,500 days.
+
+:::note Each save is a new version
+Saving writes the agreement's next [version](agreements-overview.mdx#versions-and-events). The
+version's snapshot and content hash include what the agreement shares, so the history shows how the
+shared data changed. Saving the same definition again writes nothing. If someone else changed the
+agreement since you opened it, the save is refused; **click "Reload"** to see their version, then
+make your change again.
+:::
+
+Only a **draft**'s data sharing can be changed. Once the agreement is submitted for review, the tab
+is read-only, and a [proposal](negotiate-an-agreement.mdx#propose-a-change) keeps what the
+agreement shares.
+
+## When a schema changes
+
+| What happened | What the tab shows |
+|---|---|
+| The project version was **re-published** and a shared property is gone | The property stays ticked, marked **not in the schema**, and the card asks you to leave it out before you save. |
+| The project version was **deleted** | The card keeps the class's name and address and shows **Schema unavailable**. Remove it, or add the class from the project's current version. |
+
+## Export the spec
+
+**Click "Export spec"** on the **Data sharing** tab to download the agreement's data sharing spec
+as JSON, for a gateway, a data catalog or a review to enforce. The button is there whatever the
+agreement's status.
+
+```json
+{
+  "format": "apiome.agreement-data-sharing/v1",
+  "agreement": {
+    "id": "8a6f…",
+    "title": "Acme ↔ Globex Customer Data",
+    "status": "active",
+    "version": 7,
+    "content_hash": "3f1c…",
+    "parties": [{ "name": "Acme", "role": "provider" }, { "name": "Globex", "role": "consumer" }],
+    "effective_start": "2027-01-01",
+    "effective_end": "2027-12-31"
+  },
+  "shares": [
+    {
+      "class": {
+        "project": "crm",
+        "version": "2.1.0",
+        "name": "Customer",
+        "class_schema_id": "c5000000-…",
+        "schema_id": "https://apiome.dev/acme/crm/2.1.0/Customer.json",
+        "available": true
+      },
+      "properties": [
+        { "name": "id", "type": "string" },
+        { "name": "country", "type": "string" },
+        { "name": "lifetimeSpend", "type": "number" }
+      ],
+      "access_level": "aggregate_only",
+      "handling_requirements": { "encryption_at_rest": true, "no_export": true, "retention_days": 90 }
+    }
+  ]
+}
+```
+
+`content_hash` is the hash of the agreement's current version, so a consumer can check the spec
+against the version that was signed. `schema_id` is the JSON Schema `$id` of the shared class.
+
+## Use the REST API
+
+| Route | What it does |
+|---|---|
+| `GET /v1/tenants/{tenant}/agreements/shareable-schemas` | The classes you can share, with their properties. `q` searches class and project names; `project` keeps one project. Paged with `limit` and `cursor`. |
+| `GET …/agreements/{id}/data-sharing` | What the agreement shares. Each element has `available`, every property its schema declares, and `unknown_properties`. |
+| `POST …/agreements/{id}/data-sharing` | Define what a draft shares, with at least one element. `409 data_sharing_exists` if it already shares something. |
+| `PUT …/agreements/{id}/data-sharing` | Replace the definition. An empty `elements` list removes it. |
+| `GET …/agreements/{id}/data-sharing/spec` | Download the spec as JSON. |
+
+```bash
+curl -X PUT "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/data-sharing" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' -H 'If-Match: "v4"' \
+  -d '{"elements": [{
+        "class_schema_id": "c5000000-0000-4000-8000-000000000001",
+        "included_properties": ["id", "country", "lifetimeSpend"],
+        "access_level": "aggregate_only",
+        "handling_requirements": {"encryption_at_rest": true, "no_export": true, "retention_days": 90}
+      }]}'
+```
+
+| Answer | When |
+|---|---|
+| `409 agreement_not_a_draft` | The agreement is not a draft. |
+| `412 precondition_failed` | `If-Match` names a version that is no longer current. |
+| `422 unknown_class_schema` | A `class_schema_id` is not a published or frozen class of your workspace (`ids` lists them). |
+| `422 unknown_properties` | A property is not in the class's schema (`class_schema_id` and `names` say which). |
+| `422 no_elements` | `POST` with an empty list. |
+
+Reading needs the `agreements:view` permission, or an API key with `agreements:read`. Defining and
+replacing need `agreements:edit`, or a key with `agreements:write`. Each change is recorded in the
+[Access audit](../../govern/access-audit.mdx#agreements-events) as `agreements.data_sharing.define`
+or `agreements.data_sharing.update`.

@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 28 operations."
+description: "REST endpoints tagged agreements: 33 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.768.1**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.769.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 28 operations
+Tag: `agreements` · 33 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -202,6 +202,33 @@ Operation id: `read_agreements_dashboard_v1_tenants__tenant_slug__agreements_das
 | Status | Description | Body |
 | --- | --- | --- |
 | 200 | Successful response for read the agreements dashboard counts. | `application/json` [`AgreementDashboardOut`](#schema-agreementdashboardout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/shareable-schemas` {#list-agreement-shareable-schemas-v1-tenants-tenant-slug-agreements-shareable-schemas-get}
+
+**List the schemas an agreement can share**
+
+The frozen class schemas of the workspace's project versions — written when a version is published or frozen — with the properties each declares, ordered by project, version and class. This is what the data-sharing schema picker browses; a draft version's classes are not listed until it is captured. `q` keeps classes whose name, project slug or project name contains the text; `project` keeps one project (its slug). Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_shareable_schemas_v1_tenants__tenant_slug__agreements_shareable_schemas_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `q` | query | string or null | no | Text in the class name, project slug or project name. |
+| `project` | query | string or null | no | Keep only this project (its slug). |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list the schemas an agreement can share. | `application/json` [`ShareableSchemaPage`](#schema-shareableschemapage) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}` {#read-workspace-agreement-v1-tenants-tenant-slug-agreements-agreement-id-get}
@@ -543,6 +570,116 @@ Request body for comment on an agreement in review.
 | Status | Description | Body |
 | --- | --- | --- |
 | 201 | Successful response for comment on an agreement in review. | `application/json` [`AgreementCommentOut`](#schema-agreementcommentout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing` {#read-agreement-data-sharing-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-get}
+
+**Read an agreement's data sharing**
+
+The schema classes the agreement shares, in order: per class the included properties, the access level (`read`, `write`, `aggregate_only`) and the handling requirements (`encryption_at_rest`, `no_export`, `retention_days`), with every property the class schema declares. An element whose project version was deleted keeps its address and reads `available: false`; `unknown_properties` lists included properties a re-published schema no longer declares. An agreement that shares nothing answers an empty `elements`. `ETag` is the agreement's current version. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's data sharing. | `application/json` [`DataSharingOut`](#schema-datasharingout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing` {#replace-agreement-data-sharing-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-put}
+
+**Replace an agreement's data sharing**
+
+Replace the whole definition of a draft agreement; an empty `elements` removes it. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level` and optional `handling_requirements`; a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `replace_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `If-Match` | header | string or null | no | ETag of the resource version being updated (optimistic concurrency). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for replace an agreement's data sharing.
+
+- `application/json` — [`DataSharingBody`](#schema-datasharingbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for replace an agreement's data sharing. | `application/json` [`DataSharingChangeOut`](#schema-datasharingchangeout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing` {#define-agreement-data-sharing-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-post}
+
+**Define an agreement's data sharing**
+
+Name the schema classes a draft agreement shares, with at least one element (`422 no_elements`). `409 data_sharing_exists` when it already shares a schema: change it with `PUT`. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids` for one that is not a captured schema of this workspace), at least one of its properties (`422 unknown_properties` with `class_schema_id` and `names`), an `access_level` and optional `handling_requirements`; a class is shared once. Only a draft's data sharing changes (`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content hash carry the definition — and an `update` event; sending the definition it already has writes nothing (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `define_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `If-Match` | header | string or null | no | ETag of the resource version being updated (optimistic concurrency). |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for define an agreement's data sharing.
+
+- `application/json` — [`DataSharingBody`](#schema-datasharingbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for define an agreement's data sharing. | `application/json` [`DataSharingChangeOut`](#schema-datasharingchangeout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing/spec` {#export-agreement-data-sharing-spec-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-spec-get}
+
+**Export an agreement's data-sharing spec**
+
+The machine-readable data-sharing spec (`format: apiome.agreement-data-sharing/v1`) as a JSON download, for a gateway, a data catalog or a review to enforce: the agreement (id, title, status, version, the version's `content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included properties with their types, access level and handling requirements. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `export_agreement_data_sharing_spec_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_spec_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for export an agreement's data-sharing spec. | `application/json` object |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/events` {#list-agreement-events-v1-tenants-tenant-slug-agreements-agreement-id-events-get}
@@ -1144,6 +1281,7 @@ A write-once snapshot of an agreement's content.
 | `effective_end` | string (date) or null | no | Effective End. |
 | `renewal_date` | string (date) or null | no | Renewal Date. |
 | `legal_text` | string or null | no | The legal text at this version (CAG-1.3). |
+| `data_sharing` | array of object or null | no | The schema classes this version shares (CAG-2.1): per class `class_schema_id`, `project_slug`, `version_label`, `class_name`, `included_properties`, `access_level` and `handling_requirements`. `null` when the version shares no schema; when set, it is part of the content hash. |
 | `content_hash` | string | yes | SHA-256 (hex) of the canonical JSON of the content. |
 | `author` | string or null | no | Author. |
 | `created_at` | string (date-time) | yes | Creation timestamp (ISO 8601). |
@@ -1157,6 +1295,39 @@ One page of an agreement's versions, newest first.
 | `items` | array of [`AgreementVersionOut`](#schema-agreementversionout) | yes | Items. |
 | `next_cursor` | string or null | no | Next Cursor. |
 
+### `DataSharingBody` {#schema-datasharingbody}
+
+The body of ``POST`` / ``PUT …/agreements/{id}/data-sharing``: the whole definition.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `elements` | array of `DataSharingElementIn` | yes | The shared schema classes, in the order they are shown. `PUT` with an empty list removes the definition; `POST` needs at least one. |
+
+### `DataSharingChangeOut` {#schema-datasharingchangeout}
+
+The definition after a save.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `version` | integer | yes | The agreement's current version. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
+| `elements` | array of `DataSharingElementOut` | yes | Elements. |
+| `changed` | boolean | yes | `false` when the definition sent was already the agreement's: nothing was written. |
+
+### `DataSharingOut` {#schema-datasharingout}
+
+An agreement's data-sharing definition.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `version` | integer | yes | The agreement's current version. |
+| `status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Status. |
+| `editable` | boolean | yes | Whether the definition can be changed (the agreement is a draft). |
+| `elements` | array of `DataSharingElementOut` | yes | Elements. |
+
 ### `HTTPValidationError` {#schema-httpvalidationerror}
 
 Validation error response emitted when request data fails schema checks.
@@ -1164,3 +1335,12 @@ Validation error response emitted when request data fails schema checks.
 | Property | Type | Required | Description |
 | --- | --- | --- | --- |
 | `detail` | array of `ValidationError` | no | Detail. |
+
+### `ShareableSchemaPage` {#schema-shareableschemapage}
+
+One page of shareable class schemas, by project, version and class.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `ShareableSchemaOut` | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |

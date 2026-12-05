@@ -3307,6 +3307,32 @@
       ]
     },
     {
+      "id": "agreement-data-sharing",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/data-sharing",
+      "waitFor": "[data-testid=\"agr-ds-list\"]",
+      "data": "fixture:hive-a11y/agreement-data-sharing.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/DataSharingEditor.tsx",
+        "apiome-ui/src/app/components/ade/agreements/SchemaPickerDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-data-sharing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
+      "id": "agreement-schema-picker",
+      "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/data-sharing",
+      "waitFor": "[data-testid=\"agr-schema-groups\"]",
+      "data": "fixture:hive-a11y/agreement-schema-picker.html",
+      "sources": [
+        "apiome-ui/src/app/components/ade/agreements/DataSharingEditor.tsx",
+        "apiome-ui/src/app/components/ade/agreements/SchemaPickerDialog.tsx",
+        "apiome-ui/src/app/components/ade/agreements/AgreementFrame.tsx",
+        "apiome-ui/lib/agreement-data-sharing.ts",
+        "apiome-ui/lib/agreements.ts"
+      ]
+    },
+    {
       "id": "agreement-sign",
       "route": "/ade/dashboard/agreements/00000000-0000-4000-8000-000000000001/sign",
       "waitFor": "[data-testid=\"ags-block\"]",

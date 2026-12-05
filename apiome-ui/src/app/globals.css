@@ -41270,6 +41270,151 @@ a.apx-name:focus-visible,
   padding-block-start: var(--space-2);
 }
 
+/* CAG-2.1 (#6981): the Data sharing tab — one card per shared schema class (property tree,
+   access, handling requirements) and the Add schema picker. Tokens only. */
+.agr-ds-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agr-ds-card {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3) var(--space-4);
+}
+
+.agr-ds-card__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.agr-ds-card__badges {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.agr-ds-card__body {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+  gap: var(--space-3) var(--space-4);
+  align-items: start;
+}
+
+.agr-ds-card__side {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agr-ds-tree {
+  display: grid;
+  gap: 0;
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+  border-inline-start: 1px solid var(--border);
+  list-style: none;
+}
+
+.agr-ds-tree__name {
+  font-family: var(--font-mono);
+  font-size: var(--fs-xs);
+}
+
+.agr-ds-tree__type {
+  color: var(--fg-muted);
+  font-size: var(--fs-xs);
+}
+
+.agr-ds-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-block-start: var(--space-2);
+  border-block-start: 1px solid var(--border);
+}
+
+.agr-picker__search {
+  position: relative;
+  display: block;
+}
+
+.agr-picker__search-icon {
+  position: absolute;
+  inset-block-start: 50%;
+  inset-inline-start: var(--space-3);
+  inline-size: var(--space-4);
+  block-size: var(--space-4);
+  color: var(--fg-muted);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.agr-picker__search input {
+  padding-inline-start: calc(var(--space-3) + var(--space-4) + var(--space-2));
+}
+
+.agr-picker__groups {
+  display: grid;
+  gap: var(--space-4);
+  max-block-size: 26rem;
+  overflow-y: auto;
+}
+
+.agr-picker__group {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.agr-picker__group-title {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+}
+
+.agr-picker__list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agr-picker__item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--r-sm);
+}
+
+.agr-picker__item-text {
+  display: grid;
+  gap: 0;
+  min-inline-size: 0;
+}
+
+.agr-picker__class {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
 @media (max-width: 40rem) {
   .agr-doc {
     padding: var(--space-4);

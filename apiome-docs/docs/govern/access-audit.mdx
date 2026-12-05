@@ -193,6 +193,8 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.agreement.terminate` | An active agreement is terminated. |
 | `agreements.agreement.delete` | A draft is deleted. |
 | `agreements.breach.report` | A [breach](../ship/agreements/agreements-dashboard.mdx#violations-and-breaches) of a clause is reported; the detail holds the `breach_id` and, when it made the agreement violated, `from_status` and `to_status`. The breach's note is not copied into the audit. |
+| `agreements.data_sharing.define` | A draft's [data sharing](../ship/agreements/data-sharing-agreements.mdx) is defined; the detail holds the new `version`. |
+| `agreements.data_sharing.update` | A draft's data sharing is replaced or removed; the detail holds the new `version`. |
 | `agreements.breach.resolve` | A breach is resolved; the detail holds the `breach_id` and, when it was the last open one, the move back to `active`. |
 | `agreements.template.create` | An agreement is saved as a custom [template](../ship/agreements/agreement-templates.mdx). The target is `agreement_template/<template id>`; the detail holds the `template_id` and the `agreement_id` it was saved from. |
 
