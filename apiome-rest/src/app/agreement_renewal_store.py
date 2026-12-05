@@ -446,9 +446,9 @@ def _copy_data_sharing(cursor: Any, tenant_id: str, source_id: str, target_id: s
         """
         INSERT INTO apiome.agreement_data_sharing
           (tenant_id, agreement_id, position, class_schema_id, project_slug, version_label, class_name,
-           included_properties, access_level, handling_requirements)
+           included_properties, access_level, handling_requirements, usage_limits)
         SELECT tenant_id, %s::uuid, position, class_schema_id, project_slug, version_label, class_name,
-               included_properties, access_level, handling_requirements
+               included_properties, access_level, handling_requirements, usage_limits
           FROM apiome.agreement_data_sharing
          WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
          ORDER BY position

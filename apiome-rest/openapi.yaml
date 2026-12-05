@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.771.0
+  version: 1.772.0
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -26057,8 +26057,8 @@ paths:
       - agreements
       summary: Read an agreement's data sharing
       description: 'The schema classes the agreement shares, in order: per class the
-        included properties, the access level (`read`, `write`, `aggregate_only`)
-        and the handling requirements (`encryption_at_rest`, `no_export`, `retention_days`),
+        included properties, the access level (`read`, `write`, `aggregate_only`) and
+        the handling requirements (`encryption_at_rest`, `no_export`, `retention_days`),
         with every property the class schema declares. An element whose project version
         was deleted keeps its address and reads `available: false`; `unknown_properties`
         lists included properties a re-published schema no longer declares. An agreement
@@ -26093,8 +26093,8 @@ paths:
             description: Readanagreementsdatasharingauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -26127,17 +26127,17 @@ paths:
       - agreements
       summary: Define an agreement's data sharing
       description: 'Name the schema classes a draft agreement shares, with at least
-        one element (`422 no_elements`). `409 data_sharing_exists` when it already
-        shares a schema: change it with `PUT`. Each element names a `class_schema_id`
-        from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with
-        `ids` for one that is not a captured schema of this workspace), at least one
-        of its properties (`422 unknown_properties` with `class_schema_id` and `names`),
-        an `access_level` and optional `handling_requirements`; a class is shared
-        once. Only a draft''s data sharing changes (`409 agreement_not_a_draft`).
-        A change writes the agreement''s next version — whose snapshot and content
-        hash carry the definition — and an `update` event; sending the definition
-        it already has writes nothing (`changed: false`). With `If-Match: "v<n>"`
-        the change is `412` when the agreement is no longer at version n. Requires
+        one element (`422 no_elements`). `409 data_sharing_exists` when it already shares
+        a schema: change it with `PUT`. Each element names a `class_schema_id` from
+        `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` with `ids`
+        for one that is not a captured schema of this workspace), at least one of its
+        properties (`422 unknown_properties` with `class_schema_id` and `names`), an
+        `access_level`, optional `handling_requirements` and optional daily `usage_limits`
+        (CAG-2.4); a class is shared once. Only a draft''s data sharing changes (`409
+        agreement_not_a_draft`). A change writes the agreement''s next version — whose
+        snapshot and content hash carry the definition — and an `update` event; sending
+        the definition it already has writes nothing (`changed: false`). With `If-Match:
+        "v<n>"` the change is `412` when the agreement is no longer at version n. Requires
         `agreements:edit`; API keys need `agreements:write`.'
       operationId: define_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_post
       parameters:
@@ -26180,8 +26180,8 @@ paths:
             description: Defineanagreementsdatasharingauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -26225,13 +26225,13 @@ paths:
         removes it. Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas`
         (`422 unknown_class_schema` with `ids` for one that is not a captured schema
         of this workspace), at least one of its properties (`422 unknown_properties`
-        with `class_schema_id` and `names`), an `access_level` and optional `handling_requirements`;
-        a class is shared once. Only a draft''s data sharing changes (`409 agreement_not_a_draft`).
-        A change writes the agreement''s next version — whose snapshot and content
-        hash carry the definition — and an `update` event; sending the definition
-        it already has writes nothing (`changed: false`). With `If-Match: "v<n>"`
-        the change is `412` when the agreement is no longer at version n. Requires
-        `agreements:edit`; API keys need `agreements:write`.'
+        with `class_schema_id` and `names`), an `access_level`, optional `handling_requirements`
+        and optional daily `usage_limits` (CAG-2.4); a class is shared once. Only a
+        draft''s data sharing changes (`409 agreement_not_a_draft`). A change writes
+        the agreement''s next version — whose snapshot and content hash carry the definition
+        — and an `update` event; sending the definition it already has writes nothing
+        (`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement
+        is no longer at version n. Requires `agreements:edit`; API keys need `agreements:write`.'
       operationId: replace_agreement_data_sharing_v1_tenants__tenant_slug__agreements__agreement_id__data_sharing_put
       parameters:
       - name: tenant_slug
@@ -26273,8 +26273,8 @@ paths:
             description: Replaceanagreementsdatasharingauthorization schema.
           title: Authorization
           description: Authorization schema.
-        description: 'JWT bearer token for authenticated access (``Authorization:
-          Bearer <token>``).'
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
       - name: X-API-Key
         in: header
         required: false
@@ -27299,6 +27299,595 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for listanagreementsrenewalsresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement's data usage
+      description: 'Daily use of each class the agreement shares, per access type (`read`,
+        `write`, `export`), against the daily limits its data sharing sets: every day
+        of the range with the totals, the busiest day and the worst level per type.
+        A type the class does not permit has a limit of `0`; one without a limit is
+        `null` and always green. Levels: `green` below 80 % of a limit, `yellow` from
+        80 %, `red` from 100 %. The range covers at most 366 days (`422 invalid_range`).
+        Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: read_agreement_usage_v1_tenants__tenant_slug__agreements__agreement_id__usage_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Readanagreementsdatausagefrom schema.
+          - type: 'null'
+            description: Readanagreementsdatausagefrom schema.
+          description: The first UTC day; 30 days before `to` by default.
+          title: From
+        description: The first UTC day; 30 days before `to` by default.
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Readanagreementsdatausageto schema.
+          - type: 'null'
+            description: Readanagreementsdatausageto schema.
+          description: The last UTC day; today by default.
+          title: To
+        description: The last UTC day; today by default.
+      - name: class_schema_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Readanagreementsdatausageclassschemaid schema.
+          - type: 'null'
+            description: Readanagreementsdatausageclassschemaid schema.
+          description: Keep only this shared class.
+          title: Class Schema Id
+        description: Keep only this shared class.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsdatausageauthorization schema.
+          - type: 'null'
+            description: Readanagreementsdatausageauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsdatausage Xapikey schema.
+          - type: 'null'
+            description: Readanagreementsdatausage Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement's data usage.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageSummaryOut'
+                description: Response payload for readanagreementsdatausageresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementsdatausageresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/logs:
+    get:
+      tags:
+      - agreements
+      summary: List an agreement's data access log
+      description: 'The reported access events, newest first: class, access type, accessing
+        party, quantity, what was called and when. `from` / `to` keep a range of UTC
+        days, `access_type` one type, `party` one accessing party (any case) and `class_schema_id`
+        one class. Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: list_agreement_usage_logs_v1_tenants__tenant_slug__agreements__agreement_id__usage_logs_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Listanagreementsdataaccesslogfrom schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogfrom schema.
+          description: Keep events on or after this UTC day.
+          title: From
+        description: Keep events on or after this UTC day.
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Listanagreementsdataaccesslogto schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogto schema.
+          description: Keep events on or before this UTC day.
+          title: To
+        description: Keep events on or before this UTC day.
+      - name: access_type
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - enum:
+            - read
+            - write
+            - export
+            type: string
+            description: Listanagreementsdataaccesslogaccesstype schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogaccesstype schema.
+          description: Keep only this access type.
+          title: Access Type
+        description: Keep only this access type.
+      - name: party
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Listanagreementsdataaccesslogparty schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogparty schema.
+          description: Keep only this accessing party.
+          title: Party
+        description: Keep only this accessing party.
+      - name: class_schema_id
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 64
+            description: Listanagreementsdataaccesslogclassschemaid schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogclassschemaid schema.
+          description: Keep only this class.
+          title: Class Schema Id
+        description: Keep only this class.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size.
+          default: 50
+          title: Limit
+        description: Page size.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdataaccesslogcursor schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogcursor schema.
+          description: The previous page's `next_cursor`.
+          title: Cursor
+        description: The previous page's `next_cursor`.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdataaccesslogauthorization schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslogauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Listanagreementsdataaccesslog Xapikey schema.
+          - type: 'null'
+            description: Listanagreementsdataaccesslog Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list an agreement's data access log.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageEventPage'
+                description: Response payload for listanagreementsdataaccesslogresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for listanagreementsdataaccesslogresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/compliance:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement's usage compliance
+      description: 'Whether the reported use keeps within the data sharing: `green`
+        (within limits), `yellow` (a day reached 80 % of a limit) or `red` (a day reached
+        100 %, or used an access type the class does not permit) — the worst of the
+        range, and today''s. Each deviation is one day, class and access type at yellow
+        or red, newest first (at most 500, `truncated`). `open_usage_breaches` counts
+        the open breaches of the data-sharing clause. The range covers at most 366 days
+        (`422 invalid_range`). Requires `agreements:view`; API keys need `agreements:read`.'
+      operationId: read_agreement_usage_compliance_v1_tenants__tenant_slug__agreements__agreement_id__usage_compliance_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: from
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Readanagreementsusagecompliancefrom schema.
+          - type: 'null'
+            description: Readanagreementsusagecompliancefrom schema.
+          description: The first UTC day; 30 days before `to` by default.
+          title: From
+        description: The first UTC day; 30 days before `to` by default.
+      - name: to
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            format: date
+            description: Readanagreementsusagecomplianceto schema.
+          - type: 'null'
+            description: Readanagreementsusagecomplianceto schema.
+          description: The last UTC day; today by default.
+          title: To
+        description: The last UTC day; today by default.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsusagecomplianceauthorization schema.
+          - type: 'null'
+            description: Readanagreementsusagecomplianceauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsusagecompliance Xapikey schema.
+          - type: 'null'
+            description: Readanagreementsusagecompliance Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement's usage compliance.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageComplianceOut'
+                description: Response payload for readanagreementsusagecomplianceresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementsusagecomplianceresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/events:
+    post:
+      tags:
+      - agreements
+      summary: Report data access events
+      description: 'Report 1 to 500 accesses to the agreement''s shared data — the integration
+        point for a gateway or the provider''s service. Each event names a `class_schema_id`
+        the agreement''s data sharing shares (`422 unknown_shared_class` with `ids`),
+        the `access_type` (`read`, `write`, `export`), the accessing `party`, a `quantity`
+        of records or calls (default 1), `occurred_at` (now when left out; `422 occurred_in_future`),
+        an optional `detail` and an optional `external_id`: an event reported again
+        with the same id counts once (`duplicates`). Only an agreement in effect takes
+        reports (`409 agreement_not_in_effect`). The days the events touch are checked
+        at once: the first time a day''s use of a class and access type reaches 80 %
+        of its daily limit the participants are emailed a warning; reaching 100 % —
+        or any use of a type the class does not permit — emails them and opens a breach
+        of the data-sharing clause (`term_id` `data-sharing/<class_schema_id>`, unless
+        one is open for the class), which makes an active agreement `violated`. Requires
+        `agreements:edit`; API keys need `agreements:write`.'
+      operationId: report_agreement_usage_v1_tenants__tenant_slug__agreements__agreement_id__usage_events_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Reportdataaccesseventsauthorization schema.
+          - type: 'null'
+            description: Reportdataaccesseventsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Reportdataaccessevents Xapikey schema.
+          - type: 'null'
+            description: Reportdataaccessevents Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementUsageEventsBody'
+              description: Request body for reportdataaccesseventsrequest.
+        description: Request body for report data access events.
+      responses:
+        '201':
+          description: Successful response for report data access events.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageReportOut'
+                description: Response payload for reportdataaccesseventsresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for reportdataaccesseventsresponse422.
+  /v1/tenants/{tenant_slug}/agreements/{agreement_id}/usage/settings:
+    get:
+      tags:
+      - agreements
+      summary: Read an agreement's usage retention
+      description: How long the agreement's access log is kept after it expires or is
+        terminated (`archive_days`, default 365), and — once it has ended — the last
+        day it is kept (`retained_until`). The lifecycle engine deletes the log and
+        its alerts after that. Requires `agreements:view`; API keys need `agreements:read`.
+      operationId: read_agreement_usage_settings_v1_tenants__tenant_slug__agreements__agreement_id__usage_settings_get
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsusageretentionauthorization schema.
+          - type: 'null'
+            description: Readanagreementsusageretentionauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Readanagreementsusageretention Xapikey schema.
+          - type: 'null'
+            description: Readanagreementsusageretention Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for read an agreement's usage retention.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageSettingsOut'
+                description: Response payload for readanagreementsusageretentionresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for readanagreementsusageretentionresponse422.
+    put:
+      tags:
+      - agreements
+      summary: Set an agreement's usage retention
+      description: Set how many days the agreement's access log is kept after it expires
+        or is terminated (`archive_days`, 0 to 3650). Works at any status; shortening
+        it on an agreement that has ended lets the next lifecycle pass delete the log.
+        Requires `agreements:edit`; API keys need `agreements:write`.
+      operationId: set_agreement_usage_settings_v1_tenants__tenant_slug__agreements__agreement_id__usage_settings_put
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: agreement_id
+        in: path
+        required: true
+        schema:
+          type: string
+          description: The agreement's id.
+          title: Agreement Id
+        description: The agreement's id.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Setanagreementsusageretentionauthorization schema.
+          - type: 'null'
+            description: Setanagreementsusageretentionauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization: Bearer
+          <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Setanagreementsusageretention Xapikey schema.
+          - type: 'null'
+            description: Setanagreementsusageretention Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AgreementUsageSettingsBody'
+              description: Request body for setanagreementsusageretentionrequest.
+        description: Request body for set an agreement's usage retention.
+      responses:
+        '200':
+          description: Successful response for set an agreement's usage retention.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AgreementUsageSettingsOut'
+                description: Response payload for setanagreementsusageretentionresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for setanagreementsusageretentionresponse422.
   /v1/tenants/{tenant_slug}/agreement-templates:
     get:
       tags:
@@ -249325,8 +249914,7 @@ components:
           minLength: 1
           title: Class Schema Id
           description: 'The frozen class schema (`GET …/agreements/shareable-schemas`
-            lists them): a class of a published or frozen project version of this
-            workspace.'
+            lists them): a class of a published or frozen project version of this workspace.'
           example: class_01h2xcejqtf3fz5y5j0v8k9m2p
         included_properties:
           items:
@@ -249335,8 +249923,8 @@ components:
           maxItems: 500
           minItems: 1
           title: Included Properties
-          description: The names of the shared properties; each must be a property
-            of the class schema.
+          description: The names of the shared properties; each must be a property of
+            the class schema.
         access_level:
           type: string
           enum:
@@ -249350,6 +249938,10 @@ components:
         handling_requirements:
           $ref: '#/components/schemas/HandlingRequirements'
           description: How the data must be handled.
+        usage_limits:
+          $ref: '#/components/schemas/DataSharingUsageLimits'
+          description: The most reads, writes and exports of the class a day (CAG-2.4);
+            leave a limit out for none.
       additionalProperties: false
       type: object
       required:
@@ -249367,8 +249959,7 @@ components:
           - type: 'null'
             description: Response payload for data sharing element.
           title: Class Schema Id
-          description: The frozen class schema; `null` once its project version was
-            deleted.
+          description: The frozen class schema; `null` once its project version was deleted.
         project_slug:
           type: string
           title: Project Slug
@@ -249403,6 +249994,10 @@ components:
         handling_requirements:
           $ref: '#/components/schemas/HandlingRequirements'
           description: Handling Requirements.
+        usage_limits:
+          $ref: '#/components/schemas/DataSharingUsageLimits'
+          description: The most reads, writes and exports of the class a day (CAG-2.4);
+            `null` = no limit.
         available:
           type: boolean
           title: Available
@@ -249422,8 +250017,8 @@ components:
             $ref: '#/components/schemas/SchemaPropertyOut'
           type: array
           title: Properties
-          description: Every property the class schema declares (empty when it is
-            no longer available).
+          description: Every property the class schema declares (empty when it is no longer
+            available).
           maxItems: 1000
         unknown_properties:
           items:
@@ -250387,6 +250982,958 @@ components:
       - classes
       title: ConsentStatusOut
       description: An agreement's consent status.
+    AgreementUsageAlertOut:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+          description: Day.
+          example: example
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: Class Schema ID.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        access_type:
+          type: string
+          enum:
+          - read
+          - write
+          - export
+          title: Access Type
+          description: Access Type.
+          example: read
+        used:
+          type: integer
+          title: Used
+          description: Used.
+          example: 1
+        limit:
+          anyOf:
+          - type: integer
+            description: Response payload for agreement usage alert.
+          - type: 'null'
+            description: Response payload for agreement usage alert.
+          title: Limit
+          description: Limit.
+        percent:
+          anyOf:
+          - type: integer
+            description: Response payload for agreement usage alert.
+          - type: 'null'
+            description: Response payload for agreement usage alert.
+          title: Percent
+          description: Percent.
+        level:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Level
+          description: Level.
+          example: green
+        alert_level:
+          type: string
+          enum:
+          - warning
+          - exceeded
+          title: Alert Level
+          description: Alert Level.
+          example: warning
+        breach_id:
+          anyOf:
+          - type: string
+            description: Response payload for agreement usage alert.
+          - type: 'null'
+            description: Response payload for agreement usage alert.
+          title: Breach Id
+          description: The breach opened, for `exceeded`.
+      type: object
+      required:
+      - day
+      - class_schema_id
+      - class_name
+      - access_type
+      - used
+      - level
+      - alert_level
+      title: AgreementUsageAlertOut
+      description: A level a report took one day's use to for the first time.
+    AgreementUsageClassOut:
+      properties:
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: Class Schema ID.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        project_slug:
+          type: string
+          title: Project Slug
+          description: Project Slug.
+          example: example-resource
+        version_label:
+          type: string
+          title: Version Label
+          description: Version Label.
+          example: 1.0.0
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        access_level:
+          type: string
+          enum:
+          - read
+          - write
+          - aggregate_only
+          title: Access Level
+          description: Access Level.
+          example: read
+        permitted_types:
+          items:
+            type: string
+            enum:
+            - read
+            - write
+            - export
+          type: array
+          title: Permitted Types
+          description: 'The access types the class permits: reads always, writes for `write`,
+            exports unless `no_export`.'
+          maxItems: 1000
+        usage_limits:
+          $ref: '#/components/schemas/DataSharingUsageLimits'
+          description: The limits the data sharing sets.
+        limits:
+          $ref: '#/components/schemas/AgreementUsageTypeLimits'
+          description: The effective daily limit per access type.
+        series:
+          items:
+            $ref: '#/components/schemas/AgreementUsageDayOut'
+          type: array
+          title: Series
+          description: Every day of the range, oldest first (days without use read 0).
+          maxItems: 1000
+        totals:
+          $ref: '#/components/schemas/AgreementUsageTypeCounts'
+          description: Totals.
+        peaks:
+          $ref: '#/components/schemas/AgreementUsageTypeCounts'
+          description: The busiest day's use per access type.
+        levels:
+          $ref: '#/components/schemas/AgreementUsageTypeLevels'
+          description: Levels.
+        status:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Status
+          description: The worst level of the class in the range.
+          example: green
+      type: object
+      required:
+      - class_schema_id
+      - project_slug
+      - version_label
+      - class_name
+      - access_level
+      - permitted_types
+      - usage_limits
+      - limits
+      - series
+      - totals
+      - peaks
+      - levels
+      - status
+      title: AgreementUsageClassOut
+      description: One shared class's use against its limits.
+    AgreementUsageComplianceOut:
+      properties:
+        agreement_id:
+          type: string
+          title: Agreement Id
+          description: Agreement ID.
+          example: agreement_01h2xcejqtf3fz5y5j0v8k9m2p
+        agreement_status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          title: Agreement Status
+          description: Agreement Status.
+          example: draft
+        from:
+          type: string
+          format: date
+          title: From
+          description: From.
+          example: example
+        to:
+          type: string
+          format: date
+          title: To
+          description: To.
+          example: example
+        as_of:
+          type: string
+          format: date
+          title: As Of
+          description: As Of.
+          example: example
+        status:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Status
+          description: '`green` (within limits), `yellow` (approaching) or `red` (exceeded).'
+          example: green
+        today_status:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Today Status
+          description: Today's level.
+          example: green
+        thresholds:
+          $ref: '#/components/schemas/AgreementUsageThresholds'
+          description: Thresholds.
+        counts:
+          $ref: '#/components/schemas/AgreementUsageCounts'
+          description: Counts.
+        open_usage_breaches:
+          type: integer
+          title: Open Usage Breaches
+          description: Open breaches of the data-sharing clause.
+          example: 1
+        deviations:
+          items:
+            $ref: '#/components/schemas/AgreementUsageDeviationOut'
+          type: array
+          title: Deviations
+          description: Newest first, at most 500.
+          maxItems: 1000
+        truncated:
+          type: boolean
+          title: Truncated
+          description: Truncated.
+          example: false
+      type: object
+      required:
+      - agreement_id
+      - agreement_status
+      - from
+      - to
+      - as_of
+      - status
+      - today_status
+      - thresholds
+      - counts
+      - open_usage_breaches
+      - deviations
+      - truncated
+      title: AgreementUsageComplianceOut
+      description: An agreement's usage compliance.
+    AgreementUsageCounts:
+      properties:
+        yellow:
+          type: integer
+          title: Yellow
+          description: Yellow.
+          example: 1
+        red:
+          type: integer
+          title: Red
+          description: Red.
+          example: 1
+      type: object
+      required:
+      - yellow
+      - red
+      title: AgreementUsageCounts
+      description: How many deviations each level has.
+    AgreementUsageDayOut:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+          description: Day.
+          example: example
+        read:
+          type: integer
+          title: Read
+          description: Read.
+          example: 1
+        write:
+          type: integer
+          title: Write
+          description: Write.
+          example: 1
+        export:
+          type: integer
+          title: Export
+          description: Export.
+          example: 1
+      type: object
+      required:
+      - day
+      - read
+      - write
+      - export
+      title: AgreementUsageDayOut
+      description: One day's use of a class, per access type.
+    AgreementUsageDeviationOut:
+      properties:
+        day:
+          type: string
+          format: date
+          title: Day
+          description: Day.
+          example: example
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: Class Schema ID.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        access_type:
+          type: string
+          enum:
+          - read
+          - write
+          - export
+          title: Access Type
+          description: Access Type.
+          example: read
+        used:
+          type: integer
+          title: Used
+          description: Used.
+          example: 1
+        limit:
+          anyOf:
+          - type: integer
+            description: Response payload for agreement usage deviation.
+          - type: 'null'
+            description: Response payload for agreement usage deviation.
+          title: Limit
+          description: '`0` when the class does not permit the access type.'
+        percent:
+          anyOf:
+          - type: integer
+            description: Response payload for agreement usage deviation.
+          - type: 'null'
+            description: Response payload for agreement usage deviation.
+          title: Percent
+          description: '`used` as a share of `limit`; `null` for a limit of 0.'
+        permitted:
+          type: boolean
+          title: Permitted
+          description: Permitted.
+          example: false
+        level:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Level
+          description: Level.
+          example: green
+      type: object
+      required:
+      - day
+      - class_schema_id
+      - class_name
+      - access_type
+      - used
+      - permitted
+      - level
+      title: AgreementUsageDeviationOut
+      description: One day, class and access type at yellow or red.
+    AgreementUsageEventIn:
+      properties:
+        class_schema_id:
+          type: string
+          maxLength: 64
+          minLength: 1
+          title: Class Schema Id
+          description: 'The shared class accessed: a `class_schema_id` of the agreement''s
+            data sharing.'
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        access_type:
+          type: string
+          enum:
+          - read
+          - write
+          - export
+          title: Access Type
+          description: '`read`, `write` or `export`.'
+          example: read
+        party:
+          type: string
+          maxLength: 200
+          minLength: 1
+          title: Party
+          description: Who accessed the data, as you name the party (usually one of the
+            agreement's parties).
+          examples:
+          - Globex
+        quantity:
+          type: integer
+          maximum: 1000000000.0
+          minimum: 1.0
+          title: Quantity
+          description: How many records or calls the event counts for.
+          default: 1
+          example: 1
+        occurred_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Agreement Usage Event schema.
+          - type: 'null'
+            description: Agreement Usage Event schema.
+          title: Occurred At
+          description: When the access happened; now when left out. Never in the future.
+        detail:
+          anyOf:
+          - type: string
+            maxLength: 300
+            description: Agreement Usage Event schema.
+          - type: 'null'
+            description: Agreement Usage Event schema.
+          title: Detail
+          description: 'What was called: an operation, a query name or an export job.'
+          examples:
+          - GET /customers
+        external_id:
+          anyOf:
+          - type: string
+            maxLength: 200
+            description: Agreement Usage Event schema.
+          - type: 'null'
+            description: Agreement Usage Event schema.
+          title: External Id
+          description: Your id for the event; an event reported again with the same id
+            counts once.
+      additionalProperties: false
+      type: object
+      required:
+      - class_schema_id
+      - access_type
+      - party
+      title: AgreementUsageEventIn
+      description: One access to shared data, as a gateway or the provider's service reports
+        it.
+    AgreementUsageEventOut:
+      properties:
+        id:
+          type: string
+          title: Id
+          description: Stable resource identifier.
+          example: res_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_schema_id:
+          type: string
+          title: Class Schema Id
+          description: Class Schema ID.
+          example: class_01h2xcejqtf3fz5y5j0v8k9m2p
+        class_name:
+          type: string
+          title: Class Name
+          description: Class Name.
+          example: Example
+        access_type:
+          type: string
+          enum:
+          - read
+          - write
+          - export
+          title: Access Type
+          description: Access Type.
+          example: read
+        party:
+          type: string
+          title: Party
+          description: Party.
+          example: example
+        quantity:
+          type: integer
+          title: Quantity
+          description: Quantity.
+          example: 1
+        detail:
+          anyOf:
+          - type: string
+            description: Response payload for agreement usage event.
+          - type: 'null'
+            description: Response payload for agreement usage event.
+          title: Detail
+          description: Detail.
+        external_id:
+          anyOf:
+          - type: string
+            description: Response payload for agreement usage event.
+          - type: 'null'
+            description: Response payload for agreement usage event.
+          title: External Id
+          description: External ID.
+        occurred_at:
+          type: string
+          format: date-time
+          title: Occurred At
+          description: Occurred At timestamp (ISO 8601).
+          example: '2026-12-05T03:33:45Z'
+        reported_by:
+          anyOf:
+          - type: string
+            description: Response payload for agreement usage event.
+          - type: 'null'
+            description: Response payload for agreement usage event.
+          title: Reported By
+          description: Reported By.
+        reported_at:
+          type: string
+          format: date-time
+          title: Reported At
+          description: Reported At timestamp (ISO 8601).
+          example: '2026-12-05T03:33:45Z'
+      type: object
+      required:
+      - id
+      - class_schema_id
+      - class_name
+      - access_type
+      - party
+      - quantity
+      - occurred_at
+      - reported_at
+      title: AgreementUsageEventOut
+      description: One entry of the access log.
+    AgreementUsageEventPage:
+      properties:
+        items:
+          items:
+            $ref: '#/components/schemas/AgreementUsageEventOut'
+          type: array
+          title: Items
+          description: Items.
+          maxItems: 100
+        next_cursor:
+          anyOf:
+          - type: string
+            description: Agreement Usage Event Page schema.
+          - type: 'null'
+            description: Agreement Usage Event Page schema.
+          title: Next Cursor
+          description: Send as `cursor` for the next page.
+      type: object
+      required:
+      - items
+      title: AgreementUsageEventPage
+      description: One page of the access log, newest first.
+    AgreementUsageEventsBody:
+      properties:
+        events:
+          items:
+            $ref: '#/components/schemas/AgreementUsageEventIn'
+          type: array
+          maxItems: 500
+          minItems: 1
+          title: Events
+          description: The access events, 1 to 500.
+      additionalProperties: false
+      type: object
+      required:
+      - events
+      title: AgreementUsageEventsBody
+      description: 'The body of ``POST …/agreements/{id}/usage/events``: one batch of
+        access events.'
+    AgreementUsageReportOut:
+      properties:
+        accepted:
+          type: integer
+          title: Accepted
+          description: Events recorded.
+          example: 1
+        duplicates:
+          type: integer
+          title: Duplicates
+          description: 'Events skipped: their `external_id` was already reported.'
+          example: 1
+        alerts:
+          items:
+            $ref: '#/components/schemas/AgreementUsageAlertOut'
+          type: array
+          title: Alerts
+          description: Alerts.
+          maxItems: 1000
+        breaches:
+          items:
+            type: string
+          type: array
+          title: Breaches
+          description: The ids of the breaches opened.
+          maxItems: 1000
+        moved:
+          anyOf:
+          - type: string
+            const: violate
+            description: Response payload for agreement usage report.
+          - type: 'null'
+            description: Response payload for agreement usage report.
+          title: Moved
+          description: '`violate` when the agreement became violated.'
+        agreement:
+          $ref: '#/components/schemas/AgreementOut'
+          description: Agreement.
+      type: object
+      required:
+      - accepted
+      - duplicates
+      - alerts
+      - breaches
+      - agreement
+      title: AgreementUsageReportOut
+      description: What a usage report recorded.
+    AgreementUsageSettingsBody:
+      properties:
+        archive_days:
+          type: integer
+          maximum: 3650.0
+          minimum: 0.0
+          title: Archive Days
+          description: Days the access log is kept after the agreement expires or is terminated
+            (0 to 3650; default 365).
+          example: 1
+      additionalProperties: false
+      type: object
+      required:
+      - archive_days
+      title: AgreementUsageSettingsBody
+      description: The body of ``PUT …/agreements/{id}/usage/settings``.
+    AgreementUsageSettingsOut:
+      properties:
+        agreement_id:
+          type: string
+          title: Agreement Id
+          description: Agreement ID.
+          example: agreement_01h2xcejqtf3fz5y5j0v8k9m2p
+        archive_days:
+          type: integer
+          title: Archive Days
+          description: Days the log is kept after the agreement ends.
+          example: 1
+        is_default:
+          type: boolean
+          title: Is Default
+          description: 'Whether the default (365 days) applies: nothing was set.'
+          example: true
+        ended_on:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement usage settings.
+          - type: 'null'
+            description: Response payload for agreement usage settings.
+          title: Ended On
+          description: The day the agreement expired or was terminated.
+        retained_until:
+          anyOf:
+          - type: string
+            format: date
+            description: Response payload for agreement usage settings.
+          - type: 'null'
+            description: Response payload for agreement usage settings.
+          title: Retained Until
+          description: The last day the log is kept; `null` while the agreement has not
+            ended.
+        updated_by:
+          anyOf:
+          - type: string
+            description: Response payload for agreement usage settings.
+          - type: 'null'
+            description: Response payload for agreement usage settings.
+          title: Updated By
+          description: Updated By.
+        updated_at:
+          anyOf:
+          - type: string
+            format: date-time
+            description: Response payload for agreement usage settings.
+          - type: 'null'
+            description: Response payload for agreement usage settings.
+          title: Updated At
+          description: Last update timestamp (ISO 8601).
+      type: object
+      required:
+      - agreement_id
+      - archive_days
+      - is_default
+      title: AgreementUsageSettingsOut
+      description: How long an agreement's access log is kept.
+    AgreementUsageSummaryOut:
+      properties:
+        agreement_id:
+          type: string
+          title: Agreement Id
+          description: Agreement ID.
+          example: agreement_01h2xcejqtf3fz5y5j0v8k9m2p
+        agreement_status:
+          type: string
+          enum:
+          - draft
+          - in_review
+          - active
+          - expired
+          - terminated
+          - violated
+          title: Agreement Status
+          description: Agreement Status.
+          example: draft
+        accepts_usage:
+          type: boolean
+          title: Accepts Usage
+          description: Whether usage can be reported (the agreement is in effect).
+          example: false
+        from:
+          type: string
+          format: date
+          title: From
+          description: The first day of the range (UTC).
+          example: example
+        to:
+          type: string
+          format: date
+          title: To
+          description: The last day of the range (UTC).
+          example: example
+        as_of:
+          type: string
+          format: date
+          title: As Of
+          description: The current day (UTC).
+          example: example
+        status:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Status
+          description: The worst level of any class in the range.
+          example: green
+        thresholds:
+          $ref: '#/components/schemas/AgreementUsageThresholds'
+          description: Thresholds.
+        totals:
+          $ref: '#/components/schemas/AgreementUsageTypeCounts'
+          description: Totals.
+        classes:
+          items:
+            $ref: '#/components/schemas/AgreementUsageClassOut'
+          type: array
+          title: Classes
+          description: Classes.
+          maxItems: 1000
+        parties:
+          items:
+            type: string
+          type: array
+          title: Parties
+          description: Every accessing party in the log (at most 200), for the log's filter.
+          maxItems: 1000
+      type: object
+      required:
+      - agreement_id
+      - agreement_status
+      - accepts_usage
+      - from
+      - to
+      - as_of
+      - status
+      - thresholds
+      - totals
+      - classes
+      - parties
+      title: AgreementUsageSummaryOut
+      description: An agreement's data usage against its limits.
+    AgreementUsageThresholds:
+      properties:
+        warning_percent:
+          type: integer
+          title: Warning Percent
+          description: Yellow from this share of the limit (80).
+          example: 100
+        exceeded_percent:
+          type: integer
+          title: Exceeded Percent
+          description: Red from this share of the limit (100).
+          example: 100
+      type: object
+      required:
+      - warning_percent
+      - exceeded_percent
+      title: AgreementUsageThresholds
+      description: Where the levels start, in percent of a daily limit.
+    AgreementUsageTypeCounts:
+      properties:
+        read:
+          type: integer
+          title: Read
+          description: Read.
+          example: 1
+        write:
+          type: integer
+          title: Write
+          description: Write.
+          example: 1
+        export:
+          type: integer
+          title: Export
+          description: Export.
+          example: 1
+      type: object
+      required:
+      - read
+      - write
+      - export
+      title: AgreementUsageTypeCounts
+      description: A number per access type.
+    AgreementUsageTypeLevels:
+      properties:
+        read:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Read
+          description: Read.
+          example: green
+        write:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Write
+          description: Write.
+          example: green
+        export:
+          type: string
+          enum:
+          - green
+          - yellow
+          - red
+          title: Export
+          description: Export.
+          example: green
+      type: object
+      required:
+      - read
+      - write
+      - export
+      title: AgreementUsageTypeLevels
+      description: The worst level each access type reached in the range.
+    AgreementUsageTypeLimits:
+      properties:
+        read:
+          anyOf:
+          - type: integer
+            description: Agreement Usage Type Limits schema.
+          - type: 'null'
+            description: Agreement Usage Type Limits schema.
+          title: Read
+          description: Read.
+        write:
+          anyOf:
+          - type: integer
+            description: Agreement Usage Type Limits schema.
+          - type: 'null'
+            description: Agreement Usage Type Limits schema.
+          title: Write
+          description: Write.
+        export:
+          anyOf:
+          - type: integer
+            description: Agreement Usage Type Limits schema.
+          - type: 'null'
+            description: Agreement Usage Type Limits schema.
+          title: Export
+          description: Export.
+      type: object
+      title: AgreementUsageTypeLimits
+      description: 'The daily limit each access type is held to: `0` = not permitted,
+        `null` = no limit.'
+    DataSharingUsageLimits:
+      properties:
+        reads_per_day:
+          anyOf:
+          - type: integer
+            maximum: 1000000000.0
+            minimum: 1.0
+            description: Data Sharing Usage Limits schema.
+          - type: 'null'
+            description: Data Sharing Usage Limits schema.
+          title: Reads Per Day
+          description: The most reads of the class a day (UTC); `null` sets no limit.
+        writes_per_day:
+          anyOf:
+          - type: integer
+            maximum: 1000000000.0
+            minimum: 1.0
+            description: Data Sharing Usage Limits schema.
+          - type: 'null'
+            description: Data Sharing Usage Limits schema.
+          title: Writes Per Day
+          description: The most writes of the class a day (UTC); `null` sets no limit.
+        exports_per_day:
+          anyOf:
+          - type: integer
+            maximum: 1000000000.0
+            minimum: 1.0
+            description: Data Sharing Usage Limits schema.
+          - type: 'null'
+            description: Data Sharing Usage Limits schema.
+          title: Exports Per Day
+          description: The most exports of the class a day (UTC); `null` sets no limit.
+      additionalProperties: false
+      type: object
+      title: DataSharingUsageLimits
+      description: 'How much of one shared class the receiving party may use a day — CAG-2.4
+        (#6984).
+
+
+        A limit counts the ``quantity`` of the reported access events (records or calls)
+        per UTC day.
+
+        An access type the element does not permit at all (a ``write`` of a ``read`` class,
+        an ``export``
+
+        under ``no_export``) needs no limit: any use of it is a deviation.'
   securitySchemes:
     Bearer:
       type: http

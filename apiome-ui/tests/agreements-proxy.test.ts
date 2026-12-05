@@ -10,11 +10,16 @@ import {
   listAgreements,
   listConsent,
   listRenewals,
+  listUsageLogs,
   listShareableSchemas,
   optOutRenewal,
   readRenewal,
+  readUsage,
+  readUsageCompliance,
+  readUsageSettings,
   renewAgreement,
   saveRenewalConfig,
+  saveUsageSettings,
   readConsentGrant,
   readConsentStatus,
   readDataSharing,
@@ -276,6 +281,38 @@ describe('renewal (CAG-2.3)', () => {
     );
     expect(refused.status).toBe(409);
     const down = await readRenewal(rest(null).call, ID);
+    expect(down).toEqual({ status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } });
+  });
+});
+
+describe('usage (CAG-2.4)', () => {
+  it('reaches the usage routes with their queries and body', async () => {
+    const { call, calls } = rest({ status: 200, body: { status: 'green' } });
+    await readUsage(call, ID, 'from=2026-11-05&to=2026-12-04');
+    await readUsage(call, ID, '');
+    await readUsageCompliance(call, ID, 'to=2026-12-04');
+    await listUsageLogs(call, ID, 'access_type=export&limit=25');
+    await readUsageSettings(call, ID);
+    await saveUsageSettings(call, ID, { archive_days: 90 });
+    expect(calls.map((entry) => `${entry.method} ${entry.path}`)).toEqual([
+      `GET agreements/${ID}/usage?from=2026-11-05&to=2026-12-04`,
+      `GET agreements/${ID}/usage`,
+      `GET agreements/${ID}/usage/compliance?to=2026-12-04`,
+      `GET agreements/${ID}/usage/logs?access_type=export&limit=25`,
+      `GET agreements/${ID}/usage/settings`,
+      `PUT agreements/${ID}/usage/settings`,
+    ]);
+    expect(calls[5].body).toEqual({ archive_days: 90 });
+  });
+
+  it('passes a refusal and an unreachable REST through', async () => {
+    const refused = await readUsage(
+      rest({ status: 422, body: { detail: { code: 'invalid_range', message: 'Too long.' } } }).call,
+      ID,
+      'from=2020-01-01',
+    );
+    expect(refused.status).toBe(422);
+    const down = await readUsageSettings(rest(null).call, ID);
     expect(down).toEqual({ status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } });
   });
 });

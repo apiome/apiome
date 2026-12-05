@@ -25,6 +25,8 @@ Action                           When
 ``agreements.renewal.configure``  An agreement's renewal settings are saved (CAG-2.3, #6983).
 ``agreements.renewal.renew``     A manual renewal starts: a successor draft is created (CAG-2.3).
 ``agreements.renewal.opt_out``   A party opts out of an agreement's auto-renewal (CAG-2.3).
+``agreements.usage.report``      A batch of data access events is reported (CAG-2.4, #6984; one row a batch).
+``agreements.usage.configure``   How long an agreement's access log is kept is set (CAG-2.4).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
@@ -37,7 +39,9 @@ text, and never the signer's address (it stays in ``agreement_signature``). A br
 status it went from and to — never the breach's note. A consent row names its ``consent_id`` (the
 grant) — never the granting party or the reason, which stay in ``agreement_consent``. A renewal
 row names its ``renewal_id`` (and, for a manual renewal, the ``successor_id`` draft; for an opt-out,
-the ``party``) — never the reason. The lifecycle engine's own moves (``renew``, ``expire``,
+the ``party``) — never the reason. A usage report's row counts the ``events`` it recorded and names
+the ``breach_ids`` it opened (and the move to ``violated``) — never the accessing party or the
+detail, which stay in ``agreement_usage_event``. The lifecycle engine's own moves (``renew``, ``expire``,
 ``violate``, ``restore``), the auto-renewals it schedules and consent expiries have no caller to
 audit: they are ``agreement_event`` rows, ``agreement_renewal`` rows and ``expired`` entries of the
 consent log.
@@ -49,7 +53,7 @@ any. Auditing is best-effort: a failed insert is logged and never fails the chan
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional, Sequence
 
 from .contracts_audit import _actor_id
 
@@ -78,6 +82,8 @@ AUDIT_ACTIONS = (
     "agreements.renewal.configure",
     "agreements.renewal.renew",
     "agreements.renewal.opt_out",
+    "agreements.usage.report",
+    "agreements.usage.configure",
     "agreements.template.create",
 )
 
@@ -98,6 +104,8 @@ def record_agreement_audit(
     consent_id: Optional[str] = None,
     renewal_id: Optional[str] = None,
     successor_id: Optional[str] = None,
+    events: Optional[int] = None,
+    breach_ids: Optional[Sequence[str]] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -116,6 +124,8 @@ def record_agreement_audit(
         consent_id: For a consent action, the grant's id.
         renewal_id: For a renewal action, the renewal's id (CAG-2.3).
         successor_id: For a manual renewal, the successor draft's id.
+        events: For a usage report, how many events were recorded (CAG-2.4).
+        breach_ids: For a usage report, the breaches it opened.
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -154,6 +164,10 @@ def record_agreement_audit(
         detail["renewal_id"] = str(renewal_id)
     if successor_id:
         detail["successor_id"] = str(successor_id)
+    if events is not None:
+        detail["events"] = int(events)
+    if breach_ids:
+        detail["breach_ids"] = [str(value) for value in breach_ids]
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")

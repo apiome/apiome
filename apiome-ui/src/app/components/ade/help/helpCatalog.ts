@@ -1351,6 +1351,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['data subject', 'granting party', 'opt-in', 'revoke', 'expiry', 'evidence', 'audit trail', 'export', 'compliance'],
   },
   {
+    id: 'data-usage-monitoring',
+    title: 'Data usage monitoring',
+    summary: 'Track reads, writes and exports of shared data against an agreement’s daily limits.',
+    page: 'apiome-docs/docs/ship/agreements/data-usage-monitoring.mdx',
+    section: 'reference',
+    keywords: ['usage limits', 'reads', 'writes', 'exports', 'access log', 'gateway', 'compliance', 'warning', 'exceeded', 'breach', 'retention', 'archive'],
+  },
+  {
     id: 'expiration-and-renewal',
     title: 'Expiration and renewal',
     summary: 'Renew agreements by hand or automatically, with notices and a 14-day opt-out.',

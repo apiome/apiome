@@ -204,6 +204,7 @@ from .agreement_data_sharing_routes import router as agreement_data_sharing_rout
 from .agreement_lifecycle_routes import router as agreement_lifecycle_router
 from .agreement_negotiation_routes import router as agreement_negotiation_router
 from .agreement_renewal_routes import router as agreement_renewal_router
+from .agreement_usage_routes import router as agreement_usage_router
 from .agreement_routes import router as agreement_router
 from .agreement_signing_routes import router as agreement_signing_router
 from .agreement_template_routes import router as agreement_template_router
@@ -531,6 +532,8 @@ app.include_router(agreement_data_sharing_router)
 app.include_router(agreement_consent_router)
 # agreement_renewal_router: renewal settings, renewing, opting out and history of an agreement (CAG-2.3, #6983).
 app.include_router(agreement_renewal_router)
+# agreement_usage_router: data usage monitoring against an agreement's data sharing (CAG-2.4, #6984).
+app.include_router(agreement_usage_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
 # agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).

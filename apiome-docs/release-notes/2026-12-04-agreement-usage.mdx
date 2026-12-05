@@ -1,0 +1,28 @@
+---
+slug: agreement-usage
+title: "Monitor how shared data is used"
+description: "Daily read, write and export limits per shared class, a Usage tab and breach alerts."
+authors: [apiome]
+---
+
+An agreement that shares data can now say how much of it the other side may use, and show whether
+it keeps to that.
+
+{/* truncate */}
+
+- **Usage limits**: on the **Data sharing** tab, each shared class takes a daily limit for **Reads**,
+  **Writes** and **Exports**. They are versioned and signed with the rest of the data sharing, and
+  exported in the spec. See [Set the daily limits](/ship/agreements/data-usage-monitoring#set-the-daily-limits).
+- **Usage tab**: open an agreement and **click "Usage"**. A compliance indicator reads **Within
+  limits**, **Approaching limits** (80% of a limit) or **Limit exceeded** (100%, or an access the
+  class does not permit), with the deviations, a bar chart per class against its daily limit, and
+  the access log filtered by day, access type and party. See
+  [Data usage monitoring](/ship/agreements/data-usage-monitoring).
+- **Alerts and breaches**: the people on the agreement are emailed the first time a day reaches 80%
+  or 100%; reaching 100% also opens a breach of the data-sharing clause, so the agreement shows as
+  **Violated** until it is resolved.
+- **Retention**: the access log is kept while the agreement is in effect and for 365 days after it
+  ends, or the number of days you set on the **Usage** tab.
+- **REST API**: your gateway reports access with `POST …/agreements/{id}/usage/events`; read it with
+  `GET …/usage`, `GET …/usage/logs` and `GET …/usage/compliance`, and set the retention with
+  `GET`/`PUT …/usage/settings`. See the [REST reference](/reference/rest/agreements).

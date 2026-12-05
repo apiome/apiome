@@ -6,7 +6,9 @@
  * The schema classes the agreement shares, one card each: the class's address, a tree of its
  * properties with a checkbox per property (and one for the whole class), the **Access** the
  * receiving party gets (Read, Write, Aggregate only) and the **Handling requirements** (encrypted at
- * rest, no export, a retention limit in days). **Add schema** opens {@link SchemaPickerDialog}.
+ * rest, no export, a retention limit in days) and the daily **Usage limits** (reads, writes and
+ * exports a day — CAG-2.4, #6984; the **Usage** tab measures the access log against them). **Add
+ * schema** opens {@link SchemaPickerDialog}.
  *
  * Changes stay on the page until **Save data sharing**: each save writes the agreement's next
  * version, so ticking boxes one by one does not make a version per tick. The save goes against
@@ -35,6 +37,8 @@ import {
   ACCESS_LEVELS,
   ACCESS_LEVEL_IDS,
   MAX_ELEMENTS,
+  NO_USAGE_LIMITS,
+  USAGE_LIMIT_FIELDS,
   canSave,
   checkElement,
   classAddress,
@@ -46,11 +50,13 @@ import {
   toElementBodies,
   toggleAllProperties,
   toggleProperty,
+  usageLimitsSummary,
   type AccessLevel,
   type DataSharingDefinition,
   type DataSharingElement,
   type HandlingRequirements,
   type ShareableSchema,
+  type UsageLimits,
 } from '@lib/agreement-data-sharing';
 import type { AgreementFrameApi } from './AgreementFrame';
 import { dataSharingSpecUrl, fetchDataSharing, saveDataSharingDefinition } from './agreementsApi';
@@ -80,6 +86,12 @@ function ElementCard({
   const handling = element.handling_requirements;
   const setHandling = (patch: Partial<HandlingRequirements>) =>
     onChange({ ...element, handling_requirements: { ...handling, ...patch } });
+  const limits = element.usage_limits ?? NO_USAGE_LIMITS;
+  const setLimit = (key: keyof UsageLimits, text: string) =>
+    onChange({
+      ...element,
+      usage_limits: { ...limits, [key]: text.trim() === '' ? null : Number(text) },
+    });
   const missing = element.included_properties.filter(
     (name) => !element.properties.some((property) => property.name === name),
   );
@@ -91,7 +103,7 @@ function ElementCard({
           <span className="agr-card__title">{element.class_name}</span>
           <span className="agr-card__summary">
             {classAddress(element)} · {ACCESS_LEVELS[element.access_level].label} ·{' '}
-            {handlingSummary(handling)}
+            {handlingSummary(handling)} · {usageLimitsSummary(limits)}
           </span>
         </div>
         <div className="agr-ds-card__badges">
@@ -250,6 +262,37 @@ function ElementCard({
                   data-testid="agr-ds-retention"
                 />
               </FormField>
+            ) : null}
+          </fieldset>
+
+          <fieldset className="agr-fieldset" data-testid="agr-ds-limits">
+            <legend className="agr-legend">Usage limits</legend>
+            <p className="agr-note">Leave a limit empty for none.</p>
+            <div className="agr-ds-limits">
+              {USAGE_LIMIT_FIELDS.map(({ key, label }) => {
+                const value = limits[key];
+                return (
+                  <FormField key={key} label={label} htmlFor={`${id}-${key}`}>
+                    <Input
+                      id={`${id}-${key}`}
+                      type="number"
+                      min={1}
+                      step={1}
+                      inputMode="numeric"
+                      placeholder="No limit"
+                      value={value === null || Number.isNaN(value) ? '' : String(value)}
+                      disabled={!editable}
+                      onChange={(event) => setLimit(key, event.target.value)}
+                      data-testid={`agr-ds-limit-${key}`}
+                    />
+                  </FormField>
+                );
+              })}
+            </div>
+            {problems.limits ? (
+              <p className="agr-error" role="alert" data-testid="agr-ds-limits-error">
+                {problems.limits}
+              </p>
             ) : null}
           </fieldset>
         </div>

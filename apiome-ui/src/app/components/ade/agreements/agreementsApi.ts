@@ -32,6 +32,13 @@ import type {
 } from '@lib/agreement-consent';
 import type { Renewal, RenewalConfigBody, RenewalState } from '@lib/agreement-renewal';
 import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
+import type {
+  AccessType,
+  UsageCompliance,
+  UsageEvent,
+  UsageSettings,
+  UsageSummary,
+} from '@lib/agreement-usage';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
 /** A refused or failed call. */
@@ -838,4 +845,129 @@ export async function fetchRenewals(
     renewals: (answer.body.items as Renewal[] | undefined) ?? [],
     more: Boolean(answer.body.next_cursor),
   };
+}
+
+// ------------------------------------------------------------------------------- usage (CAG-2.4)
+
+/**
+ * An agreement's data usage against its limits — CAG-2.4 (#6984).
+ *
+ * @param id - The agreement's id.
+ * @param range - The first and last UTC day (REST's last 30 days when left out).
+ * @returns Every day of the range per shared class and access type, or the failure.
+ */
+export async function fetchUsage(
+  id: string,
+  range?: { from: string; to: string },
+): Promise<{ ok: true; summary: UsageSummary } | AgreementCallFailure> {
+  const query = range ? `?${new URLSearchParams(range).toString()}` : '';
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/usage${query}`,
+    { method: 'GET' },
+    'Could not read the data usage.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, summary: answer.body as unknown as UsageSummary };
+}
+
+/**
+ * An agreement's usage compliance — CAG-2.4.
+ *
+ * @param id - The agreement's id.
+ * @param range - The first and last UTC day.
+ * @returns The levels and deviations, or the failure.
+ */
+export async function fetchUsageCompliance(
+  id: string,
+  range?: { from: string; to: string },
+): Promise<{ ok: true; compliance: UsageCompliance } | AgreementCallFailure> {
+  const query = range ? `?${new URLSearchParams(range).toString()}` : '';
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/usage/compliance${query}`,
+    { method: 'GET' },
+    'Could not read the usage compliance.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, compliance: answer.body as unknown as UsageCompliance };
+}
+
+/** The access log's filters. */
+export interface UsageLogFilters {
+  from?: string;
+  to?: string;
+  access_type?: AccessType;
+  party?: string;
+}
+
+/**
+ * One page of an agreement's access log, newest first — CAG-2.4.
+ *
+ * @param id - The agreement's id.
+ * @param filters - The day range, access type and party to keep.
+ * @param cursor - The previous page's `next_cursor`.
+ * @param limit - The page size (default 25).
+ * @returns The events and the next page's cursor, or the failure.
+ */
+export async function fetchUsageLogs(
+  id: string,
+  filters: UsageLogFilters,
+  cursor?: string | null,
+  limit = 25,
+): Promise<{ ok: true; events: UsageEvent[]; nextCursor: string | null } | AgreementCallFailure> {
+  const query = new URLSearchParams({ limit: String(limit) });
+  for (const [key, value] of Object.entries(filters)) if (value) query.set(key, value);
+  if (cursor) query.set('cursor', cursor);
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/usage/logs?${query.toString()}`,
+    { method: 'GET' },
+    'Could not read the access log.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    events: (answer.body.items as UsageEvent[] | undefined) ?? [],
+    nextCursor: typeof answer.body.next_cursor === 'string' ? answer.body.next_cursor : null,
+  };
+}
+
+/**
+ * How long an agreement's access log is kept — CAG-2.4.
+ *
+ * @param id - The agreement's id.
+ * @returns The settings, or the failure.
+ */
+export async function fetchUsageSettings(
+  id: string,
+): Promise<{ ok: true; settings: UsageSettings } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/usage/settings`,
+    { method: 'GET' },
+    'Could not read the usage retention.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, settings: answer.body as unknown as UsageSettings };
+}
+
+/**
+ * Set how long an agreement's access log is kept after it ends — CAG-2.4.
+ *
+ * @param id - The agreement's id.
+ * @param archiveDays - Days, 0 to 3650.
+ * @returns The settings after the save, or the failure.
+ */
+export async function saveUsageRetention(
+  id: string,
+  archiveDays: number,
+): Promise<{ ok: true; settings: UsageSettings } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/usage/settings`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ archive_days: archiveDays }),
+    },
+    'Could not save the retention.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, settings: answer.body as unknown as UsageSettings };
 }

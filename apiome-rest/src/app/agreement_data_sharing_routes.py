@@ -34,7 +34,13 @@ from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Resp
 from fastapi.encoders import jsonable_encoder
 from pydantic import BaseModel, Field
 
-from .agreement_data_sharing_model import SPEC_FORMAT, AccessLevel, DataSharingBody, HandlingRequirements
+from .agreement_data_sharing_model import (
+    SPEC_FORMAT,
+    AccessLevel,
+    DataSharingBody,
+    DataSharingUsageLimits,
+    HandlingRequirements,
+)
 from .agreement_data_sharing_store import (
     AgreementDataSharingError,
     list_shareable_schemas,
@@ -100,6 +106,10 @@ class DataSharingElementOut(BaseModel):
     included_properties: List[str] = Field(description="The shared properties, in order.")
     access_level: AccessLevel
     handling_requirements: HandlingRequirements
+    usage_limits: DataSharingUsageLimits = Field(
+        default_factory=DataSharingUsageLimits,
+        description="The most reads, writes and exports of the class a day (CAG-2.4); `null` = no limit.",
+    )
     available: bool = Field(
         description="Whether the class schema is still there. `false` when its project version was deleted."
     )
@@ -280,8 +290,9 @@ def read_agreement_data_sharing(
 _SAVE_RULES = (
     "Each element names a `class_schema_id` from `GET …/agreements/shareable-schemas` (`422 unknown_class_schema` "
     "with `ids` for one that is not a captured schema of this workspace), at least one of its properties "
-    "(`422 unknown_properties` with `class_schema_id` and `names`), an `access_level` and optional "
-    "`handling_requirements`; a class is shared once. Only a draft's data sharing changes "
+    "(`422 unknown_properties` with `class_schema_id` and `names`), an `access_level`, optional "
+    "`handling_requirements` and optional daily `usage_limits` (CAG-2.4); a class is shared once. Only a draft's "
+    "data sharing changes "
     "(`409 agreement_not_a_draft`). A change writes the agreement's next version — whose snapshot and content "
     "hash carry the definition — and an `update` event; sending the definition it already has writes nothing "
     '(`changed: false`). With `If-Match: "v<n>"` the change is `412` when the agreement is no longer at '

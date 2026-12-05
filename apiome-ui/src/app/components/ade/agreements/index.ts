@@ -30,3 +30,4 @@ export { ConsentGrantDialog } from './ConsentGrantDialog';
 export { RenewalSettings } from './RenewalSettings';
 export { RenewDialog } from './RenewDialog';
 export { OptOutDialog } from './OptOutDialog';
+export { UsageMonitor } from './UsageMonitor';

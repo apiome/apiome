@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.951.0] - 2026-12-04
+
+### Added
+- **Agreements: data usage monitoring (CAG-2.4, #6984).** OpenAPI 1.772.0, apiome-db V489. What the receiving party
+  actually does with an agreement's shared data is tracked against its data sharing.
+  - **Usage limits**: each data-sharing element takes optional `usage_limits` — `reads_per_day`, `writes_per_day`,
+    `exports_per_day` (1 to 1,000,000,000; `null` = no limit). Saved, versioned (in the snapshot only when one is
+    set, so older content hashes hold), copied into a renewal's successor and exported in the sharing spec. New
+    column `agreement_data_sharing.usage_limits`.
+  - **Reporting**: `POST …/agreements/{id}/usage/events` — a gateway or the provider's service (an
+    `agreements:write` key) reports 1–500 events: `class_schema_id` of a shared class (`422 unknown_shared_class`
+    with `ids`), `access_type` `read` | `write` | `export`, the accessing `party`, `quantity` (default 1),
+    `occurred_at` (`422 occurred_in_future`), optional `detail` and `external_id` (a retried event counts once:
+    `duplicates`). Only while the agreement is in effect (`409 agreement_not_in_effect`). New table
+    `agreement_usage_event` (write-once).
+  - **Levels**: per class, access type and UTC day — `green` below 80 % of the daily limit, `yellow` from 80 %,
+    `red` from 100 %. A type the class does not permit (writes of a `read` / `aggregate_only` class, exports under
+    `no_export`) has a limit of 0: any use is red. The first time a day reaches yellow or red the participants are
+    emailed once (`agreement_usage_alert`); red also opens a breach of the data-sharing clause (`term_id`
+    `data-sharing/<class_schema_id>`, unless one is open for the class), so an active agreement becomes `violated`.
+  - **Reads**: `GET …/usage` (every day of the range per class and type, limits, totals, peaks, worst level,
+    parties), `GET …/usage/logs` (the access log, newest first, paged; `from`, `to`, `access_type`, `party`,
+    `class_schema_id`) and `GET …/usage/compliance` (`status` and `today_status`, the deviations, the open usage
+    breaches). Ranges default to the last 30 days and cover at most 366 (`422 invalid_range`).
+  - **Retention**: `GET`/`PUT …/usage/settings` — `archive_days` (0–3650, default 365): how long the log is kept after
+    the agreement expires or is terminated; `retained_until` once it has ended. The lifecycle engine deletes the log
+    and alerts after that (`usage_purged`). New table `agreement_usage_config`; whoever sets it counts as a
+    participant.
+  - Audit `agreements.usage.report` (one row a batch: `events`, `breach_ids`) and `agreements.usage.configure`; API
+    key scopes and permission matrix rows `usage-*`.
+
+
 ## [1.950.0] - 2026-12-04
 
 ### Added
