@@ -40,12 +40,12 @@ from app.agreement_consent_store import (
     list_consent_log,
     read_consent_grant,
     record_consent,
-    revoke_consent,
 )
 from app.agreement_data_sharing_model import DataSharingBody
 from app.agreement_data_sharing_store import save_data_sharing
 from app.agreement_model import AgreementContent
 from app.agreement_negotiation_store import participant_user_ids
+from app.agreement_recall_store import revoke_with_recall as revoke_consent
 from app.agreement_store import AgreementConflictError, AgreementNotFoundError, create_agreement, transition_agreement
 from app.consumer_contract_store import ConsumerActor
 from tests import test_usage_index_db as index_db

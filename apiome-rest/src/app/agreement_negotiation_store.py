@@ -438,8 +438,9 @@ def participant_user_ids(execute_query: ExecuteQuery, tenant_id: str, agreement_
 
     Whoever created or last edited it, wrote one of its versions, moved, approved or signed it
     (CAG-1.5), commented on it, recorded or revoked consent for it (CAG-2.2), or set its renewal,
-    renewed it or opted out of its renewal (CAG-2.3), or set how long its usage log is kept (CAG-2.4) —
-    and is still an active member of the workspace.
+    renewed it or opted out of its renewal (CAG-2.3), set how long its usage log is kept (CAG-2.4), or
+    acknowledged a data recall or confirmed a deletion (CAG-2.5) — and is still an active member of the
+    workspace.
 
     Args:
         execute_query: ``db.execute_query``.
@@ -482,12 +483,18 @@ def participant_user_ids(execute_query: ExecuteQuery, tenant_id: str, agreement_
             UNION
             SELECT updated_by FROM apiome.agreement_usage_config
              WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
+            UNION
+            SELECT acknowledged_by FROM apiome.agreement_recall_notice
+             WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
+            UNION
+            SELECT deletion_confirmed_by FROM apiome.agreement_recall_notice
+             WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid
         ) AS u
         JOIN apiome.tenant_users tu
           ON tu.user_id = u.user_id AND tu.tenant_id = %s::uuid AND tu.status = 'active'
         WHERE u.user_id IS NOT NULL
         ORDER BY 1
         """,
-        key * 12 + (tenant_id,),
+        key * 14 + (tenant_id,),
     )
     return [str(row["user_id"]) for row in rows]

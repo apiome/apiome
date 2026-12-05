@@ -257,6 +257,7 @@ def test_a_report_is_audited_and_emails_each_new_alert(calls, monkeypatch) -> No
             "alerts": [alert],
             "breaches": [BREACH],
             "moved": "violate",
+            "from_status": "active",
             "agreement": _agreement("violated"),
         }
 

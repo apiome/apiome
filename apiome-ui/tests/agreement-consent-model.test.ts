@@ -15,7 +15,6 @@ import {
   isEvidenceUrl,
   pickConsentGrant,
   pickConsentListQuery,
-  pickRevokeBody,
   toConsentBody,
   type ConsentForm,
   type ConsentGrant,
@@ -172,19 +171,6 @@ describe('the BFF pickers', () => {
     [{ ...BODY, evidence_urls: 'https://a' }, 'evidence_urls must be a list of links.'],
   ])('refuses %j', (body, error) => {
     expect(pickConsentGrant(body)).toEqual({ ok: false, error });
-  });
-
-  it('checks a revocation', () => {
-    expect(pickRevokeBody({ reason: ' gone ' })).toEqual({ ok: true, reason: 'gone' });
-    expect(pickRevokeBody({ reason: '' })).toEqual({
-      ok: false,
-      error: 'Say why consent is revoked.',
-    });
-    expect(pickRevokeBody({ reason: 'x', force: true })).toEqual({
-      ok: false,
-      error: 'force is not a field of a revocation.',
-    });
-    expect(pickRevokeBody({ reason: 'x'.repeat(1001) }).ok).toBe(false);
   });
 
   it('checks the list query', () => {

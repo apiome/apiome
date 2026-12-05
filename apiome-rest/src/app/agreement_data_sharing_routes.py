@@ -113,6 +113,13 @@ class DataSharingElementOut(BaseModel):
     available: bool = Field(
         description="Whether the class schema is still there. `false` when its project version was deleted."
     )
+    suspended: bool = Field(
+        default=False,
+        description=(
+            "A consent revocation took the class's last active consent (CAG-2.5): its sharing is suspended until "
+            "consent is recorded again."
+        ),
+    )
     schema_id: Optional[str] = Field(default=None, description="The class schema's JSON Schema `$id`.")
     properties: List[SchemaPropertyOut] = Field(
         description="Every property the class schema declares (empty when it is no longer available)."
@@ -132,7 +139,8 @@ class DataSharingOut(BaseModel):
     enabled: bool = Field(
         default=False,
         description=(
-            "Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An "
+            "Whether the sharing is in force: only while the agreement is in effect (`active`, `partially_active` "
+            "or `violated`). An "
             "expired or terminated agreement's data sharing is disabled; the definition is kept for the record "
             "(CAG-2.3)."
         ),
@@ -359,7 +367,8 @@ def replace_agreement_data_sharing(
         "effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, "
         "title, status, version, the version's "
         "`content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included "
-        "properties with their types, access level and handling requirements. "
+        "properties with their types, access level, handling requirements, daily `usage_limits` and "
+        "`suspended` (a consent revocation took the class's last consent, CAG-2.5: stop sharing it). "
         "Requires `agreements:view`; API keys need `agreements:read`."
     ),
     response_class=Response,

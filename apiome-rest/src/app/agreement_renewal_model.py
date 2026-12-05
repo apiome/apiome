@@ -62,7 +62,7 @@ MAX_NOTICES = 6
 MAX_LEAD_DAYS = 365
 
 #: The statuses a manual renewal starts from: an agreement in effect, or one that has expired.
-RENEWABLE_STATUSES = ("active", "violated", "expired")
+RENEWABLE_STATUSES = ("active", "violated", "partially_active", "expired")
 
 
 class RenewalConfigBody(_Strict):

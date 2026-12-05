@@ -1,0 +1,154 @@
+---
+title: "Consent revocation and data recall"
+description: Withdraw consent, recall shared data by a deadline, escalate overdue deletions.
+sidebar_position: 1.62
+tags: [agreements, consent, revoke, data recall, deletion, deadline, partially active, compliance]
+---
+
+When somebody withdraws the consent an agreement's [data sharing](data-sharing-agreements.mdx)
+relies on, revoking it in Apiome does more than mark the grant **Revoked**. It sets off a recall:
+the other side is told to delete or return the data shared under that consent by a deadline, and
+the agreement shows what it may still share.
+
+You work on the agreement's **Consent** tab, or with the [REST API](/reference/rest/agreements).
+Recording consent and reading the log are on [Consent tracking](consent-tracking.mdx).
+
+## What revoking sets off
+
+1. **The revocation is recorded.** The consent log gets a **Revoked** entry with who revoked the
+   grant, when, and the reason you give. It can't be undone; if consent is given again, record a
+   new grant.
+2. **A data recall notice is sent.** The agreement's **consumer** parties must delete or return the
+   data shared under the grant, and confirm it, by the **deletion deadline** — 30 days after the
+   revocation unless you choose another number of days (1 to 365). The people who worked on the
+   agreement are emailed the notice.
+3. **The shared class is suspended** when the revoked grant was its last active consent. The class
+   reads **Suspended** on the **Consent** tab and **Sharing suspended** on the **Data sharing** tab,
+   and the data-sharing spec marks it `suspended`, so your gateway can stop sharing it. A class that
+   still has another active grant — another data subject's, say — keeps being shared.
+4. **The agreement's status follows.** An active agreement with a suspended class becomes
+   **Partially active**: still in effect, with its other clauses. When no shared class has consent
+   left and the agreement has no SLA clause either, nothing valid remains and it becomes
+   **Terminated**.
+
+Recording new consent for a suspended class lifts the suspension; once no class is suspended the
+agreement is **Active** again.
+
+## Revoke consent
+
+<Screenshot id="agreement-consent-revoke" alt="The Revoke consent? confirm over the Consent tab: Globex Corporation's consent to share crm · 2.1.0 · Customer. It lists what revoking sets off: the revocation is kept in the consent log with your reason and cannot be undone; a data recall notice asks Globex, Initech to delete or return the data shared under this consent and confirm it by the deadline; if no other active consent covers the class, its sharing is suspended and the agreement becomes Partially active. Reason for revoking: Contract ended early. Deletion deadline (days): 14, with the day it falls on. Keep consent and Revoke and send recall buttons." />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Consent"** in the tab row.
+3. **Click "View"** on the grant in the **Consent log**, then **click "Revoke consent"**.
+4. Type the **Reason for revoking**. It is kept in the consent log, the recall notice and the
+   exported audit trail.
+5. Change the **Deletion deadline (days)** if the consumer needs more or less than 30 days. The
+   field shows the day the deadline falls on.
+6. **Click "Revoke and send recall"**.
+
+The tab confirms the revocation, names the consumer parties and the deadline, and says when the
+class was suspended or the agreement moved. The new notice appears under **Data recall**.
+
+:::tip Link straight to the confirm
+`/ade/dashboard/agreements/<agreement id>/consent/revoke?grant=<grant id>` opens the **Consent** tab
+with **Revoke consent?** already open for that grant — handy in a ticket or an email to a data
+protection officer. A grant that is already revoked or expired says so instead.
+:::
+
+## Follow the recall
+
+The **Data recall** section of the **Consent** tab lists the notices the agreement's revocations
+sent, newest first: the recalled class and why consent was revoked, the consumer parties, the
+deadline and the notice's status. **Show** lists **Open** notices by default; choose **Overdue**,
+**Completed** or **All notices** to see others.
+
+| Status | Meaning |
+|---|---|
+| **Awaiting acknowledgement** | Sent; no consumer party has acknowledged it yet. |
+| **Acknowledged** | A consumer party received it; the deletion is not confirmed yet. |
+| **Deletion confirmed** | A consumer party confirmed the data is deleted or returned. A confirmation after the deadline reads *after the deadline*. |
+| **Overdue** | The deadline passed without a deletion confirmation. The notice is escalated (see below). |
+
+The consumer parties are names on the agreement, not Apiome users, so somebody who works on the
+agreement records their steps for them. Apiome keeps both: the consumer party the step is for, and
+you, in the audit trail.
+
+### Acknowledge a recall
+
+1. **Click "Acknowledge"** on the notice.
+2. Choose the **Consumer party** that received it, and add a **Note** if you like.
+3. **Click "Record acknowledgement"**.
+
+### Confirm the deletion
+
+<Screenshot id="agreement-recall-confirm" alt="The Confirm deletion dialog over the Consent tab, for Customer data shared under Charles Babbage's consent, due Dec 18, 2026: The consumer party deleted or returned every copy of the data shared under the revoked consent. Consumer party Globex; Evidence link https://tickets.globex.example/DPO-311; Note, optional. Cancel and Confirm deletion buttons." />
+
+1. **Click "Confirm deletion"** on the notice.
+2. Choose the **Consumer party** that deleted the data.
+3. Paste an **Evidence link** — a deletion certificate or a ticket — if you have one, and add a
+   **Note** if you like.
+4. **Click "Confirm deletion"**.
+
+Confirming the deletion also acknowledges a notice nobody had acknowledged. Each step is recorded
+once and never changed.
+
+## When a recall is overdue
+
+Acknowledging a recall does not stop the clock: only the deletion confirmation does. Every hour the
+agreement lifecycle engine looks for notices whose deadline has passed without one, and for each:
+
+- opens a **breach** against the agreement, so an agreement in effect shows **Violated** — the
+  compliance violation the [Agreements dashboard](agreements-dashboard.mdx#violations-and-breaches)
+  counts;
+- emails the workspace's **owners and administrators**;
+- records the escalation in the [Access audit](../../govern/access-audit.mdx#agreements-events), as
+  the lifecycle engine.
+
+The notice reads **Overdue** with *Escalated as a compliance violation*. You can still confirm the
+deletion afterwards; then resolve the breach (`POST …/breaches/{breach_id}/resolve`) once you are
+satisfied, and the agreement goes back to **Partially active** or **Active**.
+
+:::note Who is emailed
+The recall notice goes to the workspace members who took part in the agreement — who created,
+edited, negotiated or signed it, recorded or revoked its consent, or recorded a recall step. The
+escalation goes to the workspace's owners and administrators. With no mail server configured,
+nothing is sent.
+:::
+
+## Use the REST API
+
+| Route | What it does |
+|---|---|
+| `POST /v1/tenants/{tenant}/agreements/{id}/consent/{grant}/revoke` | Revoke a grant and send the recall: `reason` is required, `recall_deadline_days` is 1–365 (default 30). Answers the grant with `recall_notice`, `agreement_status` and `moved` (`suspend`, `terminate` or `null`). |
+| `GET …/agreements/{id}/recall-notices` | The recall notices, newest first. `state` is `open` (the default), `overdue`, `completed` or `all`. Paged with `limit` and `cursor`. |
+| `GET …/agreements/{id}/recall-notices/{notice}` | One notice. |
+| `POST …/agreements/{id}/recall-notices/{notice}/acknowledge` | A consumer party acknowledges: `party`, optional `note`. |
+| `POST …/agreements/{id}/consent/{grant}/confirm-deletion` | A consumer party confirms the deletion: `party`, optional `note` and `evidence_url`. |
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/consent/$GRANT/revoke" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"reason": "The data subject withdrew consent by email on 4 December.", "recall_deadline_days": 14}'
+
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/consent/$GRANT/confirm-deletion" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"party": "Globex", "evidence_url": "https://tickets.globex.example/DPO-311"}'
+```
+
+A notice's `status` is `pending`, `acknowledged`, `completed` (`late: true` after the deadline) or
+`overdue`; `escalated_at` and `breach_id` are set once it was escalated. The breach's `term_id` is
+`consent-recall/<notice id>`. Reads need `agreements:view` (API keys `agreements:read`); revoking
+and the consumer steps need `agreements:edit` (API keys `agreements:write`).
+
+| Answer | When |
+|---|---|
+| `409 consent_not_active` | The grant is already revoked or expired. |
+| `422 unknown_consumer_party` | `party` is not one of the agreement's consumer parties; the answer lists them in `consumer_parties`. |
+| `409 recall_already_acknowledged` | The notice was acknowledged already. |
+| `409 recall_already_completed` | The deletion was confirmed already. |
+| `404 agreement_recall_notice_not_found` | No such notice — or, for `confirm-deletion`, the grant was never revoked. |
+
+The agreement's status `partially_active` counts as in effect everywhere an agreement in effect is
+meant: it takes consent, usage reports and breaches, expires and renews, and `POST …/terminate`
+ends it. See the [lifecycle](agreements-overview.mdx#lifecycle).

@@ -90,7 +90,7 @@ CODE_OPT_OUT_WINDOW_CLOSED = "opt_out_window_closed"
 CODE_PARTY_CANNOT_OPT_OUT = "party_cannot_opt_out"
 
 #: The statuses whose renewal settings can still change: everything but an ended agreement.
-_CONFIGURABLE_STATUSES = ("draft", "in_review", "active", "violated")
+_CONFIGURABLE_STATUSES = ("draft", "in_review", "active", "violated", "partially_active")
 
 
 class AgreementRenewalError(ValueError):

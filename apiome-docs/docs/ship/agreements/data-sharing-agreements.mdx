@@ -135,6 +135,11 @@ record. The exported spec and `GET …/data-sharing` answer `"enabled": false` w
 review — so a gateway or catalog reading the spec stops sharing. See
 [Expiration and renewal](expiration-and-renewal.mdx#when-an-agreement-expires).
 
+A single class can be off while the rest of the agreement is in force: when a
+[consent revocation](consent-revocation-and-data-recall.mdx) takes the class's last active consent,
+its card reads **Sharing suspended**, and the spec and `GET …/data-sharing` mark that element
+`"suspended": true` until consent is recorded again.
+
 ## Use the REST API
 
 | Route | What it does |

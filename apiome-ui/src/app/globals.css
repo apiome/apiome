@@ -41573,6 +41573,50 @@ a.apx-name:focus-visible,
   font-size: var(--fs-sm);
 }
 
+/* CAG-2.5 (#6985): consent revocation and data recall — the Revoke consent confirm (what revoking
+   sets off, the deadline field), the Data recall table's deadline and escalation lines and its row
+   actions. Head, sections and tables reuse `.agc-*` / `.agr-table`. Tokens only. */
+.agk-revoke {
+  display: grid;
+  gap: var(--space-3);
+}
+
+.agk-revoke__effects {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding-inline-start: var(--space-5);
+  color: var(--fg-muted);
+  font-size: var(--fs-sm);
+  list-style: disc;
+}
+
+.agk-revoke__days {
+  max-inline-size: 8rem;
+}
+
+.agk-due {
+  color: var(--fg);
+  font-size: var(--fs-sm);
+}
+
+.agk-due--overdue {
+  color: var(--danger-fg);
+  font-weight: 600;
+}
+
+.agk-escalated {
+  color: var(--danger-fg);
+  font-size: var(--fs-xs);
+}
+
+.agk-actions {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-1);
+}
+
 /* CAG-2.4 (#6984): the Usage tab — one card per shared class with a bar chart of a day's use
    against the dashed daily limit and the dotted 80% line (bars coloured by level), the access log's
    filter row and the retention form. Head, sections and tables reuse `.agc-*` / `.agr-table`; the

@@ -229,8 +229,12 @@ class AgreementUsageReportOut(BaseModel):
     duplicates: int = Field(description="Events skipped: their `external_id` was already reported.")
     alerts: List[AgreementUsageAlertOut]
     breaches: List[str] = Field(description="The ids of the breaches opened.")
-    moved: Optional[Literal["violate"]] = Field(
-        default=None, description="`violate` when the agreement became violated."
+    moved: Optional[Literal["violate", "restore", "suspend", "reinstate", "terminate"]] = Field(
+        default=None,
+        description=(
+            "`violate` when the agreement became violated; another move when the report caught up with a "
+            "change the engine had not applied yet (CAG-2.5); `null` when the status did not change."
+        ),
     )
     agreement: AgreementOut
 
@@ -444,8 +448,8 @@ def report_agreement_usage(
         "agreements.usage.report",
         agreement_id=agreement_id,
         version=result["agreement"]["version"],
-        from_status="active" if result["moved"] else None,
-        to_status="violated" if result["moved"] else None,
+        from_status=result.get("from_status") if result["moved"] else None,
+        to_status=result["agreement"]["status"] if result["moved"] else None,
         events=result["accepted"],
         breach_ids=result["breaches"],
     )

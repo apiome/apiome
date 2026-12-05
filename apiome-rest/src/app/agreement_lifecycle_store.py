@@ -25,7 +25,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from .agreement_consent_store import end_agreement_consent
+from .agreement_consent_store import STANDING_COLUMNS, STATUS_UNSETTLED, end_agreement_consent
 from .agreement_lifecycle_model import (
     EXPIRING_WINDOW_DAYS,
     IN_EFFECT_STATUSES,
@@ -35,6 +35,7 @@ from .agreement_lifecycle_model import (
     utc_today,
 )
 from .agreement_negotiation_store import CODE_UNKNOWN_TERM, AgreementNegotiationError
+from .agreement_recall_model import move_action, move_reason, settled_status
 from .agreement_renewal_model import MAX_LEAD_DAYS
 from .agreement_store import (
     OPEN_BREACH_EXISTS,
@@ -221,7 +222,12 @@ def reconcile_compliance(
     actor: ConsumerActor,
     reason: Optional[str] = None,
 ) -> Optional[str]:
-    """Make a locked agreement's status agree with its open breaches.
+    """Make a locked agreement's status agree with its open breaches and suspended classes.
+
+    The status an agreement in effect should be in is :func:`app.agreement_recall_model.settled_status`
+    (CAG-2.5, #6985): ``terminated`` when nothing valid is left (every shared class suspended by a
+    revocation and no SLA clause), ``violated`` with an open breach, ``partially_active`` with a
+    suspended class, ``active`` otherwise.
 
     Args:
         cursor: The transaction's cursor.
@@ -232,28 +238,25 @@ def reconcile_compliance(
         reason: Why, kept on the event; a default sentence when left out.
 
     Returns:
-        ``"violate"`` when an active agreement with an open breach became violated, ``"restore"`` when
-        a violated agreement without one became active again, ``None`` when nothing changed.
+        The move made — ``"violate"``, ``"restore"`` (out of ``violated``), ``"suspend"`` (active →
+        partially active), ``"reinstate"`` (partially active → active) or ``"terminate"`` — or ``None``
+        when nothing changed.
     """
     status = locked["status"]
     if status not in IN_EFFECT_STATUSES:
         return None
     cursor.execute(
-        "SELECT count(*) AS open FROM apiome.agreement_breach "
-        "WHERE tenant_id = %s::uuid AND agreement_id = %s::uuid AND resolved_at IS NULL",
+        f"SELECT {STANDING_COLUMNS} FROM apiome.agreement a WHERE a.tenant_id = %s::uuid AND a.id = %s::uuid",
         (tenant_id, agreement_id),
     )
-    open_breaches = int(dict(cursor.fetchone())["open"])
-    version = int(locked["current_version"])
-    if status == "active" and open_breaches:
-        why = reason or f"{open_breaches} open breach{'es' if open_breaches != 1 else ''}."
-        _move(cursor, tenant_id, agreement_id, "violate", "active", "violated", version, actor, why)
-        return "violate"
-    if status == "violated" and not open_breaches:
-        why = reason or "Every breach is resolved."
-        _move(cursor, tenant_id, agreement_id, "restore", "violated", "active", version, actor, why)
-        return "restore"
-    return None
+    standing = {key: int(value or 0) for key, value in dict(cursor.fetchone()).items()}
+    target = settled_status(status, **standing)
+    if target == status:
+        return None
+    action = move_action(status, target)
+    why = reason or move_reason(action, standing)
+    _move(cursor, tenant_id, agreement_id, action, status, target, int(locked["current_version"]), actor, why)
+    return action
 
 
 def _clause_name(terms: List[Dict[str, Any]], term_id: str) -> Optional[str]:
@@ -277,7 +280,8 @@ def report_breach(
         actor: Who reports it.
 
     Returns:
-        ``{"breach": the breach, "agreement": the agreement after it, "moved": "violate" or None}``.
+        ``{"breach": the breach, "agreement": the agreement after it, "moved": "violate" or None,
+        "from_status": the status it was in before}``.
 
     Raises:
         AgreementNotFoundError: No such agreement.
@@ -335,6 +339,7 @@ def report_breach(
             "breach": _breach_out(breach),
             "agreement": read_agreement(query, tenant_id, agreement_id),
             "moved": moved,
+            "from_status": locked["status"],
         }
 
     return db._guarded_tx(work)
@@ -363,7 +368,8 @@ def resolve_breach(
         note: What resolved it, in words.
 
     Returns:
-        ``{"breach": the breach, "agreement": the agreement after it, "moved": "restore" or None}``.
+        ``{"breach": the breach, "agreement": the agreement after it, "moved": "restore" or None,
+        "from_status": the status it was in before}``.
 
     Raises:
         AgreementNotFoundError: No such agreement, or no such breach of it
@@ -399,6 +405,7 @@ def resolve_breach(
             "breach": _breach_out(breach),
             "agreement": read_agreement(query, tenant_id, agreement_id),
             "moved": moved,
+            "from_status": locked["status"],
         }
 
     return db._guarded_tx(work)
@@ -473,17 +480,19 @@ def expire_due(db: Any, *, today: date, limit: int) -> List[Dict[str, Any]]:
 
 
 def reconcile_due(db: Any, *, limit: int) -> List[Dict[str, Any]]:
-    """Flag and clear violations for every workspace: the engine's compliance check.
+    """Flag and clear violations and suspensions for every workspace: the engine's compliance check.
 
-    Reporting and resolving a breach already move the agreement; this catches whatever wrote a breach
-    without doing so.
+    Reporting and resolving a breach, revoking and recording consent already move the agreement; this
+    catches whatever changed without doing so — a breach written by another step, or the last grant of
+    a class that had a revocation expiring (CAG-2.5, #6985).
 
     Args:
         db: The database.
         limit: The most agreements to move in this call.
 
     Returns:
-        ``{id, tenant_id, moved, title}`` of each agreement moved (``moved`` is ``violate`` or ``restore``).
+        ``{id, tenant_id, moved, title}`` of each agreement moved (``moved`` is ``violate``, ``restore``,
+        ``suspend``, ``reinstate`` or ``terminate``; :func:`reconcile_compliance`).
     """
 
     def work(cursor: Any) -> List[Dict[str, Any]]:
@@ -491,13 +500,12 @@ def reconcile_due(db: Any, *, limit: int) -> List[Dict[str, Any]]:
             f"""
             SELECT {_DUE_COLUMNS}
               FROM apiome.agreement a
-             WHERE (a.status = 'active' AND {OPEN_BREACH_EXISTS})
-                OR (a.status = 'violated' AND NOT {OPEN_BREACH_EXISTS})
+             WHERE a.status = ANY(%s::text[]) AND {STATUS_UNSETTLED}
              ORDER BY a.id
              LIMIT %s
                FOR UPDATE SKIP LOCKED
             """,
-            (limit,),
+            (list(IN_EFFECT_STATUSES), limit),
         )
         moved: List[Dict[str, Any]] = []
         for row in [dict(found) for found in cursor.fetchall()]:

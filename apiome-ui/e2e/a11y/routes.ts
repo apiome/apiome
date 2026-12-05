@@ -435,6 +435,8 @@ const ADDITIONAL: A11yRoute[] = [
   {
     // CAG-2.2 (#6982): an agreement's Consent tab — the consent summary, the shared classes and the
     // consent log — with the Record consent dialog and a grant's dialog (evidence, log, revoke).
+    // CAG-2.5 (#6985) adds the Data recall section, the Revoke consent confirm (also the
+    // `/consent/revoke?grant=` route) and the Confirm deletion dialog.
     // Dumped by `tests/agreement-consent-ui.test.tsx`. No page mockup in this repository (the CAG
     // mockups live with the private roadmap).
     id: 'agreement-consent',
@@ -442,7 +444,13 @@ const ADDITIONAL: A11yRoute[] = [
     subject: {
       kind: 'fixtures',
       dir: 'hive-a11y',
-      files: ['agreement-consent.html', 'agreement-consent-record.html', 'agreement-consent-grant.html'],
+      files: [
+        'agreement-consent.html',
+        'agreement-consent-record.html',
+        'agreement-consent-grant.html',
+        'agreement-consent-revoke.html',
+        'agreement-recall-confirm.html',
+      ],
     },
   },
   {

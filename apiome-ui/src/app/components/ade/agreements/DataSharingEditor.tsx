@@ -112,6 +112,16 @@ function ElementCard({
               Schema unavailable
             </Badge>
           )}
+          {element.suspended ? (
+            <Badge
+              status="revoked"
+              dot
+              title="Consent was revoked: sharing of this class is suspended until consent is recorded again"
+              data-testid="agr-ds-suspended"
+            >
+              Sharing suspended
+            </Badge>
+          ) : null}
           {editable ? (
             <Button
               size="sm"

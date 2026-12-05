@@ -190,13 +190,16 @@ came from the API or a key. The target is `agreement/<agreement id>`.
 | `agreements.comment.create` | A comment is added to an agreement in review; the detail holds the `comment_id`. The comment's text is not copied into the audit. |
 | `agreements.agreement.sign` | A party's [signature](../ship/agreements/sign-an-agreement.mdx) is recorded; the detail holds the `party` and the `version` signed. The signer's name and IP address stay with the signature. |
 | `agreements.agreement.activate` | An agreement in review is activated by its last required signature. |
-| `agreements.agreement.terminate` | An active agreement is terminated. |
+| `agreements.agreement.terminate` | An active or partially active agreement is terminated. |
 | `agreements.agreement.delete` | A draft is deleted. |
 | `agreements.breach.report` | A [breach](../ship/agreements/agreements-dashboard.mdx#violations-and-breaches) of a clause is reported; the detail holds the `breach_id` and, when it made the agreement violated, `from_status` and `to_status`. The breach's note is not copied into the audit. |
 | `agreements.data_sharing.define` | A draft's [data sharing](../ship/agreements/data-sharing-agreements.mdx) is defined; the detail holds the new `version`. |
 | `agreements.data_sharing.update` | A draft's data sharing is replaced or removed; the detail holds the new `version`. |
 | `agreements.consent.record` | A [consent](../ship/agreements/consent-tracking.mdx) grant is recorded; the detail holds the `consent_id`. The granting party is not copied into the audit. |
-| `agreements.consent.revoke` | A consent grant is revoked; the detail holds the `consent_id`. The reason stays in the consent log. |
+| `agreements.consent.revoke` | A consent grant is revoked and its [data recall](../ship/agreements/consent-revocation-and-data-recall.mdx) sent; the detail holds the `consent_id`, the `recall_notice_id` and, when the revocation moved the agreement (to `partially_active` or `terminated`), `from_status` and `to_status`. The reason stays in the consent log. |
+| `agreements.recall.acknowledge` | A consumer party's acknowledgement of a data recall is recorded; the detail holds the `recall_notice_id`, the `consent_id` and the `party`. The note stays with the notice. |
+| `agreements.recall.confirm_deletion` | A consumer party's confirmation that recalled data is deleted is recorded; the detail holds the `recall_notice_id`, the `consent_id` and the `party`. |
+| `agreements.recall.escalate` | The lifecycle engine escalates a data recall not confirmed by its deadline (actor "Lifecycle engine", source `system`); the detail holds the `recall_notice_id`, the `breach_id` it opened and, when the agreement became violated, `from_status` and `to_status`. |
 | `agreements.renewal.configure` | An agreement's [renewal settings](../ship/agreements/expiration-and-renewal.mdx) are saved; the detail holds the version. |
 | `agreements.renewal.renew` | An agreement is renewed by hand; the detail holds the `renewal_id` and the `successor_id` of the new draft. |
 | `agreements.renewal.opt_out` | A party opts out of an agreement's automatic renewal; the detail holds the `renewal_id` and the `party`. The reason stays with the renewal. |

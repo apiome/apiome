@@ -56,7 +56,13 @@ def _breach(**overrides: Any) -> Dict[str, Any]:
 
 def _result(moved: Any, status: str, **breach: Any) -> Dict[str, Any]:
     """What ``report_breach`` / ``resolve_breach`` answer."""
-    return {"breach": _breach(**breach), "agreement": {"id": ID, "version": 3, "status": status}, "moved": moved}
+    before = {"violate": "active", "restore": "violated"}.get(moved, status)
+    return {
+        "breach": _breach(**breach),
+        "agreement": {"id": ID, "version": 3, "status": status},
+        "moved": moved,
+        "from_status": before,
+    }
 
 
 @pytest.fixture

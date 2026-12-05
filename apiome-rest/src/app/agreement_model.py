@@ -48,6 +48,7 @@ from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 __all__ = [
     "MAX_LEGAL_TEXT",
+    "ALSO_FROM",
     "STATUSES",
     "TRANSITIONS",
     "AgreementContent",
@@ -69,11 +70,14 @@ __all__ = [
     "Window",
     "assign_term_ids",
     "content_hash",
+    "starts_from",
 ]
 
 #: Every status an agreement can be in. ``expired`` and ``violated`` are set by later work
 #: (renewal and SLA monitoring); no route of CAG-1.1 moves an agreement into them.
-STATUSES = ("draft", "in_review", "active", "expired", "terminated", "violated")
+#: ``partially_active`` (CAG-2.5, #6985) is in effect with at least one shared class suspended by a
+#: consent revocation (:mod:`app.agreement_recall_model`).
+STATUSES = ("draft", "in_review", "active", "expired", "terminated", "violated", "partially_active")
 
 #: The allowed status moves: action → (the status it starts from, the status it ends in).
 TRANSITIONS: Dict[str, tuple] = {
@@ -81,6 +85,15 @@ TRANSITIONS: Dict[str, tuple] = {
     "activate": ("in_review", "active"),
     "terminate": ("active", "terminated"),
 }
+
+#: More statuses an action also starts from (CAG-2.5, #6985): a partially active agreement can be
+#: terminated like an active one. The event records the status it actually left.
+ALSO_FROM: Dict[str, tuple] = {"terminate": ("partially_active",)}
+
+
+def starts_from(action: str) -> tuple:
+    """Every status ``action`` (a key of :data:`TRANSITIONS`) may start from."""
+    return (TRANSITIONS[action][0],) + ALSO_FROM.get(action, ())
 
 #: The most parties and terms one agreement holds (the database checks the same numbers).
 MAX_PARTIES = 50

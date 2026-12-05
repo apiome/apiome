@@ -35,6 +35,9 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
   is within them — with an email and a breach when it is not.
 - **You need proof of consent.** Record who agreed to share each class, how and until when, with
   links to the evidence, in a log nobody can rewrite and you can export for compliance.
+- **Somebody withdraws consent.** Revoke it with a reason: the other side is told to delete the
+  shared data by a deadline, the class stops being shared, and a recall nobody confirms in time is
+  escalated to your administrators.
 - **You want a first draft in minutes.** Five built-in templates come with clauses and legal text
   filled in, and your workspace can save its own.
 - **Both sides need to agree on the wording.** Comments, proposals and approvals are kept per
@@ -68,7 +71,8 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 | 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |
 | 6. Track it | **Ship → Agreements** | [Agreements dashboard](agreements-dashboard.mdx) |
 | 6a. Watch the data usage | The **Usage** tab | [Data usage monitoring](data-usage-monitoring.mdx) |
-| 6b. Renew it | The **Renewal** tab → **"Renew now"**, or **Automatic renewal** | [Expiration and renewal](expiration-and-renewal.mdx) |
+| 6b. Revoke consent and recall data | The **Consent** tab → **"View"** → **"Revoke consent"** | [Consent revocation and data recall](consent-revocation-and-data-recall.mdx) |
+| 6c. Renew it | The **Renewal** tab → **"Renew now"**, or **Automatic renewal** | [Expiration and renewal](expiration-and-renewal.mdx) |
 | 7. Reuse it | The agreement's header → **"Save as template"** | [Save an agreement as a template](agreement-templates.mdx#save-an-agreement-as-a-template) |
 
 ## How the pieces fit
@@ -167,7 +171,10 @@ draft ──submit──▶ in_review ──last signature──▶ active ─�
                                                  ▼  │
                                                violated
 
-active or violated ──end date passed──▶ expired     (unless renewed: the next period starts instead)
+active ──consent revoked, a class suspended──▶ partially_active ──consent recorded again──▶ active
+partially_active ──nothing valid left (every class suspended, no clause)──▶ terminated
+
+active, partially active or violated ──end date passed──▶ expired   (unless renewed)
 ```
 
 | Action | Route | From | To |
@@ -175,11 +182,13 @@ active or violated ──end date passed──▶ expired     (unless renewed: t
 | Create | `POST /v1/tenants/{tenant}/agreements` | — | `draft` |
 | Submit | `POST …/agreements/{id}/submit` | `draft` | `in_review` |
 | Sign | `POST …/agreements/{id}/sign` | `in_review` | `active`, when it is the last required signature |
-| Terminate | `POST …/agreements/{id}/terminate` | `active` | `terminated` |
-| Report a breach | `POST …/agreements/{id}/breaches` | `active` | `violated` |
-| Resolve a breach | `POST …/agreements/{id}/breaches/{breach_id}/resolve` | `violated` | `active`, when it was the last open breach |
-| Expire | Automatic, the day after `effective_end` | `active` or `violated` | `expired` |
-| Renew automatically | Automatic, after the 14-day opt-out window ([renewal](expiration-and-renewal.mdx)) | `active` or `violated` | unchanged; the next version carries the next period |
+| Terminate | `POST …/agreements/{id}/terminate` | `active` or `partially_active` | `terminated` |
+| Report a breach | `POST …/agreements/{id}/breaches` | `active` or `partially_active` | `violated` |
+| Resolve a breach | `POST …/agreements/{id}/breaches/{breach_id}/resolve` | `violated` | `active` (or `partially_active` while a class is suspended), when it was the last open breach |
+| Revoke consent | `POST …/agreements/{id}/consent/{grant}/revoke` ([data recall](consent-revocation-and-data-recall.mdx)) | `active` | `partially_active` when the class lost its last consent; `terminated` when nothing valid is left |
+| Record consent again | `POST …/agreements/{id}/consent` | `partially_active` | `active`, when no class is suspended any more |
+| Expire | Automatic, the day after `effective_end` | `active`, `partially_active` or `violated` | `expired` |
+| Renew automatically | Automatic, after the 14-day opt-out window ([renewal](expiration-and-renewal.mdx)) | `active`, `partially_active` or `violated` | unchanged; the next version carries the next period |
 
 Any other move is refused with `409` and the code `invalid_transition`; the answer names the
 agreement's current `status`. You cannot sign a draft without submitting it first. Each move
@@ -197,9 +206,11 @@ Only a **draft** can be edited (`PUT`, or `PATCH` to change only some fields) or
 changes through a [proposal](negotiate-an-agreement.mdx#propose-a-change), which writes the next
 version. An agreement that was ever submitted keeps its whole history.
 
-An agreement in effect changes by itself. The lifecycle engine checks every hour: it sets
-`expired` once the end date has passed, and `violated` while a reported breach of one of the clauses
-is open. See [Expiration](agreements-dashboard.mdx#expiration),
+An agreement in effect — `active`, `partially_active` or `violated` — changes by itself. The
+lifecycle engine checks every hour: it sets `expired` once the end date has passed, `violated` while
+a reported breach of one of the clauses is open (an overdue
+[data recall](consent-revocation-and-data-recall.mdx#when-a-recall-is-overdue) opens one too), and
+`partially_active` while a consent revocation keeps a shared class suspended. See [Expiration](agreements-dashboard.mdx#expiration),
 [Violations and breaches](agreements-dashboard.mdx#violations-and-breaches) and
 [Expiration and renewal](expiration-and-renewal.mdx).
 

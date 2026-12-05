@@ -135,7 +135,27 @@ def test_recording_consent_needs_edit_and_is_audited(calls: Dict[str, List[Any]]
     assert len(response.json()["entries"]) == 1
     assert seen == {"tenant": "tenant-1", "agreement": ID, "party": "Northwind", "actor": "ada@example.com"}
     assert calls["permissions"] == [(Resource.AGREEMENTS, Action.EDIT)]
-    assert calls["audit"] == [("agreements.consent.record", {"agreement_id": ID, "consent_id": GRANT})]
+    assert calls["audit"] == [
+        ("agreements.consent.record", {"agreement_id": ID, "consent_id": GRANT, "from_status": None, "to_status": None})
+    ]
+
+
+def test_recording_consent_that_reinstates_audits_the_move(calls, monkeypatch) -> None:
+    def record(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
+        return {
+            **_grant(),
+            "entries": [_entry()],
+            "moved": "reinstate",
+            "from_status": "partially_active",
+            "to_status": "active",
+        }
+
+    monkeypatch.setattr(routes, "record_consent", record)
+    response = client.post(BASE, json=BODY)
+    assert response.status_code == 201, response.text
+    assert "moved" not in response.json()
+    assert calls["audit"][0][1]["from_status"] == "partially_active"
+    assert calls["audit"][0][1]["to_status"] == "active"
 
 
 def test_a_bad_body_is_422_before_the_store(calls: Dict[str, List[Any]], monkeypatch) -> None:
@@ -242,28 +262,110 @@ def test_a_grant_reads_with_its_log(calls, monkeypatch) -> None:
     assert response.json()["detail"]["code"] == "agreement_consent_not_found"
 
 
-def test_revoking_needs_a_reason_and_edit_and_is_audited(calls, monkeypatch) -> None:
+NOTICE = "70000000-0000-4000-8000-000000000001"
+
+
+def _notice(**extra: Any) -> Dict[str, Any]:
+    """A recall notice as the recall store answers it."""
+    return {
+        "id": NOTICE,
+        "grant_id": GRANT,
+        "revocation_id": "c0a50000-0000-4000-8000-000000000002",
+        "class_schema_id": CS,
+        "project_slug": "crm",
+        "version_label": "1.0.0",
+        "class_name": "Customer",
+        "granting_party": "Northwind",
+        "consumer_parties": ["Contoso"],
+        "reason": "withdrawn by email",
+        "deadline_days": 30,
+        "deadline_at": AT,
+        "sent_by": "ada@example.com",
+        "sent_at": AT,
+        "status": "pending",
+        "late": False,
+        **extra,
+    }
+
+
+def test_revoking_needs_a_reason_and_edit_runs_the_cascade_and_is_audited(calls, monkeypatch) -> None:
     seen: Dict[str, Any] = {}
+    emailed: List[Any] = []
 
     def revoke(_db: Any, _tenant: str, _agreement: str, grant_id: str, body: Any, *, actor: Any) -> Dict[str, Any]:
-        seen.update(grant=grant_id, reason=body.reason)
-        return {**_grant(status="revoked", ended_reason=body.reason), "entries": [_entry()]}
+        seen.update(grant=grant_id, reason=body.reason, days=body.recall_deadline_days)
+        return {
+            **_grant(status="revoked", ended_reason=body.reason),
+            "entries": [_entry()],
+            "recall_notice": _notice(deadline_days=body.recall_deadline_days),
+            "agreement_status": "partially_active",
+            "from_status": "active",
+            "moved": "suspend",
+            "agreement_title": "Data share",
+            "agreement_version": 3,
+        }
 
-    monkeypatch.setattr(routes, "revoke_consent", revoke)
+    monkeypatch.setattr(routes, "revoke_with_recall", revoke)
+    monkeypatch.setattr(routes, "email_recall_notice", lambda _db, notice: emailed.append(notice) or 1)
     assert client.post(f"{BASE}/{GRANT}/revoke", json={}).status_code == 422
-    response = client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "withdrawn by email"})
+    assert client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "x", "recall_deadline_days": 0}).status_code == 422
+    assert client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "x", "recall_deadline_days": 366}).status_code == 422
+    response = client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "withdrawn by email", "recall_deadline_days": 14})
     assert response.status_code == 200, response.text
-    assert response.json()["status"] == "revoked"
-    assert seen == {"grant": GRANT, "reason": "withdrawn by email"}
+    body = response.json()
+    assert body["status"] == "revoked"
+    assert body["recall_notice"]["deadline_days"] == 14
+    assert body["agreement_status"] == "partially_active" and body["moved"] == "suspend"
+    assert seen == {"grant": GRANT, "reason": "withdrawn by email", "days": 14}
     assert calls["permissions"][-1] == (Resource.AGREEMENTS, Action.EDIT)
-    assert calls["audit"] == [("agreements.consent.revoke", {"agreement_id": ID, "consent_id": GRANT})]
+    assert calls["audit"] == [
+        (
+            "agreements.consent.revoke",
+            {
+                "agreement_id": ID,
+                "consent_id": GRANT,
+                "recall_notice_id": NOTICE,
+                "version": 3,
+                "from_status": "active",
+                "to_status": "partially_active",
+            },
+        )
+    ]
+    # The recall notice is emailed after the response, with what the email needs.
+    assert emailed and emailed[0]["id"] == NOTICE and emailed[0]["title"] == "Data share"
+    assert emailed[0]["tenant_id"] == "tenant-1" and emailed[0]["agreement_id"] == ID
+
+
+def test_revoking_defaults_to_a_30_day_deadline(calls, monkeypatch) -> None:
+    seen: Dict[str, Any] = {}
+
+    def revoke(*_args: Any, **_kwargs: Any) -> Dict[str, Any]:
+        seen["days"] = _args[4].recall_deadline_days
+        return {
+            **_grant(status="revoked"),
+            "entries": [_entry()],
+            "recall_notice": _notice(),
+            "agreement_status": "violated",
+            "from_status": "violated",
+            "moved": None,
+            "agreement_title": "Data share",
+            "agreement_version": 3,
+        }
+
+    monkeypatch.setattr(routes, "revoke_with_recall", revoke)
+    monkeypatch.setattr(routes, "email_recall_notice", lambda *_a: 0)
+    response = client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "No"})
+    assert response.status_code == 200, response.text
+    assert seen == {"days": 30}
+    assert response.json()["moved"] is None
+    assert "from_status" not in calls["audit"][0][1] or calls["audit"][0][1]["from_status"] is None
 
 
 def test_revoking_an_ended_grant_is_409(calls, monkeypatch) -> None:
     def ended(*_args: Any, **_kwargs: Any) -> Any:
         raise AgreementConflictError("ended", code=CODE_CONSENT_NOT_ACTIVE, status="expired")
 
-    monkeypatch.setattr(routes, "revoke_consent", ended)
+    monkeypatch.setattr(routes, "revoke_with_recall", ended)
     response = client.post(f"{BASE}/{GRANT}/revoke", json={"reason": "x"})
     assert response.status_code == 409
     assert response.json()["detail"] == {

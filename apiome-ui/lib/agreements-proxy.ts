@@ -493,22 +493,82 @@ export async function readConsentGrant(call: RestCall, id: string, grantId: stri
 }
 
 /**
- * Revoke a consent grant (`POST /agreements/{id}/consent/{grant}/revoke`) — CAG-2.2.
+ * Revoke a consent grant (`POST /agreements/{id}/consent/{grant}/revoke`) — CAG-2.2, with the
+ * recall cascade of CAG-2.5 (#6985).
  *
  * @param call - The REST call as the signed-in user.
  * @param id - The agreement's id (checked by the route).
  * @param grantId - The grant's id (checked by the route).
- * @param reason - Why (`pickRevokeBody`).
- * @returns The grant, now revoked, or REST's refusal (`409 consent_not_active`).
+ * @param body - `{ reason, recall_deadline_days? }` (`pickRevocation`).
+ * @returns The grant, now revoked, with `recall_notice`, `agreement_status` and `moved`, or REST's
+ *   refusal (`409 consent_not_active`).
  */
 export async function revokeConsent(
   call: RestCall,
   id: string,
   grantId: string,
-  reason: string,
+  body: { reason: string; recall_deadline_days?: number },
 ): Promise<ProxyAnswer> {
   return passThrough(
-    await call('POST', agreementPath(id, `consent/${encodeURIComponent(grantId)}/revoke`), { reason }),
+    await call('POST', agreementPath(id, `consent/${encodeURIComponent(grantId)}/revoke`), body),
+  );
+}
+
+// ---------------------------------------------------------------------------- recall (CAG-2.5)
+
+/**
+ * List an agreement's data recall notices, newest first (`GET /agreements/{id}/recall-notices`) —
+ * CAG-2.5 (#6985).
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param query - The checked query (`pickRecallListQuery`).
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listRecallNotices(call: RestCall, id: string, query: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `${agreementPath(id, 'recall-notices')}${query ? `?${query}` : ''}`));
+}
+
+/**
+ * Acknowledge a recall notice for a consumer party
+ * (`POST /agreements/{id}/recall-notices/{notice}/acknowledge`) — CAG-2.5.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param noticeId - The notice's id (checked by the route).
+ * @param body - `{ party, note? }` (`pickRecallStep`).
+ * @returns The notice, or REST's refusal (`422 unknown_consumer_party`, `409 recall_already_acknowledged`).
+ */
+export async function acknowledgeRecall(
+  call: RestCall,
+  id: string,
+  noticeId: string,
+  body: Record<string, string>,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('POST', agreementPath(id, `recall-notices/${encodeURIComponent(noticeId)}/acknowledge`), body),
+  );
+}
+
+/**
+ * Confirm the deletion of the data a revoked grant covered
+ * (`POST /agreements/{id}/consent/{grant}/confirm-deletion`) — CAG-2.5.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param grantId - The revoked grant's id (checked by the route).
+ * @param body - `{ party, note?, evidence_url? }` (`pickRecallStep`).
+ * @returns The notice, or REST's refusal (`422 unknown_consumer_party`, `409 recall_already_completed`,
+ *   `404 agreement_recall_notice_not_found`).
+ */
+export async function confirmRecallDeletion(
+  call: RestCall,
+  id: string,
+  grantId: string,
+  body: Record<string, string>,
+): Promise<ProxyAnswer> {
+  return passThrough(
+    await call('POST', agreementPath(id, `consent/${encodeURIComponent(grantId)}/confirm-deletion`), body),
   );
 }
 

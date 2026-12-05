@@ -5,11 +5,15 @@ append-only log of consent grants for an agreement's data sharing
 (:mod:`app.agreement_consent_model`).
 
 * **Recording** (:func:`record_consent`) — an agreement under negotiation or in effect
-  (``in_review``, ``active``, ``violated``; ``agreement_not_open_for_consent`` otherwise) takes a
-  grant for a class its data sharing names (``unknown_shared_class`` otherwise). The grant entry is
-  the only row written.
-* **Revoking** (:func:`revoke_consent`) — appends a ``revoked`` entry to an active grant, with the
-  reason; a grant that has already ended answers ``consent_not_active``.
+  (``in_review``, ``active``, ``violated``, ``partially_active``; ``agreement_not_open_for_consent``
+  otherwise) takes a grant for a class its data sharing names (``unknown_shared_class`` otherwise).
+  The grant entry is the only row written; consent for a suspended class lifts the suspension, so a
+  partially active agreement can become active again in the same transaction (CAG-2.5).
+* **Revoking** — :func:`app.agreement_recall_store.revoke_with_recall` (CAG-2.5, #6985) appends a
+  ``revoked`` entry (:data:`_END_GRANT`) to an active grant, with the reason, and runs the revocation
+  cascade in the same transaction; a grant that has already ended answers ``consent_not_active``.
+  :data:`CLASS_SUSPENDED` and :data:`STANDING_COLUMNS` say which shared classes a revocation suspended
+  and what the agreement's status depends on.
 * **Reading** — :func:`list_consent_grants` (each grant with its read status), :func:`read_consent_grant`
   (one grant with every entry of its log), :func:`consent_status` (per shared class and for the
   agreement) and :func:`list_consent_log` (every entry, oldest first, for the audit-trail export).
@@ -32,7 +36,6 @@ from .agreement_consent_model import (
     CONSENT_OPEN_STATUSES,
     EXPIRY_NOTICE_DAYS,
     ConsentGrantBody,
-    ConsentRevokeBody,
     aggregate_status,
     expiring_soon,
     grant_status,
@@ -55,7 +58,10 @@ __all__ = [
     "CODE_CONSENT_NOT_FOUND",
     "CODE_NOT_OPEN_FOR_CONSENT",
     "CODE_UNKNOWN_SHARED_CLASS",
+    "CLASS_SUSPENDED",
     "MAX_EXPORT_ENTRIES",
+    "STANDING_COLUMNS",
+    "STATUS_UNSETTLED",
     "AgreementConsentError",
     "ConsentNotFoundError",
     "claim_consent_expiry_notices",
@@ -66,7 +72,6 @@ __all__ = [
     "list_consent_log",
     "read_consent_grant",
     "record_consent",
-    "revoke_consent",
 ]
 
 CODE_NOT_OPEN_FOR_CONSENT = "agreement_not_open_for_consent"
@@ -76,6 +81,53 @@ CODE_UNKNOWN_SHARED_CLASS = "unknown_shared_class"
 
 #: The most log entries one audit-trail export carries; a longer log is cut and says so.
 MAX_EXPORT_ENTRIES = 50_000
+
+# ------------------------------------------------------------------- suspension (CAG-2.5, #6985)
+
+#: "The shared class ``ds`` (an ``agreement_data_sharing`` row) is suspended": a grant for it was
+#: revoked no earlier than its newest grant was recorded, and no grant for it is active now. A class
+#: that never had consent is not suspended; recording new consent lifts a suspension; a grant recorded
+#: after the revocation that then expires does not bring the suspension back.
+CLASS_SUSPENDED = """
+    (ds.class_schema_id IS NOT NULL
+     AND EXISTS (
+         SELECT 1 FROM apiome.agreement_consent r
+          WHERE r.agreement_id = ds.agreement_id AND r.class_schema_id = ds.class_schema_id
+            AND r.status = 'revoked'
+            AND r.recorded_at >= (SELECT max(n.recorded_at) FROM apiome.agreement_consent n
+                                   WHERE n.agreement_id = ds.agreement_id
+                                     AND n.class_schema_id = ds.class_schema_id AND n.status = 'active'))
+     AND NOT EXISTS (
+         SELECT 1 FROM apiome.agreement_consent g
+          WHERE g.agreement_id = ds.agreement_id AND g.class_schema_id = ds.class_schema_id
+            AND g.status = 'active' AND (g.expires_at IS NULL OR g.expires_at > CURRENT_TIMESTAMP)
+            AND NOT EXISTS (SELECT 1 FROM apiome.agreement_consent e
+                             WHERE e.grant_id = g.id AND e.status <> 'active')))
+"""
+
+_OPEN_BREACHES = (
+    "(SELECT count(*) FROM apiome.agreement_breach b WHERE b.agreement_id = a.id AND b.resolved_at IS NULL)"
+)
+_SHARED = "(SELECT count(*) FROM apiome.agreement_data_sharing ds WHERE ds.agreement_id = a.id)"
+_SUSPENDED = (
+    f"(SELECT count(*) FROM apiome.agreement_data_sharing ds WHERE ds.agreement_id = a.id AND {CLASS_SUSPENDED})"
+)
+_TERMS = "jsonb_array_length(a.terms)"
+
+#: What an agreement ``a``'s status depends on: ``open_breaches``, ``suspended``, ``shared``, ``terms``
+#: (:func:`app.agreement_recall_model.settled_status`).
+STANDING_COLUMNS = (
+    f"{_OPEN_BREACHES} AS open_breaches, {_SUSPENDED} AS suspended, {_SHARED} AS shared, {_TERMS} AS terms"
+)
+
+#: "Agreement ``a`` (in effect) is not in the status it should be in" — the engine's compliance scan.
+#: The same rule as :func:`app.agreement_recall_model.settled_status`.
+STATUS_UNSETTLED = f"""
+    (CASE WHEN {_SHARED} > 0 AND {_SUSPENDED} >= {_SHARED} AND {_TERMS} = 0 THEN 'terminated'
+          WHEN {_OPEN_BREACHES} > 0 THEN 'violated'
+          WHEN {_SUSPENDED} > 0 THEN 'partially_active'
+          ELSE 'active' END) <> a.status
+"""
 
 
 class AgreementConsentError(ValueError):
@@ -276,8 +328,10 @@ def consent_status(
         active_grants, expiring_soon, classes}`` — ``status`` from
         :func:`~app.agreement_consent_model.aggregate_status`; each class
         ``{class_schema_id, project_slug, version_label, class_name, consented, active_grants,
-        expiring_soon, next_expiry}``, in the data-sharing definition's order. ``next_expiry`` is the
-        soonest an active grant ends, ``None`` when none is active or one never expires.
+        expiring_soon, next_expiry, suspended}``, in the data-sharing definition's order.
+        ``next_expiry`` is the soonest an active grant ends, ``None`` when none is active or one never
+        expires; ``suspended`` says a revocation took the class's last consent (CAG-2.5), and
+        ``classes_suspended`` counts those classes.
 
     Raises:
         AgreementNotFoundError: No such agreement in this workspace.
@@ -286,12 +340,13 @@ def consent_status(
     now = now or _now()
     soon = now + timedelta(days=EXPIRY_NOTICE_DAYS)
     rows = execute_query(
-        """
+        f"""
         SELECT ds.class_schema_id::text AS class_schema_id, ds.project_slug, ds.version_label, ds.class_name,
                COUNT(g.id) AS active_grants,
                COUNT(g.id) FILTER (WHERE g.expires_at <= %s) AS expiring_soon,
                BOOL_OR(g.id IS NOT NULL AND g.expires_at IS NULL) AS never_expires,
-               MIN(g.expires_at) AS next_expiry
+               MIN(g.expires_at) AS next_expiry,
+               BOOL_OR({CLASS_SUSPENDED}) AS suspended
           FROM apiome.agreement_data_sharing ds
           LEFT JOIN apiome.agreement_consent g
             ON g.tenant_id = ds.tenant_id AND g.agreement_id = ds.agreement_id
@@ -315,6 +370,7 @@ def consent_status(
             "active_grants": int(row["active_grants"] or 0),
             "expiring_soon": int(row["expiring_soon"] or 0),
             "next_expiry": None if row.get("never_expires") else row.get("next_expiry"),
+            "suspended": bool(row.get("suspended")),
         }
         for row in (dict(found) for found in rows)
     ]
@@ -328,6 +384,7 @@ def consent_status(
         "classes_consented": consented,
         "active_grants": sum(item["active_grants"] for item in classes),
         "expiring_soon": sum(item["expiring_soon"] for item in classes),
+        "classes_suspended": sum(1 for item in classes if item["suspended"]),
         "classes": classes,
     }
 
@@ -398,7 +455,10 @@ def record_consent(
         now: The current time (tests).
 
     Returns:
-        The new grant with its log (:func:`read_consent_grant`).
+        The new grant with its log (:func:`read_consent_grant`), plus ``moved`` — ``reinstate`` when the
+        grant gave the last suspended class its consent back and a partially active agreement became
+        active (:func:`app.agreement_lifecycle_store.reconcile_compliance`), else ``None`` — with
+        ``from_status`` and ``to_status`` (``None`` when nothing moved).
 
     Raises:
         AgreementNotFoundError: No such agreement.
@@ -459,7 +519,15 @@ def record_consent(
                 _label(actor),
             ),
         )
-        return read_consent_grant(_cursor_query(cursor), tenant_id, agreement_id, grant_id, now=now)
+        # CAG-2.5 (#6985): consent for a suspended class lifts the suspension. Imported here: the
+        # lifecycle store imports this module.
+        from .agreement_lifecycle_store import reconcile_compliance
+
+        moved = reconcile_compliance(cursor, tenant_id, agreement_id, locked, actor=actor)
+        query = _cursor_query(cursor)
+        grant = read_consent_grant(query, tenant_id, agreement_id, grant_id, now=now)
+        to_status = read_agreement(query, tenant_id, agreement_id)["status"] if moved else None
+        return {**grant, "moved": moved, "from_status": locked["status"], "to_status": to_status}
 
     return db._guarded_tx(work)
 
@@ -479,49 +547,6 @@ _END_GRANT = """
     ON CONFLICT (grant_id) WHERE status <> 'active' DO NOTHING
     RETURNING id::text AS id
 """
-
-
-def revoke_consent(
-    db: Any,
-    tenant_id: str,
-    agreement_id: str,
-    grant_id: str,
-    body: ConsentRevokeBody,
-    *,
-    actor: ConsumerActor,
-    now: Optional[datetime] = None,
-) -> Dict[str, Any]:
-    """Revoke an active grant: append a ``revoked`` entry with the reason.
-
-    Revoking is allowed whatever the agreement's status, so consent can always be withdrawn.
-
-    Returns:
-        The grant with its log, now ``revoked``.
-
-    Raises:
-        AgreementNotFoundError: No such agreement.
-        ConsentNotFoundError: No such grant on it.
-        AgreementConflictError: The grant has already ended (``consent_not_active``, with its status).
-    """
-    now = now or _now()
-
-    def work(cursor: Any) -> Dict[str, Any]:
-        query = _cursor_query(cursor)
-        grant = read_consent_grant(query, tenant_id, agreement_id, grant_id, now=now)
-        if grant["status"] != "active":
-            raise AgreementConflictError(
-                f"This consent grant is already {grant['status']}.",
-                code=CODE_CONSENT_NOT_ACTIVE,
-                status=grant["status"],
-            )
-        cursor.execute(_END_GRANT, ("revoked", body.reason, _user_id(actor), _label(actor), grant["id"]))
-        if cursor.fetchone() is None:
-            raise AgreementConflictError(
-                "This consent grant has already ended.", code=CODE_CONSENT_NOT_ACTIVE, status="ended"
-            )
-        return read_consent_grant(query, tenant_id, agreement_id, grant["id"], now=now)
-
-    return db._guarded_tx(work)
 
 
 def end_agreement_consent(cursor: Any, tenant_id: str, agreement_id: str, *, note: str) -> int:

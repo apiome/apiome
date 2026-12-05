@@ -26,6 +26,9 @@ import {
   recordConsent,
   revokeConsent,
   saveDataSharing,
+  listRecallNotices,
+  acknowledgeRecall,
+  confirmRecallDeletion,
   pickListQuery,
   readDashboard,
   readAgreement,
@@ -224,7 +227,7 @@ describe('consent (CAG-2.2)', () => {
     const { call, calls } = rest({ status: 201, body: { id: GRANT } });
     const answer = await recordConsent(call, ID, { granting_party: 'Northwind' });
     expect(answer).toEqual({ status: 201, body: { success: true, id: GRANT } });
-    await revokeConsent(call, ID, GRANT, 'Withdrawn');
+    await revokeConsent(call, ID, GRANT, { reason: 'Withdrawn', recall_deadline_days: 14 });
     expect(calls[0]).toEqual({
       method: 'POST',
       path: `agreements/${ID}/consent`,
@@ -234,7 +237,7 @@ describe('consent (CAG-2.2)', () => {
     expect(calls[1]).toEqual({
       method: 'POST',
       path: `agreements/${ID}/consent/${GRANT}/revoke`,
-      body: { reason: 'Withdrawn' },
+      body: { reason: 'Withdrawn', recall_deadline_days: 14 },
       headers: undefined,
     });
   });
@@ -244,11 +247,42 @@ describe('consent (CAG-2.2)', () => {
       rest({ status: 409, body: { detail: { code: 'consent_not_active', message: 'Already revoked.' } } }).call,
       ID,
       GRANT,
-      'x',
+      { reason: 'x' },
     );
     expect(refused.status).toBe(409);
     const down = await readConsentStatus(rest(null).call, ID);
     expect(down).toEqual({ status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } });
+  });
+});
+
+describe('recall (CAG-2.5)', () => {
+  const NOTICE = '70000000-0000-4000-8000-000000000001';
+  const GRANT = 'c0a50000-0000-4000-8000-000000000001';
+
+  it('reaches the recall routes with their bodies', async () => {
+    const { call, calls } = rest({ status: 200, body: { id: NOTICE } });
+    await listRecallNotices(call, ID, 'state=all&limit=200');
+    await listRecallNotices(call, ID, '');
+    await acknowledgeRecall(call, ID, NOTICE, { party: 'Globex' });
+    await confirmRecallDeletion(call, ID, GRANT, { party: 'Globex', evidence_url: 'https://x.example/1' });
+    expect(calls.map((entry) => `${entry.method} ${entry.path}`)).toEqual([
+      `GET agreements/${ID}/recall-notices?state=all&limit=200`,
+      `GET agreements/${ID}/recall-notices`,
+      `POST agreements/${ID}/recall-notices/${NOTICE}/acknowledge`,
+      `POST agreements/${ID}/consent/${GRANT}/confirm-deletion`,
+    ]);
+    expect(calls[2].body).toEqual({ party: 'Globex' });
+    expect(calls[3].body).toEqual({ party: 'Globex', evidence_url: 'https://x.example/1' });
+  });
+
+  it('passes a refusal through', async () => {
+    const refused = await acknowledgeRecall(
+      rest({ status: 422, body: { detail: { code: 'unknown_consumer_party', message: 'No.' } } }).call,
+      ID,
+      NOTICE,
+      { party: 'Acme' },
+    );
+    expect(refused.status).toBe(422);
   });
 });
 

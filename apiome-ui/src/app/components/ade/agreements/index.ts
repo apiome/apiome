@@ -31,3 +31,6 @@ export { RenewalSettings } from './RenewalSettings';
 export { RenewDialog } from './RenewDialog';
 export { OptOutDialog } from './OptOutDialog';
 export { UsageMonitor } from './UsageMonitor';
+export { RevokeConsentDialog } from './RevokeConsentDialog';
+export { RecallNotices } from './RecallNotices';
+export { RecallStepDialog } from './RecallStepDialog';

@@ -380,6 +380,11 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("GET", re.compile(_AGREEMENT_PATH + r"/usage(/(logs|compliance|settings))?/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
     ("POST", re.compile(_AGREEMENT_PATH + r"/usage/events/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("PUT", re.compile(_AGREEMENT_PATH + r"/usage/settings/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-2.5 (#6985): consent revocation and data recall (the revoke route is CAG-2.2's above).
+    # agreements:read lists and reads recall notices; agreements:write acknowledges one and confirms a deletion.
+    ("GET", re.compile(_AGREEMENT_PATH + r"/recall-notices(/[^/]+)?/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/recall-notices/[^/]+/acknowledge/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/consent/[^/]+/confirm-deletion/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),

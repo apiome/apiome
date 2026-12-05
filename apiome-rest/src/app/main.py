@@ -18,6 +18,16 @@ from .agent_invocation_export_routes import router as agent_invocation_export_ro
 from .agent_key_routes import router as agent_key_router
 from .agent_toolset_routes import router as agent_toolset_router
 from .agent_usage_routes import router as agent_usage_router
+from .agreement_consent_routes import router as agreement_consent_router
+from .agreement_data_sharing_routes import router as agreement_data_sharing_router
+from .agreement_lifecycle_routes import router as agreement_lifecycle_router
+from .agreement_negotiation_routes import router as agreement_negotiation_router
+from .agreement_recall_routes import router as agreement_recall_router
+from .agreement_renewal_routes import router as agreement_renewal_router
+from .agreement_routes import router as agreement_router
+from .agreement_signing_routes import router as agreement_signing_router
+from .agreement_template_routes import router as agreement_template_router
+from .agreement_usage_routes import router as agreement_usage_router
 from .api_check_suite_routes import router as api_check_suite_router
 from .api_plan_routes import router as api_plan_router
 from .api_product_routes import router as api_product_router
@@ -58,8 +68,21 @@ from .consumer_contract_routes import router as consumer_contract_router
 from .consumer_feedback_routes import router as consumer_feedback_router
 from .consumer_pact_export_routes import router as consumer_pact_export_router
 from .consumption_index_routes import router as consumption_index_router
+from .contract_badge_routes import public_router as contract_public_badge_router
+from .contract_badge_routes import router as contract_badge_router
+from .contract_check_routes import router as contract_check_router
+from .contract_exchange_routes import router as contract_exchange_router
+from .contract_file_routes import router as contract_file_router
+from .contract_file_routes import schema_router as contract_file_schema_router
+from .contract_public_check_routes import router as contract_public_check_router
+from .contract_routes import router as contract_router
+from .contract_run_routes import router as contract_run_router
+from .contract_run_routes import workspace_router as contract_workspace_run_router
 from .contract_runner_routes import router as contract_runner_router
+from .contract_seed_routes import router as contract_seed_router
+from .contract_settings_routes import router as contract_settings_router
 from .contract_suite_routes import router as contract_suite_router
+from .contract_trace_routes import router as contract_trace_router
 from .database import ConnectionPoolExhausted, StatementTimeout, db
 from .deploy_gate_routes import router as deploy_gate_router
 from .deploy_gate_routes import tenant_router as deploy_gate_tenant_router
@@ -108,13 +131,13 @@ from .mcp_catalog_digest_routes import router as mcp_catalog_digest_router
 from .mcp_catalog_routes import mcp_endpoints_router
 from .mcp_categorization_routes import router as mcp_categorization_router
 from .mcp_collection_routes import router as mcp_collection_router
+from .mcp_contract_routes import router as mcp_contract_router
 from .mcp_credential_crypto import validate_credential_encryption_keys
 from .mcp_endpoint_note_routes import router as mcp_endpoint_note_router
 from .mcp_export_routes import router as mcp_export_router
 from .mcp_feed_routes import router as mcp_feed_router
 from .mcp_key_routes import router as mcp_key_router
 from .mcp_manifest_routes import router as mcp_manifest_router
-from .mcp_contract_routes import router as mcp_contract_router
 from .mcp_pact_routes import router as mcp_pact_router
 from .mcp_policy_routes import router as mcp_policy_router
 from .mcp_probe_routes import router as mcp_probe_router
@@ -148,15 +171,14 @@ from .pact_broker_matrix_routes import router as pact_broker_matrix_router
 from .pact_broker_routes import router as pact_broker_router
 from .pact_broker_verification_routes import router as pact_broker_verification_router
 from .pact_broker_webhook_routes import router as pact_broker_webhook_router
+from .pact_capture_routes import router as pact_capture_router
 from .pact_check_routes import router as pact_check_router
-from .pact_generate_routes import router as pact_generate_router
-from .pact_generate_source_routes import router as pact_generate_source_router
-from .pact_recording_routes import router as pact_recording_router
-from .pact_stub_routes import router as pact_stub_router
 from .pact_commit_status_routes import router as pact_commit_status_router
 from .pact_comparison_routes import router as pact_comparison_router
 from .pact_contract_settings_routes import router as pact_contract_settings_router
 from .pact_deployment_routes import router as pact_deployment_router
+from .pact_generate_routes import router as pact_generate_router
+from .pact_generate_source_routes import router as pact_generate_source_router
 from .pact_health_routes import router as pact_health_router
 from .pact_integrations_routes import router as pact_integrations_router
 from .pact_migration_routes import router as pact_migration_router
@@ -164,11 +186,12 @@ from .pact_migration_run_routes import router as pact_migration_run_router
 from .pact_postman_routes import router as pact_postman_router
 from .pact_provider_scaffold_routes import router as pact_provider_scaffold_router
 from .pact_provider_state_routes import router as pact_provider_state_router
+from .pact_recording_routes import router as pact_recording_router
 from .pact_remediation_routes import router as pact_remediation_router
-from .pact_capture_routes import router as pact_capture_router
-from .pact_setup_routes import router as pact_setup_router
 from .pact_retention_routes import router as pact_retention_router
 from .pact_secret_routes import router as pact_secret_router
+from .pact_setup_routes import router as pact_setup_router
+from .pact_stub_routes import router as pact_stub_router
 from .pact_suite_routes import router as pact_suite_router
 from .pact_verification_ops_routes import router as pact_verification_ops_router
 from .pact_verifier_routes import router as pact_verifier_router
@@ -195,28 +218,6 @@ from .provider_contract_check_routes import router as provider_contract_check_ro
 from .provider_contract_routes import router as provider_contract_router
 from .provider_verification_routes import router as provider_verification_router
 from .public_types_routes import router as public_types_router
-from .contract_check_routes import router as contract_check_router
-from .contract_public_check_routes import router as contract_public_check_router
-from .contract_trace_routes import router as contract_trace_router
-from .contract_routes import router as contract_router
-from .agreement_consent_routes import router as agreement_consent_router
-from .agreement_data_sharing_routes import router as agreement_data_sharing_router
-from .agreement_lifecycle_routes import router as agreement_lifecycle_router
-from .agreement_negotiation_routes import router as agreement_negotiation_router
-from .agreement_renewal_routes import router as agreement_renewal_router
-from .agreement_usage_routes import router as agreement_usage_router
-from .agreement_routes import router as agreement_router
-from .agreement_signing_routes import router as agreement_signing_router
-from .agreement_template_routes import router as agreement_template_router
-from .contract_badge_routes import public_router as contract_public_badge_router
-from .contract_badge_routes import router as contract_badge_router
-from .contract_run_routes import router as contract_run_router
-from .contract_run_routes import workspace_router as contract_workspace_run_router
-from .contract_settings_routes import router as contract_settings_router
-from .contract_exchange_routes import router as contract_exchange_router
-from .contract_file_routes import router as contract_file_router
-from .contract_seed_routes import router as contract_seed_router
-from .contract_file_routes import schema_router as contract_file_schema_router
 from .push_webhook_crypto import validate_webhook_signing_key
 from .push_webhook_delivery import process_due_push_webhook_deliveries
 from .push_webhook_subscriptions_routes import router as push_webhook_subscriptions_router
@@ -534,6 +535,8 @@ app.include_router(agreement_consent_router)
 app.include_router(agreement_renewal_router)
 # agreement_usage_router: data usage monitoring against an agreement's data sharing (CAG-2.4, #6984).
 app.include_router(agreement_usage_router)
+# agreement_recall_router: data recall notices a consent revocation sends (CAG-2.5, #6985).
+app.include_router(agreement_recall_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
 # agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).

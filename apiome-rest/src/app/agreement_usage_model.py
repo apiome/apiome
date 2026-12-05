@@ -80,7 +80,7 @@ EXCEEDED_PERCENT = 100
 LIMIT_KEY = {"read": "reads_per_day", "write": "writes_per_day", "export": "exports_per_day"}
 
 #: The statuses whose agreement takes usage reports: the data sharing is in force.
-USAGE_OPEN_STATUSES = ("active", "violated")
+USAGE_OPEN_STATUSES = ("active", "violated", "partially_active")
 
 #: How many events one report carries at most.
 MAX_EVENTS_PER_REPORT = 500

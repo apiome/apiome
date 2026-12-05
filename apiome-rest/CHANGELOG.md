@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.952.0] - 2026-12-04
+
+### Added
+- **Agreements: consent revocation and data recall (CAG-2.5, #6985).** OpenAPI 1.773.0, apiome-db V490. Revoking a
+  consent grant now sets off a cascade, in the revocation's own transaction.
+  - **Revocation**: `POST …/consent/{grant_id}/revoke` keeps the mandatory `reason` and records who and when, and takes
+    `recall_deadline_days` (1–365, default 30). It answers the grant with `recall_notice`, `agreement_status` and
+    `moved` (`ConsentRevocationOut`).
+  - **Data recall**: one notice per revoked grant goes to the agreement's consumer parties (the participants are
+    emailed): delete or return the data shared under the grant by `deadline_at`. `GET …/recall-notices`
+    (`state=open` by default, `overdue`, `completed`, `all`; paged) and `GET …/recall-notices/{notice_id}`; each notice
+    reads `pending`, `acknowledged`, `completed` (`late` after the deadline) or `overdue`. New table
+    `agreement_recall_notice` (each step written once).
+  - **The consumer's steps**: `POST …/recall-notices/{notice_id}/acknowledge` and
+    `POST …/consent/{grant_id}/confirm-deletion` (optional `note`, `evidence_url`) — `party` must name a `consumer`
+    party of the agreement (`422 unknown_consumer_party`); each once (`409 recall_already_acknowledged` /
+    `recall_already_completed`). Confirming also acknowledges.
+  - **Escalation**: the lifecycle engine escalates a notice not confirmed by its deadline — it opens a breach
+    (`term_id` `consent-recall/<notice id>`), so an agreement in effect becomes `violated`, emails the workspace's
+    owners and administrators, and audits `agreements.recall.escalate` as the engine (`recalls_escalated`).
+  - **Suspension and the `partially_active` status**: a shared class whose last active grant is revoked is
+    `suspended` (consent status `classes[].suspended` / `classes_suspended`, data-sharing elements and the spec's
+    shares). An agreement in effect with a suspended class becomes `partially_active` (event `suspend`); new consent
+    for the class brings it back to `active` (`reinstate`); when every shared class is suspended and the agreement
+    has no clause it is `terminated`. `partially_active` counts as in effect everywhere (consent, usage, breaches,
+    renewal, expiry), and `POST …/terminate` accepts it. The engine's compliance step settles a status that
+    disagrees with the suspensions; its result adds `suspended`, `reinstated` and `terminated`.
+  - Audit `agreements.recall.acknowledge` / `.confirm_deletion` (with `party`), `recall_notice_id` on
+    `agreements.consent.revoke`; a status move a revocation, a recording, a breach or a usage report makes is audited
+    with the status it actually left. API key scopes and permission matrix rows `recall-*`.
+
 ## [1.951.0] - 2026-12-04
 
 ### Added

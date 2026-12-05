@@ -3,13 +3,13 @@
 /**
  * One consent grant — CAG-2.2 (#6982): what it covers, who granted it and how, its evidence links,
  * its log (the grant, and the revocation or expiry that ended it) and, while it is active,
- * **Revoke consent** with a required reason. Revoking appends an entry; nothing is edited.
+ * **Revoke consent**, which hands the grant to the revocation confirm (`RevokeConsentDialog`,
+ * CAG-2.5 #6985: reason, deletion deadline, data recall). Revoking appends an entry; nothing is edited.
  */
 
 import * as React from 'react';
 import { ExternalLink, RefreshCw } from 'lucide-react';
 import {
-  Alert,
   Badge,
   Button,
   Dialog,
@@ -20,8 +20,6 @@ import {
   DialogHeader,
   DialogTitle,
   EmptyState,
-  FormField,
-  Textarea,
 } from '@/app/components/ui';
 import {
   COLLECTION_METHODS,
@@ -31,7 +29,7 @@ import {
   formatConsentDay,
   type ConsentGrantDetail,
 } from '@lib/agreement-consent';
-import { fetchConsentGrant, revokeConsentGrant } from './agreementsApi';
+import { fetchConsentGrant } from './agreementsApi';
 
 /** What an entry of the log says happened. */
 const ENTRY_WORDS = { active: 'Granted', revoked: 'Revoked', expired: 'Expired' } as const;
@@ -40,27 +38,22 @@ const ENTRY_WORDS = { active: 'Granted', revoked: 'Revoked', expired: 'Expired' 
  * The dialog.
  *
  * @param props - The agreement's id; the grant to show (`grantId`, `null` when closed);
- *   `onOpenChange`; `onRevoked`, called after a revocation so the tab reloads.
+ *   `onOpenChange`; `onRevoke`, called with an active grant when **Revoke consent** is chosen.
  * @returns The dialog.
  */
 export function ConsentGrantDialog({
   agreementId,
   grantId,
   onOpenChange,
-  onRevoked,
+  onRevoke,
 }: {
   agreementId: string;
   grantId: string | null;
   onOpenChange: (open: boolean) => void;
-  onRevoked: () => void;
+  onRevoke: (grant: ConsentGrantDetail) => void;
 }) {
   const [grant, setGrant] = React.useState<ConsentGrantDetail | null>(null);
   const [failure, setFailure] = React.useState<string | null>(null);
-  const [revoking, setRevoking] = React.useState(false);
-  const [reason, setReason] = React.useState('');
-  const [tried, setTried] = React.useState(false);
-  const [busy, setBusy] = React.useState(false);
-  const [revokeFailure, setRevokeFailure] = React.useState<string | null>(null);
 
   const load = React.useCallback(async () => {
     if (!grantId) return;
@@ -72,37 +65,14 @@ export function ConsentGrantDialog({
 
   React.useEffect(() => {
     setGrant(null);
-    setRevoking(false);
-    setReason('');
-    setTried(false);
-    setRevokeFailure(null);
     void load();
   }, [load]);
-
-  const reasonProblem = reason.trim() ? undefined : 'Say why consent is revoked.';
-
-  const revoke = async (event: React.FormEvent) => {
-    event.preventDefault();
-    setTried(true);
-    if (!grant || reasonProblem) return;
-    setBusy(true);
-    setRevokeFailure(null);
-    const answer = await revokeConsentGrant(agreementId, grant.id, reason.trim());
-    setBusy(false);
-    if (!answer.ok) {
-      setRevokeFailure(answer.message);
-      return;
-    }
-    setGrant(answer.grant);
-    setRevoking(false);
-    onRevoked();
-  };
 
   const status = grant ? CONSENT_STATUSES[grant.status] : null;
   return (
     <Dialog open={grantId !== null} onOpenChange={onOpenChange}>
       <DialogContent data-testid="agr-consent-grant-dialog">
-        <form onSubmit={revoke} noValidate className="agr-dialog-form">
+        <div className="agr-dialog-form">
           <DialogHeader>
             <DialogTitle>{grant ? grant.granting_party : 'Consent grant'}</DialogTitle>
             <DialogDescription>
@@ -208,69 +178,25 @@ export function ConsentGrantDialog({
                     ))}
                   </ol>
                 </section>
-                {revoking ? (
-                  <>
-                    {revokeFailure ? (
-                      <Alert variant="danger" data-testid="agr-consent-revoke-failure">
-                        {revokeFailure}
-                      </Alert>
-                    ) : null}
-                    <FormField
-                      label="Reason for revoking"
-                      htmlFor="agr-consent-revoke-reason"
-                      required
-                      helperText="Kept in the consent log and the exported audit trail."
-                      error={tried ? reasonProblem : undefined}
-                    >
-                      <Textarea
-                        id="agr-consent-revoke-reason"
-                        rows={2}
-                        maxLength={1000}
-                        value={reason}
-                        onChange={(event) => setReason(event.target.value)}
-                        data-testid="agr-consent-revoke-reason"
-                      />
-                    </FormField>
-                  </>
-                ) : null}
               </>
             )}
           </DialogBody>
           <DialogFooter>
-            {revoking ? (
-              <>
-                <Button type="button" variant="ghost" onClick={() => setRevoking(false)}>
-                  Keep consent
-                </Button>
-                <Button
-                  type="submit"
-                  variant="danger"
-                  disabled={busy}
-                  title={busy ? 'Revoking the consent…' : undefined}
-                  data-testid="agr-consent-revoke-confirm"
-                >
-                  Revoke consent
-                </Button>
-              </>
-            ) : (
-              <>
-                {grant?.status === 'active' ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setRevoking(true)}
-                    data-testid="agr-consent-revoke"
-                  >
-                    Revoke consent
-                  </Button>
-                ) : null}
-                <Button type="button" onClick={() => onOpenChange(false)}>
-                  Close
-                </Button>
-              </>
-            )}
+            {grant?.status === 'active' ? (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => onRevoke(grant)}
+                data-testid="agr-consent-revoke"
+              >
+                Revoke consent
+              </Button>
+            ) : null}
+            <Button type="button" onClick={() => onOpenChange(false)}>
+              Close
+            </Button>
           </DialogFooter>
-        </form>
+        </div>
       </DialogContent>
     </Dialog>
   );

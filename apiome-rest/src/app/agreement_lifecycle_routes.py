@@ -46,9 +46,6 @@ __all__ = ["router"]
 
 router = APIRouter(prefix="/v1/tenants", tags=["agreements"])
 
-#: What each automatic move of a breach call does to the agreement's status: move → (from, to).
-_MOVES = {"violate": ("active", "violated"), "restore": ("violated", "active")}
-
 
 # ---------------------------------------------------------------------------------------- models
 
@@ -93,8 +90,9 @@ class AgreementBreachChangeOut(AgreementBreachOut):
     moved: Optional[Literal["violate", "restore"]] = Field(
         default=None,
         description=(
-            "The status move the call made: `violate` (`active` → `violated`), `restore` (`violated` → `active`) "
-            "or `null` when the status did not change."
+            "The status move the call made: `violate` (`active` or `partially_active` → `violated`), `restore` "
+            "(`violated` → `active`, or `partially_active` while a shared class is still suspended, CAG-2.5) or "
+            "`null` when the status did not change."
         ),
     )
 
@@ -121,7 +119,9 @@ def _changed(auth_data: Dict[str, Any], action: str, agreement_id: str, result: 
     Returns:
         The breach with ``agreement_status`` and ``moved``.
     """
-    from_status, to_status = _MOVES.get(result["moved"] or "", (None, None))
+    moved = bool(result["moved"])
+    from_status = result.get("from_status") if moved else None
+    to_status = result["agreement"]["status"] if moved else None
     record_agreement_audit(
         db,
         auth_data,
@@ -215,7 +215,7 @@ def list_agreement_breaches(
         "`422 unknown_term` otherwise), `observed` what was measured, `note` what happened and `occurred_at` "
         "when (now when left out; `422 occurred_in_future` for a later time). Apiome does not measure SLAs "
         "itself, so this is how a person or a monitoring tool flags a violation.\n\n"
-        "Only an agreement in effect takes a breach (`active` or `violated`; otherwise "
+        "Only an agreement in effect takes a breach (`active`, `partially_active` or `violated`; otherwise "
         "`409 agreement_not_in_effect`). The breach is open until it is resolved, and an `active` agreement "
         "becomes `violated` in the same call (`moved: violate`, logged as a `violate` event). "
         "Requires `agreements:edit`; API keys need `agreements:write`."
