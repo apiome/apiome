@@ -68,7 +68,7 @@ function SharedClasses({ summary, agreementId }: { summary: ConsentSummary; agre
       <EmptyState
         variant="compact"
         title="This agreement shares no schema class"
-        description="Consent is recorded for the classes an agreement shares. Name them on the Data sharing tab first."
+        description="Consent covers the classes an agreement shares. Name them on the Data sharing tab."
         action={
           <Button asChild variant="soft">
             <Link href={agreementTabHref(agreementId, 'data-sharing')}>Open Data sharing</Link>
