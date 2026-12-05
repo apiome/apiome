@@ -1,6 +1,6 @@
 ---
 title: "Agreements"
-description: "REST endpoints tagged agreements: 33 operations."
+description: "REST endpoints tagged agreements: 39 operations."
 sidebar_position: 8
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.769.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.770.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `agreements` · 33 operations
+Tag: `agreements` · 39 operations
 
 ## `GET /v1/tenants/{tenant_slug}/agreement-templates` {#list-agreement-templates-v1-tenants-tenant-slug-agreement-templates-get}
 
@@ -570,6 +570,169 @@ Request body for comment on an agreement in review.
 | Status | Description | Body |
 | --- | --- | --- |
 | 201 | Successful response for comment on an agreement in review. | `application/json` [`AgreementCommentOut`](#schema-agreementcommentout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent` {#list-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-get}
+
+**List an agreement's consent grants**
+
+The consent grants recorded for the agreement's shared classes, newest first, each with its status: `active`, `revoked` or `expired` (an active grant past its `expires_at` already reads `expired`; the lifecycle engine appends its `expired` entry within the hour). `status` keeps one status, `class_schema_id` one shared class. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `list_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `status` | query | enum `"active"`, `"revoked"`, `"expired"` or null | no | Keep only grants of this status. |
+| `class_schema_id` | query | string or null | no | Keep only grants for this class. |
+| `limit` | query | integer | no | Page size. |
+| `cursor` | query | string or null | no | The previous page's `next_cursor`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list an agreement's consent grants. | `application/json` [`ConsentGrantPage`](#schema-consentgrantpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent` {#record-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-post}
+
+**Record consent**
+
+Record one consent grant for a class the agreement shares: `class_schema_id` names an element of its data sharing (`422 unknown_shared_class` otherwise), `granting_party` and `granting_party_kind` (`organization` or `data_subject`) who granted it, `collection_method` how (`explicit_opt_in`, `implied`, `contractual_obligation`), `granted_at` when (now when left out; `422 granted_in_future`), `expires_at` until when (`422 expiry_before_grant` when not after the grant) and `evidence_urls` up to 10 links to a signed form or a confirming email. Only an agreement in review or in effect takes consent (`409 agreement_not_open_for_consent`). The log is append-only: the grant is never edited. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `record_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for record consent.
+
+- `application/json` — [`ConsentGrantBody`](#schema-consentgrantbody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for record consent. | `application/json` [`ConsentGrantDetailOut`](#schema-consentgrantdetailout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/export` {#export-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-export-get}
+
+**Export an agreement's consent audit trail**
+
+Every entry of the agreement's consent log, oldest first, as a download for compliance reporting: `format=csv` (default; columns `entry_id`, `grant_id`, `status`, `recorded_at`, `recorded_by`, `project_slug`, `version_label`, `class_name`, `class_schema_id`, `granting_party`, `granting_party_kind`, `granting_party_reference`, `collection_method`, `granted_at`, `expires_at`, `evidence_urls`, `note`; evidence URLs joined by `;`) or `format=json` (`format: apiome.agreement-consent-log/v1`, the agreement and `entries`). Each entry repeats what its grant covered, so a revocation or an expiry reads on its own. At most 50,000 entries: a longer log is cut (`X-Apiome-Truncated: true`, `truncated` in JSON). Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `export_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent_export_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `format` | query | enum `"csv"`, `"json"` | no | `csv` or `json`. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for export an agreement's consent audit trail. | `text/csv` string; `application/json` object |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/status` {#read-agreement-consent-status-v1-tenants-tenant-slug-agreements-agreement-id-consent-status-get}
+
+**Read an agreement's consent status**
+
+How consent stands: per class the agreement's data sharing names, whether it has an active grant, how many, how many expire within 30 days and the soonest expiry; for the agreement, `all_consented`, `partial`, `missing` or `no_data_sharing`. `accepts_consent` says whether new consent can be recorded. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_consent_status_v1_tenants__tenant_slug__agreements__agreement_id__consent_status_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read an agreement's consent status. | `application/json` [`ConsentStatusOut`](#schema-consentstatusout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}` {#read-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-grant-id-get}
+
+**Read a consent grant**
+
+One consent grant with every entry of its log, oldest first: the grant and, once it has ended, the `revoked` or `expired` entry with its reason. Requires `agreements:view`; API keys need `agreements:read`.
+
+Operation id: `read_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `grant_id` | path | string | yes | The consent grant's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for read a consent grant. | `application/json` [`ConsentGrantDetailOut`](#schema-consentgrantdetailout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/agreements/{agreement_id}/consent/{grant_id}/revoke` {#revoke-agreement-consent-v1-tenants-tenant-slug-agreements-agreement-id-consent-grant-id-revoke-post}
+
+**Revoke consent**
+
+Revoke an active consent grant, with a `reason`: a `revoked` entry is appended to the log and the grant reads `revoked` from then on. Consent can be revoked whatever the agreement's status. A grant that has already been revoked or has expired answers `409 consent_not_active`. Requires `agreements:edit`; API keys need `agreements:write`.
+
+Operation id: `revoke_agreement_consent_v1_tenants__tenant_slug__agreements__agreement_id__consent__grant_id__revoke_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `agreement_id` | path | string | yes | The agreement's id. |
+| `grant_id` | path | string | yes | The consent grant's id. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for revoke consent.
+
+- `application/json` — [`ConsentRevokeBody`](#schema-consentrevokebody)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for revoke consent. | `application/json` [`ConsentGrantDetailOut`](#schema-consentgrantdetailout) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/agreements/{agreement_id}/data-sharing` {#read-agreement-data-sharing-v1-tenants-tenant-slug-agreements-agreement-id-data-sharing-get}
@@ -1294,6 +1457,83 @@ One page of an agreement's versions, newest first.
 | --- | --- | --- | --- |
 | `items` | array of [`AgreementVersionOut`](#schema-agreementversionout) | yes | Items. |
 | `next_cursor` | string or null | no | Next Cursor. |
+
+### `ConsentGrantBody` {#schema-consentgrantbody}
+
+The body of ``POST …/agreements/{id}/consent``: one consent grant for one shared class.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `class_schema_id` | string | yes | The shared class the consent covers: an element's `class_schema_id` from `GET …/data-sharing`. |
+| `granting_party` | string | yes | Who granted consent: the data subject's or the organization's name. |
+| `granting_party_kind` | enum `"organization"`, `"data_subject"` | yes | `organization`, or `data_subject` for a person whose data is shared. |
+| `granting_party_reference` | string or null | no | An outside reference for the party, such as a CRM or customer id. |
+| `collection_method` | enum `"explicit_opt_in"`, `"implied"`, `"contractual_obligation"` | yes | How consent was collected: `explicit_opt_in`, `implied` or `contractual_obligation`. |
+| `granted_at` | string (date-time) or null | no | When consent was given; now when left out. Not in the future. |
+| `expires_at` | string (date-time) or null | no | When consent ends; never when left out. After `granted_at`. |
+| `evidence_urls` | array of string | no | Links to the evidence — a signed form, a confirming email — `http` or `https`, up to 10. |
+| `note` | string or null | no | A note on the grant. |
+
+### `ConsentGrantDetailOut` {#schema-consentgrantdetailout}
+
+One grant with every entry of its log, oldest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `id` | string | yes | The grant's id. |
+| `class_schema_id` | string | yes | The shared class the consent covers. |
+| `project_slug` | string | yes | Project Slug. |
+| `version_label` | string | yes | Version Label. |
+| `class_name` | string | yes | Class Name. |
+| `granting_party` | string | yes | Granting Party. |
+| `granting_party_kind` | enum `"organization"`, `"data_subject"` | yes | Granting Party Kind. |
+| `granting_party_reference` | string or null | no | Granting Party Reference. |
+| `collection_method` | enum `"explicit_opt_in"`, `"implied"`, `"contractual_obligation"` | yes | Collection Method. |
+| `granted_at` | string (date-time) | yes | Granted At timestamp (ISO 8601). |
+| `expires_at` | string (date-time) or null | no | `null`: the consent never expires. |
+| `evidence_urls` | array of string | yes | Evidence Urls. |
+| `note` | string or null | no | Note. |
+| `recorded_by` | string or null | no | Recorded By. |
+| `recorded_at` | string (date-time) | yes | Recorded At timestamp (ISO 8601). |
+| `status` | enum `"active"`, `"revoked"`, `"expired"` | yes | `active`, `revoked` or `expired` — an active grant past its expiry already reads `expired`. |
+| `expiring_soon` | boolean | yes | An active grant that expires within 30 days. |
+| `ended_at` | string (date-time) or null | no | When the grant was revoked or expired. |
+| `ended_by` | string or null | no | Ended By. |
+| `ended_reason` | string or null | no | The revocation reason, or the expiry note. |
+| `entries` | array of `ConsentEntryOut` | yes | Entries. |
+
+### `ConsentGrantPage` {#schema-consentgrantpage}
+
+One page of an agreement's consent grants, newest first.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `items` | array of `ConsentGrantOut` | yes | Items. |
+| `next_cursor` | string or null | no | Send as `cursor` for the next page. |
+
+### `ConsentRevokeBody` {#schema-consentrevokebody}
+
+The body of ``POST …/consent/{grant_id}/revoke``.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `reason` | string | yes | Why consent is revoked, in words. Kept in the audit trail. |
+
+### `ConsentStatusOut` {#schema-consentstatusout}
+
+An agreement's consent status.
+
+| Property | Type | Required | Description |
+| --- | --- | --- | --- |
+| `agreement_id` | string | yes | Agreement ID. |
+| `agreement_status` | enum `"draft"`, `"in_review"`, `"active"`, `"expired"`, `"terminated"`, `"violated"` | yes | Agreement Status. |
+| `accepts_consent` | boolean | yes | Whether new consent can be recorded (in review or in effect). |
+| `status` | enum `"all_consented"`, `"partial"`, `"missing"`, `"no_data_sharing"` | yes | `all_consented`: every shared class has an active grant; `partial`: some do; `missing`: none do; `no_data_sharing`: the agreement shares no class. |
+| `classes_total` | integer | yes | Classes Total. |
+| `classes_consented` | integer | yes | Classes Consented. |
+| `active_grants` | integer | yes | Active Grants. |
+| `expiring_soon` | integer | yes | Expiring Soon. |
+| `classes` | array of `ConsentClassOut` | yes | Classes. |
 
 ### `DataSharingBody` {#schema-datasharingbody}
 

@@ -3,7 +3,7 @@
 // (#6978): the Negotiate tab — approvals, clause comments, proposals and history; CAG-1.5 (#6979):
 // the Sign tab — the read-only agreement, the signature block and the signature record; CAG-1.6
 // (#6980): the dashboard, which replaced the plain list; CAG-2.1 (#6981): the Data sharing tab and
-// its schema picker.
+// its schema picker; CAG-2.2 (#6982): the Consent tab and its dialogs.
 export { AgreementsDashboard } from './AgreementsDashboard';
 export { AgreementFrame, type AgreementFrameApi, type AgreementTab } from './AgreementFrame';
 export { TermsEditor } from './TermsEditor';
@@ -23,3 +23,6 @@ export { NegotiationHistory } from './NegotiationHistory';
 export { SigningView } from './SigningView';
 export { DataSharingEditor } from './DataSharingEditor';
 export { SchemaPickerDialog } from './SchemaPickerDialog';
+export { ConsentTracker } from './ConsentTracker';
+export { RecordConsentDialog } from './RecordConsentDialog';
+export { ConsentGrantDialog } from './ConsentGrantDialog';

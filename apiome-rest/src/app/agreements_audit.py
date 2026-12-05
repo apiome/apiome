@@ -20,6 +20,8 @@ Action                           When
 ``agreements.breach.resolve``    A reported breach is resolved (CAG-1.6).
 ``agreements.data_sharing.define``  A draft's data sharing is defined (CAG-2.1, #6981; a new version).
 ``agreements.data_sharing.update``  A draft's data sharing is replaced or removed (CAG-2.1; a new version).
+``agreements.consent.record``    A consent grant for a shared class is recorded (CAG-2.2, #6982).
+``agreements.consent.revoke``    A consent grant is revoked (CAG-2.2; a new log entry).
 ``agreements.template.create``   A custom agreement template is saved (CAG-1.3, #6977).
 ===============================  ==============================================================
 
@@ -29,8 +31,10 @@ is at and, for a move, the status it went from and to — never the terms themse
 an approval or a signature names its ``party`` and a comment its ``comment_id`` — never the comment's
 text, and never the signer's address (it stays in ``agreement_signature``). A breach's row names its
 ``breach_id`` and, when reporting or resolving it moved the agreement (``active`` ⇄ ``violated``), the
-status it went from and to — never the breach's note. The lifecycle engine's own moves (``expire``,
-``violate``, ``restore``) have no caller to audit: they are ``agreement_event`` rows.
+status it went from and to — never the breach's note. A consent row names its ``consent_id`` (the
+grant) — never the granting party or the reason, which stay in ``agreement_consent``. The lifecycle
+engine's own moves (``expire``, ``violate``, ``restore``) and consent expiries have no caller to
+audit: they are ``agreement_event`` rows and ``expired`` entries of the consent log.
 A template's row targets ``agreement_template/{id}`` and names the agreement it was saved from, if
 any. Auditing is best-effort: a failed insert is logged and never fails the change.
 ``docs/agreements-permission-matrix.json`` names the action each write route records.
@@ -63,6 +67,8 @@ AUDIT_ACTIONS = (
     "agreements.breach.resolve",
     "agreements.data_sharing.define",
     "agreements.data_sharing.update",
+    "agreements.consent.record",
+    "agreements.consent.revoke",
     "agreements.template.create",
 )
 
@@ -80,6 +86,7 @@ def record_agreement_audit(
     party: Optional[str] = None,
     comment_id: Optional[str] = None,
     breach_id: Optional[str] = None,
+    consent_id: Optional[str] = None,
 ) -> bool:
     """Append one ``access_audit`` row for an agreement write that has happened (best-effort).
 
@@ -95,6 +102,7 @@ def record_agreement_audit(
         party: For an approval or a signature, the party it is for.
         comment_id: For a comment, its id.
         breach_id: For a breach, its id.
+        consent_id: For a consent action, the grant's id.
 
     Returns:
         ``True`` when the row was written; ``False`` when there was no tenant or the insert failed.
@@ -127,6 +135,8 @@ def record_agreement_audit(
         detail["comment_id"] = str(comment_id)
     if breach_id:
         detail["breach_id"] = str(breach_id)
+    if consent_id:
+        detail["consent_id"] = str(consent_id)
     target = f"agreement_template/{template_id}" if is_template else f"agreement/{agreement_id}"
 
     tenant_id = auth_data.get("tenant_id")

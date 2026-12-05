@@ -1343,6 +1343,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['schema', 'class', 'property', 'access level', 'aggregate only', 'encryption at rest', 'no export', 'retention', 'spec', 'export'],
   },
   {
+    id: 'consent-tracking',
+    title: 'Consent tracking',
+    summary: 'Record, revoke and export consent for the data an agreement shares.',
+    page: 'apiome-docs/docs/ship/agreements/consent-tracking.mdx',
+    section: 'reference',
+    keywords: ['data subject', 'granting party', 'opt-in', 'revoke', 'expiry', 'evidence', 'audit trail', 'export', 'compliance'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

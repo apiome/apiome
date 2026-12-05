@@ -365,6 +365,11 @@ _API_KEY_SCOPE_ALLOWLIST: Sequence[tuple[str, re.Pattern[str], str]] = (
     ("GET", re.compile(_AGREEMENT_PATH + r"/data-sharing(/spec)?/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
     ("POST", re.compile(_AGREEMENT_PATH + r"/data-sharing/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     ("PUT", re.compile(_AGREEMENT_PATH + r"/data-sharing/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    # CAG-2.2 (#6982): consent tracking. agreements:read lists grants, reads one, the status and the export;
+    # agreements:write records and revokes.
+    ("GET", re.compile(_AGREEMENT_PATH + r"/consent(/[^/]+)?/?$"), API_KEY_SCOPE_AGREEMENTS_READ),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/consent/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
+    ("POST", re.compile(_AGREEMENT_PATH + r"/consent/[^/]+/revoke/?$"), API_KEY_SCOPE_AGREEMENTS_WRITE),
     # CAG-1.3 (#6977): agreement templates. Reads with agreements:read; saving a custom template and
     # creating a draft from one with agreements:write.
     ("GET", re.compile(_AGREEMENT_TEMPLATES_PATH + r"/?$"), API_KEY_SCOPE_AGREEMENTS_READ),

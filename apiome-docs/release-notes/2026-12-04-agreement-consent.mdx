@@ -1,0 +1,26 @@
+---
+slug: agreement-consent
+title: "Track consent for the data an agreement shares"
+description: "Record, revoke and export consent per shared schema class, with expiry notices."
+authors: [apiome]
+---
+
+An agreement that shares data can now record who agreed to it, in a log nobody can rewrite.
+
+{/* truncate */}
+
+- **Consent tab**: open an agreement and **click "Consent"**. A summary says whether every shared
+  class has consent (**All consented**, **Partial** or **Missing**), and the **Consent log** lists
+  every grant with its party, method and status. See [Consent tracking](/ship/agreements/consent-tracking).
+- **Record consent**: per shared class, record who granted it — an organization or a data subject —
+  how (**Explicit opt-in**, **Implied** or **Contractual obligation**), when, until when, and links to
+  the evidence. Available while the agreement is in review or in effect.
+- **Append-only**: a grant is never edited. **Revoke consent** asks for a reason and adds an entry;
+  an expired grant gets one too.
+- **Expiry notices**: the people who worked on the agreement are emailed 30 days before a grant
+  expires and when it has expired, unless the party has already renewed it.
+- **Export the audit trail**: **Export CSV** and **Export JSON** download the whole consent log for
+  compliance reporting. See [Export the audit trail](/ship/agreements/consent-tracking#export-the-audit-trail).
+- **REST API**: `POST` and `GET …/agreements/{id}/consent`, `GET …/consent/status`,
+  `GET …/consent/{grant}`, `POST …/consent/{grant}/revoke` and `GET …/consent/export`. See the
+  [REST reference](/reference/rest/agreements).

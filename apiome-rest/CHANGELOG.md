@@ -6,6 +6,37 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.949.0] - 2026-12-04
+
+### Added
+- **Agreements: consent tracking (CAG-2.2, #6982).** OpenAPI 1.770.0, apiome-db V487. Consent for an agreement's
+  data sharing is recorded per shared class in an append-only log.
+  - **A grant**: `class_schema_id` (a class the agreement's data sharing names), `granting_party` with
+    `granting_party_kind` (`organization` or `data_subject`) and an optional `granting_party_reference`,
+    `collection_method` (`explicit_opt_in`, `implied`, `contractual_obligation`), `granted_at` (now by default),
+    `expires_at` (optional), up to 10 `http(s)` `evidence_urls` and a `note`. Stored in the new `agreement_consent`
+    table; rows are never updated (write-once trigger) and a grant ends once (`revoked` or `expired` entry, unique
+    per grant).
+  - **Routes**: `POST …/agreements/{id}/consent` (record; `409 agreement_not_open_for_consent` unless the agreement
+    is `in_review`, `active` or `violated`; `422 unknown_shared_class`, `granted_in_future`, `expiry_before_grant`);
+    `GET …/agreements/{id}/consent` (grants newest first; `status`, `class_schema_id`, `limit`, `cursor`);
+    `GET …/consent/status` (`all_consented`, `partial`, `missing` or `no_data_sharing`, and per class the active
+    grants, how many expire within 30 days and the next expiry); `GET …/consent/export?format=csv|json` (the whole
+    log, oldest first, as a download; at most 50,000 entries, `X-Apiome-Truncated`); `GET …/consent/{grant_id}`
+    (one grant with its log); `POST …/consent/{grant_id}/revoke` (`reason` required; appends a `revoked` entry;
+    `409 consent_not_active` once it has ended). Revoking works whatever the agreement's status.
+  - **Expiry**: an active grant past `expires_at` reads `expired` at once; the lifecycle engine appends its
+    `expired` entry and emails the agreement's participants, and emails them 30 days before (once per grant, claimed
+    in the new `agreement_consent_notice` table). A grant the same party has renewed with a longer one for the same
+    class is not noticed. `process_agreement_lifecycle` reports `consent_expired` and `consent_notices`.
+  - **Participants**: whoever recorded or revoked consent now counts as a participant of the agreement (negotiation,
+    renewal and consent emails).
+  - **Permissions and audit**: reads and the export need `agreements:view` (keys `agreements:read`); record and
+    revoke need `agreements:edit` (keys `agreements:write`). New audit actions `agreements.consent.record` and
+    `agreements.consent.revoke` (detail names the `consent_id` only). `docs/agreements-permission-matrix.json` has
+    the six routes.
+
+
 ## [1.948.0] - 2026-12-04
 
 ### Added

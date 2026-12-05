@@ -30,6 +30,8 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 - **You share data with another organization.** Name the schema classes and properties shared,
   the access the other side gets and how the data must be handled, and export it as a
   machine-readable spec.
+- **You need proof of consent.** Record who agreed to share each class, how and until when, with
+  links to the evidence, in a log nobody can rewrite and you can export for compliance.
 - **You want a first draft in minutes.** Five built-in templates come with clauses and legal text
   filled in, and your workspace can save its own.
 - **Both sides need to agree on the wording.** Comments, proposals and approvals are kept per
@@ -45,7 +47,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 |---|---|
 | **Ship → Agreements** | The [dashboard](agreements-dashboard.mdx): every agreement with its status, parties, dates and compliance score. **Click a title** to open the agreement. |
 | **Ship → Agreements → Templates** | The [template gallery](agreement-templates.mdx): start a draft from a built-in template or one of your own. |
-| An agreement's **Terms**, **Data sharing**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, say what data is shared, read them as a document, agree on them and sign them. |
+| An agreement's **Terms**, **Data sharing**, **Consent**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, say what data is shared and who consented, read them as a document, agree on them and sign them. |
 | [REST API](/reference/rest/agreements) | Everything the screens do except signing, plus what has no screen yet: terminating an agreement, and reporting and resolving a breach. |
 
 ## At a glance
@@ -55,6 +57,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 | 1. Start a draft | **Templates** → **"Use template"**, or `POST …/agreements` | [Agreement templates](agreement-templates.mdx#create-a-draft-from-a-template) |
 | 2. Define the terms | The agreement's **Terms** tab → **"Add clause"** | [SLA terms editor](sla-terms-editor.mdx#add-a-clause) |
 | 2a. Say what data is shared (optional) | The **Data sharing** tab → **"Add schema"** | [Data sharing agreements](data-sharing-agreements.mdx#define-what-an-agreement-shares) |
+| 2b. Record consent (once in review) | The **Consent** tab → **"Record consent"** | [Consent tracking](consent-tracking.mdx#record-consent) |
 | 3. Read it as a document | The **Preview** tab | [Preview the agreement](sla-terms-editor.mdx#preview-the-agreement) |
 | 4. Negotiate | The **Negotiate** tab → **"Submit for review"**, then comment, propose and approve | [Negotiate an agreement](negotiate-an-agreement.mdx) |
 | 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |

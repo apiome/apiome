@@ -8,8 +8,13 @@
 import {
   AGREEMENTS_UNAVAILABLE,
   listAgreements,
+  listConsent,
   listShareableSchemas,
+  readConsentGrant,
+  readConsentStatus,
   readDataSharing,
+  recordConsent,
+  revokeConsent,
   saveDataSharing,
   pickListQuery,
   readDashboard,
@@ -187,3 +192,53 @@ describe('data sharing (CAG-2.1)', () => {
     expect(answer.body).toMatchObject({ success: false, code: 'unknown_properties', names: ['ssn'] });
   });
 });
+
+describe('consent (CAG-2.2)', () => {
+  const GRANT = 'c0a50000-0000-4000-8000-000000000001';
+
+  it('lists, reads the status and one grant at their REST paths', async () => {
+    const { call, calls } = rest({ status: 200, body: { items: [], next_cursor: null } });
+    await listConsent(call, ID, 'status=active');
+    await listConsent(call, ID, '');
+    await readConsentStatus(call, ID);
+    await readConsentGrant(call, ID, GRANT);
+    expect(calls.map((entry) => `${entry.method} ${entry.path}`)).toEqual([
+      `GET agreements/${ID}/consent?status=active`,
+      `GET agreements/${ID}/consent`,
+      `GET agreements/${ID}/consent/status`,
+      `GET agreements/${ID}/consent/${GRANT}`,
+    ]);
+  });
+
+  it('records and revokes with their bodies', async () => {
+    const { call, calls } = rest({ status: 201, body: { id: GRANT } });
+    const answer = await recordConsent(call, ID, { granting_party: 'Northwind' });
+    expect(answer).toEqual({ status: 201, body: { success: true, id: GRANT } });
+    await revokeConsent(call, ID, GRANT, 'Withdrawn');
+    expect(calls[0]).toEqual({
+      method: 'POST',
+      path: `agreements/${ID}/consent`,
+      body: { granting_party: 'Northwind' },
+      headers: undefined,
+    });
+    expect(calls[1]).toEqual({
+      method: 'POST',
+      path: `agreements/${ID}/consent/${GRANT}/revoke`,
+      body: { reason: 'Withdrawn' },
+      headers: undefined,
+    });
+  });
+
+  it('passes a refusal and an unreachable REST through', async () => {
+    const refused = await revokeConsent(
+      rest({ status: 409, body: { detail: { code: 'consent_not_active', message: 'Already revoked.' } } }).call,
+      ID,
+      GRANT,
+      'x',
+    );
+    expect(refused.status).toBe(409);
+    const down = await readConsentStatus(rest(null).call, ID);
+    expect(down).toEqual({ status: 503, body: { success: false, error: AGREEMENTS_UNAVAILABLE } });
+  });
+});
+

@@ -1,0 +1,145 @@
+---
+title: "Consent tracking"
+description: Record, revoke and export consent for the data an agreement shares.
+sidebar_position: 1.6
+tags: [agreements, consent, data sharing, data subject, revoke, expiry, audit trail, export, compliance]
+---
+
+When an agreement [shares data](data-sharing-agreements.mdx), somebody has to agree to it: the
+people the data is about (**data subjects**), or an **organization** on their behalf. Consent
+tracking records that agreement for each shared schema class — who gave it, how, when and until
+when — with links to the evidence, and keeps every change in a log you can export for compliance
+reporting.
+
+You work on the agreement's **Consent** tab, or with the [REST API](/reference/rest/agreements).
+
+## How consent is kept
+
+- **Per shared class.** Each grant covers one class the agreement's **Data sharing** tab names. A
+  class with at least one active grant counts as consented.
+- **Append-only.** A grant is never edited. Revoking it, or its expiry, adds a new entry to the log,
+  so the log always shows what was true at any time.
+- **When it can be recorded.** Consent is recorded while the agreement is **In review**,
+  **Active** or **Violated**. It can be revoked whatever the agreement's status.
+
+Each grant holds:
+
+| Field | What it says |
+|---|---|
+| **Shared class** | The class the consent covers, e.g. `crm · 2.1.0 · Customer`. |
+| **Granting party** | Who gave consent: a name, and whether it is an **Organization** or a **Data subject**. |
+| **Reference** | Optional: an outside id for the party, such as a CRM or customer id. |
+| **Collection method** | **Explicit opt-in**, **Implied** or **Contractual obligation**. |
+| **Granted on** | The day consent was given; today when left empty. |
+| **Expires on** | The last day consent lasts; never when left empty. |
+| **Evidence links** | Up to 10 `http` or `https` links to a signed form, a confirming email or similar. |
+| **Note** | Optional. |
+
+## See where consent stands
+
+<Screenshot id="agreement-consent" alt="The Consent tab of Acme ↔ Globex Customer Data, status Active, with the tabs Terms, Data sharing, Consent, Preview, Negotiate and Sign. Consent, with Export CSV, Export JSON and Record consent buttons. A summary: Consent status Partial — some shared classes have no active consent; Classes consented 1 of 2, 2 active grants; Expiring within 30 days 1. Shared classes: crm · 2.1.0 · Customer, Consented, 2 active grants, 1 expiring soon, next expiry Dec 20, 2026; crm · 2.1.0 · Order, Missing. Then the Consent log, showing All grants: Globex Corporation (Organization · CRM-20417), Contractual obligation, granted Mar 2, 2026, Active, expires Mar 1, 2027, 2 links; Ada Byron (Data subject), Explicit opt-in, Active, expires Dec 20, 2026; Charles Babbage (Data subject), Implied, Revoked Nov 18, 2026. Each row has a View button." />
+
+1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title.
+2. **Click "Consent"** in the tab row.
+
+The summary shows the agreement's **Consent status**:
+
+| Status | Meaning |
+|---|---|
+| **All consented** | Every shared class has active consent. |
+| **Partial** | Some shared classes have no active consent. |
+| **Missing** | No shared class has active consent yet. |
+| **No data shared** | The agreement shares no class, so it needs no consent. Name the classes on the **Data sharing** tab first. |
+
+**Shared classes** lists each class with **Consented** or **Missing**, its active grants and the
+soonest one expires. The **Consent log** lists every grant, newest first. Use **Show** to see only
+**Active**, **Expired** or **Revoked** grants.
+
+## Record consent
+
+<Screenshot id="agreement-consent-record" alt="The Record consent dialog over the Consent tab: The grant joins the consent log as it is: it is never edited, only revoked. Shared class crm · 2.1.0 · Customer; Granting party Initech Ltd; Party type Organization; Reference CRM-30001; Collection method Explicit opt-in; Granted on, empty — today when left empty; Expires on 2027-12-31; Evidence links https://docs.initech.example/consent.pdf; Note, optional. Cancel and Record consent buttons." />
+
+1. On the **Consent** tab, **click "Record consent"**.
+2. Choose the **Shared class** the consent covers.
+3. Type the **Granting party** and choose its **Party type**. Add a **Reference** if you track the
+   party elsewhere.
+4. Choose the **Collection method**.
+5. Set **Granted on** if consent was given before today, and **Expires on** if it ends.
+6. Paste the **Evidence links**, one per line.
+7. **Click "Record consent"**.
+
+**Record consent** is unavailable while the agreement is a draft, or once it has ended — the tab
+says why. If someone gives consent again, record a new grant: the log keeps both.
+
+## Look at a grant and revoke it
+
+<Screenshot id="agreement-consent-grant" alt="The grant dialog for Globex Corporation: Consent to share crm · 2.1.0 · Customer, status Active. Party type Organization, Reference CRM-20417, Collection method Contractual obligation, Granted Mar 2, 2026, Expires Mar 1, 2027, Note Signed DPA on file. Evidence: two links. Log: Granted Mar 2, 2026 by ada@acme.example. Revoke consent and Close buttons." />
+
+1. **Click "View"** on a grant. The dialog shows what it covers, its evidence links and its log.
+2. To withdraw it, **click "Revoke consent"**, type the **Reason for revoking** and **click
+   "Revoke consent"** again.
+
+The grant then reads **Revoked**, and its log shows who revoked it, when and why. A grant that is
+already revoked or expired cannot be revoked again.
+
+## Expiry and renewal notices
+
+A grant whose **Expires on** day has passed reads **Expired** at once. Every hour the agreement
+lifecycle engine adds the **Expired** entry to the log and emails the people who worked on the
+agreement. They are also emailed **30 days before** a grant expires, once, so it can be renewed.
+
+To renew consent, record a new grant from the same party for the same class with a later expiry.
+A grant that has been renewed this way sends no notices.
+
+:::note Who is emailed
+Notices go to the workspace members who took part in the agreement — who created, edited,
+negotiated or signed it, or recorded or revoked its consent. The granting party is a name, not a
+mailbox, so it is never emailed. With no mail server configured, nothing is sent.
+:::
+
+## Export the audit trail
+
+**Click "Export CSV"** or **"Export JSON"** on the **Consent** tab to download every entry of the
+agreement's consent log, oldest first, for compliance reporting. Each row repeats what its grant
+covered, so a revocation or an expiry reads on its own.
+
+The CSV has the columns `entry_id`, `grant_id`, `status`, `recorded_at`, `recorded_by`,
+`project_slug`, `version_label`, `class_name`, `class_schema_id`, `granting_party`,
+`granting_party_kind`, `granting_party_reference`, `collection_method`, `granted_at`, `expires_at`,
+`evidence_urls` (joined by `;`) and `note`. The JSON export has `format:
+apiome.agreement-consent-log/v1`, the agreement and the same `entries`. An export holds at most
+50,000 entries; a longer log is cut and says so (`truncated`).
+
+## Use the REST API
+
+| Route | What it does |
+|---|---|
+| `POST /v1/tenants/{tenant}/agreements/{id}/consent` | Record a grant. |
+| `GET …/agreements/{id}/consent` | The grants, newest first. `status` keeps `active`, `expired` or `revoked`; `class_schema_id` keeps one class. Paged with `limit` and `cursor`. |
+| `GET …/agreements/{id}/consent/status` | The aggregate status — `all_consented`, `partial`, `missing` or `no_data_sharing` — and each shared class. |
+| `GET …/agreements/{id}/consent/{grant}` | One grant with its log. |
+| `POST …/agreements/{id}/consent/{grant}/revoke` | Revoke a grant; `reason` is required. |
+| `GET …/agreements/{id}/consent/export?format=csv` | Download the log as CSV, or `format=json`. |
+
+```bash
+curl -X POST "$APIOME_URL/v1/tenants/acme/agreements/$AGREEMENT/consent" \
+  -H "X-API-Key: $APIOME_API_KEY" -H 'Content-Type: application/json' \
+  -d '{"class_schema_id": "c5000000-0000-4000-8000-000000000001",
+       "granting_party": "Globex Corporation", "granting_party_kind": "organization",
+       "collection_method": "contractual_obligation",
+       "expires_at": "2027-03-01T23:59:59Z",
+       "evidence_urls": ["https://docs.globex.example/dpa-2026.pdf"]}'
+```
+
+| Answer | When |
+|---|---|
+| `409 agreement_not_open_for_consent` | The agreement is not in review, active or violated. |
+| `409 consent_not_active` | The grant was already revoked or has expired. |
+| `422 unknown_shared_class` | The agreement's data sharing names no class with that `class_schema_id`. |
+| `422 granted_in_future` | `granted_at` is in the future. |
+| `422 expiry_before_grant` | `expires_at` is not after `granted_at`. |
+
+Reading and exporting need the `agreements:view` permission, or an API key with `agreements:read`.
+Recording and revoking need `agreements:edit`, or a key with `agreements:write`. Each is recorded in
+the [Access audit](../../govern/access-audit.mdx#agreements-events) as `agreements.consent.record`
+or `agreements.consent.revoke`.
