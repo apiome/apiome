@@ -81,7 +81,9 @@ its status from **Active** or **Violated** to **Expired**. An agreement without 
 expires.
 
 The change is recorded in the agreement's history as an `expire` event by **Lifecycle engine**, with
-the reason "The agreement ended on *date*."
+the reason "The agreement ended on *date*." The expired agreement's data sharing is disabled and its
+active consent grants end. An agreement set to renew automatically gets its next period instead of
+expiring — see [Expiration and renewal](expiration-and-renewal.mdx).
 
 ## Violations and breaches
 
@@ -141,15 +143,17 @@ List an agreement's breaches, newest first, with `GET …/agreements/{id}/breach
 
 ## Renewal notices
 
-**90, 60 and 30 days** before an agreement in effect ends, Apiome emails a renewal notice to the
-workspace members who took part in it: whoever created, edited, submitted, approved, signed or
-commented on it and is still an active member.
+**90, 60, 30 and 7 days** before an agreement in effect ends — or at the lead times set on its
+[Renewal](expiration-and-renewal.mdx#choose-how-an-agreement-renews) tab — Apiome emails a renewal
+notice to the workspace members who took part in it: whoever created, edited, submitted, approved,
+signed, commented on or renewed it and is still an active member.
 
 - Each notice is sent once. Changing the end date starts the notices again for the new date.
 - An agreement that becomes active with fewer than 90 days left gets only the next notice that is
   due, not the ones it missed.
-- The notice links to the agreement. Agree a renewal with the other parties before the end date, or
-  the agreement expires.
+- The notice links to the agreement's **Renewal** tab and says whether it renews automatically.
+  Renew it before the end date, or the agreement expires.
+- No notice goes out while an automatic renewal is scheduled, or once the renewal is done.
 - Notices are email only, and are sent only when your Apiome deployment has outgoing email set up,
   as for [negotiation emails](negotiate-an-agreement.mdx#email).
 

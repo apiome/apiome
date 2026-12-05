@@ -90,9 +90,36 @@ export interface DataSharingDefinition {
   status: string;
   /** Whether the definition can be changed (the agreement is a draft). */
   editable: boolean;
+  /** Whether the sharing is in force: only while the agreement is in effect (CAG-2.3, #6983). */
+  enabled?: boolean;
+  /** Why the sharing is not in force. */
+  disabled_reason?: SharingDisabledReason | null;
   elements: DataSharingElement[];
   /** After a save: `false` when the definition sent was already the agreement's. */
   changed?: boolean;
+}
+
+/** Why an agreement's data sharing is not in force (CAG-2.3, #6983). */
+export type SharingDisabledReason = 'not_in_effect' | 'expired' | 'terminated';
+
+/**
+ * The notice the Data sharing tab shows once an agreement has ended — CAG-2.3 (#6983). An expired or
+ * terminated agreement's data sharing is disabled: the definition is kept for the record, and the
+ * exported spec says `enabled: false`. A draft or an agreement in review shows no notice.
+ *
+ * @param definition - The definition as REST answers it.
+ * @returns The sentence to show, or `null`.
+ */
+export function sharingEndedNotice(
+  definition: Pick<DataSharingDefinition, 'disabled_reason'>,
+): string | null {
+  if (definition.disabled_reason === 'expired') {
+    return 'Data sharing is disabled: the agreement has expired. The definition is kept for the record, and the exported spec says it is not in force.';
+  }
+  if (definition.disabled_reason === 'terminated') {
+    return 'Data sharing is disabled: the agreement was terminated. The definition is kept for the record, and the exported spec says it is not in force.';
+  }
+  return null;
 }
 
 /** One element of a save body. */

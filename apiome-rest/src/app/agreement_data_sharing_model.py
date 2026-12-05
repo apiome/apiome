@@ -18,7 +18,7 @@ machine-readable sharing spec (:func:`build_spec`) a gateway or a review can enf
 
 from __future__ import annotations
 
-from typing import Any, Dict, List, Literal, Optional
+from typing import Any, Dict, List, Literal, Optional, Tuple
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
 
@@ -35,6 +35,7 @@ __all__ = [
     "build_spec",
     "element_snapshot",
     "schema_properties",
+    "sharing_state",
 ]
 
 #: What the receiving party may do with the shared data.
@@ -210,6 +211,31 @@ def element_snapshot(row: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
+#: Why an agreement's data sharing is off, by the agreement's status (CAG-2.3, #6983). Data is shared
+#: only while the agreement is in effect (``active`` or ``violated``).
+_DISABLED_REASONS = {
+    "draft": "not_in_effect",
+    "in_review": "not_in_effect",
+    "expired": "expired",
+    "terminated": "terminated",
+}
+
+
+def sharing_state(status: str) -> Tuple[bool, Optional[str]]:
+    """Whether an agreement's data sharing is in force, and why not — CAG-2.3 (#6983).
+
+    Args:
+        status: The agreement's status.
+
+    Returns:
+        ``(enabled, disabled_reason)``: ``(True, None)`` while the agreement is in effect; otherwise
+        ``False`` with ``not_in_effect`` (draft or in review), ``expired`` or ``terminated``. The
+        definition itself is kept for the record; an enforcement tool reading the spec stops sharing.
+    """
+    reason = _DISABLED_REASONS.get(status)
+    return (reason is None, reason)
+
+
 def build_spec(
     agreement: Dict[str, Any], elements: List[Dict[str, Any]], *, content_hash: Optional[str]
 ) -> Dict[str, Any]:
@@ -223,8 +249,10 @@ def build_spec(
         content_hash: The content hash of the agreement's current version, which binds the spec to it.
 
     Returns:
-        ``{format, agreement, shares}``: per share the class address, the JSON Schema ``$id``, the
-        included properties with their types, the access level and the handling requirements.
+        ``{format, enabled, disabled_reason, agreement, shares}``: ``enabled`` is whether the sharing
+        is in force (:func:`sharing_state`, CAG-2.3); per share the class address, the JSON Schema
+        ``$id``, the included properties with their types, the access level and the handling
+        requirements.
     """
 
     def _iso(value: Any) -> Optional[str]:
@@ -248,8 +276,11 @@ def build_spec(
                 "handling_requirements": dict(element["handling_requirements"]),
             }
         )
+    enabled, disabled_reason = sharing_state(str(agreement["status"]))
     return {
         "format": SPEC_FORMAT,
+        "enabled": enabled,
+        "disabled_reason": disabled_reason,
         "agreement": {
             "id": agreement["id"],
             "title": agreement["title"],

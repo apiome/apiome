@@ -1351,6 +1351,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['data subject', 'granting party', 'opt-in', 'revoke', 'expiry', 'evidence', 'audit trail', 'export', 'compliance'],
   },
   {
+    id: 'expiration-and-renewal',
+    title: 'Expiration and renewal',
+    summary: 'Renew agreements by hand or automatically, with notices and a 14-day opt-out.',
+    page: 'apiome-docs/docs/ship/agreements/expiration-and-renewal.mdx',
+    section: 'reference',
+    keywords: ['automatic', 'expire', 'opt out', 'notice', 'deadline', 'end date', 'successor'],
+  },
+  {
     id: 'contracts-vs-pacts',
     title: 'Contracts and Pacts: which one',
     summary: 'Contracts check your payloads against a spec; Pacts check consumers against providers.',

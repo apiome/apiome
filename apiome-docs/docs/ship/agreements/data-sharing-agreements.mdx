@@ -34,7 +34,7 @@ An agreement shares up to 50 classes, and each class once.
 
 ## Define what an agreement shares
 
-<Screenshot id="agreement-data-sharing" alt="The Data sharing tab of Acme ↔ Globex Customer Data, status Draft, with the tabs Terms, Data sharing, Consent, Preview, Negotiate and Sign. Shared schemas, with Export spec and Add schema buttons. One card, Customer — crm · 2.1.0 · Customer · Aggregate only · Encrypted at rest · No export · Kept 90 days. Under Properties, the All properties of Customer checkbox is partly ticked and id, country and lifetimeSpend are ticked while email is not, each with its type. Beside it Access is Aggregate only, and Handling requirements has Encrypted at rest, No export and Retention limit ticked with Keep for (days) 90. At the bottom Discard changes and Save data sharing." />
+<Screenshot id="agreement-data-sharing" alt="The Data sharing tab of Acme ↔ Globex Customer Data, status Draft, with the tabs Terms, Data sharing, Consent, Preview, Negotiate, Sign and Renewal. Shared schemas, with Export spec and Add schema buttons. One card, Customer — crm · 2.1.0 · Customer · Aggregate only · Encrypted at rest · No export · Kept 90 days. Under Properties, the All properties of Customer checkbox is partly ticked and id, country and lifetimeSpend are ticked while email is not, each with its type. Beside it Access is Aggregate only, and Handling requirements has Encrypted at rest, No export and Retention limit ticked with Keep for (days) 90. At the bottom Discard changes and Save data sharing." />
 
 1. **Click "Agreements"** in the **Ship** group of the sidebar, then the agreement's title. It must
    be a **draft**.
@@ -122,6 +122,15 @@ agreement's status.
 
 `content_hash` is the hash of the agreement's current version, so a consumer can check the spec
 against the version that was signed. `schema_id` is the JSON Schema `$id` of the shared class.
+
+## When the agreement ends
+
+Data is shared only while the agreement is in effect. Once it has **expired** or been
+**terminated**, the **Data sharing** tab says the sharing is disabled; the definition stays for the
+record. The exported spec and `GET …/data-sharing` answer `"enabled": false` with a
+`"disabled_reason"` — `expired`, `terminated`, or `not_in_effect` for a draft or an agreement in
+review — so a gateway or catalog reading the spec stops sharing. See
+[Expiration and renewal](expiration-and-renewal.mdx#when-an-agreement-expires).
 
 ## Use the REST API
 

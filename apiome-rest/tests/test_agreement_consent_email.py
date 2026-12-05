@@ -94,6 +94,8 @@ def steps(monkeypatch: pytest.MonkeyPatch) -> List[Any]:
     monkeypatch.setattr(engine, "expire_due", lambda db, **_k: [])
     monkeypatch.setattr(engine, "reconcile_due", lambda db, **_k: [])
     monkeypatch.setattr(engine, "claim_renewal_notices", lambda db, **_k: [])
+    monkeypatch.setattr(engine, "apply_due_renewals", lambda db, **_k: [])
+    monkeypatch.setattr(engine, "schedule_auto_renewals", lambda db, **_k: [])
 
     def expire(db: Any, *, now: datetime, limit: int) -> List[Dict[str, Any]]:
         calls.append(("expire", now, limit))

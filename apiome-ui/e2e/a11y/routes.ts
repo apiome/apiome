@@ -446,6 +446,19 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-2.3 (#6983): an agreement's Renewal tab — the dates, a scheduled automatic renewal, the
+    // settings and the renewal history — with the Opt out and Renew now dialogs. Dumped by
+    // `tests/agreement-renewal-ui.test.tsx`. No page mockup in this repository (the CAG mockups live
+    // with the private roadmap).
+    id: 'agreement-renewal',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['agreement-renewal.html', 'agreement-renewal-opt-out.html', 'agreement-renewal-renew.html'],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

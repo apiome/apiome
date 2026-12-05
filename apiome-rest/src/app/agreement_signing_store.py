@@ -125,7 +125,8 @@ def read_signatures(execute_query: ExecuteQuery, tenant_id: str, agreement_id: s
 
     Returns:
         ``{status, version, can_sign, approvals_missing, complete, missing, parties, signatures,
-        acknowledgment_text, signed_document}`` — the agreement's status and current version;
+        acknowledgment_text, signed_document}`` — the agreement's status and current version (once
+        activated, the signed version: an auto-renewal's later versions are not signed again, CAG-2.3);
         ``can_sign``: it is in review and every required party approved the current version
         (``approvals_missing`` names those that have not); then
         :func:`app.agreement_signing_model.signature_status`; ``signatures``: every signature
@@ -147,6 +148,10 @@ def read_signatures(execute_query: ExecuteQuery, tenant_id: str, agreement_id: s
         (tenant_id, agreement_id),
     )
     in_review = approvals["status"] == "in_review"
+    if documents and approvals["status"] not in ("draft", "in_review"):
+        # CAG-2.3 (#6983): an auto-renewal writes the next version of an active agreement without new
+        # signatures, so after activation the signing state is the one of the signed version.
+        version = int(documents[0]["version"])
     return {
         "status": approvals["status"],
         "can_sign": in_review and bool(approvals["complete"]),

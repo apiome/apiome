@@ -203,6 +203,7 @@ from .agreement_consent_routes import router as agreement_consent_router
 from .agreement_data_sharing_routes import router as agreement_data_sharing_router
 from .agreement_lifecycle_routes import router as agreement_lifecycle_router
 from .agreement_negotiation_routes import router as agreement_negotiation_router
+from .agreement_renewal_routes import router as agreement_renewal_router
 from .agreement_routes import router as agreement_router
 from .agreement_signing_routes import router as agreement_signing_router
 from .agreement_template_routes import router as agreement_template_router
@@ -528,6 +529,8 @@ app.include_router(agreement_lifecycle_router)
 app.include_router(agreement_data_sharing_router)
 # agreement_consent_router: the append-only consent log of an agreement's data sharing (CAG-2.2, #6982).
 app.include_router(agreement_consent_router)
+# agreement_renewal_router: renewal settings, renewing, opting out and history of an agreement (CAG-2.3, #6983).
+app.include_router(agreement_renewal_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
 # agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).
@@ -1737,7 +1740,8 @@ async def startup_event():
         """Periodically run the agreement lifecycle engine (CAG-1.6, #6980).
 
         Each pass expires agreements whose end date has passed, flags and clears violations from
-        their open breaches, and sends the 90 / 60 / 30 day renewal notices. Ticks on
+        their open breaches, schedules and applies auto-renewals (CAG-2.3), and sends the renewal
+        notices (default 90 / 60 / 30 / 7 days). Ticks on
         ``APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS`` (default one hour); the first pass runs a
         minute after startup so a restart does not postpone the engine by a whole interval. Every
         step claims its rows, so several instances running at once do not repeat a move or a

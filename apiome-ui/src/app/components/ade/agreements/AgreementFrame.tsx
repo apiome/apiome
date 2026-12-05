@@ -2,14 +2,14 @@
 
 /**
  * The frame of one agreement's pages — CAG-1.2 (#6976): the header (title, status, parties) and the
- * **Terms** / **Data sharing** / **Consent** / **Preview** / **Negotiate** / **Sign** tab row (Data
- * sharing from CAG-2.1, #6981; Consent from CAG-2.2, #6982; Negotiate from CAG-1.4, #6978; Sign from
- * CAG-1.5, #6979), around the tab's content. The header's **Save as template**
+ * **Terms** / **Data sharing** / **Consent** / **Preview** / **Negotiate** / **Sign** / **Renewal** tab
+ * row (Data sharing from CAG-2.1, #6981; Consent from CAG-2.2, #6982; Negotiate from CAG-1.4, #6978;
+ * Sign from CAG-1.5, #6979; Renewal from CAG-2.3, #6983), around the tab's content. The header's **Save as template**
  * (CAG-1.3, #6977) saves the agreement as a custom template of the workspace.
  *
  * It reads the agreement once and hands it to the tab, with a setter so a save updates the header
  * too. Each tab is a route (`/ade/dashboard/agreements/[id]/terms`, `…/data-sharing`, `…/consent`,
- * `…/preview`, `…/negotiate`, `…/sign`), so the row is a
+ * `…/preview`, `…/negotiate`, `…/sign`, `…/renewal`), so the row is a
  * `<nav>` of links wearing the shared tab classes, `aria-current="page"` on the open one.
  */
 
@@ -17,6 +17,7 @@ import * as React from 'react';
 import Link from 'next/link';
 import {
   BookmarkPlus,
+  CalendarClock,
   Database,
   FileText,
   ListChecks,
@@ -41,7 +42,14 @@ import { SaveAsTemplateDialog } from './SaveAsTemplateDialog';
 import { AGREEMENT_STATUS_BADGE } from './statusBadge';
 
 /** One tab of an agreement. */
-export type AgreementTab = 'terms' | 'data-sharing' | 'consent' | 'preview' | 'negotiate' | 'sign';
+export type AgreementTab =
+  | 'terms'
+  | 'data-sharing'
+  | 'consent'
+  | 'preview'
+  | 'negotiate'
+  | 'sign'
+  | 'renewal';
 
 /** The tabs in order, with the name each shows (also the last crumb of the breadcrumb). */
 const TABS = [
@@ -51,6 +59,7 @@ const TABS = [
   { id: 'preview' as const, label: 'Preview', Icon: FileText },
   { id: 'negotiate' as const, label: 'Negotiate', Icon: MessagesSquare },
   { id: 'sign' as const, label: 'Sign', Icon: PenLine },
+  { id: 'renewal' as const, label: 'Renewal', Icon: CalendarClock },
 ];
 
 /** What the frame hands its tab. */

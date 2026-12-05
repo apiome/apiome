@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import json
 from datetime import datetime
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Literal, Optional
 
 from fastapi import APIRouter, Body, Depends, Header, HTTPException, Query, Response
 from fastapi.encoders import jsonable_encoder
@@ -119,6 +119,18 @@ class DataSharingOut(BaseModel):
     version: int = Field(description="The agreement's current version.")
     status: Status
     editable: bool = Field(description="Whether the definition can be changed (the agreement is a draft).")
+    enabled: bool = Field(
+        default=False,
+        description=(
+            "Whether the sharing is in force: only while the agreement is in effect (`active` or `violated`). An "
+            "expired or terminated agreement's data sharing is disabled; the definition is kept for the record "
+            "(CAG-2.3)."
+        ),
+    )
+    disabled_reason: Optional[Literal["not_in_effect", "expired", "terminated"]] = Field(
+        default=None,
+        description="Why the sharing is not in force: `not_in_effect` (draft or in review), `expired`, `terminated`.",
+    )
     elements: List[DataSharingElementOut]
 
 
@@ -332,7 +344,9 @@ def replace_agreement_data_sharing(
     summary="Export an agreement's data-sharing spec",
     description=(
         f"The machine-readable data-sharing spec (`format: {SPEC_FORMAT}`) as a JSON download, for a gateway, a "
-        "data catalog or a review to enforce: the agreement (id, title, status, version, the version's "
+        "data catalog or a review to enforce: `enabled` (the sharing is in force only while the agreement is in "
+        "effect; `disabled_reason` says why not: `not_in_effect`, `expired` or `terminated`), the agreement (id, "
+        "title, status, version, the version's "
         "`content_hash`, parties, dates) and per shared class its address, JSON Schema `$id`, included "
         "properties with their types, access level and handling requirements. "
         "Requires `agreements:view`; API keys need `agreements:read`."

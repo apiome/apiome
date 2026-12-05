@@ -41573,6 +41573,68 @@ a.apx-name:focus-visible,
   font-size: var(--fs-sm);
 }
 
+/* CAG-2.3 (#6983): the Renewal tab — the dates, the settings form (mode radios, notice lead times
+   as a row of number inputs, the decision deadline) and the renewal history. Head, sections and
+   tables reuse `.agc-*` / `.agr-table`. Tokens only. */
+.agrn-page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.agrn-form {
+  display: grid;
+  gap: var(--space-4);
+  max-inline-size: 48rem;
+}
+
+.agrn-form__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.agrn-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.agrn-days__item {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.agrn-days__input {
+  inline-size: 7rem;
+}
+
+.agrn-detail {
+  display: grid;
+  justify-items: start;
+  gap: var(--space-1);
+  overflow-wrap: anywhere;
+}
+
+.agrn-detail__link {
+  color: var(--accent-fg);
+  font-size: var(--fs-xs);
+}
+
+.agrn-title__glyph {
+  display: inline-block;
+  inline-size: var(--icon-dense);
+  block-size: var(--icon-dense);
+  margin-inline-end: var(--space-1);
+  color: var(--fg-muted);
+  vertical-align: -0.125em;
+}
+
 /* ---- Agreements: the Negotiate tab (CAG-1.4, #6978) ------------------------
    `/ade/dashboard/agreements/[id]/negotiate`: the approval checklist, the clauses with their
    comment popovers, the diff of a proposal, the general discussion and the history. Sections are
