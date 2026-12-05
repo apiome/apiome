@@ -1335,6 +1335,14 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['expiring soon', 'expired', 'breach', 'violated', 'compliance score', 'renewal notice', 'lifecycle engine', 'summary', 'status badge', 'sla'],
   },
   {
+    id: 'data-sharing-and-consent',
+    title: 'Data sharing and consent',
+    summary: 'Share schema data under an agreement, prove consent, watch usage and recall data.',
+    page: 'apiome-docs/docs/ship/agreements/data-sharing-and-consent.mdx',
+    section: 'reference',
+    keywords: ['agreements', 'overview', 'schema', 'spec', 'grant', 'revoke', 'recall', 'usage limits', 'gateway', 'suspended', 'partially active', 'compliance', 'gdpr'],
+  },
+  {
     id: 'data-sharing-agreements',
     title: 'Data sharing agreements',
     summary: 'Name the schema classes and properties an agreement shares, with access and handling rules.',

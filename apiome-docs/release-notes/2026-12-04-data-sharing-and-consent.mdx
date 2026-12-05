@@ -1,0 +1,35 @@
+---
+slug: data-sharing-and-consent
+title: "Data sharing and consent, end to end"
+description: "Agreements now share schema data with consent, usage limits, recall and renewal."
+authors: [apiome]
+---
+
+Agreements now cover the whole life of the data one organization shares with another: what is
+shared, who agreed to it, how much of it is used, how it is recalled and when it stops. The new
+[Data sharing and consent](/ship/agreements/data-sharing-and-consent) page maps it end to end.
+
+{/* truncate */}
+
+**Open an agreement under Ship → Agreements.** The steps, in order:
+
+- **Say what is shared.** Name the schema classes of a published or frozen version, the properties,
+  the access and the handling requirements, and export a machine-readable spec —
+  [Data sharing agreements](/ship/agreements/data-sharing-agreements).
+- **Record consent.** Per shared class: who agreed, how, until when and the evidence, in a log
+  nobody can rewrite, exported as CSV or JSON — [Consent tracking](/ship/agreements/consent-tracking).
+- **Watch the usage.** Daily read, write and export limits per class, checked against the access your
+  gateway reports, with emails and a breach when a limit is crossed —
+  [Data usage monitoring](/ship/agreements/data-usage-monitoring).
+- **Recall the data.** Revoking consent suspends the class, sends the receiving party a deletion
+  deadline and escalates a recall nobody confirms —
+  [Consent revocation and data recall](/ship/agreements/consent-revocation-and-data-recall).
+- **Renew or end it.** Renewal carries the data sharing into the next period; an expired or
+  terminated agreement stops sharing and ends its consent —
+  [Expiration and renewal](/ship/agreements/expiration-and-renewal).
+
+**Not yet available:** Apiome does not enforce the spec or count access by itself — your gateway
+reads the spec and reports each access. A breach a usage limit or an overdue recall opened is
+resolved through the REST API.
+
+Every endpoint is in the [Agreements API](/reference/rest/agreements) reference.
