@@ -1,0 +1,101 @@
+---
+title: "Data sharing and consent"
+description: Share schema data under an agreement, prove consent, watch usage and recall data.
+sidebar_position: 1.45
+tags: [agreements, data sharing, consent, usage, data recall, renewal, compliance, overview, gdpr]
+---
+
+An [agreement](agreements-overview.mdx) can say more than how an API is run: it can say **which
+data** one organization shares with another, **who agreed** to that, **how much** of it the other
+side may use, and what happens when someone **withdraws** their consent or the agreement **ends**.
+Apiome ties each of those to the schema classes of your published project versions, so the
+sharing is something you can export, check and prove rather than a paragraph in a PDF.
+
+This page is the map: [when to use it](#when-to-use-it), [where you work from](#where-you-work-from),
+each step [at a glance](#at-a-glance) and [how the pieces fit](#how-the-pieces-fit). Each step has
+its own page with the detail.
+
+## When to use it
+
+- **You share personal or business data with a partner.** Name the schema classes and the
+  properties shared, the access the partner gets (**Read**, **Write** or **Aggregate only**) and how
+  the data must be handled, and hand their gateway a machine-readable spec.
+- **You must be able to prove consent.** Record, per shared class, who agreed — a data subject or an
+  organization on their behalf — how, when and until when, with links to the evidence, in a log
+  nobody can rewrite. Export it as CSV or JSON for an auditor.
+- **You need to know the data is used as agreed.** Set daily read, write and export limits per
+  class, let your gateway report each access, and get an email and a breach when a limit is crossed.
+- **Somebody withdraws consent.** Revoke it with a reason: the class stops being shared, the
+  receiving party is told to delete the data by a deadline, and a deletion nobody confirms in time
+  is escalated.
+- **The agreement runs for a fixed period.** When it expires or is terminated, its data sharing is
+  disabled and its consent ends; renew it to keep sharing.
+
+## Where you work from
+
+Every step is on a tab of the agreement: **click "Agreements"** in the **Ship** group of the
+sidebar, then the agreement's title.
+
+| Tab | What it does | Page |
+|---|---|---|
+| **Data sharing** | Choose the shared classes, properties, access, handling requirements and daily usage limits; **"Export spec"**. | [Data sharing agreements](data-sharing-agreements.mdx) |
+| **Consent** | Record consent, see which classes are covered, export the log; revoke a grant and follow its **Data recall**. | [Consent tracking](consent-tracking.mdx), [Consent revocation and data recall](consent-revocation-and-data-recall.mdx) |
+| **Usage** | Daily use per class against its limits, the deviations, the access log and how long it is kept. | [Data usage monitoring](data-usage-monitoring.mdx) |
+| **Renewal** | When the agreement ends, how it renews, and who is reminded. | [Expiration and renewal](expiration-and-renewal.mdx) |
+| [REST API](/reference/rest/agreements) | Everything the tabs do, plus what a machine does: a gateway reading the spec and reporting access, and resolving the breach a limit or an overdue recall opened. | Each page's **Use the REST API** section |
+
+## At a glance
+
+| Step | Where | Details |
+|---|---|---|
+| 1. Say what data is shared | A **draft**'s **Data sharing** tab → **"Add schema"** → **"Save data sharing"** | [Define what an agreement shares](data-sharing-agreements.mdx#define-what-an-agreement-shares) |
+| 2. Set the daily limits (optional) | The same tab, **Usage limits** on each class | [Set the daily limits](data-usage-monitoring.mdx#set-the-daily-limits) |
+| 3. Negotiate, sign and activate | The **Negotiate** and **Sign** tabs | [Negotiate an agreement](negotiate-an-agreement.mdx), [Sign an agreement](sign-an-agreement.mdx) |
+| 4. Record consent (from review on) | The **Consent** tab → **"Record consent"** | [Record consent](consent-tracking.mdx#record-consent) |
+| 5. Hand the spec to the receiving side | The **Data sharing** tab → **"Export spec"**, or `GET …/data-sharing/spec` | [Export the spec](data-sharing-agreements.mdx#export-the-spec) |
+| 6. Report access from the gateway | `POST …/usage/events` with an `agreements:write` key | [Report access from a gateway](data-usage-monitoring.mdx#report-access-from-a-gateway) |
+| 7. Watch usage | The **Usage** tab | [Watch usage](data-usage-monitoring.mdx#watch-usage) |
+| 8. Revoke consent and recall the data | The **Consent** tab → **"View"** → **"Revoke consent"** | [Revoke consent](consent-revocation-and-data-recall.mdx#revoke-consent) |
+| 9. Prove it | The **Consent** tab → **"Export CSV"** or **"Export JSON"** | [Export the audit trail](consent-tracking.mdx#export-the-audit-trail) |
+| 10. Renew or let it end | The **Renewal** tab | [Expiration and renewal](expiration-and-renewal.mdx) |
+
+## How the pieces fit
+
+1. **Sharing points at frozen schemas.** Only classes of a **published** or **frozen** project
+   version can be shared, and the agreement points at the copy kept when the version was captured,
+   so a later edit to the project does not change what was agreed. What an agreement shares is part
+   of its version: it is negotiated, signed and renewed with the terms.
+2. **Consent is per shared class, and only ever added to.** A class with at least one active grant
+   is consented. Revoking a grant, or its expiry, adds an entry to the log; nothing is edited. The
+   **Consent** tab sums it up as **All consented**, **Partial**, **Missing** or **No data shared**.
+3. **Revoking consent suspends a class, not the whole agreement.** When a revocation takes a
+   class's last active consent, the class reads **Suspended**, the spec marks it `suspended` so the
+   gateway stops sharing it, and an **Active** agreement becomes **Partially active** — still in
+   effect, with its other clauses. Recording consent again lifts the suspension. When no class has
+   consent left and the agreement has no SLA clause, it is **Terminated**.
+4. **Usage and recalls feed the same breaches as the SLA.** A day over a usage limit, an access the
+   class does not permit, or a recall not confirmed by its deadline opens a breach. The agreement
+   reads **Violated**, the [Agreements dashboard](agreements-dashboard.mdx#violations-and-breaches)
+   counts it, and the people on the agreement — for an overdue recall, the workspace's owners and
+   administrators — are emailed.
+5. **The end of the agreement ends the sharing.** Once an agreement has expired or been
+   terminated, the spec answers `"enabled": false`, every active grant gets an **Expired** entry,
+   and the access log is kept for the archive period (365 days unless you change it). A renewal
+   carries the data sharing and its limits into the next period.
+6. **Everything is on record.** The consent log, the recall steps and the access log keep who did
+   what and when, and every change is in the
+   [Access audit](../../govern/access-audit.mdx#agreements-events).
+
+**Not yet available:** Apiome does not sit in front of your API, so it does not enforce the spec
+or count access by itself — your gateway reads the spec and reports each access. A breach opened
+by a usage limit or an overdue recall is resolved through the REST API
+(`POST …/breaches/{breach_id}/resolve`).
+
+## Who can do what
+
+Data sharing, consent, usage and recalls use the **Agreements** permission in the
+[role matrix](../../workspace/roles.mdx#the-permission-matrix): **View** reads them; **Edit**
+changes the data sharing and its limits, records and revokes consent, records a recall step,
+reports usage and changes the log's retention. An [API key](../../workspace/api-keys.mdx#scopes)
+needs `agreements:read` to read and `agreements:write` for the rest — the key a gateway reports
+access with needs `agreements:write`.

@@ -243,7 +243,11 @@ The lifecycle engine runs hourly, checking active contracts for expiration (tran
 
 ---
 
-## Epic 2: Data Sharing & Consent Management
+## ✅ Epic 2 · [#963](https://github.com/apiome/apiome/issues/963) — Data Sharing & Consent Management
+
+✅ **Done** (2026-12-04).
+
+**Status.** All five issues of this epic are complete (CAG-2.5 #6985 was the last). #963 added the epic's overview page `apiome-docs/docs/ship/agreements/data-sharing-and-consent.mdx` (when to use it · where you work from · at a glance · how the pieces fit · who can do what), the release-notes post `2026-12-04-data-sharing-and-consent.mdx` and a What's new line, and corrected **Data usage monitoring**, which still said usage is reported only while **Active** or **Violated** (`partially_active` takes it too since 2.5).
 
 ### Summary Table
 

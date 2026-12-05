@@ -31,7 +31,7 @@ report access with the [REST API](/reference/rest/agreements).
 
 - **Usage comes from you.** Apiome does not sit in front of your API. A gateway, or the provider's
   own service, reports each access with an API key; nothing is counted until it does. Usage is
-  reported while the agreement is **Active** or **Violated**.
+  reported while the agreement is in effect: **Active**, **Partially active** or **Violated**.
 
 ## Set the daily limits
 
@@ -79,8 +79,8 @@ type and level:
 - **At 80%** — a warning that the limit is close.
 - **At 100%**, or for an access the class does not permit — the email says the limit was exceeded,
   and Apiome opens a **breach of the data-sharing clause** (unless one is already open for that
-  class). An **Active** agreement becomes **Violated**, and the [dashboard](agreements-dashboard.mdx)
-  counts it, until the breach is resolved.
+  class). An **Active** or **Partially active** agreement becomes **Violated**, and the
+  [dashboard](agreements-dashboard.mdx) counts it, until the breach is resolved.
 
 :::note Who is emailed
 Alerts go to the workspace members who took part in the agreement. The accessing party is a name,

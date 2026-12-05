@@ -79,7 +79,7 @@ epics (5, 10) are re-homed into `PFX` except the three binding items that connec
 | Epic | Title | Source issues |
 | --- | --- | --- |
 | ✅ CAG-EPIC-1 ([#6967](https://github.com/apiome/apiome/issues/6967)) | Contract Builder & Templates | 1.1–1.6 (private-suite #402–#407) |
-| CAG-EPIC-2 | Data Sharing & Consent Management | 2.1–2.5 (#408–#412) |
+| ✅ CAG-EPIC-2 ([#963](https://github.com/apiome/apiome/issues/963)) | Data Sharing & Consent Management | 2.1–2.5 (#408–#412) |
 | CAG-EPIC-3 | Billing & Revenue Integration | 3.1–3.5 (#413–#417) |
 | CAG-EPIC-4 | Audit Trail & Compliance | 4.1–4.5 (#418–#422) |
 | CAG-EPIC-5 | Pact ↔ agreement binding (reduced) | CAG-5.1, 5.3, 5.5a |
