@@ -147,6 +147,14 @@ class AgreementVersionOut(BaseModel):
     effective_end: Optional[date] = None
     renewal_date: Optional[date] = None
     legal_text: Optional[str] = Field(default=None, description="The legal text at this version (CAG-1.3).")
+    data_sharing: Optional[List[Dict[str, Any]]] = Field(
+        default=None,
+        description=(
+            "The schema classes this version shares (CAG-2.1): per class `class_schema_id`, `project_slug`, "
+            "`version_label`, `class_name`, `included_properties`, `access_level` and `handling_requirements`. "
+            "`null` when the version shares no schema; when set, it is part of the content hash."
+        ),
+    )
     content_hash: str = Field(description="SHA-256 (hex) of the canonical JSON of the content.")
     author: Optional[str] = None
     created_at: datetime

@@ -18,6 +18,11 @@ import {
   type AgreementEvent,
   type ApprovalState,
 } from '@lib/agreement-negotiation';
+import type {
+  DataSharingDefinition,
+  DataSharingElementBody,
+  ShareableSchema,
+} from '@lib/agreement-data-sharing';
 import type { SignatureBlock, SigningState } from '@lib/agreement-signing';
 import type { Agreement, AgreementTerm } from '@lib/agreements';
 
@@ -514,4 +519,80 @@ export async function signForParty(
   );
   if (!answer.ok) return answer;
   return { ok: true, signing: answer.body as unknown as SigningState };
+}
+
+// ----------------------------------------------------------------------- data sharing (CAG-2.1)
+
+/** Where the data-sharing spec of an agreement downloads from (a link, not a fetch). */
+export function dataSharingSpecUrl(id: string): string {
+  return `/api/agreements/${encodeURIComponent(id)}/data-sharing/spec`;
+}
+
+/**
+ * An agreement's data-sharing definition — CAG-2.1 (#6981).
+ *
+ * @param id - The agreement's id.
+ * @returns The definition, or the failure.
+ */
+export async function fetchDataSharing(
+  id: string,
+): Promise<{ ok: true; definition: DataSharingDefinition } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/data-sharing`,
+    { method: 'GET' },
+    'Could not read the data sharing.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, definition: answer.body as unknown as DataSharingDefinition };
+}
+
+/**
+ * Save an agreement's data-sharing definition — the whole list, in order — against the version it
+ * was read at. Every change writes the agreement's next version.
+ *
+ * @param id - The agreement's id.
+ * @param elements - The definition (`toElementBodies`).
+ * @param version - The version the tab read.
+ * @returns The definition at the agreement's new version, or the failure.
+ */
+export async function saveDataSharingDefinition(
+  id: string,
+  elements: DataSharingElementBody[],
+  version: number,
+): Promise<{ ok: true; definition: DataSharingDefinition } | AgreementCallFailure> {
+  const answer = await call(
+    `/api/agreements/${encodeURIComponent(id)}/data-sharing`,
+    {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ elements, version }),
+    },
+    'Could not save the data sharing.',
+  );
+  if (!answer.ok) return answer;
+  return { ok: true, definition: answer.body as unknown as DataSharingDefinition };
+}
+
+/**
+ * The class schemas an agreement can share, for the picker: one page of up to 200.
+ *
+ * @param q - Text in the class name, project slug or project name; blank for all.
+ * @returns The schemas and whether there are more than the page holds, or the failure.
+ */
+export async function fetchShareableSchemas(
+  q: string,
+): Promise<{ ok: true; schemas: ShareableSchema[]; more: boolean } | AgreementCallFailure> {
+  const query = new URLSearchParams({ limit: '200' });
+  if (q.trim()) query.set('q', q.trim());
+  const answer = await call(
+    `/api/agreements/shareable-schemas?${query.toString()}`,
+    { method: 'GET' },
+    'Could not read the schemas.',
+  );
+  if (!answer.ok) return answer;
+  return {
+    ok: true,
+    schemas: (answer.body.items as ShareableSchema[] | undefined) ?? [],
+    more: Boolean(answer.body.next_cursor),
+  };
 }

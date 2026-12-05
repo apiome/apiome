@@ -199,6 +199,7 @@ from .contract_check_routes import router as contract_check_router
 from .contract_public_check_routes import router as contract_public_check_router
 from .contract_trace_routes import router as contract_trace_router
 from .contract_routes import router as contract_router
+from .agreement_data_sharing_routes import router as agreement_data_sharing_router
 from .agreement_lifecycle_routes import router as agreement_lifecycle_router
 from .agreement_negotiation_routes import router as agreement_negotiation_router
 from .agreement_routes import router as agreement_router
@@ -521,6 +522,9 @@ app.include_router(contract_router)
 # agreement_lifecycle_router: the agreements dashboard counts and reported breaches (CAG-1.6, #6980). Mounted
 # before agreement_router so GET …/agreements/dashboard is not read as an agreement id.
 app.include_router(agreement_lifecycle_router)
+# agreement_data_sharing_router: schema-based data sharing of an agreement (CAG-2.1, #6981). Mounted before
+# agreement_router so GET …/agreements/shareable-schemas is not read as an agreement id.
+app.include_router(agreement_data_sharing_router)
 # agreement_router: SLA agreements, their versions, events and status moves at /v1/tenants/{t}/agreements (CAG-1.1, #6975).
 app.include_router(agreement_router)
 # agreement_negotiation_router: comments, proposed revisions and party approvals of an agreement in review (CAG-1.4, #6978).

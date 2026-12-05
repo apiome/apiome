@@ -420,6 +420,19 @@ const ADDITIONAL: A11yRoute[] = [
     },
   },
   {
+    // CAG-2.1 (#6981): an agreement's Data sharing tab — a shared class's property tree, access level
+    // and handling requirements — and the Add schema picker over it. Dumped by
+    // `tests/agreement-data-sharing-ui.test.tsx`. No page mockup in this repository (the CAG
+    // mockups live with the private roadmap).
+    id: 'agreement-data-sharing',
+    mockup: null,
+    subject: {
+      kind: 'fixtures',
+      dir: 'hive-a11y',
+      files: ['agreement-data-sharing.html', 'agreement-schema-picker.html'],
+    },
+  },
+  {
     // PFX-9.3 (#7321): Generate a pact from a mock — a recording with its grouped calls, and the
     // review dialog — dumped by `tests/pact-from-mock-ui.test.tsx`; PFX-9.5 (#7323): operations ×
     // scenarios, dumped by `tests/pact-from-mock-sources-ui.test.tsx`; PFX-9.6 (#7324): Keep it

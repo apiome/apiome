@@ -8,6 +8,9 @@
 import {
   AGREEMENTS_UNAVAILABLE,
   listAgreements,
+  listShareableSchemas,
+  readDataSharing,
+  saveDataSharing,
   pickListQuery,
   readDashboard,
   readAgreement,
@@ -147,5 +150,40 @@ describe('the calls', () => {
       status: 503,
       body: { success: false, error: AGREEMENTS_UNAVAILABLE },
     });
+  });
+});
+
+describe('data sharing (CAG-2.1)', () => {
+  it('lists the shareable schemas with the checked query', async () => {
+    const { call, calls } = rest({ status: 200, body: { items: [], next_cursor: null } });
+    const answer = await listShareableSchemas(call, 'q=cust');
+    expect(calls).toEqual([
+      { method: 'GET', path: 'agreements/shareable-schemas?q=cust', body: undefined, headers: undefined },
+    ]);
+    expect(answer).toEqual({ status: 200, body: { success: true, items: [], next_cursor: null } });
+    await listShareableSchemas(call, '');
+    expect(calls[1].path).toBe('agreements/shareable-schemas');
+  });
+
+  it('reads the definition and replaces it under If-Match', async () => {
+    const { call, calls } = rest({ status: 200, body: { agreement_id: ID, version: 4, elements: [] } });
+    await readDataSharing(call, ID);
+    await saveDataSharing(call, ID, [], 3);
+    await saveDataSharing(call, ID, [], null);
+    expect(calls).toEqual([
+      { method: 'GET', path: `agreements/${ID}/data-sharing`, body: undefined, headers: undefined },
+      { method: 'PUT', path: `agreements/${ID}/data-sharing`, body: { elements: [] }, headers: { 'If-Match': '"v3"' } },
+      { method: 'PUT', path: `agreements/${ID}/data-sharing`, body: { elements: [] }, headers: undefined },
+    ]);
+  });
+
+  it('passes an unknown property refusal through with its names', async () => {
+    const { call } = rest({
+      status: 422,
+      body: { detail: { code: 'unknown_properties', message: 'Customer has no properties named ssn.', names: ['ssn'] } },
+    });
+    const answer = await saveDataSharing(call, ID, [], 3);
+    expect(answer.status).toBe(422);
+    expect(answer.body).toMatchObject({ success: false, code: 'unknown_properties', names: ['ssn'] });
   });
 });

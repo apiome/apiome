@@ -6,6 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.948.0] - 2026-12-04
+
+### Added
+- **Agreements: schema-based data sharing (CAG-2.1, #6981).** OpenAPI 1.769.0, apiome-db V486. An agreement names
+  the Apiome schema classes it shares instead of describing the data in prose.
+  - **What is shared**: each element is one frozen class schema (`apiome.class_schema`, written when a project version
+    is published or frozen) with `included_properties` (at least one, each declared by the schema), `access_level`
+    (`read`, `write`, `aggregate_only`) and `handling_requirements` (`encryption_at_rest`, `no_export`,
+    `retention_days` 1–36500 or `null`). Up to 50 classes per agreement, each once. Stored in the new
+    `agreement_data_sharing` table (`class_schema_id` → NULL when the version behind it is deleted; the element keeps
+    its project, version and class name and reads `available: false`).
+  - **Routes**: `GET …/agreements/shareable-schemas` (the picker: the workspace's captured class schemas with their
+    properties; `q`, `project`, `limit`, `cursor`); `GET …/agreements/{id}/data-sharing`;
+    `POST …/agreements/{id}/data-sharing` (define; `409 data_sharing_exists` when already defined, `422 no_elements`
+    for an empty list); `PUT …/agreements/{id}/data-sharing` (replace; an empty list removes it);
+    `GET …/agreements/{id}/data-sharing/spec` (the machine-readable spec, `format: apiome.agreement-data-sharing/v1`,
+    bound to the current version's `content_hash`, as a JSON download).
+  - **Rules**: only a draft's definition changes (`409 agreement_not_a_draft`); `If-Match` as on the agreement
+    (`412`); `422 unknown_class_schema` (with `ids`) for a class schema that is not a captured schema of the
+    workspace, `422 unknown_properties` (with `class_schema_id` and `names`). A change writes the agreement's next
+    version and an `update` event ("Data sharing defined." / "changed." / "removed."); the same definition again
+    writes nothing (`changed: false`).
+  - **Versions**: `AgreementVersionOut.data_sharing` holds the shared elements of each version (`null` when none);
+    when set they are part of the `content_hash`, so the hash of an agreement that shares nothing is unchanged.
+    Proposals carry the definition into their version.
+  - **Permissions and audit**: reads need `agreements:view` (keys `agreements:read`); define and replace need
+    `agreements:edit` (keys `agreements:write`). New audit actions `agreements.data_sharing.define` and
+    `agreements.data_sharing.update`. `docs/agreements-permission-matrix.json` has the five routes.
+
 ## [1.947.1] - 2026-12-04
 
 ### Fixed

@@ -391,3 +391,49 @@ export async function signAgreement(
 ): Promise<ProxyAnswer> {
   return passThrough(await call('POST', agreementPath(id, 'sign'), body, addressHeader));
 }
+
+// ----------------------------------------------------------------------- data sharing (CAG-2.1)
+
+/**
+ * List the class schemas an agreement can share (`GET /agreements/shareable-schemas`) — CAG-2.1
+ * (#6981): the frozen class schemas of the workspace's published or frozen project versions.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param query - The checked query (`pickShareableQuery`).
+ * @returns REST's `{ items, next_cursor }`, or its refusal.
+ */
+export async function listShareableSchemas(call: RestCall, query: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', `agreements/shareable-schemas${query ? `?${query}` : ''}`));
+}
+
+/**
+ * Read an agreement's data-sharing definition (`GET /agreements/{id}/data-sharing`) — CAG-2.1.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @returns The definition, or REST's refusal.
+ */
+export async function readDataSharing(call: RestCall, id: string): Promise<ProxyAnswer> {
+  return passThrough(await call('GET', agreementPath(id, 'data-sharing')));
+}
+
+/**
+ * Replace a draft's data-sharing definition (`PUT /agreements/{id}/data-sharing`) — CAG-2.1 —
+ * under `If-Match` when the version the tab read is known. An empty list removes the definition.
+ *
+ * @param call - The REST call as the signed-in user.
+ * @param id - The agreement's id (checked by the route).
+ * @param elements - The whole definition, in order (`pickDataSharingSave`).
+ * @param version - The version the tab read, or `null`.
+ * @returns The definition at the agreement's new version, or REST's refusal (409, 412 or 422 —
+ *   `unknown_class_schema`, `unknown_properties`).
+ */
+export async function saveDataSharing(
+  call: RestCall,
+  id: string,
+  elements: Record<string, unknown>[],
+  version: number | null,
+): Promise<ProxyAnswer> {
+  const headers = version ? { 'If-Match': `"v${version}"` } : undefined;
+  return passThrough(await call('PUT', agreementPath(id, 'data-sharing'), { elements }, headers));
+}

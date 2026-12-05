@@ -27,6 +27,9 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 - **You promise service levels to another organization.** Write the uptime, latency, error rate,
   rate limits and data retention you agree to as typed clauses, each with a target, a measurement
   window and what a breach triggers, instead of a PDF nobody can query.
+- **You share data with another organization.** Name the schema classes and properties shared,
+  the access the other side gets and how the data must be handled, and export it as a
+  machine-readable spec.
 - **You want a first draft in minutes.** Five built-in templates come with clauses and legal text
   filled in, and your workspace can save its own.
 - **Both sides need to agree on the wording.** Comments, proposals and approvals are kept per
@@ -42,7 +45,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 |---|---|
 | **Ship → Agreements** | The [dashboard](agreements-dashboard.mdx): every agreement with its status, parties, dates and compliance score. **Click a title** to open the agreement. |
 | **Ship → Agreements → Templates** | The [template gallery](agreement-templates.mdx): start a draft from a built-in template or one of your own. |
-| An agreement's **Terms**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, read them as a document, agree on them and sign them. |
+| An agreement's **Terms**, **Data sharing**, **Preview**, **Negotiate** and **Sign** tabs | Write the clauses, say what data is shared, read them as a document, agree on them and sign them. |
 | [REST API](/reference/rest/agreements) | Everything the screens do except signing, plus what has no screen yet: terminating an agreement, and reporting and resolving a breach. |
 
 ## At a glance
@@ -51,6 +54,7 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 |---|---|---|
 | 1. Start a draft | **Templates** → **"Use template"**, or `POST …/agreements` | [Agreement templates](agreement-templates.mdx#create-a-draft-from-a-template) |
 | 2. Define the terms | The agreement's **Terms** tab → **"Add clause"** | [SLA terms editor](sla-terms-editor.mdx#add-a-clause) |
+| 2a. Say what data is shared (optional) | The **Data sharing** tab → **"Add schema"** | [Data sharing agreements](data-sharing-agreements.mdx#define-what-an-agreement-shares) |
 | 3. Read it as a document | The **Preview** tab | [Preview the agreement](sla-terms-editor.mdx#preview-the-agreement) |
 | 4. Negotiate | The **Negotiate** tab → **"Submit for review"**, then comment, propose and approve | [Negotiate an agreement](negotiate-an-agreement.mdx) |
 | 5. Sign and activate | The **Sign** tab → **"Sign agreement"** | [Sign an agreement](sign-an-agreement.mdx) |
@@ -62,8 +66,8 @@ creating an agreement saves no contract, and deleting a contract leaves agreemen
 1. **One record, every surface.** The agreement described on this page — parties, terms, dates,
    status — is what the templates create, the editor writes, the negotiation changes and the
    dashboard lists. The screens and the REST API read and write the same record.
-2. **Every edit is a version.** Saving a clause, editing the legal text or sending a proposal writes
-   the next version; earlier ones can't be changed. See [Versions and events](#versions-and-events).
+2. **Every edit is a version.** Saving a clause, editing the legal text, saving what the agreement
+   shares or sending a proposal writes the next version; earlier ones can't be changed. See [Versions and events](#versions-and-events).
 3. **Approvals and signatures belong to a version.** A proposal writes a new version, so every
    party approves again. Once every provider and consumer has approved the same version, each signs
    that version, and the last signature activates the agreement.
@@ -186,7 +190,9 @@ is open. See [Expiration](agreements-dashboard.mdx#expiration) and
 ## Versions and events
 
 Creating an agreement writes **version 1**. Every edit writes the next version: `PUT` replaces the
-whole content, and `PATCH` changes only the fields it sends — the terms editor sends `terms` alone. Versions can't be changed afterwards, and each carries a `content_hash` (SHA-256 of
+whole content, and `PATCH` changes only the fields it sends — the terms editor sends `terms` alone.
+Changing what a draft [shares](data-sharing-agreements.mdx) writes the next version too; a version's
+`data_sharing` holds the shared classes, and they are part of its `content_hash`. Versions can't be changed afterwards, and each carries a `content_hash` (SHA-256 of
 its content), so you can show what the terms were at any point. List them with
 `GET …/agreements/{id}/versions` (newest first) and read one with `GET …/versions/{number}`.
 
