@@ -14,15 +14,22 @@
 const mockGetSession = jest.fn();
 const mockToAppSession = jest.fn();
 const mockHeaders = jest.fn(async () => new Headers());
+const mockReadAccountState = jest.fn();
 
 jest.mock('@lib/auth/auth', () => ({ auth: { api: { getSession: mockGetSession } } }));
 jest.mock('@lib/auth/better-auth-session-shape', () => ({ toAppSession: mockToAppSession }));
 jest.mock('next/headers', () => ({ headers: mockHeaders }));
+jest.mock('@lib/auth/account-state', () => ({
+  ...jest.requireActual('@lib/auth/account-state'),
+  readAccountState: mockReadAccountState,
+}));
+jest.mock('@lib/db/db', () => ({ query: jest.fn() }));
 
 import { getAuthSession } from '@lib/auth/server-session';
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockReadAccountState.mockResolvedValue({ enabled: true, deleted: false });
 });
 
 describe('getAuthSession', () => {
@@ -51,5 +58,27 @@ describe('getAuthSession', () => {
 
     expect(await getAuthSession()).toBeNull();
     expect(mockToAppSession).not.toHaveBeenCalled();
+  });
+
+  // RCU-1 (#7805): a live session for an account an admin disabled or deleted is not honoured.
+  it.each([
+    ['disabled', { enabled: false, deleted: false }],
+    ['deleted', { enabled: false, deleted: true }],
+    ['missing', null],
+  ])('returns null for a %s account even with a live Better Auth session', async (_label, state) => {
+    mockGetSession.mockResolvedValue({ user: { id: 'u1', email: 'a@b.co' }, session: { expiresAt: new Date() } });
+    mockReadAccountState.mockResolvedValue(state);
+
+    expect(await getAuthSession()).toBeNull();
+    expect(mockReadAccountState).toHaveBeenCalledWith('u1');
+    expect(mockToAppSession).not.toHaveBeenCalled();
+  });
+
+  it('checks the account state for an enabled user and returns the session', async () => {
+    mockGetSession.mockResolvedValue({ user: { id: 'u1', email: 'a@b.co' }, session: { expiresAt: new Date() } });
+    mockToAppSession.mockResolvedValue({ user: { user_id: 'u1' } });
+
+    expect(await getAuthSession()).toEqual({ user: { user_id: 'u1' } });
+    expect(mockReadAccountState).toHaveBeenCalledWith('u1');
   });
 });

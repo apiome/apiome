@@ -292,7 +292,15 @@ export async function clearUserPassword(userId: string) {
 }
 
 /**
- * Update user details
+ * Update a user's details from the admin console.
+ *
+ * Setting `enabled: false` also deletes every Better Auth session the user holds, in the same
+ * transaction, so a disabled user is signed out everywhere at once (RCU-1, #7805).
+ *
+ * @param userId The user to update.
+ * @param updates The fields to change; at least one is required.
+ * @returns JSON string `{ success: true, user }`, or `{ success: false, error }` when nothing was
+ *   given, the user does not exist or is deleted, or the database refused.
  */
 export async function updateUser(
   userId: string,
@@ -333,19 +341,36 @@ export async function updateUser(
     updateFields.push(`updated_at = CURRENT_TIMESTAMP`);
     values.push(userId);
 
-    const result = await connectionPool.query(
-      `UPDATE apiome.users 
-       SET ${updateFields.join(', ')}
-       WHERE id = $${paramIndex} AND deleted_at IS NULL
-       RETURNING id, name, email, verified, enabled, suite_access, updated_at`,
-      values
-    );
+    // One transaction: disabling an account also ends every session it holds (RCU-1, #7805), so the
+    // user is signed out at once rather than when a 30-day sliding session finally lapses.
+    const client = await connectionPool.connect();
+    try {
+      await client.query('BEGIN');
+      const result = await client.query(
+        `UPDATE apiome.users
+         SET ${updateFields.join(', ')}
+         WHERE id = $${paramIndex} AND deleted_at IS NULL
+         RETURNING id, name, email, verified, enabled, suite_access, updated_at`,
+        values
+      );
 
-    if (result.rowCount === 0) {
-      return errorResponse('User not found or already deleted');
+      if (result.rowCount === 0) {
+        await client.query('ROLLBACK');
+        return errorResponse('User not found or already deleted');
+      }
+
+      if (updates.enabled === false) {
+        await client.query('DELETE FROM apiome.session WHERE "userId" = $1', [userId]);
+      }
+      await client.query('COMMIT');
+
+      return successResponse({ user: result.rows[0] });
+    } catch (error) {
+      await client.query('ROLLBACK').catch(() => undefined);
+      throw error;
+    } finally {
+      client.release();
     }
-
-    return successResponse({ user: result.rows[0] });
   } catch (error: any) {
     console.error('Error updating user:', error);
     return errorResponse(error.message);

@@ -64,6 +64,7 @@ beforeEach(() => {
   global.fetch = fetchMock as unknown as typeof fetch;
   db.query.mockImplementation(async (sql: unknown) => {
     const text = String(sql);
+    if (text.includes('SELECT enabled, deleted_at')) return { rowCount: 1, rows: [{ enabled: true, deleted_at: null }] };
     if (text.includes('UNION ALL')) return { rows: [{ '?column?': 1 }] };
     if (text.includes('SELECT slug')) return { rows: [{ slug: 'acme' }] };
     if (text.includes('tenant_administrators WHERE tenant_id')) return { rows: [{ '?column?': 1 }] };
@@ -88,6 +89,8 @@ describe('per-request budget', () => {
     await getAuthSession();
 
     expect(mockGetSession).toHaveBeenCalledTimes(1);
+    // The account state (RCU-1, #7805) is read once with the session, not per check.
+    expect(statementsMatching('SELECT enabled, deleted_at')).toBe(1);
     // The tenant came from `customSession`; the membership derivation did not run again.
     expect(resolveTenant).not.toHaveBeenCalled();
     expect(statementsMatching('UNION ALL')).toBe(1);
