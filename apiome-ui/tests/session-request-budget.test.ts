@@ -65,9 +65,9 @@ beforeEach(() => {
   db.query.mockImplementation(async (sql: unknown) => {
     const text = String(sql);
     if (text.includes('SELECT enabled, deleted_at')) return { rowCount: 1, rows: [{ enabled: true, deleted_at: null }] };
-    if (text.includes('UNION ALL')) return { rows: [{ '?column?': 1 }] };
-    if (text.includes('SELECT slug')) return { rows: [{ slug: 'acme' }] };
-    if (text.includes('tenant_administrators WHERE tenant_id')) return { rows: [{ '?column?': 1 }] };
+    if (text.includes('tu.status')) return { rows: [{ '?column?': 1 }] };
+    if (text.includes('SELECT t.slug')) return { rows: [{ slug: 'acme' }] };
+    if (text.includes('JOIN apiome.tenant_administrators ta')) return { rows: [{ '?column?': 1 }] };
     return { rows: [{ tenant_id: 'tenant-1' }] };
   });
   fetchMock.mockResolvedValue({ ok: true, status: 200, json: async () => ({ permissions: ['projects:edit', 'api_keys:delete'] }) } as Response);
@@ -93,9 +93,9 @@ describe('per-request budget', () => {
     expect(statementsMatching('SELECT enabled, deleted_at')).toBe(1);
     // The tenant came from `customSession`; the membership derivation did not run again.
     expect(resolveTenant).not.toHaveBeenCalled();
-    expect(statementsMatching('UNION ALL')).toBe(1);
-    expect(statementsMatching('SELECT slug')).toBe(1);
-    expect(statementsMatching('tenant_administrators WHERE tenant_id = $1 AND user_id = $2 LIMIT 1')).toBe(1);
+    expect(statementsMatching('tu.status')).toBe(1);
+    expect(statementsMatching('SELECT t.slug')).toBe(1);
+    expect(statementsMatching('JOIN apiome.tenant_administrators ta')).toBe(1);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
@@ -106,7 +106,7 @@ describe('per-request budget', () => {
     await guard.requireTenantPermission('tenant-1', 'projects:edit');
 
     expect(mockGetSession).toHaveBeenCalledTimes(2);
-    expect(statementsMatching('UNION ALL')).toBe(2);
+    expect(statementsMatching('tu.status')).toBe(2);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 
@@ -131,7 +131,7 @@ describe('per-request budget', () => {
     db.query.mockClear();
     expect(await guard.tenantSlug('tenant-1')).toBe('acme');
     expect(await guard.tenantSlug('tenant-1')).toBe('acme');
-    expect(statementsMatching('SELECT slug')).toBe(2);
+    expect(statementsMatching('SELECT t.slug')).toBe(2);
   });
 
   test('without the customSession marker the tenant is derived once, as before', async () => {

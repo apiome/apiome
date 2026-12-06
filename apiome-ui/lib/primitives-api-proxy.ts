@@ -17,6 +17,16 @@ export interface SessionUser {
   current_tenant_id?: string;
 }
 
+/**
+ * Resolve the signed-in caller and the slug of the workspace selected in their session — the
+ * opening check of every `/api/*` proxy route.
+ *
+ * A workspace disabled in the admin console is refused like a missing one (#7806), so "Disable
+ * tenant" stops the proxy routes as well as the server actions.
+ *
+ * @returns `{ ok: true, user, tenantSlug }`, or `{ ok: false, status, error }`: 401 when signed out,
+ *   400 when no workspace is selected, 404 for a missing, deleted or disabled workspace.
+ */
 export async function getAuthenticatedTenantContext(): Promise<
   | { ok: true; user: SessionUser; tenantSlug: string }
   | { ok: false; status: number; error: string }
@@ -32,7 +42,8 @@ export async function getAuthenticatedTenantContext(): Promise<
   }
 
   const tenant = await getTenantById(user.current_tenant_id);
-  if (!tenant?.slug) {
+  // `getTenantById` already hides a soft-deleted workspace; a disabled one is refused here.
+  if (!tenant?.slug || tenant.enabled === false) {
     return { ok: false, status: 404, error: 'Tenant not found' };
   }
 

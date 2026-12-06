@@ -126,18 +126,32 @@ export async function requireTenantMember(tenantId: string | null | undefined): 
 }
 
 /**
- * Whether the user is a member or an administrator of the workspace — once per request.
+ * SQL for a workspace the guards will let anyone into: not soft-deleted and not disabled in the
+ * admin console (#7806). `t` is the `apiome.tenants` alias; `$1` is the workspace id.
+ */
+const LIVE_TENANT = 't.id = $1 AND t.deleted_at IS NULL AND t.enabled';
+
+/**
+ * Whether the user is a member or an administrator of a live workspace — once per request.
+ *
+ * Matches apiome-rest's authorization context (`is_active_member` / `is_admin`): a `tenant_users`
+ * row counts unless it is `suspended` (a `pending` invitee whose activation has not landed yet still
+ * counts, as in REST), and an administrator counts. On top of REST, the workspace must be live —
+ * neither soft-deleted nor disabled — so "Disable tenant" locks the direct-SQL actions too (#7806).
  *
  * @param tenantId The workspace.
  * @param userId The user.
- * @returns `true` for a member or administrator.
+ * @returns `true` for an active member or an administrator of a live workspace.
  */
 export function isTenantMember(tenantId: string, userId: string): Promise<boolean> {
   return requestMemo('tenant-member', `${tenantId}:${userId}`, async () => {
     const result = await connectionPool.query(
-      `SELECT 1 FROM apiome.tenant_users WHERE tenant_id = $1 AND user_id = $2
-       UNION ALL
-       SELECT 1 FROM apiome.tenant_administrators WHERE tenant_id = $1 AND user_id = $2
+      `SELECT 1 FROM apiome.tenants t
+       WHERE ${LIVE_TENANT}
+         AND (EXISTS (SELECT 1 FROM apiome.tenant_users tu
+                      WHERE tu.tenant_id = t.id AND tu.user_id = $2 AND tu.status <> 'suspended')
+              OR EXISTS (SELECT 1 FROM apiome.tenant_administrators ta
+                         WHERE ta.tenant_id = t.id AND ta.user_id = $2))
        LIMIT 1`,
       [tenantId, userId]
     );
@@ -146,16 +160,19 @@ export function isTenantMember(tenantId: string, userId: string): Promise<boolea
 }
 
 /**
- * Whether the user is an administrator of the workspace — once per request.
+ * Whether the user is an administrator of a live workspace — once per request.
  *
  * @param tenantId The workspace.
  * @param userId The user.
- * @returns `true` for a tenant administrator.
+ * @returns `true` for a tenant administrator of a workspace that is neither deleted nor disabled.
  */
 function isTenantAdministrator(tenantId: string, userId: string): Promise<boolean> {
   return requestMemo('tenant-admin', `${tenantId}:${userId}`, async () => {
     const result = await connectionPool.query(
-      'SELECT 1 FROM apiome.tenant_administrators WHERE tenant_id = $1 AND user_id = $2 LIMIT 1',
+      `SELECT 1 FROM apiome.tenants t
+       JOIN apiome.tenant_administrators ta ON ta.tenant_id = t.id AND ta.user_id = $2
+       WHERE ${LIVE_TENANT}
+       LIMIT 1`,
       [tenantId, userId]
     );
     return result.rows.length > 0;
@@ -166,12 +183,12 @@ function isTenantAdministrator(tenantId: string, userId: string): Promise<boolea
  * The slug of a live workspace — once per request.
  *
  * @param tenantId The workspace.
- * @returns The slug, or `null` for a missing or deleted workspace.
+ * @returns The slug, or `null` for a missing, deleted or disabled workspace.
  */
 export function tenantSlug(tenantId: string): Promise<string | null> {
   return requestMemo('tenant-slug', tenantId, async () => {
     const tenant = await connectionPool.query(
-      'SELECT slug FROM apiome.tenants WHERE id = $1 AND deleted_at IS NULL',
+      `SELECT t.slug FROM apiome.tenants t WHERE ${LIVE_TENANT}`,
       [tenantId]
     );
     const slug = tenant.rows[0]?.slug;
