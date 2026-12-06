@@ -8,6 +8,13 @@
 import { describe, test, expect, beforeEach, afterEach, jest } from '@jest/globals';
 
 const mockPermanentDeleteProject = jest.fn();
+const mockRemoveImportedVersion = jest.fn<
+  (projectId: string, versionId: string, manifest: Record<string, unknown>) => Promise<{ ok: true } | { ok: false; error: string }>
+>();
+/** The project a slug match reuses (`null`: the import creates its project). */
+let mockExistingProjectId: string | null = null;
+/** The error createVersionTx answers with (`null`: it creates the version). */
+let mockVersionError: string | null = null;
 const mockClient = { query: jest.fn(), release: jest.fn() };
 
 jest.mock('../lib/db/helper', () => ({
@@ -24,8 +31,15 @@ jest.mock('../lib/db/import-transaction', () => ({
     Promise.resolve(JSON.stringify({ success: true, project: { id: 'proj-rollback-test' } }))
   ),
   createVersionTx: jest.fn(() =>
-    Promise.resolve(JSON.stringify({ success: true, version: { id: 'ver-rollback-test' } }))
+    Promise.resolve(
+      JSON.stringify(
+        mockVersionError
+          ? { success: false, error: mockVersionError }
+          : { success: true, version: { id: 'ver-rollback-test' } }
+      )
+    )
   ),
+  getVersionUuidForCatalogVersionLineTx: jest.fn(() => Promise.resolve('ver-already-there')),
   createPropertyTx: jest.fn((_client: any, _projectId: string, _name: string, _desc: any, data: any) =>
     Promise.resolve(JSON.stringify({ success: true, property: { id: 'prop-' + JSON.stringify(data).length } }))
   ),
@@ -56,7 +70,7 @@ jest.mock('../lib/db/import-transaction', () => ({
     )
   ),
   getLatestVersionUuidForProjectTx: jest.fn(() => Promise.resolve(null)),
-  getProjectIdBySlugTx: jest.fn(() => Promise.resolve(null)),
+  getProjectIdBySlugTx: jest.fn(() => Promise.resolve(mockExistingProjectId)),
   listProjectLibraryPropertiesTx: jest.fn(() => Promise.resolve([])),
 }));
 
@@ -81,6 +95,8 @@ jest.mock('../lib/db/import-staging', () => ({
   acceptStagedImportTx: jest.fn(async () => ({ ok: true, projectId: 'proj-1', projectCreated: false })),
   discardStagedImport: jest.fn(async () => true),
   listRepositorySourcesTx: jest.fn(async () => []),
+  removeImportedVersion: (projectId: string, versionId: string, manifest: Record<string, unknown>) =>
+    mockRemoveImportedVersion(projectId, versionId, manifest),
   writeStagedManifestTx: jest.fn(async () => undefined),
 }));
 
@@ -122,6 +138,10 @@ describe('rollbackCompletedImport (#735)', () => {
   beforeEach(() => {
     mockPermanentDeleteProject.mockReset();
     mockPermanentDeleteProject.mockResolvedValue(JSON.stringify({ success: true }));
+    mockRemoveImportedVersion.mockReset();
+    mockRemoveImportedVersion.mockResolvedValue({ ok: true });
+    mockExistingProjectId = null;
+    mockVersionError = null;
     mockClient.query.mockClear();
     mockClient.release.mockClear();
   });
@@ -254,5 +274,107 @@ describe('rollbackCompletedImport (#735)', () => {
 
     expect(result.success).toBe(true);
     expect(mockPermanentDeleteProject).toHaveBeenCalledWith('proj-rollback-test');
+  });
+
+  test('reports that the import created its project', async () => {
+    const { startImport, getImportStatus, commitImport, getCompletedImportUndoScope } = await import(
+      '../lib/db/import-helper'
+    );
+
+    const { jobId } = await startImport(validInput);
+    await waitForJobEnd(getImportStatus, jobId);
+    await commitImport(jobId);
+
+    expect((await getImportStatus(jobId)).projectCreated).toBe(true);
+    expect(getCompletedImportUndoScope(jobId)).toBe('project');
+  });
+
+  describe('into a project that already existed (RCU-28, #7832)', () => {
+    beforeEach(() => {
+      mockExistingProjectId = 'proj-existing';
+    });
+
+    test('removes only the imported version and keeps the project', async () => {
+      const { startImport, getImportStatus, commitImport, rollbackCompletedImport, getCompletedImportUndoScope } =
+        await import('../lib/db/import-helper');
+
+      const { jobId } = await startImport(validInput);
+      await waitForJobEnd(getImportStatus, jobId);
+      expect((await commitImport(jobId)).success).toBe(true);
+      const status = await getImportStatus(jobId);
+      expect(status.projectCreated).toBe(false);
+      expect(getCompletedImportUndoScope(jobId)).toBe('version');
+
+      const result = await rollbackCompletedImport(jobId);
+
+      expect(result.success).toBe(true);
+      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect(mockRemoveImportedVersion).toHaveBeenCalledTimes(1);
+      const [projectId, versionId, manifest] = mockRemoveImportedVersion.mock.calls[0];
+      expect(projectId).toBe('proj-existing');
+      expect(versionId).toBe('ver-rollback-test');
+      expect(manifest).toMatchObject({ jobId, projectCreated: false, sourcesCreated: [], sourcesTouched: [] });
+      expect(Array.isArray(manifest.propertyIds)).toBe(true);
+
+      const after = await getImportStatus(jobId);
+      expect(after.state).toBe('rolled-back');
+      expect(after.events.map((e: { message: string }) => e.message).join('\n')).toContain('the project was kept');
+    });
+
+    test('an incremental import also removes only its version', async () => {
+      const { startImport, getImportStatus, rollbackCompletedImport } = await import('../lib/db/import-helper');
+
+      const { jobId } = await startImport({ ...validInput, options: { selectedSchemas: [], incrementalMode: true } });
+      const status = await waitForJobEnd(getImportStatus, jobId);
+      expect(status.state).toBe('completed');
+      expect(status.projectCreated).toBe(false);
+
+      const result = await rollbackCompletedImport(jobId);
+
+      expect(result.success).toBe(true);
+      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect(mockRemoveImportedVersion).toHaveBeenCalledWith(
+        'proj-existing',
+        'ver-rollback-test',
+        expect.objectContaining({ projectCreated: false })
+      );
+    });
+
+    test('reports why the version could not be removed and stays completed', async () => {
+      mockRemoveImportedVersion.mockResolvedValue({ ok: false, error: 'Another version was created from it' });
+      const { startImport, getImportStatus, commitImport, rollbackCompletedImport } = await import(
+        '../lib/db/import-helper'
+      );
+
+      const { jobId } = await startImport(validInput);
+      await waitForJobEnd(getImportStatus, jobId);
+      await commitImport(jobId);
+
+      const result = await rollbackCompletedImport(jobId);
+
+      expect(result).toEqual({ success: false, error: 'Another version was created from it' });
+      expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+      expect((await getImportStatus(jobId)).state).toBe('completed');
+    });
+  });
+
+  test('an import skipped as a duplicate version has nothing to undo', async () => {
+    mockExistingProjectId = 'proj-existing';
+    mockVersionError = 'A version with ID "1.0.0" already exists in project "test"';
+    const { startImport, getImportStatus, rollbackCompletedImport, getCompletedImportUndoScope } = await import(
+      '../lib/db/import-helper'
+    );
+
+    const { jobId } = await startImport({ ...validInput, options: { selectedSchemas: [], skipDuplicateVersions: true } });
+    const status = await waitForJobEnd(getImportStatus, jobId);
+    expect(status.state).toBe('completed');
+    expect(getCompletedImportUndoScope(jobId)).toBeNull();
+
+    const result = await rollbackCompletedImport(jobId);
+
+    expect(result.success).toBe(false);
+    expect(result.error).toContain('added nothing to undo');
+    expect(mockPermanentDeleteProject).not.toHaveBeenCalled();
+    expect(mockRemoveImportedVersion).not.toHaveBeenCalled();
   });
 });

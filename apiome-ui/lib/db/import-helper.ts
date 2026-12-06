@@ -71,7 +71,9 @@ import {
   acceptStagedImportTx,
   discardStagedImport,
   listRepositorySourcesTx,
+  removeImportedVersion,
   writeStagedManifestTx,
+  type StagedImportManifest,
   type TouchedRepositorySource,
 } from './import-staging';
 
@@ -289,8 +291,17 @@ interface JobState {
   transactionPending?: boolean;
   /** The version a transaction-mode import staged (committed, hidden until accepted). */
   stagedVersionId?: string;
-  /** Whether the import created its project (staged with the version) or added to an existing one. */
+  /**
+   * Whether the import created its project or added a version to an existing one. Set in both
+   * import modes once the project is resolved; "Undo import" deletes the project only when it is
+   * `true` (#7832).
+   */
   projectCreated?: boolean;
+  /**
+   * What the import changed outside its version (the staged manifest, kept after Accept clears it
+   * from the database): undoing a committed import into an existing project reverses exactly this.
+   */
+  undoManifest?: StagedImportManifest;
   /** The existing project whose description and metadata the spec's info is merged into on Accept. */
   projectInfoMergeTarget?: string;
   /** Project properties this import added to the library; a rejected import removes them. */
@@ -1851,6 +1862,7 @@ export async function startImport(input: ImportJobInput) {
           projectId = resProj.project.id as string;
           emit(job, 'info', 'PROJECT_CREATED', `Created project: ${input.project.name}`, { projectId });
         }
+        job.projectCreated = !existingInc;
         if (job.canceled) throw new Error('Import canceled');
         const versionLabelInc = await resolveImportVersionLabel(client!, job, input, existingInc);
         setProgress(job, 'creating-version', 2, 1, versionLabelInc);
@@ -1925,6 +1937,10 @@ export async function startImport(input: ImportJobInput) {
           parentVersionUuid: parentVersionUuidInc ?? undefined,
         });
 
+        // Repository source rows as they are now, so undoing the import can put them back.
+        const tracksSourcesInc = Boolean(job.merge) && !job.projectCreated;
+        const sourcesBeforeInc = tracksSourcesInc ? await listRepositorySourcesTx(client!, projectId) : [];
+
         // The incremental project/version steps above run in autocommit. The library build is
         // several statements (one per 5,000 new properties), so it gets its own short
         // transaction, committed before the classes are written.
@@ -1989,6 +2005,15 @@ export async function startImport(input: ImportJobInput) {
         if (!verificationResultInc.passed && job.summary) job.summary.warnings++;
 
         await benchPhase(job, 'phase:importPaths', () => importJobPaths(job, versionId, client!));
+
+        // What undoing this import must reverse outside its version (#7832).
+        const sourcesAfterInc = tracksSourcesInc ? await listRepositorySourcesTx(client!, projectId) : [];
+        job.undoManifest = {
+          jobId,
+          projectCreated: job.projectCreated === true,
+          propertyIds: job.createdPropertyIds ?? [],
+          ...diffRepositorySources(sourcesBeforeInc, sourcesAfterInc),
+        };
 
         job.result = { projectId, versionId };
         await recordRepositoryImportMetricIfApplicable(job);
@@ -2153,12 +2178,13 @@ export async function startImport(input: ImportJobInput) {
 
       // What rejecting this import must undo outside its version.
       const sourcesAfter = tracksSources ? await listRepositorySourcesTx(client, projectId) : [];
-      await writeStagedManifestTx(client, versionId, {
+      job.undoManifest = {
         jobId,
         projectCreated: job.projectCreated === true,
         propertyIds: job.createdPropertyIds ?? [],
         ...diffRepositorySources(sourcesBefore, sourcesAfter),
-      });
+      };
+      await writeStagedManifestTx(client, versionId, job.undoManifest);
 
       // Verification phase - sanity check imported data matches schema
       if (job.canceled) throw new Error('Import canceled');
@@ -2425,9 +2451,39 @@ export async function rollbackImport(jobId: string): Promise<{ success: boolean;
   }
 }
 
+/** What undoing a committed import removes: the project it created, or only the version it added. */
+export type CompletedImportUndoScope = 'project' | 'version';
+
 /**
- * Rollback a completed import (#735): remove the project (and its version, classes, properties)
- * created by this import. Only allowed when the import has already been committed (state === 'completed').
+ * What "Undo import" would remove for a job (#7832), so the action layer can ask for the right
+ * permission before it runs.
+ *
+ * @param jobId The import job.
+ * @returns `'project'` when the import created its project, `'version'` when it added a version
+ *   to a project that already existed, or `null` when there is nothing to undo (unknown job, not
+ *   committed, or the import was skipped as a duplicate version).
+ */
+export function getCompletedImportUndoScope(jobId: string): CompletedImportUndoScope | null {
+  const job = jobs.get(jobId);
+  if (!job || job.state !== 'completed' || !job.result?.projectId) return null;
+  if (job.summary?.skippedDuplicateVersion || job.summary?.dryRun) return null;
+  return job.projectCreated === true ? 'project' : 'version';
+}
+
+/**
+ * Undo a committed import (#735, #7832). Only allowed once the import has been committed
+ * (state === 'completed').
+ *
+ * - The import **created** its project: the project is deleted, with its version, classes and
+ *   properties (`permanentDeleteProject`, which checks `projects:delete`).
+ * - The import **added a version to an existing project** — targeted explicitly, or reused because
+ *   the slug matched: only that version is deleted, with the library properties it added that
+ *   nothing else uses and the repository source rows it added or moved. The project and its other
+ *   versions are kept.
+ * - The import was skipped as a duplicate version: nothing was written, so nothing is undone.
+ *
+ * @param jobId The import job.
+ * @returns `success`, or the reason nothing was removed.
  */
 export async function rollbackCompletedImport(jobId: string): Promise<{ success: boolean; error?: string }> {
   const job = jobs.get(jobId);
@@ -2444,19 +2500,49 @@ export async function rollbackCompletedImport(jobId: string): Promise<{ success:
     return { success: false, error: 'No project ID associated with this import' };
   }
 
-  try {
-    emit(job, 'info', 'ROLLBACK_STARTED', 'Rolling back completed import - removing imported project and data...');
+  if (job.summary?.skippedDuplicateVersion) {
+    return { success: false, error: 'This import was skipped because the version already existed, so it added nothing to undo.' };
+  }
 
-    const raw = await permanentDeleteProject(projectId);
-    const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
-    if (!result.success) {
-      emit(job, 'error', 'ROLLBACK_FAILED', result.error || 'Failed to delete project');
-      return { success: false, error: result.error || 'Failed to delete project' };
+  const scope = getCompletedImportUndoScope(jobId);
+  const versionId = job.result?.versionId;
+  if (scope === 'version' && !versionId) {
+    return { success: false, error: 'No version ID associated with this import' };
+  }
+
+  try {
+    if (scope === 'project') {
+      emit(job, 'info', 'ROLLBACK_STARTED', 'Rolling back completed import - removing imported project and data...');
+      const raw = await permanentDeleteProject(projectId);
+      const result = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!result.success) {
+        emit(job, 'error', 'ROLLBACK_FAILED', result.error || 'Failed to delete project');
+        return { success: false, error: result.error || 'Failed to delete project' };
+      }
+    } else {
+      emit(
+        job,
+        'info',
+        'ROLLBACK_STARTED',
+        'Rolling back completed import - removing the imported version; the existing project and its other versions are kept...',
+      );
+      const removed = await removeImportedVersion(projectId, versionId!, job.undoManifest ?? emptyUndoManifest(jobId));
+      if (!removed.ok) {
+        emit(job, 'error', 'ROLLBACK_FAILED', removed.error);
+        return { success: false, error: removed.error };
+      }
     }
 
     job.state = 'rolled-back';
     job.result = undefined;
-    emit(job, 'info', 'ROLLED_BACK', 'Completed import was rolled back - all imported data has been removed.');
+    emit(
+      job,
+      'info',
+      'ROLLED_BACK',
+      scope === 'project'
+        ? 'Completed import was rolled back - all imported data has been removed.'
+        : 'Completed import was rolled back - the imported version has been removed; the project was kept.',
+    );
 
     return { success: true };
   } catch (err: any) {
@@ -2464,6 +2550,17 @@ export async function rollbackCompletedImport(jobId: string): Promise<{ success:
     emit(job, 'error', 'ROLLBACK_FAILED', message);
     return { success: false, error: message };
   }
+}
+
+/**
+ * The manifest for an import that recorded none (it cannot happen for a committed import, but an
+ * undo must never fall back to deleting more than the version).
+ *
+ * @param jobId The import job.
+ * @returns A manifest that undoes nothing outside the version.
+ */
+function emptyUndoManifest(jobId: string): StagedImportManifest {
+  return { jobId, projectCreated: false, propertyIds: [], sourcesCreated: [], sourcesTouched: [] };
 }
 
 /** The single event a status for a missing job carries. */
@@ -2495,7 +2592,9 @@ export async function getImportStatus(jobId: string) {
     progress: job.progress,
     summary: job.summary,
     transactionPending: job.transactionPending,
-    result: job.result
+    result: job.result,
+    /** Whether the import created its project; "Undo import" removes only the version when not (#7832). */
+    projectCreated: job.projectCreated === true,
   };
 }
 

@@ -71,9 +71,19 @@ export async function rollbackImport(jobId: string) {
   return importHelper.rollbackImport(jobId);
 }
 
-/** Also needs `projects:delete` when the import created a project (checked by `permanentDeleteProject`). */
+/**
+ * Undo a committed import. When the import created its project, deleting it also needs
+ * `projects:delete` (checked by `permanentDeleteProject`). When it added a version to a project
+ * that already existed, only that version is removed (#7832), which needs `versions:delete` in the
+ * job's workspace.
+ */
 export async function rollbackCompletedImport(jobId: string) {
   if (await ownJob(jobId)) return JOB_NOT_FOUND;
+  const owner = importHelper.getImportJobOwner(jobId);
+  if (owner && importHelper.getCompletedImportUndoScope(jobId) === 'version') {
+    const refusal = await requireTenantPermission(owner.tenantId, 'versions:delete');
+    if (refusal) return { success: false, error: refusal };
+  }
   return importHelper.rollbackCompletedImport(jobId);
 }
 

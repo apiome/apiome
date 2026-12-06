@@ -13,6 +13,7 @@ let mockSelf: string | null = null;
 let mockMember: string | null = null;
 let mockPermission: string | null = null;
 let mockProjectInTenant = true;
+let mockUndoScope: 'project' | 'version' | null = 'project';
 
 jest.mock('../lib/auth/action-guard', () => ({
   requireSelf: jest.fn(async () => mockSelf),
@@ -29,6 +30,7 @@ jest.mock('../lib/db/import-helper', () => ({
   rollbackCompletedImport: jest.fn(async () => ({ success: true })),
   retryImport: jest.fn(async () => ({ success: true, jobId: 'job-2' })),
   getImportJobOwner: jest.fn((jobId: string) => (jobId === 'job-1' ? { userId: 'user-1', tenantId: 'tenant-1' } : null)),
+  getCompletedImportUndoScope: jest.fn(() => mockUndoScope),
   importJobNotFoundStatus: jest.fn((jobId: string) => ({ jobId, state: 'failed', percent: 0, events: [] })),
 }));
 
@@ -50,6 +52,7 @@ const input = { tenantId: 'tenant-1', userId: 'user-1' } as unknown as ImportJob
 beforeEach(() => {
   mockSelf = mockMember = mockPermission = null;
   mockProjectInTenant = true;
+  mockUndoScope = 'project';
   for (const fn of [...Object.values(guard), ...Object.values(helper), ...Object.values(tx)]) if (jest.isMockFunction(fn)) fn.mockClear();
 });
 
@@ -138,5 +141,38 @@ describe('job actions', () => {
     const result = await actions.retryImport('job-1');
     expect(result).toEqual({ success: false, error: mockPermission });
     expect(helper.retryImport).not.toHaveBeenCalled();
+  });
+});
+
+describe('rollbackCompletedImport into an existing project (RCU-28, #7832)', () => {
+  test('removing only the imported version needs versions:delete in the job’s workspace', async () => {
+    mockUndoScope = 'version';
+    await expect(actions.rollbackCompletedImport('job-1')).resolves.toEqual({ success: true });
+    expect(guard.requireTenantPermission).toHaveBeenCalledWith('tenant-1', 'versions:delete');
+    expect(helper.rollbackCompletedImport).toHaveBeenCalledWith('job-1');
+  });
+
+  test('without versions:delete nothing is removed', async () => {
+    mockUndoScope = 'version';
+    mockPermission = 'You do not have permission to do that in this workspace (versions:delete).';
+    const result = await actions.rollbackCompletedImport('job-1');
+    expect(result).toEqual({ success: false, error: mockPermission });
+    expect(helper.rollbackCompletedImport).not.toHaveBeenCalled();
+  });
+
+  test('a signed-out caller is refused before the permission check', async () => {
+    mockUndoScope = 'version';
+    mockSelf = 'Unauthorized';
+    const result = await actions.rollbackCompletedImport('job-1');
+    expect(result).toEqual({ success: false, error: 'Job not found' });
+    expect(guard.requireTenantPermission).not.toHaveBeenCalled();
+    expect(helper.rollbackCompletedImport).not.toHaveBeenCalled();
+  });
+
+  test('a created project is left to permanentDeleteProject’s projects:delete check', async () => {
+    mockUndoScope = 'project';
+    await actions.rollbackCompletedImport('job-1');
+    expect(guard.requireTenantPermission).not.toHaveBeenCalled();
+    expect(helper.rollbackCompletedImport).toHaveBeenCalledWith('job-1');
   });
 });

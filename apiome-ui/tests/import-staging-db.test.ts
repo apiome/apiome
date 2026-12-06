@@ -265,6 +265,33 @@ describeDb('staged imports against PostgreSQL (DBP-1.9)', () => {
     expect(versions.rows[0].live).toBe(2);
   });
 
+  test('Undo of a committed import into an existing project removes only its version (RCU-28, #7832)', async () => {
+    const { helper, pool } = current;
+    const slug = `undo-existing-${RUN}`;
+    const first = await stage(helper, slug);
+    await helper.commitImport(first.jobId);
+    const { projectId, versionId: firstVersion } = first.status.result as { projectId: string; versionId: string };
+    const before = await census(pool, projectId, firstVersion);
+
+    const next = specification('weight');
+    (next.info as { version: string }).version = '2.0.0';
+    const second = await stage(helper, slug, next);
+    expect(await helper.commitImport(second.jobId)).toEqual({ success: true });
+    const secondVersion = (second.status.result as { versionId: string }).versionId;
+    expect((await helper.getImportStatus(second.jobId)).projectCreated).toBe(false);
+    expect((await census(pool, projectId, secondVersion)).live_versions).toBe(1);
+
+    expect(await helper.rollbackCompletedImport(second.jobId)).toEqual({ success: true });
+
+    // The project, its first version and its library are as they were; the second version is gone.
+    expect(await census(pool, projectId, firstVersion)).toEqual(before);
+    expect(await census(pool, projectId, secondVersion)).toMatchObject({
+      projects: 1, live_projects: 1, versions: 0, classes: 0, paths: 0, schemes: 0,
+    });
+    // eslint-disable-next-line @typescript-eslint/no-require-imports
+    expect(require('../lib/db/helper').permanentDeleteProject).not.toHaveBeenCalled();
+  });
+
   test('an import abandoned by a restart is swept once it is old enough', async () => {
     const { helper, pool } = current;
     const { jobId, status } = await stage(helper, `restart-${RUN}`);

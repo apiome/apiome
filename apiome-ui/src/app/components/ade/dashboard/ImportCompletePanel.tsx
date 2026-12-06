@@ -21,6 +21,8 @@ import { getImportStatus, rollbackCompletedImport } from '../../../../../lib/db/
 import { buildDesignerEditorHref } from '../../../../../lib/external-links';
 import { buildImportErrorReport, getImportErrorReportFilename, type ImportErrorReport, type ImportStatusForReport } from '../../../../../lib/db/import-error-report';
 import { describeImportMerge, type ImportMergeStats } from '../../../../../lib/import-merge';
+import { describeImportUndo } from '../../../../../lib/import-undo';
+import ConfirmDialog from '../../../components/dialogs/ConfirmDialog';
 import { SchemaVersionScoringPanel } from './SchemaVersionScoringPanel';
 
 interface ImportCompletePanelProps {
@@ -52,6 +54,8 @@ interface RawImportSummary {
   versionId?: string;
   dryRun?: boolean;
   incrementalMode?: boolean;
+  /** True when the import was skipped because the version already existed: nothing to undo. */
+  skippedDuplicateVersion?: boolean;
   /** Set when the requested version was taken and a sub-version was created instead (#590). */
   versionLabelAdjusted?: { requested: string; used: string };
   /** Set when the import was merged into the latest version (#591 additive, #592 override). */
@@ -69,6 +73,8 @@ interface ImportStatusResponse {
     projectId?: string;
     versionId?: string;
   };
+  /** Whether the import created its project; when not, undo removes only its version (#7832). */
+  projectCreated?: boolean;
   summary?: RawImportSummary;
 }
 
@@ -83,8 +89,12 @@ interface ImportSummary {
   projectName?: string;
   projectId?: string;
   versionId?: string;
+  /** The version label the import created (`versionId` is the version's record id). */
+  versionLabel?: string;
   dryRun?: boolean;
   incrementalMode?: boolean;
+  /** True when the import was skipped because the version already existed: nothing to undo. */
+  skippedDuplicateVersion?: boolean;
   /** Set when the requested version was taken and a sub-version was created instead (#590). */
   versionLabelAdjusted?: { requested: string; used: string };
   /** Set when the import was merged into the latest version (#591 additive, #592 override). */
@@ -108,12 +118,16 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
   const [loading, setLoading] = useState(true);
   const [isRollingBack, setIsRollingBack] = useState(false);
   const [rollbackError, setRollbackError] = useState<string | null>(null);
+  /** Whether the import created its project (undo deletes it) or added a version (undo removes only that). */
+  const [projectCreated, setProjectCreated] = useState(false);
+  const [confirmingUndo, setConfirmingUndo] = useState(false);
 
   useEffect(() => {
     const fetchStatus = async () => {
       try {
         const status = await getImportStatus(jobId) as ImportStatusResponse;
         setState(status.state);
+        setProjectCreated(status.projectCreated === true);
 
         // Surface the same failures the downloadable report contains (errors,
         // warnings, failed classes, verification mismatches) directly in the UI.
@@ -138,8 +152,10 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
             projectName: rawSummary.projectName,
             projectId: result?.projectId ?? rawSummary.projectId,
             versionId: result?.versionId ?? rawSummary.versionId,
+            versionLabel: rawSummary.versionId,
             dryRun: rawSummary.dryRun === true,
             incrementalMode: rawSummary.incrementalMode === true,
+            skippedDuplicateVersion: rawSummary.skippedDuplicateVersion === true,
             versionLabelAdjusted: rawSummary.versionLabelAdjusted,
             importMerge: rawSummary.importMerge,
             schemas: rawSummary.classes?.map((c) => ({
@@ -181,6 +197,7 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
       const result = await rollbackCompletedImport(jobId);
       if (result.success) {
         setState('rolled-back');
+        setConfirmingUndo(false);
       } else {
         setRollbackError(result.error ?? 'Rollback failed');
       }
@@ -228,6 +245,13 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
   const isIncremental = isSuccess && summary?.incrementalMode === true && !summary?.dryRun;
   const isFailed = state === 'failed';
   const isRolledBack = state === 'rolled-back';
+  const undoCopy = describeImportUndo({
+    projectCreated,
+    projectName: summary?.projectName,
+    versionLabel: summary?.versionLabel,
+  });
+  const canUndo =
+    isSuccess && !isDryRun && Boolean(summary?.projectId) && !summary?.skippedDuplicateVersion && !isRolledBack;
 
   return (
     <div className="space-y-6">
@@ -266,9 +290,7 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
           </p>
         )}
         {isRolledBack && (
-          <p className="text-fg-muted mt-2">
-            The completed import was undone. The created project and all imported data have been removed.
-          </p>
+          <p className="text-fg-muted mt-2">{undoCopy.doneMessage}</p>
         )}
         {!isSuccess && !isRolledBack && !isDryRun && (
           <p className="text-fg-muted mt-2">
@@ -558,7 +580,7 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
       )}
 
       {/* Rollback error */}
-      {rollbackError && (
+      {rollbackError && !confirmingUndo && (
         <div className="rounded-xl border border-danger bg-danger-soft p-4 flex items-center gap-3">
           <XCircle className="h-5 w-5 text-danger shrink-0" />
           <p className="text-sm text-danger">{rollbackError}</p>
@@ -595,16 +617,19 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
                 View on Canvas
               </Button>
             )}
-            {isSuccess && !isDryRun && summary?.projectId && !isRolledBack && (
+            {canUndo && (
               <Button
                 variant="outline"
                 className="flex items-center gap-2 text-warn hover:bg-warn-soft"
-                onClick={handleRollbackCompleted}
+                onClick={() => {
+                  setRollbackError(null);
+                  setConfirmingUndo(true);
+                }}
                 disabled={isRollingBack}
                 title={isRollingBack ? 'Undoing the import…' : undefined}
               >
                 <Undo2 className={`h-4 w-4 ${isRollingBack ? 'animate-pulse' : ''}`} />
-                {isRollingBack ? 'Rolling back...' : 'Undo import'}
+                {isRollingBack ? 'Rolling back...' : undoCopy.buttonLabel}
               </Button>
             )}
             <Button variant="outline" disabled title={NOT_AVAILABLE_YET} className="flex items-center gap-2 opacity-50">
@@ -633,6 +658,19 @@ export default function ImportCompletePanel({ jobId }: ImportCompletePanelProps)
           <p className="mt-6 text-sm italic">Coming soon</p>
         </div>
       </div>
+
+      <ConfirmDialog
+        open={confirmingUndo}
+        variant="danger"
+        title={undoCopy.title}
+        message={undoCopy.message}
+        consequence={undoCopy.consequence}
+        confirmLabel={undoCopy.confirmLabel}
+        busy={isRollingBack}
+        error={confirmingUndo ? rollbackError : null}
+        onConfirm={handleRollbackCompleted}
+        onCancel={() => setConfirmingUndo(false)}
+      />
     </div>
   );
 }
