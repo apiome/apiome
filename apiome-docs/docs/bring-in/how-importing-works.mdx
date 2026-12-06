@@ -31,7 +31,10 @@ gives an overview of the import system and links to the page with the steps for 
    joins the import history.
 
 If the import fails, nothing is saved. **“Undo import”** on the **Done** step of **Import specification** reverses an
-import that finished.
+import that finished: it deletes the project the import created. When the import added a version to a project that
+already existed, the button reads **“Remove imported version”** instead and deletes only that version, with the
+library properties nothing else uses — the project and its other versions are kept. Both ask you to confirm first and
+name what will be removed.
 
 ## While an import waits for your decision
 

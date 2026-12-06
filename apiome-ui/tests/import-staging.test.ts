@@ -18,6 +18,10 @@ const mockDb = {
   failFor: new Set<string>(),
   /** Whether the plan probe finds the user at the limit. */
   atLimit: false,
+  /** Whether another version was created from the one being removed (#7832). */
+  children: false,
+  /** Whether deleting the version hits a foreign key (something added since still uses it). */
+  versionInUse: false,
   connects: 0,
   releases: 0,
 };
@@ -28,6 +32,12 @@ jest.mock('../lib/db/db', () => {
     if (sql.includes('FOR UPDATE')) {
       if (mockDb.failFor.has(String(params[0]))) throw new Error('lock failed');
       return { rows: mockDb.staged ? [mockDb.staged] : [], rowCount: mockDb.staged ? 1 : 0 };
+    }
+    if (sql.includes('WHERE parent_version_id')) {
+      return { rows: mockDb.children ? [{ '?column?': 1 }] : [], rowCount: mockDb.children ? 1 : 0 };
+    }
+    if (mockDb.versionInUse && sql.startsWith('DELETE FROM apiome.versions')) {
+      throw Object.assign(new Error('violates foreign key constraint'), { code: '23503' });
     }
     if (sql.includes('make_interval')) return { rows: mockDb.due.map((id) => ({ id })), rowCount: mockDb.due.length };
     if (sql.includes('FROM apiome.user_entitlements')) {
@@ -51,7 +61,11 @@ import {
   discardStagedImport,
   discardStagedImportTx,
   importPendingTtlMs,
+  IMPORTED_VERSION_GONE_MESSAGE,
+  IMPORTED_VERSION_HAS_CHILDREN_MESSAGE,
+  IMPORTED_VERSION_IN_USE_MESSAGE,
   listRepositorySourcesTx,
+  removeImportedVersion,
   STAGED_IMPORT_GONE_MESSAGE,
   startImportStagingSweeper,
   sweepAbandonedImports,
@@ -81,6 +95,8 @@ beforeEach(() => {
   mockDb.due = [];
   mockDb.failFor = new Set();
   mockDb.atLimit = false;
+  mockDb.children = false;
+  mockDb.versionInUse = false;
   mockDb.connects = 0;
   mockDb.releases = 0;
 });
@@ -254,6 +270,69 @@ describe('discardStagedImport', () => {
     await expect(discardStagedImport('ver-1')).rejects.toThrow('lock failed');
     expect(sqls()[sqls().length - 1]).toBe('ROLLBACK');
     expect([mockDb.connects, mockDb.releases]).toEqual([1, 1]);
+  });
+});
+
+describe('removeImportedVersion (RCU-28, #7832)', () => {
+  test('deletes only the committed version and the unused properties it added, never the project', async () => {
+    const result = await removeImportedVersion('proj-1', 'ver-1', { ...MANIFEST, projectCreated: true });
+
+    expect(result).toEqual({ ok: true });
+    const lines = sqls();
+    expect(lines[0]).toBe('BEGIN');
+    expect(lines[1]).toContain('import_pending_at IS NULL FOR UPDATE');
+    expect(mockDb.statements[1].params).toEqual(['ver-1', 'proj-1']);
+    expect(lines).toContain('DELETE FROM apiome.version_path WHERE version_id = $1');
+    expect(lines).toContain('DELETE FROM apiome.classes WHERE version_id = $1');
+    expect(lines).toContain('DELETE FROM apiome.versions WHERE id = $1');
+    const props = mockDb.statements.find((st) => st.sql.includes('DELETE FROM apiome.properties p'));
+    expect(props?.params).toEqual([['prop-1', 'prop-2']]);
+    expect(lines.some((l) => l.includes('DELETE FROM apiome.projects'))).toBe(false);
+    expect(lines.some((l) => l.includes('WHERE project_id = $1 AND EXISTS'))).toBe(false);
+    expect(lines[lines.length - 1]).toBe('COMMIT');
+    expect(mockDb.releases).toBe(1);
+  });
+
+  test('puts repository source rows back and removes the ones the import added', async () => {
+    const touched = [{ id: 'src-1', last_version_id: 'ver-0', last_blob_sha: 'abc', updated_at: null }];
+    await removeImportedVersion('proj-1', 'ver-1', { ...MANIFEST, sourcesCreated: ['src-2'], sourcesTouched: touched });
+    const restore = mockDb.statements.find((st) => st.sql.includes('UPDATE apiome.project_repository_sources'));
+    expect(restore?.params).toEqual([JSON.stringify(touched)]);
+    const removed = mockDb.statements.find((st) => st.sql.includes('DELETE FROM apiome.project_repository_sources'));
+    expect(removed?.params).toEqual([['src-2']]);
+  });
+
+  test('refuses when the version is gone and changes nothing', async () => {
+    mockDb.staged = null;
+    const result = await removeImportedVersion('proj-1', 'ver-1', MANIFEST);
+    expect(result).toEqual({ ok: false, error: IMPORTED_VERSION_GONE_MESSAGE });
+    expect(sqls().some((l) => l.startsWith('DELETE'))).toBe(false);
+    expect(sqls()[sqls().length - 1]).toBe('ROLLBACK');
+    expect(mockDb.releases).toBe(1);
+  });
+
+  test('refuses when another version was created from it', async () => {
+    mockDb.children = true;
+    const result = await removeImportedVersion('proj-1', 'ver-1', MANIFEST);
+    expect(result).toEqual({ ok: false, error: IMPORTED_VERSION_HAS_CHILDREN_MESSAGE });
+    expect(sqls().some((l) => l.startsWith('DELETE'))).toBe(false);
+    expect(sqls()[sqls().length - 1]).toBe('ROLLBACK');
+  });
+
+  test('rolls back and explains when something added since still uses the version', async () => {
+    mockDb.versionInUse = true;
+    const result = await removeImportedVersion('proj-1', 'ver-1', MANIFEST);
+    expect(result).toEqual({ ok: false, error: IMPORTED_VERSION_IN_USE_MESSAGE });
+    expect(sqls()).toContain('ROLLBACK');
+    expect(sqls()).not.toContain('COMMIT');
+    expect(mockDb.releases).toBe(1);
+  });
+
+  test('rethrows any other failure after rolling back', async () => {
+    mockDb.failFor = new Set(['ver-1']);
+    await expect(removeImportedVersion('proj-1', 'ver-1', MANIFEST)).rejects.toThrow('lock failed');
+    expect(sqls()).toContain('ROLLBACK');
+    expect(mockDb.releases).toBe(1);
   });
 });
 

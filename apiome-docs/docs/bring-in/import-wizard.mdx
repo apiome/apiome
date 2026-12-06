@@ -42,8 +42,9 @@ Import when the spec is a new version of a project you already have
    **click “Accept & commit”** to save the import, or **“Reject & rollback”** to discard it.
    Nothing shows in **Projects** until you accept, and closing the dialog discards the import
    ([While an import waits for your decision](./how-importing-works.mdx#while-an-import-waits-for-your-decision)).
-5. **Done** — **Import Complete!** **“Undo import”** reverses it; **“Download error report”**
-   explains anything that was skipped.
+5. **Done** — **Import Complete!** **“Undo import”** reverses it, deleting the project it created; for an import into
+   an existing project the button reads **“Remove imported version”** and deletes only the new version. Both ask you to
+   confirm first. **“Download error report”** explains anything that was skipped.
 
 <Screenshot id="import-wizard-running" alt="An import in progress: progress bar, live progress per schema and the import log" />
 

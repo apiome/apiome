@@ -185,25 +185,25 @@ export async function acceptStagedImportTx(
 }
 
 /**
- * Discard a staged import: delete its version and everything in it, and undo what the import
- * changed outside the version — the properties it added to the project's library (unless
- * something else uses one by now), the repository source rows it added or moved, and the project
- * when the import created it.
+ * Delete an imported version and everything in it, and undo what the import changed outside the
+ * version: the repository source rows it added or moved, and either the project (when the import
+ * created it and it is still staged with no other version) or the library properties it added
+ * that nothing uses any more.
+ *
+ * Shared by Reject ({@link discardStagedImportTx}) and by undoing a committed import into an
+ * existing project ({@link removeImportedVersion}, #7832).
  *
  * @param client A client inside a transaction; the caller commits.
- * @param versionId The staged version.
- * @param options `skipLocked` leaves a version another session holds (an Accept or Reject in flight).
- * @returns Whether a staged version was discarded (`false`: it was not staged, or was locked).
+ * @param projectId The version's project.
+ * @param versionId The imported version.
+ * @param manifest What the import changed outside its version.
  */
-export async function discardStagedImportTx(
+async function undoImportTx(
   client: BulkQueryable,
+  projectId: string,
   versionId: string,
-  options: { skipLocked?: boolean } = {},
-): Promise<boolean> {
-  const staged = await lockStagedVersionTx(client, versionId, options.skipLocked === true);
-  if (!staged) return false;
-  const { projectId, manifest } = staged;
-
+  manifest: StagedImportManifest,
+): Promise<void> {
   // Paths first: their responses and request bodies point at the version's classes.
   await client.query('DELETE FROM apiome.version_path WHERE version_id = $1', [versionId]);
   await client.query('DELETE FROM apiome.classes WHERE version_id = $1', [versionId]);
@@ -242,6 +242,27 @@ export async function discardStagedImportTx(
       [manifest.propertyIds],
     );
   }
+}
+
+/**
+ * Discard a staged import: delete its version and everything in it, and undo what the import
+ * changed outside the version — the properties it added to the project's library (unless
+ * something else uses one by now), the repository source rows it added or moved, and the project
+ * when the import created it.
+ *
+ * @param client A client inside a transaction; the caller commits.
+ * @param versionId The staged version.
+ * @param options `skipLocked` leaves a version another session holds (an Accept or Reject in flight).
+ * @returns Whether a staged version was discarded (`false`: it was not staged, or was locked).
+ */
+export async function discardStagedImportTx(
+  client: BulkQueryable,
+  versionId: string,
+  options: { skipLocked?: boolean } = {},
+): Promise<boolean> {
+  const staged = await lockStagedVersionTx(client, versionId, options.skipLocked === true);
+  if (!staged) return false;
+  await undoImportTx(client, staged.projectId, versionId, staged.manifest);
   return true;
 }
 
@@ -267,6 +288,95 @@ export async function discardStagedImport(
       await client.query('ROLLBACK');
     } catch {
       /* the connection is gone; the original error is the one to report */
+    }
+    throw error;
+  } finally {
+    client.release();
+  }
+}
+
+/** What {@link removeImportedVersion} reports. */
+export type RemoveImportedVersionResult = { ok: true } | { ok: false; error: string };
+
+/** Shown when undo finds the imported version gone: deleted already, or never accepted. */
+export const IMPORTED_VERSION_GONE_MESSAGE =
+  'The imported version no longer exists in this project, so there is nothing to undo.';
+
+/** Shown when another version was created from the imported one since the import. */
+export const IMPORTED_VERSION_HAS_CHILDREN_MESSAGE =
+  'Another version was created from the imported version, so the import can no longer be undone. Delete that version first.';
+
+/** Shown when something added since the import still points at the imported version. */
+export const IMPORTED_VERSION_IN_USE_MESSAGE =
+  'Something added since the import still uses the imported version, so the import can no longer be undone.';
+
+/**
+ * Undo a committed import into a project that already existed (#7832): delete only the version
+ * the import added, with the same sequence Reject uses, and leave the project and its other
+ * versions alone. The project itself is never deleted here, whatever the manifest says.
+ *
+ * Refused when the version is gone or still staged, when another version was created from it,
+ * or when anything added since the import still references it (a foreign key; the transaction
+ * is rolled back and nothing changes).
+ *
+ * @param projectId The project the import added a version to.
+ * @param versionId The imported version.
+ * @param manifest What the import changed outside its version (its `projectCreated` is ignored).
+ * @returns `{ ok: true }` once the version is deleted, or the reason nothing was.
+ */
+export async function removeImportedVersion(
+  projectId: string,
+  versionId: string,
+  manifest: StagedImportManifest,
+): Promise<RemoveImportedVersionResult> {
+  const client = await connectionPool.connect();
+  try {
+    await client.query('BEGIN');
+    const locked = await client.query(
+      `SELECT id FROM apiome.versions
+        WHERE id = $1 AND project_id = $2 AND deleted_at IS NULL AND import_pending_at IS NULL
+          FOR UPDATE`,
+      [versionId, projectId],
+    );
+    if (locked.rows.length === 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, error: IMPORTED_VERSION_GONE_MESSAGE };
+    }
+    const children = await client.query(
+      'SELECT 1 FROM apiome.versions WHERE parent_version_id = $1 LIMIT 1',
+      [versionId],
+    );
+    if (children.rows.length > 0) {
+      await client.query('ROLLBACK');
+      return { ok: false, error: IMPORTED_VERSION_HAS_CHILDREN_MESSAGE };
+    }
+    // Shared responses and request bodies keep their row when a class goes (ON DELETE SET NULL):
+    // give them the fallback their check constraints need, as a project delete does.
+    await client.query(
+      `UPDATE apiome.shared_path_response
+          SET data = COALESCE(data, '{}'::jsonb)
+        WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
+          AND data IS NULL AND inline_schema IS NULL`,
+      [versionId],
+    );
+    await client.query(
+      `UPDATE apiome.shared_path_request_body_content
+          SET inline_schema = COALESCE(inline_schema, '{"type":"object","properties":[]}'::jsonb)
+        WHERE class_id IN (SELECT id FROM apiome.classes WHERE version_id = $1)
+          AND inline_schema IS NULL`,
+      [versionId],
+    );
+    await undoImportTx(client, projectId, versionId, { ...manifest, projectCreated: false });
+    await client.query('COMMIT');
+    return { ok: true };
+  } catch (error) {
+    try {
+      await client.query('ROLLBACK');
+    } catch {
+      /* the connection is gone; the original error is the one to report */
+    }
+    if ((error as { code?: string } | null)?.code === '23503') {
+      return { ok: false, error: IMPORTED_VERSION_IN_USE_MESSAGE };
     }
     throw error;
   } finally {
