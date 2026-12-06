@@ -18,6 +18,7 @@ import {
   verifyImportCountsTx,
   getClassesWithPropertiesAndTagsTx,
   getLatestVersionUuidForProjectTx,
+  isProjectInTenantTx,
   getProjectIdBySlugTx,
   getVersionUuidForCatalogVersionLineTx,
   listProjectLibraryPropertiesTx,
@@ -542,7 +543,7 @@ async function prepareRepositoryMerge(
     input.sourceKind === 'openapi' && input.document ? extractPaths(input.document).map((p) => p.path) : [];
   const parentEntities =
     projectId && parentVersionId ? await loadParentEntities(q, input.tenantId, projectId, parentVersionId) : [];
-  const federation = await loadProjectFederation(q, projectId);
+  const federation = await loadProjectFederation(q, projectId, input.tenantId);
   const plan = planRepositoryMerge({ incoming, incomingClasses: classNames, incomingPaths, parentEntities, federation });
 
   if (plan.conflicts.length > 0) {
@@ -934,6 +935,22 @@ function finalizeBenchmark(job: JobState, startTime: number): void {
   console.error(`[import-benchmark] total=${totalMs}ms ${top}`);
 }
 
+/**
+ * The existing project an import explicitly targets, checked against the importing workspace
+ * (RCU-29, #7833).
+ *
+ * @param client Query target (a transaction or read client).
+ * @param input The job input.
+ * @returns The trimmed `existingProjectId`, or `null` when the input names none.
+ * @throws Error "Project not found" when the id is not a live project of `input.tenantId`.
+ */
+async function resolveExistingProjectIdTx(client: PoolClient, input: ImportJobInput): Promise<string | null> {
+  const id = input.existingProjectId?.trim();
+  if (!id) return null;
+  if (!(await isProjectInTenantTx(client, id, input.tenantId))) throw new Error('Project not found');
+  return id;
+}
+
 /** REST/CLI imports into an existing project skip createProjectTx — persist enriched OpenAPI info here. */
 async function mergeOpenApiIntoExistingProjectIfNeeded(
   client: PoolClient,
@@ -957,7 +974,7 @@ async function mergeOpenApiIntoExistingProjectIfNeeded(
   );
   const resRaw = await withRetry(
     () =>
-      mergeProjectImportOpenApiFieldsTx(client, existing, {
+      mergeProjectImportOpenApiFieldsTx(client, existing, input.tenantId, {
         descriptionFromSpec: specDesc || null,
         metadataPatch: patch ?? undefined,
         metadataFillOnly,
@@ -1708,7 +1725,9 @@ export async function startImport(input: ImportJobInput) {
           const readClient = await getTransactionClient();
           try {
             const dryProjectId =
-              existingDry || (await getProjectIdBySlugTx(readClient, input.tenantId, input.project.slug)) || null;
+              (await resolveExistingProjectIdTx(readClient, input)) ||
+              (await getProjectIdBySlugTx(readClient, input.tenantId, input.project.slug)) ||
+              null;
             const dryParent = dryProjectId ? await getLatestVersionUuidForProjectTx(readClient, dryProjectId) : null;
             await prepareRepositoryMerge(
               readClient as unknown as Queryable,
@@ -1726,7 +1745,9 @@ export async function startImport(input: ImportJobInput) {
           const readClient = await getTransactionClient();
           try {
             const dryProjectId =
-              existingDry || (await getProjectIdBySlugTx(readClient, input.tenantId, input.project.slug)) || null;
+              (await resolveExistingProjectIdTx(readClient, input)) ||
+              (await getProjectIdBySlugTx(readClient, input.tenantId, input.project.slug)) ||
+              null;
             const dryParent = dryProjectId ? await getLatestVersionUuidForProjectTx(readClient, dryProjectId) : null;
             await prepareImportMerge(readClient, job, dryParent, norm);
           } finally {
@@ -1804,7 +1825,7 @@ export async function startImport(input: ImportJobInput) {
         // slug already exists in the tenant (a new version of an existing API). Only a duplicate
         // project *and* version is rejected — caught at version creation below.
         const existingInc =
-          input.existingProjectId?.trim() ||
+          (await resolveExistingProjectIdTx(client!, input)) ||
           (await getProjectIdBySlugTx(client!, input.tenantId, input.project.slug)) ||
           null;
         if (existingInc) {
@@ -1858,7 +1879,11 @@ export async function startImport(input: ImportJobInput) {
                 parentVersionUuidInc
                   ? 'Imported from specification (follow-on revision in same project)'
                   : 'Imported from specification',
-                { parentVersionUuid: parentVersionUuidInc ?? undefined, projectSlug: input.project.slug }
+                {
+                  tenantId: input.tenantId,
+                  parentVersionUuid: parentVersionUuidInc ?? undefined,
+                  projectSlug: input.project.slug,
+                }
               ),
             { maxAttempts: 3, initialDelayMs: 500, label: 'createVersion' }
           )
@@ -2000,7 +2025,7 @@ export async function startImport(input: ImportJobInput) {
       // slug already exists in the tenant (a new version of an existing API). Only a duplicate
       // project *and* version is rejected — caught at version creation below.
       const existingTx =
-        input.existingProjectId?.trim() ||
+        (await resolveExistingProjectIdTx(client!, input)) ||
         (await getProjectIdBySlugTx(client!, input.tenantId, input.project.slug)) ||
         null;
       if (existingTx) {
@@ -2061,6 +2086,7 @@ export async function startImport(input: ImportJobInput) {
                 ? 'Imported from specification (follow-on revision in same project)'
                 : 'Imported from specification',
               {
+                tenantId: input.tenantId,
                 parentVersionUuid: parentVersionUuidTx ?? undefined,
                 projectSlug: input.project.slug,
                 pending: true,

@@ -230,12 +230,22 @@ describe('loadProjectFederation', () => {
 
   test('reads the switch without erroring on a missing column', async () => {
     const off = q([{ federation: false }]);
-    expect(await loadProjectFederation(off, 'proj-1')).toBe(false);
+    expect(await loadProjectFederation(off, 'proj-1', 'tenant-1')).toBe(false);
     expect(off.sql[0]).toContain("to_jsonb(p) -> 'repository_federation'");
-    expect(await loadProjectFederation(q([{ federation: null }]), 'proj-1')).toBe(true);
-    expect(await loadProjectFederation(q([]), 'proj-1')).toBe(true);
+    expect(await loadProjectFederation(q([{ federation: null }]), 'proj-1', 'tenant-1')).toBe(true);
+    expect(await loadProjectFederation(q([]), 'proj-1', 'tenant-1')).toBe(true);
     const none = q([]);
-    expect(await loadProjectFederation(none, null)).toBe(true);
+    expect(await loadProjectFederation(none, null, 'tenant-1')).toBe(true);
     expect(none.sql).toEqual([]);
+  });
+
+  test('reads only a project of the importing tenant (RCU-29, #7833)', async () => {
+    const params: unknown[][] = [];
+    const rec: Queryable = { query: async (text: string, p?: unknown[]) => (params.push(p ?? []), { rows: [] }) };
+    const sql = q([]);
+    await loadProjectFederation(sql, 'proj-1', 'tenant-1');
+    expect(sql.sql[0]).toContain('p.tenant_id = $2::uuid');
+    await loadProjectFederation(rec, 'proj-1', 'tenant-1');
+    expect(params[0]).toEqual(['proj-1', 'tenant-1']);
   });
 });

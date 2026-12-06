@@ -129,10 +129,20 @@ export async function createProjectTx(
  * `metadataFillOnly` keeps every key the project already has and only adds missing ones — used
  * when a lower-precedence repository file of a multi-repository project is imported (REPO-5.7),
  * so the project information stays the first contributing file's.
+ *
+ * Only a live project of `tenantId` is touched (RCU-29, #7833): another workspace's project
+ * reads as "Project not found".
+ *
+ * @param client Transaction client.
+ * @param projectId The project the import lands in.
+ * @param tenantId The importing workspace.
+ * @param opts The spec's description and metadata, and whether existing keys win.
+ * @returns A JSON `{ success }` / `{ success: false, error }` response.
  */
 export async function mergeProjectImportOpenApiFieldsTx(
   client: PoolClient,
   projectId: string,
+  tenantId: string,
   opts: {
     descriptionFromSpec?: string | null;
     metadataPatch?: Record<string, unknown> | null;
@@ -141,8 +151,8 @@ export async function mergeProjectImportOpenApiFieldsTx(
 ): Promise<string> {
   try {
     const row = await client.query(
-      `SELECT description, metadata FROM apiome.projects WHERE id = $1 AND deleted_at IS NULL`,
-      [projectId],
+      `SELECT description, metadata FROM apiome.projects WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+      [projectId, tenantId],
     );
     if (!row.rows?.length) {
       return errorResponse('Project not found');
@@ -178,8 +188,9 @@ export async function mergeProjectImportOpenApiFieldsTx(
     const nextDesc = incDesc !== '' && curDescTrim === '' ? incDesc : curDesc ?? null;
 
     await client.query(
-      `UPDATE apiome.projects SET description = $1, metadata = $2::jsonb, updated_at = CURRENT_TIMESTAMP WHERE id = $3 AND deleted_at IS NULL`,
-      [nextDesc === '' ? null : nextDesc, JSON.stringify(mergedMeta), projectId],
+      `UPDATE apiome.projects SET description = $1, metadata = $2::jsonb, updated_at = CURRENT_TIMESTAMP
+       WHERE id = $3 AND tenant_id = $4 AND deleted_at IS NULL`,
+      [nextDesc === '' ? null : nextDesc, JSON.stringify(mergedMeta), projectId, tenantId],
     );
     return successResponse({});
   } catch (error: any) {
@@ -193,7 +204,10 @@ export async function mergeProjectImportOpenApiFieldsTx(
  * @param opts `parentVersionUuid` is the revision the new one follows; `projectSlug` names the
  *   project in a duplicate-version error; `pending` stages the version for an import awaiting
  *   approval (DBP-1.9, #7192) — `deleted_at` and `import_pending_at` are set, so no reader shows it
- *   until the import is accepted (`lib/db/import-staging.ts`).
+ *   until the import is accepted (`lib/db/import-staging.ts`); `tenantId` is the importing
+ *   workspace — a project outside it reads as "Project not found" and nothing is inserted
+ *   (RCU-29, #7833).
+ * @returns A JSON `{ success, version }` / `{ success: false, error }` response.
  */
 export async function createVersionTx(
   client: PoolClient,
@@ -202,10 +216,11 @@ export async function createVersionTx(
   versionId: string,
   description: string,
   changeLog: string,
-  opts?: { parentVersionUuid?: string | null; projectSlug?: string | null; pending?: boolean }
+  opts: { tenantId: string; parentVersionUuid?: string | null; projectSlug?: string | null; pending?: boolean }
 ): Promise<string> {
   try {
     if (!versionId?.trim()) return errorResponse('Version ID is required');
+    if (!(await isProjectInTenantTx(client, projectId, opts.tenantId))) return errorResponse('Project not found');
 
     const planErr = await getPlanBlockMessageForNewVersion(creatorId, client);
     if (planErr) return errorResponse(planErr);
@@ -241,6 +256,47 @@ export async function createVersionTx(
     }
     return errorResponse(error.message);
   }
+}
+
+/**
+ * Whether a live (not deleted) project belongs to a workspace (RCU-29, #7833).
+ *
+ * Every write an import makes into an existing project checks this first, so a project id from
+ * another workspace is never read from or written to.
+ *
+ * @param q Query target (a transaction client or the pool).
+ * @param projectId The project id.
+ * @param tenantId The workspace id.
+ * @returns `true` when the project exists, is not deleted and belongs to the workspace.
+ */
+export async function isProjectInTenantTx(
+  q: Pick<PoolClient, 'query'>,
+  projectId: string,
+  tenantId: string,
+): Promise<boolean> {
+  const result = await q.query(
+    `SELECT 1 FROM apiome.projects WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [projectId, tenantId],
+  );
+  return (result.rows?.length ?? 0) > 0;
+}
+
+/** A canonical UUID (any version): ids are checked before they reach a `uuid` column. */
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * Whether an import may land in `projectId` for `tenantId` — the `startImport` action's check
+ * (RCU-29, #7833). Runs on the pool, outside any transaction.
+ *
+ * @param projectId The requested existing project id (trimmed here).
+ * @param tenantId The importing workspace.
+ * @returns `true` only for a well-formed id of a live project of the workspace.
+ */
+export async function isImportTargetProjectInTenant(projectId: string, tenantId: string): Promise<boolean> {
+  const id = projectId?.trim() ?? '';
+  const tenant = tenantId?.trim() ?? '';
+  if (!UUID_RE.test(id) || !UUID_RE.test(tenant)) return false;
+  return isProjectInTenantTx(connectionPool, id, tenant);
 }
 
 /**

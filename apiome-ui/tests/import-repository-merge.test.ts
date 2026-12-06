@@ -41,6 +41,7 @@ jest.mock('../lib/db/import-transaction', () => ({
   ),
   getLatestVersionUuidForProjectTx: jest.fn(() => Promise.resolve('ver-1')),
   getProjectIdBySlugTx: jest.fn(() => Promise.resolve('proj-1')),
+  isProjectInTenantTx: jest.fn(() => Promise.resolve(true)),
   getVersionUuidForCatalogVersionLineTx: jest.fn(() => Promise.resolve(null)),
   listProjectLibraryPropertiesTx: jest.fn(() => Promise.resolve([])),
 }));
@@ -265,7 +266,7 @@ describe('startImport — multi-repository merge (REPO-5.7)', () => {
     expect(mockMergeProjectFields).not.toHaveBeenCalled();
     await helper.commitImport(jobId);
     expect(mockMergeProjectFields).toHaveBeenCalledTimes(1);
-    expect((mockMergeProjectFields.mock.calls[0] as any[])[2]).toMatchObject({
+    expect((mockMergeProjectFields.mock.calls[0] as any[])[3]).toMatchObject({
       metadataPatch: { contact: { name: 'Billing team' } },
       metadataFillOnly: true,
     });
@@ -282,7 +283,7 @@ describe('startImport — multi-repository merge (REPO-5.7)', () => {
     const { jobId } = await helper.startImport(input({ projectMetadata: { contact: { name: 'Users team' } } }));
     await settle(helper, jobId, terminal);
     await helper.commitImport(jobId);
-    expect((mockMergeProjectFields.mock.calls[0] as any[])[2]).toMatchObject({ metadataFillOnly: false });
+    expect((mockMergeProjectFields.mock.calls[0] as any[])[3]).toMatchObject({ metadataFillOnly: false });
   });
 
   test('a conflict fails before the project metadata is touched', async () => {
