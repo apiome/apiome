@@ -5,7 +5,11 @@
  */
 
 const mockQuery = jest.fn();
-jest.mock('../lib/db/db', () => ({ query: (...args: unknown[]) => mockQuery(...args) }));
+jest.mock('../lib/db/db', () => ({
+  query: (...args: unknown[]) => mockQuery(...args),
+  // updateUser runs in a transaction (RCU-1, #7805); its client shares the same recorder.
+  connect: async () => ({ query: (...args: unknown[]) => mockQuery(...args), release: jest.fn() }),
+}));
 
 const mockGetAuthSession = jest.fn();
 jest.mock('../lib/auth/server-session', () => ({
@@ -114,7 +118,7 @@ describe('admin console', () => {
     mockQuery.mockResolvedValue({ rowCount: 1, rows: [{ id: 'u-1', suite_access: true }] });
     const result = JSON.parse(await updateUser('u-1', { suite_access: true }));
     expect(result.success).toBe(true);
-    const [sql, values] = mockQuery.mock.calls[0];
+    const [sql, values] = mockQuery.mock.calls.find(([text]) => String(text).includes('UPDATE apiome.users'))!;
     expect(String(sql)).toMatch(/suite_access = \$1/);
     expect(values).toEqual([true, 'u-1']);
   });

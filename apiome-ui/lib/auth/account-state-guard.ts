@@ -16,36 +16,13 @@ import { APIError } from 'better-auth/api';
 
 import { AUTH_ERROR_CODES, loginErrorRedirect } from './account-resolution';
 import { setOauthRedirectOverride } from './better-auth-oauth-providers';
+import { type AccountState, isAccountUsable, readAccountState } from './account-state';
 
-// The pool is a CommonJS module, loaded the way the rest of lib/ loads it.
-// eslint-disable-next-line @typescript-eslint/no-require-imports
-const connectionPool = require('../db/db');
-
-/** What the guard needs to know about an account. */
-export interface AccountState {
-  enabled: boolean;
-  deleted: boolean;
-}
+export type { AccountState };
 
 /** Injectable reader, for tests. */
 export interface AccountStateDeps {
   readAccountState: (userId: string) => Promise<AccountState | null>;
-}
-
-/**
- * Read an account's state.
- *
- * @param userId The user's id.
- * @returns The state, or null when no user has the id.
- */
-async function readAccountState(userId: string): Promise<AccountState | null> {
-  const result = await connectionPool.query(
-    'SELECT enabled, deleted_at FROM apiome.users WHERE id = $1',
-    [userId]
-  );
-  if (!result.rowCount) return null;
-  const row = result.rows[0];
-  return { enabled: Boolean(row.enabled), deleted: row.deleted_at != null };
 }
 
 const defaultDeps: AccountStateDeps = { readAccountState };
@@ -64,7 +41,7 @@ export async function accountStateSessionCreateBefore(
   const userId = typeof session?.userId === 'string' ? session.userId : null;
   if (!userId) return undefined;
   const state = await deps.readAccountState(userId);
-  if (state && state.enabled && !state.deleted) return undefined;
+  if (isAccountUsable(state)) return undefined;
   const code = AUTH_ERROR_CODES.ACCOUNT_DISABLED;
   setOauthRedirectOverride(loginErrorRedirect(code));
   throw new APIError('FORBIDDEN', { code, message: code });

@@ -46,15 +46,25 @@ export async function getAuthSession(): Promise<AuthSession | null> {
 /**
  * The un-memoized read behind {@link getAuthSession}.
  *
- * @returns The current session, or `null` when unauthenticated.
+ * **Disabled and deleted accounts are signed out (RCU-1, #7805).** Disabling or deleting a user
+ * removes their sessions, and session creation refuses such accounts, but a session made by any
+ * other path, or still in Better Auth's signed cookie cache, must not keep working. So every read
+ * checks `users.enabled` / `users.deleted_at` and answers `null` for an account that may not be used.
+ *
+ * @returns The current session, or `null` when unauthenticated or the account is disabled, deleted
+ *   or missing.
  */
 async function readAuthSession(): Promise<AuthSession | null> {
   const { headers } = await import('next/headers');
   const { auth } = await import('./auth');
   const { toAppSession } = await import('./better-auth-session-shape');
+  const { isAccountUsable, readAccountState } = await import('./account-state');
 
   const result = await auth.api.getSession({ headers: await headers() });
   if (!result?.user) {
+    return null;
+  }
+  if (!isAccountUsable(await readAccountState(result.user.id))) {
     return null;
   }
   const user = result.user as typeof result.user & { user_id?: string; current_tenant_id?: string };
