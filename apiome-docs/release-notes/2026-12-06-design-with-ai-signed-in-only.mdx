@@ -1,0 +1,33 @@
+---
+slug: design-with-ai-signed-in-only
+title: "Design with AI is for signed-in workspace members only"
+description: "The AI chat now needs a session and keeps cached answers per person."
+authors: [apiome]
+---
+
+**Security fix.** The chat behind **Design with AI** now needs you to be signed in to a workspace,
+and an answer it remembers is only ever shown to the person it was written for.
+
+{/* truncate */}
+
+## Fixed
+
+- **Anyone could use the server's AI models.** The chat and model-list addresses behind
+  **Design with AI** answered without a session, so anyone who knew them could list the installed
+  models and send the server's AI any instructions, as often and as long as they liked. Both now
+  answer `401 Unauthorized` when you are signed out and `400 No tenant selected` without a
+  workspace.
+- **An answer could reach another workspace.** The chat remembers recent answers so a repeated
+  question is answered at once, and reused an answer for a *similar* question too. The memory was
+  shared by everyone, so a question close enough to one asked in another workspace could be
+  answered with that workspace's draft. Remembered answers are now kept per workspace and per
+  person.
+- **Limits on a chat.** A chat request now:
+  - names a model installed on the server (embedding models are not chat models), or is refused
+    with `400`;
+  - carries at most 50 messages and 200,000 characters (`413` otherwise);
+  - is limited to 30 a minute per person (`429` with `Retry-After` otherwise);
+  - stops after 5 minutes (`504`), or `OLLAMA_CHAT_TIMEOUT_MS` when the administrator sets it;
+  - keeps only your own and the assistant's turns: instructions sent as a `system` turn are
+    dropped, so the assistant always follows Apiome's own instructions.
+- **Design with AI** works as before for signed-in members. There is nothing to configure.
