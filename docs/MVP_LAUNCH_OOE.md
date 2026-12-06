@@ -1,6 +1,8 @@
-# RC10 — Order of Execution
+# MVP Launch — Order of Execution
 
-_Drafted 2026-12-06. A checklist, top to bottom. Status lives in the projects: [Apiome: RC10](https://github.com/orgs/apiome/projects/132) and [Apiome: RC10 Hardening](https://github.com/orgs/apiome/projects/134). Scope and background are in [`RC10_PLAN.md`](RC10_PLAN.md)._
+_Drafted 2026-12-06. A checklist, top to bottom. Status lives in the projects: [Apiome: MVP Launch](https://github.com/orgs/apiome/projects/132) and [Apiome: MVP Launch Hardening](https://github.com/orgs/apiome/projects/134). This release was planned as RC10 ([`RC10_PLAN.md`](RC10_PLAN.md)); Contract Agreements were removed from it on 2026-12-06._
+
+> Every company runs on APIs. Apiome is the map. Your APIs reflect your company's image — Apiome helps you improve them and keep them that way.
 
 Rules: work in order; tick the box when the ticket is closed; if a ticket is deferred, strike the row and say where it went.
 
@@ -94,90 +96,46 @@ Move background work out of apiome-rest before building more features on it. Fro
 | 68 | ☐ | [#7920](https://github.com/apiome/apiome/issues/7920) | JOB-2.9 | Job audit export and retention settings |  |
 | 69 | ☐ | [#7921](https://github.com/apiome/apiome/issues/7921) | JOB-2.10 | Docs, help entries, fixtures and tests for the admin Jobs pages |  |
 
-## 4. RC10 features — Contract Agreements (MVP)
+## 4. Quality over time
 
-Tagged MVP, in project rank order. While in an area, also fix that area's open hardening tickets. Scheduled or queued work uses the job system from step 3.
-
-| # | Done | Ticket | Key | What | Notes |
-|---|---|---|---|---|---|
-| 70 | ☐ | [#6991](https://github.com/apiome/apiome/issues/6991) | CAG-4.1 | Immutable Contract Event Log |  |
-| 71 | ☐ | [#7018](https://github.com/apiome/apiome/issues/7018) | CAG-9.1 | Per-Event Hash Chaining & Integrity Verifier |  |
-| 72 | ☐ | [#7026](https://github.com/apiome/apiome/issues/7026) | CAG-11.1 | Counterparty CRM |  |
-| 73 | ☐ | [#7027](https://github.com/apiome/apiome/issues/7027) | CAG-11.2 | Tenant Contract Policy Administration |  |
-| 74 | ☐ | [#7028](https://github.com/apiome/apiome/issues/7028) | CAG-11.3 | Contract Event Webhooks & Notification Center |  |
-| 75 | ☐ | [#6996](https://github.com/apiome/apiome/issues/6996) | CAG-5.1 | Pact Data Model & Contract Binding |  |
-| 76 | ☐ | [#6997](https://github.com/apiome/apiome/issues/6997) | CAG-5.3 | Provider Verification & SLA Clause Binding |  |
-| 77 | ☐ | [#7031](https://github.com/apiome/apiome/issues/7031) | CAG-5.5a | Agreement and consent status as can-i-deploy inputs |  |
-| 78 | ☐ | [#7174](https://github.com/apiome/apiome/issues/7174) | video | **Stop here and record the demo video** for Contract Agreements epic 5 | Use the script in the ticket. |
-| 79 | ☐ | [#7012](https://github.com/apiome/apiome/issues/7012) | CAG-8.1 | Pricing Model Builder |  |
-| 80 | ☐ | [#6995](https://github.com/apiome/apiome/issues/6995) | CAG-4.5 | Audit Export & Integration |  |
-
-## 4a. Contract Agreements — not tagged MVP
-
-In project rank order. **Confirm each epic is in scope for RC10 before starting it**; anything deferred moves to the next release.
+The headline feature set: improve your APIs and keep them that way. Alerts and scheduled re-checks run on the job system from step 3.
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 81 | ☐ | [#6998](https://github.com/apiome/apiome/issues/6998) | CAG-6.1 | Expanded Clause Catalog & Tiered Breach Consequences |  |
-| 82 | ☐ | [#7000](https://github.com/apiome/apiome/issues/7000) | CAG-6.3 | Template Governance & Analytics |  |
-| 83 | ☐ | [#7001](https://github.com/apiome/apiome/issues/7001) | CAG-6.4 | Negotiation Counter-Proposals & Thread Resolution |  |
-| 84 | ☐ | [#7002](https://github.com/apiome/apiome/issues/7002) | CAG-6.5 | Signing Integrity & Activation Tracker |  |
-| 85 | ☐ | [#7003](https://github.com/apiome/apiome/issues/7003) | CAG-6.6 | Internal (Team-to-Team) Contract Mode |  |
-| 86 | ☐ | [#6999](https://github.com/apiome/apiome/issues/6999) | CAG-6.2 | Dashboard Analytics, Search & Activity Feed |  |
-| 87 | ☐ | [#7175](https://github.com/apiome/apiome/issues/7175) | video | **Stop here and record the demo video** for Contract Agreements epic 6 | Use the script in the ticket. |
-| 88 | ☐ | [#6986](https://github.com/apiome/apiome/issues/6986) | CAG-3.1 | Usage Metering Pipeline |  |
-| 89 | ☐ | [#6988](https://github.com/apiome/apiome/issues/6988) | CAG-3.3 | Payment Gateway Integration |  |
-| 90 | ☐ | [#6987](https://github.com/apiome/apiome/issues/6987) | CAG-3.2 | Invoice Generation Engine |  |
-| 91 | ☐ | [#6989](https://github.com/apiome/apiome/issues/6989) | CAG-3.4 | Revenue Sharing Calculator |  |
-| 92 | ☐ | [#6990](https://github.com/apiome/apiome/issues/6990) | CAG-3.5 | Billing Dashboard & History |  |
-| 93 | ☐ | [#7172](https://github.com/apiome/apiome/issues/7172) | video | **Stop here and record the demo video** for Contract Agreements epic 3 | Use the script in the ticket. |
-| 94 | ☐ | [#6992](https://github.com/apiome/apiome/issues/6992) | CAG-4.2 | Dispute Resolution Evidence |  |
-| 95 | ☐ | [#6993](https://github.com/apiome/apiome/issues/6993) | CAG-4.3 | Compliance Reporting Engine |  |
-| 96 | ☐ | [#6994](https://github.com/apiome/apiome/issues/6994) | CAG-4.4 | Blockchain Anchoring (Optional) | Marked optional / exploratory — candidate to defer. |
-| 97 | ☐ | [#7173](https://github.com/apiome/apiome/issues/7173) | video | **Stop here and record the demo video** for Contract Agreements epic 4 | Use the script in the ticket. |
-| 98 | ☐ | [#7004](https://github.com/apiome/apiome/issues/7004) | CAG-7.1 | PII Classification & Pseudonymisation |  |
-| 99 | ☐ | [#7005](https://github.com/apiome/apiome/issues/7005) | CAG-7.2 | Aggregate Query Definition Builder |  |
-| 100 | ☐ | [#7008](https://github.com/apiome/apiome/issues/7008) | CAG-7.5 | Sharing Clause Refinements: Sync Cadence, Version Pinning & Bulk Configure |  |
-| 101 | ☐ | [#7011](https://github.com/apiome/apiome/issues/7011) | CAG-7.8 | Consent Operations Dashboard & Log Integrity |  |
-| 102 | ☐ | [#7009](https://github.com/apiome/apiome/issues/7009) | CAG-7.6 | Usage Quotas, Overage Pricing & Cross-Contract Analytics |  |
-| 103 | ☐ | [#7006](https://github.com/apiome/apiome/issues/7006) | CAG-7.3 | Runtime Gateway Enforcement of Sharing Specs |  |
-| 104 | ☐ | [#7007](https://github.com/apiome/apiome/issues/7007) | CAG-7.4 | Data Lineage & Verifiable Recall |  |
-| 105 | ☐ | [#7010](https://github.com/apiome/apiome/issues/7010) | CAG-7.7 | Usage-Based Renewal Recommendations & Work Queue |  |
-| 106 | ☐ | [#7176](https://github.com/apiome/apiome/issues/7176) | video | **Stop here and record the demo video** for Contract Agreements epic 7 | Use the script in the ticket. |
-| 107 | ☐ | [#7014](https://github.com/apiome/apiome/issues/7014) | CAG-8.3 | ERP & Accounting Reconciliation |  |
-| 108 | ☐ | [#7015](https://github.com/apiome/apiome/issues/7015) | CAG-8.4 | Expanded Payment & Payout Rails |  |
-| 109 | ☐ | [#7017](https://github.com/apiome/apiome/issues/7017) | CAG-8.6 | Billing KPIs & Revenue Analytics |  |
-| 110 | ☐ | [#7013](https://github.com/apiome/apiome/issues/7013) | CAG-8.2 | Billing Run Orchestration & Observability |  |
-| 111 | ☐ | [#7016](https://github.com/apiome/apiome/issues/7016) | CAG-8.5 | Invoice Line-Item Disputes, Evidence & Tax Metadata |  |
-| 112 | ☐ | [#7177](https://github.com/apiome/apiome/issues/7177) | video | **Stop here and record the demo video** for Contract Agreements epic 8 | Use the script in the ticket. |
-| 113 | ☐ | [#7019](https://github.com/apiome/apiome/issues/7019) | CAG-9.2 | Multi-Adapter Tamper-Evidence Anchoring |  |
-| 114 | ☐ | [#7020](https://github.com/apiome/apiome/issues/7020) | CAG-9.3 | GRC Framework Control Mapping & Posture Score |  |
-| 115 | ☐ | [#7021](https://github.com/apiome/apiome/issues/7021) | CAG-9.4 | DSAR Fulfilment Workflow |  |
-| 116 | ☐ | [#7022](https://github.com/apiome/apiome/issues/7022) | CAG-9.5 | Auditor Evidence Vault & Signed Reports |  |
-| 117 | ☐ | [#7023](https://github.com/apiome/apiome/issues/7023) | CAG-9.6 | Mediation & Settlement Workflow |  |
-| 118 | ☐ | [#7024](https://github.com/apiome/apiome/issues/7024) | CAG-9.7 | Tenant Data Portability Export |  |
-| 119 | ☐ | [#7178](https://github.com/apiome/apiome/issues/7178) | video | **Stop here and record the demo video** for Contract Agreements epic 9 | Use the script in the ticket. |
-| 120 | ☐ | [#7025](https://github.com/apiome/apiome/issues/7025) | CAG-10.4 | Contract Health Rollup & Verification Analytics |  |
-| 121 | ☐ | [#7179](https://github.com/apiome/apiome/issues/7179) | video | **Stop here and record the demo video** for Contract Agreements epic 10 | Use the script in the ticket. |
-| 122 | ☐ | [#7029](https://github.com/apiome/apiome/issues/7029) | CAG-11.4 | E-Signature Provider Integrations |  |
-| 123 | ☐ | [#7030](https://github.com/apiome/apiome/issues/7030) | CAG-11.5 | Smart-Contract Clause Execution & Metric Oracles (Exploratory) | Marked optional / exploratory — candidate to defer. |
-| 124 | ☐ | [#7180](https://github.com/apiome/apiome/issues/7180) | video | **Stop here and record the demo video** for Contract Agreements epic 11 | Use the script in the ticket. |
+| 70 | ☐ | [#7923](https://github.com/apiome/apiome/issues/7923) | QOT-1.1 | Quality history on the server: a snapshot every time an API is scored | First: everything else reads this history. |
+| 71 | ☐ | [#7924](https://github.com/apiome/apiome/issues/7924) | QOT-1.2 | Say what got worse: regression detection with the change, the rules and the author |  |
+| 72 | ☐ | [#7925](https://github.com/apiome/apiome/issues/7925) | QOT-1.3 | The ratchet: a gate that stops quality from dropping, on publish and in CI | Advisory mode by default. |
+| 73 | ☐ | [#7926](https://github.com/apiome/apiome/issues/7926) | QOT-1.4 | Tell people when an API degrades: notifications, e-mail, webhooks and a weekly digest |  |
+| 74 | ☐ | [#7927](https://github.com/apiome/apiome/issues/7927) | QOT-1.5 | Keep watching: scheduled re-checks of connected repositories and live sources |  |
+| 75 | ☐ | [#7928](https://github.com/apiome/apiome/issues/7928) | QOT-1.6 | One guided path from findings to a better API |  |
+| 76 | ☐ | [#7929](https://github.com/apiome/apiome/issues/7929) | QOT-1.7 | The map: every API, its quality, its trend and its owner on one page — and a report to share |  |
+| 77 | ☐ | [#7930](https://github.com/apiome/apiome/issues/7930) | QOT-1.8 | First run: bring your API and see your score in five minutes | Gated by the import fixes #7872, #7836, #7873, #7860, #7858 — do those first. |
+| 78 | ☐ | [#7931](https://github.com/apiome/apiome/issues/7931) | QOT-1.9 | Docs, CLI and Action reference, tests and the demo video for quality over time | **Stop here and record the demo video:** import an API, improve it, break it in a pull request, watch the gate stop it. |
+
+## 4a. Trust signals — placement pending the competitor comparison
+
+Each goes into MVP Launch or into the project that follows it. Do not start until placed.
+
+| # | Done | Ticket | Key | What | Notes |
+|---|---|---|---|---|---|
+| 79 | ☐ | [#7933](https://github.com/apiome/apiome/issues/7933) | QOT-2.1 | Runtime drift: compare what an API does in production with what its spec says |  |
+| 80 | ☐ | [#7934](https://github.com/apiome/apiome/issues/7934) | QOT-2.2 | Agent readiness: score how usable an API is for AI agents |  |
+| 81 | ☐ | [#7935](https://github.com/apiome/apiome/issues/7935) | QOT-2.3 | Fixes as pull requests: Apiome opens the improvement itself |  |
+| 82 | ☐ | [#7936](https://github.com/apiome/apiome/issues/7936) | QOT-2.4 | Show the trust: a public quality and reliability page for published APIs |  |
 
 ## 4b. Demo videos for work already shipped
 
-These epics are done; only the recording is open. Record once the related hardening fixes are in.
+Pact and contract testing are done; only the recordings are open. Record once the related hardening fixes are in.
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 125 | ☐ | [#7170](https://github.com/apiome/apiome/issues/7170) | CAG-EPIC-1 | Contract Builder and Templates demo video: 5-minute script |  |
-| 126 | ☐ | [#7171](https://github.com/apiome/apiome/issues/7171) | CAG-EPIC-2 | Data sharing and consent demo video: 5-minute script |  |
-| 127 | ☐ | [#7163](https://github.com/apiome/apiome/issues/7163) | PFX-EPIC-1 | Pact Broker core demo video: 5-minute script |  |
-| 128 | ☐ | [#7164](https://github.com/apiome/apiome/issues/7164) | PFX-EPIC-2 | Bi-directional contract testing demo video: 5-minute script |  |
-| 129 | ☐ | [#7165](https://github.com/apiome/apiome/issues/7165) | PFX-EPIC-3 | Hosted provider verifier demo video: 4-minute script |  |
-| 130 | ☐ | [#7166](https://github.com/apiome/apiome/issues/7166) | PFX-EPIC-4 | Pact CLI and CI demo video: 4-minute script |  |
-| 131 | ☐ | [#7167](https://github.com/apiome/apiome/issues/7167) | PFX-EPIC-5 | Contracts workspace UI demo video: 5-minute script |  |
-| 132 | ☐ | [#7168](https://github.com/apiome/apiome/issues/7168) | PFX-EPIC-6 | Pact Broker migration and governance demo video: 4-minute script |  |
-| 133 | ☐ | [#7169](https://github.com/apiome/apiome/issues/7169) | PFX-EPIC-7 | Contracts in specs, gates and registry demo video: 4-minute script |  |
+| 83 | ☐ | [#7163](https://github.com/apiome/apiome/issues/7163) | PFX-EPIC-1 | Pact Broker core demo video: 5-minute script |  |
+| 84 | ☐ | [#7164](https://github.com/apiome/apiome/issues/7164) | PFX-EPIC-2 | Bi-directional contract testing demo video: 5-minute script |  |
+| 85 | ☐ | [#7165](https://github.com/apiome/apiome/issues/7165) | PFX-EPIC-3 | Hosted provider verifier demo video: 4-minute script |  |
+| 86 | ☐ | [#7166](https://github.com/apiome/apiome/issues/7166) | PFX-EPIC-4 | Pact CLI and CI demo video: 4-minute script |  |
+| 87 | ☐ | [#7167](https://github.com/apiome/apiome/issues/7167) | PFX-EPIC-5 | Contracts workspace UI demo video: 5-minute script |  |
+| 88 | ☐ | [#7168](https://github.com/apiome/apiome/issues/7168) | PFX-EPIC-6 | Pact Broker migration and governance demo video: 4-minute script |  |
+| 89 | ☐ | [#7169](https://github.com/apiome/apiome/issues/7169) | PFX-EPIC-7 | Contracts in specs, gates and registry demo video: 4-minute script |  |
 
 ## 5. Remaining hardening and the release gate
 
@@ -185,18 +143,18 @@ After features freeze. Work each epic's remaining tickets, then the structural i
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 134 | ☐ | [#7523](https://github.com/apiome/apiome/issues/7523) | RCH-EPIC | RC10 hardening — apiome-rest code review findings | Work the open tickets high severity first. |
-| 135 | ☐ | [#7579](https://github.com/apiome/apiome/issues/7579) | RCB-EPIC | RC10 hardening — apiome-browse code review findings | Remaining tickets, high severity first. |
-| 136 | ☐ | [#7631](https://github.com/apiome/apiome/issues/7631) | RCM-EPIC | RC10 hardening — apiome-mcp code review findings | Remaining tickets, high severity first. |
-| 137 | ☐ | [#7665](https://github.com/apiome/apiome/issues/7665) | RCC-EPIC | RC10 hardening — apiome-cli code review findings | Remaining tickets, high severity first. |
-| 138 | ☐ | [#7724](https://github.com/apiome/apiome/issues/7724) | RMK-EPIC | RC10 hardening — apiome-mock code review findings | Remaining tickets, high severity first. |
-| 139 | ☐ | [#7769](https://github.com/apiome/apiome/issues/7769) | RDB-EPIC | RC10 hardening — apiome-db code and design review findings | Remaining tickets, high severity first. |
-| 140 | ☐ | [#7804](https://github.com/apiome/apiome/issues/7804) | RCU-EPIC | RC10 hardening — apiome-ui code and design review findings | Remaining tickets, high severity first. |
-| 141 | ☐ | [#7877](https://github.com/apiome/apiome/issues/7877) | RDC-EPIC | RC10 hardening — dead code that can be removed, all packages | Finish the remaining removals and owner decisions. |
-| 142 | ☐ | [#7845](https://github.com/apiome/apiome/issues/7845) | RCU-41 | One REST client for the BFF: the service token is hand-minted in ~66 route files, the base… |  |
-| 143 | ☐ | [#7870](https://github.com/apiome/apiome/issues/7870) | RCU-66 | One tenant-keyed client data layer instead of about 30 hand-written API wrappers and effect… |  |
-| 144 | ☐ | [#7859](https://github.com/apiome/apiome/issues/7859) | RCU-55 | Versions page: "Append to changelog" saves with another revision's form state; late… | Fix the bugs, then split the Versions page. |
-| 145 | ☐ | [#7819](https://github.com/apiome/apiome/issues/7819) | RCU-15 | The app sends no security headers: no content security policy, no frame protection, no HSTS | Security headers; start in report-only mode. |
-| 146 | ☐ | [#7876](https://github.com/apiome/apiome/issues/7876) | RCU-72 | Detect a newer deployed UI version and force a refresh when the open session is out of date |  |
-| 147 | ☐ | [#7908](https://github.com/apiome/apiome/issues/7908) | JOB-1.10 | Extract the `apiome-jobs` project: engine library, worker and scheduler in their own package… | Only after step 3 has run in production for a release. |
-| 148 | ☐ | [#7578](https://github.com/apiome/apiome/issues/7578) | RCH-55 | Spike: port the concurrency-bound planes of apiome-rest to Go (assessment and staged plan) | Only after step 3: assess Go for the API tier. |
+| 90 | ☐ | [#7523](https://github.com/apiome/apiome/issues/7523) | RCH-EPIC | MVP Launch hardening — apiome-rest code review findings | Work the open tickets high severity first. |
+| 91 | ☐ | [#7579](https://github.com/apiome/apiome/issues/7579) | RCB-EPIC | MVP Launch hardening — apiome-browse code review findings | Remaining tickets, high severity first. |
+| 92 | ☐ | [#7631](https://github.com/apiome/apiome/issues/7631) | RCM-EPIC | MVP Launch hardening — apiome-mcp code review findings | Remaining tickets, high severity first. |
+| 93 | ☐ | [#7665](https://github.com/apiome/apiome/issues/7665) | RCC-EPIC | MVP Launch hardening — apiome-cli code review findings | Remaining tickets, high severity first. |
+| 94 | ☐ | [#7724](https://github.com/apiome/apiome/issues/7724) | RMK-EPIC | MVP Launch hardening — apiome-mock code review findings | Remaining tickets, high severity first. |
+| 95 | ☐ | [#7769](https://github.com/apiome/apiome/issues/7769) | RDB-EPIC | MVP Launch hardening — apiome-db code and design review findings | Remaining tickets, high severity first. |
+| 96 | ☐ | [#7804](https://github.com/apiome/apiome/issues/7804) | RCU-EPIC | MVP Launch hardening — apiome-ui code and design review findings | Remaining tickets, high severity first. |
+| 97 | ☐ | [#7877](https://github.com/apiome/apiome/issues/7877) | RDC-EPIC | MVP Launch hardening — dead code that can be removed, all packages | Finish the remaining removals and owner decisions. |
+| 98 | ☐ | [#7845](https://github.com/apiome/apiome/issues/7845) | RCU-41 | One REST client for the BFF: the service token is hand-minted in ~66 route files, the base… |  |
+| 99 | ☐ | [#7870](https://github.com/apiome/apiome/issues/7870) | RCU-66 | One tenant-keyed client data layer instead of about 30 hand-written API wrappers and effect… |  |
+| 100 | ☐ | [#7859](https://github.com/apiome/apiome/issues/7859) | RCU-55 | Versions page: "Append to changelog" saves with another revision's form state; late… | Fix the bugs, then split the Versions page. |
+| 101 | ☐ | [#7819](https://github.com/apiome/apiome/issues/7819) | RCU-15 | The app sends no security headers: no content security policy, no frame protection, no HSTS | Security headers; start in report-only mode. |
+| 102 | ☐ | [#7876](https://github.com/apiome/apiome/issues/7876) | RCU-72 | Detect a newer deployed UI version and force a refresh when the open session is out of date |  |
+| 103 | ☐ | [#7908](https://github.com/apiome/apiome/issues/7908) | JOB-1.10 | Extract the `apiome-jobs` project: engine library, worker and scheduler in their own package… | Only after step 3 has run in production for a release. |
+| 104 | ☐ | [#7578](https://github.com/apiome/apiome/issues/7578) | RCH-55 | Spike: port the concurrency-bound planes of apiome-rest to Go (assessment and staged plan) | Only after step 3: assess Go for the API tier. |
