@@ -1,6 +1,6 @@
 # MVP Launch — Order of Execution
 
-_Drafted 2026-12-06. A checklist, top to bottom. Status lives in the projects: [Apiome: MVP Launch](https://github.com/orgs/apiome/projects/132) and [Apiome: MVP Launch Hardening](https://github.com/orgs/apiome/projects/134). This release was planned as RC10 ([`RC10_PLAN.md`](RC10_PLAN.md)); Contract Agreements were removed from it on 2026-12-06._
+_Drafted 2026-12-06. A checklist, top to bottom. Status lives in the projects: [Apiome: MVP Launch](https://github.com/orgs/apiome/projects/132) and [Apiome: MVP Launch Hardening](https://github.com/orgs/apiome/projects/134). This release was planned as RC10 ([`RC10_PLAN.md`](RC10_PLAN.md)); Contract Agreements were removed from it on 2026-12-06. Work scheduled straight after launch — runtime drift, agent readiness for APIs, fixes as pull requests and the public trust page — is in [Apiome: Immediately After MVP Launch](https://github.com/orgs/apiome/projects/135)._
 
 > Every company runs on APIs. Apiome is the map. Your APIs reflect your company's image — Apiome helps you improve them and keep them that way.
 
@@ -102,40 +102,29 @@ The headline feature set: improve your APIs and keep them that way. Alerts and s
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 70 | ☐ | [#7923](https://github.com/apiome/apiome/issues/7923) | QOT-1.1 | Quality history on the server: a snapshot every time an API is scored | First: everything else reads this history. |
+| 70 | ☐ | [#7923](https://github.com/apiome/apiome/issues/7923) | QOT-1.1 | Quality history on the server: a snapshot every time an API is scored | First: everything else reads this history. Record coverage with every snapshot. |
 | 71 | ☐ | [#7924](https://github.com/apiome/apiome/issues/7924) | QOT-1.2 | Say what got worse: regression detection with the change, the rules and the author |  |
-| 72 | ☐ | [#7925](https://github.com/apiome/apiome/issues/7925) | QOT-1.3 | The ratchet: a gate that stops quality from dropping, on publish and in CI | Advisory mode by default. |
+| 72 | ☐ | [#7925](https://github.com/apiome/apiome/issues/7925) | QOT-1.3 | The ratchet: a gate that stops quality from dropping, on publish and in CI | One verdict combining lint, breaking changes and contract results. Advisory mode by default. |
 | 73 | ☐ | [#7926](https://github.com/apiome/apiome/issues/7926) | QOT-1.4 | Tell people when an API degrades: notifications, e-mail, webhooks and a weekly digest |  |
 | 74 | ☐ | [#7927](https://github.com/apiome/apiome/issues/7927) | QOT-1.5 | Keep watching: scheduled re-checks of connected repositories and live sources |  |
 | 75 | ☐ | [#7928](https://github.com/apiome/apiome/issues/7928) | QOT-1.6 | One guided path from findings to a better API |  |
-| 76 | ☐ | [#7929](https://github.com/apiome/apiome/issues/7929) | QOT-1.7 | The map: every API, its quality, its trend and its owner on one page — and a report to share |  |
+| 76 | ☐ | [#7929](https://github.com/apiome/apiome/issues/7929) | QOT-1.7 | The map: every API, its quality, its trend and its owner on one page — and a report to share | Coverage is drawn as a graph beside the score on the project detail. |
 | 77 | ☐ | [#7930](https://github.com/apiome/apiome/issues/7930) | QOT-1.8 | First run: bring your API and see your score in five minutes | Gated by the import fixes #7872, #7836, #7873, #7860, #7858 — do those first. |
 | 78 | ☐ | [#7931](https://github.com/apiome/apiome/issues/7931) | QOT-1.9 | Docs, CLI and Action reference, tests and the demo video for quality over time | **Stop here and record the demo video:** import an API, improve it, break it in a pull request, watch the gate stop it. |
 
-## 4a. Trust signals — placement pending the competitor comparison
-
-Each goes into MVP Launch or into the project that follows it. Do not start until placed.
-
-| # | Done | Ticket | Key | What | Notes |
-|---|---|---|---|---|---|
-| 79 | ☐ | [#7933](https://github.com/apiome/apiome/issues/7933) | QOT-2.1 | Runtime drift: compare what an API does in production with what its spec says |  |
-| 80 | ☐ | [#7934](https://github.com/apiome/apiome/issues/7934) | QOT-2.2 | Agent readiness: score how usable an API is for AI agents |  |
-| 81 | ☐ | [#7935](https://github.com/apiome/apiome/issues/7935) | QOT-2.3 | Fixes as pull requests: Apiome opens the improvement itself |  |
-| 82 | ☐ | [#7936](https://github.com/apiome/apiome/issues/7936) | QOT-2.4 | Show the trust: a public quality and reliability page for published APIs |  |
-
-## 4b. Demo videos for work already shipped
+## 4a. Demo videos for work already shipped
 
 Pact and contract testing are done; only the recordings are open. Record once the related hardening fixes are in.
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 83 | ☐ | [#7163](https://github.com/apiome/apiome/issues/7163) | PFX-EPIC-1 | Pact Broker core demo video: 5-minute script |  |
-| 84 | ☐ | [#7164](https://github.com/apiome/apiome/issues/7164) | PFX-EPIC-2 | Bi-directional contract testing demo video: 5-minute script |  |
-| 85 | ☐ | [#7165](https://github.com/apiome/apiome/issues/7165) | PFX-EPIC-3 | Hosted provider verifier demo video: 4-minute script |  |
-| 86 | ☐ | [#7166](https://github.com/apiome/apiome/issues/7166) | PFX-EPIC-4 | Pact CLI and CI demo video: 4-minute script |  |
-| 87 | ☐ | [#7167](https://github.com/apiome/apiome/issues/7167) | PFX-EPIC-5 | Contracts workspace UI demo video: 5-minute script |  |
-| 88 | ☐ | [#7168](https://github.com/apiome/apiome/issues/7168) | PFX-EPIC-6 | Pact Broker migration and governance demo video: 4-minute script |  |
-| 89 | ☐ | [#7169](https://github.com/apiome/apiome/issues/7169) | PFX-EPIC-7 | Contracts in specs, gates and registry demo video: 4-minute script |  |
+| 79 | ☐ | [#7163](https://github.com/apiome/apiome/issues/7163) | PFX-EPIC-1 | Pact Broker core demo video: 5-minute script |  |
+| 80 | ☐ | [#7164](https://github.com/apiome/apiome/issues/7164) | PFX-EPIC-2 | Bi-directional contract testing demo video: 5-minute script |  |
+| 81 | ☐ | [#7165](https://github.com/apiome/apiome/issues/7165) | PFX-EPIC-3 | Hosted provider verifier demo video: 4-minute script |  |
+| 82 | ☐ | [#7166](https://github.com/apiome/apiome/issues/7166) | PFX-EPIC-4 | Pact CLI and CI demo video: 4-minute script |  |
+| 83 | ☐ | [#7167](https://github.com/apiome/apiome/issues/7167) | PFX-EPIC-5 | Contracts workspace UI demo video: 5-minute script |  |
+| 84 | ☐ | [#7168](https://github.com/apiome/apiome/issues/7168) | PFX-EPIC-6 | Pact Broker migration and governance demo video: 4-minute script |  |
+| 85 | ☐ | [#7169](https://github.com/apiome/apiome/issues/7169) | PFX-EPIC-7 | Contracts in specs, gates and registry demo video: 4-minute script |  |
 
 ## 5. Remaining hardening and the release gate
 
@@ -143,18 +132,18 @@ After features freeze. Work each epic's remaining tickets, then the structural i
 
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
-| 90 | ☐ | [#7523](https://github.com/apiome/apiome/issues/7523) | RCH-EPIC | MVP Launch hardening — apiome-rest code review findings | Work the open tickets high severity first. |
-| 91 | ☐ | [#7579](https://github.com/apiome/apiome/issues/7579) | RCB-EPIC | MVP Launch hardening — apiome-browse code review findings | Remaining tickets, high severity first. |
-| 92 | ☐ | [#7631](https://github.com/apiome/apiome/issues/7631) | RCM-EPIC | MVP Launch hardening — apiome-mcp code review findings | Remaining tickets, high severity first. |
-| 93 | ☐ | [#7665](https://github.com/apiome/apiome/issues/7665) | RCC-EPIC | MVP Launch hardening — apiome-cli code review findings | Remaining tickets, high severity first. |
-| 94 | ☐ | [#7724](https://github.com/apiome/apiome/issues/7724) | RMK-EPIC | MVP Launch hardening — apiome-mock code review findings | Remaining tickets, high severity first. |
-| 95 | ☐ | [#7769](https://github.com/apiome/apiome/issues/7769) | RDB-EPIC | MVP Launch hardening — apiome-db code and design review findings | Remaining tickets, high severity first. |
-| 96 | ☐ | [#7804](https://github.com/apiome/apiome/issues/7804) | RCU-EPIC | MVP Launch hardening — apiome-ui code and design review findings | Remaining tickets, high severity first. |
-| 97 | ☐ | [#7877](https://github.com/apiome/apiome/issues/7877) | RDC-EPIC | MVP Launch hardening — dead code that can be removed, all packages | Finish the remaining removals and owner decisions. |
-| 98 | ☐ | [#7845](https://github.com/apiome/apiome/issues/7845) | RCU-41 | One REST client for the BFF: the service token is hand-minted in ~66 route files, the base… |  |
-| 99 | ☐ | [#7870](https://github.com/apiome/apiome/issues/7870) | RCU-66 | One tenant-keyed client data layer instead of about 30 hand-written API wrappers and effect… |  |
-| 100 | ☐ | [#7859](https://github.com/apiome/apiome/issues/7859) | RCU-55 | Versions page: "Append to changelog" saves with another revision's form state; late… | Fix the bugs, then split the Versions page. |
-| 101 | ☐ | [#7819](https://github.com/apiome/apiome/issues/7819) | RCU-15 | The app sends no security headers: no content security policy, no frame protection, no HSTS | Security headers; start in report-only mode. |
-| 102 | ☐ | [#7876](https://github.com/apiome/apiome/issues/7876) | RCU-72 | Detect a newer deployed UI version and force a refresh when the open session is out of date |  |
-| 103 | ☐ | [#7908](https://github.com/apiome/apiome/issues/7908) | JOB-1.10 | Extract the `apiome-jobs` project: engine library, worker and scheduler in their own package… | Only after step 3 has run in production for a release. |
-| 104 | ☐ | [#7578](https://github.com/apiome/apiome/issues/7578) | RCH-55 | Spike: port the concurrency-bound planes of apiome-rest to Go (assessment and staged plan) | Only after step 3: assess Go for the API tier. |
+| 86 | ☐ | [#7523](https://github.com/apiome/apiome/issues/7523) | RCH-EPIC | MVP Launch hardening — apiome-rest code review findings | Work the open tickets high severity first. |
+| 87 | ☐ | [#7579](https://github.com/apiome/apiome/issues/7579) | RCB-EPIC | MVP Launch hardening — apiome-browse code review findings | Remaining tickets, high severity first. |
+| 88 | ☐ | [#7631](https://github.com/apiome/apiome/issues/7631) | RCM-EPIC | MVP Launch hardening — apiome-mcp code review findings | Remaining tickets, high severity first. |
+| 89 | ☐ | [#7665](https://github.com/apiome/apiome/issues/7665) | RCC-EPIC | MVP Launch hardening — apiome-cli code review findings | Remaining tickets, high severity first. |
+| 90 | ☐ | [#7724](https://github.com/apiome/apiome/issues/7724) | RMK-EPIC | MVP Launch hardening — apiome-mock code review findings | Remaining tickets, high severity first. |
+| 91 | ☐ | [#7769](https://github.com/apiome/apiome/issues/7769) | RDB-EPIC | MVP Launch hardening — apiome-db code and design review findings | Remaining tickets, high severity first. |
+| 92 | ☐ | [#7804](https://github.com/apiome/apiome/issues/7804) | RCU-EPIC | MVP Launch hardening — apiome-ui code and design review findings | Remaining tickets, high severity first. |
+| 93 | ☐ | [#7877](https://github.com/apiome/apiome/issues/7877) | RDC-EPIC | MVP Launch hardening — dead code that can be removed, all packages | Finish the remaining removals and owner decisions. |
+| 94 | ☐ | [#7845](https://github.com/apiome/apiome/issues/7845) | RCU-41 | One REST client for the BFF: the service token is hand-minted in ~66 route files, the base… |  |
+| 95 | ☐ | [#7870](https://github.com/apiome/apiome/issues/7870) | RCU-66 | One tenant-keyed client data layer instead of about 30 hand-written API wrappers and effect… |  |
+| 96 | ☐ | [#7859](https://github.com/apiome/apiome/issues/7859) | RCU-55 | Versions page: "Append to changelog" saves with another revision's form state; late… | Fix the bugs, then split the Versions page. |
+| 97 | ☐ | [#7819](https://github.com/apiome/apiome/issues/7819) | RCU-15 | The app sends no security headers: no content security policy, no frame protection, no HSTS | Security headers; start in report-only mode. |
+| 98 | ☐ | [#7876](https://github.com/apiome/apiome/issues/7876) | RCU-72 | Detect a newer deployed UI version and force a refresh when the open session is out of date |  |
+| 99 | ☐ | [#7908](https://github.com/apiome/apiome/issues/7908) | JOB-1.10 | Extract the `apiome-jobs` project: engine library, worker and scheduler in their own package… | Only after step 3 has run in production for a release. |
+| 100 | ☐ | [#7578](https://github.com/apiome/apiome/issues/7578) | RCH-55 | Spike: port the concurrency-bound planes of apiome-rest to Go (assessment and staged plan) | Only after step 3: assess Go for the API tier. |
