@@ -8,6 +8,12 @@ import { isProviderEnabled } from '../../../../../../lib/auth/provider-registry'
 import { resolveProviderEnv } from '../../../../../../lib/auth/provider-config-resolver';
 import { resolveClientIp } from '../../../../../../lib/auth/client-ip';
 import { isSameOriginRequest } from '../../../../../../lib/auth/same-origin';
+import { resolveBetterAuthSecret } from '../../../../../../lib/auth/better-auth-session';
+import {
+  LINK_INTENT_TTL_MS,
+  OAUTH_LINK_INTENT_COOKIE,
+  signLinkIntent,
+} from '../../../../../../lib/auth/oauth-link-intent';
 import {
   AUTH_RATE_LIMITED_CODE,
   checkRequestBudget,
@@ -102,25 +108,32 @@ export async function POST(
     );
   }
 
-  // Create response with success status
+  // The cookie is signed so a browser cannot forge one for another user (#7822). Without a signing
+  // secret no link can be verified in the callback, so refuse rather than write a useless cookie.
+  const secret = resolveBetterAuthSecret();
+  if (!secret) {
+    return NextResponse.json({ error: 'Account linking is unavailable' }, { status: 503 });
+  }
+
   const response = NextResponse.json({
     success: true,
     provider,
     userId
   });
 
-  // Set the linking intent cookie
-  response.cookies.set('oauth_link_intent', JSON.stringify({
-    userId,
-    provider,
-    timestamp: Date.now()
-  }), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    maxAge: 600, // 10 minutes
-    path: '/',
-    sameSite: 'lax' as const
-  });
+  // The linking intent cookie is a flag only: the OAuth callback links to the *session* user and
+  // refuses when that is not the user named here (see `oauth-link-intent.ts`).
+  response.cookies.set(
+    OAUTH_LINK_INTENT_COOKIE,
+    await signLinkIntent({ userId, provider, timestamp: Date.now() }, secret),
+    {
+      httpOnly: true,
+      secure: process.env.NODE_ENV === 'production',
+      maxAge: LINK_INTENT_TTL_MS / 1000, // 10 minutes
+      path: '/',
+      sameSite: 'lax' as const
+    }
+  );
 
   return response;
 }

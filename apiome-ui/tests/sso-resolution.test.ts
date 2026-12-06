@@ -33,7 +33,10 @@ jest.mock('better-auth/api', () => {
 });
 jest.mock('jose', () => ({ createRemoteJWKSet: jest.fn(), jwtVerify: jest.fn() }));
 jest.mock('../lib/auth/resolution-store', () => ({ resolutionStore: {} }));
-jest.mock('../lib/auth/oauth-link-intent', () => ({ checkLinkingIntent: async () => null }));
+jest.mock('../lib/auth/oauth-link-intent', () => ({
+  checkLinkingIntent: async () => null,
+  resolveSessionLinkTarget: async () => null,
+}));
 jest.mock('../lib/db/db', () => ({ query: jest.fn() }));
 
 import { describe, expect, test } from '@jest/globals';

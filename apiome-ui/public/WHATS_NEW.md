@@ -152,6 +152,10 @@ We continue to improve the platform based on your feedback with improvements and
 - **Pacts: environments and the deploy simulator** — the **Pacticipants** page opens a new **Environments** page: a grid of every pacticipant across every environment with the version deployed there now (and its application instance) and each supported release. Click an environment to see what runs there, its **Deployment history** (every deployment, current or **Replaced**, newest first, narrowed by **Pacticipant**) and **Simulate a deployment**: name a version and click **Simulate** to see whether it can go there, what it would replace, and what else changes — each version of a pacticipant it has a pact with, running there or waiting in another environment, marked **Clears**, **Breaks**, **Fixes**, **Blocks** or **No change** — with the `can-i-deploy` and `record-deployment` commands for your pipeline. Nothing is recorded by a simulation.
 - **Pacts: the Pacts workspace is complete** — every Pact Broker screen now lives under **Pacts** in the rail: **Pacticipants**, **Pact detail**, the **Network diagram**, **Verification**, **Matrix**, **Can I deploy?**, **Webhooks** and **Environments**, plus publishing a pact straight from the **Import Pact file** dialog. A new **The Pacts workspace** post in the release notes ties them together, and **Pact Broker overview** in the docs now has a map of every screen and how to reach it
 
+## Bug Fixes
+
+- **Linking a sign-in provider is tied to your session** — **Link** on **Linked accounts** now only adds the provider to the account you are signed in as when you come back from the provider. Before, a crafted browser cookie could attach someone else's provider sign-in to your account. If you are signed out, or signed in as someone else, when you come back, or you take longer than 10 minutes, nothing is linked: sign in and click **Link** again
+
 ---
 
 View our YouTube channel [here](https://www.youtube.com/) for detailed tutorials and walkthroughs!
