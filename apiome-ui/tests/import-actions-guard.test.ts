@@ -3,7 +3,8 @@
  *
  * Starting an import needs the input's user to be the caller and imports:create in its workspace;
  * every later call needs the caller to be the user who started the job. Anyone else is told the job
- * was not found. (Delegation is covered by tests/import-actions.test.ts.)
+ * was not found. An `existingProjectId` must be a project of the input's workspace (RCU-29, #7833).
+ * (Delegation is covered by tests/import-actions.test.ts.)
  */
 
 import { describe, test, expect, jest, beforeEach } from '@jest/globals';
@@ -11,6 +12,7 @@ import { describe, test, expect, jest, beforeEach } from '@jest/globals';
 let mockSelf: string | null = null;
 let mockMember: string | null = null;
 let mockPermission: string | null = null;
+let mockProjectInTenant = true;
 
 jest.mock('../lib/auth/action-guard', () => ({
   requireSelf: jest.fn(async () => mockSelf),
@@ -30,18 +32,25 @@ jest.mock('../lib/db/import-helper', () => ({
   importJobNotFoundStatus: jest.fn((jobId: string) => ({ jobId, state: 'failed', percent: 0, events: [] })),
 }));
 
+jest.mock('../lib/db/import-transaction', () => ({
+  isImportTargetProjectInTenant: jest.fn(async () => mockProjectInTenant),
+}));
+
 import * as actions from '../lib/db/import-actions';
+import * as transactionModule from '../lib/db/import-transaction';
 import * as guardModule from '../lib/auth/action-guard';
 import * as helperModule from '../lib/db/import-helper';
 import type { ImportJobInput } from '../lib/db/import-helper';
 
 const guard = guardModule as unknown as Record<string, jest.Mock>;
 const helper = helperModule as unknown as Record<string, jest.Mock>;
+const tx = transactionModule as unknown as Record<string, jest.Mock>;
 const input = { tenantId: 'tenant-1', userId: 'user-1' } as unknown as ImportJobInput;
 
 beforeEach(() => {
   mockSelf = mockMember = mockPermission = null;
-  for (const fn of [...Object.values(guard), ...Object.values(helper)]) if (jest.isMockFunction(fn)) fn.mockClear();
+  mockProjectInTenant = true;
+  for (const fn of [...Object.values(guard), ...Object.values(helper), ...Object.values(tx)]) if (jest.isMockFunction(fn)) fn.mockClear();
 });
 
 describe('startImport', () => {
@@ -61,6 +70,32 @@ describe('startImport', () => {
     mockPermission = 'You do not have permission to do that in this workspace (imports:create).';
     await expect(actions.startImport(input)).rejects.toThrow('imports:create');
     expect(helper.startImport).not.toHaveBeenCalled();
+  });
+
+  test('a new project needs no project check', async () => {
+    await actions.startImport(input);
+    expect(tx.isImportTargetProjectInTenant).not.toHaveBeenCalled();
+  });
+
+  test('imports into an existing project of the workspace', async () => {
+    const own = { ...input, existingProjectId: ' proj-a ' } as ImportJobInput;
+    await expect(actions.startImport(own)).resolves.toEqual({ jobId: 'job-new' });
+    expect(tx.isImportTargetProjectInTenant).toHaveBeenCalledWith('proj-a', 'tenant-1');
+  });
+
+  test('refuses an existingProjectId from another workspace and starts nothing (RCU-29)', async () => {
+    mockProjectInTenant = false;
+    const crossTenant = { ...input, existingProjectId: 'proj-in-tenant-b' } as ImportJobInput;
+    await expect(actions.startImport(crossTenant)).rejects.toThrow('Project not found');
+    expect(tx.isImportTargetProjectInTenant).toHaveBeenCalledWith('proj-in-tenant-b', 'tenant-1');
+    expect(helper.startImport).not.toHaveBeenCalled();
+  });
+
+  test('a signed-out caller is refused before any project lookup', async () => {
+    mockSelf = 'Unauthorized';
+    const crossTenant = { ...input, existingProjectId: 'proj-in-tenant-b' } as ImportJobInput;
+    await expect(actions.startImport(crossTenant)).rejects.toThrow('Unauthorized');
+    expect(tx.isImportTargetProjectInTenant).not.toHaveBeenCalled();
   });
 });
 

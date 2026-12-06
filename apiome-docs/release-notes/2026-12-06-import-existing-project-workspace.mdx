@@ -1,0 +1,22 @@
+---
+slug: import-existing-project-workspace
+title: "Imports land only in a project of your workspace"
+description: "An import into an existing project now refuses a project of another workspace."
+authors: [apiome]
+---
+
+**Security fix.** An import into an existing project now checks that the project belongs to the
+workspace you are importing into.
+
+{/* truncate */}
+
+## Fixed
+
+- **An import could write into another workspace's project.** Someone with **Create imports** in
+  one workspace could name a project of another workspace as the project to import into. The
+  import then added a version to that project, updated its description and metadata, and with a
+  merge strategy copied its latest version's classes and paths. Apiome now refuses such an import
+  with `Project not found`, before anything is read or written, the same answer as for a project
+  that does not exist.
+- Imports into your own workspace's projects, and imports that create a project, work as before.
+  There is nothing to configure.

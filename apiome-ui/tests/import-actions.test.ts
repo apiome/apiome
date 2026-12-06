@@ -22,6 +22,11 @@ jest.mock('../lib/db/import-helper', () => ({
   importJobNotFoundStatus: jest.fn(),
 }));
 
+// The cross-tenant project check (RCU-29) has its own cases in tests/import-actions-guard.test.ts.
+jest.mock('../lib/db/import-transaction', () => ({
+  isImportTargetProjectInTenant: jest.fn(async () => true),
+}));
+
 // Delegation is what these suites cover; the session checks have their own suite
 // (tests/import-actions-guard.test.ts), so here every caller is allowed.
 jest.mock('../lib/auth/action-guard', () => ({

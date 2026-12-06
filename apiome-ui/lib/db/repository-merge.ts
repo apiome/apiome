@@ -50,16 +50,21 @@ export interface RepositoryFileRef {
  *
  * @param q - Query target.
  * @param projectId - The project, or null when the import creates it.
- * @returns The switch; `true` (REPO-5.7's merge) for a new project, an unknown one, or a database
- *   without the column yet.
+ * @param tenantId - The importing tenant; another tenant's project is never read (RCU-29, #7833).
+ * @returns The switch; `true` (REPO-5.7's merge) for a new project, an unknown one (including one
+ *   of another tenant), or a database without the column yet.
  */
-export async function loadProjectFederation(q: Queryable, projectId: string | null): Promise<boolean> {
+export async function loadProjectFederation(
+  q: Queryable,
+  projectId: string | null,
+  tenantId: string,
+): Promise<boolean> {
   if (!projectId) return true;
   // `to_jsonb(p) -> …` reads NULL rather than erroring when the column does not exist yet, so the
   // read can never abort the import's open transaction.
   const { rows } = await q.query(
-    "SELECT to_jsonb(p) -> 'repository_federation' AS federation FROM apiome.projects p WHERE p.id = $1::uuid",
-    [projectId],
+    "SELECT to_jsonb(p) -> 'repository_federation' AS federation FROM apiome.projects p WHERE p.id = $1::uuid AND p.tenant_id = $2::uuid",
+    [projectId, tenantId],
   );
   const value = rows[0]?.federation;
   return typeof value === 'boolean' ? value : true;

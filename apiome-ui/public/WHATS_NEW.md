@@ -154,6 +154,7 @@ We continue to improve the platform based on your feedback with improvements and
 
 ## Bug Fixes
 
+- **Imports stay in your workspace** — an import into an existing project now checks that the project belongs to the workspace you are importing into. Before, a crafted request could import a version into another workspace's project and overwrite its description and metadata. Such an import now fails with **Project not found** and changes nothing
 - **Linking a sign-in provider is tied to your session** — **Link** on **Linked accounts** now only adds the provider to the account you are signed in as when you come back from the provider. Before, a crafted browser cookie could attach someone else's provider sign-in to your account. If you are signed out, or signed in as someone else, when you come back, or you take longer than 10 minutes, nothing is linked: sign in and click **Link** again
 - **Signing in with a provider that does not verify e-mail addresses signs you in to your own account** — with VK, Notion, Figma, Linear, Railway, HubSpot, Facebook, X, Spotify, Kick or Gumroad, signing in now always opens the account the provider is linked to on **Linked accounts**. Before, if that provider showed an e-mail address that belonged to a different Apiome account, the sign-in could open that other account. A linked provider whose e-mail address matches no account now signs you in too, instead of starting a new sign-up
 

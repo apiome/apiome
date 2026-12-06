@@ -27,6 +27,7 @@ const mockGetClassesWithPropertiesAndTagsTx = jest.fn();
 const mockGetLatestVersionUuidForProjectTx = jest.fn(() => Promise.resolve(null));
 const mockGetProjectIdBySlugTx = jest.fn<() => Promise<string | null>>(() => Promise.resolve(null));
 const mockListProjectLibraryPropertiesTx = jest.fn(() => Promise.resolve([]));
+const mockIsProjectInTenantTx = jest.fn<(...args: unknown[]) => Promise<boolean>>(() => Promise.resolve(true));
 
 // When set, createClassTx will return failure for this class name (simulate one class failing)
 let createClassTxFailForClassName: string | null = null;
@@ -57,6 +58,7 @@ jest.mock('../lib/db/import-transaction', () => ({
   getClassesWithPropertiesAndTagsTx: (...args: any[]) => mockGetClassesWithPropertiesAndTagsTx(...args),
   getLatestVersionUuidForProjectTx: (...args: any[]) => mockGetLatestVersionUuidForProjectTx(...args),
   getProjectIdBySlugTx: (...args: any[]) => mockGetProjectIdBySlugTx(...args),
+  isProjectInTenantTx: (...args: unknown[]) => mockIsProjectInTenantTx(...args),
   listProjectLibraryPropertiesTx: (...args: any[]) => mockListProjectLibraryPropertiesTx(...args),
 }));
 
@@ -412,9 +414,29 @@ describe('Import Incremental Mode (#730)', () => {
     expect(versionCalls.length).toBeGreaterThanOrEqual(1);
     const lastCall = versionCalls[versionCalls.length - 1];
     expect(lastCall[6]).toEqual({
+      tenantId: incrementalInput.tenantId,
       parentVersionUuid: 'previous-version-uuid',
       projectSlug: 'incremental-project',
     });
+  });
+
+  test('an existingProjectId from another workspace fails the import before anything is read or written (RCU-29)', async () => {
+    mockIsProjectInTenantTx.mockResolvedValueOnce(false);
+    const crossTenant = { ...incrementalInput, existingProjectId: 'project-in-another-tenant' };
+
+    const { startImport, getImportStatus } = await import('../lib/db/import-helper');
+    const { jobId } = await startImport(crossTenant);
+    const status = await waitForJobEnd(getImportStatus, jobId);
+
+    expect(status.state).toBe('failed');
+    expect(mockIsProjectInTenantTx).toHaveBeenCalledWith(
+      expect.anything(),
+      'project-in-another-tenant',
+      incrementalInput.tenantId,
+    );
+    expect(mockGetLatestVersionUuidForProjectTx).not.toHaveBeenCalled();
+    expect(mockCreateVersionTx).not.toHaveBeenCalled();
+    expect(mockCreateProjectTx).not.toHaveBeenCalled();
   });
 
   test('reuses an existing project with the same slug instead of creating a duplicate (new version of an existing API)', async () => {
