@@ -15,6 +15,7 @@
 
 import * as helper from '../db/helper';
 import { upsertOauthSignupPending } from '../db/oauth-signup';
+import { syncProviderAccountRow } from '../db/provider-account';
 import type { ResolutionStore, ResolutionUser } from './account-resolution';
 import { resolveSignupPolicy } from './signup-policy-resolver';
 
@@ -81,6 +82,10 @@ export const resolutionStore: ResolutionStore = {
 
   async recordUserLogin(userId) {
     await helper.updateUserLastLoginAt(userId);
+  },
+
+  async syncSignInAccount(userId, provider, providerUserId) {
+    return syncProviderAccountRow(userId, provider, providerUserId);
   },
 
   async getSignupPolicy() {

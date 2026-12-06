@@ -32,6 +32,7 @@ import {
   signupRejectionCode,
   type SignupPolicy,
 } from './signup-policy';
+import { shippedProviderSlugs, shippedTrustedProviderSlugs } from './provider-trust-classes';
 
 /**
  * Stable machine-readable auth error codes — the structured auth error contract (OLO-1.5, #4190).
@@ -188,37 +189,12 @@ export function isSignupDisabled(env: Record<string, string | undefined> = proce
  * email — its recorded trust class in `provider-trust-classes.ts` is `trusted`. `link-first`
  * providers (an email with no proof) and `link-only` providers (no email) stay out, so their email
  * can never auto-link or create an account even if a normalizer were to mark it verified. A new
- * provider is added here by its own ticket, and only with the class `trusted`;
- * `provider-trust-classes.test.ts` fails when this set and the table disagree.
+ * provider is added here by its own ticket, and only with the class `trusted`.
+ *
+ * Derived from `PROVIDER_TRUST_CLASSES` (the shipped `trusted` entries) since #7823, so this set,
+ * {@link LINKABLE_PROVIDERS} and the table can no longer disagree.
  */
-export const AUTO_LINK_TRUSTED_PROVIDERS: ReadonlySet<string> = new Set([
-  'github',
-  'gitlab',
-  'azure',
-  'google',
-  'okta',
-  'aws',
-  'keycloak',
-  'oidc',
-  'auth0',
-  'line',
-  'atlassian',
-  'bitbucket',
-  'slack',
-  'linkedin',
-  'discord',
-  'salesforce',
-  'dropbox',
-  'zoom',
-  'huggingface',
-  'vercel',
-  'apple',
-  'twitch',
-  'paypal',
-  'polar',
-  'patreon',
-  'paybin',
-]);
+export const AUTO_LINK_TRUSTED_PROVIDERS: ReadonlySet<string> = new Set(shippedTrustedProviderSlugs());
 
 /**
  * An enterprise SSO identity kind: `sso:<slug>` (EID-1.1, #5011). Same shape as the V312 CHECK on
@@ -250,53 +226,12 @@ export function isAutoLinkTrustedProvider(provider: string): boolean {
  * registry; keep the two sets aligned until then.)
  *
  * **Growth path (OLO-9.16, #5029).** The DB vocabulary (V395) already admits every Better Auth
- * catalog slug, so a provider ticket needs no migration: it adds its slug here in the change that
- * ships its registry entry. Every slug here must have a trust class in `provider-trust-classes.ts`
- * — being linkable says nothing about whether the provider's email is trusted.
+ * catalog slug, so a provider ticket needs no migration: it drops its table entry's
+ * `shipped: false` in the change that ships its registry entry. Derived from `PROVIDER_TRUST_CLASSES` (every shipped entry) since
+ * #7823 — being linkable says nothing about whether the provider's email is trusted.
  */
-export const LINKABLE_PROVIDERS: ReadonlySet<string> = new Set([
-  'github',
-  'gitlab',
-  'azure',
-  'google',
-  'okta',
-  'aws',
-  'keycloak',
-  'oidc',
-  'auth0',
-  'line',
-  'vk',
-  'wechat',
-  'atlassian',
-  'bitbucket',
-  'slack',
-  'linkedin',
-  'discord',
-  'salesforce',
-  'notion',
-  'figma',
-  'linear',
-  'dropbox',
-  'zoom',
-  'huggingface',
-  'vercel',
-  'railway',
-  'hubspot',
-  'apple',
-  'facebook',
-  'twitter',
-  'reddit',
-  'spotify',
-  'twitch',
-  'tiktok',
-  'roblox',
-  'kick',
-  'paypal',
-  'polar',
-  'patreon',
-  'gumroad',
-  'paybin',
-]);
+export const LINKABLE_PROVIDERS: ReadonlySet<string> = new Set(shippedProviderSlugs());
+
 /**
  * Canonicalize an email address to the stored/indexed form: trimmed and lower-cased.
  * Mirror of `normalize_email` in apiome-rest (OLO-1.1): case and surrounding whitespace never
@@ -620,6 +555,15 @@ export interface ResolutionStore {
   /** Stamp users.last_login_at (best-effort; must not block sign-in). */
   recordUserLogin(userId: string): Promise<void>;
   /**
+   * Make Better Auth's `apiome.account` row for `(provider, providerUserId)` point at `userId`
+   * (#7823), so Better Auth finds the identity by its key and never falls back to an email lookup.
+   * Called on every admitted provider sign-in, which also repairs bindings made before the row was
+   * written alongside them. Optional so older test doubles need not provide it.
+   *
+   * @returns True when the row now points at `userId`.
+   */
+  syncSignInAccount?(userId: string, provider: string, providerUserId: string): Promise<boolean>;
+  /**
    * Read the effective installation sign-up policy (SGN-1.4). Optional so a store that does not
    * provide it (older test doubles) keeps the env-fallback behaviour.
    */
@@ -730,6 +674,9 @@ export const loginErrorRedirect = (code: AuthErrorCode) =>
 /** Copy the resolved user onto the NextAuth payload so the jwt/session callbacks see it. */
 function adoptUserIntoPayload(payload: any, user: ResolutionUser) {
   payload.user.id = user.id;
+  // The resolved account's own address, never the provider's (#7823): Better Auth must be handed
+  // this so it cannot re-resolve "which user" by the provider email.
+  payload.user.resolvedEmail = canonicalizeEmail(user.email);
   payload.user.email = user.email ?? payload.user.email;
   payload.user.name = user.name ?? payload.user.name;
   payload.user.enabled = user.enabled;

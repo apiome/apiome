@@ -1237,7 +1237,8 @@ describe('getUserInfo — Google Workspace hd gate (OLO-9.2)', () => {
     });
 
     expect(override).toBeNull();
-    expect(result).toMatchObject({ id: 'g-1', email: 'ada@corp.com', emailVerified: true });
+    // Better Auth gets the bound user's own address, never the provider's (#7823).
+    expect(result).toMatchObject({ id: 'g-1', email: OK_USER.email, emailVerified: true });
   });
 
   test('out-of-domain hd is rejected before resolution — the epic acceptance criterion', async () => {
@@ -3351,7 +3352,8 @@ describe('getUserInfo — azure nOAuth hardening (OLO-1.4)', () => {
     const { result, override } = await runGetUserInfo('azure', tokens, { store });
 
     expect(override).toBeNull();
-    expect(result).toMatchObject({ id: 'aad-oid', email: 'user@corp.com', emailVerified: true });
+    // Better Auth gets the resolved user's own address, never the provider's (#7823).
+    expect(result).toMatchObject({ id: 'aad-oid', email: OK_USER.email, emailVerified: true });
     expect(calls.linkIdentity).toHaveLength(1);
     expect(calls.linkIdentity[0].userId).toBe(OK_USER.id);
   });
@@ -5274,8 +5276,8 @@ describe('getUserInfo — Railway fail-closed link-first (OLO-9.28)', () => {
     );
 
     expect(override).toBeNull();
-    // Better Auth needs a display name, so the runner falls back to the account id.
-    expect(result).toMatchObject({ id: CLAIMS.sub, name: CLAIMS.sub });
+    // Better Auth needs a display name, so the runner falls back to the resolved user's (#7823).
+    expect(result).toMatchObject({ id: CLAIMS.sub, name: OK_USER.name });
     expect((result as { image?: unknown }).image ?? null).toBeNull();
   });
 

@@ -20,9 +20,11 @@
  *    already bound, and a person binds one from **Linked accounts** while signed in.
  *  - `link-only` — the provider exposes no email at all. Same as `link-first`, with nothing to match.
  *
- * **How the sets grow.** A provider ticket adds its slug to `LINKABLE_PROVIDERS` (always) and to
- * `AUTO_LINK_TRUSTED_PROVIDERS` (only when its class here is `trusted`), in the same change that
- * ships its registry entry. The DB vocabulary already admits every slug below (V395), so no
+ * **How the sets grow.** Both engine sets are derived from this table (#7823), so they cannot drift:
+ * `LINKABLE_PROVIDERS` is every shipped entry ({@link shippedProviderSlugs}) and
+ * `AUTO_LINK_TRUSTED_PROVIDERS` is the shipped `trusted` entries ({@link shippedTrustedProviderSlugs}).
+ * A provider ticket ships its registry entry and drops the entry's `shipped: false` in the same
+ * change. The DB vocabulary already admits every slug below (V395), so no
  * migration is needed. A `provisional` class is the fail-closed default for a provider whose email
  * semantics are confirmed at implementation: its ticket either keeps `link-first` or promotes it to
  * `trusted` by editing this table, with the proof named in `evidence`. Never promote without one.
@@ -46,6 +48,11 @@ export interface ProviderTrustEntry {
    * ticket. A provisional class is always `link-first`.
    */
   provisional?: boolean;
+  /**
+   * False while the provider has no registry entry (no sign-in route ships). An unshipped provider
+   * is neither linkable nor auto-link trusted, whatever its class. Omitted means shipped.
+   */
+  shipped?: false;
 }
 
 /**
@@ -247,17 +254,20 @@ export const PROVIDER_TRUST_CLASSES: Readonly<Record<string, ProviderTrustEntry>
     trustClass: 'trusted',
     ticket: 'OLO-9.39',
     evidence: '`is_email_valid` and `is_email_verified` on `kakao_account`, both true',
+    shipped: false,
   },
   naver: {
     trustClass: 'link-first',
     ticket: 'OLO-9.40',
     evidence: '`/v1/nid/me` email; verified semantics confirmed at implementation',
+    shipped: false,
     provisional: true,
   },
   yandex: {
     trustClass: 'link-first',
     ticket: 'OLO-9.44',
     evidence: '`default_email`; verified semantics confirmed at implementation',
+    shipped: false,
     provisional: true,
   },
 
@@ -304,4 +314,27 @@ export function providerTrustClass(provider: string): ProviderTrustClass | null 
   return Object.prototype.hasOwnProperty.call(PROVIDER_TRUST_CLASSES, provider)
     ? PROVIDER_TRUST_CLASSES[provider].trustClass
     : null;
+}
+
+/**
+ * Every shipped provider slug — the derivation behind `LINKABLE_PROVIDERS` (#7823).
+ *
+ * @returns The slugs of every entry not marked `shipped: false`, in table order.
+ */
+export function shippedProviderSlugs(): string[] {
+  return Object.entries(PROVIDER_TRUST_CLASSES)
+    .filter(([, entry]) => entry.shipped !== false)
+    .map(([slug]) => slug);
+}
+
+/**
+ * Every shipped provider whose class is `trusted` — the derivation behind
+ * `AUTO_LINK_TRUSTED_PROVIDERS` and Better Auth's `accountLinking.trustedProviders` (#7823).
+ *
+ * @returns The trusted shipped slugs, in table order.
+ */
+export function shippedTrustedProviderSlugs(): string[] {
+  return shippedProviderSlugs().filter(
+    (slug) => PROVIDER_TRUST_CLASSES[slug].trustClass === 'trusted'
+  );
 }

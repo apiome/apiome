@@ -58,7 +58,7 @@ function makeClient(world: UnlinkWorld) {
       return { rowCount: 1, rows: [{ count: world.identityCount }] };
     }
     if (/^\s*DELETE FROM apiome\.external_auth_providers/.test(sql)) {
-      return { rowCount: 1, rows: [{ provider: 'azure' }] };
+      return { rowCount: 1, rows: [{ provider: 'azure', provider_user_id: 'aad-oid' }] };
     }
     // BEGIN / COMMIT / ROLLBACK
     return { rowCount: 0, rows: [] };
@@ -103,6 +103,22 @@ describe('unlinkExternalAccount — last-sign-in-method guard', () => {
     expect(response.provider).toBe('azure');
     expect(statements.some((s) => /DELETE FROM apiome\.external_auth_providers/.test(s))).toBe(true);
     expect(statements).toContain('COMMIT');
+  });
+
+  test("deletes the identity's Better Auth account row inside the same transaction (#7823)", async () => {
+    const { response, statements } = await callUnlink({ password: '', owned: true, identityCount: 2 });
+
+    expect(response.success).toBe(true);
+    const accountDelete = statements.findIndex((s) => /DELETE FROM apiome\.account\b/.test(s));
+    expect(accountDelete).toBeGreaterThan(
+      statements.findIndex((s) => /DELETE FROM apiome\.external_auth_providers/.test(s))
+    );
+    expect(accountDelete).toBeLessThan(statements.indexOf('COMMIT'));
+  });
+
+  test('leaves the account row alone when the unlink is refused', async () => {
+    const { statements } = await callUnlink({ password: '', owned: true, identityCount: 1 });
+    expect(statements.some((s) => /DELETE FROM apiome\.account\b/.test(s))).toBe(false);
   });
 
   test('allows unlinking when another linked identity remains, even without a password', async () => {

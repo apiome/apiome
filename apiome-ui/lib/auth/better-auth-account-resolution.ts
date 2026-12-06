@@ -165,18 +165,71 @@ export async function resolveBetterAuthOAuthSignIn(
   linkToUserId: string | null = null,
   store: ResolutionStore = resolutionStore
 ): Promise<OAuthSignInResult> {
+  return (await resolveBetterAuthOAuthSignInDetailed(provider, ctx, linkToUserId, store)).result;
+}
+
+/**
+ * The one answer to "which user is signing in", as the engine decided it (#7823). Better Auth is
+ * handed exactly this, so it never re-resolves the user from the provider's e-mail.
+ */
+export interface ResolvedSignIn {
+  /** The apiome user the engine admitted. */
+  userId: string;
+  /** That user's own (canonical) e-mail address — never the provider's. */
+  email: string | null;
+  /** That user's display name, when set. */
+  name: string | null;
+  /** The provider's stable account id the identity is keyed on. */
+  accountId: string;
+}
+
+/**
+ * {@link resolveBetterAuthOAuthSignIn}, plus the user the engine admitted.
+ *
+ * @param provider OAuth provider slug reported by the callback.
+ * @param ctx The Better Auth OAuth callback context.
+ * @param linkToUserId Session user id for an explicit link round-trip; null for a sign-in.
+ * @param store Persistence operations; defaults to the shared production {@link resolutionStore}.
+ * @returns `result` as {@link resolveBetterAuthOAuthSignIn} returns it, and `resolved` — the admitted
+ *   user — only when `result` is `true` (null otherwise, and null when the engine admitted without
+ *   naming a user or an account id, which the caller must refuse).
+ */
+export async function resolveBetterAuthOAuthSignInDetailed(
+  provider: string,
+  ctx: BetterAuthOAuthContext,
+  linkToUserId: string | null = null,
+  store: ResolutionStore = resolutionStore
+): Promise<{ result: OAuthSignInResult; resolved: ResolvedSignIn | null }> {
   if (!SUPPORTED_OAUTH_PROVIDERS.has(provider)) {
-    return loginErrorRedirect(AUTH_ERROR_CODES.PROVIDER_NOT_CONFIGURED);
+    return { result: loginErrorRedirect(AUTH_ERROR_CODES.PROVIDER_NOT_CONFIGURED), resolved: null };
   }
 
   const payload = mapBetterAuthOAuthPayload(provider, ctx);
 
+  let result: OAuthSignInResult;
   try {
-    return await resolveOAuthSignIn(provider, payload, linkToUserId, store);
+    result = await resolveOAuthSignIn(provider, payload, linkToUserId, store);
   } catch (error) {
     console.error(`[betterAuthOAuthSignIn] ${provider} resolution failed:`, error);
-    return false;
+    return { result: false, resolved: null };
   }
+  if (result !== true) return { result, resolved: null };
+
+  // On admit the engine adopted the resolved user into the payload (`adoptUserIntoPayload`).
+  const user = payload.user as Record<string, unknown>;
+  const rawAccountId = payload.account.providerAccountId;
+  const accountId =
+    typeof rawAccountId === 'string' || typeof rawAccountId === 'number' ? String(rawAccountId) : '';
+  const resolved =
+    typeof user.id === 'string' && user.id && accountId
+      ? {
+          userId: user.id,
+          email: typeof user.resolvedEmail === 'string' ? user.resolvedEmail : null,
+          name: typeof user.name === 'string' ? user.name : null,
+          accountId,
+        }
+      : null;
+  return { result, resolved };
 }
 
 /**
