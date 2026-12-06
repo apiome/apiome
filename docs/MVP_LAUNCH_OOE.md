@@ -13,7 +13,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | # | Done | Ticket | Key | What | Notes |
 |---|---|---|---|---|---|
 | 1 | ☑ | [#7822](https://github.com/apiome/apiome/issues/7822) | RCU-18 | Account takeover: the `oauth_link_intent` cookie is unsigned and never compared with the… | Fix first. Then check existing linked identities for ones added without a session. |
-| 2 | ☐ | [#7823](https://github.com/apiome/apiome/issues/7823) | RCU-19 | Account takeover through link-first providers: Better Auth re-resolves the user by provider… | Check which unverified-e-mail providers are enabled in production. |
+| 2 | ☑ | [#7823](https://github.com/apiome/apiome/issues/7823) | RCU-19 | Account takeover through link-first providers: Better Auth re-resolves the user by provider… | Check which unverified-e-mail providers are enabled in production. |
 | 3 | ☐ | [#7833](https://github.com/apiome/apiome/issues/7833) | RCU-29 | Import accepts an `existingProjectId` from another tenant |  |
 | 4 | ☐ | [#7832](https://github.com/apiome/apiome/issues/7832) | RCU-28 | "Undo import" permanently deletes a pre-existing project | Until fixed, hide the Undo button for imports into an existing project. |
 | 5 | ☐ | [#7835](https://github.com/apiome/apiome/issues/7835) | RCU-31 | `/api/ollama/chat` and `/api/ollama/models` have no authentication, and the chat cache is… |  |

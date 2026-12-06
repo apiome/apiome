@@ -232,11 +232,10 @@ import {
   resolveEntraEmailVerified,
   resolveOAuthEmailVerified,
   loginErrorRedirect,
-  type OAuthSignInResult,
   type ResolutionStore,
 } from './account-resolution';
 import {
-  resolveBetterAuthOAuthSignIn,
+  resolveBetterAuthOAuthSignInDetailed,
   type BetterAuthOAuthContext,
 } from './better-auth-account-resolution';
 import { resolutionStore } from './resolution-store';
@@ -286,7 +285,14 @@ import {
  * (`applyOauthRedirectOverride`). Scoped to the single callback request, so concurrent sign-ins
  * never see each other's override.
  */
-export const oauthRedirectOverrideStore = new AsyncLocalStorage<{ redirect: string | null }>();
+export const oauthRedirectOverrideStore = new AsyncLocalStorage<{
+  redirect: string | null;
+  /**
+   * The user the account-resolution engine admitted in this request's `getUserInfo` (#7823). The
+   * OAuth session guard (`oauth-session-guard.ts`) refuses a session for anyone else.
+   */
+  resolvedUserId?: string | null;
+}>();
 
 /**
  * Run `fn` inside a fresh redirect-override scope. `auth.ts`'s `betterAuthHandler` wraps every
@@ -297,7 +303,27 @@ export const oauthRedirectOverrideStore = new AsyncLocalStorage<{ redirect: stri
  * @returns Whatever `fn` resolves to.
  */
 export function runWithOauthRedirectOverride<T>(fn: () => Promise<T>): Promise<T> {
-  return oauthRedirectOverrideStore.run({ redirect: null }, fn);
+  return oauthRedirectOverrideStore.run({ redirect: null, resolvedUserId: null }, fn);
+}
+
+/**
+ * Record the user the engine admitted for this callback (#7823). No-ops outside a scope.
+ *
+ * @param userId The admitted apiome user id.
+ */
+export function setOauthResolvedUserId(userId: string): void {
+  const scope = oauthRedirectOverrideStore.getStore();
+  if (scope) scope.resolvedUserId = userId;
+}
+
+/**
+ * The user the engine admitted in this request's provider callback, or null when it admitted no
+ * one (or no scope is active).
+ *
+ * @returns The admitted user id, or null.
+ */
+export function getOauthResolvedUserId(): string | null {
+  return oauthRedirectOverrideStore.getStore()?.resolvedUserId ?? null;
 }
 
 /**
@@ -2893,7 +2919,9 @@ export async function resolveLinkIntentUserId(provider: string): Promise<string 
  * publish the engine's redirect path and return null (Better Auth then redirects, and the handler
  * wrapper rewrites the `Location`).
  *
- * The returned `emailVerified` is computed with the **same** readers the engine uses
+ * On admit the returned `email` is the **resolved user's own** address and the identity's
+ * `apiome.account` row is synced to that user first (#7823), so Better Auth signs in exactly the
+ * user the engine chose. The returned `emailVerified` is computed with the **same** readers the engine uses
  * (`resolveEntraEmailVerified` for azure, `resolveOAuthEmailVerified` otherwise), so Better Auth's
  * own account handling sees the identical verified signal the engine decided over.
  *
@@ -2947,7 +2975,7 @@ export function makeOAuthGetUserInfo(
       },
     };
 
-    const result: OAuthSignInResult = await resolveBetterAuthOAuthSignIn(
+    const { result, resolved } = await resolveBetterAuthOAuthSignInDetailed(
       provider,
       ctx,
       linkToUserId,
@@ -2955,41 +2983,40 @@ export function makeOAuthGetUserInfo(
     );
 
     if (result === true) {
-      // Admitted: hand Better Auth the resolved user info so it establishes the session. The
-      // verified flag is computed exactly as the engine computed it, so Better Auth's own account
-      // handling never sees a different signal than the engine decided over.
+      // Admitted. Hand Better Auth the engine's answer to "which user" and nothing it could
+      // re-resolve (#7823): the resolved user's own e-mail — never the provider's, which Better Auth
+      // would otherwise look up and could match a different account — and an `account` row keyed
+      // on this identity that points at that user, so Better Auth finds it by `(providerId,
+      // accountId)` and never reaches its e-mail lookup. The session guard
+      // (`oauth-session-guard.ts`) then refuses a session for anyone but this user.
+      if (!resolved || !resolved.email) {
+        setOauthRedirectOverride(loginErrorRedirect(AUTH_ERROR_CODES.SIGN_IN_FAILED));
+        return null;
+      }
+      if (
+        store.syncSignInAccount &&
+        !(await store.syncSignInAccount(resolved.userId, provider, resolved.accountId))
+      ) {
+        setOauthRedirectOverride(loginErrorRedirect(AUTH_ERROR_CODES.SIGN_IN_FAILED));
+        return null;
+      }
+      setOauthResolvedUserId(resolved.userId);
+
+      // The verified flag is computed exactly as the engine computed it, so Better Auth's own
+      // account handling never sees a different signal than the engine decided over.
       const account = { email_verified: normalized.profile.email_verified };
       const emailVerified =
         provider === 'azure'
           ? resolveEntraEmailVerified(normalized.profile, account, canonicalizeEmail(normalized.email))
           : resolveOAuthEmailVerified(normalized.profile, account);
 
-      // Link-only providers (e.g. WeChat) share no email. Better Auth's generic callback requires
-      // one to establish the session — prefer the bound apiome user's email so findOAuthUser
-      // resolves to the existing account instead of fabricating an orphan.
-      // Apple sends the name on first consent only, so a repeat Apple sign-in takes the bound
-      // user's name too rather than falling back to the opaque account id.
-      let email = normalized.email;
-      let name = normalized.name;
-      const needsBoundName = !name && provider === 'apple';
-      if ((!email || needsBoundName) && normalized.accountId) {
-        const bound = await store.getIdentity(provider, normalized.accountId);
-        if (bound.found && bound.userId) {
-          const user = await store.getUserById(bound.userId);
-          if (!email && user?.email) email = user.email;
-          if (!name && user?.name) name = user.name;
-        }
-      }
-      if (!email) {
-        setOauthRedirectOverride(loginErrorRedirect(AUTH_ERROR_CODES.EMAIL_REQUIRED));
-        return null;
-      }
-
+      // Apple sends the name on first consent only, and link-only providers may send none: fall
+      // back to the resolved user's name rather than the opaque account id.
       return {
-        id: normalized.accountId,
-        email,
+        id: resolved.accountId,
+        email: resolved.email,
         emailVerified,
-        name: name ?? normalized.accountId,
+        name: normalized.name ?? resolved.name ?? resolved.accountId,
         image: normalized.image ?? undefined,
       };
     }

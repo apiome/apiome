@@ -29,7 +29,8 @@ import {
   providerConfigSignature,
   runWithOauthRedirectOverride,
 } from './better-auth-oauth-providers';
-import { LINKABLE_PROVIDERS } from './account-resolution';
+import { AUTO_LINK_TRUSTED_PROVIDERS } from './account-resolution';
+import { oauthSessionCreateBefore } from './oauth-session-guard';
 import { appleFormPostRedirect, runWithAppleCallbackScope } from './apple-sign-in';
 import { resolveProviderEnv, type EnvMap } from './provider-config-resolver';
 import {
@@ -179,11 +180,14 @@ function buildBetterAuthConfig(
   // See `better-auth-credentials.ts` and docs/BETTER_AUTH_MIGRATION.md §2.3.
   emailAndPassword: betterAuthEmailAndPassword,
   // Account linking is reached only *after* the account-resolution engine has admitted the sign-in
-  // in each provider's `getUserInfo` (10.7) — the engine rejects every unverified/forged identity
-  // and routes brand-new users to onboarding before Better Auth's own handling runs. So on the admit
-  // path Better Auth's email-based auto-link to an existing user is safe, and restricting it to the
-  // OAuth vocabulary (`LINKABLE_PROVIDERS`: github|gitlab|azure|google) with a required verified
-  // email keeps a stray provider from ever linking on its own.
+  // in each provider's `getUserInfo` (10.7). On admit, `getUserInfo` hands Better Auth the resolved
+  // user's own e-mail and syncs the identity's `account` row to that user (#7823), so Better Auth
+  // finds the identity by its key and its e-mail-based linking is not reached in normal operation.
+  // As a backstop, only providers that prove the address (`AUTO_LINK_TRUSTED_PROVIDERS`, the
+  // `trusted` class in `provider-trust-classes.ts`) are trusted here: a link-first provider's
+  // unverified e-mail is refused by Better Auth's own rule (`!trusted && !emailVerified`). Before
+  // #7823 every linkable provider was listed, so that rule never fired. The OAuth session guard
+  // (`databaseHooks.session.create.before`, below) refuses any session for another user.
   // `encryptOAuthTokens` (#4960): Better Auth seals the provider access / refresh / id tokens it
   // writes to `apiome.account` (keyed on the Better Auth secret), so they are never at rest in
   // plaintext. apiome reads provider tokens from `external_auth_providers`, sealed by
@@ -192,7 +196,7 @@ function buildBetterAuthConfig(
     encryptOAuthTokens: true,
     accountLinking: {
       enabled: true,
-      trustedProviders: [...LINKABLE_PROVIDERS],
+      trustedProviders: [...AUTO_LINK_TRUSTED_PROVIDERS],
     },
   },
   // The four live OAuth providers, re-expressed on Better Auth's generic OAuth2/OIDC plugin (10.7
@@ -369,10 +373,13 @@ function buildBetterAuthConfig(
     },
     session: {
       create: {
-        // A disabled or deleted account gets no session by any sign-in method, then the SSO engine
-        // runs for SSO callbacks (`account-state-guard.ts`).
+        // A disabled or deleted account gets no session by any sign-in method
+        // (`account-state-guard.ts`); a provider callback's session must belong to the user the
+        // engine admitted (`oauth-session-guard.ts`, #7823); then the SSO engine runs for SSO
+        // callbacks.
         before: async (session: Record<string, unknown>, ctx?: unknown) => {
           await accountStateSessionCreateBefore(session);
+          await oauthSessionCreateBefore(session, ctx as never);
           return ssoSessionCreateBefore(session, ctx as never);
         },
       },

@@ -161,11 +161,13 @@ describe('lib/auth/auth.ts (Better Auth server instance)', () => {
       'account-disabled'
     );
     expect(mockAccountStateGuard).toHaveBeenCalledWith({ userId: 'u-1' });
-    // The four OAuth providers are trusted for Better Auth's own account-linking, reached only after
-    // the resolution engine has already admitted a verified sign-in (OLO-10.7).
+    // Better Auth's own account-linking stays on, reached only after the resolution engine has
+    // admitted the sign-in (OLO-10.7).
     expect(config.account.accountLinking.enabled).toBe(true);
     // Better Auth seals the provider tokens it writes to `apiome.account` (#4960) — never plaintext.
     expect(config.account.encryptOAuthTokens).toBe(true);
+    // Only providers that prove the address are trusted for Better Auth's own linking (#7823): a
+    // link-first or link-only provider's unverified e-mail must hit Better Auth's refusal rule.
     expect([...config.account.accountLinking.trustedProviders].sort()).toEqual([
       'apple',
       'atlassian',
@@ -175,40 +177,28 @@ describe('lib/auth/auth.ts (Better Auth server instance)', () => {
       'bitbucket',
       'discord',
       'dropbox',
-      'facebook',
-      'figma',
       'github',
       'gitlab',
       'google',
-      'gumroad',
-      'hubspot',
       'huggingface',
       'keycloak',
-      'kick',
       'line',
-      'linear',
       'linkedin',
-      'notion',
       'oidc',
       'okta',
       'patreon',
       'paybin',
       'paypal',
       'polar',
-      'railway',
-      'reddit',
-      'roblox',
       'salesforce',
       'slack',
-      'spotify',
-      'tiktok',
       'twitch',
-      'twitter',
       'vercel',
-      'vk',
-      'wechat',
       'zoom',
     ]);
+    for (const slug of ['vk', 'spotify', 'facebook', 'twitter', 'gumroad', 'wechat', 'reddit']) {
+      expect(config.account.accountLinking.trustedProviders).not.toContain(slug);
+    }
     expect(auth).toBeDefined();
   });
 

@@ -8,6 +8,7 @@ import { getAuthSession } from '../auth/server-session';
 import { normalizeApiKeyScopes } from '@/app/utils/apiKeyScopes';
 import { AUTH_ERROR_CODES } from '../auth/account-resolution';
 import { upsertCredentialAccountPassword } from './credential-account';
+import { deleteProviderAccountRow, syncProviderAccountRow } from './provider-account';
 import { bulkInsert } from './import-bulk';
 import { loadDashboardStats } from './dashboard-stats-query';
 import { TtlCache } from './ttl-cache';
@@ -2851,6 +2852,11 @@ export async function linkExternalAccount(
       ]
     );
 
+    // Better Auth's own `account` row for the identity (#7823): without it, Better Auth falls back
+    // to an e-mail lookup at the next sign-in. Best-effort here — every admitted sign-in syncs it
+    // again (`resolution-store.ts`) — so a failure never undoes the binding just written.
+    await syncProviderAccountRow(userId, provider, providerUserId);
+
     return JSON.stringify({
       success: true,
       linkedAccount: result.rows[0]
@@ -2914,7 +2920,8 @@ export async function getUserHasPassword(userId: string) {
  *
  * The check and delete run in one transaction with `SELECT ... FOR UPDATE` on the user row, so
  * two concurrent unlinks of a user's last two identities cannot both pass the count check and
- * strand the account.
+ * strand the account. Better Auth's `account` row for the identity is deleted in the same
+ * transaction (#7823).
  *
  * @param userId The owning user.
  * @param linkedAccountId The `external_auth_providers.id` of the identity to remove.
@@ -2985,8 +2992,15 @@ export async function unlinkExternalAccount(userId: string, linkedAccountId: str
     }
 
     const deleted = await client.query(
-      'DELETE FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2 RETURNING provider',
+      'DELETE FROM apiome.external_auth_providers WHERE id = $1 AND user_id = $2 RETURNING provider, provider_user_id',
       [linkedAccountId, userId]
+    );
+    // Better Auth's `account` row goes with the binding (#7823), in the same transaction.
+    await deleteProviderAccountRow(
+      client,
+      userId,
+      deleted.rows[0]?.provider,
+      deleted.rows[0]?.provider_user_id
     );
     await client.query('COMMIT');
 

@@ -215,6 +215,26 @@ describe('the engine gates follow the table (trust-gate rule)', () => {
     expect([...AUTO_LINK_TRUSTED_PROVIDERS].sort()).toEqual(shippedTrusted.sort());
   });
 
+  test('both sets are derived from the table, so they cannot drift (#7823)', () => {
+    const shipped = Object.entries(PROVIDER_TRUST_CLASSES)
+      .filter(([, entry]) => entry.shipped !== false)
+      .map(([slug]) => slug);
+    expect([...LINKABLE_PROVIDERS].sort()).toEqual([...shipped].sort());
+    expect([...AUTO_LINK_TRUSTED_PROVIDERS].sort()).toEqual(
+      shipped.filter((slug) => PROVIDER_TRUST_CLASSES[slug].trustClass === 'trusted').sort()
+    );
+  });
+
+  test('an entry is marked unshipped exactly when it has no registry entry', () => {
+    const registryIds = new Set(PROVIDER_REGISTRY.map((provider) => provider.id));
+    for (const [slug, entry] of Object.entries(PROVIDER_TRUST_CLASSES)) {
+      expect({ slug, shipped: entry.shipped !== false }).toEqual({
+        slug,
+        shipped: registryIds.has(slug),
+      });
+    }
+  });
+
   test('every linkable provider has a recorded class', () => {
     for (const slug of LINKABLE_PROVIDERS) {
       expect(providerTrustClass(slug)).not.toBeNull();

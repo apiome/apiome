@@ -98,6 +98,14 @@ describe('linkExternalAccount', () => {
     expect(boundParams()).not.toContain(REFRESH);
   });
 
+  test("writes Better Auth's account row for the new binding, with no token (#7823)", async () => {
+    mockLinkQueries();
+    expect((await link()).success).toBe(true);
+
+    const params = paramsOf(/INSERT INTO apiome\.account/) as unknown[];
+    expect(params.slice(1)).toEqual([USER, 'gh-1', 'github']);
+  });
+
   test('still links, storing no token, when encryption is not configured', async () => {
     delete process.env[KEYS_SETTING];
     mockLinkQueries();
