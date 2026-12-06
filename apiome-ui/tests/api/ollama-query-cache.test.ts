@@ -18,6 +18,9 @@ import {
   stableStringify,
 } from '../../src/app/api/ollama/chat/query-cache';
 
+/** The session scope every key carries (RCU-31, #7835). */
+const SCOPE = { tenantId: 'tenant-a', userId: 'user-a' };
+
 describe('stableStringify', () => {
   it('orders object keys deterministically', () => {
     expect(stableStringify({ b: 1, a: 2 })).toBe(stableStringify({ a: 2, b: 1 }));
@@ -33,17 +36,19 @@ describe('stableStringify', () => {
 describe('ollamaChatCacheKey', () => {
   it('ignores model string outer whitespace', () => {
     const inner = { messages: [{ role: 'user', content: 'Hi' }] };
-    expect(ollamaChatCacheKey({ model: '  qwen  ', ...inner })).toBe(
-      ollamaChatCacheKey({ model: 'qwen', ...inner }),
+    expect(ollamaChatCacheKey({ ...SCOPE, model: '  qwen  ', ...inner })).toBe(
+      ollamaChatCacheKey({ ...SCOPE, model: 'qwen', ...inner }),
     );
   });
 
   it('changes when messages change', () => {
     const a = ollamaChatCacheKey({
+      ...SCOPE,
       model: 'm',
       messages: [{ role: 'user', content: 'a' }],
     });
     const b = ollamaChatCacheKey({
+      ...SCOPE,
       model: 'm',
       messages: [{ role: 'user', content: 'b' }],
     });
@@ -51,7 +56,7 @@ describe('ollamaChatCacheKey', () => {
   });
 
   it('changes when schemaContextFingerprint differs (#526)', () => {
-    const base = { model: 'm', messages: [{ role: 'user', content: 'same' }] };
+    const base = { ...SCOPE, model: 'm', messages: [{ role: 'user', content: 'same' }] };
     const k1 = ollamaChatCacheKey({ ...base, schemaContextFingerprint: 'aaa' });
     const k2 = ollamaChatCacheKey({ ...base, schemaContextFingerprint: 'bbb' });
     const kNone = ollamaChatCacheKey({ ...base });
@@ -135,7 +140,7 @@ describe('cosineSimilarity', () => {
 
 describe('ollamaChatSemanticContextKey', () => {
   it('is unchanged by different message payloads for the same structural fields', () => {
-    const base = { model: 'm', task: 'data_query', tableNames: ['A'] };
+    const base = { ...SCOPE, model: 'm', task: 'data_query', tableNames: ['A'] };
     const sk = ollamaChatSemanticContextKey(base);
     expect(sk).toBe(ollamaChatSemanticContextKey({ ...base }));
     expect(ollamaChatCacheKey({ ...base, messages: [{ role: 'user', content: 'a' }] })).not.toBe(
@@ -145,14 +150,14 @@ describe('ollamaChatSemanticContextKey', () => {
   });
 
   it('changes when model or task changes', () => {
-    const a = ollamaChatSemanticContextKey({ model: 'a', task: 't1' });
-    const b = ollamaChatSemanticContextKey({ model: 'b', task: 't1' });
-    const c = ollamaChatSemanticContextKey({ model: 'a', task: 't2' });
+    const a = ollamaChatSemanticContextKey({ ...SCOPE, model: 'a', task: 't1' });
+    const b = ollamaChatSemanticContextKey({ ...SCOPE, model: 'b', task: 't1' });
+    const c = ollamaChatSemanticContextKey({ ...SCOPE, model: 'a', task: 't2' });
     expect(new Set([a, b, c]).size).toBe(3);
   });
 
   it('changes when versionId differs (prevents cross-tenant cache hits)', () => {
-    const base = { model: 'm', task: 'class_skeleton' };
+    const base = { ...SCOPE, model: 'm', task: 'class_skeleton' };
     const k1 = ollamaChatSemanticContextKey({ ...base, versionId: 'v1' });
     const k2 = ollamaChatSemanticContextKey({ ...base, versionId: 'v2' });
     const kNone = ollamaChatSemanticContextKey({ ...base });
@@ -162,14 +167,14 @@ describe('ollamaChatSemanticContextKey', () => {
   });
 
   it('changes when schemaContextFingerprint differs (#526)', () => {
-    const base = { model: 'm', task: undefined };
+    const base = { ...SCOPE, model: 'm', task: undefined };
     const a = ollamaChatSemanticContextKey({ ...base, schemaContextFingerprint: 'f1' });
     const b = ollamaChatSemanticContextKey({ ...base, schemaContextFingerprint: 'f2' });
     expect(a).not.toBe(b);
   });
 
   it('changes when studioMetricsDigest differs (#253)', () => {
-    const base = { model: 'm', task: 'schema_improvement_suggestions' };
+    const base = { ...SCOPE, model: 'm', task: 'schema_improvement_suggestions' };
     const a = ollamaChatSemanticContextKey({ ...base, studioMetricsDigest: 'x' });
     const b = ollamaChatSemanticContextKey({ ...base, studioMetricsDigest: 'y' });
     expect(a).not.toBe(b);
@@ -268,5 +273,33 @@ describe('findSemanticallySimilarCachedResponse', () => {
 
   it('respects OLLAMA_CHAT_CACHE_SEMANTIC_THRESHOLD default', () => {
     expect(ollamaSemanticCacheThreshold()).toBe(0.92);
+  });
+});
+
+describe('session scope (RCU-31, #7835)', () => {
+  const context = { model: 'm', task: 'class_skeleton' };
+  const input = { ...context, messages: [{ role: 'user', content: 'Hi' }] };
+
+  it('separates exact keys by tenant and by user', () => {
+    const a = ollamaChatCacheKey({ ...input, tenantId: 't-a', userId: 'u-1' });
+    expect(ollamaChatCacheKey({ ...input, tenantId: 't-b', userId: 'u-1' })).not.toBe(a);
+    expect(ollamaChatCacheKey({ ...input, tenantId: 't-a', userId: 'u-2' })).not.toBe(a);
+    expect(ollamaChatCacheKey({ ...input, tenantId: 't-a', userId: 'u-1' })).toBe(a);
+  });
+
+  it('never returns another tenant\'s answer from the semantic tier', () => {
+    clearOllamaChatQueryCacheForTests();
+    const keyA = ollamaChatCacheKey({ ...input, tenantId: 't-a', userId: 'u-1' });
+    const ctxA = ollamaChatSemanticContextKey({ ...context, tenantId: 't-a', userId: 'u-1' });
+    setCachedOllamaChatResponse(keyA, { text: 'secret answer', semanticContextKey: ctxA, embedding: [1, 0] });
+
+    const ctxB = ollamaChatSemanticContextKey({ ...context, tenantId: 't-b', userId: 'u-9' });
+    expect(
+      findSemanticallySimilarCachedResponse({ semanticContextKey: ctxB, embedding: [1, 0], threshold: 0.5 }),
+    ).toBeUndefined();
+    expect(
+      findSemanticallySimilarCachedResponse({ semanticContextKey: ctxA, embedding: [1, 0], threshold: 0.5 })?.entry.text,
+    ).toBe('secret answer');
+    clearOllamaChatQueryCacheForTests();
   });
 });

@@ -54,13 +54,20 @@ export function ollamaSemanticCacheThreshold(): number {
 }
 
 export type OllamaChatCacheKeyInput = {
+  /**
+   * The caller's workspace (tenant) id, from the session — never from the request body. Every
+   * exact and semantic hit is confined to it (RCU-31, #7835).
+   */
+  tenantId: string;
+  /** The caller's user id, from the session: an answer is only ever replayed to its own user. */
+  userId: string;
   model: string;
   task?: string;
   existingClassNames?: unknown;
   existingProperties?: unknown;
   tableNames?: unknown;
   currentTableName?: unknown;
-  /** Optional version/project scope to prevent cross-tenant semantic cache hits. */
+  /** Optional version scope (client-supplied; the session scope above is what isolates callers). */
   versionId?: string;
   /** Client SHA-256 of full class/property schemas so cache invalidates when OpenAPI state changes (#526). */
   schemaContextFingerprint?: unknown;
@@ -89,6 +96,8 @@ export function ollamaChatSemanticContextKey(input: Omit<OllamaChatCacheKeyInput
       ? input.canvasLayoutDigest.trim().slice(0, 64_000)
       : null;
   const payload = stableStringify({
+    tenantId: input.tenantId,
+    userId: input.userId,
     model: input.model.trim(),
     task: input.task ?? null,
     existingClassNames: input.existingClassNames ?? null,
@@ -135,6 +144,8 @@ export function ollamaChatCacheKey(input: OllamaChatCacheKeyInput): string {
       ? input.canvasLayoutDigest.trim().slice(0, 64_000)
       : null;
   const payload = stableStringify({
+    tenantId: input.tenantId,
+    userId: input.userId,
     model: input.model.trim(),
     task: input.task ?? null,
     existingClassNames: input.existingClassNames ?? null,

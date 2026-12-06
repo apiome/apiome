@@ -1,5 +1,10 @@
 /**
- * API route to chat with Ollama using Server-Sent Events (SSE)
+ * API route to chat with Ollama using Server-Sent Events (SSE).
+ *
+ * Guarded (RCU-31, #7835): a signed-in workspace member only; `model` must be an installed
+ * generative model; client turns are limited to `user` / `assistant` and capped in count and
+ * size; a per-user request budget and an upstream timeout apply; the response cache is scoped
+ * to the caller's workspace and user.
  */
 
 import { NextRequest } from 'next/server';
@@ -17,8 +22,17 @@ import {
   setCachedOllamaChatResponse,
 } from './query-cache';
 import { CLASS_NAMES_CAP } from '@lib/ai-schema-improvement-suggestions';
-
-const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+import {
+  OLLAMA_BASE_URL,
+  checkOllamaChatBudget,
+  isUpstreamTimeout,
+  listGenerativeModels,
+  ollamaChatTimeoutMs,
+  ollamaJsonError,
+  ollamaUpstreamSignal,
+  requireOllamaCaller,
+  sanitizeChatMessages,
+} from '../guard';
 
 export const runtime = 'nodejs';
 export const dynamic = 'force-dynamic';
@@ -512,10 +526,29 @@ function buildCanvasLayoutRecommendationsSystem(layoutDigest: string): string {
 }
 
 export async function POST(request: NextRequest) {
+  const guard = await requireOllamaCaller();
+  if (!guard.ok) return guard.response;
+  const { caller } = guard;
+
+  const overBudget = checkOllamaChatBudget(caller);
+  if (overBudget) return overBudget;
+
+  const upstreamSignal = ollamaUpstreamSignal(request.signal, ollamaChatTimeoutMs());
+
   try {
+    let body: Record<string, unknown>;
+    try {
+      const parsed: unknown = await request.json();
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+        return ollamaJsonError(400, 'Invalid request: a JSON object body is required');
+      }
+      body = parsed as Record<string, unknown>;
+    } catch {
+      return ollamaJsonError(400, 'Invalid request: a JSON object body is required');
+    }
     const {
       model,
-      messages,
+      messages: rawMessages,
       task,
       existingClassNames,
       existingProperties,
@@ -527,13 +560,20 @@ export async function POST(request: NextRequest) {
       canvasLayoutDigest,
       targetPropertyName,
       targetClassName,
-    } = await request.json();
+    } = body;
 
-    if (typeof model !== 'string' || !model.trim() || !messages || !Array.isArray(messages)) {
-      return new Response(
-        JSON.stringify({ error: 'Invalid request: model and messages are required' }),
-        { status: 400, headers: { 'Content-Type': 'application/json' } }
-      );
+    if (typeof model !== 'string' || !model.trim() || !Array.isArray(rawMessages)) {
+      return ollamaJsonError(400, 'Invalid request: model and messages are required');
+    }
+
+    const sanitized = sanitizeChatMessages(rawMessages);
+    if (!sanitized.ok) return ollamaJsonError(sanitized.status, sanitized.error);
+    const messages = sanitized.messages;
+
+    // Only an installed generative model may be driven (no pulls, no embedding models).
+    const installed = await listGenerativeModels(upstreamSignal);
+    if (!installed.some((m) => m.name === model)) {
+      return ollamaJsonError(400, 'Invalid request: model is not an available model');
     }
 
     const isClassSkeleton = task === 'class_skeleton';
@@ -702,7 +742,9 @@ Do not repeat the full JSON spec outside the code block. Do not add other sectio
       isSchemaImprovementSuggestions && Array.isArray(existingClassNames) ? existingClassNames : undefined;
 
     const cacheKey = ollamaChatCacheKey({
-      model: typeof model === 'string' ? model : '',
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      model,
       task: typeof task === 'string' ? task : undefined,
       existingClassNames: usesPropertyLibraryContext ? existingClassNames : improvementClassNames,
       existingProperties: usesPropertyLibraryContext ? existingProperties : undefined,
@@ -716,7 +758,9 @@ Do not repeat the full JSON spec outside the code block. Do not add other sectio
     });
 
     const semanticContextKey = ollamaChatSemanticContextKey({
-      model: typeof model === 'string' ? model : '',
+      tenantId: caller.tenantId,
+      userId: caller.userId,
+      model,
       task: typeof task === 'string' ? task : undefined,
       existingClassNames: usesPropertyLibraryContext ? existingClassNames : improvementClassNames,
       existingProperties: usesPropertyLibraryContext ? existingProperties : undefined,
@@ -757,7 +801,7 @@ Do not repeat the full JSON spec outside the code block. Do not add other sectio
     let messagesEmbedding: number[] | null = null;
     if (!isOllamaQueryCacheDisabled() && !isOllamaSemanticCacheDisabled()) {
       messagesEmbedding = await getEmbedding(ollamaChatMessagesFingerprint(messages), {
-        signal: request.signal,
+        signal: upstreamSignal,
       });
       if (request.signal.aborted) {
         return new Response(null, { status: 499 });
@@ -814,7 +858,7 @@ Do not repeat the full JSON spec outside the code block. Do not add other sectio
         messages: fullMessages,
         stream: true,
       }),
-      signal: request.signal,
+      signal: upstreamSignal,
     });
 
     if (!ollamaResponse.ok) {
@@ -993,6 +1037,9 @@ Do not repeat the full JSON spec outside the code block. Do not add other sectio
       },
     });
   } catch (error: unknown) {
+    if (isUpstreamTimeout(error, request.signal)) {
+      return ollamaJsonError(504, 'The model took too long to answer');
+    }
     // AbortError is normal (client disconnected or user clicked Stop) — don't log or 500.
     if (isAbortError(error, request.signal)) {
       return new Response(null, { status: 499 });

@@ -1,66 +1,32 @@
 /**
- * API route to fetch available Ollama models
- * Filters out embedding/vectorization models to only show generative models
+ * API route to fetch available Ollama models.
+ * Filters out embedding/vectorization models to only show generative models.
+ *
+ * Signed-in workspace members only (RCU-31, #7835): the list describes the server's own
+ * Ollama instance.
  */
 
-import { NextResponse } from 'next/server';
+import { NextRequest, NextResponse } from 'next/server';
+import { listGenerativeModels, ollamaJsonError, requireOllamaCaller } from '../guard';
 
-const OLLAMA_BASE_URL = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
+export const dynamic = 'force-dynamic';
 
 /**
- * List of patterns that indicate a model is for embedding/vectorization
- * These models are not suitable for text generation
+ * GET /api/ollama/models — the installed generative models.
+ *
+ * @param request The incoming request (its signal cancels the upstream call).
+ * @returns `{ success: true, models }`, 401/400/404 without a session or workspace, or 500.
  */
-const EMBEDDING_MODEL_PATTERNS = [
-  'embed',           // nomic-embed-text, mxbai-embed-large, etc.
-  'minilm',          // all-minilm
-  'bge-',            // bge-small, bge-base, bge-large
-  'e5-',             // e5-small, e5-base, e5-large
-  'gte-',            // gte-small, gte-base, gte-large
-  'arctic-embed',    // snowflake-arctic-embed
-  'paraphrase',      // paraphrase-multilingual
-  'sentence-',       // sentence-transformers based models
-  'text2vec',        // text2vec models
-  'instructor',      // instructor embeddings
-];
+export async function GET(request: NextRequest) {
+  const guard = await requireOllamaCaller();
+  if (!guard.ok) return guard.response;
 
-/**
- * Check if a model name indicates it's an embedding model
- */
-function isEmbeddingModel(modelName: string): boolean {
-  const lowerName = modelName.toLowerCase();
-  return EMBEDDING_MODEL_PATTERNS.some(pattern => lowerName.includes(pattern));
-}
-
-export async function GET() {
   try {
-    const response = await fetch(`${OLLAMA_BASE_URL}/api/tags`, {
-      method: 'GET',
-      headers: {
-        'Content-Type': 'application/json',
-      },
-    });
-
-    if (!response.ok) {
-      throw new Error(`Ollama API error: ${response.statusText}`);
-    }
-
-    const data = await response.json();
-    const allModels = data.models || [];
-
-    // Filter out embedding/vectorization models
-    const generativeModels = allModels.filter((model: { name: string }) =>
-      !isEmbeddingModel(model.name)
-    );
-
-    return NextResponse.json({ success: true, models: generativeModels });
+    const models = await listGenerativeModels(request.signal);
+    return NextResponse.json({ success: true, models });
   } catch (error: unknown) {
     const errorMessage = error instanceof Error ? error.message : 'Failed to fetch models';
     console.error('Error fetching Ollama models:', error);
-    return NextResponse.json(
-      { success: false, error: errorMessage },
-      { status: 500 }
-    );
+    return ollamaJsonError(500, errorMessage);
   }
 }
-
