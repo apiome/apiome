@@ -321,6 +321,6 @@ describe('link route (api/auth/link/[provider]) — source-level contract', () =
 
   test('still requires an authenticated session before setting the linking-intent cookie', () => {
     expect(src).toMatch(/status:\s*401/);
-    expect(src).toContain("oauth_link_intent");
+    expect(src).toContain("OAUTH_LINK_INTENT_COOKIE");
   });
 });

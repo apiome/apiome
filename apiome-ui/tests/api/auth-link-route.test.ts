@@ -11,7 +11,16 @@
  * app's own pages is refused before the session is even read.
  */
 
+import { createHmac } from 'node:crypto';
+
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
+
+// Real HMAC-SHA256 (base64), as Better Auth's `makeSignature`, so the signed cookie can be checked.
+jest.mock('better-auth/crypto', () => ({
+  makeSignature: async (value: string, secret: string) =>
+    createHmac('sha256', secret).update(value).digest('base64'),
+  constantTimeEqual: (a: string, b: string) => a === b,
+}));
 
 jest.mock('@lib/auth/server-session', () => ({ getAuthSession: jest.fn() }));
 jest.mock('@lib/auth/provider-config-resolver', () => ({ resolveProviderEnv: jest.fn(async () => ({})) }));
@@ -25,7 +34,10 @@ import { NextRequest } from 'next/server';
 import { getAuthSession } from '@lib/auth/server-session';
 import { isProviderEnabled } from '@lib/auth/provider-registry';
 import { checkRequestBudget } from '@lib/auth/login-rate-limit';
+import { verifyLinkIntent } from '@lib/auth/oauth-link-intent';
 import * as linkRoute from '@/app/api/auth/link/[provider]/route';
+
+const SECRET = 'link-route-test-secret';
 
 const mockSession = getAuthSession as unknown as jest.Mock;
 const mockEnabled = isProviderEnabled as unknown as jest.Mock;
@@ -49,6 +61,7 @@ beforeEach(() => {
   mockSession.mockResolvedValue({ user: { user_id: USER_ID } });
   mockEnabled.mockReturnValue(true);
   mockBudget.mockReturnValue({ allowed: true, retryAfterMs: 0 });
+  process.env.BETTER_AUTH_SECRET = SECRET;
 });
 
 describe('POST /api/auth/link/[provider]', () => {
@@ -62,8 +75,20 @@ describe('POST /api/auth/link/[provider]', () => {
     await expect(response.json()).resolves.toMatchObject({ success: true, provider: 'github' });
 
     const cookie = response.cookies.get('oauth_link_intent');
-    expect(JSON.parse(cookie?.value ?? '{}')).toMatchObject({ userId: USER_ID, provider: 'github' });
     expect(cookie).toMatchObject({ httpOnly: true, sameSite: 'lax', path: '/' });
+    // Signed with the Better Auth secret (#7822): verifiable with it, not as bare JSON.
+    await expect(verifyLinkIntent(cookie?.value ?? '', SECRET)).resolves.toMatchObject({
+      userId: USER_ID,
+      provider: 'github',
+    });
+    expect(() => JSON.parse(cookie?.value ?? '')).toThrow();
+  });
+
+  test('refuses to write an unverifiable cookie when no signing secret is configured', async () => {
+    delete process.env.BETTER_AUTH_SECRET;
+    const response = await post('github', `https://${HOST}`);
+    expect(response.status).toBe(503);
+    expect(response.cookies.get('oauth_link_intent')).toBeUndefined();
   });
 
   test.each([

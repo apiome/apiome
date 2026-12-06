@@ -502,6 +502,8 @@ function rejectionForUser(user: ResolutionUser | null): AuthErrorCode | null {
 export function resolveAccountDecision(input: ResolutionInput): ResolutionDecision {
   // 0. Explicit "link another provider" while signed in: attach to the session user regardless
   //    of the provider email — the signed-in session is the proof of intent and ownership.
+  //    Callers must take `linkToUserId` from the callback's own session, never from a client
+  //    claim (`oauth-link-intent.resolveSessionLinkTarget`, #7822).
   if (input.linkToUserId) {
     return { action: 'link-to-session', userId: input.linkToUserId };
   }

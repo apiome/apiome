@@ -31,10 +31,13 @@ jest.mock('better-auth/api', () => ({
 // default with an inert stub to keep the suite hermetic.
 jest.mock('../lib/auth/resolution-store', () => ({ resolutionStore: {} }));
 
-// `resolveLinkIntentUserId` lazily imports `./oauth-link-intent` (which reads `next/headers`) to read
-// the one-shot link-intent cookie. Stub it to "no link intent" so the default path stays hermetic; the
+// `resolveLinkIntentUserId` lazily imports `./oauth-link-intent` (which reads `next/headers` and the
+// session) to resolve the link target. Stub it to "no link intent" so the default path stays hermetic; the
 // explicit-link test injects its own `resolveLinkToUserId`.
-jest.mock('../lib/auth/oauth-link-intent', () => ({ checkLinkingIntent: async () => null }));
+jest.mock('../lib/auth/oauth-link-intent', () => ({
+  checkLinkingIntent: async () => null,
+  resolveSessionLinkTarget: async () => null,
+}));
 
 import { generateKeyPairSync } from 'node:crypto';
 

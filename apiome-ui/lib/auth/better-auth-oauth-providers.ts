@@ -2867,19 +2867,21 @@ const NORMALIZERS: Record<
 };
 
 /**
- * Read apiome's one-shot `oauth_link_intent` cookie to decide whether this callback is an explicit
- * "link another provider" action for `provider`. Delegates to the shared link-intent reader
- * (`oauth-link-intent.checkLinkingIntent`) via a lazy import so this module's static graph stays free
- * of `next/headers`. Fail-soft: any error yields null (a normal sign-in).
+ * Decide whether this callback is an explicit "link another provider" action for `provider`, and if
+ * so which user to link to. Delegates to `oauth-link-intent.resolveSessionLinkTarget` via a lazy
+ * import so this module's static graph stays free of `next/headers`.
+ *
+ * The target is the **current session's** user: the signed `oauth_link_intent` cookie is only an
+ * intent flag, and a link is refused unless the callback is signed in as the user who started it
+ * (#7822). Fail-soft: any error yields null (a normal sign-in).
  *
  * @param provider The provider slug reported by the callback.
  * @returns The session user id to link to, or null.
  */
 export async function resolveLinkIntentUserId(provider: string): Promise<string | null> {
   try {
-    const { checkLinkingIntent } = await import('./oauth-link-intent');
-    const intent = await checkLinkingIntent();
-    return intent && intent.provider === provider && intent.userId ? intent.userId : null;
+    const { resolveSessionLinkTarget } = await import('./oauth-link-intent');
+    return await resolveSessionLinkTarget(provider);
   } catch {
     return null;
   }
