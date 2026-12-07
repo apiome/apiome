@@ -85,7 +85,7 @@ function answer(sql: unknown): { rows: Record<string, unknown>[]; rowCount: numb
     return { rows: [{ tenant_id: 'tenant-1', found: GRAPH_CLASS_IDS.length }], rowCount: 1 };
   const exported = exportAnswer(text);
   if (exported) return { rows: exported, rowCount: exported.length };
-  if (text.includes('UNION ALL')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
+  if (text.includes('tu.status')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
   if (text.includes('FROM apiome.classes')) return { rows: [], rowCount: 0 };
   if (text.includes('FROM apiome.class_properties')) return { rows: [], rowCount: 0 };
   if (text.includes('tenant_id'))

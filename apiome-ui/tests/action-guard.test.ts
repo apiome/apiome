@@ -32,23 +32,43 @@ function signIn() {
   session.getAuthSession.mockResolvedValue({ user: { user_id: 'user-1', current_tenant_id: 'tenant-1' } } as never);
 }
 
+/** A workspace's lifecycle state in the stub. */
+type TenantState = 'live' | 'disabled' | 'deleted';
+
 /**
- * Answer the guard's queries: user-1 is a member of `memberOf`, an administrator of `adminOf`, and
- * resources resolve to `resourceTenant`.
+ * Answer the guard's queries: user-1 is a member of `memberOf` (with `memberStatus`), an
+ * administrator of `adminOf`, the workspaces are in `tenantStates` (default live), and resources
+ * resolve to `resourceTenant`.
+ *
+ * The membership, administrator and slug statements are answered by honouring only the filters the
+ * SQL itself spells out — suspended rows, soft-deleted and disabled workspaces — so a statement that
+ * forgets a filter lets that state through and the tests below catch it (#7806).
  */
 function stubDb({
   memberOf = ['tenant-1'],
+  memberStatus = 'active' as 'active' | 'pending' | 'suspended',
   adminOf = [] as string[],
+  tenantStates = {} as Record<string, TenantState>,
   resourceTenant = 'tenant-1' as string | null,
 } = {}) {
   db.query.mockImplementation(async (sql: unknown, params: unknown) => {
     const text = String(sql);
     const [first] = params as unknown[];
-    if (text.includes('UNION ALL')) return { rows: memberOf.includes(String(first)) ? [{ '?column?': 1 }] : [] };
-    if (text.includes('FROM apiome.tenant_administrators WHERE tenant_id')) {
-      return { rows: adminOf.includes(String(first)) ? [{ '?column?': 1 }] : [] };
+    const tenant = String(first);
+    const state = tenantStates[tenant] ?? 'live';
+    // A statement sees a workspace unless it filters that workspace's state out.
+    const tenantVisible =
+      state === 'live' ||
+      (state === 'deleted' && !text.includes('deleted_at IS NULL')) ||
+      (state === 'disabled' && !/\bt\.enabled\b/.test(text));
+    const one = (yes: boolean) => ({ rows: yes ? [{ '?column?': 1 }] : [] });
+    if (text.includes('apiome.tenant_users tu')) {
+      const memberCounts =
+        memberOf.includes(tenant) && !(memberStatus === 'suspended' && text.includes("tu.status <> 'suspended'"));
+      return one(tenantVisible && (memberCounts || adminOf.includes(tenant)));
     }
-    if (text.includes('SELECT slug')) return { rows: [{ slug: 'acme' }] };
+    if (text.includes('JOIN apiome.tenant_administrators ta')) return one(tenantVisible && adminOf.includes(tenant));
+    if (text.includes('SELECT t.slug')) return { rows: tenantVisible ? [{ slug: 'acme' }] : [] };
     return { rows: resourceTenant ? [{ tenant_id: resourceTenant, project_id: 'proj-1', found: 1 }] : [] };
   });
 }
@@ -130,8 +150,66 @@ describe('requireTenantAdmin', () => {
 
   test('says not found for a workspace the caller is not in', async () => {
     signIn();
+    // An administrator elsewhere (tenant-2) is not in tenant-3.
     stubDb({ adminOf: ['tenant-2'] });
-    await expect(guard.requireTenantAdmin('tenant-2')).resolves.toBe(guard.NOT_FOUND);
+    await expect(guard.requireTenantAdmin('tenant-3')).resolves.toBe(guard.NOT_FOUND);
+  });
+});
+
+describe('locked-out states (#7806)', () => {
+  test('a suspended member is refused as not found', async () => {
+    signIn();
+    stubDb({ memberStatus: 'suspended' });
+    await expect(guard.requireTenantMember('tenant-1')).resolves.toBe(guard.NOT_FOUND);
+  });
+
+  test('a pending member still counts, as in apiome-rest', async () => {
+    signIn();
+    stubDb({ memberStatus: 'pending' });
+    await expect(guard.requireTenantMember('tenant-1')).resolves.toBeNull();
+  });
+
+  test('an administrator whose member row is suspended still counts as an administrator', async () => {
+    signIn();
+    stubDb({ memberStatus: 'suspended', adminOf: ['tenant-1'] });
+    await expect(guard.requireTenantMember('tenant-1')).resolves.toBeNull();
+    await expect(guard.requireTenantAdmin('tenant-1')).resolves.toBeNull();
+  });
+
+  test.each<[TenantState]>([['disabled'], ['deleted']])(
+    'a %s workspace refuses its members and administrators',
+    async (state) => {
+      signIn();
+      stubDb({ adminOf: ['tenant-1'], tenantStates: { 'tenant-1': state } });
+      await expect(guard.requireTenantMember('tenant-1')).resolves.toBe(guard.NOT_FOUND);
+      await expect(guard.requireTenantAdmin('tenant-1')).resolves.toBe(guard.NOT_FOUND);
+      await expect(guard.requireTenantPermission('tenant-1', 'projects:edit')).resolves.toBe(guard.NOT_FOUND);
+      expect(fetchMock).not.toHaveBeenCalled();
+    }
+  );
+
+  test.each<[TenantState]>([['disabled'], ['deleted']])('a %s workspace has no slug', async (state) => {
+    stubDb({ tenantStates: { 'tenant-1': state } });
+    await expect(guard.tenantSlug('tenant-1')).resolves.toBeNull();
+  });
+
+  test('the administrator check alone refuses a disabled workspace', async () => {
+    signIn();
+    // Membership passes (stubbed live), but the administrator statement must filter the state itself.
+    db.query.mockImplementation(async (sql: unknown) => {
+      const text = String(sql);
+      if (text.includes('apiome.tenant_users tu')) return { rows: [{ '?column?': 1 }] };
+      if (text.includes('JOIN apiome.tenant_administrators ta')) {
+        return { rows: /\bt\.enabled\b/.test(text) && text.includes('deleted_at IS NULL') ? [] : [{ '?column?': 1 }] };
+      }
+      return { rows: [] };
+    });
+    await expect(guard.requireTenantAdmin('tenant-1')).resolves.toBe(guard.forbidden('tenant:admin'));
+  });
+
+  test('a live workspace still answers its slug', async () => {
+    stubDb();
+    await expect(guard.tenantSlug('tenant-1')).resolves.toBe('acme');
   });
 });
 
