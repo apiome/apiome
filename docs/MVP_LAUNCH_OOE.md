@@ -46,14 +46,14 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 21 | ☑ | [#7635](https://github.com/apiome/apiome/issues/7635) | RCM-4 | A `tools/call` without `Authorization` authenticates as the key that opened the session | S | |
 | 22 | ☑ | [#7637](https://github.com/apiome/apiome/issues/7637) | RCM-6 | Catalog MCP keys of a deleted or disabled workspace keep working, and its specs stay in listings | S | |
 | 23 | ☑ | [#7638](https://github.com/apiome/apiome/issues/7638) | RCM-7 | `spec.search`, `spec.search_semantic` and `spec.list_tags` ignore the key's scope; the scope… | S | |
-| 24 | ☐ | [#7666](https://github.com/apiome/apiome/issues/7666) | RCC-1 | `--spec FILE` with a relative `$ref` zips and uploads every JSON / YAML file under the… | S | |
-| 25 | ☐ | [#7667](https://github.com/apiome/apiome/issues/7667) | RCC-2 | The credentials file is written world-readable and non-atomically, and every rewrite drops… | S | |
-| 26 | ☐ | [#7668](https://github.com/apiome/apiome/issues/7668) | RCC-3 | A `.env` in the current directory can redirect the saved API key to another host | S | |
-| 27 | ☐ | [#7725](https://github.com/apiome/apiome/issues/7725) | RMK-1 | The callback delivery log is process-wide: any mock's `__mock__/callbacks/deliveries`… | S | |
-| 28 | ☐ | [#7726](https://github.com/apiome/apiome/issues/7726) | RMK-2 | A published spec can hang or OOM the single-worker event loop through example synthesis and… | M | |
-| 29 | ☐ | [#7727](https://github.com/apiome/apiome/issues/7727) | RMK-3 | A scenario rule's `matches` regex can freeze the whole event loop for every tenant | S | |
-| 30 | ☐ | [#7728](https://github.com/apiome/apiome/issues/7728) | RMK-4 | Anyone can exhaust a tenant's monthly mock quota and write junk rows to its usage and audit… | S | |
-| 31 | ☐ | [#7729](https://github.com/apiome/apiome/issues/7729) | RMK-5 | No request body size limit on the hosted data plane; the internal routes parse the body… | S | |
+| 24 | ☑ | [#7666](https://github.com/apiome/apiome/issues/7666) | RCC-1 | `--spec FILE` with a relative `$ref` zips and uploads every JSON / YAML file under the… | S | |
+| 25 | ☑ | [#7667](https://github.com/apiome/apiome/issues/7667) | RCC-2 | The credentials file is written world-readable and non-atomically, and every rewrite drops… | S | |
+| 26 | ☑ | [#7668](https://github.com/apiome/apiome/issues/7668) | RCC-3 | A `.env` in the current directory can redirect the saved API key to another host | S | |
+| 27 | ☑ | [#7725](https://github.com/apiome/apiome/issues/7725) | RMK-1 | The callback delivery log is process-wide: any mock's `__mock__/callbacks/deliveries`… | S | |
+| 28 | ☑ | [#7726](https://github.com/apiome/apiome/issues/7726) | RMK-2 | A published spec can hang or OOM the single-worker event loop through example synthesis and… | M | |
+| 29 | ☑ | [#7727](https://github.com/apiome/apiome/issues/7727) | RMK-3 | A scenario rule's `matches` regex can freeze the whole event loop for every tenant | S | |
+| 30 | ☑ | [#7728](https://github.com/apiome/apiome/issues/7728) | RMK-4 | Anyone can exhaust a tenant's monthly mock quota and write junk rows to its usage and audit… | S | |
+| 31 | ☑ | [#7729](https://github.com/apiome/apiome/issues/7729) | RMK-5 | No request body size limit on the hosted data plane; the internal routes parse the body… | S | |
 | 32 | ☑ | [#7770](https://github.com/apiome/apiome/issues/7770) | RDB-1 | `migrate` drops the whole `apiome` schema when it cannot find its history table | M | Do before any further deploy that runs `migrate`. |
 | 33 | ☑ | [#7771](https://github.com/apiome/apiome/issues/7771) | RDB-2 | The production backup wrapper points at a CLI path that does not exist, so no scheduled… | S | Confirm a backup file exists afterwards. |
 | 34 | ☑ | [#7772](https://github.com/apiome/apiome/issues/7772) | RDB-3 | Encrypted full backups cannot be decrypted by any command, are never restore-tested, and the… | M | Finish with a real restore drill. |
