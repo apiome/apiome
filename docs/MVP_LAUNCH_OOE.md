@@ -39,8 +39,8 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 14 | ☑ | [#7580](https://github.com/apiome/apiome/issues/7580) | RCB-1 | Public changelogs can expose a private baseline version | M | |
 | 15 | ☑ | [#7581](https://github.com/apiome/apiome/issues/7581) | RCB-2 | A disabled workspace's public content stays visible in Browse | M | |
 | 16 | ☑ | [#7582](https://github.com/apiome/apiome/issues/7582) | RCB-3 | The Try It relay is an anonymous, unthrottled HTTP proxy to any public host | M | |
-| 17 | ☐ | [#7583](https://github.com/apiome/apiome/issues/7583) | RCB-4 | `POST /api/try-it/sample` can be hung or OOM-killed by one small anonymous request;… | S | |
-| 18 | ☐ | [#7632](https://github.com/apiome/apiome/issues/7632) | RCM-1 | Agent proxy: the response size cap is applied after httpx decompresses each chunk… | S | |
+| 17 | ☑ | [#7583](https://github.com/apiome/apiome/issues/7583) | RCB-4 | `POST /api/try-it/sample` can be hung or OOM-killed by one small anonymous request;… | S | |
+| 18 | ☑ | [#7632](https://github.com/apiome/apiome/issues/7632) | RCM-1 | Agent proxy: the response size cap is applied after httpx decompresses each chunk… | S | |
 | 19 | ☐ | [#7633](https://github.com/apiome/apiome/issues/7633) | RCM-2 | Agent proxy: a spec-supplied `pattern` is evaluated on the event loop for every call (ReDoS) | S | |
 | 20 | ☐ | [#7634](https://github.com/apiome/apiome/issues/7634) | RCM-3 | `spec.describe_operation` / `spec.describe_component`: `$ref` expansion is exponential and… | S | |
 | 21 | ☐ | [#7635](https://github.com/apiome/apiome/issues/7635) | RCM-4 | A `tools/call` without `Authorization` authenticates as the key that opened the session | S | |
