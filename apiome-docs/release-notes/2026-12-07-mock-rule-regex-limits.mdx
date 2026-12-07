@@ -1,0 +1,18 @@
+---
+slug: mock-rule-regex-limits
+title: "Mock: a scenario rule's regex can no longer freeze the mock server"
+description: "A scenario rule whose matches pattern can backtrack exponentially is refused and never run."
+authors: [apiome]
+---
+
+**Fixed.** A scenario rule such as `matches: ^(a+)+$` could freeze the mock server for every tenant
+when a caller sent a crafted header, query value or body field.
+
+{/* truncate */}
+
+- Saving a rule whose `matches` pattern can backtrack exponentially is refused with a message that
+  names the problem. A rule already stored with such a pattern is dropped and never matches.
+- The conformance corpus checks this on the hosted, portable and serverless runtimes alike.
+- apiome-mock 0.26.5, REST API 1.954.6 (OpenAPI 1.775.6).
+
+See [Synthesis and validation limits](/reference/mock-runtime/portable-mock-runtime#synthesis-and-validation-limits).

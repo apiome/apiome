@@ -35,7 +35,8 @@ Operators (one predicate object may combine several; all must hold):
 ``equals``    Value equality. String sources coerce to the expected scalar type.
 ``notEquals`` Negated ``equals``.
 ``contains``  Substring for strings; element equality for arrays.
-``matches``   Bounded regular expression (``re.search``), pattern <= 256 chars.
+``matches``   Bounded regular expression (``re.search``), pattern <= 256 chars, with no
+              nested or ambiguous repeats (see :mod:`app.regex_safety`).
 ``in``        Equality against any entry of a list (<= 50 entries).
 ``exists``    Presence (``true``) or absence (``false``) of the parameter/pointer.
 ``gt(e)``     Numeric comparison; non-numeric actual values never match.
@@ -46,8 +47,9 @@ Multi-valued query parameters match when *any* value satisfies the value operato
 (``exists`` tests presence of the parameter itself).
 
 Evaluation is pure computation over the already-parsed request — no I/O of any kind — and regex
-subjects are capped (:data:`MAX_REGEX_SUBJECT_CHARS`) so a pathological pattern cannot stall the
-runtime on a large input.
+subjects are capped (:data:`MAX_REGEX_SUBJECT_CHARS`) and a pattern that can backtrack
+exponentially (``(a+)+$``) is rejected at save time and never run at match time
+(:func:`app.regex_safety.pattern_is_safe`), so a pathological pattern cannot stall the runtime.
 """
 
 from __future__ import annotations
@@ -55,6 +57,8 @@ from __future__ import annotations
 import re
 from dataclasses import dataclass
 from typing import Any, List, Mapping, Optional, Tuple
+
+from .regex_safety import pattern_is_safe
 
 MAX_PREDICATES_PER_WHEN = 20
 """Maximum individual predicate objects in one ``when`` block."""
@@ -189,6 +193,12 @@ def _validate_operator(op: str, expected: Any, *, context: str, errors: List[str
             re.compile(expected)
         except re.error as exc:
             errors.append(f"{context}: 'matches' pattern is not a valid regular expression ({exc}).")
+            return
+        if not pattern_is_safe(expected, ""):
+            errors.append(
+                f"{context}: 'matches' pattern can backtrack exponentially (nested or ambiguous "
+                "repeats, alternation inside a repeat, or back-references); simplify it."
+            )
     elif op == "contains":
         if not isinstance(expected, str):
             errors.append(f"{context}: 'contains' takes a string.")
@@ -338,7 +348,10 @@ def _check_holds(op: str, expected: Any, actual: Any) -> bool:
     if op == "matches":
         if not isinstance(actual, str):
             return False
-        return expected.search(actual[:MAX_REGEX_SUBJECT_CHARS]) is not None
+        subject = actual[:MAX_REGEX_SUBJECT_CHARS]
+        if not pattern_is_safe(expected.pattern, subject):
+            return False  # never run a pattern whose cost is unbounded on this subject
+        return expected.search(subject) is not None
     if op == "in":
         return any(_values_equal(entry, actual) for entry in expected)
     if op in _NUMERIC_OPERATORS:
