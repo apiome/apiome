@@ -6,25 +6,25 @@
  *
  *   - exportLogicalData  — query the scoped event/snapshot model into a JSON dataset.
  *   - writeBackup        — serialize → optionally encrypt → write artifact + manifest (+ off-site).
- *   - createFullBackup   — whole-cluster pg_dump safety net (encrypted, off-site, manifested).
+ *   - createBackupArtifacts — full (pg_dump, see `full.ts`) or logical backup, encrypted + manifested.
  *   - listBackups        — read the manifest sidecars in a directory.
  *   - loadDataset        — read + decrypt + parse a logical artifact for restore/drill.
  *   - restoreToSandbox   — fold events as-of a point and materialize them into a sandbox schema.
  *   - pruneBackups       — enforce a retention policy on a backup directory.
- *   - runDrill           — create → restore-to-sandbox → verify → measure RPO/RTO → tear down.
+ *   - runDrill           — restore → verify against the manifest → measure RPO/RTO → tear down
+ *                          (logical backups into a sandbox schema; full ones via `full.ts`).
  */
 
-import { execFile } from "node:child_process";
-import { promisify } from "node:util";
 import fs from "node:fs/promises";
 import path from "node:path";
 
 import type pg from "pg";
 
-import { buildPgConfig, resolveTenant, type ConnectionOptions } from "../db.js";
+import { resolveTenant, type ConnectionOptions } from "../db.js";
 import { CliError } from "../errors.js";
 import { isUuid } from "../util.js";
 import { decryptArtifact, encryptArtifact, isEncryptedArtifact, normalizeKey } from "./crypto.js";
+import { captureFullBackup, runFullDrill, runPgDump, type FullDrillDeps } from "./full.js";
 import {
   buildManifest,
   parseManifest,
@@ -32,11 +32,14 @@ import {
   verifyArtifactIntegrity,
   type BackupKind,
   type BackupManifest,
+  type SchemaHistorySummary,
 } from "./manifest.js";
 import { selectExpired, type RetentionPolicy } from "./retention.js";
 import { foldEventsAsOf, summarizeDrill, type DataEvent, type DrillSummary } from "./pitr.js";
+import { compareTableCounts, type VerificationCheck } from "./verify.js";
 
-const execFileAsync = promisify(execFile);
+// The pg_dump helpers live with the rest of the full-backup code; re-exported for existing callers.
+export { pgDumpInvocation, runPgDump, type PgDumpFormat } from "./full.js";
 
 /** Default directory for backup artifacts (override with --out / APIOME_BACKUP_DIR). */
 export function defaultBackupDir(): string {
@@ -222,6 +225,8 @@ export type WriteBackupOptions = {
   key: Buffer | null;
   /** Row counts to record in the manifest. */
   tableCounts?: Record<string, number>;
+  /** Migration history to record in the manifest (full backups). */
+  schemaHistory?: SchemaHistorySummary | null;
   /** Artifact filename extension stem (".json" logical, ".dump" for pg_dump). */
   extension: string;
 };
@@ -244,6 +249,7 @@ export async function writeBackup(opts: WriteBackupOptions): Promise<BackupManif
     artifactBytes,
     encrypted,
     tableCounts: opts.tableCounts,
+    schemaHistory: opts.schemaHistory ?? null,
   });
   const manifestName = `${opts.id}.manifest.json`;
 
@@ -281,6 +287,13 @@ export async function loadDataset(
   manifest: BackupManifest,
   key: Buffer | null,
 ): Promise<LogicalDataset> {
+  if (manifest.kind === "full") {
+    throw new CliError(`Backup ${manifest.id} is a full pg_dump archive, not a logical dataset.`, {
+      hint:
+        "Decrypt it with `apiome-db backup decrypt <id> --to <file>` and restore with pg_restore, " +
+        "or prove it restores with `apiome-db backup drill --backup-id <id>`.",
+    });
+  }
   const artifactBytes = await fs.readFile(path.join(dir, manifest.artifact));
   if (!verifyArtifactIntegrity(manifest, artifactBytes)) {
     throw new CliError(`Backup artifact ${manifest.artifact} failed its SHA-256 integrity check.`, {
@@ -297,66 +310,10 @@ export async function loadDataset(
     }
     plaintext = decryptArtifact(artifactBytes, key);
   }
-  if (manifest.kind === "full") {
-    throw new CliError("Cannot load a full pg_dump backup as a logical dataset; restore with psql/pg_restore.");
-  }
   try {
     return JSON.parse(plaintext.toString("utf8")) as LogicalDataset;
   } catch {
     throw new CliError("Backup dataset is not valid JSON after decryption.");
-  }
-}
-
-// ──────────────────────────── pg_dump (full) ──────────────────────────
-
-/** Options controlling the `pg_dump` archive format. */
-export type PgDumpFormat = "custom" | "plain";
-
-/** Build the `pg_dump` argument vector and environment from connection options. */
-export function pgDumpInvocation(
-  opts: ConnectionOptions,
-  format: PgDumpFormat = "custom",
-): { args: string[]; env: NodeJS.ProcessEnv } {
-  const cfg = buildPgConfig(opts);
-  // Custom format (-Fc) is compressed and restorable with pg_restore; plain is a portable .sql
-  // script that diffs cleanly line-by-line (used by `backup dump`).
-  const args = [`--format=${format}`, "--no-owner", "--no-privileges"];
-  const env: NodeJS.ProcessEnv = { ...process.env };
-  if (cfg.connectionString) {
-    args.push(`--dbname=${cfg.connectionString}`);
-  } else {
-    if (cfg.host) args.push(`--host=${String(cfg.host)}`);
-    if (cfg.port) args.push(`--port=${String(cfg.port)}`);
-    if (cfg.user) args.push(`--username=${String(cfg.user)}`);
-    if (cfg.database) args.push(`--dbname=${String(cfg.database)}`);
-    if (cfg.password) env.PGPASSWORD = String(cfg.password);
-  }
-  return { args, env };
-}
-
-/** Run `pg_dump` and return the archive bytes. Surfaces a friendly error if pg_dump is absent. */
-export async function runPgDump(
-  opts: ConnectionOptions,
-  format: PgDumpFormat = "custom",
-): Promise<Buffer> {
-  const { args, env } = pgDumpInvocation(opts, format);
-  try {
-    const { stdout } = await execFileAsync("pg_dump", args, {
-      env,
-      encoding: "buffer",
-      maxBuffer: 1024 * 1024 * 1024, // 1 GiB
-    });
-    return stdout as Buffer;
-  } catch (err) {
-    const e = err as { code?: string; stderr?: Buffer | string };
-    if (e.code === "ENOENT") {
-      throw new CliError("pg_dump was not found on PATH.", {
-        hint: "Install the PostgreSQL client tools (e.g. `apt install postgresql-client`).",
-        exitCode: 2,
-      });
-    }
-    const stderr = e.stderr ? Buffer.from(e.stderr).toString("utf8").trim() : "";
-    throw new CliError(`pg_dump failed${stderr ? `: ${stderr}` : "."}`);
   }
 }
 
@@ -465,49 +422,116 @@ export async function pruneBackups(
 
 export type DrillResult = {
   backupId: string;
-  restore: RestoreResult;
+  kind: BackupKind;
+  /** The sandbox restore (logical backups); null for a full drill. */
+  restore: RestoreResult | null;
+  /** The scratch database the archive was restored into (full backups); null otherwise. */
+  scratchDatabase: string | null;
+  /** Each comparison of the restored data against the manifest; the drill verifies when all pass. */
+  checks: VerificationCheck[];
   summary: DrillSummary;
 };
 
+export type DrillOptions = {
+  dir: string;
+  manifest: BackupManifest;
+  key: Buffer | null;
+  /** Logical backups: the sandbox schema to restore into (dropped afterwards). */
+  sandboxSchema: string;
+  /** Full backups: the scratch database to create, restore into, and drop. */
+  scratchDatabase: string;
+  /** Full backups: the operator's connection (the scratch database is on the same server). */
+  conn: ConnectionOptions;
+  asOf: Date | null;
+  /** Time source; read once before loading the backup and once after verification. */
+  clock?: () => Date;
+  rtoTargetSeconds?: number;
+  rpoTargetSeconds?: number;
+  /** I/O seams for full drills (tests). */
+  fullDeps?: FullDrillDeps;
+};
+
 /**
- * Run a disaster-recovery drill against an existing logical backup: load it into a throwaway
- * sandbox, verify integrity + row counts, measure RPO/RTO, then tear the sandbox down. The backup
- * artifact and live `apiome` data are never modified.
+ * Run a disaster-recovery drill against an existing backup and grade it pass / warn / fail.
+ *
+ * - **Logical** (tenant/project): load the dataset, restore it into a throwaway sandbox schema,
+ *   check the dataset's class schemas, events and snapshots against `manifest.tableCounts`, and
+ *   check the sandbox holds every record the fold produced.
+ * - **Full**: create a scratch database, `pg_restore` the archive, compare migration history and
+ *   every table's row count with the manifest (`runFullDrill`).
+ *
+ * RTO is measured from before the backup is read to after verification. The sandbox / scratch
+ * database is dropped afterwards; the backup artifact and live data are never modified.
+ *
+ * @param client - a connection to the live database.
+ * @param opts - see `DrillOptions`.
  */
-export async function runDrill(
-  client: pg.Client,
-  opts: {
-    dir: string;
-    manifest: BackupManifest;
-    key: Buffer | null;
-    sandboxSchema: string;
-    asOf: Date | null;
-    startedAt: Date;
-    now: Date;
-    rtoTargetSeconds?: number;
-    rpoTargetSeconds?: number;
-  },
-): Promise<DrillResult> {
+export async function runDrill(client: pg.Client, opts: DrillOptions): Promise<DrillResult> {
+  const clock = opts.clock ?? (() => new Date());
+  if (opts.manifest.kind === "full") {
+    const outcome = await runFullDrill(
+      client,
+      {
+        dir: opts.dir,
+        manifest: opts.manifest,
+        key: opts.key,
+        conn: opts.conn,
+        scratchDatabase: opts.scratchDatabase,
+        clock,
+        rtoTargetSeconds: opts.rtoTargetSeconds,
+        rpoTargetSeconds: opts.rpoTargetSeconds,
+      },
+      opts.fullDeps,
+    );
+    return {
+      backupId: opts.manifest.id,
+      kind: "full",
+      restore: null,
+      scratchDatabase: opts.scratchDatabase,
+      checks: outcome.checks,
+      summary: outcome.summary,
+    };
+  }
+
+  const startedAt = clock();
   const dataset = await loadDataset(opts.dir, opts.manifest, opts.key);
-  let restore: RestoreResult;
   try {
-    restore = await restoreToSandbox(client, opts.sandboxSchema, dataset, opts.asOf);
-    // Verification: the materialized row count must match the fold result we just inserted.
+    const restore = await restoreToSandbox(client, opts.sandboxSchema, dataset, opts.asOf);
     const countRes = await client.query<{ count: string }>(
       `SELECT count(*)::text AS count FROM ${quoteIdent(opts.sandboxSchema)}.pitr_records`,
     );
     const materialized = Number(countRes.rows[0]?.count ?? "0");
-    const verified = materialized === restore.recordsRestored;
+    const checks: VerificationCheck[] = [
+      // The dataset that was read back must hold what the backup recorded when it was written.
+      ...compareTableCounts(opts.manifest.tableCounts, {
+        class_schema: dataset.classSchemas.length,
+        data_record: dataset.events.length,
+        data_snapshot: dataset.snapshots.length,
+      }),
+      {
+        name: "sandbox records",
+        expected: restore.recordsRestored,
+        actual: materialized,
+        ok: materialized === restore.recordsRestored,
+      },
+    ];
     const summary = summarizeDrill({
-      startedAt: opts.startedAt,
-      finishedAt: opts.now,
+      startedAt,
+      finishedAt: clock(),
       rpoMarker: opts.manifest.rpoMarker,
       recordsRestored: restore.recordsRestored,
-      verified,
+      verified: checks.every((c) => c.ok),
       rtoTargetSeconds: opts.rtoTargetSeconds,
       rpoTargetSeconds: opts.rpoTargetSeconds,
     });
-    return { backupId: opts.manifest.id, restore, summary };
+    return {
+      backupId: opts.manifest.id,
+      kind: opts.manifest.kind,
+      restore,
+      scratchDatabase: null,
+      checks,
+      summary,
+    };
   } finally {
     await dropSandbox(client, opts.sandboxSchema);
   }
@@ -530,7 +554,8 @@ export type CreateBackupArtifactsOptions = {
 };
 
 /**
- * Top-level create: branch on scope. `full` runs pg_dump and stores the archive; `tenant`/
+ * Top-level create: branch on scope. `full` runs pg_dump and stores the archive with the row counts
+ * and migration history of the same snapshot (`captureFullBackup`); `tenant`/
  * `project` export the event/snapshot model to a JSON dataset. Both are encrypted (when a key is
  * given), written with a manifest, and mirrored off-site.
  */
@@ -538,9 +563,10 @@ export async function createBackupArtifacts(
   client: pg.Client,
   conn: ConnectionOptions,
   opts: CreateBackupArtifactsOptions,
+  dump: typeof runPgDump = runPgDump,
 ): Promise<BackupManifest> {
   if (opts.scope.kind === "full") {
-    const body = await runPgDump(conn);
+    const { body, tableCounts, schemaHistory } = await captureFullBackup(client, conn, dump);
     return writeBackup({
       dir: opts.dir,
       offsiteDir: opts.offsiteDir,
@@ -552,6 +578,8 @@ export async function createBackupArtifacts(
       rpoMarker: opts.createdAt,
       body,
       key: opts.key,
+      tableCounts,
+      schemaHistory,
       extension: ".dump",
     });
   }

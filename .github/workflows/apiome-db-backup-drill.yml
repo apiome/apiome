@@ -1,0 +1,189 @@
+name: Apiome DB Backup Drill
+
+# RDB-3 (#7772): prove, every night, that backups restore.
+#
+# 1. Start PostgreSQL (the docker-compose.yml image), migrate, and load the dev seed.
+# 2. Take an encrypted full backup with the production wrapper (scheduled-backup.sh full), which
+#    records every table's row count and the migration history in its manifest.
+# 3. `backup decrypt` it and check pg_restore can read the archive.
+# 4. `backup drill --full`: create a scratch database, pg_restore the archive, compare the
+#    migration history and every row count with the manifest, drop it. Must pass within 30 minutes.
+# 5. Self-test: the same drill against a manifest with one count changed must fail.
+# 6. Tenant (logical) backup + drill.
+#
+# The runner has no PostgreSQL client tools, so pg_dump / pg_restore on PATH are stand-ins that run
+# the ones in the container (same server version), reading the archive on stdin.
+
+on:
+  schedule:
+    # 06:45 UTC, after the DB scale plan check (05:30), so the two never share the runner.
+    - cron: '45 6 * * *'
+  pull_request:
+    paths:
+      - 'apiome-db/src/backup/**'
+      - 'apiome-db/src/commands/backup.ts'
+      - 'apiome-db/scripts/backup/**'
+      - '.github/workflows/apiome-db-backup-drill.yml'
+  workflow_dispatch:
+
+jobs:
+  drill:
+    name: Full and logical backup restore drill
+    runs-on: self-hosted
+    timeout-minutes: 30
+    env:
+      POSTGRES_DB: apiome_drill
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      PG_CONTAINER: apiome-db-drill-pg-${{ github.run_id }}-${{ github.run_attempt }}
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+
+      - name: Start PostgreSQL
+        run: |
+          set -euo pipefail
+          pick_free_port() {
+            python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
+          }
+          started=""
+          for attempt in $(seq 1 10); do
+            port="$(pick_free_port)"
+            echo "Attempt ${attempt}: starting postgres on host port ${port}"
+            # Same image as docker-compose.yml; memory capped for the shared runner.
+            if docker run -d \
+                --name "$PG_CONTAINER" \
+                --memory 1g \
+                -e POSTGRES_DB="$POSTGRES_DB" \
+                -e POSTGRES_USER="$POSTGRES_USER" \
+                -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
+                -p "${port}:5432" \
+                --health-cmd "pg_isready -U postgres -d $POSTGRES_DB" \
+                --health-interval 5s --health-timeout 5s --health-retries 20 \
+                pgvector/pgvector:pg16-bookworm >/dev/null 2>docker-run.err; then
+              echo "POSTGRES_PORT=${port}" >> "$GITHUB_ENV"
+              echo "APIOME_DB_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
+              started="yes"
+              break
+            fi
+            cat docker-run.err || true
+            docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+            sleep 1
+          done
+          [ -n "$started" ] || { echo "Failed to start PostgreSQL" >&2; exit 1; }
+          for i in $(seq 1 60); do
+            status="$(docker inspect --format '{{.State.Health.Status}}' "$PG_CONTAINER" 2>/dev/null || echo unknown)"
+            [ "$status" = "healthy" ] && exit 0
+            sleep 2
+          done
+          docker logs "$PG_CONTAINER" || true
+          exit 1
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      - name: Install dependencies and build apiome-db
+        run: |
+          yarn install --immutable
+          yarn workspace apiome-db build
+
+      - name: Migrate and seed
+        run: |
+          node apiome-db/dist/cli.js migrate
+          node apiome-db/dist/cli.js seed
+
+      - name: PostgreSQL client stand-ins and backup settings
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir "$work/bin" "$work/backups"
+          for tool in pg_dump pg_restore; do
+            # Rewrite the host port in --dbname to the container's own port; keep the database name
+            # (the drill restores into a scratch database). stdin is passed through (-i).
+            cat > "$work/bin/$tool" <<SHIM
+          #!/usr/bin/env bash
+          args=()
+          for a in "\$@"; do
+            case "\$a" in --dbname=*) a="\${a/localhost:${POSTGRES_PORT}/localhost:5432}";; esac
+            args+=("\$a")
+          done
+          exec docker exec -i "$PG_CONTAINER" $tool "\${args[@]}"
+          SHIM
+            chmod +x "$work/bin/$tool"
+          done
+          echo "$work/bin" >> "$GITHUB_PATH"
+          echo "WORK=$work" >> "$GITHUB_ENV"
+          echo "APIOME_BACKUP_DIR=$work/backups" >> "$GITHUB_ENV"
+          key="$(openssl rand -hex 32)"
+          echo "::add-mask::$key"
+          echo "APIOME_BACKUP_KEY=$key" >> "$GITHUB_ENV"
+
+      - name: Encrypted full backup (production wrapper)
+        run: |
+          set -euo pipefail
+          apiome-db/scripts/backup/scheduled-backup.sh full
+          node apiome-db/dist/cli.js backup list
+
+      - name: Decrypt the full backup and read the archive
+        run: |
+          set -euo pipefail
+          id="$(node apiome-db/dist/cli.js backup list --json | node -e '
+            const r = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            console.log(r.backups.find((b) => b.kind === "full").id);')"
+          node apiome-db/dist/cli.js backup decrypt "$id" --to "$WORK/full.dump"
+          test "$(stat -c '%a' "$WORK/full.dump")" = "600"
+          pg_restore --list < "$WORK/full.dump" > "$WORK/full.list"
+          head -n 12 "$WORK/full.list"
+          rm -f "$WORK/full.dump"
+
+      - name: Full restore drill (must pass within 30 minutes)
+        run: |
+          set -euo pipefail
+          node apiome-db/dist/cli.js backup drill --full --rto-target-minutes 30 --json > "$WORK/full-drill.json"
+          node -e '
+            const r = JSON.parse(require("fs").readFileSync(process.argv[1], "utf8"));
+            const lines = [`### Full backup drill: ${r.summary.result.toUpperCase()}`, "",
+              `Backup \`${r.backupId}\`: ${r.summary.recordsRestored} rows restored, RTO ${r.summary.rtoLabel}.`, ""];
+            for (const c of r.checks) lines.push(`- ${c.ok ? "✅" : "❌"} ${c.name}: expected ${c.expected}, got ${c.actual}`);
+            require("fs").appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join("\n") + "\n");
+            if (r.summary.result !== "pass") { console.error(`Drill result: ${r.summary.result}`); process.exit(1); }
+          ' "$WORK/full-drill.json"
+
+      - name: Drill self-test (a manifest that disagrees with the archive must fail)
+        run: |
+          set -euo pipefail
+          manifest="$(ls "$APIOME_BACKUP_DIR"/full-*.manifest.json | head -n 1)"
+          cp "$manifest" "$WORK/manifest.bak"
+          node -e '
+            const fs = require("fs"); const p = process.argv[1];
+            const m = JSON.parse(fs.readFileSync(p, "utf8"));
+            m.tableCounts["apiome.tenants"] = (m.tableCounts["apiome.tenants"] ?? 0) + 1;
+            fs.writeFileSync(p, JSON.stringify(m, null, 2));' "$manifest"
+          if node apiome-db/dist/cli.js backup drill --full; then
+            echo "The drill passed a backup whose manifest disagrees with it; verification is not working" >&2
+            exit 1
+          fi
+          echo "The drill failed the altered manifest, as it must."
+          mv "$WORK/manifest.bak" "$manifest"
+
+      - name: Tenant (logical) backup and drill
+        run: |
+          set -euo pipefail
+          apiome-db/scripts/backup/scheduled-backup.sh tenant acme-corp
+          node apiome-db/dist/cli.js backup drill --rto-target-minutes 30
+
+      - name: No scratch database left behind
+        if: always()
+        run: |
+          left="$(docker exec "$PG_CONTAINER" psql -U postgres -Atc "SELECT datname FROM pg_database WHERE datname LIKE 'dr_drill_%'" || true)"
+          if [ -n "$left" ]; then echo "Drill left databases behind: $left" >&2; exit 1; fi
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true

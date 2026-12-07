@@ -17,8 +17,25 @@ export const MANIFEST_VERSION = 1;
 /** What a backup covers. `full` is a whole-cluster pg_dump; `tenant`/`project` are logical exports. */
 export type BackupKind = "full" | "tenant" | "project";
 
-/** Per-table row counts captured in a logical export (empty for `full` pg_dump backups). */
+/**
+ * Per-table row counts. A logical export keys them by table name (`data_record`, …); a `full`
+ * backup keys every dumped table by `schema.table`, counted in the same snapshot pg_dump read
+ * (empty in full backups taken before RDB-3 / #7772).
+ */
 export type TableCounts = Record<string, number>;
+
+/**
+ * The migration history a `full` backup captured from `flyway_schema_history`, so a restore drill
+ * can prove the restored database is at the same schema version.
+ */
+export type SchemaHistorySummary = {
+  /** Number of history rows. */
+  rows: number;
+  /** Version of the newest successful versioned migration, or null when there is none. */
+  latestVersion: string | null;
+  /** SHA-256 (hex) over every row's rank, version, checksum and success flag, in rank order. */
+  digest: string;
+};
 
 export type BackupManifest = {
   manifestVersion: number;
@@ -45,8 +62,10 @@ export type BackupManifest = {
   sha256: string;
   /** Whether the artifact is AES-256-GCM encrypted. */
   encrypted: boolean;
-  /** Per-table row counts for logical exports. */
+  /** Per-table row counts (see `TableCounts`). */
   tableCounts: TableCounts;
+  /** Migration history captured by a `full` backup; null for logical backups and older full ones. */
+  schemaHistory: SchemaHistorySummary | null;
 };
 
 /** Hex SHA-256 of a buffer — used for artifact integrity in manifests. */
@@ -65,6 +84,7 @@ export type BuildManifestInput = {
   artifactBytes: Buffer;
   encrypted: boolean;
   tableCounts?: TableCounts;
+  schemaHistory?: SchemaHistorySummary | null;
 };
 
 /** Build a manifest object from a finished artifact (computes size + checksum). */
@@ -82,6 +102,7 @@ export function buildManifest(input: BuildManifestInput): BackupManifest {
     sha256: sha256(input.artifactBytes),
     encrypted: input.encrypted,
     tableCounts: input.tableCounts ?? {},
+    schemaHistory: input.schemaHistory ?? null,
   };
 }
 
@@ -127,6 +148,19 @@ export function parseManifest(json: string): BackupManifest {
       typeof m.tableCounts === "object" && m.tableCounts !== null
         ? (m.tableCounts as TableCounts)
         : {},
+    schemaHistory: parseSchemaHistory(m.schemaHistory),
+  };
+}
+
+/** Read an optional `schemaHistory` object, returning null when it is absent or malformed. */
+function parseSchemaHistory(raw: unknown): SchemaHistorySummary | null {
+  if (typeof raw !== "object" || raw === null) return null;
+  const h = raw as Record<string, unknown>;
+  if (typeof h.rows !== "number" || typeof h.digest !== "string") return null;
+  return {
+    rows: h.rows,
+    latestVersion: typeof h.latestVersion === "string" ? h.latestVersion : null,
+    digest: h.digest,
   };
 }
 

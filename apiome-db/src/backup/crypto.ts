@@ -58,6 +58,9 @@ export function deriveKey(passphrase: string, salt: Buffer): Buffer {
   return crypto.scryptSync(passphrase, salt, KEY_BYTES);
 }
 
+/** Size of the fixed header that precedes the ciphertext of an encrypted artifact. */
+export const ARTIFACT_HEADER_BYTES = HEADER_BYTES;
+
 /** True when a buffer starts with the apiome backup magic header. */
 export function isEncryptedArtifact(buf: Buffer): boolean {
   return buf.length >= HEADER_BYTES && buf.subarray(0, MAGIC.length).equals(MAGIC);
@@ -117,4 +120,46 @@ export function decryptArtifact(artifact: Buffer, key: Buffer): Buffer {
       hint: "Confirm APIOME_BACKUP_KEY / --encrypt-key-file matches the key used to create it.",
     });
   }
+}
+
+/**
+ * Start a streaming decryption of an artifact whose header (the first `ARTIFACT_HEADER_BYTES`
+ * bytes) is `header`. Feed the remaining bytes — the ciphertext — through the returned decipher.
+ *
+ * AES-GCM authenticates only at the end: the decipher emits plaintext as it goes and raises an
+ * error from `final()` when the key is wrong or the ciphertext was tampered with. Callers must
+ * therefore treat what was written as untrusted until the stream finishes without error (write to
+ * a temp file and rename only on success; fail a restore that saw the error).
+ *
+ * @param header - the artifact's first `ARTIFACT_HEADER_BYTES` bytes.
+ * @param key - the 32-byte data key the artifact was encrypted with.
+ * @returns a Transform stream (ciphertext in, plaintext out).
+ * @throws CliError when the header is not an apiome artifact or names an unknown format version.
+ */
+export function createArtifactDecipher(header: Buffer, key: Buffer): crypto.DecipherGCM {
+  if (!isEncryptedArtifact(header)) {
+    throw new CliError("Not an apiome backup artifact (bad header).", {
+      hint: "The file is not an encrypted apiome backup, or it is corrupt.",
+    });
+  }
+  const version = header[MAGIC.length];
+  if (version !== FORMAT_VERSION) {
+    throw new CliError(`Unsupported backup format version ${String(version)}.`);
+  }
+  if (key.length !== KEY_BYTES) {
+    throw new CliError(`Encryption key must be ${KEY_BYTES} bytes (got ${key.length}).`);
+  }
+  const ivStart = MAGIC.length + 1 + SALT_BYTES;
+  const iv = header.subarray(ivStart, ivStart + IV_BYTES);
+  const authTag = header.subarray(ivStart + IV_BYTES, ivStart + IV_BYTES + TAG_BYTES);
+  const decipher = crypto.createDecipheriv("aes-256-gcm", key, iv);
+  decipher.setAuthTag(authTag);
+  return decipher;
+}
+
+/** The error raised when a streaming decryption fails authentication (wrong key or tampering). */
+export function decryptionFailedError(): CliError {
+  return new CliError("Backup decryption failed (wrong key or corrupt/tampered artifact).", {
+    hint: "Confirm APIOME_BACKUP_KEY / --encrypt-key-file matches the key used to create it.",
+  });
 }

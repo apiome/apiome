@@ -242,10 +242,11 @@ AES-256-GCM-encrypted, off-site-mirrored backups to a volume REST reads, so the 
 
 `APIOME_BACKUP_KEY` (from `.env`) is mandatory — the wrapper refuses to run, and never writes
 plaintext, without it. Validate restores monthly with the DR drill and confirm RPO/RTO, exactly as
-in [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §5:
+in [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §5. `--full` restores the newest full backup into a
+scratch database, checks it against its manifest, and drops it:
 
 ```bash
-dc --profile ops run --rm --entrypoint node backup dist/cli.js backup drill --rto-target-minutes 30 --rpo-target-minutes 60
+dc --profile ops run --rm --entrypoint node backup dist/cli.js backup drill --full --rto-target-minutes 30 --rpo-target-minutes 60
 ```
 
 > Replace the `apiome_backups_offsite` named volume with a bind mount to genuine off-host
@@ -323,7 +324,7 @@ dc stop rest mcp caddy
 # 2. Restore the pre-migration backup into a sandbox and inspect it (BACKUP_AND_DR.md §4).
 dc --profile ops run --rm --entrypoint node backup dist/cli.js backup list
 dc --profile ops run --rm --entrypoint node backup dist/cli.js backup restore <backup-id> --sandbox rollback_sandbox
-#    For a full-cluster restore, follow BACKUP_AND_DR.md §4.3 (decrypt → createdb → pg_restore).
+#    For a full restore, follow BACKUP_AND_DR.md §4.3 (drill → `backup decrypt` → createdb → pg_restore).
 
 # 3. Check out the previous code, rebuild, and bring the app back up.
 git checkout <prev-tag>

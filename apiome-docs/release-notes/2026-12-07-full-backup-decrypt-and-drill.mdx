@@ -1,0 +1,31 @@
+---
+slug: full-backup-decrypt-and-drill
+title: "Database: full backups can be decrypted and are restore-tested"
+description: "New backup decrypt command, a full-restore drill, and drills that can fail."
+authors: [apiome]
+---
+
+**Fixed.** Scheduled full backups are always encrypted, but no command could decrypt one:
+`backup restore` refused them and `backup drill` skipped them. The drill also reported an RTO of
+`0s` and passed whatever happened, because it took its finish time before it ran and only counted
+the rows it had just written.
+
+{/* truncate */}
+
+- `apiome-db backup decrypt <id> --to <file>` checks the artifact's SHA-256 and the key, then
+  streams the plaintext to a new file with mode `0600`. For a full backup that file is the archive
+  you give `pg_restore`.
+- `apiome-db backup drill --full` (or `--backup-id` of a full backup) creates a scratch database,
+  restores the backup into it with `pg_restore`, checks the migration history and every table's
+  row count against the backup's manifest, and drops the database. It needs `CREATEDB`.
+- A full backup's manifest now records every table's row count and the migration history from
+  the same snapshot `pg_dump` read. A full backup taken before this release has none, so its drill
+  fails: take a new full backup.
+- The drill's RTO now runs until verification has finished, and a logical drill checks the backup
+  against its manifest's row counts. Each check is listed as `ok` or `FAIL`.
+- The full archive now keeps object owners and grants. Roles are still not in any backup.
+- CI runs a full and a logical drill every night.
+- apiome-db 0.321.0.
+
+The backup and disaster-recovery runbook (`docs/runbooks/BACKUP_AND_DR.md`) now walks through a
+total-loss restore with these commands.
