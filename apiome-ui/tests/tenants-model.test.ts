@@ -99,7 +99,7 @@ describe('mergeTenantMembers', () => {
 
     expect(merged).toHaveLength(1);
     expect(merged[0]).toMatchObject({ isAdmin: true, isMember: false });
-    // No membership row means no id to pass to `removeTenantUser`.
+    // No membership row means no membership record id.
     expect(merged[0].userRecordId).toBeUndefined();
   });
 

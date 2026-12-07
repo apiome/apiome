@@ -6,6 +6,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.953.0] - 2026-12-06
+
+### Added
+- **Tenant administrator grant and revoke (RCU-3, #7807).** OpenAPI 1.774.0.
+  `PUT /v1/access/{tenant_slug}/members/{user_id}/administrator` makes an existing member a tenant administrator
+  (`404` for someone who is not a member — invite them first, behind the seat check; idempotent) and
+  `DELETE …/administrator` takes the flag away, keeping the membership (`404` when they are not an administrator).
+  Both need the caller to be a tenant administrator themselves — `members:edit` alone is `403` — and are recorded in
+  the access ledger as `member.admin_granted` / `member.admin_revoked`. The Tenants page in apiome-ui now uses them
+  instead of writing `tenant_administrators` itself.
+
+### Fixed
+- **The last administrator stays (RCU-3, #7807).** `DELETE /v1/access/{tenant_slug}/members/{user_id}` and the new
+  revoke answer `409` when the person is the tenant's only administrator. The check locks the tenant row, so two
+  administrators removing each other at once cannot both succeed.
+- **Offboarding is one transaction (RCU-3, #7807).** The membership, role assignment and administrator row are now
+  removed together or not at all; a legacy administrator with no membership row is offboarded rather than answered
+  `404`.
+
 ## [1.952.0] - 2026-12-04
 
 ### Added

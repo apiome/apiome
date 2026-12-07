@@ -288,9 +288,9 @@ describe('tenant resolvers', () => {
     stubDb({ resourceTenant: null });
     await expect(guard.tenantOfClass('c-gone')).resolves.toBeNull();
     await expect(guard.tenantOfProject('')).resolves.toBeNull();
-    await expect(guard.tenantOfMemberRecord(42)).resolves.toBeNull();
+    await expect(guard.tenantOfApiKey(42)).resolves.toBeNull();
     db.query.mockRejectedValue(new Error('invalid input syntax for type uuid') as never);
-    await expect(guard.tenantOfAdministratorRecord('not-a-uuid')).resolves.toBeNull();
+    await expect(guard.tenantOfClass('not-a-uuid')).resolves.toBeNull();
   });
 
   test('tenantOfClasses needs every class found, all in one workspace', async () => {

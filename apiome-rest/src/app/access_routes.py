@@ -5,7 +5,8 @@ Tenant-scoped endpoints backing the Access UI (``docs/planning/mockups/access/``
 
 * **Roles & permissions** — list/create/update/delete roles and edit the resource x action matrix.
 * **Members** — list members, invite, re-issue an invitation, assign role, suspend/reinstate, offboard,
-  and the bulk CSV import dry run and export (EID-2.5).
+  grant / revoke the tenant-administrator flag (#7807), and the bulk CSV import dry run and export
+  (EID-2.5).
 * **Access audit** — read the append-only, hash-chained access ledger (JSON + CSV export).
 
 Plus a small **platform-admin plane** endpoint (``/v1/platform/access-overrides``) that is separate
@@ -31,7 +32,7 @@ from pydantic import BaseModel, Field
 
 from .auth import validate_authentication, validate_session_credentials
 from .config import settings
-from .database import db, normalize_email
+from .database import LastTenantAdministratorError, db, normalize_email
 from .keyset_pagination import (
     MAX_REVISION_PAGE_LIMIT,
     cursor_query,
@@ -68,6 +69,11 @@ router = APIRouter(prefix="/v1/access", tags=["access"])
 platform_router = APIRouter(prefix="/v1/platform", tags=["platform-admin"])
 
 _VALID_STATUSES = {"active", "pending", "suspended"}
+
+#: Why a write that would leave the tenant without an administrator was refused.
+_LAST_ADMIN_DETAIL = (
+    "This is the workspace's only administrator. Make someone else an administrator first."
+)
 
 
 # ---------------------------------------------------------------------------
@@ -667,10 +673,17 @@ def offboard_member(
     user_id: str,
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> None:
-    """Offboard a member: remove membership, role assignment, and any tenant-admin row."""
+    """Offboard a member: remove membership, role assignment, and any tenant-admin row.
+
+    :raises HTTPException: 404 when they are not a member, 409 when they are the tenant's only
+        administrator (#7807) — another administrator has to be named first.
+    """
     actor_id = enforce_permission(db, auth_data, Resource.MEMBERS, Action.DELETE)
     tenant_id = auth_data["tenant_id"]
-    removed = db.remove_member(tenant_id, user_id)
+    try:
+        removed = db.remove_member(tenant_id, user_id)
+    except LastTenantAdministratorError:
+        raise HTTPException(status_code=409, detail=_LAST_ADMIN_DETAIL) from None
     if not removed:
         raise HTTPException(status_code=404, detail=f"Member not found: {user_id}")
     _audit(
@@ -678,6 +691,99 @@ def offboard_member(
         tenant_id=tenant_id,
         actor_id=actor_id,
         action="member.offboarded",
+        target=user_id,
+        detail={"user_id": user_id},
+    )
+
+
+# ---------------------------------------------------------------------------
+# Tenant administrators (#7807)
+# ---------------------------------------------------------------------------
+
+def _require_tenant_administrator(auth_data: Dict[str, Any]) -> str:
+    """Require the caller to administer the tenant themselves.
+
+    Granting or revoking the administrator flag hands out (or takes back) every permission in
+    the tenant, so a role grant such as ``members:edit`` is not enough: only an administrator
+    may make or unmake another.
+
+    Args:
+        auth_data: The dict returned by ``validate_authentication``.
+
+    Returns:
+        The acting user id.
+
+    Raises:
+        HTTPException: 403 when the caller holds no ``members:edit`` or is not an administrator.
+    """
+    actor_id = enforce_permission(db, auth_data, Resource.MEMBERS, Action.EDIT)
+    if not db.is_user_tenant_admin(auth_data["tenant_id"], actor_id):
+        raise HTTPException(
+            status_code=403,
+            detail="Only a workspace administrator can change who administers it",
+        )
+    return actor_id
+
+
+@router.put("/{tenant_slug}/members/{user_id}/administrator")
+def grant_member_administrator(
+    tenant_slug: str,
+    user_id: str,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> Dict[str, Any]:
+    """Make a member a tenant administrator (#7807).
+
+    The person must already be a member — invite them first (``POST …/members``, which is
+    seat-gated); this never adds anyone to the tenant. Idempotent: granting it to an existing
+    administrator changes nothing and records nothing. A grant is recorded in the access
+    ledger as ``member.admin_granted``.
+
+    :raises HTTPException: 403 unless the caller administers the tenant, 404 when the user is
+        not a member of it.
+    """
+    actor_id = _require_tenant_administrator(auth_data)
+    tenant_id = auth_data["tenant_id"]
+    granted = db.grant_tenant_administrator(tenant_id, user_id)
+    if granted is None:
+        raise HTTPException(status_code=404, detail=f"Member not found: {user_id}")
+    if granted:
+        _audit(
+            auth_data,
+            tenant_id=tenant_id,
+            actor_id=actor_id,
+            action="member.admin_granted",
+            target=user_id,
+            detail={"user_id": user_id},
+        )
+    return {"user_id": user_id, "is_admin": True}
+
+
+@router.delete("/{tenant_slug}/members/{user_id}/administrator", status_code=204)
+def revoke_member_administrator(
+    tenant_slug: str,
+    user_id: str,
+    auth_data: Dict[str, Any] = Depends(validate_authentication),
+) -> None:
+    """Take the tenant-administrator flag away from a member, keeping their membership (#7807).
+
+    Recorded in the access ledger as ``member.admin_revoked``.
+
+    :raises HTTPException: 403 unless the caller administers the tenant, 404 when the user is
+        not an administrator, 409 when they are the tenant's only administrator.
+    """
+    actor_id = _require_tenant_administrator(auth_data)
+    tenant_id = auth_data["tenant_id"]
+    try:
+        revoked = db.revoke_tenant_administrator(tenant_id, user_id)
+    except LastTenantAdministratorError:
+        raise HTTPException(status_code=409, detail=_LAST_ADMIN_DETAIL) from None
+    if not revoked:
+        raise HTTPException(status_code=404, detail=f"Administrator not found: {user_id}")
+    _audit(
+        auth_data,
+        tenant_id=tenant_id,
+        actor_id=actor_id,
+        action="member.admin_revoked",
         target=user_id,
         detail={"user_id": user_id},
     )

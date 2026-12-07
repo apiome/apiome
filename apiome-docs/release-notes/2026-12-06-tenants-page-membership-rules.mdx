@@ -1,0 +1,38 @@
+---
+slug: tenants-page-membership-rules
+title: "The Tenants page follows the workspace's membership rules"
+description: "Adding and removing members on Tenants now checks seats and audits."
+authors: [apiome]
+---
+
+**Security fix.** Adding, promoting and removing people from a tenant's **Manage** drawer on the
+**Tenants** page now goes through the same checks as **Members & roles**.
+
+{/* truncate */}
+
+## Fixed
+
+- **The member-seat limit was skipped.** **Add member** on the **Tenants** page added the person
+  even when every seat in the licence was taken. It now refuses with the same message as
+  **Members & roles**: every member seat is in use.
+- **Nothing reached the audit log.** Adding, promoting, demoting and removing members there now
+  appears in the access audit log, as *invited*, *made an administrator*, *took administrator
+  rights from* and *offboarded*.
+- **A removed member kept their role.** **Remove** took away the membership but not the role, so
+  someone added back regained it — for example **Owner**. Removing someone now drops their
+  membership, role and administrator rights together.
+- **A removed administrator kept full access.** Removing someone who was also an administrator
+  could leave them able to do everything in the workspace. It no longer can.
+- **The last administrator could be removed.** A workspace's only administrator can no longer be
+  removed or lose the **Administrator** role: make someone else an administrator first.
+- **E-mail addresses were matched case by case.** `Jane@Example.com` now finds the account
+  `jane@example.com`.
+
+## For API users
+
+Two new endpoints make and unmake a tenant administrator:
+`PUT /v1/access/{tenant_slug}/members/{user_id}/administrator` and
+`DELETE /v1/access/{tenant_slug}/members/{user_id}/administrator`. Only a tenant administrator may
+call them, and the person must already be a member. Offboarding (`DELETE …/members/{user_id}`) and
+the revoke answer `409` for the tenant's only administrator. See the
+[Access reference](/reference/rest/access).

@@ -17,6 +17,15 @@
  *   GET    /api/access/members/export         -> GET    /v1/access/{slug}/members/export (CSV)
  *   POST   /api/access/members/import?dryRun=true -> POST /v1/access/{slug}/members/import (multipart)
  *   GET    /api/access/permissions/me         -> GET    /v1/access/{slug}/permissions/me
+ *   PUT    /api/access/members/{userId}/administrator -> PUT /v1/access/{slug}/members/{userId}/administrator
+ *
+ * ### Another tenant than the current one (#7807)
+ *
+ * The Tenants page manages every workspace the viewer administers, not only the current one,
+ * so a request may name its tenant in the {@link ACCESS_TENANT_HEADER} header (a tenant id). The
+ * proxy only turns that id into a slug: whether the viewer may act in that tenant is decided
+ * by apiome-rest, which authorizes the signed-in user against the slug in the URL exactly as
+ * it does for the current tenant.
  */
 
 import { NextRequest, NextResponse } from 'next/server';
@@ -24,6 +33,7 @@ import { getAuthSession } from '@lib/auth/server-session';
 import jwt from 'jsonwebtoken';
 import { getTenantById } from '@lib/db/helper';
 import { getJwtSigningSecret } from '@lib/rest-auth';
+import { ACCESS_TENANT_HEADER, isTenantId } from '@lib/access-tenant';
 
 const REST_API_BASE_URL = process.env.NEXT_PUBLIC_REST_API_BASE_URL || 'http://localhost:8000/v1';
 
@@ -54,8 +64,13 @@ function createAuthHeaders(user: SessionUser): Record<string, string> {
   return { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` };
 }
 
-/** Resolve the session + current tenant slug, or return an error response to send back verbatim. */
-async function resolveContext(): Promise<
+/**
+ * Resolve the session + tenant slug, or return an error response to send back verbatim.
+ *
+ * @param requestedTenantId The tenant named by {@link ACCESS_TENANT_HEADER}, or `null` for the
+ *   session's current tenant.
+ */
+async function resolveContext(requestedTenantId: string | null): Promise<
   | { ok: true; headers: Record<string, string>; tenantSlug: string }
   | { ok: false; response: NextResponse }
 > {
@@ -64,10 +79,14 @@ async function resolveContext(): Promise<
     return { ok: false, response: NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 }) };
   }
   const user = session.user as SessionUser;
-  if (!user.current_tenant_id) {
+  if (requestedTenantId !== null && !isTenantId(requestedTenantId)) {
+    return { ok: false, response: NextResponse.json({ success: false, error: 'Invalid tenant id' }, { status: 400 }) };
+  }
+  const tenantId = requestedTenantId ?? user.current_tenant_id;
+  if (!tenantId) {
     return { ok: false, response: NextResponse.json({ success: false, error: 'No tenant selected' }, { status: 400 }) };
   }
-  const tenant = await getTenantById(user.current_tenant_id);
+  const tenant = await getTenantById(tenantId);
   if (!tenant || !tenant.slug) {
     return { ok: false, response: NextResponse.json({ success: false, error: 'Tenant not found' }, { status: 404 }) };
   }
@@ -88,7 +107,7 @@ async function forward(
   withBody: boolean,
 ): Promise<NextResponse> {
   try {
-    const ctx = await resolveContext();
+    const ctx = await resolveContext(request.headers.get(ACCESS_TENANT_HEADER));
     if (!ctx.ok) return ctx.response;
 
     const subPath = segments.map(encodeURIComponent).join('/');
@@ -110,6 +129,13 @@ async function forward(
     }
 
     const response = await fetch(url, init);
+
+    // 204 No Content (delete / offboard / revoke) carries no body, whatever its content type:
+    // a `Response` with a 204 status and any body at all throws.
+    if (response.status === 204) {
+      return new NextResponse(null, { status: 204 });
+    }
+
     const contentType = response.headers.get('content-type') || '';
 
     // CSV (audit export) and any other non-JSON payloads are passed straight through.
@@ -124,11 +150,6 @@ async function forward(
             : {}),
         },
       });
-    }
-
-    // 204 No Content (delete / offboard) carries no body.
-    if (response.status === 204) {
-      return new NextResponse(null, { status: 204 });
     }
 
     const data = await response.json();

@@ -31,11 +31,9 @@ import {
   requireTenantMember,
   requireTenantPermission,
   NOT_FOUND,
-  tenantOfAdministratorRecord,
   tenantOfApiKey,
   tenantOfClass,
   tenantOfClasses,
-  tenantOfMemberRecord,
   tenantOfVersion,
   type Refusal,
 } from '../auth/action-guard';
@@ -131,24 +129,9 @@ export async function updateTenant(...args: Parameters<typeof helper.updateTenan
   return guarded(requireTenantAdmin(args[0]), () => helper.updateTenant(...args));
 }
 
-export async function addTenantAdministrator(...args: Parameters<typeof helper.addTenantAdministrator>) {
-  return guarded(requireTenantAdmin(args[0]), () => helper.addTenantAdministrator(...args));
-}
-
-export async function addTenantUser(...args: Parameters<typeof helper.addTenantUser>) {
-  return guarded(requireTenantAdmin(args[0]), () => helper.addTenantUser(...args));
-}
-
-export async function removeTenantAdministrator(...args: Parameters<typeof helper.removeTenantAdministrator>) {
-  return guarded(
-    tenantOfAdministratorRecord(args[0]).then(requireTenantAdmin),
-    () => helper.removeTenantAdministrator(...args)
-  );
-}
-
-export async function removeTenantUser(...args: Parameters<typeof helper.removeTenantUser>) {
-  return guarded(tenantOfMemberRecord(args[0]).then(requireTenantAdmin), () => helper.removeTenantUser(...args));
-}
+// Adding and removing members and administrators is not a server action (#7807): the Tenants
+// page calls `/api/access/members`, so apiome-rest keeps the seat limit, the access ledger, the
+// offboarding cleanup and the last administrator.
 
 // ---- Projects (each checks the session, tenant and projects:* grant itself) ---------------------
 

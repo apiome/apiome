@@ -392,67 +392,6 @@ describe('Database Helper - Tenant Functions', () => {
     expect(users[0].email).toBe('user1@example.com');
   });
 
-  test('addTenantAdministrator should add admin', async () => {
-    const { addTenantAdministrator } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'user-1', email: 'admin@example.com' }]
-    });
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'admin-1', tenant_id: 'tenant-1', user_id: 'user-1' }]
-    });
-
-    const result = await addTenantAdministrator('tenant-1', 'admin@example.com');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(true);
-    expect(mockQuery).toHaveBeenCalled();
-  });
-
-  test('addTenantUser should add user', async () => {
-    const { addTenantUser } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'user-1', email: 'user@example.com' }]
-    });
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'tu-1', tenant_id: 'tenant-1', user_id: 'user-1' }]
-    });
-
-    const result = await addTenantUser('tenant-1', 'user@example.com');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(true);
-  });
-
-  test('removeTenantAdministrator should remove admin', async () => {
-    const { removeTenantAdministrator } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValue({ rows: [] });
-
-    const result = await removeTenantAdministrator('admin-1');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(true);
-    expect(mockQuery).toHaveBeenCalledWith(
-      expect.stringContaining('DELETE FROM apiome.tenant_administrators'),
-      ['admin-1']
-    );
-  });
-
-  test('removeTenantUser should remove user', async () => {
-    const { removeTenantUser } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValue({ rows: [] });
-
-    const result = await removeTenantUser('tu-1');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(true);
-  });
-
   test('updateTenant should update tenant info', async () => {
     const { updateTenant } = await import('../lib/db/helper');
 
@@ -1276,18 +1215,6 @@ describe('Database Helper - Error Handling', () => {
 
     expect(result).toBeDefined();
     expect(typeof result).toBe('string');
-  });
-
-  test('should handle missing user in addTenantAdministrator', async () => {
-    const { addTenantAdministrator } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValue({ rows: [] });
-
-    const result = await addTenantAdministrator('tenant-1', 'nonexistent@example.com');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(false);
-    expect(parsed.error).toBeDefined();
   });
 
   test('should handle errors in createProject', async () => {
@@ -2334,23 +2261,6 @@ describe('Database Helper - Validation and Constraints', () => {
     mockQuery = db.query as jest.Mock;
     mockQuery.mockReset();
     mockAuthenticatedSession();
-  });
-
-  test('should validate email format in user operations', async () => {
-    const { addTenantUser } = await import('../lib/db/helper');
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'user-1', email: 'valid@example.com' }]
-    });
-
-    mockQuery.mockResolvedValueOnce({
-      rows: [{ id: 'tu-1' }]
-    });
-
-    const result = await addTenantUser('tenant-1', 'valid@example.com');
-    const parsed = JSON.parse(result);
-
-    expect(parsed.success).toBe(true);
   });
 
   test('should validate slug format in project creation', async () => {

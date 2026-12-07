@@ -6,15 +6,12 @@ import { toast } from '../../../components/ui/toast';
 
 import { useAuthSession } from '@lib/auth/session-client';
 import {
-  addTenantAdministrator,
-  addTenantUser,
   getTenantsAdministratedByUser,
   getTenantsForUser,
   getTenantUsers,
-  removeTenantAdministrator,
-  removeTenantUser,
   updateTenant,
 } from '../../../../../lib/db/helper-actions';
+import { describeLicenseError } from './licenseErrors';
 
 import { Button } from '@/app/components/ui/Button';
 import PageHeader from '@/app/components/shell/PageHeader';
@@ -39,6 +36,12 @@ import {
   type TenantRow,
   type TenantUserRecord,
 } from '@/app/components/ade/tenants';
+import {
+  addTenantMember,
+  grantTenantAdministrator,
+  removeTenantMember,
+  revokeTenantAdministrator,
+} from '@/app/components/ade/tenants/tenantMembersApi';
 
 /**
  * Tenants — `/ade/dashboard/tenants` (HIVE-5.1, #5304).
@@ -102,6 +105,20 @@ function readEnvelope(raw: string, fallback: string): string | null {
   } catch {
     return fallback;
   }
+}
+
+/**
+ * Say why a membership write through `/api/access/members` failed (#7807).
+ *
+ * A licence refusal (every seat in use) reads as upgrade guidance; anything else is shown as
+ * apiome-rest said it — "only administrator", "no Apiome account found", a permission denial.
+ *
+ * @param error Whatever the write threw.
+ * @param fallback What to say when it carried no message.
+ * @returns The sentence.
+ */
+function describeWriteFailure(error: unknown, fallback: string): string {
+  return describeLicenseError(error) ?? (error instanceof Error && error.message ? error.message : fallback);
 }
 
 /**
@@ -241,25 +258,28 @@ export default function TenantsPage() {
     [loadTenantsData, tenants]
   );
 
+  // The four membership writes go through apiome-rest (`/api/access/members`, #7807), which
+  // keeps the seat limit, the access ledger, the offboarding cleanup and the last
+  // administrator. They used to be SQL of the page's own that kept none of those.
+
   const handleAddMemberSubmit = React.useCallback(
     async ({ email, isAdmin }: { email: string; isAdmin: boolean }) => {
       if (!overlayTenantId) return 'No tenant selected';
-      const userFailure = readEnvelope(
-        await addTenantUser(overlayTenantId, email),
-        'Failed to add member'
-      );
-      if (userFailure) return userFailure;
+      let userId: string;
+      try {
+        userId = await addTenantMember(overlayTenantId, email);
+      } catch (error) {
+        return describeWriteFailure(error, 'Failed to add member');
+      }
 
       if (isAdmin) {
-        const adminFailure = readEnvelope(
-          await addTenantAdministrator(overlayTenantId, email),
-          'Failed to add administrator role'
-        );
-        // The membership landed even though the role did not, so the list is reloaded
-        // before reporting: the reader should see the half that worked.
-        if (adminFailure) {
+        try {
+          await grantTenantAdministrator(overlayTenantId, userId);
+        } catch (error) {
+          // The membership landed even though the role did not, so the list is reloaded
+          // before reporting: the reader should see the half that worked.
           await loadTenantsData();
-          return adminFailure;
+          return describeWriteFailure(error, 'Failed to add administrator role');
         }
       }
 
@@ -273,18 +293,17 @@ export default function TenantsPage() {
     async ({ member, isAdmin }: { member: TenantMember; isAdmin: boolean }) => {
       if (!overlayTenantId) return 'No tenant selected';
 
-      if (isAdmin && !member.isAdmin) {
-        const failure = readEnvelope(
-          await addTenantAdministrator(overlayTenantId, member.email),
-          'Failed to add administrator role'
+      try {
+        if (isAdmin && !member.isAdmin) {
+          await grantTenantAdministrator(overlayTenantId, member.userId);
+        } else if (!isAdmin && member.isAdmin) {
+          await revokeTenantAdministrator(overlayTenantId, member.userId);
+        }
+      } catch (error) {
+        return describeWriteFailure(
+          error,
+          isAdmin ? 'Failed to add administrator role' : 'Failed to remove administrator role'
         );
-        if (failure) return failure;
-      } else if (!isAdmin && member.isAdmin && member.adminRecordId) {
-        const failure = readEnvelope(
-          await removeTenantAdministrator(member.adminRecordId),
-          'Failed to remove administrator role'
-        );
-        if (failure) return failure;
       }
 
       await loadTenantsData();
@@ -295,29 +314,18 @@ export default function TenantsPage() {
 
   const handleRemoveMember = React.useCallback(
     async (member: TenantMember) => {
-      // Both roles have to go, and the admin row goes first: a failure part-way then leaves
-      // the person a member rather than an administrator of a tenant they were removed from.
-      if (member.adminRecordId) {
-        const failure = readEnvelope(
-          await removeTenantAdministrator(member.adminRecordId),
-          'Failed to remove administrator role'
-        );
-        if (failure) return failure;
-      }
-      if (member.userRecordId) {
-        const failure = readEnvelope(
-          await removeTenantUser(member.userRecordId),
-          'Failed to remove member'
-        );
-        if (failure) {
-          await loadTenantsData();
-          return failure;
-        }
+      if (!overlayTenantId) return 'No tenant selected';
+      // One call: apiome-rest drops the membership, the role assignment and the administrator
+      // row together, so someone added back later does not regain their old role.
+      try {
+        await removeTenantMember(overlayTenantId, member.userId);
+      } catch (error) {
+        return describeWriteFailure(error, 'Failed to remove member');
       }
       await loadTenantsData();
       return null;
     },
-    [loadTenantsData]
+    [loadTenantsData, overlayTenantId]
   );
 
   // ---- overlay helpers ----------------------------------------------------------------
