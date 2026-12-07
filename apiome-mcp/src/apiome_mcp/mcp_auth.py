@@ -62,7 +62,6 @@ from pydantic import BaseModel, ConfigDict, Field
 from apiome_mcp.capability_policy import PrefetchedToolPolicy, prefetched_policy_from_row
 from apiome_mcp.database_pool import get_db_pool
 from apiome_mcp.effective_policy import KeyCapabilitySnapshot
-from apiome_mcp.http_credential_middleware import get_http_bearer_from_context
 from apiome_mcp.key_cache import CachedKey, LastUsedThrottle, VerifiedKeyCache
 from apiome_mcp.scope import Scope, parse_scope_json
 from apiome_mcp.settings import get_settings
@@ -393,19 +392,13 @@ def _configured_stdio_key() -> str | None:
 async def presented_mcp_api_key(ctx: Context | None, *, headers: dict[str, str]) -> str | None:
     """Return the MCP key presented with this request, or ``None``.
 
-    HTTP ``Authorization`` first, then ``params._meta``, then the Bearer stashed from
-    streamable HTTP middleware when headers omit it (#3011). On stdio only, falls back to
+    HTTP ``Authorization`` first, then ``params._meta``; both belong to the message in flight
+    (a session-opener stash would outlive that message, #7635). On stdio only, falls back to
     ``APIOME_MCP_API_KEY``.
     """
     rc = ctx.request_context if ctx is not None else None
     meta = rc.meta if rc else None
     raw = extract_raw_mcp_api_key(http_headers=headers, request_meta=meta)
-    if raw is None and ctx is not None:
-        try:
-            raw = await get_http_bearer_from_context(ctx)
-        except RuntimeError:
-            # No MCP session (a direct in-process call): there is no stash to read.
-            raw = None
     if raw is None and not on_http_request():
         raw = _configured_stdio_key()
     return raw

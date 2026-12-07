@@ -64,7 +64,6 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.database_pool import get_db_pool
-from apiome_mcp.http_credential_middleware import get_http_bearer_from_context
 from apiome_mcp.key_cache import CachedKey, LastUsedThrottle, VerifiedKeyCache
 from apiome_mcp.mcp_auth import extract_raw_mcp_api_key
 
@@ -470,8 +469,8 @@ async def resolve_agent_key_in_context(ctx: Context, secret: str) -> AgentKey:
 async def _presented_secret(ctx: Context | None) -> str | None:
     """Return the agent key presented with this request, if any.
 
-    HTTP ``Authorization`` first, then ``params._meta`` (for transports without headers), then the
-    Bearer stashed by :class:`~apiome_mcp.http_credential_middleware.HttpCredentialExtractionMiddleware`.
+    HTTP ``Authorization`` first, then ``params._meta`` (for transports without headers). Both are
+    read from the message in flight: nothing from the session's opening request may stand in (#7635).
     """
     headers = get_http_headers(include={"authorization"})
     meta = None
@@ -479,8 +478,6 @@ async def _presented_secret(ctx: Context | None) -> str | None:
         request_context = ctx.request_context
         meta = request_context.meta if request_context else None
     secret = extract_raw_mcp_api_key(http_headers=headers, request_meta=meta)
-    if secret is None and ctx is not None:
-        secret = await get_http_bearer_from_context(ctx)
     return secret
 
 

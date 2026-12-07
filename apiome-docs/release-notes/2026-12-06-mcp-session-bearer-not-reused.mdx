@@ -1,0 +1,16 @@
+---
+slug: mcp-session-bearer-not-reused
+title: "MCP: a session id no longer stands in for its key"
+description: "Each tools/call is authorized by the key it presents, not the key that opened the session."
+authors: [apiome]
+---
+
+**Fixed.** A client that opened an `/agent/mcp` session with `Authorization: Bearer K` could later send a
+`tools/call` carrying only `Mcp-Session-Id` and be authorized as `K`, so the session id acted as a credential.
+
+{/* truncate */}
+
+- Every message is now authorized by the `Authorization` header or `_meta` key it carries itself; a call with
+  neither is refused.
+- Clients that send the key on every request, as MCP clients normally do, are unaffected.
+- apiome-mcp 0.22.4.

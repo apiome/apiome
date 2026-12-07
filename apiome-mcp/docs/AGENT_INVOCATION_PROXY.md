@@ -44,7 +44,7 @@ sequenceDiagram
 
 Both apps are mounted by [`http_app.build_http_app`](../src/apiome_mcp/http_app.py) and never
 share a `tools/list` ([AGX_COORDINATION.md](AGX_COORDINATION.md)). The agent app runs, in order,
-the bearer stash, `AgentAccessMiddleware` ([AGENT_ACCESS.md](AGENT_ACCESS.md)),
+the protocol-version gate, `AgentAccessMiddleware` ([AGENT_ACCESS.md](AGENT_ACCESS.md)),
 `AgentQuotaMiddleware` ([AGENT_QUOTAS.md](AGENT_QUOTAS.md)), and then the toolset provider.
 
 ## What is served

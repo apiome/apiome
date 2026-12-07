@@ -138,8 +138,6 @@ def test_serve_http_runs_catalog_and_agent_streamable_http(monkeypatch: pytest.M
     agent_paths = {getattr(route, "path", None) for route in mounts["/agent"].app.routes}
     assert {"/mcp", "/health"} <= catalog_paths
     assert "/mcp" in agent_paths
-    for mounted in mounts.values():
-        assert any(mw.cls.__name__ == "HttpCredentialExtractionMiddleware" for mw in mounted.app.user_middleware)
     get_settings.cache_clear()
 
 
