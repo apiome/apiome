@@ -215,8 +215,10 @@ def _list_callbacks(compiled: CompiledSpec, dispatcher: CallbackDispatcher | Non
     )
 
 
-def _list_deliveries(request: Request, dispatcher: CallbackDispatcher | None) -> Response:
-    """Serve the recent delivery records, newest last.
+def _list_deliveries(
+    request: Request, dispatcher: CallbackDispatcher | None, scope: tuple[str, str, str]
+) -> Response:
+    """Serve the recent delivery records of this version only, newest last.
 
     Query parameters:
         ``callback`` — restrict to one definition's deliveries.
@@ -232,13 +234,14 @@ def _list_deliveries(request: Request, dispatcher: CallbackDispatcher | None) ->
             limit = max(0, min(int(raw_limit), _MAX_DELIVERIES_LIMIT))
         except ValueError:
             limit = None
-    records = dispatcher.log.recent(limit, callback=callback.strip() if callback else None)
+    records = dispatcher.log.recent(limit, callback=callback.strip() if callback else None, scope=scope)
     return JSONResponse({"enabled": True, "deliveries": [record.as_dict() for record in records]})
 
 
 async def _trigger_callback(
     request: Request,
     *,
+    scope: tuple[str, str, str],
     name: str,
     compiled: CompiledSpec,
     instance: str,
@@ -293,6 +296,7 @@ async def _trigger_callback(
             destination=requested,
             trigger="manual",
             session=parse_mock_session_token(request),
+            scope=scope,
             payload_override=body.get("payload"),
             has_payload_override="payload" in body,
         ),
@@ -373,7 +377,7 @@ async def handle_lifecycle_request(
                 instance=instance,
                 allow=["GET", "HEAD"],
             )
-        return _list_deliveries(request, dispatcher)
+        return _list_deliveries(request, dispatcher, (tenant, project, version))
 
     if relative_path.startswith(f"{_CALLBACKS_PATH}/") and relative_path.endswith(_TRIGGER_SUFFIX):
         name = relative_path[len(_CALLBACKS_PATH) + 1 : -len(_TRIGGER_SUFFIX)]
@@ -390,6 +394,7 @@ async def handle_lifecycle_request(
                 compiled=compiled,
                 instance=instance,
                 dispatcher=dispatcher,
+                scope=(tenant, project, version),
             )
 
     return not_found(

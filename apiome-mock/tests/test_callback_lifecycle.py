@@ -280,7 +280,7 @@ def test_deliveries_are_visible_after_the_triggering_request(
     assert record["callback"] == "order-created"
     assert record["outcome"] == "delivered"
     assert record["trigger"] == "POST /orders"
-    assert record["destination"] == DESTINATION
+    assert record["destination"] == "https://hooks.example.com/…"
     assert [attempt["attempt"] for attempt in record["attempts"]] == [1]
 
 
@@ -478,3 +478,23 @@ def test_a_portable_runtime_defaults_to_no_outbound_delivery() -> None:
     with TestClient(app, raise_server_exceptions=False) as client:
         assert client.get(f"{CONTROL}/callbacks").json()["enabled"] is False
         assert CALLBACK_HEADER not in client.post(f"{BASE}/orders", json={"id": "x"}).headers
+
+
+# ---------------------------------------------------------------------------
+# Tenant isolation (#7725)
+# ---------------------------------------------------------------------------
+
+
+def test_deliveries_never_leak_across_tenants_or_versions(mock_client: TestClient) -> None:
+    other = "/rival/orders/1.0.0"
+    mock_client.post(f"{BASE}/orders", json={"id": "mine"}, headers={"X-Mock-Session": "my-secret-token"})
+    mock_client.post(f"{other}/orders", json={"id": "theirs"}, headers={"X-Mock-Session": "their-secret-token"})
+    mock_client.post("/demo/orders/2.0.0/orders", json={"id": "v2"})
+
+    mine = mock_client.get(f"{CONTROL}/callbacks/deliveries").json()["deliveries"]
+    theirs = mock_client.get(f"{other}/__mock__/callbacks/deliveries").json()["deliveries"]
+    assert len(mine) == 1 and len(theirs) == 1
+    assert mine[0]["id"] != theirs[0]["id"]
+    # The raw session token is never served, only its digest.
+    assert "secret-token" not in str(mine) + str(theirs)
+    assert mine[0]["session"] and mine[0]["session"] != theirs[0]["session"]

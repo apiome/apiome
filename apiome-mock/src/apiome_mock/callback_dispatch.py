@@ -31,7 +31,7 @@ from __future__ import annotations
 import asyncio
 import json
 import time
-from collections import deque
+from collections import OrderedDict, deque
 from dataclasses import dataclass, field
 from typing import Any, Awaitable, Callable, Literal, Mapping, Protocol
 from urllib.parse import urlsplit, urlunsplit
@@ -40,6 +40,7 @@ import httpx
 import structlog
 from app.mock_match import MatchContext
 from app.mock_template import RenderBudget, RenderEnv, TemplateLimitError, make_rng, render_text, render_value
+from app.pact_capture import mock_session_digest
 from app.ssrf_guard import SSRFError, build_guarded_async_client, validate_url, validate_url_policy
 
 from apiome_mock.callbacks import CallbackDefinition
@@ -79,6 +80,12 @@ CALLBACK_URL_HEADER = "X-Mock-Callback-Url"
 
 #: Delivery records held per runtime before the oldest is dropped.
 DEFAULT_DELIVERY_LOG_SIZE = 100
+
+#: Versions whose delivery logs are kept at once; the least recently used one is dropped first.
+MAX_LOGGED_SCOPES = 256
+
+#: The ``(tenant, project, version)`` a delivery belongs to.
+Scope = tuple[str, str, str]
 
 #: Terminal outcomes of one delivery.
 Outcome = Literal["delivered", "failed", "rejected", "invalid-payload", "render-failed", "error"]
@@ -173,7 +180,10 @@ class DeliveryRecord:
         trigger: What fired the delivery — an operation key, or ``"manual"``.
         status: Status of the final attempt, when there was one.
         attempts: Every attempt made, in order.
-        session: The ``X-Mock-Session`` token of the triggering request, when present.
+        session: A short digest of the triggering request's ``X-Mock-Session`` token, when present.
+            The raw token is the only thing protecting that caller's stateful session, so it is
+            never stored or served.
+        scope: The ``(tenant, project, version)`` the delivery belongs to; never rendered.
     """
 
     id: str
@@ -187,6 +197,7 @@ class DeliveryRecord:
     status: int | None = None
     attempts: tuple[DeliveryAttempt, ...] = ()
     session: str | None = None
+    scope: Scope = ("", "", "")
 
     @property
     def delivered(self) -> bool:
@@ -208,6 +219,28 @@ class DeliveryRecord:
             "session": self.session,
             "attempts": [attempt.as_dict() for attempt in self.attempts],
         }
+
+
+def redact_destination_path(url: str) -> str:
+    """Return a destination safe to serve to a reader: origin only, path hidden.
+
+    Webhook URLs often keep their secret in the path (``/hooks/T000/B000/xxxx``), so on top of
+    the query and fragment the path is replaced by a ``/…`` marker.
+
+    Args:
+        url: The delivery target.
+
+    Returns:
+        ``scheme://host[:port]`` plus ``/…`` when a path was present, or the input unchanged when
+        it cannot be parsed.
+    """
+    try:
+        parts = urlsplit(url)
+    except ValueError:  # pragma: no cover - urlsplit is extremely permissive
+        return url
+    if not parts.scheme or not parts.netloc:
+        return url
+    return urlunsplit((parts.scheme, parts.netloc, "/…" if parts.path.strip("/") else "", "", ""))
 
 
 def redact_destination(url: str) -> str:
@@ -233,21 +266,28 @@ def redact_destination(url: str) -> str:
 
 
 class DeliveryLog:
-    """A bounded, in-order record of the runtime's most recent callback deliveries.
+    """Bounded, in-order records of the runtime's most recent callback deliveries, per version.
 
     The log is what makes delivery outcomes *assertable* rather than merely printed: a test drives
     the triggering request, then reads ``__mock__/callbacks/deliveries`` and checks the exact
     attempt timeline. It is deliberately in-memory and bounded — a mock's observability should
     never become a place data accumulates.
+
+    One bounded deque is kept per ``(tenant, project, version)`` scope, and the scopes themselves
+    sit in an LRU. A reader sees only its own version's records, and a busy tenant can neither read
+    nor evict anybody else's.
     """
 
-    def __init__(self, max_records: int = DEFAULT_DELIVERY_LOG_SIZE) -> None:
-        """Create a log holding at most ``max_records`` deliveries.
+    def __init__(self, max_records: int = DEFAULT_DELIVERY_LOG_SIZE, max_scopes: int = MAX_LOGGED_SCOPES) -> None:
+        """Create a log.
 
         Args:
-            max_records: Records kept before the oldest is discarded (at least 1).
+            max_records: Records kept per scope before the oldest is discarded (at least 1).
+            max_scopes: Scopes kept before the least recently used is dropped (at least 1).
         """
-        self._records: deque[DeliveryRecord] = deque(maxlen=max(1, max_records))
+        self._max_records = max(1, max_records)
+        self._max_scopes = max(1, max_scopes)
+        self._scopes: OrderedDict[Scope, deque[DeliveryRecord]] = OrderedDict()
         self._sequence = 0
 
     def next_id(self) -> str:
@@ -263,28 +303,50 @@ class DeliveryLog:
         return f"delivery-{self._sequence}"
 
     def record(self, record: DeliveryRecord) -> DeliveryRecord:
-        """Append one record and return it unchanged (for call-site chaining)."""
-        self._records.append(record)
+        """Append one record to its scope's log and return it unchanged (for call-site chaining)."""
+        records = self._scopes.get(record.scope)
+        if records is None:
+            records = self._scopes[record.scope] = deque(maxlen=self._max_records)
+            while len(self._scopes) > self._max_scopes:
+                self._scopes.popitem(last=False)
+        else:
+            self._scopes.move_to_end(record.scope)
+        records.append(record)
         return record
 
-    def recent(self, limit: int | None = None, *, callback: str | None = None) -> tuple[DeliveryRecord, ...]:
+    def recent(
+        self,
+        limit: int | None = None,
+        *,
+        callback: str | None = None,
+        scope: Scope | None = None,
+    ) -> tuple[DeliveryRecord, ...]:
         """Return recorded deliveries, newest last.
 
         Args:
             limit: Maximum records to return (the most recent ones); ``None`` for all.
             callback: Return only records for this definition name when given.
+            scope: Return only this version's records. ``None`` spans every scope (in-process
+                inspection only; no served route does that).
 
         Returns:
             The selected records in delivery order.
         """
-        records = [record for record in self._records if callback is None or record.callback == callback]
+        if scope is not None:
+            pool: list[DeliveryRecord] = list(self._scopes.get(scope, ()))
+        else:
+            pool = sorted(
+                (r for records in self._scopes.values() for r in records),
+                key=lambda r: int(r.id.rsplit("-", 1)[-1]),
+            )
+        records = [record for record in pool if callback is None or record.callback == callback]
         if limit is not None:
             records = records[-limit:] if limit > 0 else []
         return tuple(records)
 
     def clear(self) -> None:
         """Drop every recorded delivery (the identifier counter keeps advancing)."""
-        self._records.clear()
+        self._scopes.clear()
 
 
 class HttpxCallbackTransport:
@@ -351,6 +413,7 @@ class DispatchRequest:
         trigger: What fired this delivery (an operation key, or ``"manual"``).
         session: The triggering request's ``X-Mock-Session`` token, when present.
         payload_override: A payload supplied by an explicit trigger, replacing the template.
+        scope: The ``(tenant, project, version)`` being served; stamped on the delivery record.
     """
 
     ctx: MatchContext | None = None
@@ -362,6 +425,7 @@ class DispatchRequest:
     session: str | None = None
     payload_override: Any = None
     has_payload_override: bool = False
+    scope: Scope = ("", "", "")
 
 
 _EMPTY_CTX = MatchContext(method="", path_params={}, query={}, headers={}, body=None, body_present=False)
@@ -439,7 +503,7 @@ class CallbackDispatcher:
         """
         record_id = self.log.next_id()
         target = definition.authorized_destination(request.destination)
-        redacted = redact_destination(target if target is not None else (request.destination or ""))
+        redacted = redact_destination_path(target if target is not None else (request.destination or ""))
 
         def _finish(
             outcome: Outcome,
@@ -458,7 +522,8 @@ class CallbackDispatcher:
                 destination=redacted,
                 method=definition.method,
                 trigger=request.trigger,
-                session=request.session,
+                session=mock_session_digest(request.session),
+                scope=request.scope,
                 status=status,
                 attempts=attempts,
             )

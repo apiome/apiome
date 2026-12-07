@@ -748,6 +748,7 @@ async def serve_compiled_request(
             operation_key=trace.operation.key,
             path_params=trace.path_params,
             dispatcher=callback_dispatcher,
+            scope=(tenant, project, version),
         )
     return response
 
@@ -760,6 +761,7 @@ async def _fire_callbacks(
     operation_key: str,
     path_params: Mapping[str, str],
     dispatcher: CallbackDispatcher,
+    scope: tuple[str, str, str],
 ) -> None:
     """Deliver every callback the served response fires, then stamp the outcome on it.
 
@@ -777,6 +779,7 @@ async def _fire_callbacks(
         operation_key: The canonical key of the operation that was served.
         path_params: Path template parameters, for ``{{request.path.<name>}}`` templates.
         dispatcher: The deployment's dispatcher.
+        scope: The ``(tenant, project, version)`` served; stamped on each delivery record.
     """
     fired = [
         definition
@@ -807,6 +810,7 @@ async def _fire_callbacks(
                 destination=requested,
                 trigger=operation_key,
                 session=session_token,
+                scope=scope,
             ),
         )
         outcomes.append(f"{record.callback}={record.outcome}")
