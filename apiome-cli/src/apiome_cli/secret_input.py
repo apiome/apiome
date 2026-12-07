@@ -55,9 +55,15 @@ def read_secret_file(path: str | None, *, label: str) -> str | None:
     else:
         resolved = Path(path).expanduser()
         try:
-            raw = resolved.read_text(encoding="utf-8")[: _MAX_SECRET_BYTES + 1]
+            with resolved.open("rb") as handle:
+                data = handle.read(_MAX_SECRET_BYTES + 1)
+            # Oversized input is refused before decoding: the cut may split a character.
+            raw = "x" * (_MAX_SECRET_BYTES + 1) if len(data) > _MAX_SECRET_BYTES else data.decode("utf-8")
         except FileNotFoundError:
             typer.echo(f"{label}: no such file: {resolved}", err=True)
+            raise typer.Exit(EXIT_USAGE) from None
+        except UnicodeDecodeError:
+            typer.echo(f"{label}: {resolved} is not UTF-8 text.", err=True)
             raise typer.Exit(EXIT_USAGE) from None
         except IsADirectoryError:
             typer.echo(f"{label}: not a file: {resolved}", err=True)

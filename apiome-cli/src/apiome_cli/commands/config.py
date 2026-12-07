@@ -17,6 +17,7 @@ from apiome_cli.config import (
     write_user_config_file,
 )
 from apiome_cli.exit_codes import EXIT_USAGE
+from apiome_cli.secret_input import read_secret_file
 from apiome_cli.help_util import group_callback_without_subcommand
 
 app = typer.Typer(
@@ -68,11 +69,28 @@ def set_config(
         typer.Argument(help="Setting name: base-url, tenant, api-key, or session-token."),
     ],
     value: Annotated[
-        str,
-        typer.Argument(help="Value to persist in the user config file."),
-    ],
+        str | None,
+        typer.Argument(
+            help="Value to persist. Prefer --from-file for api-key and session-token: "
+            "a value on the command line lands in shell history and `ps`.",
+        ),
+    ] = None,
+    from_file: Annotated[
+        str | None,
+        typer.Option(
+            "--from-file",
+            metavar="PATH",
+            help="Read the value from PATH, or from stdin with '-' (keeps secrets off the command line).",
+        ),
+    ] = None,
 ) -> None:
     """Persist a default to the user config file."""
+    if value is not None and from_file is not None:
+        _echo_usage("Give the value as an argument or with --from-file, not both.")
+    if from_file is not None:
+        value = read_secret_file(from_file, label="--from-file")
+    if value is None:
+        _echo_usage("A value is required: pass it as an argument or use --from-file PATH (or '-' for stdin).")
     try:
         field_name = resolve_config_cli_key(key)
     except ValueError as exc:

@@ -25,7 +25,7 @@ Subcommands: [`set`](#config-set), [`show`](#config-show), [`unset`](#config-uns
 Persist a default to the user config file.
 
 ```text
-apiome config set [OPTIONS] KEY VALUE
+apiome config set [OPTIONS] KEY [VALUE]
 ```
 
 **Arguments**
@@ -33,7 +33,13 @@ apiome config set [OPTIONS] KEY VALUE
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
 | `KEY` | text | yes | Setting name: base-url, tenant, api-key, or session-token. |
-| `VALUE` | text | yes | Value to persist in the user config file. |
+| `VALUE` | text |  | Value to persist. Prefer --from-file for api-key and session-token: a value on the command line lands in shell history and `ps`. |
+
+**Options**
+
+| Option | Type | Default | Required | Description |
+| --- | --- | --- | --- | --- |
+| `--from-file` | text |  |  | Read the value from PATH, or from stdin with '-' (keeps secrets off the command line). |
 
 ## apiome config show {#config-show}
 
