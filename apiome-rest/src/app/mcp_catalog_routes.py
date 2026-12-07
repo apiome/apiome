@@ -288,6 +288,7 @@ from .models import (
     mcp_version_summary_from_row,
     redact_sensitive_args,
 )
+from .permissions import Action, Resource, enforce_permission
 from .rate_limit import FixedWindowRateLimiter
 
 _logger = logging.getLogger(__name__)
@@ -1077,6 +1078,7 @@ def create_mcp_endpoint(
     name; either way it is uniquified within the tenant by the DB layer. Returns
     the created endpoint with ``201``.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.CREATE)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     actor_id = _require_actor(auth_data)
@@ -1135,6 +1137,7 @@ def update_mcp_endpoint(
     Only the fields present in the request body are applied (the slug is not
     patchable). An empty body is a no-op that returns the current record.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     eid = str(endpoint_id)
@@ -1195,6 +1198,7 @@ def delete_mcp_endpoint(
     teardown summary, or ``404`` when the endpoint is not the caller's tenant's
     (or was already deleted).
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     summary = db.soft_delete_mcp_endpoint(tenant_id, str(endpoint_id))
@@ -1371,6 +1375,7 @@ def publish_mcp_endpoint(
     Raises:
         HTTPException: ``404`` when not the caller's tenant's; ``422`` when a guard fails.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
@@ -1405,6 +1410,7 @@ def unpublish_mcp_endpoint(
     Raises:
         HTTPException: ``404`` when not the caller's tenant's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     _require_tenant_endpoint(auth_data, endpoint_id)
@@ -1442,6 +1448,7 @@ async def discover_mcp_endpoint(
     queued/running, that existing job is returned (with ``deduplicated=True``) and no second
     run starts. Returns ``404`` when the endpoint is not the caller's tenant's.
     """
+    await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     endpoint = await run_in_threadpool(db.get_mcp_endpoint, tenant_id, str(endpoint_id))
@@ -2197,6 +2204,7 @@ def link_mcp_endpoint_source(
 
     404 when the endpoint is not the caller's tenant's; 400 on an unparseable reference.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
     try:
@@ -2270,6 +2278,7 @@ def retire_mcp_endpoint_source(
 
     404 when the source is not this endpoint's, or is already retired.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
     if not db.retire_mcp_endpoint_source(str(endpoint_id), str(source_id)):
@@ -2301,6 +2310,7 @@ def attach_mcp_source_sbom(
     400 when the source is not pinned and no ``subject_digest`` is given (an inventory must name the
     artifact it inventories); 400 on an unrecognized SBOM; 404 when the source is not the caller's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
     source_row = db.get_mcp_endpoint_source(str(endpoint_id), str(source_id))
@@ -2488,6 +2498,7 @@ def recompute_mcp_endpoint_version_lint(
     and the persisted ``scored_at``. 404 when the endpoint — or the version under it — is not the
     caller's tenant's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
     version = db.get_mcp_endpoint_version(str(endpoint_id), str(version_id))
@@ -2873,6 +2884,7 @@ def set_mcp_endpoint_credentials(
     tenant's, ``422`` when the payload does not match its ``auth_type``, and ``503`` when credential
     encryption is not configured (a secret cannot be stored safely without it).
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
 
@@ -2917,6 +2929,7 @@ def clear_mcp_endpoint_credentials(
     Returns ``removed=True`` when a credential was deleted and ``removed=False`` when the endpoint
     had none — both are ``200``. 404 when the endpoint is not the caller's tenant's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
     removed = db.delete_mcp_endpoint_credentials(str(endpoint_id))
@@ -2976,6 +2989,7 @@ async def start_mcp_endpoint_oauth(
     ``redirect_uri``, ``502`` when client registration fails and ``503`` when credential encryption
     is not configured.
     """
+    await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     await run_in_threadpool(_require_tenant_endpoint, auth_data, endpoint_id)
     try:
@@ -3015,6 +3029,7 @@ async def complete_mcp_endpoint_oauth(
     ``502`` when the token endpoint refuses or cannot be reached; ``503`` when credential encryption
     is not configured.
     """
+    await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
     _ = tenant_slug
     try:
         endpoint_id, row = await asyncio.to_thread(
@@ -3394,6 +3409,7 @@ async def test_mcp_endpoint_capability(
     A remote-server failure is **not** an HTTP error here: it is reported in-band as
     ``completed=False`` with the classified ``error``, so "the tool is down" is data, not a 5xx.
     """
+    await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     endpoint = await run_in_threadpool(_require_tenant_endpoint, auth_data, endpoint_id)
 
@@ -3416,6 +3432,10 @@ async def test_mcp_endpoint_capability(
                 "resend with confirm=true to invoke it"
             ),
         )
+    if danger_hints:
+        # A confirmed destructive / open-world call fires with the stored credential: it needs the
+        # elevated grant, not just edit (RCH-3, #7526).
+        await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.PUBLISH)
 
     _validate_test_arguments(body.item_type, item, body.arguments)
 
@@ -4521,6 +4541,7 @@ def reindex_mcp_endpoint_similar(
     embedding service being unreachable, or pgvector being unavailable each return ``reindexed=false`` with
     a ``detail`` explaining why. Returns ``404`` when the endpoint is not the caller's tenant's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug  # scoping comes from the token, not the URL slug
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
 
@@ -4704,6 +4725,7 @@ def generate_mcp_endpoint_summary(
     No tool is executed — the examples are pure schema synthesis and the model is told the surface is
     descriptive only. ``404`` when the endpoint is not the caller's tenant's.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug  # scoping comes from the token, not the URL slug
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
     version, tool_examples = _mcp_digest_current_surface(endpoint)

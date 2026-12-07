@@ -52,6 +52,7 @@ from .mcp_manifest_parser import McpManifestParseError, parse_mcp_manifest
 from .mcp_manifest_store import declared_manifest, surface_from_manifest_row
 from .mcp_surface_provenance import build_surface_provenance
 from .models import MCP_ENDPOINT_TRANSPORTS, McpEndpointOut, mcp_endpoint_out_from_row
+from .permissions import Action, Resource, enforce_permission
 from .tenant_list_orders import MCP_ENDPOINT_MANIFESTS_ORDER
 
 router = APIRouter(prefix="/v1/mcp", tags=["mcp-manifest"])
@@ -310,6 +311,7 @@ def import_mcp_manifest(
         HTTPException: 422 when the manifest cannot be parsed or names no address; 400 for
             an unknown transport; 409 on a slug race while registering a new endpoint.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.CREATE)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
 

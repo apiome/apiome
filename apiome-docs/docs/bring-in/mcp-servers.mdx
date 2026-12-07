@@ -839,6 +839,29 @@ reserved.
 - **`GET /v1/mcp/<tenant>/search`** takes one `tag` alongside `host`, `category`, `grade` and
   `visibility`.
 
+## Who can do what
+
+Changes to the catalog are guarded by the **MCP catalog** resource (`mcp_catalog`) of your
+[role](../workspace/roles.mdx). A role that lacks the permission gets `403` from the REST API.
+
+| Action | Needs | Viewer | Editor | Admin | Owner |
+| --- | --- | --- | --- | --- | --- |
+| Read servers, versions, grades, analytics, capabilities and comparisons | — | ✓ | ✓ | ✓ | ✓ |
+| Save a search, add or change a note, mark a server as viewed, preview the digest | — | ✓ | ✓ | ✓ | ✓ |
+| Add a server, import a manifest, create a category or a collection | `mcp_catalog:create` | — | ✓ | ✓ | ✓ |
+| Edit a server, run discovery, link a source, attach an SBOM, recompute lint | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
+| Change tags, a category, a collection or its servers; change the digest settings | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
+| Enroll a probe target, run a probe, approve a trust baseline, regenerate insights | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
+| Test a tool, resource or prompt that is not flagged destructive | `mcp_catalog:edit` | — | ✓ | ✓ | ✓ |
+| Delete a server, a category or a collection; retire a source or a probe target | `mcp_catalog:delete` | — | — | ✓ | ✓ |
+| Publish a server to the public catalog, or unpublish it | `mcp_catalog:publish` | — | — | ✓ | ✓ |
+| Store or clear a server's credential; connect it with OAuth | `mcp_catalog:publish` | — | — | ✓ | ✓ |
+| Test a tool flagged destructive or open-world (`confirm`) | `mcp_catalog:edit` and `mcp_catalog:publish` | — | — | ✓ | ✓ |
+
+A member with no role assigned has the **Editor** permissions. A custom role holds none of these
+until an administrator ticks the **MCP catalog** row on **Settings → Roles**. An API key acts with
+the permissions of the member it belongs to.
+
 ## With the CLI or the API
 
 The `apiome mcp` commands do everything on this page from a terminal or a CI job: register a

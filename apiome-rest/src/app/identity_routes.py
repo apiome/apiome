@@ -23,6 +23,7 @@ from .models import (
     UnlinkArtifactsRequest,
     ZosConnectBindingResponse,
 )
+from .permissions import Action, Resource, enforce_permission
 from .zosconnect_binding import BINDING_KEY, resolve_binding
 
 router = APIRouter(prefix="/v1/identity", tags=["identity"])
@@ -145,6 +146,7 @@ def link_artifacts(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
     """Link two projects into the same cross-format API identity group."""
+    enforce_permission(db, auth_data, Resource.PROJECTS, Action.EDIT)
     tenant_id = auth_data["tenant_id"]
     user_id = get_authenticated_user_id(auth_data)
     try:
@@ -171,6 +173,7 @@ def unlink_artifacts(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, Any]:
     """Remove ``relatedProjectId`` from the shared identity group."""
+    enforce_permission(db, auth_data, Resource.PROJECTS, Action.EDIT)
     tenant_id = auth_data["tenant_id"]
     for pid in (body.project_id, body.related_project_id):
         if not db.get_project_core(pid, tenant_id):

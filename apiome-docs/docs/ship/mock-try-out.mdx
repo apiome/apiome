@@ -140,6 +140,10 @@ the reason, on a server without mock infrastructure.
   `POST /v1/export/{tenant}/mock`, `GET /v1/export/{tenant}/mock/{mock_id}/requests` and
   `DELETE /v1/export/{tenant}/mock/{mock_id}` (test drive) — see the
   [API reference](../reference/api-reference.md).
+- Mock instances: `POST /v1/mocks/{tenant}` creates one, `PUT /v1/mocks/{tenant}/{mock_id}/active-scenario`
+  switches its scenario and `DELETE /v1/mocks/{tenant}/{mock_id}` deletes it. These need the
+  **Mocks** permission of your [role](../workspace/roles.mdx) — **Create**, **Edit** and **Delete**.
+  **Owner**, **Admin** and **Editor** have them; **Viewer** gets `403`.
 
 ## Where next
 

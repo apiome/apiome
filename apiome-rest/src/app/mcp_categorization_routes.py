@@ -42,6 +42,7 @@ from .auth import get_authenticated_user_id, validate_authentication
 from .config import settings
 from .database import db
 from .keyset_pagination import MAX_OFFSET, MAX_REVISION_PAGE_LIMIT, cursor_query, limit_query
+from .permissions import Action, Resource, enforce_permission
 from .tenant_list_orders import MCP_CATEGORIES_ORDER
 from .mcp_category_llm import ai_categorization_available, suggest_category_with_claude
 from .mcp_category_suggestion import (
@@ -164,6 +165,7 @@ def create_mcp_category(
     The slug defaults to one derived from the label. A slug or label already used by a visible
     category (built-in or the tenant's) is a ``409``; an invalid slug or label is a ``422``.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.CREATE)
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     try:
@@ -222,6 +224,7 @@ def update_mcp_category(
     Only keys present in the body are applied; an empty body returns the category unchanged.
     ``403`` for a built-in category, ``404`` when unknown, ``409`` when the new label is taken.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     current = _require_tenant_category(tenant_id, slug)
@@ -260,6 +263,7 @@ def delete_mcp_category(
 
     ``403`` for a built-in category, ``404`` when unknown.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     current = _require_tenant_category(tenant_id, slug)
@@ -328,6 +332,7 @@ def replace_mcp_endpoint_tags(
 
     ``422`` when a tag is invalid or there are more than 32 distinct tags.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     _require_tenant_endpoint(tenant_id, endpoint_id)
@@ -354,6 +359,7 @@ def add_mcp_endpoint_tags(
 
     ``422`` when a tag is invalid or the result would exceed 32 tags.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = _tenant_id(auth_data)
     _require_tenant_endpoint(tenant_id, endpoint_id)
@@ -379,6 +385,7 @@ def remove_mcp_endpoint_tag(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpEndpointTagsResponse:
     """Remove one tag from an endpoint; ``404`` when the endpoint does not carry it."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     _require_tenant_endpoint(_tenant_id(auth_data), endpoint_id)
     if not db.remove_mcp_endpoint_tag(str(endpoint_id), canonical_tag(tag)):

@@ -41,6 +41,7 @@ from .mcp_trust_manifest import (
     shadow_report,
 )
 from .owner_routing import route_mcp_endpoint_problem
+from .permissions import Action, Resource, enforce_permission
 
 logger = logging.getLogger(__name__)
 
@@ -212,6 +213,7 @@ def approve_trust_baseline(
     security_regression + coverage_loss). Composes the approved snapshot's trust manifest, supersedes
     the prior baseline, and writes a policy event to the governance audit.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
     tenant_id = str(endpoint["tenant_id"])

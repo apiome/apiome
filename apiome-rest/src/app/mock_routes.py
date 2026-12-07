@@ -78,6 +78,7 @@ from .models import (
     MockUsageDailyRollup,
     MockUsageResponse,
 )
+from .permissions import Action, Resource, enforce_permission
 from .rate_limit import FixedWindowRateLimiter
 from .rendered_documents import revision_openapi
 
@@ -304,6 +305,7 @@ def provision_mock(
     migrates instances provisioned before the fold. Rules that cannot be translated are reported on
     the instance rather than dropped.
     """
+    enforce_permission(db, auth_data, Resource.MOCKS, Action.CREATE)
     _require_enabled()
     tenant_id = auth_data["tenant_id"]
 
@@ -478,6 +480,7 @@ def switch_active_scenario(
     way, as a version's stored active scenario (#5531, MSC-2.1). The two spellings that used to
     describe this one concept are now one.
     """
+    enforce_permission(db, auth_data, Resource.MOCKS, Action.EDIT)
     _require_enabled()
     tenant_id = auth_data["tenant_id"]
     instance = db.get_mock_instance_for_tenant(mock_id, tenant_id)
@@ -505,6 +508,7 @@ def destroy_mock(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Response:
     """Destroy a mock instance and all of its state."""
+    enforce_permission(db, auth_data, Resource.MOCKS, Action.DELETE)
     _require_enabled()
     deleted = db.delete_mock_instance(mock_id, auth_data["tenant_id"])
     spec_cache.forget(mock_id)

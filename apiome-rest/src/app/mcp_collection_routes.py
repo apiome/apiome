@@ -44,6 +44,7 @@ from .models import (
     mcp_collection_member_out_from_row,
     mcp_collection_out_from_row,
 )
+from .permissions import Action, Resource, enforce_permission
 from .tenant_list_orders import MCP_COLLECTIONS_ORDER
 
 router = APIRouter(prefix="/v1/mcp", tags=["mcp-catalog"])
@@ -145,6 +146,7 @@ def create_mcp_collection(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpCollectionOut:
     """Create a curated collection, optionally with initial members."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.CREATE)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     user_id = _require_user_id(auth_data)
@@ -194,6 +196,7 @@ def update_mcp_collection(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpCollectionOut:
     """Rename, describe, or publish/unpublish a curated collection."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     fields = _normalize_update(body)
@@ -229,6 +232,7 @@ def delete_mcp_collection(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, bool]:
     """Delete a curated collection."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     deleted = db.delete_mcp_collection(tenant_id, str(collection_id))
@@ -248,6 +252,7 @@ def replace_mcp_collection_members(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpCollectionOut:
     """Replace the full membership list for a collection."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     try:
@@ -279,6 +284,7 @@ def add_mcp_collection_members(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> McpCollectionOut:
     """Append endpoints to a collection."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     try:
@@ -309,6 +315,7 @@ def remove_mcp_collection_member(
     auth_data: Dict[str, Any] = Depends(validate_authentication),
 ) -> Dict[str, bool]:
     """Remove one endpoint from a collection."""
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     removed = db.remove_mcp_collection_member(

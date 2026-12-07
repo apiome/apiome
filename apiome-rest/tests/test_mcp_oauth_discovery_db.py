@@ -139,6 +139,12 @@ class Harness:
                 "RETURNING id::text AS id"
             )
             self.user_id = cursor.fetchone()["id"]
+            # A tenant administrator: the write routes ask for mcp_catalog permissions (#7526).
+            cursor.execute(
+                "INSERT INTO apiome.tenant_administrators (tenant_id, user_id) "
+                "SELECT t, %s::uuid FROM unnest(%s::uuid[]) AS t",
+                (self.user_id, [self.tenant_id]),
+            )
         self.endpoint = db.insert_mcp_endpoint(
             tenant_id=self.tenant_id,
             creator_id=self.user_id,

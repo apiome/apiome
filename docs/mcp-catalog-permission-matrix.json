@@ -1,0 +1,459 @@
+{
+  "$comment": "Every write route of the MCP catalog, the mock instances and the project identity links: the permission its guard asks for (RCH-3, #7526). 'writes' rows call app.permissions.enforce_permission with exactly 'permission' before anything else. 'open' rows are writes any member of the tenant may make, with the reason. A live test of a tool flagged destructive or open-world (confirm=true) also needs mcp_catalog:publish; that second check sits behind the endpoint lookup and is covered by its own test. Not tabled here: /v1/internal/mcp/* (the service plane), /v1/tenants/{tenant}/mcp-keys and mcp-policy (tenant administrators only), mock broker bindings (versions permissions), /v1/mock/{mock} (a mock's own data plane) and /v1/export/{tenant}/mock (docs/export-permission-matrix.json). Checked by apiome-rest/tests/test_mcp_catalog_permission_matrix.py; the grants are apiome.seed_builtin_roles (V491).",
+  "roles": {
+    "viewer": {
+      "label": "Viewer",
+      "tenantAdmin": false,
+      "grants": [
+        "mcp_catalog:view",
+        "mocks:view",
+        "projects:view"
+      ]
+    },
+    "editor": {
+      "label": "Editor",
+      "tenantAdmin": false,
+      "grants": [
+        "mcp_catalog:view",
+        "mcp_catalog:create",
+        "mcp_catalog:edit",
+        "mocks:view",
+        "mocks:create",
+        "mocks:edit",
+        "mocks:delete",
+        "projects:view",
+        "projects:create",
+        "projects:edit",
+        "projects:delete"
+      ]
+    },
+    "admin": {
+      "label": "Admin",
+      "tenantAdmin": false,
+      "grants": [
+        "mcp_catalog:view",
+        "mcp_catalog:create",
+        "mcp_catalog:edit",
+        "mcp_catalog:delete",
+        "mcp_catalog:publish",
+        "mocks:view",
+        "mocks:create",
+        "mocks:edit",
+        "mocks:delete",
+        "projects:view",
+        "projects:create",
+        "projects:edit",
+        "projects:delete"
+      ]
+    },
+    "owner": {
+      "label": "Owner",
+      "tenantAdmin": true,
+      "grants": [
+        "mcp_catalog:view",
+        "mcp_catalog:create",
+        "mcp_catalog:edit",
+        "mcp_catalog:delete",
+        "mcp_catalog:publish",
+        "mocks:view",
+        "mocks:create",
+        "mocks:edit",
+        "mocks:delete",
+        "projects:view",
+        "projects:create",
+        "projects:edit",
+        "projects:delete"
+      ]
+    }
+  },
+  "writes": [
+    {
+      "id": "endpoint.create",
+      "label": "Register an MCP endpoint",
+      "permission": "mcp_catalog:create",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints",
+      "body": {
+        "name": "Billing",
+        "endpoint_url": "https://mcp.example.com/mcp"
+      }
+    },
+    {
+      "id": "endpoint.manifest_import",
+      "label": "Import endpoints from a manifest",
+      "permission": "mcp_catalog:create",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/manifest-import",
+      "body": {
+        "manifest": "{}"
+      }
+    },
+    {
+      "id": "endpoint.update",
+      "label": "Edit an endpoint",
+      "permission": "mcp_catalog:edit",
+      "method": "PATCH",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}",
+      "body": {}
+    },
+    {
+      "id": "endpoint.delete",
+      "label": "Delete an endpoint",
+      "permission": "mcp_catalog:delete",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}"
+    },
+    {
+      "id": "endpoint.publish",
+      "label": "Publish an endpoint to the public registry",
+      "permission": "mcp_catalog:publish",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/publish"
+    },
+    {
+      "id": "endpoint.unpublish",
+      "label": "Take an endpoint out of the public registry",
+      "permission": "mcp_catalog:publish",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/unpublish"
+    },
+    {
+      "id": "endpoint.discover",
+      "label": "Run discovery against the live server",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/discover"
+    },
+    {
+      "id": "source.link",
+      "label": "Link a source to an endpoint",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/sources",
+      "body": {
+        "source_kind": "git",
+        "reference": "https://github.com/example/mcp"
+      }
+    },
+    {
+      "id": "source.retire",
+      "label": "Retire an endpoint's source",
+      "permission": "mcp_catalog:delete",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/sources/{source}"
+    },
+    {
+      "id": "source.sbom",
+      "label": "Attach an SBOM to a source",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/sources/{source}/sbom",
+      "body": {
+        "document": {}
+      }
+    },
+    {
+      "id": "version.lint",
+      "label": "Recompute a version's lint",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/versions/{version}/lint"
+    },
+    {
+      "id": "credentials.set",
+      "label": "Store an endpoint's credential",
+      "permission": "mcp_catalog:publish",
+      "method": "PUT",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/credentials",
+      "body": {
+        "auth_type": "bearer",
+        "payload": {
+          "token": "example-token"
+        }
+      }
+    },
+    {
+      "id": "credentials.clear",
+      "label": "Clear an endpoint's credential",
+      "permission": "mcp_catalog:publish",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/credentials"
+    },
+    {
+      "id": "oauth.authorize",
+      "label": "Start an endpoint's OAuth flow",
+      "permission": "mcp_catalog:publish",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/oauth/authorize",
+      "body": {
+        "redirect_uri": "https://app.example.com/callback"
+      }
+    },
+    {
+      "id": "oauth.callback",
+      "label": "Complete an endpoint's OAuth flow",
+      "permission": "mcp_catalog:publish",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/oauth/callback",
+      "body": {
+        "state": "abc"
+      }
+    },
+    {
+      "id": "endpoint.test",
+      "label": "Invoke a capability on the live server",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/test",
+      "body": {
+        "item_type": "tool",
+        "item_name": "search"
+      }
+    },
+    {
+      "id": "insight.similar_reindex",
+      "label": "Recompute an endpoint's similar endpoints",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/insight/similar/reindex"
+    },
+    {
+      "id": "insight.summary_generate",
+      "label": "Generate an endpoint's summary",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/insight/summary/generate"
+    },
+    {
+      "id": "probe_target.enroll",
+      "label": "Enroll a probe target",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/probe-targets",
+      "body": {}
+    },
+    {
+      "id": "probe_target.retire",
+      "label": "Retire a probe target",
+      "permission": "mcp_catalog:delete",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/probe-targets/{target}"
+    },
+    {
+      "id": "probe.run",
+      "label": "Run a probe against the live server",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/versions/{version}/probe",
+      "body": {}
+    },
+    {
+      "id": "trust_baseline.approve",
+      "label": "Approve an endpoint's trust baseline",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/trust-baseline",
+      "body": {}
+    },
+    {
+      "id": "digest.config",
+      "label": "Change the catalog digest's settings",
+      "permission": "mcp_catalog:edit",
+      "method": "PUT",
+      "path": "/v1/mcp/{tenant}/digest/config",
+      "body": {
+        "enabled": true
+      }
+    },
+    {
+      "id": "category.create",
+      "label": "Create a category",
+      "permission": "mcp_catalog:create",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/categories",
+      "body": {
+        "label": "Payments"
+      }
+    },
+    {
+      "id": "category.update",
+      "label": "Edit a category",
+      "permission": "mcp_catalog:edit",
+      "method": "PATCH",
+      "path": "/v1/mcp/{tenant}/categories/{slug}",
+      "body": {}
+    },
+    {
+      "id": "category.delete",
+      "label": "Delete a category",
+      "permission": "mcp_catalog:delete",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/categories/{slug}"
+    },
+    {
+      "id": "tags.replace",
+      "label": "Replace an endpoint's tags",
+      "permission": "mcp_catalog:edit",
+      "method": "PUT",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/tags",
+      "body": {}
+    },
+    {
+      "id": "tags.add",
+      "label": "Add tags to an endpoint",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/tags",
+      "body": {}
+    },
+    {
+      "id": "tags.remove",
+      "label": "Remove a tag from an endpoint",
+      "permission": "mcp_catalog:edit",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/tags/{tag}"
+    },
+    {
+      "id": "collection.create",
+      "label": "Create a collection",
+      "permission": "mcp_catalog:create",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/collections",
+      "body": {
+        "name": "Payments"
+      }
+    },
+    {
+      "id": "collection.update",
+      "label": "Edit a collection",
+      "permission": "mcp_catalog:edit",
+      "method": "PATCH",
+      "path": "/v1/mcp/{tenant}/collections/{collection}",
+      "body": {}
+    },
+    {
+      "id": "collection.delete",
+      "label": "Delete a collection",
+      "permission": "mcp_catalog:delete",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/collections/{collection}"
+    },
+    {
+      "id": "collection.members_replace",
+      "label": "Replace a collection's endpoints",
+      "permission": "mcp_catalog:edit",
+      "method": "PUT",
+      "path": "/v1/mcp/{tenant}/collections/{collection}/members",
+      "body": {}
+    },
+    {
+      "id": "collection.members_add",
+      "label": "Add endpoints to a collection",
+      "permission": "mcp_catalog:edit",
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/collections/{collection}/members",
+      "body": {
+        "endpoint_ids": []
+      }
+    },
+    {
+      "id": "collection.members_remove",
+      "label": "Remove an endpoint from a collection",
+      "permission": "mcp_catalog:edit",
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/collections/{collection}/members/{endpoint}"
+    },
+    {
+      "id": "mock.provision",
+      "label": "Provision a mock instance",
+      "permission": "mocks:create",
+      "method": "POST",
+      "path": "/v1/mocks/{tenant}",
+      "body": {
+        "project_slug": "petstore",
+        "version_slug": "1.0.0"
+      }
+    },
+    {
+      "id": "mock.active_scenario",
+      "label": "Switch a mock's active scenario",
+      "permission": "mocks:edit",
+      "method": "PUT",
+      "path": "/v1/mocks/{tenant}/{mock}/active-scenario",
+      "body": {
+        "active_scenario": "default"
+      }
+    },
+    {
+      "id": "mock.destroy",
+      "label": "Delete a mock instance",
+      "permission": "mocks:delete",
+      "method": "DELETE",
+      "path": "/v1/mocks/{tenant}/{mock}"
+    },
+    {
+      "id": "identity.link",
+      "label": "Link two projects as the same API",
+      "permission": "projects:edit",
+      "method": "POST",
+      "path": "/v1/identity/{tenant}/link",
+      "body": {
+        "projectId": "p1",
+        "relatedProjectId": "p2"
+      }
+    },
+    {
+      "id": "identity.unlink",
+      "label": "Unlink two projects",
+      "permission": "projects:edit",
+      "method": "DELETE",
+      "path": "/v1/identity/{tenant}/link",
+      "body": {
+        "projectId": "p1",
+        "relatedProjectId": "p2"
+      }
+    }
+  ],
+  "open": [
+    {
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/saved-searches",
+      "why": "A saved search is private to the member who made it."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/mcp/{tenant}/saved-searches/{search}",
+      "why": "A saved search is private to the member who made it."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/saved-searches/{search}",
+      "why": "A saved search is private to the member who made it."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/views",
+      "why": "Advances the caller's own seen-marker when they open an endpoint."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/digest/preview",
+      "why": "Compiles the next digest and returns it; nothing is sent or stored."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/notes",
+      "why": "Notes are commentary any member may add (owner decision, #7526)."
+    },
+    {
+      "method": "PATCH",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/notes/{note}",
+      "why": "Notes are commentary any member may edit (owner decision, #7526)."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/mcp/{tenant}/endpoints/{endpoint}/notes/{note}",
+      "why": "Notes are commentary any member may delete (owner decision, #7526)."
+    }
+  ]
+}

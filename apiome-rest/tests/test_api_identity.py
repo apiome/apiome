@@ -271,6 +271,8 @@ def _tenant_scoped_db(projects_by_tenant):
     instance.get_project_by_id = get_project_by_id  # type: ignore[method-assign]
     instance.get_project_core = get_project_by_id  # type: ignore[method-assign]
     instance.get_identity_group_id_for_project = lambda *_a, **_k: None  # type: ignore[method-assign]
+    # The link routes ask for projects:edit first (#7526); these tests are about tenant scoping.
+    instance.user_has_permission = lambda *_a, **_k: True  # type: ignore[method-assign]
     instance._create_identity_group = (  # type: ignore[method-assign]
         lambda *args, **kwargs: writes.append(("create_group", args or kwargs)) or "group-new"
     )
