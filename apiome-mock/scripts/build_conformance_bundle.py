@@ -176,6 +176,64 @@ SPEC: dict[str, Any] = {
                 },
             },
         },
+        # RMK-2 (#7726): a spec a hostile tenant could publish. Synthesis must stay bounded (capped
+        # minItems / minLength, a cyclic required $ref cut at the depth cap) and a backtracking
+        # query pattern must not be run against caller input.
+        "/pets/{petId}/lineage": {
+            "parameters": [
+                {
+                    "name": "petId",
+                    "in": "path",
+                    "required": True,
+                    "schema": {"type": "integer"},
+                }
+            ],
+            "get": {
+                "operationId": "getPetLineage",
+                "parameters": [
+                    {
+                        "name": "code",
+                        "in": "query",
+                        "required": False,
+                        "schema": {"type": "string", "pattern": "^(a+)+$"},
+                    }
+                ],
+                "responses": {
+                    "200": {
+                        "description": "Synthesized from a deliberately unbounded schema.",
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "type": "object",
+                                    "required": ["litter", "motto", "lineage"],
+                                    "properties": {
+                                        "litter": {
+                                            "type": "array",
+                                            "minItems": 100_000_000,
+                                            "items": {"const": "pup"},
+                                        },
+                                        "motto": {"type": "string", "minLength": 10_000_000_000},
+                                        "lineage": {"$ref": "#/components/schemas/Lineage"},
+                                    },
+                                }
+                            }
+                        },
+                    }
+                },
+            },
+        },
+    },
+    "components": {
+        "schemas": {
+            "Lineage": {
+                "type": "object",
+                "required": ["name", "parent"],
+                "properties": {
+                    "name": {"const": "Rex"},
+                    "parent": {"$ref": "#/components/schemas/Lineage"},
+                },
+            }
+        }
     },
 }
 

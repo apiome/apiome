@@ -22,6 +22,7 @@ from fastapi.responses import JSONResponse, Response
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock.api_key import ValidatedApiKey
+from apiome_mock.bounded_work import SpecWorkTimeoutError, run_spec_work
 from apiome_mock.callback_dispatch import (
     CALLBACK_HEADER,
     CALLBACK_URL_HEADER,
@@ -59,6 +60,7 @@ from apiome_mock.problems import (
     mock_disabled,
     not_acceptable,
     not_found,
+    spec_work_timeout,
     template_limits_exceeded,
     unauthorized,
     undefined_response_status,
@@ -131,6 +133,9 @@ LAYER_FORCED_STATUS = "forced-status"
 
 LAYER_REQUEST_INVALID = "request-invalid"
 """Request validation rejected the request (400/415)."""
+
+LAYER_SPEC_WORK_TIMEOUT = "spec-work-timeout"
+"""Request validation or response synthesis outlived its deadline (503, RMK-2 #7726)."""
 
 LAYER_CHAOS_ERROR = "chaos-error"
 """Chaos injection replaced the response with an error."""
@@ -1078,7 +1083,11 @@ async def _serve_matched_request(
             )
         )
 
-    failure = await validate_operation_request(request, operation, path_params, compiled.spec)
+    try:
+        failure = await validate_operation_request(request, operation, path_params, compiled.spec)
+    except SpecWorkTimeoutError as exc:
+        trace.record(LAYER_SPEC_WORK_TIMEOUT, f"Validating the request for {operation.key} timed out.")
+        return spec_work_timeout(str(exc), instance=instance)
     if failure is not None:
         trace.record(
             LAYER_REQUEST_INVALID,
@@ -1147,14 +1156,20 @@ async def _serve_matched_request(
     if correlating:
         trace.correlation_mode = compiled.correlation.mode
 
-    resolved = resolve_response_body(
-        response_obj,
-        compiled.spec,
-        accept=accept,
-        prefer_header=prefer_header,
-        seed=default_seed,
-        op_key=operation.key,
-    )
+    try:
+        # Off the event loop: synthesis is driven by the published spec (RMK-2, #7726).
+        resolved = await run_spec_work(
+            resolve_response_body,
+            response_obj,
+            compiled.spec,
+            accept=accept,
+            prefer_header=prefer_header,
+            seed=default_seed,
+            op_key=operation.key,
+        )
+    except SpecWorkTimeoutError as exc:
+        trace.record(LAYER_SPEC_WORK_TIMEOUT, f"Synthesizing the response for {operation.key} timed out.")
+        return spec_work_timeout(str(exc), instance=instance)
     if resolved.not_acceptable:
         trace.record(
             LAYER_NOT_ACCEPTABLE,

@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.5] - 2026-12-07
+
+### Security
+- **A published spec can no longer hang or exhaust the mock (RMK-2, #7726).** OpenAPI 1.775.5. New shared module
+  `app.regex_safety`: `pattern_is_safe`, `safe_fullmatch` and `bounded_validator`, which extends a `jsonschema`
+  validator so it does not run a `pattern` that can backtrack exponentially and checks `uniqueItems` in linear time.
+  apiome-mock (0.26.4) uses it for request validation and example synthesis; apiome-mcp (0.22.7) now imports the
+  same check instead of its own copy (#7633). No REST route changed.
+
 ## [1.954.4] - 2026-12-07
 
 ### Security

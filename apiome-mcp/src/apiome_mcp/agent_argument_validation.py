@@ -20,29 +20,28 @@ the outcome of any keyword they contain.
 from __future__ import annotations
 
 import json
-import re
-from collections.abc import Iterator, Mapping
-from functools import lru_cache
-from re import _constants as _sre_constants  # type: ignore[attr-defined]
-from re import _parser as _sre_parse  # type: ignore[attr-defined]
+from collections.abc import Mapping
 from typing import Any
 
-from jsonschema import Draft202012Validator, validators
+from app.regex_safety import MAX_PATTERN_CHARS, MAX_QUADRATIC_INPUT, bounded_validator, pattern_is_safe
+from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError, ValidationError
 
 from apiome_mcp.agent_request_builder import ArgumentIssue
 
-__all__ = ["MAX_ARGUMENT_BYTES", "MAX_ISSUES", "MAX_PROBLEM_CHARS", "pattern_is_safe", "validate_arguments"]
+__all__ = [
+    "MAX_ARGUMENT_BYTES",
+    "MAX_ISSUES",
+    "MAX_PATTERN_CHARS",
+    "MAX_PROBLEM_CHARS",
+    "MAX_QUADRATIC_INPUT",
+    "pattern_is_safe",
+    "validate_arguments",
+]
 
 #: Largest argument object (as compact JSON) that is validated at all (RCM-2, #7633). The proxy's
 #: own request cap applies later; this one bounds the work done *before* it.
 MAX_ARGUMENT_BYTES = 1_048_576
-
-#: Longest ``pattern`` evaluated; a longer one is not enforced here (the upstream API still checks).
-MAX_PATTERN_CHARS = 512
-
-#: Longest string matched against a pattern with two unbounded repeats (quadratic worst case).
-MAX_QUADRATIC_INPUT = 512
 
 #: Most issues reported for one call; the rest are summarized in one extra issue.
 MAX_ISSUES = 20
@@ -54,104 +53,8 @@ MAX_PROBLEM_CHARS = 200
 _ROOT = "(arguments)"
 
 
-_REPEATS = (_sre_constants.MAX_REPEAT, _sre_constants.MIN_REPEAT)
-_BACKTRACKING_OPS = {_sre_constants.GROUPREF, _sre_constants.GROUPREF_EXISTS}
-
-
-def _walk(nodes: Any, inside_repeat: bool) -> int | None:
-    """Count the variable repeats in parsed regex nodes; ``None`` when the shape is unsafe."""
-    unbounded = 0
-    for op, arg in nodes:
-        if op in _BACKTRACKING_OPS:
-            return None
-        if op is _sre_constants.BRANCH:
-            if inside_repeat:
-                return None  # (a|aa)+ — alternatives can overlap and explode
-            for branch in arg[1]:
-                inner = _walk(branch, inside_repeat)
-                if inner is None:
-                    return None
-                unbounded = max(unbounded, inner)
-        elif op in _REPEATS:
-            low, high, body = arg
-            variable = low != high
-            if inside_repeat and variable:
-                return None  # (a+)+ — nested variable repeats
-            inner = _walk(body, inside_repeat or high > 1)
-            if inner is None:
-                return None
-            unbounded += inner + (1 if variable and high > 1 else 0)
-        elif op is _sre_constants.SUBPATTERN:
-            inner = _walk(arg[3], inside_repeat)
-            if inner is None:
-                return None
-            unbounded += inner
-        elif op in (_sre_constants.ASSERT, _sre_constants.ASSERT_NOT):
-            inner = _walk(arg[1], inside_repeat)
-            if inner is None:
-                return None
-            unbounded += inner
-    return unbounded
-
-
-@lru_cache(maxsize=1024)
-def _pattern_degree(pattern: str) -> int | None:
-    """Worst-case polynomial degree of ``pattern`` on ``re``, or ``None`` when it is not safe."""
-    if len(pattern) > MAX_PATTERN_CHARS:
-        return None
-    try:
-        parsed = _sre_parse.parse(pattern)
-        re.compile(pattern)
-    except (re.error, RecursionError, OverflowError, ValueError):
-        return None
-    degree = _walk(parsed, False)
-    if degree is None or degree > 2:
-        return None
-    return degree
-
-
-def pattern_is_safe(pattern: str, text: str) -> bool:
-    """Whether matching ``text`` against ``pattern`` with ``re`` has bounded cost.
-
-    Python's ``re`` backtracks, so a spec-supplied ``pattern`` such as ``^(a+)+$`` can stall the
-    event loop for hours on a short string (RCM-2, #7633). A pattern is *safe* when it has no
-    nested variable repeats, no alternation inside a repeat, no back-references and at most two
-    variable repeats; two of them are only evaluated on short strings.
-
-    Args:
-        pattern: The ``pattern`` keyword's regular expression.
-        text: The string that would be matched.
-
-    Returns:
-        ``True`` when the match may run, ``False`` when it must be skipped.
-    """
-    degree = _pattern_degree(pattern)
-    if degree is None:
-        return False
-    return degree < 2 or len(text) <= MAX_QUADRATIC_INPUT
-
-
-def _pattern(validator: Any, pattern: Any, instance: Any, schema: Any) -> Iterator[ValidationError]:
-    """``pattern`` keyword: ``re.search`` only when :func:`pattern_is_safe`; otherwise not enforced."""
-    if isinstance(instance, str) and isinstance(pattern, str) and pattern_is_safe(pattern, instance):
-        if re.search(pattern, instance) is None:
-            yield ValidationError(f"{instance!r} does not match {pattern!r}")
-
-
-def _unique_items(validator: Any, unique: Any, instance: Any, schema: Any) -> Iterator[ValidationError]:
-    """``uniqueItems`` keyword in linear time (the stock check compares every pair)."""
-    if not unique or not isinstance(instance, list):
-        return
-    seen: set[str] = set()
-    for item in instance:
-        key = json.dumps(item, sort_keys=True, default=str)
-        if key in seen:
-            yield ValidationError(f"{instance!r} has non-unique elements")
-            return
-        seen.add(key)
-
-
-_Validator = validators.extend(Draft202012Validator, {"pattern": _pattern, "uniqueItems": _unique_items})  # type: ignore[no-untyped-call]
+#: The bounded ``pattern`` / ``uniqueItems`` keywords are shared with apiome-mock (RMK-2, #7726).
+_Validator = bounded_validator(Draft202012Validator)
 
 
 def _location(error: ValidationError) -> str:

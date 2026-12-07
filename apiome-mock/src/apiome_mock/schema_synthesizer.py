@@ -5,6 +5,16 @@ validates against the schema. Explicit author intent (``example``, ``default``, 
 ``enum``) wins; otherwise values are synthesised from ``type``, ``format``, ``pattern``,
 bounds, and property-name heuristics. Generation is deterministic for a given
 ``(schema, seed, field)`` tuple.
+
+Every public entry point is bounded (RMK-2, #7726): a published spec is author-controlled, and
+synthesis runs inside the request path, so no schema may make it allocate or recurse without
+limit. ``minItems`` is capped at :data:`_MAX_ARRAY_ITEMS`, ``minLength`` and regex repeats at
+:data:`_MAX_STRING_LENGTH`, recursion stops past :data:`_MAX_REQUIRED_DEPTH` even for required
+properties, and one :class:`SynthesisBudget` of nodes and string characters is shared by a whole
+:func:`generate_example` call. A spec ``pattern`` is matched only when
+:func:`app.regex_safety.pattern_is_safe` says the match cannot backtrack exponentially. A value
+cut short by a cap no longer satisfies its schema; the resolver reports that like any other
+synthesis miss rather than stalling the event loop.
 """
 
 from __future__ import annotations
@@ -13,14 +23,71 @@ import hashlib
 import random
 import re
 import sre_parse
+from contextvars import ContextVar
+from dataclasses import dataclass
 from decimal import ROUND_HALF_UP, Decimal
 from typing import Any, cast
 
 import jsonschema
+from app.regex_safety import bounded_validator, pattern_is_safe, safe_fullmatch
 
 _MAX_DEPTH = 6
 _MAX_ARRAY_ITEMS = 5
 _MAX_FIXUP_ROUNDS = 24
+
+#: Longest synthesized string: caps ``minLength`` and the output of regex repeats.
+_MAX_STRING_LENGTH = 4096
+
+#: Depth past which nothing is generated, required properties included. A cyclic ``$ref`` through
+#: required properties would otherwise recurse until ``RecursionError`` (or, with two required
+#: self-references, build a tree of 2^depth nodes first).
+_MAX_REQUIRED_DEPTH = 8
+
+#: Schema nodes one :func:`generate_example` call may synthesize.
+MAX_SYNTHESIS_NODES = 2_000
+
+#: String characters one :func:`generate_example` call may synthesize.
+MAX_SYNTHESIS_CHARS = 1_048_576
+
+
+@dataclass
+class SynthesisBudget:
+    """The work one :func:`generate_example` call may still do.
+
+    Attributes:
+        nodes: Schema nodes left to synthesize.
+        chars: String characters left to synthesize.
+        truncated: Set once a cap or the budget cut a value short. The value can no longer
+            satisfy its schema, so the per-object fix-up validation (which re-checks every
+            subtree, quadratic in the tree) is skipped from then on.
+    """
+
+    nodes: int = MAX_SYNTHESIS_NODES
+    chars: int = MAX_SYNTHESIS_CHARS
+    truncated: bool = False
+
+    @property
+    def exhausted(self) -> bool:
+        """Whether either allowance has run out."""
+        return self.nodes <= 0 or self.chars <= 0
+
+
+#: The budget of the outermost :func:`generate_example` call in progress, if any.
+_BUDGET: ContextVar[SynthesisBudget | None] = ContextVar("apiome_mock_synthesis_budget", default=None)
+
+#: Bounded validator classes (``pattern`` / ``uniqueItems`` that cannot backtrack or go
+#: quadratic), one per ``jsonschema`` dialect class, built on first use.
+_BOUNDED_VALIDATORS: dict[type, Any] = {}
+
+
+def _bounded_validator_for(schema: dict[str, Any]) -> Any:
+    """Return the bounded validator class for ``schema``'s dialect (Draft 2020-12 by default)."""
+    base = jsonschema.validators.validator_for(schema, default=jsonschema.Draft202012Validator)
+    bounded = _BOUNDED_VALIDATORS.get(base)
+    if bounded is None:
+        bounded = _BOUNDED_VALIDATORS[base] = bounded_validator(base)
+    return bounded
+
 
 _NAME_HINTS: tuple[tuple[str, str], ...] = (
     ("created_at", "timestamp"),
@@ -315,8 +382,13 @@ def _build_from_regex_tokens(tokens: Any, rng: random.Random) -> str:
                 _, min_count, max_count, sub = arg
             else:
                 min_count, max_count, sub = arg
+            min_count = min(min_count, _MAX_STRING_LENGTH)
             repeat = min_count if min_count == max_count else rng.randint(min_count, min(max_count, min_count + 4))
-            parts.append(_build_from_regex_tokens(sub, rng) * repeat)
+            piece = _build_from_regex_tokens(sub, rng)
+            # A nested repeat such as (x{65535}){65535} would build gigabytes; the inner piece is
+            # already capped, so capping the product keeps every level within the limit.
+            repeat = min(repeat, _MAX_STRING_LENGTH // max(1, len(piece)))
+            parts.append(piece * repeat)
         elif op == sre_parse.SUBPATTERN:
             _, _, _, sub = arg
             parts.append(_build_from_regex_tokens(sub, rng))
@@ -328,16 +400,30 @@ def _build_from_regex_tokens(tokens: Any, rng: random.Random) -> str:
 
 
 def _string_for_pattern(pattern: str, field: str, rng: random.Random) -> str:
+    """Build a string for ``pattern``, checking it only when the match is safe to run.
+
+    Args:
+        pattern: The schema's ``pattern``.
+        field: Field name hint for the fallback candidates.
+        rng: Seeded randomness.
+
+    Returns:
+        A candidate that matches when it could be checked; otherwise the best unchecked guess.
+    """
+    candidate: str | None = None
     try:
         tokens = sre_parse.parse(pattern)
         candidate = _build_from_regex_tokens(tokens, rng)
-        if re.fullmatch(pattern, candidate):
+        matched = safe_fullmatch(pattern, candidate)
+        if matched is None or matched:
             return candidate
-    except re.error:
+    except (re.error, RecursionError, OverflowError):
         pass
+    if not pattern_is_safe(pattern, ""):
+        return candidate if candidate is not None else _string_for_name(field, rng)
     for _ in range(32):
         candidate = _string_for_name(field, rng)
-        if re.fullmatch(pattern, candidate):
+        if safe_fullmatch(pattern, candidate):
             return candidate
     return _string_for_name(field, rng)
 
@@ -345,10 +431,16 @@ def _string_for_pattern(pattern: str, field: str, rng: random.Random) -> str:
 def _clamp_string(value: str, schema: dict[str, Any]) -> str:
     min_len = schema.get("minLength")
     max_len = schema.get("maxLength")
+    if isinstance(min_len, int):
+        min_len = min(min_len, _MAX_STRING_LENGTH)
     if isinstance(min_len, int) and len(value) < min_len:
         value = (value + ("x" * min_len))[:min_len] if value else "x" * min_len
     if isinstance(max_len, int) and len(value) > max_len:
         value = value[:max_len]
+    value = value[:_MAX_STRING_LENGTH]
+    budget = _BUDGET.get()
+    if budget is not None:
+        budget.chars -= len(value)
     return value
 
 
@@ -442,14 +534,22 @@ def _validation_schema(schema: dict[str, Any], root: dict[str, Any] | None) -> d
 
 
 def _instance_satisfies(instance: Any, subschema: dict[str, Any], root: dict[str, Any]) -> bool:
-    try:
-        jsonschema.validate(instance=instance, schema=_validation_schema(subschema, root))
-        return True
-    except jsonschema.ValidationError:
-        return False
+    """Whether a synthesized ``instance`` satisfies ``subschema``.
+
+    Once the synthesis budget truncated a value, its subtrees can no longer satisfy anything
+    reliably, so the check answers ``False`` without validating (bounding the work).
+    """
+    budget = _BUDGET.get()
+    if budget is not None:
+        if budget.truncated:
+            return False
+        budget.nodes -= 1
+    return validate_value(instance, subschema, root) is None
 
 
-def _pick_combinator_branch(schema: dict[str, Any], root: dict[str, Any], combinator: str) -> dict[str, Any] | None:
+def _pick_combinator_branch(
+    schema: dict[str, Any], root: dict[str, Any], combinator: str, depth: int
+) -> dict[str, Any] | None:
     options = schema.get(combinator)
     if not isinstance(options, list) or not options:
         return None
@@ -471,7 +571,7 @@ def _pick_combinator_branch(schema: dict[str, Any], root: dict[str, Any], combin
             probe: dict[str, Any] = {}
             for req in branch["required"]:
                 if req in schema["properties"]:
-                    probe[req] = generate_example(schema["properties"][req], root, seed=0, field=req, _depth=0)
+                    probe[req] = generate_example(schema["properties"][req], root, seed=0, field=req, _depth=depth + 1)
             if _instance_satisfies(probe, {"allOf": [schema, branch]}, root):
                 return branch
         if not branch.get("required"):
@@ -487,7 +587,31 @@ def generate_example(
     field: str = "root",
     _depth: int = 0,
 ) -> Any:
-    """Generate a schema-valid example value."""
+    """Generate a schema-valid example value, within the bounds described in the module docstring.
+
+    Args:
+        schema: The JSON Schema fragment to satisfy.
+        root: The document ``$ref`` pointers resolve against (defaults to ``schema``).
+        seed: Seed for deterministic randomness.
+        field: Field name hint for property-name heuristics.
+        _depth: Internal recursion depth.
+
+    Returns:
+        A value for ``schema``; ``None`` for a node past the depth cap or the shared budget.
+    """
+    budget = _BUDGET.get()
+    if budget is None:
+        token = _BUDGET.set(SynthesisBudget())
+        try:
+            return generate_example(schema, root, seed=seed, field=field, _depth=_depth)
+        except RecursionError:
+            return None
+        finally:
+            _BUDGET.reset(token)
+    if _depth > _MAX_REQUIRED_DEPTH or budget.exhausted:
+        budget.truncated = True
+        return None
+    budget.nodes -= 1
     if root is None:
         root = schema if isinstance(schema, dict) else {}
     schema = _deref(schema, root)
@@ -539,7 +663,7 @@ def generate_example(
                     return generate_example(branch, root, seed=seed, field=field, _depth=_depth + 1)
 
     for combinator in ("oneOf", "anyOf"):
-        picked = _pick_combinator_branch(schema, root, combinator)
+        picked = _pick_combinator_branch(schema, root, combinator, _depth)
         if picked is not None:
             merged = dict(schema)
             merged.pop(combinator, None)
@@ -625,7 +749,7 @@ def _gen_object(
         for index in range(needed):
             key = _property_names_key(schema, rng, index)
             for pattern, subschema in pattern_props.items():
-                if re.fullmatch(pattern, key):
+                if safe_fullmatch(pattern, key):
                     result[key] = generate_example(subschema, root, seed=seed, field=key, _depth=depth + 1)
                     break
             else:
@@ -701,6 +825,9 @@ def _fixup_object(
     field: str,
     depth: int,
 ) -> dict[str, Any]:
+    budget = _BUDGET.get()
+    if budget is not None and budget.truncated:
+        return result
     for _ in range(_MAX_FIXUP_ROUNDS):
         error = validate_value(result, schema, root)
         if error is None:
@@ -744,6 +871,8 @@ def _gen_array(
             for i, item_schema in enumerate(prefix)
         ]
         min_items = schema.get("minItems", len(result))
+        if isinstance(min_items, int):
+            min_items = min(min_items, max(_MAX_ARRAY_ITEMS, len(result)))
         if isinstance(min_items, int) and len(result) < min_items:
             item_schema = schema.get("items", schema.get("unevaluatedItems", {}))
             while len(result) < min_items:
@@ -757,6 +886,7 @@ def _gen_array(
     max_items = schema.get("maxItems")
     count = min(2, _MAX_ARRAY_ITEMS)
     if isinstance(min_items, int):
+        min_items = min(min_items, _MAX_ARRAY_ITEMS)
         count = max(count, min_items)
     if isinstance(max_items, int):
         count = min(count, max_items)
@@ -778,14 +908,32 @@ def _gen_array(
 
 
 def validate_value(value: Any, schema: Any, root: dict[str, Any] | None = None) -> str | None:
-    """Validate ``value`` against ``schema``; return an error message or ``None``."""
+    """Validate ``value`` against ``schema``; return an error message or ``None``.
+
+    ``pattern`` is enforced only when :func:`app.regex_safety.pattern_is_safe` allows it, so a
+    spec pattern such as ``^(a+)+$`` cannot stall the caller on hostile input (RMK-2, #7726).
+
+    Args:
+        value: The instance to check (caller input or a synthesized value).
+        schema: The JSON Schema fragment.
+        root: The document ``$ref`` pointers resolve against.
+
+    Returns:
+        ``"<location>: <message>"`` for the best-matching error, or ``None`` when valid.
+    """
     if not isinstance(schema, dict) or not schema:
         return None
+    full = _validation_schema(schema, root)
     try:
-        jsonschema.validate(instance=value, schema=_validation_schema(schema, root))
-        return None
-    except jsonschema.ValidationError as exc:
-        location = "/".join(str(p) for p in exc.absolute_path) or "<root>"
-        return f"{location}: {exc.message}"
+        validator_cls = _bounded_validator_for(full)
+        validator_cls.check_schema(full)
+        validator = validator_cls(full)
+        error = jsonschema.exceptions.best_match(validator.iter_errors(value))
     except jsonschema.SchemaError as exc:  # pragma: no cover
         return f"invalid schema: {exc.message}"
+    except RecursionError:
+        return "<root>: schema nesting is too deep to validate"
+    if error is None:
+        return None
+    location = "/".join(str(p) for p in error.absolute_path) or "<root>"
+    return f"{location}: {error.message}"
