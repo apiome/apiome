@@ -179,3 +179,29 @@ def test_all_predicates_must_hold() -> None:
         "query": {"limit": {"gt": 100}},
     }
     assert not evaluate_when(_compiled(when), _ctx())
+
+
+def test_backtracking_matches_pattern_is_rejected_at_save_time() -> None:
+    """RMK-3 (#7727): ``(a+)+$`` can freeze the event loop, so it is not a valid rule."""
+    errors = validate_when({"header": {"x-a": {"matches": "^(a+)+$"}}})
+    assert errors and "backtrack" in errors[0]
+    assert compile_when({"header": {"x-a": {"matches": "^(a+)+$"}}}) is None
+    assert validate_when({"header": {"x-a": {"matches": "^(a|aa)+$"}}})
+    assert not validate_when({"header": {"x-a": {"matches": "^[a-z]+-[0-9]+$"}}})
+
+
+def test_unsafe_pattern_is_never_run_at_match_time() -> None:
+    """A pre-compiled unsafe pattern returns no match instead of backtracking."""
+    import re
+    import time
+
+    from app.mock_match import CompiledPredicate, CompiledWhen
+
+    when = CompiledWhen(
+        predicates=(
+            CompiledPredicate(source="header", key="x-a", checks=(("matches", re.compile("^(a+)+$")),)),
+        )
+    )
+    started = time.monotonic()
+    assert not evaluate_when(when, _ctx(headers={"x-a": "a" * 40 + "!"}))
+    assert time.monotonic() - started < 0.5

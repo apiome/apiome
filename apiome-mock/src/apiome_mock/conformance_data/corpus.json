@@ -304,6 +304,16 @@
       "expect": { "status": 404, "jsonEquals": { "detail": "No rule matched." } }
     },
     {
+      "name": "backtracking-rule-pattern-is-not-run-on-caller-input",
+      "why": "A scenario rule whose `matches` can backtrack exponentially never matches and never runs, so one request cannot stall the runtime (#7727).",
+      "request": {
+        "method": "GET",
+        "path": "/pets/9",
+        "headers": { "X-Mock-Scenario": "templated-lookup", "x-a": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa!" }
+      },
+      "expect": { "status": 404, "jsonEquals": { "detail": "No rule matched." } }
+    },
+    {
       "name": "fixture-pack-listing-reports-the-pack-digest",
       "why": "The lifecycle control plane publishes each pack's versioned identity so a test can pin the data it seeds (#4745).",
       "request": { "method": "GET", "path": "/__mock__/fixture-packs" },

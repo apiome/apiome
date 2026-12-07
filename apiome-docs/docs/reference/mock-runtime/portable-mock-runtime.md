@@ -347,6 +347,12 @@ open-ended repeats, or more than 512 characters. A pattern with two open-ended r
 only on values up to 512 characters. Every other keyword is still checked, and your real API still
 enforces the pattern.
 
+The same holds for a scenario rule's `matches` condition. Saving a rule whose `matches` pattern has
+a repeat inside a repeat, alternation inside a repeat or a back-reference is refused with a message
+that says the pattern can backtrack exponentially. A rule already stored with such a pattern is
+dropped when the scenario loads, so it never matches and never runs. Write the pattern without the
+nested repeat, for example `^a+$` instead of `^(a+)+$`.
+
 ## What the portable runtime does not do
 
 Everything that is inherently hosted stays hosted, because it needs the control-plane database:

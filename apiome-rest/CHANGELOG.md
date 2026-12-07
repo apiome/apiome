@@ -6,6 +6,14 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.6] - 2026-12-07
+
+### Security
+- **A scenario rule's `matches` regex can no longer freeze the mock (RMK-3, #7727).** OpenAPI 1.775.6.
+  `app.mock_match` now rejects a `matches` pattern that can backtrack exponentially (`^(a+)+$`: nested or
+  ambiguous repeats, back-references) when a rule is validated, and never runs one at match time
+  (`app.regex_safety.pattern_is_safe`). apiome-mock 0.26.5. No REST route changed.
+
 ## [1.954.5] - 2026-12-07
 
 ### Security

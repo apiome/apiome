@@ -318,7 +318,13 @@ SETTINGS: dict[str, Any] = {
                                     },
                                 }
                             ],
-                        }
+                        },
+                        {
+                            # RMK-3 (#7727): a backtracking ``matches`` is never run against
+                            # caller input; the rule is dropped, so the fallback below serves.
+                            "when": {"header": {"x-a": {"matches": "^(a+)+$"}}},
+                            "responses": [{"status": 200, "body": {"detail": "must never match"}}],
+                        },
                     ],
                     "responses": [{"status": 404, "body": {"detail": "No rule matched."}}],
                 }
