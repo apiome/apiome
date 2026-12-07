@@ -915,7 +915,9 @@ fixed number of statements, and a test holds every route to its number
 is on and which servers its spec declares, and reuses that answer for 30 seconds. So after a
 version is unpublished, its mock is switched off or its servers change, the relay can apply the
 previous answer for up to 30 seconds. It never uses an answer older than that: if the lookup fails,
-the relay answers `503`.
+the relay answers `503`. Versions it did not find are remembered apart, in a smaller list, so a
+caller naming made-up versions cannot push the answers for real ones out. Before any lookup, a
+request has to pass the relay's limits; see [Try It relay limits](#try-it-relay-limits).
 
 **When the database cannot answer.** A page whose data could not be read used to answer `404`, so
 a full connection pool told search engines that the pages they asked for were gone. Now:
@@ -953,6 +955,34 @@ statement each:
 A search for a word that matches a great many names can take longer than before. It used to stop
 after the first 5,000 matches of any kind, which is how results went missing; it now reads every
 kind up to its own limit.
+
+### Try It relay limits
+
+The browse site's **Try It** panel sends requests through the site's relay (`POST /api/try-it`),
+which anyone can reach without signing in. So that the relay cannot be used as a free proxy from your
+servers' address, it answers a request only when:
+
+- it comes from a browse page — the browser's `Sec-Fetch-Site: same-origin`, or an `Origin` that
+  names the site's host (`X-Forwarded-Host` first, then `Host`);
+- it carries the token the version page minted when it rendered, for that same version and less than
+  two hours old;
+- the address, the version and the process are within the limits below.
+
+A request that fails the first two answers `403`. Over a limit, the relay answers `429` with
+`Retry-After`, before it reads the database or opens a connection.
+
+| Setting | Default | What it sets |
+| --- | --- | --- |
+| `BROWSE_TRY_IT_CUSTOM_HOSTS` | off | `on` lets readers send to a **Custom URL** of their own. Otherwise the relay forwards only to the version's mock and the servers its specification declares, and the panel does not offer **Custom URL…**. |
+| `BROWSE_TRY_IT_CLIENT_PER_MINUTE` | `30` | Requests a minute from one client address. |
+| `BROWSE_TRY_IT_VERSION_PER_MINUTE` | `300` | Requests a minute to one version, all readers together. |
+| `BROWSE_TRY_IT_MAX_CONCURRENT` | `16` | Relayed requests one browse site process runs at the same time. |
+| `BROWSE_TRY_IT_TOKEN_SECRET` | a random key per process | The key that signs the page tokens, at least 32 characters. **Set the same value on every browse site process** behind a load balancer: without it, a token minted by one process is refused by the others. |
+
+The limits are counted per browse site process. The client address is the first `X-Forwarded-For`
+entry, then `X-Real-IP`: make sure your reverse proxy sets these headers and does not pass on values a
+client sent, or a client can pick its own address. Behind a proxy that sets neither, every reader shares
+one budget.
 
 ### What the MCP catalog stores and caches
 

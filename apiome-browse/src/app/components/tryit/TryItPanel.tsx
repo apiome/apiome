@@ -41,7 +41,9 @@ import {
   type TryItResult,
   type TryItSendErrorKind,
 } from '../../../../lib/tryit/send';
+import { RELAY_TOKEN_HEADER } from '../../../../lib/tryit/relayGuard';
 import { AuthHelpers } from './AuthHelpers';
+import { useTryItAccess } from './TryItAccess';
 import { CodeSnippetPanel } from './CodeSnippetPanel';
 import { ResponseViewer } from './ResponseViewer';
 
@@ -94,6 +96,8 @@ export function TryItPanel({
   versionSlug,
 }: TryItPanelProps) {
   const idBase = useId();
+  // RCB-3: the page's relay token, and whether this site allows custom hosts at all.
+  const { relayToken, customHosts } = useTryItAccess();
   const model = useMemo(() => extractOperationModel(spec, method, path), [spec, method, path]);
   const servers = useMemo(() => buildServerOptions(spec, mockBaseUrl), [spec, mockBaseUrl]);
   const operationAuth = useMemo(
@@ -148,7 +152,9 @@ export function TryItPanel({
     );
   }, [servers]);
 
-  const isCustom = serverChoice === CUSTOM_SERVER;
+  const isCustom = customHosts && serverChoice === CUSTOM_SERVER;
+  /** No mock, no declared server and no custom hosts: there is nowhere to send. */
+  const noServers = servers.length === 0 && !customHosts;
   const selectedServer = !isCustom ? servers[Number(serverChoice)] : undefined;
   const serverUrl = isCustom ? customUrl.trim() : selectedServer?.url ?? '';
 
@@ -311,7 +317,11 @@ export function TryItPanel({
     setResult(null);
 
     if (!serverUrl) {
-      setFormError('Pick a server or enter a custom URL before sending.');
+      setFormError(
+        customHosts
+          ? 'Pick a server or enter a custom URL before sending.'
+          : 'Pick a server before sending.'
+      );
       return;
     }
     if (isCustom && !customConfirmed) {
@@ -369,7 +379,10 @@ export function TryItPanel({
           },
           context: { tenantSlug, projectSlug, versionSlug },
         },
-        { pageOrigin: window.location.origin }
+        {
+          pageOrigin: window.location.origin,
+          relayHeaders: relayToken ? { [RELAY_TOKEN_HEADER]: relayToken } : {},
+        }
       );
       setResult(response);
     } catch (err) {
@@ -401,6 +414,8 @@ export function TryItPanel({
     versionSlug,
     operationAuth.schemes,
     authCredentials,
+    relayToken,
+    customHosts,
   ]);
 
   if (!model) {
@@ -425,7 +440,14 @@ export function TryItPanel({
         >
           Server
         </label>
+        {noServers && (
+          <p className="text-[12px] text-zinc-600 dark:text-zinc-400">
+            This API has no mock and its specification declares no servers, so Try It has nowhere
+            to send requests on this site.
+          </p>
+        )}
         <select
+          hidden={noServers}
           id={`${idBase}-server`}
           value={serverChoice}
           onChange={(e) => setServerChoice(e.target.value)}
@@ -437,7 +459,7 @@ export function TryItPanel({
               {server.description ? ` — ${server.description}` : ''}
             </option>
           ))}
-          <option value={CUSTOM_SERVER}>Custom URL…</option>
+          {customHosts && <option value={CUSTOM_SERVER}>Custom URL…</option>}
         </select>
         {isCustom && (
           <div className="mt-2 space-y-2">
@@ -667,7 +689,7 @@ export function TryItPanel({
         <button
           type="button"
           onClick={onSend}
-          disabled={sending}
+          disabled={sending || noServers}
           className="inline-flex items-center gap-1.5 rounded-md bg-[var(--brand)] px-3 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-[var(--brand-hover)] disabled:cursor-not-allowed disabled:opacity-50"
         >
           {sending ? 'Sending…' : 'Send'}

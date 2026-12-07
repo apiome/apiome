@@ -188,6 +188,35 @@ describe('project and version reads', () => {
     await getTryItVersion('acme', 'payments', '2.0.0');
     expect(query).toHaveBeenCalledTimes(2);
   });
+
+  it('keep unknown versions apart, so a spray of made-up versions cannot evict a live policy (RCB-3)', async () => {
+    query.mockImplementation(async (_text: unknown, values: unknown[]) => ({
+      rows: values[2] === '2.0.0' ? [{ version_id: '2.0.0', mock_enabled: false, servers: [] }] : [],
+    }));
+    expect(await getTryItVersion('acme', 'payments', '2.0.0')).toMatchObject({ version_id: '2.0.0' });
+    // More unknown versions than the live cache has slots (512).
+    for (let i = 0; i < 600; i += 1) {
+      expect(await getTryItVersion('acme', 'payments', `9.${i}`)).toBeNull();
+    }
+    const before = query.mock.calls.length;
+    expect(await getTryItVersion('acme', 'payments', '2.0.0')).toMatchObject({ version_id: '2.0.0' });
+    expect(query).toHaveBeenCalledTimes(before);
+  });
+
+  it('forget a version that stopped being public instead of serving its old policy', async () => {
+    vi.useFakeTimers();
+    try {
+      query.mockResolvedValueOnce({ rows: [{ version_id: '2.0.0', mock_enabled: false, servers: [] }] });
+      expect(await getTryItVersion('acme', 'payments', '2.0.0')).not.toBeNull();
+      vi.advanceTimersByTime(31_000);
+      query.mockResolvedValueOnce({ rows: [] });
+      expect(await getTryItVersion('acme', 'payments', '2.0.0')).toBeNull();
+      expect(await getTryItVersion('acme', 'payments', '2.0.0')).toBeNull();
+      expect(query).toHaveBeenCalledTimes(2);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });
 
 describe('product members', () => {

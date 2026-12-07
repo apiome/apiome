@@ -19,6 +19,13 @@
  *   for 30 s), so the browser cannot forge the policy. When that lookup fails the relay answers
  *   503 with `Retry-After`.
  *
+ * - **Abuse limits** (RCB-3, #7582) — the relay is public, so before it reads the version's policy
+ *   it requires a POST from a Browse page (`Sec-Fetch-Site` / `Origin`), the page token minted
+ *   when the version page rendered (`lib/tryit/relayToken.ts`), and a free slot in the per-client
+ *   and per-version request buckets and the process-wide concurrency cap
+ *   (`lib/tryit/relayGuard.ts`); a full bucket or cap answers 429 with `Retry-After`. Custom
+ *   hosts are refused unless the operator sets `BROWSE_TRY_IT_CUSTOM_HOSTS=on`.
+ *
  * Credential hygiene: nothing here logs URLs, headers, or bodies (query strings and headers can
  * carry credentials) — unexpected failures log the error message only. Request contents are
  * never persisted.
@@ -32,12 +39,21 @@ import { DatabaseUnavailableError, unavailableProblem } from '../../../../lib/db
 import { getTryItVersion } from '../../../../lib/db/tryIt';
 import { buildMockBaseUrl } from '../../../../lib/mock/mockUrl';
 import {
+  clientAddress,
+  ConcurrencyGate,
+  isSameOriginRequest,
+  readTryItRelaySettings,
+  TokenBucketLimiter,
+} from '../../../../lib/tryit/relayGuard';
+import { RELAY_TOKEN_HEADER, verifyRelayToken } from '../../../../lib/tryit/relayToken';
+import {
   deriveAllowedSpecOrigins,
   executeRelay,
   isBlockedIp,
   parseRelayEnvelope,
   SSRF_BLOCKED_CODE,
   type RelayHttpRequest,
+  type RelayRequest,
   type RelayPolicy,
 } from '../../../../lib/tryit/relay';
 
@@ -134,6 +150,26 @@ function resolveMockOrigin(
   }
 }
 
+/** `429 Too Many Requests` with the seconds to wait before the next request. */
+function tooManyRequests(retryAfterSeconds: number, detail: string): Response {
+  return Response.json(
+    { detail },
+    { status: 429, headers: { 'Retry-After': String(retryAfterSeconds) } }
+  );
+}
+
+/** The operator's relay settings, read once per process. */
+const settings = readTryItRelaySettings();
+
+/** Requests per minute from one client address (RCB-3). */
+const clientLimiter = new TokenBucketLimiter(settings.clientRequestsPerMinute);
+
+/** Requests per minute to one version, from every client together (RCB-3). */
+const versionLimiter = new TokenBucketLimiter(settings.versionRequestsPerMinute, 2_000);
+
+/** Relayed requests running at once in this process (RCB-3). */
+const concurrency = new ConcurrencyGate(settings.maxConcurrent);
+
 /** Generous ceiling for the relay POST itself (envelope JSON around the 1MB body cap). */
 const MAX_ENVELOPE_BYTES = 4 * 1024 * 1024;
 
@@ -145,6 +181,19 @@ const MAX_ENVELOPE_BYTES = 4 * 1024 * 1024;
  * failures — is HTTP 200 with the response envelope, per the contract in `send.ts`.
  */
 export async function POST(request: Request): Promise<Response> {
+  // RCB-3: only Browse's own pages may use the relay.
+  if (!isSameOriginRequest(request.headers)) {
+    return problem(403, 'The Try It relay only accepts requests from this site’s pages.');
+  }
+  // RCB-3: per client address, before anything is read or looked up.
+  const clientDecision = clientLimiter.take(clientAddress(request.headers));
+  if (!clientDecision.allowed) {
+    return tooManyRequests(
+      clientDecision.retryAfterSeconds,
+      'Too many Try It requests from your address. Wait a moment and send again.'
+    );
+  }
+
   const contentLength = Number(request.headers.get('content-length') ?? '0');
   if (Number.isFinite(contentLength) && contentLength > MAX_ENVELOPE_BYTES) {
     return problem(413, 'The relay request is too large.');
@@ -162,6 +211,58 @@ export async function POST(request: Request): Promise<Response> {
     return problem(400, parsed.detail);
   }
   const relayRequest = parsed.request;
+  const { tenantSlug, projectSlug, versionSlug } = relayRequest.context;
+
+  // RCB-3: the operator decides whether visitors may send to hosts of their own.
+  if (relayRequest.target.kind === 'custom' && !settings.customHosts) {
+    return problem(
+      403,
+      'This site does not relay requests to custom hosts. Pick the mock or a server the specification declares.'
+    );
+  }
+
+  // RCB-3: the token the version page minted, bound to this version.
+  const tokenCheck = verifyRelayToken(
+    request.headers.get(RELAY_TOKEN_HEADER),
+    relayRequest.context
+  );
+  if (tokenCheck !== 'valid') {
+    return problem(
+      403,
+      tokenCheck === 'expired'
+        ? 'This page’s Try It session has expired. Reload the page and send again.'
+        : 'Send Try It requests from the version’s page. Reload the page and send again.'
+    );
+  }
+
+  const versionDecision = versionLimiter.take(
+    JSON.stringify([tenantSlug, projectSlug, versionSlug])
+  );
+  if (!versionDecision.allowed) {
+    return tooManyRequests(
+      versionDecision.retryAfterSeconds,
+      'This API is receiving too many Try It requests. Wait a moment and send again.'
+    );
+  }
+
+  if (!concurrency.tryAcquire()) {
+    return tooManyRequests(1, 'The Try It relay is busy. Wait a moment and send again.');
+  }
+  try {
+    return await relayForVersion(relayRequest);
+  } finally {
+    concurrency.release();
+  }
+}
+
+/**
+ * Look up the version's policy and relay the request — the part of {@link POST} that runs inside
+ * a concurrency slot.
+ *
+ * @param relayRequest - The validated envelope.
+ * @returns The relay's response.
+ */
+async function relayForVersion(relayRequest: RelayRequest): Promise<Response> {
   const { tenantSlug, projectSlug, versionSlug } = relayRequest.context;
 
   // Server-side allow-policy inputs; the browser only names the version, never the policy.

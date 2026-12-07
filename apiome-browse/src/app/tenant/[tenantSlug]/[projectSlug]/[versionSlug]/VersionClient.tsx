@@ -7,6 +7,7 @@ import { Breadcrumb } from '../../../../components/Breadcrumb';
 import { EntityHeader } from '../../../../components/EntityHeader';
 import { SpecSidebar } from '../../../../components/SpecSidebar';
 import { SpecViewer, type SpecFormat } from '../../../../components/SpecViewer';
+import { TryItAccessProvider, type TryItAccess } from '../../../../components/tryit/TryItAccess';
 import { PublicExportDialog } from '../../../../components/export/PublicExportDialog';
 import { GetSdkPanel } from '../../../../components/sdk/GetSdkPanel';
 import { VersionFindBox } from '../../../../components/search/VersionFindBox';
@@ -75,6 +76,8 @@ interface VersionClientProps {
   restApiBaseUrl: string;
   /** Public mock base URL for this version; null when its mock is disabled (SIM-2.3, #4444). */
   mockBaseUrl: string | null;
+  /** The relay token and custom-host switch for this page's Try It panels (RCB-3, #7582). */
+  tryItAccess: TryItAccess;
   /** The signed-in reader of this portal, or null (COL-4.4: feedback needs a reader). */
   readerEmail: string | null;
   /** The tab to open first (`?tab=feedback` after reader sign-in returns here). */
@@ -92,6 +95,7 @@ export function VersionClient({
   versionSlug,
   restApiBaseUrl,
   mockBaseUrl,
+  tryItAccess,
   readerEmail,
   initialTab = 'specification',
   initialFind = '',
@@ -393,17 +397,19 @@ export function VersionClient({
                   Export to another format…
                 </button>
               </header>
-              <SpecViewer
-                tenantSlug={tenantSlug}
-                projectSlug={projectSlug}
-                versionSlug={versionSlug}
-                restApiBaseUrl={restApiBaseUrl}
-                mockBaseUrl={mockBaseUrl}
-                sdkEnabled={sdkInfo !== null}
-                payloadCheckEnabled={version.public_payload_check === true}
-                onSpecChange={onSpecChange}
-                find={findResult}
-              />
+              <TryItAccessProvider value={tryItAccess}>
+                <SpecViewer
+                  tenantSlug={tenantSlug}
+                  projectSlug={projectSlug}
+                  versionSlug={versionSlug}
+                  restApiBaseUrl={restApiBaseUrl}
+                  mockBaseUrl={mockBaseUrl}
+                  sdkEnabled={sdkInfo !== null}
+                  payloadCheckEnabled={version.public_payload_check === true}
+                  onSpecChange={onSpecChange}
+                  find={findResult}
+                />
+              </TryItAccessProvider>
             </section>
           </>
         )}
