@@ -69,3 +69,12 @@ def mock_pool() -> MagicMock:
     pool.open = AsyncMock()
     pool.close = AsyncMock()
     return pool
+
+
+@pytest.fixture(autouse=True)
+def default_ref_expansion_budget(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give the ``$ref`` expansion budget its default limit without requiring a full ``Settings`` env."""
+    monkeypatch.setattr(
+        "apiome_mcp.spec_describe_operation_tool.get_settings",
+        lambda: MagicMock(openapi_max_json_bytes=2_097_152),
+    )

@@ -279,3 +279,71 @@ def test_spec_describe_component_tool_registered_on_mcp() -> None:
     tool = asyncio.run(load())
     assert tool is not None
     assert tool.name == "spec.describe_component"
+
+
+def _doubling_spec(levels: int) -> dict[str, object]:
+    """Each schema references the next one twice, so a full expansion has 2**levels leaves."""
+    schemas: dict[str, object] = {
+        f"S{i}": {
+            "type": "object",
+            "properties": {
+                "a": {"$ref": f"#/components/schemas/S{i + 1}"},
+                "b": {"$ref": f"#/components/schemas/S{i + 1}"},
+            },
+        }
+        for i in range(levels)
+    }
+    schemas[f"S{levels}"] = {"type": "string"}
+    return {"openapi": "3.1.0", "components": {"schemas": schemas}}
+
+
+def test_doubling_ref_chain_is_refused_not_expanded() -> None:
+    import time
+
+    from fastmcp.exceptions import ToolError
+
+    from apiome_mcp.spec_describe_operation_tool import RefBudget
+
+    spec = _doubling_spec(40)  # 2**40 leaves if expanded in full
+    start = time.monotonic()
+    with pytest.raises(ToolError, match="spec.get_openapi"):
+        extract_resolved_component(spec, "schemas", "S0", RefBudget(100_000))
+    assert time.monotonic() - start < 5
+
+
+def test_small_doubling_chain_within_budget_still_expands() -> None:
+    from apiome_mcp.spec_describe_operation_tool import RefBudget
+
+    out = extract_resolved_component(_doubling_spec(3), "schemas", "S0", RefBudget(100_000))
+    assert out["properties"]["a"]["properties"]["b"]["properties"]["a"] == {"type": "string"}
+
+
+def test_refs_below_depth_limit_are_left_unexpanded() -> None:
+    from apiome_mcp.spec_describe_operation_tool import MAX_REF_DEPTH, RefBudget
+
+    levels = MAX_REF_DEPTH + 5
+    schemas: dict[str, object] = {
+        f"S{i}": {"properties": {"n": {"$ref": f"#/components/schemas/S{i + 1}"}}} for i in range(levels)
+    }
+    schemas[f"S{levels}"] = {"type": "string"}
+    out = extract_resolved_component({"components": {"schemas": schemas}}, "schemas", "S0", RefBudget(10_000_000))
+    node = out
+    depth = 0
+    while "$ref" not in node:
+        node = node["properties"]["n"]
+        depth += 1
+    assert depth == MAX_REF_DEPTH + 1
+    assert node == {"$ref": f"#/components/schemas/S{MAX_REF_DEPTH + 1}"}
+
+
+def test_describe_component_tool_raises_tool_error_on_oversized_expansion() -> None:
+    from fastmcp.exceptions import ToolError
+
+    spec = _doubling_spec(40)
+    with (
+        patch("apiome_mcp.spec_describe_component_tool.build_spec_get_openapi_response", AsyncMock(return_value=spec)),
+        pytest.raises(ToolError, match="expanded component exceeds"),
+    ):
+        asyncio.run(
+            build_spec_describe_component_response(MagicMock(), spec_id=str(uuid4()), kind="schemas", name="S0")
+        )
