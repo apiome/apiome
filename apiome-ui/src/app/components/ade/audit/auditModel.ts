@@ -710,6 +710,11 @@ const ACTION_PHRASES: Readonly<Record<string, readonly [string, string]>> = {
   'member.suspended': ['suspended {target}', 'suspended a member'],
   'member.reinstated': ['reinstated {target}', 'reinstated a member'],
   'member.offboarded': ['offboarded {target}', 'offboarded a member'],
+  'member.admin_granted': ['made {target} an administrator', 'made a member an administrator'],
+  'member.admin_revoked': [
+    'took administrator rights from {target}',
+    'took a member’s administrator rights',
+  ],
   'admin.override': ['recorded a platform override on {target}', 'recorded a platform override'],
   'style_guide.created': ['created the style guide {target}', 'created a style guide'],
   'style_guide.updated': ['updated the style guide {target}', 'updated a style guide'],

@@ -289,6 +289,121 @@ def test_offboard_member_ok():
     assert mdb.write_access_audit.call_args.kwargs["action"] == "member.offboarded"
 
 
+def test_offboard_the_last_administrator_is_refused():
+    """#7807: removing the tenant's only administrator would leave nobody able to run it."""
+    from app.database import LastTenantAdministratorError
+
+    with patch("app.access_routes.db") as mdb:
+        mdb.remove_member.side_effect = LastTenantAdministratorError("t")
+        r = client.delete("/v1/access/acme/members/u-9")
+    assert r.status_code == 409
+    assert "only administrator" in r.json()["detail"]
+    mdb.write_access_audit.assert_not_called()
+
+
+def test_offboard_member_404_when_not_a_member():
+    with patch("app.access_routes.db") as mdb:
+        mdb.remove_member.return_value = 0
+        r = client.delete("/v1/access/acme/members/u-9")
+    assert r.status_code == 404
+    mdb.write_access_audit.assert_not_called()
+
+
+# ---------------------------------------------------------------------------
+# Tenant administrators (#7807)
+# ---------------------------------------------------------------------------
+
+
+def test_grant_administrator_audits_the_grant():
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.grant_tenant_administrator.return_value = True
+        r = client.put("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 200
+    assert r.json() == {"user_id": "u-9", "is_admin": True}
+    mdb.grant_tenant_administrator.assert_called_once_with(_AUTH["tenant_id"], "u-9")
+    audit = mdb.write_access_audit.call_args.kwargs
+    assert audit["action"] == "member.admin_granted"
+    assert audit["target"] == "u-9"
+
+
+def test_grant_administrator_is_idempotent_and_records_nothing_twice():
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.grant_tenant_administrator.return_value = False
+        r = client.put("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 200
+    mdb.write_access_audit.assert_not_called()
+
+
+def test_grant_administrator_404_for_a_non_member():
+    """The grant never adds anyone to the tenant: that is the seat-gated invite's job."""
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.grant_tenant_administrator.return_value = None
+        r = client.put("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 404
+    mdb.add_member.assert_not_called()
+    mdb.write_access_audit.assert_not_called()
+
+
+def test_grant_administrator_refused_to_a_non_administrator_holding_members_edit():
+    """`members:edit` alone must not let a member make themselves (or anyone) Owner-equivalent."""
+    with patch("app.access_routes.db") as mdb:
+        mdb.user_has_permission.return_value = True
+        mdb.is_user_tenant_admin.return_value = False
+        r = client.put("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 403
+    mdb.grant_tenant_administrator.assert_not_called()
+
+
+def test_grant_administrator_refused_without_members_edit():
+    with patch("app.access_routes.db") as mdb:
+        mdb.user_has_permission.return_value = False
+        r = client.put("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 403
+    mdb.grant_tenant_administrator.assert_not_called()
+
+
+def test_revoke_administrator_audits_the_revocation():
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.revoke_tenant_administrator.return_value = True
+        r = client.delete("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 204
+    mdb.revoke_tenant_administrator.assert_called_once_with(_AUTH["tenant_id"], "u-9")
+    assert mdb.write_access_audit.call_args.kwargs["action"] == "member.admin_revoked"
+
+
+def test_revoke_the_last_administrator_is_refused():
+    from app.database import LastTenantAdministratorError
+
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.revoke_tenant_administrator.side_effect = LastTenantAdministratorError("t")
+        r = client.delete("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 409
+    mdb.write_access_audit.assert_not_called()
+
+
+def test_revoke_administrator_404_when_not_an_administrator():
+    with patch("app.access_routes.db") as mdb:
+        mdb.is_user_tenant_admin.return_value = True
+        mdb.revoke_tenant_administrator.return_value = False
+        r = client.delete("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 404
+    mdb.write_access_audit.assert_not_called()
+
+
+def test_revoke_administrator_refused_to_a_non_administrator():
+    with patch("app.access_routes.db") as mdb:
+        mdb.user_has_permission.return_value = True
+        mdb.is_user_tenant_admin.return_value = False
+        r = client.delete("/v1/access/acme/members/u-9/administrator")
+    assert r.status_code == 403
+    mdb.revoke_tenant_administrator.assert_not_called()
+
+
 # ---------------------------------------------------------------------------
 # Audit + self permissions
 # ---------------------------------------------------------------------------
@@ -449,6 +564,8 @@ _MEMBER_WRITES = (
     "assign_member_role",
     "set_member_status",
     "remove_member",
+    "grant_tenant_administrator",
+    "revoke_tenant_administrator",
     "touch_pending_membership",
     "write_access_audit",
 )

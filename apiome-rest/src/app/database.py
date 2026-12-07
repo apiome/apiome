@@ -424,6 +424,15 @@ ONBOARDING_WIZARD_STATE_TTL_HOURS = 24
 
 
 
+class LastTenantAdministratorError(Exception):
+    """A write would leave a tenant with no administrator (#7807).
+
+    Raised by :meth:`Database.remove_member` and :meth:`Database.revoke_tenant_administrator`
+    when the person concerned is the tenant's only ``tenant_administrators`` row. Nothing is
+    written: the transaction that found it is rolled back.
+    """
+
+
 class ProjectDeleteBlocked(Exception):
     """A permanent project delete was refused by a non-cascading reference (#3206).
 
@@ -13073,29 +13082,152 @@ class Database:
         finally:
             authz_cache.invalidate_member(tenant_id, user_id)
 
+    #: Serialises every write that can drop a tenant administrator (#7807): the tenant row is
+    #: locked first, so two administrators removing each other at once cannot both pass the
+    #: "someone else is still an administrator" check and leave the tenant with none.
+    _LOCK_TENANT_SQL = "SELECT 1 FROM apiome.tenants WHERE id = %s::uuid FOR UPDATE"
+
+    #: Whether anyone other than the given user administers the tenant.
+    _OTHER_ADMIN_SQL = """
+        SELECT 1 FROM apiome.tenant_administrators
+        WHERE tenant_id = %s::uuid AND user_id <> %s::uuid
+        LIMIT 1
+    """
+
+    #: Whether the given user administers the tenant.
+    _IS_ADMIN_ROW_SQL = """
+        SELECT 1 FROM apiome.tenant_administrators
+        WHERE tenant_id = %s::uuid AND user_id = %s::uuid
+        LIMIT 1
+    """
+
+    @classmethod
+    def _refuse_last_administrator(cls, cursor: Any, tenant_id: str, user_id: str) -> None:
+        """Lock the tenant and refuse when ``user_id`` is its only administrator.
+
+        Must run inside the transaction that then removes the administrator row.
+
+        Args:
+            cursor: The open transaction's cursor.
+            tenant_id: The tenant.
+            user_id: The person whose administrator row is about to go.
+
+        Raises:
+            LastTenantAdministratorError: ``user_id`` administers the tenant and nobody else does.
+        """
+        cursor.execute(cls._LOCK_TENANT_SQL, (tenant_id,))
+        cursor.execute(cls._IS_ADMIN_ROW_SQL, (tenant_id, user_id))
+        if cursor.fetchone() is None:
+            return
+        cursor.execute(cls._OTHER_ADMIN_SQL, (tenant_id, user_id))
+        if cursor.fetchone() is None:
+            raise LastTenantAdministratorError(tenant_id)
+
     def remove_member(self, tenant_id: str, user_id: str) -> int:
-        """Offboard a member: drop membership, role assignment, and any tenant-admin row."""
-        conn = self.connect()
+        """Offboard a member: drop membership, role assignment, and any tenant-admin row.
+
+        All three deletes commit together, and the tenant's last administrator is never
+        removed (#7807).
+
+        Args:
+            tenant_id: The tenant.
+            user_id: The member.
+
+        Returns:
+            The ``tenant_users`` plus ``tenant_administrators`` rows removed — 0 when they
+            neither belonged to nor administered the tenant (a legacy administrator with no
+            membership row still counts as removed).
+
+        Raises:
+            LastTenantAdministratorError: The member is the tenant's only administrator.
+        """
+
+        def work(cursor: Any) -> int:
+            self._refuse_last_administrator(cursor, tenant_id, user_id)
+            cursor.execute(
+                "DELETE FROM apiome.tenant_user_roles WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
+                (tenant_id, user_id),
+            )
+            cursor.execute(
+                "DELETE FROM apiome.tenant_administrators WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
+                (tenant_id, user_id),
+            )
+            admin_rows = cursor.rowcount
+            cursor.execute(
+                "DELETE FROM apiome.tenant_users WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
+                (tenant_id, user_id),
+            )
+            return cursor.rowcount + admin_rows
+
         try:
-            with conn.cursor() as cursor:
-                cursor.execute(
-                    "DELETE FROM apiome.tenant_user_roles WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
-                    (tenant_id, user_id),
+            return self._guarded_tx(work)
+        finally:
+            authz_cache.invalidate_member(tenant_id, user_id)
+
+    def grant_tenant_administrator(self, tenant_id: str, user_id: str) -> Optional[bool]:
+        """Make an existing member a tenant administrator (#7807).
+
+        Only a member can be made an administrator: adding someone to the tenant is
+        :meth:`add_member`'s job, behind the seat check, so this never creates a membership.
+
+        Args:
+            tenant_id: The tenant.
+            user_id: The member.
+
+        Returns:
+            ``True`` when the row was added, ``False`` when they already administer the tenant,
+            ``None`` when they are not a member of it.
+        """
+
+        def work(cursor: Any) -> Optional[bool]:
+            cursor.execute(
+                "SELECT 1 FROM apiome.tenant_users WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
+                (tenant_id, user_id),
+            )
+            if cursor.fetchone() is None:
+                return None
+            cursor.execute(
+                """
+                INSERT INTO apiome.tenant_administrators (tenant_id, user_id)
+                SELECT %s::uuid, %s::uuid
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM apiome.tenant_administrators
+                    WHERE tenant_id = %s::uuid AND user_id = %s::uuid
                 )
-                cursor.execute(
-                    "DELETE FROM apiome.tenant_administrators WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
-                    (tenant_id, user_id),
-                )
-                cursor.execute(
-                    "DELETE FROM apiome.tenant_users WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
-                    (tenant_id, user_id),
-                )
-                affected = cursor.rowcount
-            conn.commit()
-            return affected
-        except Exception:
-            conn.rollback()
-            raise
+                """,
+                (tenant_id, user_id, tenant_id, user_id),
+            )
+            return cursor.rowcount > 0
+
+        try:
+            return self._guarded_tx(work)
+        finally:
+            authz_cache.invalidate_member(tenant_id, user_id)
+
+    def revoke_tenant_administrator(self, tenant_id: str, user_id: str) -> bool:
+        """Take a person's tenant-administrator row away, keeping their membership (#7807).
+
+        Args:
+            tenant_id: The tenant.
+            user_id: The administrator.
+
+        Returns:
+            ``True`` when a row was removed, ``False`` when they were not an administrator.
+
+        Raises:
+            LastTenantAdministratorError: They are the tenant's only administrator.
+        """
+
+        def work(cursor: Any) -> bool:
+            self._refuse_last_administrator(cursor, tenant_id, user_id)
+            cursor.execute(
+                "DELETE FROM apiome.tenant_administrators WHERE tenant_id = %s::uuid AND user_id = %s::uuid",
+                (tenant_id, user_id),
+            )
+            return cursor.rowcount > 0
+
+        try:
+            return self._guarded_tx(work)
         finally:
             authz_cache.invalidate_member(tenant_id, user_id)
 

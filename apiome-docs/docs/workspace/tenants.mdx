@@ -66,12 +66,18 @@ while changes are unsaved).
 The tenant's people, administrators first, with **Filter by name or email…**.
 
 - **Click “Add member”**, enter the **Email address**, tick **Administrator** to grant that role
-  too, and **click “Add member”**.
+  too, and **click “Add member”**. The person needs an Apiome account (the address matches
+  whatever its capitals), and the tenant needs a free member seat: when every seat in its
+  licence is in use, the dialog says so and nobody is added.
 - **Edit member roles** grants or revokes the administrator role; **click “Save changes”**.
 - **Remove** asks to confirm, names the tenant they lose, and warns when the person is also an
-  administrator.
+  administrator. Their membership, role and administrator rights all go, so if they are added
+  back later they start with the default role.
 
-You cannot edit or remove your own row. For invitations, seats and custom roles use the
+A tenant always keeps one administrator: the only administrator cannot be removed or lose the
+role — make someone else an administrator first. Every change here is recorded in the
+[Access audit](../govern/access-audit.mdx), exactly as on [Members](./members.mdx). You cannot
+edit or remove your own row. For invitations, seats and custom roles use the
 [Members](./members.mdx) and [Roles](./roles.mdx) pages.
 
 ### Security

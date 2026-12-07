@@ -31,7 +31,7 @@ export interface TenantRecord {
 
 /** A `tenant_administrators` row joined to its user. */
 export interface TenantAdminRecord {
-  /** The join row's own id — what {@link removeTenantAdministrator} needs. */
+  /** The join row's own id. Writes go by `user_id` through `/api/access/members` (#7807). */
   id: string;
   tenant_id: string;
   user_id: string;
@@ -41,7 +41,7 @@ export interface TenantAdminRecord {
 
 /** A `tenant_users` row joined to its user. */
 export interface TenantUserRecord {
-  /** The join row's own id — what {@link removeTenantUser} needs. */
+  /** The join row's own id. Writes go by `user_id` through `/api/access/members` (#7807). */
   id: string;
   tenant_id: string;
   user_id: string;
@@ -54,8 +54,8 @@ export interface TenantUserRecord {
  *
  * `isAdmin` and `isMember` are independent because the tables are: an administrator added
  * straight to `tenant_administrators` has no `tenant_users` row, and the old screen already
- * drew both pills when both were true. Removing such a person needs *both* record ids,
- * which is why they are carried rather than re-derived at the call site.
+ * drew both pills when both were true. Writes address the person by `userId`: one
+ * offboarding call through apiome-rest removes both rows (#7807).
  */
 export interface TenantMember {
   userId: string;

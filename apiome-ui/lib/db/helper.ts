@@ -321,66 +321,6 @@ export async function getTenantUsers(tenantId: string) {
   return JSON.stringify(result.rows);
 }
 
-export async function addTenantAdministrator(tenantId: string, userEmail: string) {
-  try {
-    const userResult = await connectionPool.query('SELECT id FROM apiome.users WHERE email = $1', [userEmail]);
-    if (userResult.rowCount === 0) return errorResponse('User not found');
-
-    const userId = userResult.rows[0].id;
-    const existingAdmin = await connectionPool.query(
-      'SELECT id FROM apiome.tenant_administrators WHERE tenant_id = $1 AND user_id = $2', [tenantId, userId]);
-    if (existingAdmin.rowCount > 0) return errorResponse('User is already an administrator');
-
-    await connectionPool.query('INSERT INTO apiome.tenant_administrators (tenant_id, user_id) VALUES ($1, $2)', [tenantId, userId]);
-
-    // Ensure user is also in tenant_users
-    const existingUser = await connectionPool.query(
-      'SELECT id FROM apiome.tenant_users WHERE tenant_id = $1 AND user_id = $2', [tenantId, userId]);
-    if (existingUser.rowCount === 0) {
-      await connectionPool.query('INSERT INTO apiome.tenant_users (tenant_id, user_id) VALUES ($1, $2)', [tenantId, userId]);
-    }
-
-    return successResponse();
-  } catch (error: any) {
-    return errorResponse(error.message);
-  }
-}
-
-export async function addTenantUser(tenantId: string, userEmail: string) {
-  try {
-    const userResult = await connectionPool.query('SELECT id FROM apiome.users WHERE email = $1', [userEmail]);
-    if (userResult.rowCount === 0) return errorResponse('User not found');
-
-    const userId = userResult.rows[0].id;
-    const existingUser = await connectionPool.query(
-      'SELECT id FROM apiome.tenant_users WHERE tenant_id = $1 AND user_id = $2', [tenantId, userId]);
-    if (existingUser.rowCount > 0) return errorResponse('User is already a member of this tenant');
-
-    await connectionPool.query('INSERT INTO apiome.tenant_users (tenant_id, user_id) VALUES ($1, $2)', [tenantId, userId]);
-    return successResponse();
-  } catch (error: any) {
-    return errorResponse(error.message);
-  }
-}
-
-export async function removeTenantAdministrator(adminRecordId: string) {
-  try {
-    await connectionPool.query('DELETE FROM apiome.tenant_administrators WHERE id = $1', [adminRecordId]);
-    return successResponse();
-  } catch (error: any) {
-    return errorResponse(error.message);
-  }
-}
-
-export async function removeTenantUser(userRecordId: string) {
-  try {
-    await connectionPool.query('DELETE FROM apiome.tenant_users WHERE id = $1', [userRecordId]);
-    return successResponse();
-  } catch (error: any) {
-    return errorResponse(error.message);
-  }
-}
-
 const slugRegex = /^[a-z0-9-]+$/;
 const generateSlug = (name: string) =>
   name.toLowerCase().trim().replace(/[^\w\s-]/g, '').replace(/[\s_-]+/g, '-').replace(/^-+|-+$/g, '');

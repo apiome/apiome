@@ -1,6 +1,6 @@
 ---
 title: "Access"
-description: "REST endpoints tagged access: 19 operations."
+description: "REST endpoints tagged access: 21 operations."
 sidebar_position: 2
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
@@ -9,9 +9,9 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.773.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.774.0**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `access` · 19 operations
+Tag: `access` · 21 operations
 
 ## `GET /v1/access/{tenant_slug}/audit` {#list-audit-v1-access-tenant-slug-audit-get}
 
@@ -255,6 +255,9 @@ Request body for update member.
 
 Offboard a member: remove membership, role assignment, and any tenant-admin row.
 
+:raises HTTPException: 404 when they are not a member, 409 when they are the tenant's only
+    administrator (#7807) — another administrator has to be named first.
+
 Operation id: `offboard_member_v1_access__tenant_slug__members__user_id__delete`
 
 **Parameters**
@@ -271,6 +274,67 @@ Operation id: `offboard_member_v1_access__tenant_slug__members__user_id__delete`
 | Status | Description | Body |
 | --- | --- | --- |
 | 204 | Successful response for offboard member. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/access/{tenant_slug}/members/{user_id}/administrator` {#grant-member-administrator-v1-access-tenant-slug-members-user-id-administrator-put}
+
+**Grant Member Administrator**
+
+Make a member a tenant administrator (#7807).
+
+The person must already be a member — invite them first (``POST …/members``, which is
+seat-gated); this never adds anyone to the tenant. Idempotent: granting it to an existing
+administrator changes nothing and records nothing. A grant is recorded in the access
+ledger as ``member.admin_granted``.
+
+:raises HTTPException: 403 unless the caller administers the tenant, 404 when the user is
+    not a member of it.
+
+Operation id: `grant_member_administrator_v1_access__tenant_slug__members__user_id__administrator_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `user_id` | path | string | yes | Path parameter identifying the user id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for grant member administrator. | `application/json` object |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `DELETE /v1/access/{tenant_slug}/members/{user_id}/administrator` {#revoke-member-administrator-v1-access-tenant-slug-members-user-id-administrator-delete}
+
+**Revoke Member Administrator**
+
+Take the tenant-administrator flag away from a member, keeping their membership (#7807).
+
+Recorded in the access ledger as ``member.admin_revoked``.
+
+:raises HTTPException: 403 unless the caller administers the tenant, 404 when the user is
+    not an administrator, 409 when they are the tenant's only administrator.
+
+Operation id: `revoke_member_administrator_v1_access__tenant_slug__members__user_id__administrator_delete`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `user_id` | path | string | yes | Path parameter identifying the user id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 204 | Successful response for revoke member administrator. | — |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/access/{tenant_slug}/members/{user_id}/resend-invite` {#resend-member-invite-v1-access-tenant-slug-members-user-id-resend-invite-post}

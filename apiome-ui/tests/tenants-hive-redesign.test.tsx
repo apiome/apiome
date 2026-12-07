@@ -62,14 +62,10 @@ jest.mock('@lib/auth/session-client', () => ({
   AuthSessionProvider: ({ children }: { children: React.ReactNode }) => children,
 }));
 
-/** The seven server actions the page reads or writes through. */
+/** The four server actions the page reads or writes through. */
 const mockGetTenants = jest.fn<Promise<string>, [string]>();
 const mockGetAdminTenants = jest.fn<Promise<string>, [string]>();
 const mockGetTenantUsers = jest.fn<Promise<string>, [string]>();
-const mockAddTenantUser = jest.fn<Promise<string>, [string, string]>();
-const mockAddTenantAdmin = jest.fn<Promise<string>, [string, string]>();
-const mockRemoveTenantUser = jest.fn<Promise<string>, [string]>();
-const mockRemoveTenantAdmin = jest.fn<Promise<string>, [string]>();
 const mockUpdateTenant =
   jest.fn<Promise<string>, [string, string, string, string]>();
 
@@ -77,13 +73,25 @@ jest.mock('../lib/db/helper-actions', () => ({
   getTenantsForUser: (userId: string) => mockGetTenants(userId),
   getTenantsAdministratedByUser: (userId: string) => mockGetAdminTenants(userId),
   getTenantUsers: (tenantId: string) => mockGetTenantUsers(tenantId),
-  addTenantUser: (tenantId: string, email: string) => mockAddTenantUser(tenantId, email),
-  addTenantAdministrator: (tenantId: string, email: string) =>
-    mockAddTenantAdmin(tenantId, email),
-  removeTenantUser: (recordId: string) => mockRemoveTenantUser(recordId),
-  removeTenantAdministrator: (recordId: string) => mockRemoveTenantAdmin(recordId),
   updateTenant: (id: string, name: string, description: string, slug: string) =>
     mockUpdateTenant(id, name, description, slug),
+}));
+
+/**
+ * The four membership writes, which go through `/api/access/members` (#7807) — never the
+ * page's own SQL. `tenant-members-api.test.ts` pins what each one sends.
+ */
+const mockAddMember = jest.fn<Promise<string>, [string, string]>();
+const mockGrantAdmin = jest.fn<Promise<void>, [string, string]>();
+const mockRevokeAdmin = jest.fn<Promise<void>, [string, string]>();
+const mockRemoveMember = jest.fn<Promise<void>, [string, string]>();
+
+jest.mock('@/app/components/ade/tenants/tenantMembersApi', () => ({
+  addTenantMember: (tenantId: string, email: string) => mockAddMember(tenantId, email),
+  grantTenantAdministrator: (tenantId: string, userId: string) => mockGrantAdmin(tenantId, userId),
+  revokeTenantAdministrator: (tenantId: string, userId: string) =>
+    mockRevokeAdmin(tenantId, userId),
+  removeTenantMember: (tenantId: string, userId: string) => mockRemoveMember(tenantId, userId),
 }));
 
 /** The create-tenant flow has its own suite (OLO-6.1); here it is a marker. */
@@ -191,7 +199,6 @@ const MEMBERS: Record<string, unknown[]> = {
   ],
 };
 
-const OK = JSON.stringify({ success: true });
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -202,10 +209,10 @@ beforeEach(() => {
   mockGetTenantUsers.mockImplementation(async (tenantId) =>
     JSON.stringify(MEMBERS[tenantId] ?? []),
   );
-  mockAddTenantUser.mockResolvedValue(OK);
-  mockAddTenantAdmin.mockResolvedValue(OK);
-  mockRemoveTenantUser.mockResolvedValue(OK);
-  mockRemoveTenantAdmin.mockResolvedValue(OK);
+  mockAddMember.mockResolvedValue('u-new');
+  mockGrantAdmin.mockResolvedValue(undefined);
+  mockRevokeAdmin.mockResolvedValue(undefined);
+  mockRemoveMember.mockResolvedValue(undefined);
   mockUpdateTenant.mockResolvedValue(JSON.stringify({ success: true, slug: 'acme' }));
 
   // The MCP and license tabs read through `fetch`; nothing here opens them except the
@@ -679,9 +686,50 @@ describe('membership', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /^Add member$/ }));
 
     await waitFor(() => {
-      expect(mockAddTenantUser).toHaveBeenCalledWith('t-acme', 'grace@example.com');
+      expect(mockAddMember).toHaveBeenCalledWith('t-acme', 'grace@example.com');
     });
-    expect(mockAddTenantAdmin).not.toHaveBeenCalled();
+    expect(mockGrantAdmin).not.toHaveBeenCalled();
+  });
+
+  it('adds an administrator as a seat-checked member first, then grants the flag (#7807)', async () => {
+    const user = userEvent.setup();
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Add member/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Add member/i });
+    await user.type(within(dialog).getByLabelText('Email address'), 'Grace@Example.com');
+    fireEvent.click(within(dialog).getByLabelText('Administrator'));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add member$/ }));
+
+    await waitFor(() => {
+      expect(mockGrantAdmin).toHaveBeenCalledWith('t-acme', 'u-new');
+    });
+    // The address goes as typed: apiome-rest matches it case-insensitively.
+    expect(mockAddMember).toHaveBeenCalledWith('t-acme', 'Grace@Example.com');
+    expect(mockAddMember.mock.invocationCallOrder[0]).toBeLessThan(
+      mockGrantAdmin.mock.invocationCallOrder[0],
+    );
+  });
+
+  it('shows the licence guidance when every seat is taken (#7807)', async () => {
+    const user = userEvent.setup();
+    mockAddMember.mockRejectedValue(
+      new Error('No member seats left [license-seats-exhausted]'),
+    );
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Add member/i }));
+    const dialog = await screen.findByRole('dialog', { name: /Add member/i });
+    await user.type(within(dialog).getByLabelText('Email address'), 'grace@example.com');
+    fireEvent.click(within(dialog).getByLabelText('Administrator'));
+    fireEvent.click(within(dialog).getByRole('button', { name: /^Add member$/ }));
+
+    expect(
+      await within(dialog).findByText(/All member seats included in this tenant/i),
+    ).toBeInTheDocument();
+    expect(mockGrantAdmin).not.toHaveBeenCalled();
   });
 
   it('refuses an empty email rather than posting one', async () => {
@@ -695,14 +743,12 @@ describe('membership', () => {
     expect(
       await within(dialog).findByText(/Please enter an email address/i),
     ).toBeInTheDocument();
-    expect(mockAddTenantUser).not.toHaveBeenCalled();
+    expect(mockAddMember).not.toHaveBeenCalled();
   });
 
   it('shows the API’s own error rather than guessing at one', async () => {
     const user = userEvent.setup();
-    mockAddTenantUser.mockResolvedValue(
-      JSON.stringify({ success: false, error: 'No user with that email address' }),
-    );
+    mockAddMember.mockRejectedValue(new Error('No user with that email address'));
     await renderPage();
     const drawer = await openDrawer('Acme Corp');
 
@@ -746,7 +792,7 @@ describe('membership', () => {
 
     fireEvent.click(within(confirm).getByRole('button', { name: /^Remove$/ }));
     await waitFor(() => {
-      expect(mockRemoveTenantUser).toHaveBeenCalledWith('tu-acme-linus');
+      expect(mockRemoveMember).toHaveBeenCalledWith('t-acme', 'u-linus');
     });
   });
 
@@ -776,11 +822,29 @@ describe('membership', () => {
     ).toBeInTheDocument();
 
     fireEvent.click(within(confirm).getByRole('button', { name: /^Remove$/ }));
-    // Both roles go, and the administrator row goes first.
+    // One offboarding call: apiome-rest drops the membership, the role and the administrator
+    // row together, so the removal cannot leave them an administrator (#7807).
     await waitFor(() => {
-      expect(mockRemoveTenantAdmin).toHaveBeenCalledWith('ta-acme-linus');
+      expect(mockRemoveMember).toHaveBeenCalledWith('t-acme', 'u-linus');
     });
-    expect(mockRemoveTenantUser).toHaveBeenCalledWith('tu-acme-linus');
+    expect(mockRemoveMember).toHaveBeenCalledTimes(1);
+    expect(mockRevokeAdmin).not.toHaveBeenCalled();
+  });
+
+  it('shows the server’s refusal to remove the last administrator (#7807)', async () => {
+    mockRemoveMember.mockRejectedValue(
+      new Error(
+        "This is the workspace's only administrator. Make someone else an administrator first.",
+      ),
+    );
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+
+    fireEvent.click(within(drawer).getByRole('button', { name: /Remove Linus Torvalds/i }));
+    const confirm = await screen.findByRole('alertdialog', { name: /Remove Linus Torvalds\?/i });
+    fireEvent.click(within(confirm).getByRole('button', { name: /^Remove$/ }));
+
+    expect(await screen.findByText(/only administrator/i)).toBeInTheDocument();
   });
 
   it('grants and revokes the administrator role from Edit member roles', async () => {
@@ -797,8 +861,37 @@ describe('membership', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: /Save changes/i }));
 
     await waitFor(() => {
-      expect(mockAddTenantAdmin).toHaveBeenCalledWith('t-acme', 'linus@example.com');
+      expect(mockGrantAdmin).toHaveBeenCalledWith('t-acme', 'u-linus');
     });
+  });
+
+  it('revokes the administrator flag by user id, keeping the membership (#7807)', async () => {
+    mockGetAdminTenants.mockResolvedValue(
+      JSON.stringify([
+        ...ADMIN_ROWS,
+        {
+          id: 'ta-acme-linus',
+          tenant_id: 't-acme',
+          user_id: 'u-linus',
+          name: 'Linus Torvalds',
+          email: 'linus@example.com',
+        },
+      ]),
+    );
+    await renderPage();
+    const drawer = await openDrawer('Acme Corp');
+
+    fireEvent.click(
+      within(drawer).getByRole('button', { name: /Edit roles for Linus Torvalds/i }),
+    );
+    const dialog = await screen.findByRole('dialog', { name: /Edit member roles/i });
+    fireEvent.click(within(dialog).getByLabelText('Administrator'));
+    fireEvent.click(within(dialog).getByRole('button', { name: /Save changes/i }));
+
+    await waitFor(() => {
+      expect(mockRevokeAdmin).toHaveBeenCalledWith('t-acme', 'u-linus');
+    });
+    expect(mockRemoveMember).not.toHaveBeenCalled();
   });
 });
 

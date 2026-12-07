@@ -392,16 +392,6 @@ export function tenantOfApiKey(apiKeyId: unknown): Promise<string | null> {
   return lookupTenant('SELECT tenant_id FROM apiome.api_keys WHERE id = $1', apiKeyId);
 }
 
-/** The workspace a `tenant_administrators` row belongs to. */
-export function tenantOfAdministratorRecord(recordId: unknown): Promise<string | null> {
-  return lookupTenant('SELECT tenant_id FROM apiome.tenant_administrators WHERE id = $1', recordId);
-}
-
-/** The workspace a `tenant_users` row belongs to. */
-export function tenantOfMemberRecord(recordId: unknown): Promise<string | null> {
-  return lookupTenant('SELECT tenant_id FROM apiome.tenant_users WHERE id = $1', recordId);
-}
-
 /**
  * The single workspace a set of classes belongs to.
  *
