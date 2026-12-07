@@ -6,6 +6,28 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.953.1] - 2026-12-06
+
+### Fixed
+- **Path links, content types and copy-from-class stay in your tenant (RCH-1, #7524).** OpenAPI 1.774.1. Ten
+  `/v1/paths/{tenant_slug}/{version_id}/{path_id}/…` routes took ids without checking their tenant, so a member with
+  `paths:create` / `paths:delete` in one tenant could act on another tenant's rows by id:
+  - `DELETE …/operations/{operation_id}/parameters/{parameter_id}/link`, `…/request-body/link` and
+    `…/responses/{response_id}/link` now answer `404` for an operation of another tenant, and delete only links of the
+    tenant's operations.
+  - `POST …/operations/{operation_id}/parameters/{parameter_id}/link`, `…/request-body/{request_body_id}/link` and
+    `…/responses/{response_id}/link` check both ends: `404` unless the operation and the shared parameter, request body
+    or response are in the tenant **and on the same revision**. Before, another tenant's shared object could be linked
+    to your operation and then read back.
+  - `POST …/request-bodies/{request_body_id}/content-types` and `…/responses/{response_id}/content-types` answer `404`
+    for another tenant's request body or response, and for a `class_id` that is not a class of the tenant.
+  - `POST …/content-types/{media_type}/copy-from-class` answers `404` for a `class_id` of another tenant (it used to
+    return that class's property names and data as `inline_schema`), and for another tenant's request body or
+    response.
+
+  Each guard is part of the SQL statement that writes or deletes. Calls inside the tenant work as before; unlinking
+  what is not linked still answers `{"success": false}`.
+
 ## [1.953.0] - 2026-12-06
 
 ### Added

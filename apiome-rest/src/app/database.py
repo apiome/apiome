@@ -798,6 +798,31 @@ def _mcp_kind_count_sql(kind: str, *, version: str = "cv", absent: Optional[str]
     ) + "::bigint"
 
 
+# Tenant scope of a path operation (RCH-1, #7524): ``po`` → its path ``vp`` → revision → project
+# ``p``. Callers filter on ``p.tenant_id``.
+_OPERATION_IN_TENANT = """
+    FROM apiome.path_operation po
+    JOIN apiome.version_path vp ON po.version_path_id = vp.id
+    JOIN apiome.versions v ON vp.version_id = v.id
+    JOIN apiome.projects p ON v.project_id = p.id
+"""
+
+# The same scope as the ``USING`` list of a ``DELETE`` on a link table aliased ``l``.
+_USING_OPERATION_IN_TENANT = """
+    USING apiome.path_operation po
+    JOIN apiome.version_path vp ON po.version_path_id = vp.id
+    JOIN apiome.versions v ON vp.version_id = v.id
+    JOIN apiome.projects p ON v.project_id = p.id
+"""
+
+# Tenant scope of a shared path object aliased ``s`` (parameter, request body or response).
+_SHARED_IN_TENANT = """
+    JOIN apiome.version_path vp ON s.version_path_id = vp.id
+    JOIN apiome.versions v ON vp.version_id = v.id
+    JOIN apiome.projects p ON v.project_id = p.id
+"""
+
+
 class Database:
     """Database connection and query manager.
 
@@ -15162,49 +15187,63 @@ class Database:
             conn.rollback()
             raise e
 
-    def link_parameter_to_operation(self, path_operation_id: str, shared_path_parameter_id: str) -> Dict[str, Any]:
-        """Link a shared parameter to an operation."""
-        query = """
-            INSERT INTO apiome.path_operation_parameter_link (path_operation_id, shared_path_parameter_id)
-            VALUES (%s, %s)
-            ON CONFLICT (path_operation_id, shared_path_parameter_id) DO NOTHING
-            RETURNING id, path_operation_id, shared_path_parameter_id, created_at
-        """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id, shared_path_parameter_id))
-                result = cursor.fetchone()
-                conn.commit()
-                if result is None:
-                    # Already existed, fetch it
-                    cursor.execute(
-                        """SELECT id, path_operation_id, shared_path_parameter_id, created_at
-                           FROM apiome.path_operation_parameter_link
-                           WHERE path_operation_id = %s AND shared_path_parameter_id = %s""",
-                        (path_operation_id, shared_path_parameter_id)
-                    )
-                    result = cursor.fetchone()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+    def link_parameter_to_operation(
+        self, path_operation_id: str, shared_path_parameter_id: str, tenant_id: str
+    ) -> Optional[Dict[str, Any]]:
+        """Link a shared parameter to an operation, both in the tenant and on the same revision.
 
-    def unlink_parameter_from_operation(self, path_operation_id: str, shared_path_parameter_id: str) -> bool:
-        """Unlink a shared parameter from an operation."""
-        query = """
-            DELETE FROM apiome.path_operation_parameter_link
-            WHERE path_operation_id = %s AND shared_path_parameter_id = %s
+        One statement (RCH-1, #7524): the link is inserted only when the operation belongs to
+        ``tenant_id`` and the parameter sits on a path of the operation's revision. Linking twice
+        returns the existing link.
+
+        Args:
+            path_operation_id: The ``path_operation.id`` to link to.
+            shared_path_parameter_id: The ``shared_path_parameter.id`` to link.
+            tenant_id: The caller's tenant.
+
+        Returns:
+            The link row, or ``None`` when either end is not found in the tenant or the two are on
+            different revisions.
         """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id, shared_path_parameter_id))
-                conn.commit()
-                return cursor.rowcount > 0
-        except Exception as e:
-            conn.rollback()
-            raise e
+        query = f"""
+            WITH target AS (
+                SELECT po.id AS operation_id, s.id AS shared_id
+                {_OPERATION_IN_TENANT}
+                JOIN apiome.shared_path_parameter s ON s.id = %s
+                JOIN apiome.version_path svp ON s.version_path_id = svp.id AND svp.version_id = vp.version_id
+                WHERE po.id = %s AND p.tenant_id = %s
+            ), inserted AS (
+                INSERT INTO apiome.path_operation_parameter_link (path_operation_id, shared_path_parameter_id)
+                SELECT operation_id, shared_id FROM target
+                ON CONFLICT (path_operation_id, shared_path_parameter_id) DO NOTHING
+                RETURNING id, path_operation_id, shared_path_parameter_id, created_at
+            )
+            SELECT * FROM inserted
+            UNION ALL
+            SELECT l.id, l.path_operation_id, l.shared_path_parameter_id, l.created_at
+            FROM apiome.path_operation_parameter_link l
+            JOIN target t ON l.path_operation_id = t.operation_id AND l.shared_path_parameter_id = t.shared_id
+        """
+        results = self.execute_query(query, (shared_path_parameter_id, path_operation_id, tenant_id))
+        return results[0] if results else None
+
+    def unlink_parameter_from_operation(
+        self, path_operation_id: str, shared_path_parameter_id: str, tenant_id: str
+    ) -> bool:
+        """Unlink a shared parameter from an operation of the tenant.
+
+        One statement: the tenant guard is part of the ``DELETE`` (RCH-1, #7524).
+
+        Returns:
+            ``True`` when a link of an operation in the tenant was deleted, ``False`` otherwise.
+        """
+        query = f"""
+            DELETE FROM apiome.path_operation_parameter_link l
+            {_USING_OPERATION_IN_TENANT}
+            WHERE l.path_operation_id = %s AND l.shared_path_parameter_id = %s
+              AND po.id = l.path_operation_id AND p.tenant_id = %s
+        """
+        return self._execute_write(query, (path_operation_id, shared_path_parameter_id, tenant_id)) > 0
 
     def delete_shared_parameter(self, parameter_id: str, tenant_id: str) -> bool:
         """Delete a shared parameter, ensuring it belongs to the tenant."""
@@ -15268,60 +15307,87 @@ class Database:
             conn.rollback()
             raise e
 
-    def link_request_body_to_operation(self, path_operation_id: str, shared_request_body_id: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Link a shared request body to an operation."""
+    def link_request_body_to_operation(
+        self,
+        path_operation_id: str,
+        shared_request_body_id: str,
+        tenant_id: str,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Link a shared request body to an operation, both in the tenant and on the same revision.
+
+        One statement (RCH-1, #7524). An operation has at most one request body, so linking
+        another one replaces the link.
+
+        Args:
+            path_operation_id: The ``path_operation.id`` to link to.
+            shared_request_body_id: The ``shared_path_request_body.id`` to link.
+            tenant_id: The caller's tenant.
+            metadata: Canvas metadata stored on the link.
+
+        Returns:
+            The link row, or ``None`` when either end is not found in the tenant or the two are on
+            different revisions.
+        """
         metadata_json = json.dumps(metadata) if metadata else None
-        query = """
+        query = f"""
             INSERT INTO apiome.path_operation_request_body_link (path_operation_id, shared_path_request_body_id, metadata)
-            VALUES (%s, %s, %s)
+            SELECT po.id, s.id, %s::jsonb
+            {_OPERATION_IN_TENANT}
+            JOIN apiome.shared_path_request_body s ON s.id = %s
+            JOIN apiome.version_path svp ON s.version_path_id = svp.id AND svp.version_id = vp.version_id
+            WHERE po.id = %s AND p.tenant_id = %s
             ON CONFLICT (path_operation_id) DO UPDATE SET
                 shared_path_request_body_id = EXCLUDED.shared_path_request_body_id,
                 metadata = EXCLUDED.metadata,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING id, path_operation_id, shared_path_request_body_id, metadata, created_at, updated_at
         """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id, shared_request_body_id, metadata_json))
-                result = cursor.fetchone()
-                conn.commit()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+        results = self.execute_query(query, (metadata_json, shared_request_body_id, path_operation_id, tenant_id))
+        return results[0] if results else None
 
-    def unlink_request_body_from_operation(self, path_operation_id: str) -> bool:
-        """Unlink request body from an operation."""
-        query = "DELETE FROM apiome.path_operation_request_body_link WHERE path_operation_id = %s"
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id,))
-                conn.commit()
-                return cursor.rowcount > 0
-        except Exception as e:
-            conn.rollback()
-            raise e
+    def unlink_request_body_from_operation(self, path_operation_id: str, tenant_id: str) -> bool:
+        """Unlink the request body from an operation of the tenant.
+
+        One statement: the tenant guard is part of the ``DELETE`` (RCH-1, #7524).
+
+        Returns:
+            ``True`` when a link of an operation in the tenant was deleted, ``False`` otherwise.
+        """
+        query = f"""
+            DELETE FROM apiome.path_operation_request_body_link l
+            {_USING_OPERATION_IN_TENANT}
+            WHERE l.path_operation_id = %s AND po.id = l.path_operation_id AND p.tenant_id = %s
+        """
+        return self._execute_write(query, (path_operation_id, tenant_id)) > 0
 
     def add_request_body_content_type(
         self,
         shared_request_body_id: str,
         media_type: str,
+        tenant_id: str,
         class_id: Optional[str] = None,
         inline_schema: Optional[Dict[str, Any]] = None,
         encoding: Optional[Dict[str, Any]] = None,
         examples: Optional[List[Dict[str, Any]]] = None,
         item_schema: bool = False,
-    ) -> Dict[str, Any]:
-        """Add a content type to a request body.
+    ) -> Optional[Dict[str, Any]]:
+        """Add (or replace) a content type of a request body of the tenant.
 
+        One statement: the row is written only when the request body belongs to ``tenant_id``
+        (RCH-1, #7524). ``class_id`` is not checked here; the caller resolves it in the tenant.
         ``item_schema`` marks the schema as the OpenAPI 3.2 ``itemSchema`` of a stream (#7048).
+
+        Returns:
+            The content row, or ``None`` when the request body is not found in the tenant.
         """
-        query = """
+        query = f"""
             INSERT INTO apiome.shared_path_request_body_content
             (shared_path_request_body_id, media_type, class_id, inline_schema, encoding, examples, item_schema)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            SELECT s.id, %s, %s::uuid, %s::jsonb, %s::jsonb, %s::jsonb, %s
+            FROM apiome.shared_path_request_body s
+            {_SHARED_IN_TENANT}
+            WHERE s.id = %s AND p.tenant_id = %s
             ON CONFLICT (shared_path_request_body_id, media_type) DO UPDATE SET
                 class_id = EXCLUDED.class_id,
                 inline_schema = EXCLUDED.inline_schema,
@@ -15335,18 +15401,12 @@ class Database:
         inline_schema_json = json.dumps(inline_schema) if inline_schema else None
         encoding_json = json.dumps(encoding) if encoding else None
         examples_json = json.dumps(examples) if examples else None
-
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (shared_request_body_id, media_type, class_id,
-                                       inline_schema_json, encoding_json, examples_json, bool(item_schema)))
-                result = cursor.fetchone()
-                conn.commit()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+        results = self.execute_query(
+            query,
+            (media_type, class_id, inline_schema_json, encoding_json, examples_json, bool(item_schema),
+             shared_request_body_id, tenant_id),
+        )
+        return results[0] if results else None
 
     def delete_shared_request_body(self, request_body_id: str, tenant_id: str) -> bool:
         """Delete a shared request body, ensuring it belongs to the tenant."""
@@ -15417,61 +15477,87 @@ class Database:
             conn.rollback()
             raise e
 
-    def link_response_to_operation(self, path_operation_id: str, shared_response_id: str, metadata: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
-        """Link a shared response to an operation."""
+    def link_response_to_operation(
+        self,
+        path_operation_id: str,
+        shared_response_id: str,
+        tenant_id: str,
+        metadata: Optional[Dict[str, Any]] = None,
+    ) -> Optional[Dict[str, Any]]:
+        """Link a shared response to an operation, both in the tenant and on the same revision.
+
+        One statement (RCH-1, #7524). Linking again replaces the link's metadata.
+
+        Args:
+            path_operation_id: The ``path_operation.id`` to link to.
+            shared_response_id: The ``shared_path_response.id`` to link.
+            tenant_id: The caller's tenant.
+            metadata: Canvas metadata stored on the link.
+
+        Returns:
+            The link row, or ``None`` when either end is not found in the tenant or the two are on
+            different revisions.
+        """
         metadata_json = json.dumps(metadata) if metadata else None
-        query = """
+        query = f"""
             INSERT INTO apiome.path_operation_response_link (path_operation_id, shared_path_response_id, metadata)
-            VALUES (%s, %s, %s)
+            SELECT po.id, s.id, %s::jsonb
+            {_OPERATION_IN_TENANT}
+            JOIN apiome.shared_path_response s ON s.id = %s
+            JOIN apiome.version_path svp ON s.version_path_id = svp.id AND svp.version_id = vp.version_id
+            WHERE po.id = %s AND p.tenant_id = %s
             ON CONFLICT (path_operation_id, shared_path_response_id) DO UPDATE SET
                 metadata = EXCLUDED.metadata,
                 updated_at = CURRENT_TIMESTAMP
             RETURNING id, path_operation_id, shared_path_response_id, metadata, created_at, updated_at
         """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id, shared_response_id, metadata_json))
-                result = cursor.fetchone()
-                conn.commit()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+        results = self.execute_query(query, (metadata_json, shared_response_id, path_operation_id, tenant_id))
+        return results[0] if results else None
 
-    def unlink_response_from_operation(self, path_operation_id: str, shared_response_id: str) -> bool:
-        """Unlink a shared response from an operation."""
-        query = """
-            DELETE FROM apiome.path_operation_response_link
-            WHERE path_operation_id = %s AND shared_path_response_id = %s
+    def unlink_response_from_operation(
+        self, path_operation_id: str, shared_response_id: str, tenant_id: str
+    ) -> bool:
+        """Unlink a shared response from an operation of the tenant.
+
+        One statement: the tenant guard is part of the ``DELETE`` (RCH-1, #7524).
+
+        Returns:
+            ``True`` when a link of an operation in the tenant was deleted, ``False`` otherwise.
         """
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (path_operation_id, shared_response_id))
-                conn.commit()
-                return cursor.rowcount > 0
-        except Exception as e:
-            conn.rollback()
-            raise e
+        query = f"""
+            DELETE FROM apiome.path_operation_response_link l
+            {_USING_OPERATION_IN_TENANT}
+            WHERE l.path_operation_id = %s AND l.shared_path_response_id = %s
+              AND po.id = l.path_operation_id AND p.tenant_id = %s
+        """
+        return self._execute_write(query, (path_operation_id, shared_response_id, tenant_id)) > 0
 
     def add_response_content_type(
         self,
         shared_response_id: str,
         media_type: str,
+        tenant_id: str,
         class_id: Optional[str] = None,
         inline_schema: Optional[Dict[str, Any]] = None,
         examples: Optional[List[Dict[str, Any]]] = None,
         item_schema: bool = False,
-    ) -> Dict[str, Any]:
-        """Add a content type to a response.
+    ) -> Optional[Dict[str, Any]]:
+        """Add (or replace) a content type of a response of the tenant.
 
+        One statement: the row is written only when the response belongs to ``tenant_id``
+        (RCH-1, #7524). ``class_id`` is not checked here; the caller resolves it in the tenant.
         ``item_schema`` marks the schema as the OpenAPI 3.2 ``itemSchema`` of a stream (#7048).
+
+        Returns:
+            The content row, or ``None`` when the response is not found in the tenant.
         """
-        query = """
+        query = f"""
             INSERT INTO apiome.shared_path_response_content
             (shared_path_response_id, media_type, class_id, inline_schema, examples, item_schema)
-            VALUES (%s, %s, %s, %s, %s, %s)
+            SELECT s.id, %s, %s::uuid, %s::jsonb, %s::jsonb, %s
+            FROM apiome.shared_path_response s
+            {_SHARED_IN_TENANT}
+            WHERE s.id = %s AND p.tenant_id = %s
             ON CONFLICT (shared_path_response_id, media_type) DO UPDATE SET
                 class_id = EXCLUDED.class_id,
                 inline_schema = EXCLUDED.inline_schema,
@@ -15483,18 +15569,12 @@ class Database:
         """
         inline_schema_json = json.dumps(inline_schema) if inline_schema else None
         examples_json = json.dumps(examples) if examples else None
-
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (shared_response_id, media_type, class_id,
-                                       inline_schema_json, examples_json, bool(item_schema)))
-                result = cursor.fetchone()
-                conn.commit()
-                return result
-        except Exception as e:
-            conn.rollback()
-            raise e
+        results = self.execute_query(
+            query,
+            (media_type, class_id, inline_schema_json, examples_json, bool(item_schema),
+             shared_response_id, tenant_id),
+        )
+        return results[0] if results else None
 
     def delete_shared_response(self, response_id: str, tenant_id: str) -> bool:
         """Delete a shared response, ensuring it belongs to the tenant."""
@@ -15520,9 +15600,22 @@ class Database:
             conn.rollback()
             raise e
 
-    def copy_class_properties_to_inline_schema(self, class_id: str) -> Dict[str, Any]:
-        """Copy class properties to create an inline schema structure."""
-        # Get class properties
+    def copy_class_properties_to_inline_schema(self, class_id: str, tenant_id: str) -> Optional[Dict[str, Any]]:
+        """Copy a tenant's class properties into an inline schema structure.
+
+        The class is resolved in the tenant first (RCH-1, #7524), so another tenant's class is
+        never read.
+
+        Args:
+            class_id: The ``classes.id`` to copy.
+            tenant_id: The caller's tenant.
+
+        Returns:
+            ``{"type": "object", "properties": [...]}``, or ``None`` when the class is not found
+            in the tenant.
+        """
+        if self.get_class_by_id(class_id, tenant_id) is None:
+            return None
         properties = self.get_properties_for_class(class_id)
 
         # Build inline schema structure
