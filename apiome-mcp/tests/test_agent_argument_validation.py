@@ -2,9 +2,16 @@
 
 from __future__ import annotations
 
+import time
 from typing import Any
 
-from apiome_mcp.agent_argument_validation import MAX_ISSUES, MAX_PROBLEM_CHARS, validate_arguments
+from apiome_mcp.agent_argument_validation import (
+    MAX_ARGUMENT_BYTES,
+    MAX_ISSUES,
+    MAX_PROBLEM_CHARS,
+    pattern_is_safe,
+    validate_arguments,
+)
 
 SCHEMA: dict[str, Any] = {
     "type": "object",
@@ -64,3 +71,52 @@ def test_many_problems_are_capped_with_a_summary() -> None:
     issues = validate_arguments(schema, {f"p{i}": "x" for i in range(30)})
     assert len(issues) == MAX_ISSUES + 1
     assert issues[-1].problem == "10 more problem(s) not shown"
+
+
+def _one(prop: dict[str, Any]) -> dict[str, Any]:
+    return {"type": "object", "properties": {"v": prop}}
+
+
+def test_a_catastrophic_pattern_does_not_stall_validation() -> None:
+    """RCM-2 (#7633): ``^(a+)+$`` on ``a``*40 + ``!`` takes hours under ``re``; it must return fast."""
+    start = time.monotonic()
+    issues = validate_arguments(_one({"type": "string", "pattern": "^(a+)+$"}), {"v": "a" * 40 + "!"})
+    assert time.monotonic() - start < 1.0
+    assert issues == []
+
+
+def test_safe_patterns_are_still_enforced() -> None:
+    schema = _one({"type": "string", "pattern": "^[a-z]+-\\d{3}$"})
+    assert validate_arguments(schema, {"v": "abc-123"}) == []
+    assert [i.argument for i in validate_arguments(schema, {"v": "ABC"})] == ["v"]
+
+
+def test_unsafe_pattern_shapes_are_detected() -> None:
+    for pattern in ["^(a+)+$", "^(a|aa)+$", "^(a*)*b", "(\\w+)\\1", "(.*a){1,}x"]:
+        assert not pattern_is_safe(pattern, "a"), pattern
+    for pattern in ["^[a-z]+$", "^(\\d{3}-)*$", "^a.*b$", "^(?:ab)+c?$"]:
+        assert pattern_is_safe(pattern, "a"), pattern
+
+
+def test_two_variable_repeats_only_run_on_short_strings() -> None:
+    assert pattern_is_safe("^.*a.*$", "x" * 100)
+    assert not pattern_is_safe("^.*a.*$", "x" * 5000)
+
+
+def test_invalid_or_oversized_patterns_are_not_enforced() -> None:
+    assert not pattern_is_safe("([", "x")
+    assert not pattern_is_safe("a" * 2000, "x")
+
+
+def test_unique_items_is_linear_and_still_detects_duplicates() -> None:
+    schema = _one({"type": "array", "uniqueItems": True})
+    start = time.monotonic()
+    assert validate_arguments(schema, {"v": [{"n": i} for i in range(20000)]}) == []
+    assert time.monotonic() - start < 2.0
+    assert [i.argument for i in validate_arguments(schema, {"v": [{"a": 1}, 2, {"a": 1}]})] == ["v"]
+
+
+def test_oversized_arguments_are_refused_before_validation() -> None:
+    issues = validate_arguments(SCHEMA, {"name": "x" * (MAX_ARGUMENT_BYTES + 1)})
+    assert [i.argument for i in issues] == ["(arguments)"]
+    assert "too large" in issues[0].problem

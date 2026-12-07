@@ -1,0 +1,18 @@
+---
+slug: agent-proxy-pattern-redos
+title: "Agent proxy: spec patterns can no longer stall the server"
+description: "Argument checks skip regexes that could backtrack badly and cap argument size."
+authors: [apiome]
+---
+
+**Fixed.** The agent invocation proxy checked arguments against a spec's `pattern` with a backtracking regex on
+the shared event loop, so a pattern such as `^(a+)+$` and a ~40-character argument could stall every agent for
+minutes or hours.
+
+{/* truncate */}
+
+- A `pattern` with nested repeats, alternation inside a repeat, back-references or more than two variable repeats
+  is no longer evaluated by the proxy; the upstream API still enforces it.
+- Patterns with two variable repeats are checked only on strings up to 512 characters.
+- `uniqueItems` is checked in linear time, and an argument object over 1 MiB is refused before validation.
+- apiome-mcp 0.22.2.
