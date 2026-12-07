@@ -11,7 +11,8 @@ and size:
   a ``502``/``503``/``504``. Any other method is retried only when the connection could not be
   opened, because then the request was never sent. Back-off doubles from ``backoff_seconds``; a
   ``Retry-After`` the upstream sends is honoured when it fits the budget.
-* **Size.** At most ``max_response_bytes`` of the body are read; the rest is not downloaded and the
+* **Size.** At most ``max_response_bytes`` of the *decoded* body are read (gzip/deflate are inflated
+  with a bound, other encodings refused); the rest is not downloaded and the
   response is marked truncated.
 
 Redirects are not followed: a ``3xx`` is returned as is. Following one could carry an injected
@@ -22,7 +23,8 @@ from __future__ import annotations
 
 import asyncio
 import time
-from collections.abc import Awaitable, Callable, Mapping
+import zlib
+from collections.abc import AsyncIterator, Awaitable, Callable, Mapping
 from dataclasses import dataclass, field
 
 import httpx
@@ -31,6 +33,7 @@ __all__ = [
     "IDEMPOTENT_METHODS",
     "RETRYABLE_STATUSES",
     "UpstreamCallPolicy",
+    "UpstreamEncodingError",
     "UpstreamResponse",
     "UpstreamTimeoutError",
     "UpstreamUnreachableError",
@@ -125,6 +128,73 @@ class UpstreamUnreachableError(Exception):
         super().__init__(f"upstream unreachable after {attempts} attempt(s)")
 
 
+class UpstreamEncodingError(UpstreamUnreachableError):
+    """The upstream answered with a ``Content-Encoding`` that cannot be read within the size cap.
+
+    Only ``identity``, ``gzip`` and ``deflate`` are read; anything else (``br``, ``zstd``, stacked
+    encodings) is refused, because a decoder that cannot be bounded could inflate without limit.
+    Handled as an unreachable upstream.
+    """
+
+
+#: ``Content-Encoding`` values read, mapped to the ``zlib`` window size that reads them.
+_ZLIB_WBITS = {"gzip": 16 + zlib.MAX_WBITS, "x-gzip": 16 + zlib.MAX_WBITS, "deflate": zlib.MAX_WBITS}
+
+
+def _content_encoding(headers: Mapping[str, str]) -> str:
+    """The response's single ``Content-Encoding`` (``"identity"`` when none).
+
+    Raises:
+        ValueError: More than one encoding is stacked, or it is not one that is read.
+    """
+    raw = headers.get("content-encoding", "").strip().lower()
+    if raw in ("", "identity"):
+        return "identity"
+    if raw not in _ZLIB_WBITS:
+        raise ValueError(raw)
+    return raw
+
+
+async def _one(data: bytes) -> AsyncIterator[bytes]:
+    """``data`` as a one-chunk async stream."""
+    yield data
+
+
+async def _read_bounded(resp: httpx.Response, encoding: str, max_bytes: int) -> tuple[bytes, bool]:
+    """Read the body, decoding ``encoding`` without ever holding more than ``max_bytes`` decoded.
+
+    The raw (still compressed) stream is read and inflated with ``max_length``, so a compression
+    bomb is never expanded past the cap. Reading stops once the cap is reached.
+
+    Returns:
+        ``(body, truncated)``.
+    """
+    body = bytearray()
+    if resp.is_stream_consumed:
+        # Already in memory (an in-process transport), so already decoded and bounded by the caller.
+        chunks = _one(resp.content)
+        encoding = "identity"
+    else:
+        chunks = resp.aiter_raw()
+    inflater = None if encoding == "identity" else zlib.decompressobj(_ZLIB_WBITS[encoding])
+    async for chunk in chunks:
+        room = max_bytes - len(body)
+        if inflater is None:
+            data, more = chunk[:room], len(chunk) > room
+        else:
+            try:
+                data = inflater.decompress(chunk, room)
+            except zlib.error as exc:
+                raise UpstreamEncodingError(1, 0) from exc
+            more = bool(inflater.unconsumed_tail) or (len(data) == room and not inflater.eof)
+        body.extend(data)
+        if more:
+            return bytes(body), True
+        if len(body) >= max_bytes and inflater is None:
+            return bytes(body), False
+    return bytes(body), False
+
+
 def _retry_after(headers: Mapping[str, str]) -> float | None:
     """A ``Retry-After`` given in seconds, if any (an HTTP-date is ignored)."""
     raw = headers.get("retry-after")
@@ -148,22 +218,25 @@ async def _attempt(
     max_bytes: int,
 ) -> tuple[int, dict[str, str], bytes, bool, int | None]:
     """One attempt, bounded by ``timeout`` overall; returns ``(status, headers, body, truncated, total)``."""
+    # Ask for an unencoded body; a hostile upstream may still compress, which is read bounded.
+    request_headers = {k: v for k, v in headers.items() if k.lower() != "accept-encoding"}
+    request_headers["Accept-Encoding"] = "identity"
     request_timeout = httpx.Timeout(timeout, connect=min(connect_timeout, timeout))
     async with asyncio.timeout(timeout):
-        async with client.stream(method, url, headers=dict(headers), content=content, timeout=request_timeout) as resp:
-            body = bytearray()
-            truncated = False
-            async for chunk in resp.aiter_bytes():
-                room = max_bytes - len(body)
-                if len(chunk) > room:
-                    body.extend(chunk[:room])
-                    truncated = True
-                    break
-                body.extend(chunk)
+        async with client.stream(
+            method, url, headers=request_headers, content=content, timeout=request_timeout
+        ) as resp:
             response_headers = {k.lower(): v for k, v in resp.headers.items()}
+            try:
+                encoding = _content_encoding(response_headers)
+            except ValueError as exc:
+                raise UpstreamEncodingError(1, 0) from exc
+            body_bytes, truncated = await _read_bounded(resp, encoding, max_bytes)
+            body = body_bytes
             total: int | None = len(body) if not truncated else None
             declared = response_headers.get("content-length")
-            if truncated and declared and declared.isdigit():
+            # ``Content-Length`` counts the encoded bytes, so it is no total for a decoded body.
+            if truncated and declared and declared.isdigit() and encoding == "identity":
                 total = int(declared)
             return resp.status_code, response_headers, bytes(body), truncated, total
 
@@ -227,6 +300,9 @@ async def send_upstream(
                 connect_timeout=policy.connect_timeout_seconds,
                 max_bytes=policy.max_response_bytes,
             )
+        except UpstreamEncodingError as exc:
+            # Not transient: repeating would meet the same answer.
+            raise UpstreamEncodingError(attempts, elapsed_ms()) from exc
         except (httpx.ConnectError, httpx.ConnectTimeout) as exc:
             # The connection never opened, so the request was never sent: safe for any method.
             last_error = exc

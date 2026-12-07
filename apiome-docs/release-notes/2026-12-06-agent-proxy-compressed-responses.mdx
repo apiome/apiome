@@ -1,0 +1,18 @@
+---
+slug: agent-proxy-compressed-responses
+title: "Agent proxy: compressed responses are read within the size cap"
+description: "A compressed upstream answer can no longer inflate past the response size limit."
+authors: [apiome]
+---
+
+**Fixed.** The agent invocation proxy applied its response size cap after decompressing each chunk, so an
+upstream that answered with a gzip bomb could use gigabytes of memory in the shared MCP process.
+
+{/* truncate */}
+
+- The proxy now asks upstreams for an unencoded body and, when one compresses anyway, inflates `gzip` and
+  `deflate` bodies only up to the cap (`APIOME_MCP_AGENT_RESPONSE_MAX_BYTES`).
+- Any other `Content-Encoding` (`br`, `zstd`, stacked encodings) or a corrupt body is refused and reported as an
+  unreachable upstream.
+- A truncated, compressed answer no longer reports its compressed `Content-Length` as the total size.
+- apiome-mcp 0.22.1.
