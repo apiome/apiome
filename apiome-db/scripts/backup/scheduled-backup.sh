@@ -24,8 +24,16 @@
 set -euo pipefail
 
 SCOPE="${1:-full}"
-HERE="$(cd "$(dirname "$0")/.." && pwd)"   # apiome-db/ package root
+# This script lives in <package root>/scripts/backup/, so the package root (the directory holding
+# dist/cli.js: apiome-db/ in a checkout, /app in the image) is two levels up. One level lands in
+# scripts/, where there is no dist/ (#7771).
+HERE="$(cd "$(dirname "$0")/../.." && pwd)"
 CLI=(node "${HERE}/dist/cli.js")
+
+if [[ ! -f "${HERE}/dist/cli.js" ]]; then
+  echo "scheduled-backup: ${HERE}/dist/cli.js not found; build apiome-db first (yarn workspace apiome-db build)." >&2
+  exit 2
+fi
 
 if [[ -z "${APIOME_BACKUP_KEY:-}" ]]; then
   echo "scheduled-backup: APIOME_BACKUP_KEY is not set; refusing to write an unencrypted backup." >&2

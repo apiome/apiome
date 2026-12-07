@@ -1,0 +1,22 @@
+---
+slug: scheduled-backup-wrapper
+title: "Database: scheduled backups now run"
+description: "The production backup service found the wrong CLI path and never wrote a backup; it now does."
+authors: [apiome]
+---
+
+**Fixed.** The `backup` service in `docker-compose.prod.yml` runs `scheduled-backup.sh`. The script
+looked for the CLI in `scripts/dist/cli.js`, which does not exist, so every `full`, `tenant` and
+`project` run failed with "Cannot find module" before it wrote a backup or pruned old ones.
+
+{/* truncate */}
+
+- The script now finds `dist/cli.js` at the package root (`/app` in the image), and stops with a
+  clear message if it is missing.
+- CI now runs the script against a migrated database and fails unless it writes an encrypted
+  artifact and its manifest.
+- If you run the `backup` service on a schedule, check `apiome-db backup list` after the next run:
+  earlier runs produced nothing, so there are no older backups to find.
+- apiome-db 0.320.2.
+
+See [Backup and disaster recovery](/admin/operating-apiome#runbooks).

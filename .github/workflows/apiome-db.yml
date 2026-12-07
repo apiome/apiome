@@ -117,6 +117,33 @@ jobs:
       - name: Foreign-key index coverage
         run: yarn workspace apiome-db vitest run test/foreign-key-index-coverage.test.ts
 
+      # RDB-2 (#7771): the production `backup` service runs this wrapper. Run it for real against the
+      # migrated database and require an artifact and its manifest. The runner has no pg_dump, so a
+      # stand-in on PATH runs the one in the Postgres container (same server version).
+      - name: Scheduled backup wrapper writes an artifact
+        run: |
+          set -euo pipefail
+          work="$(mktemp -d)"
+          mkdir "$work/bin" "$work/backups"
+          cat > "$work/bin/pg_dump" <<SHIM
+          #!/usr/bin/env bash
+          args=()
+          for a in "\$@"; do
+            case "\$a" in --dbname=*) a="--dbname=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}";; esac
+            args+=("\$a")
+          done
+          exec docker exec -i "$PG_CONTAINER" pg_dump "\${args[@]}"
+          SHIM
+          chmod +x "$work/bin/pg_dump"
+          PATH="$work/bin:$PATH" \
+          APIOME_DB_URL="$APIOME_DB_SCHEMA_TEST_URL" \
+          APIOME_BACKUP_DIR="$work/backups" \
+          APIOME_BACKUP_KEY="$(openssl rand -hex 32)" \
+            apiome-db/scripts/backup/scheduled-backup.sh full
+          ls -l "$work/backups"
+          test -n "$(find "$work/backups" -type f -name '*.enc' -size +0)" || { echo "no encrypted backup artifact" >&2; exit 1; }
+          test -n "$(find "$work/backups" -type f -name '*.json' -size +0)" || { echo "no backup manifest" >&2; exit 1; }
+
       - name: Stop PostgreSQL
         if: always()
         run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
