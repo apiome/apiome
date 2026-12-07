@@ -2,13 +2,14 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+import asyncio
 from typing import Any
 
-from fastmcp.exceptions import NotFoundError
+from fastmcp.exceptions import NotFoundError, ToolError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
+from apiome_mcp.settings import get_settings
 from apiome_mcp.spec_get_openapi_tool import build_spec_get_openapi_response
 
 _HTTP_METHODS = frozenset({"get", "put", "post", "delete", "options", "head", "patch", "trace"})
@@ -36,29 +37,84 @@ def _json_pointer_follow(root: dict[str, Any], pointer: str) -> Any | None:
     return node
 
 
-def resolve_openapi_refs(root: dict[str, Any], node: Any, stack: frozenset[str]) -> Any:
+MAX_REF_DEPTH = 32
+"""Deepest chain of nested ``$ref`` expansions; a ``$ref`` below it is left unexpanded."""
+
+
+class RefBudget:
+    """Shared output budget for one ``$ref`` expansion (one tool call).
+
+    Every emitted key and scalar is charged its approximate serialized size, so the work done is bounded
+    by ``max_bytes`` however many times a schema is referenced (a chain where each schema references the
+    next twice would otherwise double per level).
+    """
+
+    __slots__ = ("max_bytes", "used")
+
+    def __init__(self, max_bytes: int) -> None:
+        self.max_bytes = max_bytes
+        self.used = 0
+
+    def charge(self, size: int) -> None:
+        """Add ``size`` bytes; raise ``ToolError`` once the budget is exceeded."""
+        self.used += size
+        if self.used > self.max_bytes:
+            raise ToolError(
+                f"expanded component exceeds {self.max_bytes} bytes; read it with spec.get_openapi "
+                "(or spec.describe_operation / spec.list_components) instead of expanding every $ref."
+            )
+
+
+def _default_budget() -> RefBudget:
+    """Budget sized to the server's OpenAPI JSON limit (``openapi_max_json_bytes``)."""
+    return RefBudget(get_settings().openapi_max_json_bytes)
+
+
+def resolve_openapi_refs(
+    root: dict[str, Any],
+    node: Any,
+    stack: frozenset[str],
+    budget: RefBudget | None = None,
+) -> Any:
     """Recursively resolve document-internal ``#/…`` ``$ref`` values; leave external refs unchanged.
 
     Sibling fields alongside a ``$ref`` (valid in OAS 3.1 / JSON Schema) are merged into the resolved
-    target, with the sibling values taking precedence over same-named target fields.
+    target, with the sibling values taking precedence over same-named target fields. A ``$ref`` already
+    on the current path (a cycle) or nested deeper than ``MAX_REF_DEPTH`` is left as ``{"$ref": …}``.
+
+    ``budget`` is shared by every call of one expansion and raises ``ToolError`` when the expanded
+    output outgrows it; omitted, a fresh budget of ``openapi_max_json_bytes`` is used.
     """
+    return _resolve(root, node, stack, budget if budget is not None else _default_budget())
+
+
+def _resolve(root: dict[str, Any], node: Any, stack: frozenset[str], budget: RefBudget) -> Any:
+    """Recursive worker for :func:`resolve_openapi_refs`; charges ``budget`` for everything it emits."""
     if isinstance(node, dict):
         ref = node.get("$ref")
         if isinstance(ref, str) and ref.startswith("#/"):
-            if ref in stack:
+            if ref in stack or len(stack) >= MAX_REF_DEPTH:
+                budget.charge(len(ref) + 10)
                 return {"$ref": ref}
             target = _json_pointer_follow(root, ref)
             if target is None:
-                return deepcopy(node)
+                budget.charge(len(ref) + 10)
+                return dict(node)
             new_stack = frozenset({*stack, ref})
-            resolved = resolve_openapi_refs(root, deepcopy(target), new_stack)
-            siblings = {k: resolve_openapi_refs(root, deepcopy(v), new_stack) for k, v in node.items() if k != "$ref"}
+            resolved = _resolve(root, target, new_stack, budget)
+            siblings = {k: _resolve(root, v, new_stack, budget) for k, v in node.items() if k != "$ref"}
             if siblings and isinstance(resolved, dict):
                 return {**resolved, **siblings}
             return resolved
-        return {k: resolve_openapi_refs(root, v, stack) for k, v in node.items()}
+        out: dict[str, Any] = {}
+        for k, v in node.items():
+            budget.charge(len(k) + 4)
+            out[k] = _resolve(root, v, stack, budget)
+        return out
     if isinstance(node, list):
-        return [resolve_openapi_refs(root, item, stack) for item in node]
+        budget.charge(2)
+        return [_resolve(root, item, stack, budget) for item in node]
+    budget.charge(len(str(node)) + 1)
     return node
 
 
@@ -106,8 +162,14 @@ def merge_path_and_operation_parameters(path_item: dict[str, Any], operation: di
     return out
 
 
-def extract_operation_detail(spec: dict[str, Any], path: str, method: str) -> dict[str, Any] | None:
-    """Return merged parameters, requestBody, responses, and security for ``path`` / ``method``, or None."""
+def extract_operation_detail(
+    spec: dict[str, Any], path: str, method: str, budget: RefBudget | None = None
+) -> dict[str, Any] | None:
+    """Return merged parameters, requestBody, responses, and security for ``path`` / ``method``, or None.
+
+    One ``budget`` covers every expansion; exceeding it raises ``ToolError``.
+    """
+    budget = budget if budget is not None else _default_budget()
     m = method.strip().lower()
     if m not in _HTTP_METHODS:
         return None
@@ -121,7 +183,7 @@ def extract_operation_detail(spec: dict[str, Any], path: str, method: str) -> di
         return None
 
     op_raw = path_item.get(m)
-    operation = resolve_openapi_refs(spec, op_raw, frozenset())
+    operation = resolve_openapi_refs(spec, op_raw, frozenset(), budget)
     if not isinstance(operation, dict):
         return None
 
@@ -132,11 +194,12 @@ def extract_operation_detail(spec: dict[str, Any], path: str, method: str) -> di
         spec,
         path_item_params_raw if isinstance(path_item_params_raw, list) else [],
         frozenset(),
+        budget,
     )
     path_item_for_merge = {**path_item, "parameters": path_item_params_expanded}
     parameters = merge_path_and_operation_parameters(path_item_for_merge, operation)
     # operation params inside `operation` are already resolved; re-running is a harmless no-op.
-    parameters_resolved = resolve_openapi_refs(spec, parameters, frozenset())
+    parameters_resolved = resolve_openapi_refs(spec, parameters, frozenset(), budget)
 
     request_body = operation.get("requestBody")
     responses = operation.get("responses")
@@ -147,9 +210,11 @@ def extract_operation_detail(spec: dict[str, Any], path: str, method: str) -> di
 
     return {
         "parameters": parameters_resolved,
-        "requestBody": resolve_openapi_refs(spec, request_body, frozenset()) if request_body is not None else None,
-        "responses": resolve_openapi_refs(spec, responses, frozenset()) if responses is not None else None,
-        "security": resolve_openapi_refs(spec, sec_raw, frozenset()) if sec_raw is not None else None,
+        "requestBody": resolve_openapi_refs(spec, request_body, frozenset(), budget)
+        if request_body is not None
+        else None,
+        "responses": resolve_openapi_refs(spec, responses, frozenset(), budget) if responses is not None else None,
+        "security": resolve_openapi_refs(spec, sec_raw, frozenset(), budget) if sec_raw is not None else None,
     }
 
 
@@ -169,7 +234,9 @@ async def build_spec_describe_operation_response(
         apply_json_payload_cap=False,
         private_access_audit_tool="spec.describe_operation",
     )
-    detail = extract_operation_detail(spec, path=str(path), method=str(method))
+    # Expansion is CPU-bound; keep it off the event loop so /mcp and /agent/mcp stay responsive.
+    budget = _default_budget()
+    detail = await asyncio.to_thread(extract_operation_detail, spec, str(path), str(method), budget)
     if detail is None:
         raise NotFoundError("Unknown path or method for this spec.")
     return detail

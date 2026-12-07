@@ -1,0 +1,18 @@
+---
+slug: describe-ref-expansion-cap
+title: "spec.describe_component and spec.describe_operation: $ref expansion is capped"
+description: "Heavily cross-referenced schemas no longer exhaust memory or stall the MCP server."
+authors: [apiome]
+---
+
+**Fixed.** `spec.describe_component` and `spec.describe_operation` expanded every `$ref` in full, so a chain of
+schemas that each reference the next twice doubled at every level: a 2 KB spec could grow to megabytes and then
+gigabytes, stalling `/mcp` and `/agent/mcp` and exhausting memory.
+
+{/* truncate */}
+
+- Expansion now stops at the server's OpenAPI size limit (2 MiB by default, `openapi_max_json_bytes`) and the tool
+  answers "expanded component exceeds N bytes; read it with spec.get_openapi".
+- A `$ref` nested more than 32 levels deep is left as a `$ref` instead of being expanded.
+- The expansion runs off the event loop, so other requests keep being served.
+- apiome-mcp 0.22.3.

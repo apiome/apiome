@@ -394,3 +394,37 @@ def test_spec_describe_operation_tool_registered_on_mcp() -> None:
     tool = asyncio.run(load())
     assert tool is not None
     assert tool.name == "spec.describe_operation"
+
+
+def test_describe_operation_refuses_doubling_ref_chain() -> None:
+    import pytest
+    from fastmcp.exceptions import ToolError
+
+    from apiome_mcp.spec_describe_operation_tool import RefBudget, extract_operation_detail
+
+    levels = 40
+    schemas = {
+        f"S{i}": {
+            "properties": {
+                "a": {"$ref": f"#/components/schemas/S{i + 1}"},
+                "b": {"$ref": f"#/components/schemas/S{i + 1}"},
+            }
+        }
+        for i in range(levels)
+    }
+    schemas[f"S{levels}"] = {"type": "string"}
+    spec = {
+        "openapi": "3.1.0",
+        "paths": {
+            "/x": {
+                "get": {
+                    "responses": {
+                        "200": {"content": {"application/json": {"schema": {"$ref": "#/components/schemas/S0"}}}}
+                    }
+                }
+            }
+        },
+        "components": {"schemas": schemas},
+    }
+    with pytest.raises(ToolError, match="expanded component exceeds"):
+        extract_operation_detail(spec, "/x", "get", RefBudget(100_000))

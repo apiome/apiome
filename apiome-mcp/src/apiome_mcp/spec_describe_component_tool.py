@@ -2,20 +2,25 @@
 
 from __future__ import annotations
 
-from copy import deepcopy
+import asyncio
 from typing import Any
 
 from fastmcp.exceptions import NotFoundError
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.mcp_auth import McpAuthContext
-from apiome_mcp.spec_describe_operation_tool import resolve_openapi_refs
+from apiome_mcp.spec_describe_operation_tool import RefBudget, _default_budget, resolve_openapi_refs
 from apiome_mcp.spec_get_openapi_tool import build_spec_get_openapi_response
 from apiome_mcp.spec_list_components_tool import MCP_COMPONENT_KINDS
 
 
-def extract_resolved_component(spec: dict[str, Any], kind: str, name: str) -> Any | None:
-    """Return the component object for ``kind`` / ``name`` with internal ``#/…`` refs expanded, or None."""
+def extract_resolved_component(
+    spec: dict[str, Any], kind: str, name: str, budget: RefBudget | None = None
+) -> Any | None:
+    """Return the component object for ``kind`` / ``name`` with internal ``#/…`` refs expanded, or None.
+
+    Raises ``ToolError`` when the expansion outgrows ``budget`` (default ``openapi_max_json_bytes``).
+    """
     k = str(kind).strip()
     n = str(name).strip()
     if not n or k not in MCP_COMPONENT_KINDS:
@@ -33,7 +38,7 @@ def extract_resolved_component(spec: dict[str, Any], kind: str, name: str) -> An
     if raw is None:
         return None
 
-    return resolve_openapi_refs(spec, deepcopy(raw), frozenset())
+    return resolve_openapi_refs(spec, raw, frozenset(), budget)
 
 
 async def build_spec_describe_component_response(
@@ -52,7 +57,8 @@ async def build_spec_describe_component_response(
         apply_json_payload_cap=False,
         private_access_audit_tool="spec.describe_component",
     )
-    resolved = extract_resolved_component(spec, kind=str(kind), name=str(name))
+    # Expansion is CPU-bound; keep it off the event loop.
+    resolved = await asyncio.to_thread(extract_resolved_component, spec, str(kind), str(name), _default_budget())
     if resolved is None:
         raise NotFoundError("Unknown component kind or name for this spec.")
     return resolved
