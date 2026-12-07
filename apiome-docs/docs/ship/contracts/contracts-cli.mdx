@@ -493,7 +493,7 @@ imported as a version give the same findings. The report names the spec `local/o
 | You give `--spec` | What is sent |
 | --- | --- |
 | One OpenAPI 3.x or Swagger 2.0 file, JSON or YAML | The file. |
-| A file whose `$ref` values point into other files (`$ref: ./schemas/pet.yaml`) | The file's folder, zipped, with the file as its root. Only `.json`, `.yaml` and `.yml` files are included, and never `.git` or `node_modules`. |
+| A file whose `$ref` values point into other files (`$ref: ./schemas/pet.yaml`) | Only the files the spec reaches through its `$ref` values (and the files those reach), zipped with the file as the root. Other files in its folder are not sent. The list of files is printed on stderr before the upload. A `$ref` that leaves the spec's folder is refused, and so is a spec that reaches more than 200 files or 10 MB — pass a folder or archive instead. |
 | A folder | The folder, zipped; Apiome finds the root document. |
 | A `.zip`, `.tar.gz`, `.tgz` or `.tar` archive | The archive as it is. |
 
