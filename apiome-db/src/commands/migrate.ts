@@ -11,6 +11,7 @@ import {
 import { runPendingBackfills, type BackfillResult } from "../backfill.js";
 import { applySeeds, defaultSeedDir } from "../seed.js";
 import { applyScaleSeed, resolveScaleParams, type ScaleStepResult } from "../seed-scale.js";
+import { assertDevSeedTarget, assertScaleSeedTarget, describeTarget } from "../seed-guard.js";
 import type { OutputMode } from "../output.js";
 import { note, printRecord, printRows } from "../output.js";
 import { CliError } from "../errors.js";
@@ -171,6 +172,10 @@ export type SeedOptions = {
   profile?: string;
   /** `scale` only: multiplier for every row count (default 1, the audit volume). */
   scaleFactor?: number;
+  /** Skip the confirmation prompt (required when stdin is not a terminal). */
+  yes?: boolean;
+  /** Waive the check that the database holds nothing but seed data (`--i-know-this-is-a-scratch-database`). */
+  scratchDatabase?: boolean;
 };
 
 export async function runSeed(
@@ -191,15 +196,19 @@ export async function runSeed(
       hint: `Use one of: ${SEED_PROFILES.join(", ")}.`,
     });
   }
+  if (profile === "scale" && opts.seedDir) {
+    throw new CliError("--dir applies to the dev profile only.", { exitCode: 2 });
+  }
+  if (profile !== "scale" && opts.scaleFactor !== undefined) {
+    throw new CliError("--scale-factor applies to --profile scale only.", { exitCode: 2 });
+  }
+
+  // A dry run writes nothing, so it needs neither the target checks nor a confirmation.
+  if (!opts.dryRun) await guardSeedTarget(client, profile as SeedProfile, opts);
+
   if (profile === "scale") {
-    if (opts.seedDir) {
-      throw new CliError("--dir applies to the dev profile only.", { exitCode: 2 });
-    }
     await runScaleSeed(client, opts, mode);
     return;
-  }
-  if (opts.scaleFactor !== undefined) {
-    throw new CliError("--scale-factor applies to --profile scale only.", { exitCode: 2 });
   }
 
   const seedDir = opts.seedDir ?? defaultSeedDir();
@@ -216,6 +225,31 @@ export async function runSeed(
   }
   note(result.dryRun ? `Dry run: would apply from ${seedDir}:` : `Applied seed data from ${seedDir}:`);
   for (const f of result.applied) note(`  ${f}`);
+}
+
+/**
+ * Make sure a seed is aimed at a database that may receive it (#7774): one that holds nothing but
+ * seed data (unless the operator says it is a scratch database), and only after the operator has
+ * confirmed the target by name. Without a terminal the confirmation needs `--yes`.
+ *
+ * @param client - a connection to the target database.
+ * @param profile - the seed profile about to run.
+ * @param opts - the seed options (`yes`, `scratchDatabase`).
+ * @throws CliError when the target holds other data, or the operator declines / cannot be asked.
+ */
+async function guardSeedTarget(client: pg.Client, profile: SeedProfile, opts: SeedOptions): Promise<void> {
+  const target = describeTarget(client);
+  if (!opts.scratchDatabase) {
+    if (profile === "scale") await assertScaleSeedTarget(client, target);
+    else await assertDevSeedTarget(client, target);
+  }
+  const what =
+    profile === "scale"
+      ? "Build the scale benchmark database (millions of rows) in"
+      : "Load dev seed data (published credentials) into";
+  if (!(await confirmDestructive(`${what} ${target}?`, Boolean(opts.yes)))) {
+    throw new CliError("Aborted: nothing was seeded.", { exitCode: 1 });
+  }
 }
 
 /** `apiome-db seed --profile scale`: build the large benchmark database (DBP-1.1, #7184). */

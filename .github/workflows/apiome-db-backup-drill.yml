@@ -96,7 +96,7 @@ jobs:
       - name: Migrate and seed
         run: |
           node apiome-db/dist/cli.js migrate
-          node apiome-db/dist/cli.js seed
+          node apiome-db/dist/cli.js seed --yes
 
       - name: PostgreSQL client stand-ins and backup settings
         run: |

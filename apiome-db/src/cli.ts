@@ -183,12 +183,17 @@ program
 
 program
   .command("seed")
-  .description("Load dev seed data (sample user/tenant/license/API key), or the scale benchmark database")
+  .description("Load dev seed data (sample user/tenant/license/API key), or the scale benchmark database; asks first, and refuses databases that hold other data")
   .option("--profile <name>", "dev (sample fixtures) or scale (large benchmark database)", "dev")
   .option("--scale-factor <n>", "scale profile: multiply every row count (1 = 20k projects, 1M classes)")
   .option("--dir <path>", "Seed directory of *.sql files (default: package seed/dev/)")
   .option("--dry-run", "List seed files (or scale steps) without applying them", false)
   .option("--force", "Allow seeding even when NODE_ENV=production", false)
+  .option(
+    "--i-know-this-is-a-scratch-database",
+    "Seed even though the database holds data that is not seed data (dev: other users; scale: other tenants)",
+    false,
+  )
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     await withClient(connectionOf(g), (client) =>
@@ -200,6 +205,8 @@ program
           force: Boolean(opts.force),
           profile: opts.profile,
           scaleFactor: opts.scaleFactor === undefined ? undefined : Number(opts.scaleFactor),
+          yes: Boolean(g.yes),
+          scratchDatabase: Boolean(opts.iKnowThisIsAScratchDatabase),
         },
         modeOf(g),
       ),

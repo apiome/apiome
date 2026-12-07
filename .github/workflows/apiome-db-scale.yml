@@ -113,13 +113,13 @@ jobs:
 
       - name: Seed the scale profile (10-minute budget)
         timeout-minutes: 10
-        run: node apiome-db/dist/cli.js seed --profile scale --scale-factor "$SCALE_FACTOR" --database-url "$DATABASE_URL"
+        run: node apiome-db/dist/cli.js seed --profile scale --yes --scale-factor "$SCALE_FACTOR" --database-url "$DATABASE_URL"
 
       - name: Re-run the seed (must be idempotent and fast)
         timeout-minutes: 2
         run: |
           set -euo pipefail
-          out="$(node apiome-db/dist/cli.js seed --profile scale --scale-factor "$SCALE_FACTOR" --database-url "$DATABASE_URL" --json)"
+          out="$(node apiome-db/dist/cli.js seed --profile scale --yes --scale-factor "$SCALE_FACTOR" --database-url "$DATABASE_URL" --json)"
           echo "$out" | node -e '
             const r = JSON.parse(require("fs").readFileSync(0, "utf8"));
             const ran = r.steps.filter((s) => s.status !== "skipped");

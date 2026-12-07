@@ -131,6 +131,11 @@ describe("buildScaleSteps", () => {
     expect(counts?.doneSql).toContain("operation_count IS NULL OR schema_count IS NULL");
     expect(counts?.bypassTriggers).toBe(true);
     expect(counts?.sql).not.toMatch(/random\(|now\(\)|clock_timestamp/);
+    // The UPDATE (run with triggers off) is limited to the scale tenants' projects (#7774), and so
+    // is the check that decides the step is done.
+    expect(counts?.sql).toContain("AND v.project_id IN (");
+    expect(counts?.sql).toContain("t.slug LIKE 'scale-%'");
+    expect(counts?.doneSql).toContain("project_id IN (");
   });
 
   it("refreshes the public-catalog summary with the migration's function, after the counts (DBP-1.27)", () => {
@@ -138,9 +143,10 @@ describe("buildScaleSteps", () => {
     expect(summary?.table).toBe("apiome.browse_public_projects");
     // A quarter of the 20,000 projects publish public revisions.
     expect(summary?.rows).toBe(5_000);
-    expect(summary?.sql).toBe(
-      "SELECT apiome.refresh_browse_public_projects(ARRAY(SELECT id FROM apiome.projects))",
-    );
+    // Limited to the projects of the scale tenants: never another tenant's (#7774).
+    expect(summary?.sql).toContain("refresh_browse_public_projects(ARRAY(SELECT id FROM (");
+    expect(summary?.sql).toContain("t.slug LIKE 'scale-%'");
+    expect(summary?.sql).not.toContain("FROM apiome.projects))");
     // Done when every row carries its latest revision's stored counts — not by a last row.
     expect(summary?.doneSql).toContain("v.operation_count IS DISTINCT FROM b.operation_count");
     expect(summary?.bypassTriggers).toBe(false);
