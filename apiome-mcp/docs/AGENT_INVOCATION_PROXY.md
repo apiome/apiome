@@ -155,7 +155,7 @@ destructive tools.
 | `APIOME_MCP_AGENT_UPSTREAM_MAX_RETRIES` | 2 | retries after the first attempt |
 | `APIOME_MCP_AGENT_UPSTREAM_BUDGET_SECONDS` | 45 | all attempts and pauses together |
 | `APIOME_MCP_AGENT_UPSTREAM_BACKOFF_SECONDS` | 0.2 | first pause; doubles each retry |
-| `APIOME_MCP_AGENT_RESPONSE_MAX_BYTES` | 65536 | body bytes read and returned |
+| `APIOME_MCP_AGENT_RESPONSE_MAX_BYTES` | 65536 | decoded body bytes read and returned (gzip/deflate inflated within the cap; other encodings refused) |
 
 Idempotent methods (`GET`, `HEAD`, `OPTIONS`, `PUT`, `DELETE`, `TRACE`) are retried after a
 timeout, a dropped connection, or a `502` / `503` / `504` (honouring `Retry-After` within the

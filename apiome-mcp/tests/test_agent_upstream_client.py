@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import gzip
+import zlib
 from collections.abc import Callable
 
 import httpx
@@ -10,6 +12,7 @@ import pytest
 
 from apiome_mcp.agent_upstream_client import (
     UpstreamCallPolicy,
+    UpstreamEncodingError,
     UpstreamResponse,
     UpstreamTimeoutError,
     UpstreamUnreachableError,
@@ -194,3 +197,68 @@ def test_redirects_are_not_followed() -> None:
     handler, calls = _sequence(httpx.Response(302, headers={"Location": "https://evil.example/steal"}))
     response = _send(handler)
     assert (response.status, len(calls)) == (302, 1)
+
+
+class _Chunks(httpx.AsyncByteStream):
+    """An unread, streamed body, as a real socket gives (``Response(content=…)`` is read eagerly)."""
+
+    def __init__(self, data: bytes) -> None:
+        self.data = data
+
+    async def __aiter__(self):  # noqa: ANN204
+        for i in range(0, len(self.data), 65_536):
+            yield self.data[i : i + 65_536]
+
+
+def _raw(*, content: bytes, headers: dict[str, str]) -> httpx.Response:
+    """A 200 whose body arrives as the encoded bytes ``content``."""
+    return httpx.Response(200, headers=headers, stream=_Chunks(content))
+
+
+def test_a_gzip_bomb_is_never_inflated_past_the_cap() -> None:
+    bomb = gzip.compress(b"\0" * 50_000_000)
+    handler, _ = _sequence(_raw(content=bomb, headers={"Content-Encoding": "gzip", "Content-Length": str(len(bomb))}))
+    response = _send(handler, policy=UpstreamCallPolicy(max_response_bytes=1024))
+    assert (len(response.content), response.truncated, response.total_bytes) == (1024, True, None)
+
+
+def test_a_small_gzip_body_is_decoded() -> None:
+    handler, _ = _sequence(_raw(content=gzip.compress(b"hello"), headers={"Content-Encoding": "gzip"}))
+    response = _send(handler)
+    assert (response.content, response.truncated, response.total_bytes) == (b"hello", False, 5)
+
+
+def test_a_deflate_body_is_decoded() -> None:
+    handler, _ = _sequence(_raw(content=zlib.compress(b"hello"), headers={"Content-Encoding": "deflate"}))
+    assert _send(handler).content == b"hello"
+
+
+def test_a_body_exactly_at_the_cap_is_not_truncated() -> None:
+    handler, _ = _sequence(_raw(content=gzip.compress(b"a" * 64), headers={"Content-Encoding": "gzip"}))
+    response = _send(handler, policy=UpstreamCallPolicy(max_response_bytes=64))
+    assert (len(response.content), response.truncated) == (64, False)
+
+
+@pytest.mark.parametrize("encoding", ["zstd", "br", "gzip, br"])
+def test_an_unreadable_encoding_is_refused(encoding: str) -> None:
+    handler, calls = _sequence(_raw(content=b"x", headers={"Content-Encoding": encoding}))
+    with pytest.raises(UpstreamEncodingError):
+        _send(handler)
+    assert len(calls) == 1
+
+
+def test_a_corrupt_gzip_body_is_refused() -> None:
+    handler, _ = _sequence(_raw(content=b"not gzip", headers={"Content-Encoding": "gzip"}))
+    with pytest.raises(UpstreamEncodingError):
+        _send(handler)
+
+
+def test_the_request_asks_for_an_identity_encoding() -> None:
+    seen: list[str] = []
+
+    def handler(request: httpx.Request) -> httpx.Response:
+        seen.append(request.headers["accept-encoding"])
+        return httpx.Response(200)
+
+    _send(handler)
+    assert seen == ["identity"]
