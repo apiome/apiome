@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.3] - 2026-12-07
+
+### Security
+- **The MCP outbound client no longer reaches loopback or private addresses (RCH-6, #7529).** OpenAPI 1.775.3.
+  A tenant could register `http://localhost:…` or a hostname whose record is `10.x` / `169.254.169.254` as an MCP
+  endpoint, and a malicious server's OAuth metadata could name `http://localhost:…` as `token_endpoint` /
+  `registration_endpoint`; the API server then POSTed there.
+  - The Streamable HTTP and legacy SSE transports resolve the host and refuse it when **any** address is loopback,
+    private, link-local, reserved or multicast, at construction and again on every request (including redirects).
+  - OAuth discovery and the authorization-code flow apply the same resolved-address rule to every URL they fetch
+    or POST to (`check_metadata_url`).
+  - Loopback and private targets are allowed only under `APIOME_SSRF_ALLOW_PRIVATE=true` (local development) or a
+    caller's explicit `allow_private_network=True`.
+
 ## [1.954.2] - 2026-12-07
 
 ### Security

@@ -203,3 +203,51 @@ def private_address_reason(host: str) -> Optional[str]:
         if getattr(addr, attribute, False):
             return reason
     return None
+
+
+def ssrf_allow_private() -> bool:
+    """Whether this deployment lets outbound MCP calls reach loopback / private addresses.
+
+    Reads ``settings.ssrf_allow_private`` (``APIOME_SSRF_ALLOW_PRIVATE``; default off, so a
+    hosted deployment refuses them; on for local development). Imported lazily so this
+    package stays importable without the app config.
+    """
+    try:
+        from ..config import settings
+    except Exception:  # pragma: no cover - config unavailable outside the app
+        return False
+    return bool(getattr(settings, "ssrf_allow_private", False))
+
+
+def resolved_private_reason(host: str) -> Optional[str]:
+    """Classify ``host`` after DNS resolution: the reason of the first non-public address.
+
+    Unlike :func:`private_address_reason` this resolves hostnames, so a name whose A/AAAA
+    record is ``10.x`` / ``127.0.0.1`` / ``169.254.169.254`` is caught, and ``localhost`` is
+    classified as loopback. Every resolved address is checked. A host that does not resolve
+    returns ``None`` (the connection fails on its own).
+
+    Args:
+        host: URL host component (hostname or IP literal).
+
+    Returns:
+        A stable reason string (``"loopback"``, ``"private"``, …) or ``None`` when every
+        address is public.
+    """
+    import socket
+
+    if not host:
+        return None
+    reason = private_address_reason(host)
+    if reason is not None:
+        return reason
+    try:
+        infos = socket.getaddrinfo(host, None, proto=socket.IPPROTO_TCP)
+    except (OSError, UnicodeError):
+        return None
+    for info in infos:
+        address = info[4][0] if info[4] else ""
+        found = private_address_reason(address.split("%", 1)[0])
+        if found is not None:
+            return found
+    return None

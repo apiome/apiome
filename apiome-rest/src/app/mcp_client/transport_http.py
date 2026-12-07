@@ -51,7 +51,7 @@ from typing import Any, AsyncIterator, Awaitable, Callable, Dict, Optional, Tupl
 
 import httpx
 
-from .resilience import private_address_reason
+from .resilience import resolved_private_reason, ssrf_allow_private
 from .transport_meta import TransportMetadata, capture_transport_metadata
 
 logger = logging.getLogger(__name__)
@@ -358,7 +358,9 @@ class StreamableHttpTransport:
             # scheme://host[:port] — no path/query, matching browser Origin semantics.
             self.origin = _origin_of(parsed)
         if self.client is None:
-            self.client = httpx.AsyncClient(timeout=self.timeout)
+            self.client = httpx.AsyncClient(
+                timeout=self.timeout, event_hooks={"request": [self._guard_request_hook]}
+            )
             self._owns_client = True
 
     # ------------------------------------------------------------------
@@ -732,23 +734,24 @@ class StreamableHttpTransport:
         )
 
     def _guard_ssrf(self, parsed: httpx.URL) -> None:
-        """Reject an endpoint whose host is an IP literal in a non-public range.
+        """Reject an endpoint whose host is, or resolves to, a non-public address.
 
-        The SSRF guard stops a tenant-supplied URL from steering the discovery
-        worker at internal infrastructure (cloud metadata, private services).
-        Loopback is exempt — it is the local reference-server case the transport
-        already permits over plain HTTP — and any other private/link-local/
-        reserved/multicast literal is refused unless ``allow_private_network`` is
-        set for a trusted endpoint. Hostnames are not resolved here (no DNS in the
-        constructor); a caller guarding against DNS rebinding resolves first and
-        passes IP literals through :func:`app.mcp_client.resilience.private_address_reason`.
+        Stops a tenant-supplied URL from steering the API server at loopback services,
+        cloud metadata or private networks. The host is resolved and **every** address is
+        classified (loopback included), so a hostname with a ``10.x`` or ``169.254.169.254``
+        record is refused. Skipped only when the caller set ``allow_private_network`` for a
+        trusted endpoint or the deployment sets ``APIOME_SSRF_ALLOW_PRIVATE`` (local dev).
         """
-        host = parsed.host
-        if _is_loopback_host(host) or self.allow_private_network:
+        if self.allow_private_network or ssrf_allow_private():
             return
-        reason = private_address_reason(host)
+        host = parsed.host
+        reason = resolved_private_reason(host)
         if reason is not None:
             raise McpSsrfError(host, reason)
+
+    async def _guard_request_hook(self, request: httpx.Request) -> None:
+        """httpx request hook: re-check the address on every request (and redirect hop)."""
+        self._guard_ssrf(request.url)
 
 
 # ===========================================================================

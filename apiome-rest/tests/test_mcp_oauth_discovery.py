@@ -156,8 +156,27 @@ def test_check_metadata_url_refuses_unsafe(url):
 
 
 @pytest.mark.parametrize("url", ["https://auth.example/x", "http://127.0.0.1:8080/x", "http://localhost/x"])
-def test_check_metadata_url_allows_https_and_loopback_http(url):
+def test_check_metadata_url_allows_https_and_loopback_http(url, monkeypatch):
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", True)
     assert check_metadata_url(url) == url
+
+
+@pytest.mark.parametrize("url", ["http://127.0.0.1:8080/x", "http://localhost/x", "https://localhost/x"])
+def test_check_metadata_url_refuses_loopback_by_default(url, monkeypatch):
+    # #7529: a malicious server's metadata must not point token/registration POSTs at loopback.
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
+    with pytest.raises(OAuthDiscoveryError) as info:
+        check_metadata_url(url)
+    assert info.value.code == "invalid_url"
+
+
+def test_check_metadata_url_refuses_hostname_resolving_private(monkeypatch):
+    import socket
+
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("169.254.169.254", 0))])
+    with pytest.raises(OAuthDiscoveryError):
+        check_metadata_url("https://auth.sneaky.example/token")
 
 
 @pytest.mark.parametrize(

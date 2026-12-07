@@ -42,7 +42,7 @@ from urllib.parse import urlsplit, urlunsplit
 
 import httpx
 
-from .mcp_client.resilience import private_address_reason
+from .mcp_client.resilience import resolved_private_reason, ssrf_allow_private
 
 #: Well-known path suffix of RFC 9728 Protected Resource Metadata.
 PROTECTED_RESOURCE_WELL_KNOWN = "/.well-known/oauth-protected-resource"
@@ -239,8 +239,8 @@ def check_metadata_url(url: str) -> str:
     loopback = _is_loopback(host)
     if scheme == "http" and not loopback:
         raise OAuthDiscoveryError("invalid_url", f"plain http:// is only allowed to loopback: {url!r}")
-    if not loopback:
-        reason = private_address_reason(host)
+    if not ssrf_allow_private():
+        reason = resolved_private_reason(host)
         if reason is not None:
             raise OAuthDiscoveryError("invalid_url", f"host {host!r} is a {reason} address (SSRF guard)")
     return url

@@ -1,0 +1,25 @@
+---
+slug: mcp-servers-cannot-reach-private-addresses
+title: "MCP servers can no longer point Apiome at private addresses"
+description: "Discovery and OAuth calls to loopback or private hosts are refused unless an operator allows them."
+authors: [apiome]
+---
+
+**Security fix.** Apiome's MCP client now refuses endpoints that point at the API server's own
+network.
+
+{/* truncate */}
+
+## Fixed
+
+- **Loopback and private endpoints.** An MCP endpoint such as `http://localhost:8080/mcp`, or a
+  hostname whose DNS record is a private or cloud-metadata address, used to be accepted, and Apiome
+  would send discovery and test requests there. It is now refused, and re-checked on every request.
+- **OAuth metadata.** A server could advertise a loopback `token_endpoint` or
+  `registration_endpoint` and have Apiome POST to it. Those URLs get the same check.
+
+## What changes for you
+
+- On a hosted workspace, add MCP servers by their public address.
+- If you run Apiome yourself and want to reach servers on your own network, set
+  `APIOME_SSRF_ALLOW_PRIVATE=true`. See [Add an MCP server](/bring-in/mcp-servers#add-an-mcp-server).
