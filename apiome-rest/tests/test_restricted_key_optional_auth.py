@@ -66,9 +66,9 @@ def test_member_auth_refuses_a_restricted_key(scopes: List[str]) -> None:
 @pytest.mark.parametrize("scopes", [["*"], ["*", "usage:ingest"], None])
 def test_member_auth_admits_a_full_access_key(scopes: Any) -> None:
     with patch.object(auth.db, "validate_api_key", return_value=_key(scopes)):
-        assert auth.resolve_optional_tenant_member_auth(
-            "acme", authorization=None, x_api_key="k", request=BROWSE
-        ) is True
+        assert (
+            auth.resolve_optional_tenant_member_auth("acme", authorization=None, x_api_key="k", request=BROWSE) is True
+        )
 
 
 def test_member_auth_still_refuses_another_tenants_key_first() -> None:
@@ -160,8 +160,9 @@ def test_the_same_routes_pass_the_guard_for_a_full_access_key(monkeypatch: pytes
 
 
 def test_a_usage_ingest_key_is_403_on_the_browse_member_slice() -> None:
-    with patch("app.browse_public_routes.db.get_tenant_row_by_slug", return_value={"id": "t1"}), patch.object(
-        auth.db, "validate_api_key", return_value=_key(["usage:ingest"])
+    with (
+        patch("app.browse_public_routes.db.get_tenant_row_by_slug", return_value={"id": "t1"}),
+        patch.object(auth.db, "validate_api_key", return_value=_key(["usage:ingest"])),
     ):
         response = client.get("/v1/browse/tenants/acme/projects", headers={"X-API-Key": "k"})
     assert response.status_code == 403
@@ -169,8 +170,9 @@ def test_a_usage_ingest_key_is_403_on_the_browse_member_slice() -> None:
 
 
 def test_a_usage_ingest_key_is_403_on_the_mcp_registry() -> None:
-    with patch.object(auth.db, "validate_api_key", return_value=_key(["usage:ingest"])), patch(
-        "app.mcp_registry_routes.db.validate_api_key", return_value=_key(["usage:ingest"])
+    with (
+        patch.object(auth.db, "validate_api_key", return_value=_key(["usage:ingest"])),
+        patch("app.mcp_registry_routes.db.validate_api_key", return_value=_key(["usage:ingest"])),
     ):
         response = client.get("/v1/tenants/acme/mcp-registry/v0.1/servers", headers={"X-API-Key": "k"})
     assert response.status_code == 403
