@@ -79,8 +79,28 @@ apiome logout
 ```
 
 This revokes the saved key in Apiome and removes it from the config file. A key you saved yourself
-with `apiome config set api-key` is left alone — revoke it on the API Keys page, or remove it with
+with `apiome config set api-key --from-file -` is left alone — revoke it on the API Keys page, or remove it with
 `apiome config unset api-key`.
+
+## Where the key is saved
+
+The CLI keeps its settings in `~/.config/apiome/config.toml` (under `$XDG_CONFIG_HOME` when that is
+set). Because the file holds your API key, the CLI creates the folder with mode `0700` and the file
+with mode `0600`, so only you can read it. If an older file was readable by other users, the next
+`apiome login` or `apiome config set` tightens it and prints a one-time warning. The file is
+replaced atomically, so an interrupted command never leaves it half-written, and keys, comments and
+tables you added by hand (such as `[browse]`) are kept. On Windows the file inherits the permissions
+of your profile folder; the CLI does not change its ACL.
+
+To store a key you already have **without putting it on the command line**, read it from a file or
+from standard input:
+
+```bash
+apiome config set api-key --from-file ~/key.txt
+pbpaste | apiome config set api-key --from-file -
+```
+
+Avoid `apiome config set api-key VALUE`: the value lands in your shell history and in `ps`.
 
 ## Who can approve
 

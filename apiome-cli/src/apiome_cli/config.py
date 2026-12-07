@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import re
 import tomllib
 from pathlib import Path
 from typing import Any
@@ -18,7 +19,6 @@ from pydantic_settings import (
     SettingsConfigDict,
 )
 
-from apiome_cli.browse_url import BROWSE_SECTION, BROWSE_URL_KEY, BrowseUrlError, read_browse_section
 from apiome_cli.exit_codes import EXIT_USAGE
 
 _PACKAGE_ROOT = Path(__file__).resolve().parents[2]
@@ -31,7 +31,7 @@ SESSION_AUTH_HEADER = "Authorization"
 
 _MISSING_SESSION_TOKEN_MESSAGE = (
     "Session token required for this command. "
-    f"Set {SESSION_TOKEN_ENV_VAR} or run `apiome config set session-token` "
+    f"Set {SESSION_TOKEN_ENV_VAR} or run `apiome config set session-token --from-file -` "
     "after `POST /auth/login`."
 )
 
@@ -108,6 +108,11 @@ _TOML_ESCAPE_MAP: dict[str, str] = {
     "\r": "\\r",
 }
 
+_TABLE_HEADER = re.compile(r"^\s*\[")
+_KEY_LINE = re.compile(r"^(\s*)([A-Za-z0-9_-]+)(\s*=)")
+_CONFIG_DIR_MODE = 0o700
+_CONFIG_FILE_MODE = 0o600
+
 
 def _toml_string(value: str) -> str:
     """Format a string as a TOML double-quoted literal.
@@ -128,6 +133,80 @@ def _toml_string(value: str) -> str:
     return '"' + "".join(parts) + '"'
 
 
+def _wanted_values(values: dict[str, Any]) -> dict[str, str]:
+    """Return the non-empty, stripped settings in ``values`` keyed by field name."""
+    wanted: dict[str, str] = {}
+    for field_name in _CONFIG_FIELD_ORDER:
+        value = values.get(field_name)
+        if value is None:
+            continue
+        text = str(value).strip()
+        if text:
+            wanted[field_name] = text
+    return wanted
+
+
+def merge_config_text(existing: str, values: dict[str, Any]) -> str:
+    """Return ``existing`` TOML text with the supported settings set to ``values``.
+
+    Only the lines of the four supported keys (at the top level or in an ``[apiome]`` table, the
+    two places the reader looks) are touched: a key in ``values`` is rewritten in place, a key
+    absent from it is removed, and a new key is added above the first table. Every other line -
+    comments, unknown keys, other tables such as ``[browse]`` - is kept byte for byte.
+    """
+    wanted = _wanted_values(values)
+    pending = dict(wanted)
+    out: list[str] = []
+    table = ""
+    first_table_at: int | None = None
+    for line in existing.splitlines():
+        if _TABLE_HEADER.match(line):
+            table = line.strip().strip("[]").strip()
+            if first_table_at is None:
+                first_table_at = len(out)
+            out.append(line)
+            continue
+        match = _KEY_LINE.match(line)
+        if match and table in ("", "apiome") and match.group(2) in _CONFIG_FIELD_NAMES:
+            field_name = match.group(2)
+            if field_name in wanted:
+                out.append(f"{match.group(1)}{field_name}{match.group(3)} {_toml_string(wanted[field_name])}")
+                pending.pop(field_name, None)
+            continue  # a key no longer wanted is dropped
+        out.append(line)
+
+    added = [f"{name} = {_toml_string(pending[name])}" for name in _CONFIG_FIELD_ORDER if name in pending]
+    if added:
+        at = first_table_at if first_table_at is not None else len(out)
+        if first_table_at is not None:
+            added.append("")
+        out[at:at] = added
+    text = "\n".join(out)
+    return text.strip("\n") + "\n" if text.strip() else ""
+
+
+def _write_private_file_atomically(target: Path, text: str) -> None:
+    """Write ``text`` to ``target`` through a 0600 temp file in the same directory.
+
+    The temp file is created with ``O_EXCL`` and mode 0600, flushed to disk, then renamed over
+    ``target`` so a crash or Ctrl-C leaves either the old file or the new one, never a torn one.
+    """
+    tmp = target.with_name(f".{target.name}.{os.getpid()}.tmp")
+    fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, _CONFIG_FILE_MODE)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as handle:
+            handle.write(text)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp, target)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+
+
 def write_user_config_file(
     values: dict[str, Any],
     *,
@@ -135,34 +214,35 @@ def write_user_config_file(
 ) -> None:
     """Persist supported settings keys to the user config TOML file.
 
-    The ``[browse] url`` section that ``apiome browse open`` reads (CLI 9.9) is hand-edited, not a
-    settings key; it is carried over so ``config set`` / ``config unset`` never drop it.
+    The file holds credentials, so the directory is created 0700 and the file is replaced
+    atomically with mode 0600; a file that was group/world accessible is warned about once on
+    stderr. Keys, comments and tables the CLI does not know (``[browse] url`` and anything
+    hand-added) are preserved. When nothing is left the file is removed.
     """
     config_path = path if path is not None else user_config_path()
-    config_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        browse_url = read_browse_section(config_path)
-    except BrowseUrlError:
-        browse_url = None  # an unreadable file is rewritten from the known keys, as before
+    if config_path.is_symlink():
+        config_path = config_path.resolve()
+    config_path.parent.mkdir(mode=_CONFIG_DIR_MODE, parents=True, exist_ok=True)
 
-    lines: list[str] = []
-    for field_name in _CONFIG_FIELD_ORDER:
-        if field_name not in values:
-            continue
-        value = values[field_name]
-        if value is None:
-            continue
-        text = str(value).strip()
-        if not text:
-            continue
-        lines.append(f"{field_name} = {_toml_string(text)}")
+    existing = ""
+    previous_mode: int | None = None
+    if config_path.is_file():
+        previous_mode = config_path.stat().st_mode & 0o777
+        try:
+            existing = config_path.read_text(encoding="utf-8")
+        except UnicodeDecodeError as exc:
+            raise ConfigFileError(f"Config file {config_path} must be UTF-8: {exc}") from exc
 
-    if browse_url is not None:
-        lines += ["", f"[{BROWSE_SECTION}]", f"{BROWSE_URL_KEY} = {_toml_string(browse_url)}"]
-
-    if lines:
-        config_path.write_text("\n".join(lines).lstrip("\n") + "\n", encoding="utf-8")
-    elif config_path.is_file():
+    text = merge_config_text(existing, values)
+    if text:
+        _write_private_file_atomically(config_path, text)
+        if previous_mode is not None and os.name != "nt" and previous_mode & 0o077:
+            typer.echo(
+                f"Warning: {config_path} was readable by other users (mode {previous_mode:04o}); "
+                "it now has mode 0600.",
+                err=True,
+            )
+    elif previous_mode is not None:
         config_path.unlink()
 
 
