@@ -1,0 +1,20 @@
+---
+slug: mock-request-body-limit
+title: "Mock: request bodies are now size-limited"
+description: "The mock refuses oversized request bodies with 413 and checks the internal token before reading a body."
+authors: [apiome]
+---
+
+**Fixed.** The mock server read any request body in full, and its internal preview and sandbox
+routes parsed a whole bundle before checking the internal token.
+
+{/* truncate */}
+
+- A body over `APIOME_MOCK_MAX_REQUEST_BODY_BYTES` (1 MiB by default) is refused with `413` on the
+  hosted, portable and serverless runtimes alike; portable runs also take `--max-request-body-bytes`.
+- The internal preview and sandbox routes answer `401`, `403` or `503` before any body is read, and
+  a token containing non-ASCII characters is refused with `403` instead of failing with `500`.
+- Consumer capture keeps at most `APIOME_MOCK_CAPTURE_MAX_BODY_BYTES` of a request body.
+- apiome-mock 0.26.7.
+
+See [Request body limit](/reference/mock-runtime/portable-mock-runtime#request-body-limit).

@@ -16,6 +16,7 @@ from psycopg_pool import AsyncConnectionPool
 
 from apiome_mock.api_key import ValidatedApiKey, configure_api_key_cache, validate_api_key_for_tenant
 from apiome_mock.audit import close_audit_writer
+from apiome_mock.body_limit import BodyLimitMiddleware, InternalRoute
 from apiome_mock.broker_health import DevBrokerHealth
 from apiome_mock.broker_producer import BrokerPublisher, PeriodicBrokerProducer
 from apiome_mock.callback_dispatch import build_dispatcher
@@ -45,10 +46,10 @@ from apiome_mock.handler import handle_mock_request, resolve_compiled_spec
 from apiome_mock.logging_config import configure_logging
 from apiome_mock.pact_stub_runtime import PactStubCache, run_stub_notify_listener, serve_pact_stub
 from apiome_mock.postgres_session_store import PostgresSessionStore, run_session_expiry_sweeper
-from apiome_mock.preview_routes import create_preview_router
+from apiome_mock.preview_routes import PREVIEW_PATH, create_preview_router
 from apiome_mock.protocol_capture import consumer_for
 from apiome_mock.routing import match_request
-from apiome_mock.sandbox_routes import create_sandbox_router
+from apiome_mock.sandbox_routes import SANDBOX_PATH, create_sandbox_router
 from apiome_mock.session_store_factory import create_session_store
 from apiome_mock.settings import get_settings
 from apiome_mock.spec_cache import SpecCache, run_notify_listener
@@ -264,6 +265,23 @@ async def _capture_link(pool: AsyncConnectionPool, token: str | None) -> Capture
 
 def create_app() -> FastAPI:
     app = FastAPI(title="Apiome Mock", lifespan=lifespan)
+
+    # Body-size cap + internal-token gate in front of every route, before any body is read (#7729).
+    app.add_middleware(
+        BodyLimitMiddleware,
+        max_body_bytes=lambda: get_settings().max_request_body_bytes,
+        internal_routes={
+            PREVIEW_PATH: InternalRoute(
+                "Mock preview is disabled: set APIOME_MOCK_INTERNAL_TOKEN to enable it (#5528, MSC-1.2).",
+                get_settings().max_internal_body_bytes,
+            ),
+            SANDBOX_PATH: InternalRoute(
+                "Sandbox serving is disabled: set APIOME_MOCK_INTERNAL_TOKEN to enable it (#5532, MSC-2.2).",
+                get_settings().max_internal_body_bytes,
+            ),
+        },
+        internal_token=lambda: get_settings().internal_token,
+    )
 
     # The opt-in dev broker (#5735, XPC-2.1): reported only while its host resolves, so a stack
     # started without `--profile broker` answers exactly as before.

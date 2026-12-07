@@ -96,6 +96,7 @@ from apiome_mock.scenarios import (
 )
 from apiome_mock.schema_synthesizer import parse_mock_seed, validate_value
 from apiome_mock.session_store import SessionStore
+from apiome_mock.settings import get_settings
 from apiome_mock.spec_cache import SpecCache
 from apiome_mock.spec_loader import CompiledSpec, fetch_spec_stamp, get_mock_access_status, load_compiled_spec
 from apiome_mock.stateful_handler import parse_mock_session_token, try_handle_stateful_crud
@@ -160,6 +161,11 @@ LAYER_NOT_ACCEPTABLE = "not-acceptable"
 
 LAYER_TEMPLATE_LIMIT = "template-limit"
 """A template exhausted its render budget; the limit problem was served instead."""
+
+
+def capture_body_limit() -> int:
+    """Largest request body a queued capture keeps (``capture_max_body_bytes``); the rest is dropped."""
+    return get_settings().capture_max_body_bytes
 
 
 @dataclass
@@ -670,7 +676,7 @@ async def _serve_and_capture(
         path="/" + path.strip("/") if path.strip("/") else "/",
         query=list(request.query_params.multi_items()),
         request_headers=dict(request.headers),
-        request_body=await request.body() or None,
+        request_body=(await request.body())[: capture_body_limit()] or None,
         request_media_type=request.headers.get("content-type"),
         status=response.status_code,
         response_headers=dict(response.headers),

@@ -36,6 +36,7 @@ from fastapi.responses import JSONResponse, Response
 from starlette.middleware.base import RequestResponseEndpoint
 
 from apiome_mock import __version__
+from apiome_mock.body_limit import BodyLimitMiddleware
 from apiome_mock.bundle import LoadedBundle
 from apiome_mock.callback_dispatch import build_dispatcher
 from apiome_mock.handler import serve_compiled_request
@@ -179,6 +180,7 @@ def create_portable_app(bundle: LoadedBundle, settings: PortableSettings) -> Fas
     app.state.session_store = session_store
     app.state.callback_dispatcher = dispatcher
     app.state.portable_settings = settings
+    app.add_middleware(BodyLimitMiddleware, max_body_bytes=settings.max_request_body_bytes)
 
     if settings.access_log:
 

@@ -163,7 +163,7 @@ def _require_internal_token(presented: Optional[str], settings: Settings) -> Non
         )
     if not presented:
         raise HTTPException(status_code=401, detail="Internal service authentication required.")
-    if not hmac.compare_digest(presented, configured):
+    if not hmac.compare_digest(presented.encode(), configured.encode()):
         raise HTTPException(status_code=403, detail="Internal service token is not valid.")
 
 
