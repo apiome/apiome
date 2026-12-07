@@ -18,7 +18,9 @@ from apiome_mcp.cursor_codec import (
     decode_cursor_payload,
     encode_cursor_payload,
 )
+from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.settings import setting_or_default
+from apiome_mcp.spec_authorization import build_mcp_scope_sql_predicate, is_unrestricted_predicate
 from apiome_mcp.spec_listing_sql import LISTED_PROJECT, listed_version
 
 CURSOR_VERSION = 1
@@ -154,6 +156,27 @@ class TagHistogramCache:
 TAG_HISTOGRAM_CACHE = TagHistogramCache()
 
 
+async def _scoped_histogram(
+    pool: AsyncConnectionPool, access_sql: str, access_params: list[Any]
+) -> list[tuple[str, int]]:
+    """The tag histogram of only the revisions a scoped key may read (not cached: it is per key)."""
+    sql = f"""
+SELECT tag, cnt FROM (
+  SELECT vt.name AS tag, COUNT(*)::bigint AS cnt
+  FROM apiome.version_tags vt
+  INNER JOIN apiome.versions v ON v.id = vt.version_id AND v.project_id = vt.project_id
+  INNER JOIN apiome.projects p ON p.id = v.project_id
+  WHERE {listed_version("public")} AND {LISTED_PROJECT} AND {access_sql}
+  GROUP BY vt.name
+) AS counts
+ORDER BY cnt DESC, tag ASC
+"""
+    async with pool.connection() as conn:
+        async with conn.cursor(row_factory=dict_row) as cur:
+            await cur.execute(sql, access_params)
+            return [(str(r["tag"]), int(r["cnt"])) for r in await cur.fetchall()]
+
+
 def _page_response(rows: list[tuple[str, int]], lim: int) -> dict[str, Any]:
     """Build the tool response from up to ``lim + 1`` rows in list order."""
     has_more = len(rows) > lim
@@ -173,17 +196,37 @@ async def build_spec_list_tags_response(
     *,
     limit: int | None = None,
     cursor: str | None = None,
+    auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, Any]:
     """Return ``items`` (``tag``, ``count``), ``has_more``, and ``next_cursor``.
 
     Sorted by usage count descending, then tag name ascending, over the tags of published public
-    revisions. The histogram is counted from ``apiome.version_tags`` at most once per
+    revisions. A key with a scope limit counts only what it may read, fresh on every call. Otherwise the
+    histogram is counted from ``apiome.version_tags`` at most once per
     ``spec_tag_histogram_cache_seconds`` and paged from memory (no statement on a warm call). A
     cursor whose row the cached histogram no longer holds is answered by the database instead
     (one statement), so a page never skips or repeats a tag because of the cache.
     """
     lim = _clamp_limit(limit)
     decoded = decode_spec_list_tags_cursor(cursor)
+
+    if auth_ctx is not None:
+        access_sql, access_params = build_mcp_scope_sql_predicate(
+            auth_ctx, tenant_column="p.tenant_id", project_column="v.project_id"
+        )
+        if access_sql == "FALSE":
+            return _page_response([], lim)
+        if not is_unrestricted_predicate(access_sql):
+            # A scoped key counts only its own revisions' tags, paged from that fresh histogram.
+            scoped = await _scoped_histogram(pool, access_sql, access_params)
+            start = 0
+            if decoded is not None:
+                start = next((i + 1 for i, row in enumerate(scoped) if row == (decoded[1], decoded[0])), None)
+                if start is None:
+                    start = sum(
+                        1 for tag, cnt in scoped if cnt > decoded[0] or (cnt == decoded[0] and tag <= decoded[1])
+                    )
+            return _page_response(scoped[start : start + lim + 1], lim)
 
     rows = TAG_HISTOGRAM_CACHE.rows()
     if rows is None:

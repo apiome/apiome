@@ -215,3 +215,38 @@ def test_spec_search_tool_registered_on_mcp() -> None:
 
 def test_max_page_size_constant() -> None:
     assert MAX_PAGE_SIZE == 100
+
+
+def _auth(scope: object):
+    from apiome_mcp.mcp_auth import McpAuthContext
+
+    return McpAuthContext(key_id="k", tenant_id=str(uuid4()), label="t", scope=scope)
+
+
+def test_search_deny_all_key_runs_no_statement() -> None:
+    from apiome_mcp.scope import Scope
+
+    pool, cur = _pool_mock_for_fetch([_sample_row()])
+    out = asyncio.run(build_spec_search_response(pool, q="pay", auth_ctx=_auth(Scope(deny_all=True))))
+    assert out == {"items": [], "has_more": False, "next_cursor": None}
+    cur.execute.assert_not_awaited()
+
+
+def test_search_project_limited_key_filters_by_scope() -> None:
+    from apiome_mcp.scope import Scope
+
+    pid = uuid4()
+    pool, cur = _pool_mock_for_fetch([_sample_row()])
+    asyncio.run(build_spec_search_response(pool, q="pay", auth_ctx=_auth(Scope(projects=[str(pid)]))))
+    sql, params = cur.execute.await_args.args
+    assert "v.project_id = ANY(%(scope_0)s::uuid[])" in sql
+    assert params["scope_0"] == [pid]
+
+
+def test_search_unrestricted_key_adds_no_scope_term() -> None:
+    from apiome_mcp.scope import Scope
+
+    pool, cur = _pool_mock_for_fetch([_sample_row()])
+    asyncio.run(build_spec_search_response(pool, q="pay", auth_ctx=_auth(Scope())))
+    sql, params = cur.execute.await_args.args
+    assert "scope_0" not in sql and "scope_0" not in params

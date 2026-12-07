@@ -427,9 +427,10 @@ async def spec_search(
     q: str,
     limit: int | None = None,
     cursor: str | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
 ) -> dict[str, Any]:
     pool = get_db_pool(ctx)
-    return await build_spec_search_response(pool, q=q, limit=limit, cursor=cursor)
+    return await build_spec_search_response(pool, q=q, limit=limit, cursor=cursor, auth_ctx=auth)
 
 
 @mcp.tool(
@@ -447,6 +448,7 @@ async def spec_search_semantic(
     q: str,
     limit: int | None = None,
     cursor: str | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
 ) -> dict[str, Any]:
     pool = get_db_pool(ctx)
     settings = get_settings()
@@ -457,6 +459,7 @@ async def spec_search_semantic(
         limit=limit,
         cursor=cursor,
         http_client=ctx.lifespan_context.get(EMBEDDING_HTTP_CLIENT_KEY),
+        auth_ctx=auth,
     )
 
 
@@ -473,9 +476,10 @@ async def spec_list_tags(
     ctx: Context,
     limit: int | None = None,
     cursor: str | None = None,
+    auth: McpAuthContext = Depends(require_mcp_auth),
 ) -> dict[str, Any]:
     pool = get_db_pool(ctx)
-    return await build_spec_list_tags_response(pool, limit=limit, cursor=cursor)
+    return await build_spec_list_tags_response(pool, limit=limit, cursor=cursor, auth_ctx=auth)
 
 
 # PFX-4.5 (#6942): the workspace's Pact Broker. Reads need the key owner's pacts:view; recording a

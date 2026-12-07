@@ -13,7 +13,9 @@ from psycopg.rows import dict_row
 from psycopg_pool import AsyncConnectionPool
 
 from apiome_mcp.database_pool import ensure_vector_registered
+from apiome_mcp.mcp_auth import McpAuthContext
 from apiome_mcp.settings import Settings
+from apiome_mcp.spec_authorization import build_mcp_scope_named_predicate
 from apiome_mcp.spec_listing_sql import listed_version
 from apiome_mcp.spec_search_tool import (
     DEFAULT_PAGE_SIZE,
@@ -23,6 +25,7 @@ from apiome_mcp.spec_search_tool import (
     decode_spec_search_cursor,
     encode_spec_search_cursor,
     normalize_search_query,
+    scope_exists_sql,
 )
 
 
@@ -44,7 +47,7 @@ SEMANTIC_SEARCH_DEPTH = 200
 _ITERATIVE_SCAN_MIN_VERSION = (0, 8, 0)
 
 
-def build_semantic_search_query(*, has_cursor: bool) -> str:
+def build_semantic_search_query(*, has_cursor: bool, access_sql: str = "TRUE") -> str:
     """The ``spec.search_semantic`` statement: nearest neighbours from the HNSW index, then join.
 
     ``nearest`` orders by the bare distance expression with a ``LIMIT``, the only shape an HNSW
@@ -55,6 +58,7 @@ def build_semantic_search_query(*, has_cursor: bool) -> str:
 
     Args:
         has_cursor: Whether the statement takes ``cur_rank`` / ``cur_ts`` / ``cur_id``.
+        access_sql: The key's scope predicate (``spec.search``'s ``scope_exists_sql``); default none.
 
     Returns:
         SQL with named parameters ``qv``, ``depth``, ``lim`` and, with a cursor, its three values.
@@ -70,6 +74,7 @@ WITH nearest AS MATERIALIZED (
   FROM apiome.versions v
   WHERE v.mcp_public_embedding IS NOT NULL
     AND {listed_version("public")}
+    {scope_exists_sql(access_sql)}
   ORDER BY v.mcp_public_embedding <=> %(qv)s::vector
   LIMIT %(depth)s
 ),
@@ -245,6 +250,7 @@ async def build_spec_semantic_search_response(
     limit: int | None = None,
     cursor: str | None = None,
     http_client: httpx.AsyncClient | None = None,
+    auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, Any]:
     """Return cosine-ranked ``items``, ``has_more``, and ``next_cursor`` for embedded public specs.
 
@@ -256,12 +262,19 @@ async def build_spec_semantic_search_response(
     (:func:`~apiome_mcp.database_pool.ensure_vector_registered`), not once per search.
     """
     query_text = normalize_search_query(q)
+    access_sql, access_params = "TRUE", {}
+    if auth_ctx is not None:
+        access_sql, access_params = build_mcp_scope_named_predicate(
+            auth_ctx, tenant_column="p.tenant_id", project_column="v.project_id"
+        )
+        if access_sql == "FALSE":
+            return {"items": [], "has_more": False, "next_cursor": None}
     vec = await _fetch_query_embedding(settings, query_text, http_client)
 
     lim = _clamp_limit(limit)
     decoded = decode_spec_search_cursor(cursor)
 
-    params: dict[str, Any] = {"qv": Vector(vec), "depth": SEMANTIC_SEARCH_DEPTH, "lim": lim + 1}
+    params: dict[str, Any] = {"qv": Vector(vec), "depth": SEMANTIC_SEARCH_DEPTH, "lim": lim + 1, **access_params}
     if decoded is not None:
         params.update(cur_rank=decoded[0], cur_ts=decoded[1], cur_id=decoded[2])
 
@@ -271,7 +284,9 @@ async def build_spec_semantic_search_response(
         async with conn.transaction():
             await _apply_hnsw_settings(conn)
             async with conn.cursor(row_factory=dict_row) as cur:
-                await cur.execute(build_semantic_search_query(has_cursor=decoded is not None), params)
+                await cur.execute(
+                    build_semantic_search_query(has_cursor=decoded is not None, access_sql=access_sql), params
+                )
                 rows = await cur.fetchall()
 
     has_more = len(rows) > lim

@@ -1,0 +1,17 @@
+---
+slug: mcp-search-honours-key-scope
+title: "MCP: search and tag tools respect a key's scope"
+description: "spec.search, spec.search_semantic and spec.list_tags now only return what the key may read."
+authors: [apiome]
+---
+
+**Fixed.** A key limited to some projects, or one that allows nothing, got an empty `spec.list` but the whole public
+catalog from `spec.search`, `spec.search_semantic` and the `spec.list_tags` histogram.
+
+{/* truncate */}
+
+- The three tools now apply the key's tenant and project limits; a key that allows nothing gets empty results.
+- `spec.list_tags` counts a limited key's own revisions only.
+- A key whose stored scope holds an item that is not a non-empty string is now denied everything instead of being
+  treated as unrestricted, and ids in a scope compare case- and whitespace-insensitively.
+- apiome-mcp 0.22.6.
