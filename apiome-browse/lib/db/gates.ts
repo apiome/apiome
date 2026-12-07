@@ -13,8 +13,17 @@ export const PUBLIC_VERSION_ROW_GATES = `v.published = true
          AND v.visibility = 'public'
          AND v.deleted_at IS NULL`;
 
-/** A tenant aliased `t` and a project aliased `p` are not deleted. */
-export const LIVE_OWNER_GATES = `t.deleted_at IS NULL
+/**
+ * A tenant aliased `t` is live: not deleted and not disabled (RCB-2, #7581). apiome-rest treats a
+ * disabled workspace (`tenants.enabled = false`: suspension, non-payment, a takedown) as not there,
+ * so every Browse statement that names a tenant applies both halves. `projects.enabled` /
+ * `versions.enabled` are not gates: REST's public reads do not filter on them either.
+ */
+export const LIVE_TENANT_GATES = `t.deleted_at IS NULL
+         AND t.enabled IS TRUE`;
+
+/** A tenant aliased `t` is live ({@link LIVE_TENANT_GATES}) and a project aliased `p` is not deleted. */
+export const LIVE_OWNER_GATES = `${LIVE_TENANT_GATES}
          AND p.deleted_at IS NULL`;
 
 /**

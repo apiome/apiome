@@ -1,0 +1,25 @@
+---
+slug: disabled-workspaces-leave-browse
+title: "Disabled workspaces leave Browse"
+description: "Disabling a workspace now takes its public catalog off Browse."
+authors: [apiome]
+---
+
+**Security fix.** A disabled workspace's public APIs and MCP servers are no longer served by Browse.
+
+{/* truncate */}
+
+## Fixed
+
+- **A disabled workspace stayed public.** Disabling a tenant (**Admin → Tenants → Disable Tenant**)
+  stopped its API keys, but Browse went on serving its organization page, projects, versions,
+  changelogs, feeds, search results, **Try It** and public MCP endpoints to anonymous visitors.
+  Browse now treats a disabled workspace as not there, as the REST API already did: every page
+  answers *Not found*, and the workspace leaves search, the home page and the directory counts.
+
+## What changes for you
+
+- The change can take up to the Browse cache interval to show everywhere (two minutes by default,
+  `BROWSE_CACHE_TTL_SECONDS`); **Enable Tenant** brings the catalog back on the same schedule.
+- If you run Apiome yourself, migration `V492` removes workspaces that are disabled today from the
+  Browse catalog when you upgrade. Nothing else to do.

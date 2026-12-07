@@ -28,7 +28,7 @@
  */
 
 import { cardFactsJoinSql } from '../cardFacts';
-import { publicChangelogBaselineGate } from '../db/gates';
+import { LIVE_TENANT_GATES, publicChangelogBaselineGate } from '../db/gates';
 import { PORTAL_PRODUCT_ROW_GATES } from '../products/sql';
 import { HIT_KIND_WEIGHT, type HitKind } from './kinds';
 import type { SearchRequest } from './params';
@@ -53,7 +53,7 @@ export const SEARCH_KIND_CAP = 1000;
 /** The public gate, for a version `v` of a project `p` of a tenant `t`. */
 export const PUBLIC_VERSION_GATES = `v.published = true
       AND v.visibility = 'public'
-      AND t.deleted_at IS NULL
+      AND ${LIVE_TENANT_GATES}
       AND p.deleted_at IS NULL
       AND v.deleted_at IS NULL`;
 
@@ -671,7 +671,7 @@ function scopeSql(request: SearchRequest, params: Params): string {
       JOIN apiome.tenants t ON t.id = b.tenant_id
       JOIN apiome.projects p ON p.id = b.project_id
       ${versionJoin}
-      WHERE t.deleted_at IS NULL
+      WHERE ${LIVE_TENANT_GATES}
         AND p.deleted_at IS NULL${owner.map((clause) => `\n        AND ${clause}`).join('')}`;
 }
 

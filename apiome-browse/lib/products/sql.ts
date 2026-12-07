@@ -10,6 +10,7 @@
  * plan is live and `published` or `deprecated`.
  */
 
+import { LIVE_TENANT_GATES } from '../db/gates';
 import { PORTAL_PLAN_STATES, PORTAL_PRODUCT_STATES } from './portalProducts';
 
 /** `('published', 'deprecated')` — the product states the portal lists. */
@@ -25,7 +26,7 @@ export const PORTAL_PRODUCT_ROW_GATES = `ap.visibility = 'portal'
 
 /** The product gate, for a product aliased `ap` joined to its tenant `t`. */
 export const PORTAL_PRODUCT_GATES = `${PORTAL_PRODUCT_ROW_GATES}
-         AND t.deleted_at IS NULL`;
+         AND ${LIVE_TENANT_GATES}`;
 
 /** The plan gate, for a plan aliased `pl`. */
 export const PORTAL_PLAN_GATES = `pl.state IN ${PLAN_STATES}

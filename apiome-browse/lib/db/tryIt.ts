@@ -9,8 +9,8 @@
  * sending a series of requests from one page reads the database once.
  *
  * The cache is per Browse process. Its cost is a delay: after a version is unpublished, its mock
- * switched off or its servers changed, the relay can apply the previous policy for up to the
- * interval. A failed lookup is never cached, and an expired answer is never used in its place.
+ * switched off, its servers changed or its workspace disabled (RCB-2, #7581), the relay can apply
+ * the previous policy for up to the interval. A failed lookup is never cached, and an expired answer is never used in its place.
  */
 
 import { LIVE_OWNER_GATES, PUBLIC_VERSION_ROW_GATES } from './gates';

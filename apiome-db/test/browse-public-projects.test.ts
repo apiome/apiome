@@ -260,7 +260,7 @@ describe.skipIf(!SCHEMA_TEST_URL)("V431 on a migrated database", () => {
                 ORDER BY l.published_at DESC NULLS LAST, l.created_at DESC, l.id DESC LIMIT 1
              ) lv ON TRUE
             WHERE p.deleted_at IS NULL
-              AND EXISTS (SELECT 1 FROM apiome.tenants t WHERE t.id = p.tenant_id AND t.deleted_at IS NULL)
+              AND EXISTS (SELECT 1 FROM apiome.tenants t WHERE t.id = p.tenant_id AND t.deleted_at IS NULL AND t.enabled IS TRUE)
          ) w ON TRUE
         WHERE p.creator_id = $1`,
       [userId],

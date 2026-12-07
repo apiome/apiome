@@ -3,7 +3,7 @@
 import { unstable_noStore as noStore } from 'next/cache';
 import { cachedRead } from './ttlCache';
 import { dbQuery } from './query';
-import { LIVE_OWNER_GATES } from './gates';
+import { LIVE_OWNER_GATES, LIVE_TENANT_GATES } from './gates';
 import { MCP_INDEX_PAGE_SIZE, mcpSortOrderSql, type McpSortMode } from '../mcpSort';
 import {
   cardFactsJoinSql,
@@ -107,7 +107,7 @@ export async function getPublicTenants() {
            GROUP BY b.tenant_id
          ) a
          JOIN apiome.tenants t ON t.id = a.tenant_id
-         WHERE t.deleted_at IS NULL
+         WHERE ${LIVE_TENANT_GATES}
          ORDER BY t.name ASC`
       );
       return result.rows;
@@ -168,7 +168,7 @@ export async function getRecentlyPublishedVersions(limit = 8) {
            JOIN apiome.tenants t ON p.tenant_id = t.id
            WHERE v.published = true
              AND v.visibility = 'public'
-             AND t.deleted_at IS NULL
+             AND ${LIVE_TENANT_GATES}
              AND p.deleted_at IS NULL
              AND v.deleted_at IS NULL
            ORDER BY v.published_at DESC NULLS LAST, v.created_at DESC
@@ -252,7 +252,7 @@ export async function getNewestTenants(limit = 8) {
         'getNewestTenants',
         `SELECT t.id, t.name, t.slug, t.description, t.created_at
          FROM apiome.tenants t
-         WHERE t.deleted_at IS NULL
+         WHERE ${LIVE_TENANT_GATES}
            AND EXISTS (SELECT 1 FROM apiome.browse_public_projects b WHERE b.tenant_id = t.id)
          ORDER BY t.created_at DESC
          LIMIT $1`,
@@ -370,7 +370,7 @@ export async function getPublicMcpEndpointsByHost(page = 1): Promise<McpPublicIn
     `WITH pub AS (
        SELECT ${MCP_ENDPOINT_COLUMNS}
        FROM apiome.mcp_v_public_endpoints e
-       JOIN apiome.tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL
+       JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
      ),
      totals AS (
        SELECT COUNT(*)::int AS total_endpoints,
@@ -429,6 +429,7 @@ export async function getPublicMcpEndpointsByHost(page = 1): Promise<McpPublicIn
  * mixes. NULL categories fold into "Uncategorized"; each mix is ordered busiest-first with a stable
  * label tiebreak. An empty catalog returns zeroes and empty mixes (never throws); any query failure
  * logs and returns the same safe empty shape so the page renders its empty state, not a 500.
+ * Endpoints of a deleted or disabled organization are left out (RCB-2, #7581).
  */
 export async function getPublicCatalogInsight(): Promise<McpPublicCatalogInsight> {
   noStore();
@@ -445,7 +446,9 @@ export async function getPublicCatalogInsight(): Promise<McpPublicCatalogInsight
     const result = await dbQuery(
       'getPublicCatalogInsight',
       `WITH pub AS (
-         SELECT category, transport, grade, score FROM apiome.mcp_v_public_endpoints
+         SELECT e.category, e.transport, e.grade, e.score
+         FROM apiome.mcp_v_public_endpoints e
+         JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
        ),
        cats AS (
          SELECT COALESCE(category, 'Uncategorized') AS label, COUNT(*)::int AS count
@@ -506,7 +509,7 @@ export async function getPublicMcpEndpointDetail(
     `SELECT ${MCP_ENDPOINT_COLUMNS}
        FROM apiome.mcp_v_public_endpoints e
        JOIN apiome.tenants t ON t.id = e.tenant_id
-      WHERE t.slug = $1 AND e.slug = $2 AND t.deleted_at IS NULL`,
+      WHERE t.slug = $1 AND e.slug = $2 AND ${LIVE_TENANT_GATES}`,
     [tenantSlug, endpointSlug]
   );
   const row = endpointResult.rows[0];
@@ -556,7 +559,7 @@ export async function getPublicMcpCollection(
     `SELECT c.id, c.tenant_id, t.slug AS tenant_slug, t.name AS tenant_name,
             c.name, c.slug, c.description
        FROM apiome.mcp_collections c
-       JOIN apiome.tenants t ON t.id = c.tenant_id AND t.deleted_at IS NULL
+       JOIN apiome.tenants t ON t.id = c.tenant_id AND ${LIVE_TENANT_GATES}
       WHERE t.slug = $1 AND c.slug = $2 AND c.is_published IS TRUE
       LIMIT 1`,
     [tenantSlug, collectionSlug]
@@ -570,7 +573,7 @@ export async function getPublicMcpCollection(
             ${MCP_CAPABILITY_COUNT_COLUMNS}
        FROM apiome.mcp_collection_members m
        JOIN apiome.mcp_v_public_endpoints e ON e.id = m.endpoint_id AND e.tenant_id = m.tenant_id
-       JOIN apiome.tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL
+       JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
        ${mcpCapabilityCountsJoinSql('e.current_version_id')}
       WHERE m.collection_id = $1::uuid
       ORDER BY m.position ASC, m.added_at ASC, e.name ASC`,
@@ -605,7 +608,7 @@ export async function searchPublicMcpCatalog(
               ci.description,
               ts_rank(${MCP_CAPABILITY_FTS}, websearch_to_tsquery('english', $1)) AS relevance
        FROM apiome.mcp_v_public_endpoints e
-       JOIN apiome.tenants t ON t.id = e.tenant_id AND t.deleted_at IS NULL
+       JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}
        JOIN apiome.mcp_capability_items ci ON ci.version_id = e.current_version_id
        WHERE ${MCP_CAPABILITY_FTS} @@ websearch_to_tsquery('english', $1)
        ORDER BY ${mcpSortOrderSql(sortMode, 'endpoint_name')}, ci.ordinal ASC
@@ -638,8 +641,8 @@ function mcpPublicEndpointGates(alias: string): string {
  * Reads, in one statement, the published endpoints whose registry server name is one of
  * `serverNames` (case-insensitive), whose URL host is one of `hosts`, or whose id is one of
  * `endpointIds` (the catalog hits, so a registry import is labeled even when the search did not
- * return its entry). Only public endpoints qualify; the raw `endpoint_url` is read for the
- * server-side URL comparison and never leaves this process.
+ * return its entry). Only public endpoints of a live organization qualify (RCB-2, #7581); the raw
+ * `endpoint_url` is read for the server-side URL comparison and never leaves this process.
  *
  * Three index probes joined by `UNION` (DBP-1.27) — the V431 indexes on the server name and on
  * `lower(host)`, and the primary key — where one `OR` of the three could use none of them.
@@ -674,7 +677,8 @@ async function findPublishedMcpEndpointsForRegistryDedupe(
           WHERE ${mcpPublicEndpointGates('i')}
             AND i.id = ANY($3::uuid[])
        ) matched
-       JOIN apiome.mcp_endpoints e ON e.id = matched.id`,
+       JOIN apiome.mcp_endpoints e ON e.id = matched.id
+       JOIN apiome.tenants t ON t.id = e.tenant_id AND ${LIVE_TENANT_GATES}`,
       [serverNames.map((n) => n.toLowerCase()), hosts, endpointIds]
     );
     return result.rows;
