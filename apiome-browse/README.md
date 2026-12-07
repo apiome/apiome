@@ -294,6 +294,9 @@ See the archived [TROUBLESHOOTING.md](../docs/archive/apiome-browse/TROUBLESHOOT
 - Only published public versions are accessible
 - Direct database queries filtered by `published=true` and `visibility='public'`
 - REST API handles private version access control
+- The Try It relay (`POST /api/try-it`) answers only Browse's own pages with the version page's
+  token, within per-address, per-version and concurrency limits; custom hosts are off unless
+  `BROWSE_TRY_IT_CUSTOM_HOSTS=on` (RCB-3, #7582 — `lib/tryit/relayGuard.ts`, `lib/tryit/relayToken.ts`)
 
 ## Performance
 

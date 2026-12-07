@@ -241,6 +241,7 @@ describe('failure wording', () => {
       'network',
       'proxy-unavailable',
       'refused',
+      'rate-limited',
       'bad-envelope',
     ];
     const titles = kinds.map((kind) => describeSendFailure(kind).title);

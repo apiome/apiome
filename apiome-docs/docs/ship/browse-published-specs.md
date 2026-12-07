@@ -335,6 +335,32 @@ Operators point the browse app at another registry with `MCP_REGISTRY_SEARCH_URL
 empty value to turn registry search off. Workspaces can run the same federated search over the REST
 API — see [Search MCP servers with the registry](../bring-in/mcp-servers.mdx#search-your-catalog-and-the-registry-together).
 
+## Try It {#try-it}
+
+On a public version, every operation has **Try It**: it sends a real request to the API and shows the
+response. You need no account.
+
+1. **Open a version page** (for example `/tenant/acme-corp/petstore/1.0.0`) and **click "Try It"** on an
+   operation.
+2. Under **Server**, **pick where to send it**: the version's mock (`mock: …`, when its mock is on) or one
+   of the servers its specification declares.
+3. **Fill in the parameters**, the headers and the body, then **click "Send"**.
+
+Requests to another host go through the browse site's relay, because a browser cannot call most APIs
+from another site. The relay forwards only to the version's mock and its declared servers, and never
+to private or internal addresses. Nothing you type is stored.
+
+**Custom URL.** Where whoever runs your Apiome allows it, **Server** also offers **Custom URL…**: type
+the address and **tick "I trust this host"** before sending. It is off unless switched on
+(`BROWSE_TRY_IT_CUSTOM_HOSTS=on`; see
+[Try It relay limits](../admin/operating-apiome.mdx#try-it-relay-limits)). A version with no mock and no
+declared servers then has nowhere to send, and the panel says so.
+
+**Limits.** The relay forwards up to 30 requests a minute from one network address and 300 a minute
+to one API, from all readers together. Over a limit, or while the relay is busy, the panel shows **Too
+many requests**; wait a moment and **click "Send"** again. The panel works for two hours after the page
+loaded: after that, **reload the page** to send again.
+
 ## Check a payload {#check-a-payload}
 
 On a public version, every operation has **Check a payload**. It tells you whether a request, a

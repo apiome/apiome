@@ -307,7 +307,12 @@ export function describeSendFailure(kind: TryItSendErrorKind): FailureDescriptio
     case 'refused':
       return {
         title: 'Blocked by the Try It relay',
-        hint: 'The relay only forwards to this version’s mock server, the servers declared in its spec, or a custom host you have explicitly confirmed — and never to private or internal addresses.',
+        hint: 'The relay only forwards to this version’s mock server, the servers declared in its spec, or — where the site allows it — a custom host you have explicitly confirmed, and never to private or internal addresses.',
+      };
+    case 'rate-limited':
+      return {
+        title: 'Too many requests',
+        hint: 'The relay limits how many requests it forwards. Wait a moment, then send again.',
       };
     case 'bad-envelope':
       return {

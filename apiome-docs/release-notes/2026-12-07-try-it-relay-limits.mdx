@@ -1,0 +1,33 @@
+---
+slug: try-it-relay-limits
+title: "The Try It relay serves Browse pages only, within limits"
+description: "Browse's Try It relay is no longer an open proxy to any public host."
+authors: [apiome]
+---
+
+**Security fix.** The relay behind **Try It** on Browse now forwards requests only for readers of a
+version's page, within limits, and to the version's own servers unless the operator allows more.
+
+{/* truncate */}
+
+## Fixed
+
+- **Try It was an open proxy.** Anyone could post to the Browse relay (`POST /api/try-it`), name any
+  public version and a custom host, and have Browse send any request — headers, credentials and a
+  body — to any public address, without limit. The relay now answers only requests from a Browse
+  page that carry the token the version's page minted for that version, at most 30 a minute from one
+  address and 300 a minute to one API, and 16 at once per Browse process. Over a limit it answers
+  `429` with `Retry-After`, before it reads the database.
+- **Custom hosts are off by default.** **Try It** sends to the version's mock and the servers its
+  specification declares. **Custom URL…** is offered only where the operator sets
+  `BROWSE_TRY_IT_CUSTOM_HOSTS=on`.
+- **Made-up versions no longer crowd out real ones.** Versions the relay did not find are remembered
+  apart, so they cannot push the relay's answers for real versions out of its memory.
+
+## What changes for you
+
+- On Browse, **Try It** shows **Too many requests** when a limit is reached: wait a moment and send
+  again. A page left open for more than two hours asks you to reload it before sending.
+- If you run Apiome yourself and more than one Browse process serves the site, set the same
+  `BROWSE_TRY_IT_TOKEN_SECRET` (at least 32 characters) on all of them. The limits and the switch are
+  described in [Try It relay limits](/admin/operating-apiome#try-it-relay-limits).

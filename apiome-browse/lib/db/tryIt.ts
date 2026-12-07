@@ -11,6 +11,10 @@
  * The cache is per Browse process. Its cost is a delay: after a version is unpublished, its mock
  * switched off, its servers changed or its workspace disabled (RCB-2, #7581), the relay can apply
  * the previous policy for up to the interval. A failed lookup is never cached, and an expired answer is never used in its place.
+ *
+ * Unknown versions (the lookup found no public row) are remembered in a second, smaller cache
+ * (RCB-3, #7582): a caller naming random versions fills only that one, so it can never push the
+ * policies of live versions out.
  */
 
 import { LIVE_OWNER_GATES, PUBLIC_VERSION_ROW_GATES } from './gates';
@@ -30,8 +34,17 @@ export interface TryItVersion {
   servers: { url: string; variables: unknown }[];
 }
 
-/** Recent lookups, keyed by the slug chain. Unknown versions are remembered too (as null). */
+/** Recent lookups of public versions, keyed by the slug chain. */
 const tryItCache = new TtlCache(512);
+
+/**
+ * Recent lookups that found no public version, keyed the same way. Kept apart from
+ * {@link tryItCache} (RCB-3, #7582) so a spray of made-up versions only evicts its own kind.
+ */
+const unknownTryItCache = new TtlCache(64);
+
+/** Thrown inside the loader when no row is found, so the live cache never stores a miss. */
+const NOT_FOUND = Symbol('try-it-version-not-found');
 
 /**
  * The relay policy inputs of one published public version.
@@ -43,40 +56,52 @@ const tryItCache = new TtlCache(512);
  *   refuses).
  * @throws DatabaseUnavailableError When the database fails and no fresh answer is remembered.
  */
-export function getTryItVersion(
+export async function getTryItVersion(
   tenantSlug: string,
   projectSlug: string,
   versionSlug: string
 ): Promise<TryItVersion | null> {
-  return tryItCache.read<TryItVersion | null>(
-    JSON.stringify([tenantSlug, projectSlug, versionSlug]),
-    async () => {
-      const result = await dbQuery<TryItVersion>(
-        'getTryItVersion',
-        `SELECT v.version_id,
-                COALESCE(v.mock_enabled, false) AS mock_enabled,
-                COALESCE((SELECT json_agg(json_build_object('url', vs.url, 'variables', vs.variables)
-                                          ORDER BY vs.sort_order, vs.url)
-                            FROM apiome.version_server vs
-                           WHERE vs.version_id = v.id), '[]'::json) AS servers
-           FROM apiome.versions v
-           JOIN apiome.projects p ON v.project_id = p.id
-           JOIN apiome.tenants t ON p.tenant_id = t.id
-          WHERE t.slug = $1
-            AND p.slug = $2
-            AND v.version_id = $3
-            AND ${PUBLIC_VERSION_ROW_GATES}
-            AND ${LIVE_OWNER_GATES}`,
-        [tenantSlug, projectSlug, versionSlug]
-      );
-      return result.rows[0] ?? null;
-    },
-    // An expired policy is never applied: when the refresh fails, the relay answers 503.
-    { ttlMs: TRY_IT_POLICY_TTL_MS, staleOnError: false }
-  );
+  const key = JSON.stringify([tenantSlug, projectSlug, versionSlug]);
+  if (unknownTryItCache.peek(key)) return null;
+  try {
+    return await tryItCache.read<TryItVersion>(
+      key,
+      async () => {
+        const result = await dbQuery<TryItVersion>(
+          'getTryItVersion',
+          `SELECT v.version_id,
+                  COALESCE(v.mock_enabled, false) AS mock_enabled,
+                  COALESCE((SELECT json_agg(json_build_object('url', vs.url, 'variables', vs.variables)
+                                            ORDER BY vs.sort_order, vs.url)
+                              FROM apiome.version_server vs
+                             WHERE vs.version_id = v.id), '[]'::json) AS servers
+             FROM apiome.versions v
+             JOIN apiome.projects p ON v.project_id = p.id
+             JOIN apiome.tenants t ON p.tenant_id = t.id
+            WHERE t.slug = $1
+              AND p.slug = $2
+              AND v.version_id = $3
+              AND ${PUBLIC_VERSION_ROW_GATES}
+              AND ${LIVE_OWNER_GATES}`,
+          [tenantSlug, projectSlug, versionSlug]
+        );
+        const row = result.rows[0];
+        // A miss leaves the live cache (the entry is dropped on a throw) and goes to its own.
+        if (!row) throw NOT_FOUND;
+        return row;
+      },
+      // An expired policy is never applied: when the refresh fails, the relay answers 503.
+      { ttlMs: TRY_IT_POLICY_TTL_MS, staleOnError: false }
+    );
+  } catch (err) {
+    if (err !== NOT_FOUND) throw err;
+    unknownTryItCache.store(key, null, { ttlMs: TRY_IT_POLICY_TTL_MS });
+    return null;
+  }
 }
 
 /** Forget every remembered lookup. For tests. */
 export function clearTryItCache(): void {
   tryItCache.clear();
+  unknownTryItCache.clear();
 }

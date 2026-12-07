@@ -91,6 +91,7 @@ export type TryItSendErrorKind =
   | 'network'
   | 'proxy-unavailable'
   | 'refused'
+  | 'rate-limited'
   | 'bad-envelope';
 
 /** Error raised by {@link sendTryIt}; `kind` lets the panel phrase the failure precisely. */
@@ -120,6 +121,11 @@ export interface SendOptions {
    * wire is identical either way.
    */
   relayPath?: string;
+  /**
+   * Extra headers on the relay POST itself (never on the relayed request). Browse sends its page
+   * token here (RCB-3, #7582); the designer's relay needs none.
+   */
+  relayHeaders?: Record<string, string>;
 }
 
 /**
@@ -176,6 +182,7 @@ export async function sendTryIt<TContext>(
     fetchImpl = fetch,
     now = Date.now,
     relayPath = DEFAULT_RELAY_PATH,
+    relayHeaders = {},
   } = options;
   try {
     new URL(request.url);
@@ -186,7 +193,7 @@ export async function sendTryIt<TContext>(
   if (isSameOrigin(request.url, pageOrigin)) {
     return sendDirect(request, fetchImpl, now);
   }
-  return sendViaProxy(request, fetchImpl, now, relayPath);
+  return sendViaProxy(request, fetchImpl, now, relayPath, relayHeaders);
 }
 
 /** Direct browser fetch — only reachable for same-origin targets. */
@@ -229,14 +236,15 @@ async function sendViaProxy(
   request: TryItRequest<unknown>,
   fetchImpl: typeof fetch,
   now: () => number,
-  relayPath: string
+  relayPath: string,
+  relayHeaders: Record<string, string> = {}
 ): Promise<TryItResult> {
   const started = now();
   let response: Response;
   try {
     response = await fetchImpl(relayPath, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
+      headers: { ...relayHeaders, 'Content-Type': 'application/json' },
       body: JSON.stringify({
         url: request.url,
         method: request.method,
@@ -257,8 +265,11 @@ async function sendViaProxy(
       `The Try It relay (${relayPath}) is not available in this deployment yet.`
     );
   }
-  if (response.status === 403) {
-    let detail = 'The Try It relay refused this target.';
+  if (response.status === 403 || response.status === 429) {
+    const limited = response.status === 429;
+    let detail = limited
+      ? 'The Try It relay is receiving too many requests. Wait a moment and send again.'
+      : 'The Try It relay refused this target.';
     try {
       const problem: unknown = await response.json();
       if (
@@ -271,7 +282,7 @@ async function sendViaProxy(
     } catch {
       // Keep the generic refusal message.
     }
-    throw new TryItSendError('refused', detail);
+    throw new TryItSendError(limited ? 'rate-limited' : 'refused', detail);
   }
   if (!response.ok) {
     throw new TryItSendError(

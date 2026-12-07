@@ -177,6 +177,42 @@ describe('sendTryIt — proxy path (cross-origin)', () => {
     ).rejects.toMatchObject({ kind: 'refused', message: 'The Try It relay refused this target.' });
   });
 
+  it('reports a 429 from the relay as rate-limited with its detail (RCB-3)', async () => {
+    const { impl } = fetchStub(
+      new Response(JSON.stringify({ detail: 'Too many Try It requests from your address.' }), {
+        status: 429,
+        headers: { 'Retry-After': '7' },
+      })
+    );
+    await expect(
+      sendTryIt(request(), { pageOrigin: PAGE_ORIGIN, fetchImpl: impl })
+    ).rejects.toMatchObject({
+      kind: 'rate-limited',
+      message: 'Too many Try It requests from your address.',
+    });
+
+    const { impl: bare } = fetchStub(new Response('slow down', { status: 429 }));
+    await expect(
+      sendTryIt(request(), { pageOrigin: PAGE_ORIGIN, fetchImpl: bare })
+    ).rejects.toMatchObject({ kind: 'rate-limited' });
+  });
+
+  it('sends relayHeaders on the relay POST, not inside the relayed request (RCB-3)', async () => {
+    const { impl, calls } = fetchStub(new Response(JSON.stringify({ status: 200 }), { status: 200 }));
+    await sendTryIt(request(), {
+      pageOrigin: PAGE_ORIGIN,
+      fetchImpl: impl,
+      relayHeaders: { 'X-Apiome-Try-It-Token': 'v1.1.sig' },
+    });
+    const init = calls[0].init!;
+    expect(init.headers).toMatchObject({
+      'X-Apiome-Try-It-Token': 'v1.1.sig',
+      'Content-Type': 'application/json',
+    });
+    const envelope = JSON.parse(String(init.body));
+    expect(Object.keys(envelope.headers)).not.toContain('X-Apiome-Try-It-Token');
+  });
+
   it('rejects malformed relay replies and other relay errors as bad-envelope', async () => {
     const { impl: notJson } = fetchStub(new Response('<html>', { status: 200 }));
     await expect(

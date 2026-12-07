@@ -1,6 +1,8 @@
 import { notFound } from 'next/navigation';
 import { loadVersionPage } from '../../../../../../lib/db/routeLoaders';
 import { buildMockBaseUrl } from '../../../../../../lib/mock/mockUrl';
+import { readTryItRelaySettings } from '../../../../../../lib/tryit/relayGuard';
+import { mintRelayToken } from '../../../../../../lib/tryit/relayToken';
 import { VersionClient } from './VersionClient';
 import { getReaderSession } from '../../../../portal/readerSession';
 import { sanitizeSearchInput } from '../../../../utils/searchValidation';
@@ -42,6 +44,12 @@ export default async function VersionPage({
     ? buildMockBaseUrl(mockPublicBaseUrl, tenantSlug, projectSlug, version.version_id)
     : null;
 
+  // RCB-3 (#7582): the Try It relay serves only visitors of this page, for this version.
+  const tryItAccess = {
+    relayToken: mintRelayToken({ tenantSlug, projectSlug, versionSlug }),
+    customHosts: readTryItRelaySettings().customHosts,
+  };
+
   return (
     <VersionClient
       version={version}
@@ -52,6 +60,7 @@ export default async function VersionPage({
       versionSlug={versionSlug}
       restApiBaseUrl={restApiBaseUrl}
       mockBaseUrl={mockBaseUrl}
+      tryItAccess={tryItAccess}
       readerEmail={readerSession?.reader.email ?? null}
       initialFind={initialFind}
       initialTab={initialTab}

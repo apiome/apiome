@@ -1,0 +1,166 @@
+/**
+ * `POST /api/try-it` is not an open proxy (RCB-3, #7582).
+ *
+ * Before the fix any script could post `{target:{kind:'custom',customHostConfirmed:true}}` with
+ * a public version's slugs and have Browse relay it, without limit. These tests drive the route
+ * handler with the version lookup mocked: a request that passes every guard reaches the lookup
+ * (which answers "unknown version", so nothing is sent on the network); one that does not is
+ * answered before it.
+ */
+
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { getTryItVersion } = vi.hoisted(() => ({ getTryItVersion: vi.fn() }));
+vi.mock('../db/tryIt', () => ({ getTryItVersion }));
+
+import { mintRelayToken, RELAY_TOKEN_HEADER } from '../tryit/relayToken';
+
+const SECRET = 'route-test-secret-route-test-secret';
+const CONTEXT = { tenantSlug: 'acme', projectSlug: 'payments', versionSlug: '2.0.0' };
+
+/** Load the route fresh, so it reads the environment the test set. */
+async function loadRoute(env: Record<string, string> = {}) {
+  vi.resetModules();
+  vi.stubEnv('BROWSE_TRY_IT_TOKEN_SECRET', SECRET);
+  for (const [name, value] of Object.entries(env)) vi.stubEnv(name, value);
+  return import('../../src/app/api/try-it/route');
+}
+
+/** A relay POST as the Try It panel sends it, with overrides. */
+function relayPost({
+  kind = 'spec',
+  context = CONTEXT,
+  token = mintRelayToken(CONTEXT, { secret: SECRET }),
+  origin = 'same-origin' as 'same-origin' | 'cross-site' | 'none',
+  ip = '203.0.113.7',
+}: {
+  kind?: 'spec' | 'mock' | 'custom';
+  context?: typeof CONTEXT;
+  token?: string | null;
+  origin?: 'same-origin' | 'cross-site' | 'none';
+  ip?: string;
+} = {}): Request {
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    'x-forwarded-for': ip,
+  };
+  if (origin !== 'none') headers['sec-fetch-site'] = origin;
+  if (token) headers[RELAY_TOKEN_HEADER] = token;
+  return new Request('http://browse.test/api/try-it', {
+    method: 'POST',
+    headers,
+    body: JSON.stringify({
+      url: 'https://api.example.com/pets',
+      method: 'GET',
+      headers: { Authorization: 'Bearer stolen' },
+      body: null,
+      target: kind === 'custom' ? { kind, customHostConfirmed: true } : { kind },
+      context,
+    }),
+  });
+}
+
+beforeEach(() => {
+  getTryItVersion.mockReset();
+  getTryItVersion.mockResolvedValue(null);
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
+describe('POST /api/try-it guards (RCB-3)', () => {
+  it('refuses the anonymous custom-host relay from the report before any lookup', async () => {
+    const { POST } = await loadRoute();
+    const response = await POST(relayPost({ kind: 'custom', origin: 'none', token: null }));
+    expect(response.status).toBe(403);
+    expect(getTryItVersion).not.toHaveBeenCalled();
+  });
+
+  it('refuses a POST from another site, even with a valid token', async () => {
+    const { POST } = await loadRoute();
+    const response = await POST(relayPost({ origin: 'cross-site' }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toMatch(/this site/);
+    expect(getTryItVersion).not.toHaveBeenCalled();
+  });
+
+  it('requires the page token, for the same version', async () => {
+    const { POST } = await loadRoute();
+    expect((await POST(relayPost({ token: null }))).status).toBe(403);
+    const otherVersion = mintRelayToken({ ...CONTEXT, versionSlug: '1.0.0' }, { secret: SECRET });
+    expect((await POST(relayPost({ token: otherVersion }))).status).toBe(403);
+    const expired = mintRelayToken(CONTEXT, { secret: SECRET, ttlMs: -1000 });
+    const response = await POST(relayPost({ token: expired }));
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toMatch(/expired/);
+    expect(getTryItVersion).not.toHaveBeenCalled();
+  });
+
+  it('lets a page request with a valid token through to the policy lookup', async () => {
+    const { POST } = await loadRoute();
+    const response = await POST(relayPost());
+    expect(getTryItVersion).toHaveBeenCalledWith('acme', 'payments', '2.0.0');
+    expect(response.status).toBe(403);
+    expect((await response.json()).detail).toBe('Unknown or unpublished API version.');
+  });
+
+  it('refuses custom hosts unless the operator turns them on', async () => {
+    const off = await loadRoute();
+    const refused = await off.POST(relayPost({ kind: 'custom' }));
+    expect(refused.status).toBe(403);
+    expect((await refused.json()).detail).toMatch(/custom hosts/);
+    expect(getTryItVersion).not.toHaveBeenCalled();
+
+    const on = await loadRoute({ BROWSE_TRY_IT_CUSTOM_HOSTS: 'on' });
+    await on.POST(relayPost({ kind: 'custom' }));
+    expect(getTryItVersion).toHaveBeenCalledTimes(1);
+  });
+
+  it('limits one client address with 429 and Retry-After, before the lookup', async () => {
+    const { POST } = await loadRoute({ BROWSE_TRY_IT_CLIENT_PER_MINUTE: '2' });
+    await POST(relayPost());
+    await POST(relayPost());
+    const limited = await POST(relayPost());
+    expect(limited.status).toBe(429);
+    expect(Number(limited.headers.get('Retry-After'))).toBeGreaterThanOrEqual(1);
+    expect(getTryItVersion).toHaveBeenCalledTimes(2);
+    // Another address is not affected.
+    expect((await POST(relayPost({ ip: '198.51.100.9' }))).status).toBe(403);
+    expect(getTryItVersion).toHaveBeenCalledTimes(3);
+  });
+
+  it('limits one version across clients', async () => {
+    const { POST } = await loadRoute({ BROWSE_TRY_IT_VERSION_PER_MINUTE: '2' });
+    await POST(relayPost({ ip: '192.0.2.1' }));
+    await POST(relayPost({ ip: '192.0.2.2' }));
+    const limited = await POST(relayPost({ ip: '192.0.2.3' }));
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).detail).toMatch(/this API/i);
+    expect(getTryItVersion).toHaveBeenCalledTimes(2);
+  });
+
+  it('caps the relayed requests running at once and frees the slot afterwards', async () => {
+    const { POST } = await loadRoute({ BROWSE_TRY_IT_MAX_CONCURRENT: '1' });
+    let finish!: (value: null) => void;
+    getTryItVersion.mockImplementationOnce(() => new Promise((resolve) => (finish = resolve)));
+
+    const first = POST(relayPost({ ip: '192.0.2.1' }));
+    await vi.waitFor(() => expect(getTryItVersion).toHaveBeenCalledTimes(1));
+    const busy = await POST(relayPost({ ip: '192.0.2.2' }));
+    expect(busy.status).toBe(429);
+    expect(busy.headers.get('Retry-After')).toBe('1');
+
+    finish(null);
+    expect((await first).status).toBe(403);
+    expect((await POST(relayPost({ ip: '192.0.2.3' }))).status).toBe(403);
+    expect(getTryItVersion).toHaveBeenCalledTimes(2);
+  });
+
+  it('frees the slot when the lookup throws', async () => {
+    const { POST } = await loadRoute({ BROWSE_TRY_IT_MAX_CONCURRENT: '1' });
+    getTryItVersion.mockRejectedValueOnce(new Error('boom'));
+    await expect(POST(relayPost())).rejects.toThrow('boom');
+    expect((await POST(relayPost())).status).toBe(403);
+  });
+});
