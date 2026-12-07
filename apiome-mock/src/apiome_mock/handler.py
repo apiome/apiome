@@ -538,6 +538,10 @@ async def handle_mock_request(
             instance=instance,
         )
 
+    # The version exists and is servable: tell the caller which stored slugs it resolved to, so
+    # usage and audit rows use them, never the URL text (#7728, RMK-4).
+    request.state.mock_resolved = (compiled.project_slug, compiled.version_label)
+
     consumer = _consumer_capture_for(request, capture_link)
     if consumer is not None:
         return await _serve_and_capture(

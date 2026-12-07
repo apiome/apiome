@@ -52,6 +52,46 @@ Keyed by the client address alone, not the slug: a prober cycling random slugs s
 """
 
 
+UNRESOLVED_BUCKET_PREFIX = "unresolved-version:"
+"""Bucket namespace for requests that named a real tenant but no servable version (#7728).
+
+Keyed by the client address alone, so probing junk projects or versions can neither exhaust the
+tenant's monthly quota nor create usage and audit rows keyed by caller-chosen text.
+"""
+
+
+def check_unresolved_probe(
+    request: Request, *, tenant: str, project: str, version: str, settings: Settings
+) -> Response | None:
+    """Charge a request that resolved no version to its address-keyed probe bucket.
+
+    Args:
+        request: The incoming request (its client address keys the bucket).
+        tenant: Tenant slug from the URL.
+        project: Project slug from the URL.
+        version: Version label from the URL.
+        settings: Settings supplying the bucket rate (``unknown_tenant_rps``).
+
+    Returns:
+        A 429 problem response when the address probes too fast, else ``None``.
+    """
+    if not settings.rate_limit_enabled:
+        return None
+    allowed, retry_after = _limiter.check(
+        f"{UNRESOLVED_BUCKET_PREFIX}{_client_ip(request)}",
+        settings.unknown_tenant_rps,
+        time.monotonic(),
+    )
+    if allowed:
+        return None
+    return too_many_requests(
+        "Mock request rate limit exceeded.",
+        instance=f"/{tenant}/{project}/{version}",
+        retry_after=retry_after,
+        limit_type="rps",
+    )
+
+
 async def _check_mock_limits(
     *,
     client_ip: str,

@@ -353,6 +353,16 @@ that says the pattern can backtrack exponentially. A rule already stored with su
 dropped when the scenario loads, so it never matches and never runs. Write the pattern without the
 nested repeat, for example `^a+$` instead of `^(a+)+$`.
 
+## What the hosted mock counts against a tenant's quota
+
+On the hosted mock, only a request that reaches a published, enabled version counts toward the
+tenant's monthly request quota, its usage rows and its sampled access audit. The rows use the
+project and version names stored with the spec, never the text of the URL. A request for a project
+or version that does not exist, a rejected API key, or a version with its mock disabled is not
+counted or audited. Those requests share one rate limit per client address, so probing made-up
+names cannot use up a tenant's quota or fill its usage and audit tables. A request that reaches a
+real version but asks for an operation it does not have still counts.
+
 ## What the portable runtime does not do
 
 Everything that is inherently hosted stays hosted, because it needs the control-plane database:

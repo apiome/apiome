@@ -36,6 +36,7 @@ from apiome_mock.field_usage_routes import handle_field_usage_report, preflight,
 from apiome_mock.graphql_transport import handle_graphql_request
 from apiome_mock.grpc_transport import GrpcMockRuntime
 from apiome_mock.guard import (
+    check_unresolved_probe,
     enforce_mock_limits,
     record_mock_request,
     resolve_limits_for_tenant,
@@ -471,13 +472,20 @@ def create_app() -> FastAPI:
             capture_recorder=getattr(app.state, "capture_recorder", None),
             capture_link=capture_link,
         )
+        resolved = getattr(request.state, "mock_resolved", None)
+        if resolved is None:
+            # No servable version (unknown project/version, bad key, disabled): not metered, not
+            # audited; bounded by an address-keyed probe bucket instead (#7728, RMK-4).
+            return check_unresolved_probe(
+                request, tenant=tenant, project=project, version=version, settings=settings
+            ) or response
         if limits is not None:
             record_mock_request(
                 pool=pool,
                 request=request,
                 tenant=tenant,
-                project=project,
-                version=version,
+                project=resolved[0],
+                version=resolved[1],
                 path=path,
                 status_code=response.status_code,
                 tenant_id=limits.tenant_id,
