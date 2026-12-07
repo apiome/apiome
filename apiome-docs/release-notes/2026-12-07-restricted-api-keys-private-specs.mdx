@@ -1,0 +1,29 @@
+---
+slug: restricted-api-keys-private-specs
+title: "Restricted API keys no longer read private specs"
+description: "A key limited to one job is now refused on private specs, Browse and the MCP registry."
+authors: [apiome]
+---
+
+**Security fix.** An API key limited to one job — for example **Usage ingest** for a collector, or
+a read scope for a CI check — could still read your workspace's private projects and specs. It no
+longer can.
+
+{/* truncate */}
+
+## Fixed
+
+- **A narrow key read everything private.** Three places accepted any key of your workspace
+  without looking at what the key was allowed to do:
+  - the **private** projects and versions a member sees in Browse;
+  - the private entries of your MCP registry;
+  - the private-version documents served by `/v1/schema`, `/v1/swagger`, `/v1/arazzo` and
+    `/v1/json`, whether the key came in the `X-API-Key` header or in `?api_key=`.
+
+  So a key copied out of a collector's configuration, or a CI key, could read every private
+  specification in the workspace. These now answer `403` to a key that has a restricted scope.
+- **Full-access keys work as before.** A key created with **Full access** still reads private
+  specs, Browse and the registry. Public versions and the public Browse slice need no key.
+- **If a CI job reads a private spec with a restricted key**, it now gets `403`. Give that job a
+  full-access key, or make the version public. There is nothing to change for keys that already
+  have full access.

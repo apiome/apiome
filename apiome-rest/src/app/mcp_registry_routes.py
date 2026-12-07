@@ -33,7 +33,7 @@ from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import unquote
 
-from fastapi import APIRouter, Header, HTTPException, Query, Response
+from fastapi import APIRouter, Header, HTTPException, Query, Request, Response
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
@@ -108,6 +108,7 @@ def caller_sees_private(
     *,
     authorization: Optional[str],
     x_api_key: Optional[str],
+    request: Request,
 ) -> bool:
     """Decide whether the caller may see the tenant's private registry entries.
 
@@ -115,6 +116,8 @@ def caller_sees_private(
         tenant_slug: The tenant whose registry is being read.
         authorization: The ``Authorization`` header — a session JWT or an MCP API key.
         x_api_key: The ``X-API-Key`` header — a workspace API key or an MCP API key.
+        request: The incoming request. A restricted workspace key (``usage:ingest``, …) is refused
+            with ``403`` (RCH-4, #7527); an MCP API key is judged by its own capability set.
 
     Returns:
         ``False`` when no credential is presented (public slice), ``True`` when one of this
@@ -130,12 +133,12 @@ def caller_sees_private(
     if auth_header:
         if decode_jwt(auth_header):
             return resolve_optional_tenant_member_auth(
-                tenant_slug, authorization=auth_header, x_api_key=None
+                tenant_slug, authorization=auth_header, x_api_key=None, request=request
             )
         return _mcp_key_admits(tenant_slug, _strip_bearer(auth_header))
     if db.validate_api_key(key_header):
         return resolve_optional_tenant_member_auth(
-            tenant_slug, authorization=None, x_api_key=key_header
+            tenant_slug, authorization=None, x_api_key=key_header, request=request
         )
     return _mcp_key_admits(tenant_slug, key_header)
 
@@ -294,6 +297,7 @@ def _server_row(tenant_slug: str, server_name_param: str, *, private: bool) -> D
 @router.get("/{tenant_slug}/mcp-registry/v0.1/servers")
 async def list_registry_servers(
     tenant_slug: str,
+    request: Request,
     cursor: Optional[str] = Query(None, description="Opaque cursor from `metadata.nextCursor`."),
     limit: int = Query(
         DEFAULT_PAGE_LIMIT, ge=1, le=MAX_PAGE_LIMIT, description="Page size (1–100, default 30)."
@@ -329,7 +333,7 @@ async def list_registry_servers(
         A ``ServerList`` (``servers`` + ``metadata.count`` / ``metadata.nextCursor``).
     """
     private = await run_in_threadpool(
-        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key
+        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key, request=request
     )
     try:
         after_slug = decode_cursor(cursor) if cursor else None
@@ -367,6 +371,7 @@ async def list_registry_servers(
 @router.get("/{tenant_slug}/mcp-registry/v0.1/servers/{server_name:path}/versions")
 async def list_registry_server_versions(
     tenant_slug: str,
+    request: Request,
     server_name: str,
     authorization: Optional[str] = Header(None),
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -383,7 +388,7 @@ async def list_registry_server_versions(
         A ``ServerList`` with the server's current version; ``404`` when the caller cannot see it.
     """
     private = await run_in_threadpool(
-        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key
+        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key, request=request
     )
     if _is_runtime_name(tenant_slug, server_name):
         body = server_list([await _runtime_entry_or_404(tenant_slug, private=private)], None)
@@ -403,6 +408,7 @@ async def list_registry_server_versions(
 )
 async def get_registry_server_version(
     tenant_slug: str,
+    request: Request,
     server_name: str,
     version: str,
     authorization: Optional[str] = Header(None),
@@ -424,7 +430,7 @@ async def get_registry_server_version(
         or a version that is not the one served.
     """
     private = await run_in_threadpool(
-        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key
+        caller_sees_private, tenant_slug, authorization=authorization, x_api_key=x_api_key, request=request
     )
     wanted = unquote(version)
     if _is_runtime_name(tenant_slug, server_name):

@@ -472,6 +472,33 @@ def enforce_api_key_scopes(auth_data: Dict[str, Any], request: Request) -> None:
     )
 
 
+def enforce_api_key_row_scopes(api_key_data: Dict[str, Any], request: Request) -> None:
+    """
+    Apply the machine-key scope allowlist to a key a route validated itself (RCH-4, #7527).
+
+    :func:`validate_authentication` and :func:`validate_session_credentials` build ``auth_data`` and
+    call :func:`enforce_api_key_scopes`. The optional-auth helpers below (Browse member slice, MCP
+    registry, the public private-version document routes) validate the key row directly, so they
+    call this instead: a restricted key (for example ``usage:ingest``) is admitted only where the
+    allowlist names one of its scopes — none of these routes is allowlisted, so they take a
+    full-access key.
+
+    Args:
+        api_key_data: The row :meth:`Database.validate_api_key` returned.
+        request: The incoming request (method and path are matched against the allowlist).
+
+    Raises:
+        HTTPException: 403 when the key is restricted and no scope of it admits the route.
+    """
+    enforce_api_key_scopes(
+        {
+            "auth_method": "api_key",
+            "scopes": normalize_api_key_scopes(api_key_data.get("scopes")),
+        },
+        request,
+    )
+
+
 def api_key_from_basic(authorization: str) -> Optional[str]:
     """Return the password of an HTTP basic ``Authorization`` value — the API key — or ``None``.
 
@@ -895,6 +922,7 @@ def resolve_optional_tenant_member_auth(
     *,
     authorization: Optional[str],
     x_api_key: Optional[str],
+    request: Request,
 ) -> bool:
     """
     Return True when JWT or API key proves membership in ``tenant_slug``.
@@ -902,7 +930,8 @@ def resolve_optional_tenant_member_auth(
     When no credentials are supplied, returns False so callers can serve the public directory slice.
 
     When credentials are supplied but invalid or not authorized for this tenant, raises
-    ``HTTPException`` (401/403).
+    ``HTTPException`` (401/403). An API key must also pass the machine-key scope allowlist for
+    ``request`` (RCH-4, #7527): a restricted key such as ``usage:ingest`` is refused with 403.
     """
     auth_header = (authorization or "").strip()
     key_header = (x_api_key or "").strip()
@@ -947,4 +976,5 @@ def resolve_optional_tenant_member_auth(
             status_code=403,
             detail="API key does not have access to this tenant",
         )
+    enforce_api_key_row_scopes(api_key_data, request)
     return True
