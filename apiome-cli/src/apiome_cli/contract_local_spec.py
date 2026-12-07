@@ -5,8 +5,9 @@ that is not imported yet. The file travels with the request as a ``spec_document
 ``workflow_document`` object; the server normalizes it in memory and stores nothing:
 
 * a single file goes as text: ``{"name": "openapi.yaml", "content": "…"}``;
-* a file whose ``$ref`` values point into sibling files goes as a zip of its folder, with the file
-  as ``root`` — the server unpacks it with the import's archive intake;
+* a file whose ``$ref`` values point into sibling files goes as a zip of the files it reaches (the
+  ``$ref`` closure — never the rest of its folder), with the file as ``root``; a ``$ref`` that leaves
+  the file's folder is refused, the file list is printed on stderr and the zip is capped;
 * a folder goes as a zip of the folder (the server finds the root document);
 
 (only the folder's ``.json`` / ``.yaml`` / ``.yml`` files are zipped)
@@ -19,6 +20,7 @@ import base64
 import io
 import os
 import re
+import sys
 import zipfile
 from pathlib import Path
 from typing import Any, Dict, Optional
@@ -39,6 +41,76 @@ _SPEC_SUFFIXES = (".json", ".yaml", ".yml")
 _FILE_REF = re.compile(
     r"""["']?\$ref["']?\s*:\s*["']?(?!#|[a-zA-Z][a-zA-Z0-9+.-]*://)[^\s"'#]"""
 )
+
+
+#: The target of each ``$ref`` (file refs only are kept by :func:`_ref_targets`).
+_REF_TARGET = re.compile(r"""["']?\$ref["']?\s*:\s*["']?([^\s"'#]+)""")
+#: Caps on the files / bytes a ``$ref`` closure may send.
+MAX_REF_FILES = 200
+MAX_REF_BYTES = 10 * 1024 * 1024
+
+
+def _ref_targets(text: str) -> list[str]:
+    """The file targets of the ``$ref`` values in ``text`` (no ``#/…`` pointers, no URLs), fragments dropped."""
+    return [
+        target
+        for target in _REF_TARGET.findall(text)
+        if not re.match(r"[a-zA-Z][a-zA-Z0-9+.-]*://", target)
+    ]
+
+
+def _ref_closure(root: Path, option: str) -> Dict[str, bytes]:
+    """The spec file and every file it reaches through relative ``$ref`` values, read once.
+
+    Args:
+        root: The spec file.
+        option: The option's name, for messages.
+
+    Returns:
+        ``{path relative to the spec's folder: bytes}``, the spec first.
+
+    Raises:
+        CheckInputError: A ``$ref`` leaves the spec's folder, or the closure passes the caps.
+    """
+    base = root.parent.resolve()
+    found: Dict[str, bytes] = {}
+    pending = [root.resolve()]
+    total = 0
+    while pending:
+        path = pending.pop(0)
+        relative = path.relative_to(base).as_posix()
+        if relative in found:
+            continue
+        raw = path.read_bytes()
+        total += len(raw)
+        if len(found) + 1 > MAX_REF_FILES or total > MAX_REF_BYTES:
+            raise CheckInputError(
+                f"{option}: the $ref files reached from {root.name} pass the limit "
+                f"({MAX_REF_FILES} files / {MAX_REF_BYTES // (1024 * 1024)} MB); "
+                "pass a folder or archive instead."
+            )
+        found[relative] = raw
+        if not path.name.lower().endswith(_SPEC_SUFFIXES):
+            continue
+        for target in _ref_targets(raw.decode("utf-8-sig", errors="replace")):
+            candidate = (path.parent / target).resolve()
+            if base != candidate and base not in candidate.parents:
+                raise CheckInputError(
+                    f"{option}: {path.name} has a $ref to {target}, outside {base.name}/ "
+                    "(pass a folder or archive that holds it)."
+                )
+            if candidate.is_file():
+                pending.append(candidate)
+    return found
+
+
+def _zip_files(files: Dict[str, bytes]) -> bytes:
+    """A zip of ``files`` (relative path → bytes)."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(buffer, "w", zipfile.ZIP_DEFLATED) as archive:
+        for name, raw in files.items():
+            archive.writestr(name, raw)
+    return buffer.getvalue()
 
 
 def is_local_path(value: Optional[str]) -> bool:
@@ -91,7 +163,7 @@ def read_local_document(value: str, *, option: str = "--spec") -> Dict[str, Any]
 
     Returns:
         ``{name, content}`` for one self-contained file; ``{name, archive, root?}`` for a file with
-        relative ``$ref`` values (its folder, zipped), a folder (zipped) or an archive.
+        relative ``$ref`` values (the files it reaches, zipped), a folder (zipped) or an archive.
 
     Raises:
         CheckInputError: The path does not exist, or a file is not UTF-8 text.
@@ -111,8 +183,11 @@ def read_local_document(value: str, *, option: str = "--spec") -> Dict[str, Any]
             f"{option} {value}: not UTF-8 text (send an archive with .zip or .tar.gz)."
         ) from exc
     if _FILE_REF.search(text):
-        # The spec reaches into sibling files: send its folder, rooted at the file.
-        return _archive_document(
-            path.name, _zip_folder(path.parent.resolve()), root=path.name
+        # The spec reaches into sibling files: send only those, rooted at the file.
+        files = _ref_closure(path, option)
+        print(
+            f"{option}: sending {len(files)} file(s): {', '.join(files)}",
+            file=sys.stderr,
         )
+        return _archive_document(path.name, _zip_files(files), root=path.name)
     return {"name": path.name, "content": text}

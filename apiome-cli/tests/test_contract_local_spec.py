@@ -100,18 +100,51 @@ def test_a_self_contained_file_is_sent_as_text() -> None:
     }
 
 
-def test_a_file_reaching_sibling_files_is_sent_as_its_folder_rooted_at_it() -> None:
+def test_a_file_reaching_sibling_files_is_sent_as_the_files_it_reaches() -> None:
     _write(
         "api/openapi.yaml",
         "openapi: 3.0.3\npaths:\n  /pets:\n    $ref: ./paths/pets.yaml\n",
     )
     _write("api/paths/pets.yaml", "get: {}\n")
+    _write("api/secrets.yaml", "password: hunter2\n")
     _write("api/README.md", "not a spec")
     _write("api/.git/config", "x")
     _write("api/node_modules/x/package.json", "{}")
     document = read_local_document("api/openapi.yaml")
     assert document["name"] == "openapi.yaml" and document["root"] == "openapi.yaml"
     assert _members(document) == ["openapi.yaml", "paths/pets.yaml"]
+
+
+def test_refs_are_followed_transitively_and_unrelated_files_stay_home(
+    capsys: Any,
+) -> None:
+    _write("repo/openapi.yaml", "a:\n  $ref: ./schemas/pet.yaml\n")
+    _write("repo/schemas/pet.yaml", "b:\n  $ref: '../common/id.yaml#/Id'\n")
+    _write("repo/common/id.yaml", "type: string\n")
+    _write("repo/package-lock.json", "{}")
+    _write("repo/config/credentials.yml", "key: x\n")
+    document = read_local_document("repo/openapi.yaml")
+    assert _members(document) == [
+        "common/id.yaml",
+        "openapi.yaml",
+        "schemas/pet.yaml",
+    ]
+    assert "sending 3 file(s)" in capsys.readouterr().err
+
+
+def test_a_ref_leaving_the_specs_folder_is_refused() -> None:
+    _write("repo/api/openapi.yaml", "a:\n  $ref: ../secrets.yaml\n")
+    _write("repo/secrets.yaml", "password: x\n")
+    with pytest.raises(CheckInputError, match="outside"):
+        read_local_document("repo/api/openapi.yaml")
+
+
+def test_a_closure_over_the_cap_is_refused(monkeypatch: Any) -> None:
+    monkeypatch.setattr("apiome_cli.contract_local_spec.MAX_REF_FILES", 1)
+    _write("api/openapi.yaml", "a:\n  $ref: ./b.yaml\n")
+    _write("api/b.yaml", "x: 1\n")
+    with pytest.raises(CheckInputError, match="folder or archive"):
+        read_local_document("api/openapi.yaml")
 
 
 @pytest.mark.parametrize(
