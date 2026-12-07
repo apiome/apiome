@@ -19,7 +19,12 @@
 import { cardFactsJoinSql, cardFactsSelectSql, type CardFacts } from '../cardFacts';
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { mapChangelogRow, type ChangelogQueryRow } from './changelogRows';
-import { LIVE_OWNER_GATES, PUBLIC_VERSION_ROW_GATES } from './gates';
+import {
+  changelogWithoutSnapshotsSql,
+  LIVE_OWNER_GATES,
+  PUBLIC_VERSION_ROW_GATES,
+  publicChangelogBaselineGate,
+} from './gates';
 import { dbQuery } from './query';
 
 /**
@@ -118,7 +123,8 @@ export async function listProjectVersions(
     `SELECT v.id, v.version_id, v.description, v.change_log, v.published, v.published_at,
             v.created_at, vc.max_severity
        FROM apiome.versions v
-       LEFT JOIN apiome.version_changelogs vc ON vc.published_revision_id = v.id
+       LEFT JOIN apiome.version_changelogs vc
+         ON vc.published_revision_id = v.id AND ${publicChangelogBaselineGate('vc')}
       WHERE v.project_id = $1
         AND ${PUBLIC_VERSION_ROW_GATES}
       ORDER BY v.created_at DESC
@@ -200,7 +206,7 @@ export async function getPublicVersionPage(
             v.id AS published_revision_id, v.version_id AS version_label,
             bl.version_id AS baseline_version_label,
             vc.max_severity, vc.status,
-            CASE WHEN $4::boolean THEN vc.changelog_json
+            CASE WHEN $4::boolean THEN ${changelogWithoutSnapshotsSql('vc.changelog_json')}
                  ELSE vc.changelog_json - 'entries' END AS changelog_json,
             (SELECT COALESCE(json_agg(json_build_object('id', s.id, 'version_id', s.version_id)
                                       ORDER BY s.created_at DESC), '[]'::json)
@@ -216,7 +222,8 @@ export async function getPublicVersionPage(
        JOIN apiome.projects p ON v.project_id = p.id
        JOIN apiome.tenants t ON p.tenant_id = t.id
        ${cardFactsJoinSql('v.id', 'cf')}
-       LEFT JOIN apiome.version_changelogs vc ON vc.published_revision_id = v.id
+       LEFT JOIN apiome.version_changelogs vc
+         ON vc.published_revision_id = v.id AND ${publicChangelogBaselineGate('vc')}
        LEFT JOIN apiome.versions bl ON bl.id = vc.baseline_revision_id
       WHERE t.slug = $1
         AND p.slug = $2

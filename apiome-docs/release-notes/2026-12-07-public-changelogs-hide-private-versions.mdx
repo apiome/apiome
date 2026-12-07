@@ -1,0 +1,27 @@
+---
+slug: public-changelogs-hide-private-versions
+title: "Public changelogs no longer reveal private versions"
+description: "A public version's changes are measured against the previous public version only."
+authors: [apiome]
+---
+
+**Security fix.** A public version's changelog in Browse no longer shows anything about a private
+version published before it.
+
+{/* truncate */}
+
+## Fixed
+
+- **Private versions leaked through the next public changelog.** When a project published a
+  private version and then a public one, the public version's **Changes** — on its page, the
+  changelog page, the RSS and JSON feeds, compare and catalog search — listed what changed since
+  the private version, including its label and full copies of removed operations. A public
+  version's changelog is now measured against the previous **public** version, and Browse no
+  longer serves the before / after copies of each change.
+
+## What changes for you
+
+- A public version published after only private versions shows as a first publication.
+- If you run Apiome yourself, re-classify existing changelogs once after upgrading:
+  `uv run python scripts/backfill_version_changelogs.py --hidden-baselines` from `apiome-rest/`.
+  Until then those versions show their changes as pending.

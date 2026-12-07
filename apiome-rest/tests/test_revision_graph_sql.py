@@ -97,6 +97,7 @@ def test_lineage_params_match_the_placeholders() -> None:
     [
         (rgs.REVISION_CLOSURE_SQL, 3),
         (rgs.PRIOR_PUBLISHED_BASELINE_SQL, 5),
+        (rgs.PRIOR_PUBLIC_BASELINE_SQL, 5),
         (rgs.PRIOR_REVISIONS_FOR_TRANSITIVE_CHECK_SQL, 10),
         (rgs.BRANCH_DIVERGENCE_SQL, 14),
         (rgs.SOURCE_EDITS_SQL, 2),
@@ -108,7 +109,8 @@ def test_placeholder_counts(sql: str, placeholders: int) -> None:
 
 @pytest.mark.parametrize(
     "sql",
-    [rgs.REVISION_CLOSURE_SQL, rgs.PRIOR_PUBLISHED_BASELINE_SQL, rgs.PRIOR_REVISIONS_FOR_TRANSITIVE_CHECK_SQL,
+    [rgs.REVISION_CLOSURE_SQL, rgs.PRIOR_PUBLISHED_BASELINE_SQL, rgs.PRIOR_PUBLIC_BASELINE_SQL,
+     rgs.PRIOR_REVISIONS_FOR_TRANSITIVE_CHECK_SQL,
      rgs.BRANCH_DIVERGENCE_SQL],
 )
 def test_dag_walks_probe_each_parent_link_by_uuid(sql: str) -> None:

@@ -21,7 +21,13 @@
 import type { PublicVersionChangelogRow, Severity } from '../changelog/types';
 import { DESCRIPTION_ENTRY_CAP } from '../feed/changelog-feed';
 import { mapChangelogRow, type ChangelogQueryRow } from './changelogRows';
-import { LIVE_OWNER_GATES, NEWEST_VERSION_ORDER, PUBLIC_VERSION_ROW_GATES } from './gates';
+import {
+  changelogWithoutSnapshotsSql,
+  LIVE_OWNER_GATES,
+  NEWEST_VERSION_ORDER,
+  PUBLIC_VERSION_ROW_GATES,
+  publicChangelogBaselineGate,
+} from './gates';
 import { dbQuery } from './query';
 
 /** Versions on one changelog page. */
@@ -73,13 +79,18 @@ const CHANGELOG_ROW_SELECT = `
               bl.version_id AS baseline_version_label,
               vc.max_severity, vc.status`;
 
-/** The joins {@link CHANGELOG_ROW_SELECT} needs: the classification row and its baseline's label. */
+/**
+ * The joins {@link CHANGELOG_ROW_SELECT} needs: the classification row and its baseline's label.
+ * A row whose baseline is not public joins to nothing, so the version reads as pending (#7580).
+ */
 const CHANGELOG_ROW_JOINS = `
-       LEFT JOIN apiome.version_changelogs vc ON vc.published_revision_id = v.id
+       LEFT JOIN apiome.version_changelogs vc
+         ON vc.published_revision_id = v.id AND ${publicChangelogBaselineGate('vc')}
        LEFT JOIN apiome.versions bl ON bl.id = vc.baseline_revision_id`;
 
 /**
- * The stored publish changelog of one published public version, entries included.
+ * The stored publish changelog of one published public version, entries included (without their
+ * `before` / `after` snapshots).
  *
  * @param tenantSlug - The organization's slug.
  * @param projectSlug - The project's slug.
@@ -95,7 +106,7 @@ export async function getPublicVersionChangelog(
 ): Promise<PublicVersionChangelogRow | null> {
   const result = await dbQuery<ChangelogQueryRow>(
     'getPublicVersionChangelog',
-    `${CHANGELOG_ROW_SELECT}, vc.changelog_json
+    `${CHANGELOG_ROW_SELECT}, ${changelogWithoutSnapshotsSql('vc.changelog_json')} AS changelog_json
        FROM apiome.versions v
        JOIN apiome.projects p ON v.project_id = p.id
        JOIN apiome.tenants t ON p.tenant_id = t.id
@@ -128,7 +139,8 @@ interface ChangelogPageRow {
  * `pv` numbers the project's public versions newest first; `since` and `before` are resolved to
  * positions in it, so the page is a range of positions — stable when a version is published while
  * a reader pages, because positions are derived from the labels in the URL on every request.
- * Entries are filtered and stripped of the `before` / `after` snapshots no page prints.
+ * Entries are filtered and stripped of the `before` / `after` snapshots no page prints, and a
+ * changelog whose baseline is not public is left out (the version reads as pending; #7580).
  */
 export const CHANGELOG_PAGE_SQL = `
   WITH pv AS MATERIALIZED (
@@ -173,7 +185,8 @@ export const CHANGELOG_PAGE_SQL = `
                      ELSE vc.changelog_json END
             ) ORDER BY pg.ord), '[]'::json)
        FROM page pg
-       LEFT JOIN apiome.version_changelogs vc ON vc.published_revision_id = pg.id
+       LEFT JOIN apiome.version_changelogs vc
+         ON vc.published_revision_id = pg.id AND ${publicChangelogBaselineGate('vc')}
        LEFT JOIN apiome.versions bl ON bl.id = vc.baseline_revision_id) AS rows,
     (SELECT COALESCE(json_agg(pv.version_id ORDER BY pv.ord), '[]'::json) FROM pv) AS version_labels,
     (SELECT COUNT(*)::int FROM in_range) AS versions_in_range,
@@ -182,6 +195,7 @@ export const CHANGELOG_PAGE_SQL = `
                FROM in_range r
                JOIN apiome.version_changelogs vc
                  ON vc.published_revision_id = r.id AND vc.status = 'ready'
+                AND ${publicChangelogBaselineGate('vc')}
               CROSS JOIN LATERAL jsonb_array_elements(
                       CASE WHEN jsonb_typeof(vc.changelog_json -> 'entries') = 'array'
                            THEN vc.changelog_json -> 'entries' ELSE '[]'::jsonb END) AS e(entry)
@@ -247,6 +261,9 @@ export async function getChangelogPair(
       WHERE v.project_id = $1
         AND v.version_id = $3
         AND bl.version_id = $2
+        AND bl.published = true
+        AND bl.visibility = 'public'
+        AND bl.deleted_at IS NULL
         AND ${PUBLIC_VERSION_ROW_GATES}
       LIMIT 1`,
     [projectId, base, head]

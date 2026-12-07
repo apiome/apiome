@@ -134,6 +134,7 @@ from .revision_source import source_captured_sql, sourceless_format_metadata_sql
 from .revision_graph_sql import (
     BRANCH_DIVERGENCE_SQL,
     IMPORT_SNAPSHOT_LINEAGE_SQL,
+    PRIOR_PUBLIC_BASELINE_SQL,
     PRIOR_PUBLISHED_BASELINE_SQL,
     PRIOR_REVISIONS_FOR_TRANSITIVE_CHECK_SQL,
     REVISION_CLOSURE_SQL,
@@ -15980,7 +15981,7 @@ class Database:
         return revision_merge_base(closure, str(rev_a), str(rev_b))
 
     def get_prior_published_baseline_revision_id(
-        self, project_id: str, tenant_id: str, published_revision_id: str
+        self, project_id: str, tenant_id: str, published_revision_id: str, *, public_only: bool = False
     ) -> Optional[str]:
         """
         Latest **published** ancestor of ``published_revision_id`` (excluding the revision itself),
@@ -15995,16 +15996,18 @@ class Database:
             project_id: The project the baseline must belong to.
             tenant_id: The owning tenant.
             published_revision_id: The revision being published (excluded); a non-UUID is ``None``.
+            public_only: Consider only ``visibility = 'public'`` ancestors — the baseline of a
+                public version's stored changelog, which Browse serves anonymously (RCB-1, #7580).
 
         Returns:
-            The baseline revision id, or ``None`` when no published ancestor exists.
+            The baseline revision id, or ``None`` when no (public, with ``public_only``) published
+            ancestor exists.
         """
         if not published_revision_id or not is_uuid_string(str(published_revision_id)):
             return None
         rid = str(published_revision_id)
-        rows = self.execute_query(
-            PRIOR_PUBLISHED_BASELINE_SQL, ([rid], tenant_id, tenant_id, rid, project_id)
-        )
+        sql = PRIOR_PUBLIC_BASELINE_SQL if public_only else PRIOR_PUBLISHED_BASELINE_SQL
+        rows = self.execute_query(sql, ([rid], tenant_id, tenant_id, rid, project_id))
         return str(rows[0]["id"]) if rows and rows[0].get("id") is not None else None
 
     def get_revision_source_row(self, version_id: str, tenant_id: str) -> Optional[Dict[str, Any]]:
@@ -19786,6 +19789,46 @@ class Database:
                 ON vc.published_revision_id = latest.published_revision_id
             WHERE vc.id IS NULL
             ORDER BY latest.tenant_slug, latest.project_id
+            {lim_sql}
+        """
+        return self.execute_query(q, tuple(params) if params else None)
+
+    def list_public_changelogs_with_hidden_baseline(
+        self, *, limit: Optional[int] = None
+    ) -> List[Dict[str, Any]]:
+        """Stored changelogs of public versions whose baseline is not itself public (RCB-1, #7580).
+
+        Before #7580 a public version's changelog could diff against a private (or since deleted /
+        unpublished) ancestor. Browse hides such rows; this lists them so the backfill can
+        re-classify each against its prior **public** ancestor.
+
+        Args:
+            limit: Optional cap on rows returned.
+
+        Returns:
+            Rows with ``tenant_id``, ``tenant_slug``, ``project_id``, ``published_revision_id``,
+            oldest publish first.
+        """
+        lim_sql = ""
+        params: List[Any] = []
+        if limit is not None and int(limit) > 0:
+            lim_sql = " LIMIT %s"
+            params.append(int(limit))
+        q = f"""
+            SELECT p.tenant_id, t.slug AS tenant_slug, v.project_id, v.id AS published_revision_id
+            FROM apiome.version_changelogs vc
+            JOIN apiome.versions v ON v.id = vc.published_revision_id
+            JOIN apiome.projects p ON p.id = v.project_id AND p.deleted_at IS NULL
+            JOIN apiome.tenants t ON t.id = p.tenant_id AND t.deleted_at IS NULL
+            LEFT JOIN apiome.versions bl ON bl.id = vc.baseline_revision_id
+            WHERE v.published = true
+              AND v.visibility = 'public'
+              AND v.deleted_at IS NULL
+              AND vc.baseline_revision_id IS NOT NULL
+              AND NOT (COALESCE(bl.published, false)
+                       AND bl.visibility = 'public'
+                       AND bl.deleted_at IS NULL)
+            ORDER BY v.published_at NULLS LAST, v.id
             {lim_sql}
         """
         return self.execute_query(q, tuple(params) if params else None)

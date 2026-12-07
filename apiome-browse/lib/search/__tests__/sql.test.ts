@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { resolveSearchRequest } from '../params';
 import { SEARCH_KIND_CAP, applicableKinds, buildCatalogSearchSql, escapeLikePattern, orderBySql } from '../sql';
 import { HIT_KINDS } from '../kinds';
+import { publicChangelogBaselineGate } from '../../db/gates';
 
 function build(state: Parameters<typeof resolveSearchRequest>[0]) {
   const statement = buildCatalogSearchSql(resolveSearchRequest(state));
@@ -203,9 +204,15 @@ describe('change member (BDX-1.4)', () => {
   it('joins the classified changelog through the scope and unnests its entries', () => {
     const { text } = build({ q: 'status' });
     expect(text).toContain("'change' AS hit_type");
-    expect(text).toContain('JOIN apiome.version_changelogs vc ON vc.published_revision_id = sv.version_pk');
+    expect(text).toContain('ON vc.published_revision_id = sv.version_pk AND ' + publicChangelogBaselineGate('vc'));
     expect(text).toContain('jsonb_array_elements(');
     expect(text).toContain('WITH ORDINALITY AS e(entry, ord)');
+  });
+
+  it('leaves out changes whose baseline is not a public version (RCB-1, #7580)', () => {
+    const { text } = build({ q: 'status' });
+    expect(text).toContain("blg.visibility = 'public'");
+    expect(text).toContain('vc.baseline_revision_id IS NULL');
   });
 
   it('contributes nothing (and does not fail) for a payload without an entries array', () => {

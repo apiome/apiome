@@ -88,6 +88,22 @@ PRIOR_PUBLISHED_BASELINE_SQL = f"""
     LIMIT 1
 """
 
+#: The newest published **public** strict ancestor of a revision in a project (RCB-1, #7580): the
+#: baseline of a public version's changelog, so a public changelog never diffs against (and so
+#: reveals) a private revision. Placeholders: ``[revision]``, tenant, tenant, revision, project.
+PRIOR_PUBLIC_BASELINE_SQL = f"""
+    WITH RECURSIVE {revision_closure_cte()}
+    SELECT c.id::text AS id
+    FROM closure c
+    JOIN apiome.versions pv ON pv.id = c.id
+    WHERE c.id <> %s::uuid
+      AND c.project_id = %s
+      AND c.published = true
+      AND pv.visibility = 'public'
+    ORDER BY c.published_at DESC NULLS LAST, c.created_at DESC
+    LIMIT 1
+"""
+
 #: The revisions a transitive compatibility check compares against: the published ancestors,
 #: newest first, or — only when there are none — the project's live revisions created before the
 #: anchor. Placeholders: ``[revision]``, tenant, tenant, revision, project, limit, revision,

@@ -23,6 +23,8 @@ import {
   getPublicVersionChangelog,
 } from '../db/changelogs';
 import { mapChangelogRow } from '../db/changelogRows';
+import { publicChangelogBaselineGate } from '../db/gates';
+import { getPublicVersionPage, listProjectVersions } from '../db/versions';
 import { DESCRIPTION_ENTRY_CAP } from '../feed/changelog-feed';
 
 /** A changelog row as the page statement's JSON carries it. */
@@ -178,6 +180,47 @@ describe('the other changelog reads', () => {
     expect(text).toContain(`LIMIT ${FEED_VERSION_LIMIT}`);
     expect(text).toContain(`'$[0 to ${FEED_ENTRY_LIMIT - 1}]'`);
     expect(FEED_ENTRY_LIMIT).toBe(DESCRIPTION_ENTRY_CAP);
+  });
+});
+
+describe('a changelog whose baseline is not public (RCB-1, #7580)', () => {
+  const gate = publicChangelogBaselineGate('vc');
+
+  it('is left out of every read that joins the classification row', async () => {
+    expect(CHANGELOG_PAGE_SQL.split(gate).length - 1).toBe(2); // the page rows and the path groups
+    for (const read of [
+      () => getPublicVersionChangelog('acme', 'payments', '2.0.0'),
+      () => getFeedRows('p1'),
+      () => getPublicVersionPage('acme', 'payments', '2.0.0', true),
+      () => listProjectVersions('p1'),
+    ]) {
+      query.mockClear();
+      await read();
+      expect(onlyCall().text).toContain(`AND ${gate}`);
+    }
+  });
+
+  it('admits only a published, public, live baseline (or none)', () => {
+    expect(gate).toContain('vc.baseline_revision_id IS NULL');
+    expect(gate).toContain('blg.published = true');
+    expect(gate).toContain("blg.visibility = 'public'");
+    expect(gate).toContain('blg.deleted_at IS NULL');
+  });
+
+  it('is never paired with a private base on the compare page', async () => {
+    await getChangelogPair('project-1', '1.0.0', '2.0.0');
+    const { text } = onlyCall();
+    expect(text).toContain("AND bl.visibility = 'public'");
+    expect(text).toContain('AND bl.published = true');
+    expect(text).toContain('AND bl.deleted_at IS NULL');
+  });
+
+  it('strips the before / after snapshots from the Changes tab and the version page', async () => {
+    await getPublicVersionChangelog('acme', 'payments', '2.0.0');
+    expect(onlyCall().text).toContain("se.entry - 'before' - 'after'");
+    query.mockClear();
+    await getPublicVersionPage('acme', 'payments', '2.0.0', true);
+    expect(onlyCall().text).toContain("se.entry - 'before' - 'after'");
   });
 });
 
