@@ -72,7 +72,7 @@ call the same pure functions, so tool names match the stored `tool_name`s an all
 
 ## Per call
 
-1. **Validate.** Arguments are checked against the tool's `inputSchema` (JSON Schema 2020-12).
+1. **Validate.** Arguments are checked against the tool's `inputSchema` (JSON Schema 2020-12). Work is bounded (RCM-2): an argument object over 1 MiB is refused, a `pattern` that could backtrack badly (nested repeats, alternation in a repeat, back-references) is not evaluated here, and `uniqueItems` runs in linear time.
    Unknown top-level arguments are refused unless the schema allows extras. A failure returns
    every problem and **never reaches the upstream**.
 2. **Build the request.** The AGX-1.1 flattening is run backwards: path parameters fill the path
