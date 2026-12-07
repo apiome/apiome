@@ -98,7 +98,7 @@ def test_login_opens_the_browser_polls_and_saves_the_key(
     assert "Signed in to Northwind (northwind)" in strip_ansi(result.stdout)
 
     saved = read_user_config_file(config_file)
-    assert saved == {"base_url": BASE, "api_key": ISSUED["api_key"], "tenant_id": "northwind"}
+    assert saved == {"base_url": BASE, "api_key": ISSUED["api_key"], "api_key_base_url": BASE, "tenant_id": "northwind"}
 
     start_request, *polls = httpx_mock.get_requests()
     assert "X-API-Key" not in start_request.headers

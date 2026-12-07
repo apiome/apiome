@@ -72,7 +72,7 @@ Settings resolve in this order (highest wins first):
 
 1. CLI flags (`--base-url`, `--tenant`, `--api-key`, `--session-token`, `--env-file`)
 2. Environment variables (`APIOME_*`)
-3. Dotenv files (default: package `.env` then `.env` in the current working directory; `--env-file` replaces both with a single file)
+3. A dotenv file, only when you name one with `--env-file` (no `.env` is read implicitly: a `.env` in a cloned repository must not be able to redirect your saved key)
 4. User config file (`$XDG_CONFIG_HOME/apiome/config.toml`, default `~/.config/apiome/config.toml`)
 5. Built-in defaults (`base_url` → `http://localhost:8000`)
 
@@ -106,11 +106,18 @@ export APIOME_BASE_URL=https://api.example.com
 export APIOME_API_KEY=obj_your_key_here
 ```
 
-Use an alternate dotenv file for one invocation:
+Use a dotenv file for one invocation:
 
 ```bash
 apiome --env-file /path/to/staging.env doctor
 ```
+
+### Where the saved key may go
+
+`apiome login` and `apiome config set api-key` record the server the key was issued for
+(`api_key_base_url` in `config.toml`). If the resolved base URL has a different origin, the CLI
+refuses to send the saved key unless you pass `--yes`. Plain `http://` to a non-loopback host is
+refused unless you pass `--insecure-http`, and `--insecure` prints a warning on stderr.
 
 ### Credentials without putting them in `argv`
 

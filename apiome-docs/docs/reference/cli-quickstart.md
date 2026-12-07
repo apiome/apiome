@@ -36,7 +36,7 @@ uv sync
 uv run apiome --version
 ```
 
-Convenience runner (loads `.env`, ensures the venv):
+Convenience runner (ensures the venv):
 
 ```bash
 ./run.sh doctor
@@ -59,7 +59,11 @@ and set `APIOME_API_KEY`, as below.
 
 ## Configure
 
-Resolution order is **flags > env vars > dotenv > config file > defaults**.
+Resolution order is **flags > env vars > `--env-file` > config file > defaults**. No `.env` file is read unless you
+name it with `--env-file`.
+
+A saved key is sent only to the server it was issued for: if the base URL points elsewhere the CLI
+stops, unless you pass `--yes`. Plain `http://` to a non-loopback host needs `--insecure-http`.
 
 | Setting | Env var | Default |
 |---|---|---|

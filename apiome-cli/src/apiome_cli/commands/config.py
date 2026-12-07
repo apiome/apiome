@@ -9,6 +9,7 @@ from pydantic import ValidationError
 
 from apiome_cli.config import (
     ConfigFileError,
+    _DEFAULT_BASE_URL,
     FIELD_TO_CLI_KEY,
     mask_api_key,
     read_user_config_file,
@@ -107,6 +108,9 @@ def set_config(
         _echo_usage(str(exc))
 
     stored[field_name] = normalized
+    if field_name == "api_key":
+        # Remember which server the key belongs to so it is never sent elsewhere unasked.
+        stored["api_key_base_url"] = str(stored.get("base_url") or _DEFAULT_BASE_URL)
     try:
         write_user_config_file(stored)
     except (ConfigFileError, OSError) as exc:
@@ -132,6 +136,8 @@ def unset_config(
         _echo_usage(str(exc))
 
     stored.pop(field_name, None)
+    if field_name == "api_key":
+        stored.pop("api_key_base_url", None)
     try:
         write_user_config_file(stored)
     except (ConfigFileError, OSError) as exc:

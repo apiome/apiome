@@ -5,7 +5,7 @@ from __future__ import annotations
 import typer
 
 from apiome_cli.client.http import DEFAULT_TIMEOUT
-from apiome_cli.config import CliSettings, load_settings
+from apiome_cli.config import CliSettings, load_settings, require_secure_transport
 
 DEFAULT_IMPORT_TIMEOUT = 120.0
 
@@ -75,21 +75,42 @@ def insecure_from_context(ctx: typer.Context) -> bool:
     return False
 
 
+_insecure_notice_shown = False
+
+
+def warn_if_insecure(ctx: typer.Context) -> None:
+    """Print one stderr line the first time ``--insecure`` disables TLS verification."""
+    global _insecure_notice_shown
+    if _insecure_notice_shown or not insecure_from_context(ctx):
+        return
+    _insecure_notice_shown = True
+    typer.echo("Warning: --insecure is set; TLS certificates are not verified.", err=True)
+
+
+def _obj_flag(ctx: typer.Context, key: str) -> bool:
+    obj = _context_obj(ctx)
+    return bool(obj.get(key)) if obj is not None else False
+
+
 def settings_from_context(ctx: typer.Context) -> CliSettings:
     """Load settings with root CLI flag overrides for URL, tenant, keys, and session."""
     obj = _context_obj(ctx)
     if obj is None:
         return load_settings()
+    warn_if_insecure(ctx)
 
     base_url = obj.get("base_url")
     tenant_id = obj.get("tenant_id")
     api_key = obj.get("api_key")
     session_token = obj.get("session_token")
     env_file = obj.get("env_file")
-    return load_settings(
+    settings = load_settings(
+        allow_key_origin_change=_obj_flag(ctx, "yes"),
         base_url=base_url if isinstance(base_url, str) else None,
         tenant_id=tenant_id if isinstance(tenant_id, str) else None,
         api_key=api_key if isinstance(api_key, str) else None,
         session_token=session_token if isinstance(session_token, str) else None,
         env_file=env_file if isinstance(env_file, str) else None,
     )
+    require_secure_transport(settings.base_url_str, allow_http=_obj_flag(ctx, "insecure_http"))
+    return settings

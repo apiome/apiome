@@ -18,14 +18,12 @@ def isolate_user_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None
     """Prevent tests from reading the developer's real XDG config or package .env."""
     missing = Path("/nonexistent/apiome-cli-test-config.toml")
     monkeypatch.setattr(config_module, "user_config_path", lambda: missing)
-    # Exclude the package ``.env`` (may set tenant_id) but still allow cwd ``.env``.
-    monkeypatch.setattr(config_module, "CLI_ENV_FILES", (".env",))
     monkeypatch.setattr(
         config_module.CliSettings,
         "model_config",
         SettingsConfigDict(
             env_prefix="APIOME_",
-            env_file=(".env",),
+            env_file=None,
             extra="ignore",
         ),
     )

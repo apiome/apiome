@@ -309,7 +309,7 @@ def test_subcommand_help_omits_global_config_flags() -> None:
 
 def test_global_base_url_overrides_env(httpx_mock: object) -> None:
     """Root --base-url wins over APIOME_BASE_URL."""
-    httpx_mock.add_response(url="http://custom:9000/health", json={"status": "ok"})
+    httpx_mock.add_response(url="https://custom:9000/health", json={"status": "ok"})
     env = {
         key: value
         for key, value in os.environ.items()
@@ -318,11 +318,11 @@ def test_global_base_url_overrides_env(httpx_mock: object) -> None:
     env["APIOME_BASE_URL"] = "http://from-env:8000"
     result = runner.invoke(
         app,
-        ["--base-url", "http://custom:9000", "health"],
+        ["--base-url", "https://custom:9000", "health"],
         env=env,
     )
     assert result.exit_code == EXIT_SUCCESS
-    assert httpx_mock.get_requests()[0].url == "http://custom:9000/health"
+    assert httpx_mock.get_requests()[0].url == "https://custom:9000/health"
 
 
 def test_global_api_key_overrides_env(httpx_mock: object) -> None:

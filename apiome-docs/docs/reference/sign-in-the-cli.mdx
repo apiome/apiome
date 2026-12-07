@@ -102,6 +102,11 @@ pbpaste | apiome config set api-key --from-file -
 
 Avoid `apiome config set api-key VALUE`: the value lands in your shell history and in `ps`.
 
+The CLI also records which server the key was issued for. If a command would send the saved key to a
+different server (for example `APIOME_BASE_URL` or `--base-url` points elsewhere), it stops with an error
+unless you pass `--yes`. A `.env` file in the current directory is never read; load one on purpose with
+`--env-file`. Plain `http://` to a host other than `localhost` is refused unless you pass `--insecure-http`.
+
 ## Who can approve
 
 You need permission to **create API keys** in the workspace, the same permission the API Keys page

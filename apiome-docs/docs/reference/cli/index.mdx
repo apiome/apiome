@@ -30,7 +30,7 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 | `--api-key-file` | text |  |  | Read the API key from a file, or from stdin with '-'. |
 | `--session-token` | text |  |  | UI session bearer token for auth and PAT commands (overrides APIOME_SESSION_TOKEN, config file, and .env). Prefer --session-token-file. |
 | `--session-token-file` | text |  |  | Read the session token from a file, or from stdin with '-'. |
-| `--env-file` | text |  |  | Load settings from this dotenv file instead of the default package and cwd .env files. |
+| `--env-file` | text |  |  | Load settings from this dotenv file. No .env file is read unless you name it here. |
 | `--json` | flag |  |  | Emit raw API JSON on stdout (machine-readable). |
 | `--verbose`, `--debug`, `-d`, `-v` | flag |  |  | Show Python tracebacks on unexpected failures. |
 | `--quiet`, `-q` | flag |  |  | Suppress non-essential output. Errors and --json output are unaffected. |
@@ -39,6 +39,8 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 | `--timeout` | float range |  |  | HTTP timeout in seconds (default 30; import wait uses 120 unless set). For imports, prefer the per-command --import-timeout. |
 | `--no-progress` | flag |  |  | Disable stderr progress spinner during long imports. |
 | `--insecure` | flag |  |  | Disable TLS certificate verification. For local development with self-signed certificates only. |
+| `--insecure-http` | flag |  |  | Allow plain http:// to a non-loopback host (credentials are sent unencrypted). |
+| `--yes` | flag |  |  | Send the saved API key to a server other than the one it was issued for. |
 | `--install-completion` | flag |  |  | Install completion for the current shell. |
 | `--show-completion` | flag |  |  | Show completion for the current shell, to copy it or customize the installation. |
 

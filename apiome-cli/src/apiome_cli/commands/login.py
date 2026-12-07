@@ -146,6 +146,7 @@ def login(
     stored = read_user_config_file()
     stored["base_url"] = settings.base_url_str
     stored["api_key"] = issued["api_key"]
+    stored["api_key_base_url"] = settings.base_url_str
     stored["tenant_id"] = issued["tenant_slug"]
     write_user_config_file(stored)
 
@@ -201,6 +202,7 @@ def logout(ctx: typer.Context) -> None:
         _fail(f"Unexpected answer from Apiome (HTTP {response.status_code}).", EXIT_ERROR)
 
     stored.pop("api_key", None)
+    stored.pop("api_key_base_url", None)
     write_user_config_file(stored)
     if response.status_code == 401:
         typer.echo("The saved key had already expired or been revoked; it was removed from the config file.")

@@ -120,13 +120,13 @@ def test_the_command_flags_win_over_everything(
 def test_root_flags_win_over_the_pact_broker_variables(tmp_path: Path, broker_env: None, httpx_mock: Any) -> None:
     _pact(tmp_path / "p.json")
     httpx_mock.add_response(
-        method="POST", url="http://root.example.com/v1/tenants/zeta/pact-broker/contracts/publish", json={}
+        method="POST", url="https://root.example.com/v1/tenants/zeta/pact-broker/contracts/publish", json={}
     )
     result = runner.invoke(
         app,
         [
             "--base-url",
-            "http://root.example.com",
+            "https://root.example.com",
             "--api-key",
             "root-key",
             "--tenant",

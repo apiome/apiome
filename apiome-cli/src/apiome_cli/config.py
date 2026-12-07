@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
+import ipaddress
 import os
 import re
 import tomllib
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 import typer
 from uuid import UUID
 
@@ -21,8 +23,8 @@ from pydantic_settings import (
 
 from apiome_cli.exit_codes import EXIT_USAGE
 
-_PACKAGE_ROOT = Path(__file__).resolve().parents[2]
-CLI_ENV_FILES = (str(_PACKAGE_ROOT / ".env"), ".env")
+# No dotenv file is read implicitly: a ``.env`` in a cloned repository must not be able to
+# redirect the saved key to another host. A dotenv file is loaded only through ``--env-file``.
 
 API_KEY_ENV_VAR = "APIOME_API_KEY"
 API_KEY_HEADER = "X-API-Key"
@@ -43,8 +45,9 @@ _MISSING_API_KEY_MESSAGE = (
     f"Set {API_KEY_ENV_VAR}."
 )
 
-_CONFIG_FIELD_NAMES = frozenset({"base_url", "tenant_id", "api_key", "session_token"})
-_CONFIG_FIELD_ORDER = ("base_url", "tenant_id", "api_key", "session_token")
+# ``api_key_base_url`` is the server the saved key was issued for; it is file-only (no CLI key).
+_CONFIG_FIELD_NAMES = frozenset({"base_url", "tenant_id", "api_key", "api_key_base_url", "session_token"})
+_CONFIG_FIELD_ORDER = ("base_url", "tenant_id", "api_key", "api_key_base_url", "session_token")
 
 CONFIG_CLI_KEYS = frozenset({"base-url", "tenant", "api-key", "session-token"})
 CLI_KEY_TO_FIELD = {
@@ -54,6 +57,9 @@ CLI_KEY_TO_FIELD = {
     "session-token": "session_token",
 }
 FIELD_TO_CLI_KEY = {field: cli_key for cli_key, field in CLI_KEY_TO_FIELD.items()}
+
+
+_DEFAULT_BASE_URL = "http://localhost:8000"
 
 
 class ConfigFileError(ValueError):
@@ -364,11 +370,11 @@ class CliSettings(BaseSettings):
 
     model_config = SettingsConfigDict(
         env_prefix="APIOME_",
-        env_file=CLI_ENV_FILES,
+        env_file=None,
         extra="ignore",
     )
 
-    base_url: HttpUrl = HttpUrl("http://localhost:8000")
+    base_url: HttpUrl = HttpUrl(_DEFAULT_BASE_URL)
     tenant_id: str | None = None
     api_key: SecretStr | None = None
     session_token: SecretStr | None = None
@@ -382,7 +388,10 @@ class CliSettings(BaseSettings):
         dotenv_settings: PydanticBaseSettingsSource,
         file_secret_settings: PydanticBaseSettingsSource,
     ) -> tuple[PydanticBaseSettingsSource, ...]:
-        """Apply clig.dev precedence: flags > env > dotenv > config file > defaults."""
+        """Apply precedence: flags > env > ``--env-file`` > config file > defaults.
+
+        ``dotenv_settings`` is empty unless ``--env-file`` named a file.
+        """
         return (
             init_settings,
             env_settings,
@@ -437,7 +446,7 @@ class CliSettings(BaseSettings):
 
 
 def _cli_settings_from_sources(*, env_file: str | None = None) -> CliSettings:
-    """Load settings from dotenv, env, TOML, and defaults."""
+    """Load settings from an explicit ``--env-file`` (if any), env, TOML, and defaults."""
     if env_file is None:
         return CliSettings()
     return CliSettings(_env_file=(env_file,))
@@ -450,8 +459,14 @@ def load_settings(
     api_key: str | None = None,
     session_token: str | None = None,
     env_file: str | None = None,
+    allow_key_origin_change: bool = False,
 ) -> CliSettings:
-    """Load settings from file/env, applying non-None CLI overrides (highest precedence)."""
+    """Load settings from file/env, applying non-None CLI overrides (highest precedence).
+
+    A saved API key is only sent to the server it was issued for: when the resolved key is the
+    one in the user config file and the resolved base URL has a different origin, the command
+    exits with a usage error unless ``allow_key_origin_change`` (``--yes``) is set.
+    """
     settings = _cli_settings_from_sources(env_file=env_file)
 
     updates: dict[str, Any] = {}
@@ -463,8 +478,15 @@ def load_settings(
         updates["api_key"] = SecretStr(api_key)
     if session_token is not None:
         updates["session_token"] = SecretStr(session_token)
-    if not updates:
-        return settings
+    if updates:
+        settings = _apply_updates(settings, updates)
+    if not allow_key_origin_change:
+        _guard_stored_key_origin(settings)
+    return settings
+
+
+def _apply_updates(settings: CliSettings, updates: dict[str, Any]) -> CliSettings:
+    """Return ``settings`` with the CLI flag ``updates`` applied."""
     merged = {
         "base_url": settings.base_url_str,
         "tenant_id": settings.tenant_id,
@@ -473,6 +495,60 @@ def load_settings(
     }
     merged.update(updates)
     return CliSettings.model_validate(merged)
+
+
+def url_origin(url: str) -> tuple[str, str, int | None]:
+    """Return ``(scheme, host, port)`` of ``url`` with the scheme's default port filled in."""
+    parsed = urlsplit(url.strip())
+    scheme = (parsed.scheme or "").lower()
+    port = parsed.port or {"http": 80, "https": 443}.get(scheme)
+    return scheme, (parsed.hostname or "").lower(), port
+
+
+def is_loopback_host(host: str) -> bool:
+    """Return True for ``localhost`` and loopback addresses."""
+    if host == "localhost" or host.endswith(".localhost"):
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def stored_key_origin_url(stored: dict[str, Any]) -> str:
+    """Return the base URL the saved key belongs to (recorded, else the saved base URL, else default)."""
+    return str(stored.get("api_key_base_url") or stored.get("base_url") or _DEFAULT_BASE_URL).strip()
+
+
+def require_secure_transport(base_url: str, *, allow_http: bool = False) -> None:
+    """Exit with a usage error for plain ``http://`` to a non-loopback host unless ``allow_http``."""
+    scheme, host, _port = url_origin(base_url)
+    if scheme != "http" or allow_http or is_loopback_host(host):
+        return
+    typer.echo(
+        f"Refusing to use plain http:// for {base_url}: credentials would cross the network "
+        "unencrypted. Use https://, or pass --insecure-http to allow it.",
+        err=True,
+    )
+    raise typer.Exit(EXIT_USAGE)
+
+
+def _guard_stored_key_origin(settings: CliSettings) -> None:
+    """Exit with a usage error when the saved key would be sent to a different origin."""
+    stored = read_user_config_file()
+    saved_key = str(stored.get("api_key") or "").strip()
+    if not saved_key or settings.api_key_value() != saved_key:
+        return
+    issued_for = stored_key_origin_url(stored)
+    if url_origin(issued_for) == url_origin(settings.base_url_str):
+        return
+    typer.echo(
+        f"Refusing to send the saved API key to {settings.base_url_str}: it was issued for "
+        f"{issued_for.rstrip('/')}. Pass --yes to send it anyway, or run `apiome login` against "
+        "that server.",
+        err=True,
+    )
+    raise typer.Exit(EXIT_USAGE)
 
 
 def require_api_key(settings: CliSettings) -> None:
