@@ -45,6 +45,65 @@ from .permissions import enforce_permission, Resource, Action
 router = APIRouter(prefix="/v1/paths", tags=["paths"])
 
 
+# ==================== Tenant guards (RCH-1, #7524) ====================
+
+def _require_operation(operation_id: str, tenant_id: str) -> Dict[str, Any]:
+    """Return the tenant's operation, or answer ``404``.
+
+    Args:
+        operation_id: The ``path_operation.id`` from the URL.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The operation row.
+
+    Raises:
+        HTTPException: 404 when the operation is not in the tenant.
+    """
+    operation = db.get_operation_by_id(operation_id, tenant_id)
+    if not operation:
+        raise HTTPException(status_code=404, detail=f"Operation not found: {operation_id}")
+    return operation
+
+
+def _require_class(class_id: str, tenant_id: str) -> Dict[str, Any]:
+    """Return the tenant's class, or answer ``404``, before a content type references it.
+
+    Args:
+        class_id: The ``classes.id`` from the request body.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The class row.
+
+    Raises:
+        HTTPException: 404 when the class is not in the tenant (or is deleted).
+    """
+    klass = db.get_class_by_id(class_id, tenant_id)
+    if not klass:
+        raise HTTPException(status_code=404, detail=f"Class not found: {class_id}")
+    return klass
+
+
+def _copy_class_schema(class_id: str, tenant_id: str) -> Dict[str, Any]:
+    """Copy the tenant's class into an inline schema, or answer ``404``.
+
+    Args:
+        class_id: The ``classes.id`` to copy.
+        tenant_id: The caller's tenant.
+
+    Returns:
+        The inline schema built from the class's properties.
+
+    Raises:
+        HTTPException: 404 when the class is not in the tenant.
+    """
+    inline_schema = db.copy_class_properties_to_inline_schema(class_id, tenant_id)
+    if inline_schema is None:
+        raise HTTPException(status_code=404, detail=f"Class not found: {class_id}")
+    return inline_schema
+
+
 # ==================== Path CRUD ====================
 
 @router.get("/{tenant_slug}/{version_id}")
@@ -509,11 +568,10 @@ def link_parameter_to_operation(
     Link a shared parameter to an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
-    operation = db.get_operation_by_id(operation_id, auth_data['tenant_id'])
-    if not operation:
-        raise HTTPException(status_code=404, detail=f"Operation not found: {operation_id}")
-
-    link = db.link_parameter_to_operation(operation_id, parameter_id)
+    _require_operation(operation_id, auth_data['tenant_id'])
+    link = db.link_parameter_to_operation(operation_id, parameter_id, auth_data['tenant_id'])
+    if link is None:
+        raise HTTPException(status_code=404, detail=f"Parameter not found: {parameter_id}")
     return link
 
 
@@ -530,7 +588,8 @@ def unlink_parameter_from_operation(
     Unlink a shared parameter from an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.DELETE)
-    deleted = db.unlink_parameter_from_operation(operation_id, parameter_id)
+    _require_operation(operation_id, auth_data['tenant_id'])
+    deleted = db.unlink_parameter_from_operation(operation_id, parameter_id, auth_data['tenant_id'])
     return {"success": deleted}
 
 
@@ -611,15 +670,20 @@ def add_request_body_content_type(
     Add a content type to a request body.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
+    if request.class_id:
+        _require_class(request.class_id, auth_data['tenant_id'])
     content = db.add_request_body_content_type(
         shared_request_body_id=request_body_id,
         media_type=request.media_type,
+        tenant_id=auth_data['tenant_id'],
         class_id=request.class_id,
         inline_schema=request.inline_schema,
         encoding=request.encoding,
         examples=request.examples,
         item_schema=request.item_schema,
     )
+    if content is None:
+        raise HTTPException(status_code=404, detail=f"Request body not found: {request_body_id}")
     return content
 
 
@@ -638,16 +702,18 @@ def copy_class_to_request_body_inline_schema(
     This creates a copy of the class schema, not a reference.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
-    # Get class properties and build inline schema
-    inline_schema = db.copy_class_properties_to_inline_schema(request.class_id)
+    inline_schema = _copy_class_schema(request.class_id, auth_data['tenant_id'])
 
     # Update the content type with the inline schema
     content = db.add_request_body_content_type(
         shared_request_body_id=request_body_id,
         media_type=media_type.replace('_', '/'),  # URL-safe media type
+        tenant_id=auth_data['tenant_id'],
         class_id=None,  # No class reference - this is a copy
         inline_schema=inline_schema
     )
+    if content is None:
+        raise HTTPException(status_code=404, detail=f"Request body not found: {request_body_id}")
     return content
 
 
@@ -665,12 +731,11 @@ def link_request_body_to_operation(
     Link a shared request body to an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
-    operation = db.get_operation_by_id(operation_id, auth_data['tenant_id'])
-    if not operation:
-        raise HTTPException(status_code=404, detail=f"Operation not found: {operation_id}")
-
+    _require_operation(operation_id, auth_data['tenant_id'])
     metadata = request.metadata if request else None
-    link = db.link_request_body_to_operation(operation_id, request_body_id, metadata)
+    link = db.link_request_body_to_operation(operation_id, request_body_id, auth_data['tenant_id'], metadata)
+    if link is None:
+        raise HTTPException(status_code=404, detail=f"Request body not found: {request_body_id}")
     return link
 
 
@@ -686,7 +751,8 @@ def unlink_request_body_from_operation(
     Unlink request body from an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.DELETE)
-    deleted = db.unlink_request_body_from_operation(operation_id)
+    _require_operation(operation_id, auth_data['tenant_id'])
+    deleted = db.unlink_request_body_from_operation(operation_id, auth_data['tenant_id'])
     return {"success": deleted}
 
 
@@ -769,14 +835,19 @@ def add_response_content_type(
     Add a content type to a response.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
+    if request.class_id:
+        _require_class(request.class_id, auth_data['tenant_id'])
     content = db.add_response_content_type(
         shared_response_id=response_id,
         media_type=request.media_type,
+        tenant_id=auth_data['tenant_id'],
         class_id=request.class_id,
         inline_schema=request.inline_schema,
         examples=request.examples,
         item_schema=request.item_schema,
     )
+    if content is None:
+        raise HTTPException(status_code=404, detail=f"Response not found: {response_id}")
     return content
 
 
@@ -795,14 +866,17 @@ def copy_class_to_response_inline_schema(
     This creates a copy of the class schema, not a reference.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
-    inline_schema = db.copy_class_properties_to_inline_schema(request.class_id)
+    inline_schema = _copy_class_schema(request.class_id, auth_data['tenant_id'])
 
     content = db.add_response_content_type(
         shared_response_id=response_id,
         media_type=media_type.replace('_', '/'),
+        tenant_id=auth_data['tenant_id'],
         class_id=None,
         inline_schema=inline_schema
     )
+    if content is None:
+        raise HTTPException(status_code=404, detail=f"Response not found: {response_id}")
     return content
 
 
@@ -820,12 +894,11 @@ def link_response_to_operation(
     Link a shared response to an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.CREATE)
-    operation = db.get_operation_by_id(operation_id, auth_data['tenant_id'])
-    if not operation:
-        raise HTTPException(status_code=404, detail=f"Operation not found: {operation_id}")
-
+    _require_operation(operation_id, auth_data['tenant_id'])
     metadata = request.metadata if request else None
-    link = db.link_response_to_operation(operation_id, response_id, metadata)
+    link = db.link_response_to_operation(operation_id, response_id, auth_data['tenant_id'], metadata)
+    if link is None:
+        raise HTTPException(status_code=404, detail=f"Response not found: {response_id}")
     return link
 
 
@@ -842,7 +915,8 @@ def unlink_response_from_operation(
     Unlink a shared response from an operation.
     """
     enforce_permission(db, auth_data, Resource.PATHS, Action.DELETE)
-    deleted = db.unlink_response_from_operation(operation_id, response_id)
+    _require_operation(operation_id, auth_data['tenant_id'])
+    deleted = db.unlink_response_from_operation(operation_id, response_id, auth_data['tenant_id'])
     return {"success": deleted}
 
 

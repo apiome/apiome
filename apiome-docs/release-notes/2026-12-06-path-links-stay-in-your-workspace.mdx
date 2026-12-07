@@ -1,0 +1,27 @@
+---
+slug: path-links-stay-in-your-workspace
+title: "Path links and content types stay in your workspace"
+description: "Linking, unlinking and content-type routes of paths refuse another workspace's ids."
+authors: [apiome]
+---
+
+**Security fix.** The REST routes that link shared parameters, request bodies and responses to an
+operation, and that add content types to them, now check that every id belongs to your workspace.
+
+{/* truncate */}
+
+## Fixed
+
+- **Path routes acted on another workspace's rows by id.** Someone with **Create paths** or
+  **Delete paths** in one workspace who knew the id of another workspace's operation, shared
+  request body, shared response or class could:
+  - delete that operation's parameter, request body or response links;
+  - replace the schema and examples of that request body's or response's content types;
+  - copy that class's properties into their own content type with **copy from class**;
+  - link that workspace's shared parameter, request body or response to their own operation and
+    read it back.
+
+  Apiome now answers `404 Not Found` in each case and changes nothing.
+- **A link needs both ends on the same revision.** An operation can be linked only to a shared
+  parameter, request body or response of the same revision.
+- Work inside your own workspace is unchanged. There is nothing to configure.

@@ -31,7 +31,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 6 | ☑ | [#7805](https://github.com/apiome/apiome/issues/7805) | RCU-1 | Disabling a user does not end their sessions | — | Disabled users must lose their sessions. |
 | 7 | ☑ | [#7806](https://github.com/apiome/apiome/issues/7806) | RCU-2 | The server-action membership guard ignores suspended members and disabled or soft-deleted… | — | |
 | 8 | ☑ | [#7807](https://github.com/apiome/apiome/issues/7807) | RCU-3 | The Tenants page writes members and administrators by direct SQL, bypassing the seat limit,… | — | |
-| 9 | ☐ | [#7524](https://github.com/apiome/apiome/issues/7524) | RCH-1 | Path link, content-type and copy-from-class routes act on other tenants' rows | M | |
+| 9 | ☑ | [#7524](https://github.com/apiome/apiome/issues/7524) | RCH-1 | Path link, content-type and copy-from-class routes act on other tenants' rows | M | |
 | 10 | ☐ | [#7526](https://github.com/apiome/apiome/issues/7526) | RCH-3 | MCP catalog and mock write routes have no RBAC check — a Viewer can set credentials,… | L | Viewers must be read-only; add the MCP and mock rows to the role matrix. |
 | 11 | ☐ | [#7527](https://github.com/apiome/apiome/issues/7527) | RCH-4 | Restricted-scope API keys bypass the scope allowlist on Browse optional-auth routes and the… | S | |
 | 12 | ☐ | [#7528](https://github.com/apiome/apiome/issues/7528) | RCH-5 | Global rate limiter is bypassed by any made-up `X-API-Key`, lets one client throttle a… | M | |
