@@ -102,6 +102,7 @@ def test_validate_success_returns_scope() -> None:
         "key_hash": stored_hash,
         "expires_at": None,
         "revoked_at": None,
+        "tenant_active": True,
         "capability_mode": "explicit",
         "enabled_tools": ["ping", "spec.list"],
     }
@@ -134,6 +135,7 @@ def test_validate_revoked() -> None:
         "key_hash": hash_mcp_api_key_secret(_SECRET).decode("ascii"),
         "expires_at": None,
         "revoked_at": datetime.now(timezone.utc),
+        "tenant_active": True,
     }
     pool = _pool_mock([row])
 
@@ -153,6 +155,7 @@ def test_validate_expired() -> None:
         "key_hash": hash_mcp_api_key_secret(_SECRET).decode("ascii"),
         "expires_at": datetime.now(timezone.utc) - timedelta(days=1),
         "revoked_at": None,
+        "tenant_active": True,
     }
     pool = _pool_mock([row])
 
@@ -172,6 +175,7 @@ def test_validate_wrong_secret() -> None:
         "key_hash": hash_mcp_api_key_secret(_SECRET).decode("ascii"),
         "expires_at": None,
         "revoked_at": None,
+        "tenant_active": True,
     }
     pool = _pool_mock([row])
 
@@ -205,6 +209,7 @@ def test_require_mcp_auth_happy_path() -> None:
         "key_hash": stored_hash,
         "expires_at": None,
         "revoked_at": None,
+        "tenant_active": True,
     }
     pool = _pool_mock([row])
     ctx = MagicMock(spec=Context)
@@ -310,6 +315,7 @@ def test_require_mcp_auth_resolves_as_a_dependency_with_a_key() -> None:
         "key_hash": stored_hash,
         "expires_at": None,
         "revoked_at": None,
+        "tenant_active": True,
     }
     pool = _pool_mock([row])
 
@@ -337,6 +343,7 @@ def _key_row(**overrides: object) -> dict:
         "key_hash": hash_mcp_api_key_secret(_SECRET).decode("ascii"),
         "expires_at": None,
         "revoked_at": None,
+        "tenant_active": True,
         "capability_mode": "inherit",
         "enabled_tools": [],
     }
@@ -415,3 +422,36 @@ def test_the_last_used_update_skips_rows_written_in_the_last_minute() -> None:
     from apiome_mcp.mcp_auth import _TOUCH_LAST_USED
 
     assert "last_used_at < CURRENT_TIMESTAMP - INTERVAL '1 minute'" in _TOUCH_LAST_USED
+
+
+def test_a_key_of_a_disabled_or_deleted_workspace_is_refused_on_the_cold_path() -> None:
+    """#7637: the statement reports the workspace as inactive, so a correct secret still fails."""
+    pool = _pool_mock([_key_row(tenant_active=False)])
+
+    async def run() -> None:
+        with pytest.raises(AuthorizationError, match="workspace"):
+            await validate_mcp_api_key(pool, _SECRET)
+
+    asyncio.run(run())
+
+
+def test_disabling_the_workspace_revokes_a_cached_key_on_the_next_call() -> None:
+    """#7637: the warm path re-reads the row, so the change takes effect immediately."""
+    row = _key_row()
+    pool = _pool_mock([row])
+
+    async def run() -> None:
+        with patch("apiome_mcp.mcp_auth.schedule_mcp_key_last_used_touch"):
+            await validate_mcp_api_key(pool, _SECRET)
+            row["tenant_active"] = False
+            with pytest.raises(AuthorizationError, match="workspace"):
+                await validate_mcp_api_key(pool, _SECRET)
+
+    asyncio.run(run())
+
+
+def test_the_key_statement_joins_the_tenant() -> None:
+    from apiome_mcp.mcp_auth import KEY_AND_POLICY_COLUMNS
+
+    assert "INNER JOIN apiome.tenants t ON t.id = k.tenant_id" in KEY_AND_POLICY_COLUMNS
+    assert "(t.enabled AND t.deleted_at IS NULL) AS tenant_active" in KEY_AND_POLICY_COLUMNS

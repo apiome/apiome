@@ -65,6 +65,7 @@ class CatalogDb:
             "key_hash": hash_mcp_api_key_secret(CATALOG_SECRET).decode("ascii"),
             "expires_at": None,
             "revoked_at": None,
+            "tenant_active": True,
             "capability_mode": "inherit",
             "enabled_tools": [],
         }

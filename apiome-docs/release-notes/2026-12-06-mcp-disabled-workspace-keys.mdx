@@ -1,0 +1,17 @@
+---
+slug: mcp-disabled-workspace-keys
+title: "MCP: disabling a workspace revokes its keys and listings"
+description: "A disabled or deleted workspace's MCP keys stop working and its specs leave MCP listings."
+authors: [apiome]
+---
+
+**Fixed.** The catalog MCP endpoint kept accepting the keys of a workspace that had been disabled or deleted,
+and `spec.list`, `project.list`, `spec.search`, `spec.search_semantic` and `spec.list_tags` kept listing its
+public specs.
+
+{/* truncate */}
+
+- A disabled or deleted workspace's MCP keys are refused on the next call, including keys already in use.
+- Its specs leave every catalog listing and search, matching what `spec.describe` and `spec.get_openapi` already answered.
+- **Enable Tenant** restores both.
+- apiome-mcp 0.22.5.

@@ -229,9 +229,11 @@ def _parse_enabled_tools(raw: Any) -> frozenset[str]:
 KEY_AND_POLICY_COLUMNS = """
     SELECT k.id, k.tenant_id, k.scope_json, k.label, k.key_hash, k.expires_at, k.revoked_at,
            k.capability_mode, k.enabled_tools,
+           (t.enabled AND t.deleted_at IS NULL) AS tenant_active,
            (p.tenant_id IS NOT NULL) AS has_policy, p.default_mode, p.allow_anonymous_mcp,
            pt.tool_id AS policy_tool_id, pt.in_ceiling, pt.default_enabled, pt.anonymous_enabled
     FROM apiome.mcp_api_keys k
+    INNER JOIN apiome.tenants t ON t.id = k.tenant_id
     LEFT JOIN apiome.tenant_mcp_policies p ON p.tenant_id = k.tenant_id
     LEFT JOIN apiome.tenant_mcp_policy_tools pt
            ON pt.tenant_id = k.tenant_id AND pt.tool_id = %(tool)s
@@ -251,8 +253,14 @@ _LAST_USED = LastUsedThrottle()
 
 
 def _usable(row: dict[str, Any], now: datetime) -> bool:
-    """Whether a key row is neither revoked nor expired at ``now``."""
+    """Whether a key row is neither revoked nor expired at ``now``, and its workspace is active.
+
+    A disabled or soft-deleted workspace's keys stop working at once (#7637): the statement joins
+    ``apiome.tenants`` and the warm path re-reads it on every call.
+    """
     if row.get("revoked_at") is not None:
+        return False
+    if row.get("tenant_active") is not True:
         return False
     exp = row.get("expires_at")
     return exp is None or _as_utc_aware(exp) > now
@@ -344,6 +352,8 @@ async def validate_mcp_api_key(
             raise AuthorizationError("This MCP API key has been revoked.")
         if any(r.get("expires_at") is not None and _as_utc_aware(r["expires_at"]) <= now for r in rows):
             raise AuthorizationError("This MCP API key has expired.")
+        if any(r.get("tenant_active") is not True for r in rows):
+            raise AuthorizationError("This MCP API key's workspace is disabled or deleted.")
 
     _log.debug("mcp_api_key_hash_mismatch")
     raise AuthorizationError("Invalid or unknown MCP API key.")

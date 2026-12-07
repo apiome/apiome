@@ -26,8 +26,11 @@ from typing import Any, Literal
 
 __all__ = ["LISTED_PROJECT", "PAGE_COLUMNS", "Where", "listed_version", "page_with_tags"]
 
-#: The project half of the listable predicate (alias ``p``).
-LISTED_PROJECT = "p.deleted_at IS NULL AND p.enabled IS TRUE"
+#: The project half of the listable predicate (alias ``p``), including its workspace's state (#7637).
+LISTED_PROJECT = (
+    "p.deleted_at IS NULL AND p.enabled IS TRUE AND EXISTS ("
+    "SELECT 1 FROM apiome.tenants lt WHERE lt.id = p.tenant_id AND lt.deleted_at IS NULL AND lt.enabled IS TRUE)"
+)
 
 #: What a spec row is made of, from ``apiome.versions v`` joined to ``apiome.projects p``.
 PAGE_COLUMNS = (
