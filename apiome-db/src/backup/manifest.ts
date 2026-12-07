@@ -81,13 +81,16 @@ export type BuildManifestInput = {
   createdAt: string;
   rpoMarker?: string | null;
   artifact: string;
-  artifactBytes: Buffer;
+  /** Size of the artifact on disk, in bytes. */
+  sizeBytes: number;
+  /** Hex SHA-256 of the artifact on disk (computed while it was written). */
+  sha256: string;
   encrypted: boolean;
   tableCounts?: TableCounts;
   schemaHistory?: SchemaHistorySummary | null;
 };
 
-/** Build a manifest object from a finished artifact (computes size + checksum). */
+/** Build a manifest object for a finished artifact from its recorded size and checksum. */
 export function buildManifest(input: BuildManifestInput): BackupManifest {
   return {
     manifestVersion: MANIFEST_VERSION,
@@ -98,8 +101,8 @@ export function buildManifest(input: BuildManifestInput): BackupManifest {
     createdAt: input.createdAt,
     rpoMarker: input.rpoMarker ?? null,
     artifact: input.artifact,
-    sizeBytes: input.artifactBytes.length,
-    sha256: sha256(input.artifactBytes),
+    sizeBytes: input.sizeBytes,
+    sha256: input.sha256,
     encrypted: input.encrypted,
     tableCounts: input.tableCounts ?? {},
     schemaHistory: input.schemaHistory ?? null,

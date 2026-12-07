@@ -19,7 +19,8 @@ function sampleManifest() {
     createdAt: "2026-06-23T09:47:30.000Z",
     rpoMarker: "2026-06-23T09:40:00.000Z",
     artifact: "tenant-acme-20260623T094730Z.json.enc",
-    artifactBytes,
+    sizeBytes: artifactBytes.length,
+    sha256: sha256(artifactBytes),
     encrypted: true,
     tableCounts: { data_record: 5 },
   });

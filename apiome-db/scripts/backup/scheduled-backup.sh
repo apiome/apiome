@@ -18,6 +18,12 @@
 #   APIOME_BACKUP_KEY                    32-byte AES-256 key (hex/base64) — REQUIRED here
 #   APIOME_BACKUP_KEEP_DAYS             retention age guard (default 30)
 #   APIOME_BACKUP_KEEP_LAST             retention count guard (default 7)
+#   APIOME_BACKUP_OFFSITE_KEEP_DAYS     off-site retention age guard (no default)
+#   APIOME_BACKUP_OFFSITE_KEEP_LAST     off-site retention count guard (no default)
+#
+# Retention is applied per kind and scope (full, each tenant, each project), and the newest full
+# backup that still verifies is always kept. The off-site mirror is pruned only when one of the
+# APIOME_BACKUP_OFFSITE_KEEP_* variables is set; otherwise it is left alone.
 #
 # Encryption is mandatory in this wrapper: a scheduled job that writes plaintext off-site is a
 # data-leak waiting to happen, so we pass --require-encryption and refuse to run without a key.
@@ -68,7 +74,15 @@ case "${SCOPE}" in
     ;;
 esac
 
+PRUNE_ARGS=(--keep-days "${KEEP_DAYS}" --keep-last "${KEEP_LAST}")
+if [[ -n "${APIOME_BACKUP_OFFSITE_KEEP_DAYS:-}" ]]; then
+  PRUNE_ARGS+=(--offsite-keep-days "${APIOME_BACKUP_OFFSITE_KEEP_DAYS}")
+fi
+if [[ -n "${APIOME_BACKUP_OFFSITE_KEEP_LAST:-}" ]]; then
+  PRUNE_ARGS+=(--offsite-keep-last "${APIOME_BACKUP_OFFSITE_KEEP_LAST}")
+fi
+
 log "Applying retention policy (keep-days=${KEEP_DAYS}, keep-last=${KEEP_LAST})…"
-"${CLI[@]}" backup prune --keep-days "${KEEP_DAYS}" --keep-last "${KEEP_LAST}"
+"${CLI[@]}" backup prune "${PRUNE_ARGS[@]}"
 
 log "Done."

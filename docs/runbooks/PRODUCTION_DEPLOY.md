@@ -240,6 +240,13 @@ AES-256-GCM-encrypted, off-site-mirrored backups to a volume REST reads, so the 
 0 2 * * *  root  cd /opt/apiome && APIOME_BACKUP_KEEP_DAYS=30 docker compose -f docker-compose.yml -f docker-compose.prod.yml --profile ops run --rm backup full       >> /var/log/apiome-backup.log 2>&1
 ```
 
+Each run prunes after it backs up. Retention is applied per kind and scope (the full backups, and
+each tenant's), and the newest full backup that still verifies is never deleted. Both jobs prune
+the same directory, so the hourly job's 7 days also applies to full backups beyond the 7 newest;
+give both jobs the same `APIOME_BACKUP_KEEP_DAYS` to keep full backups longer. The off-site mirror
+is **not** pruned until you set `APIOME_BACKUP_OFFSITE_KEEP_DAYS` and / or
+`APIOME_BACKUP_OFFSITE_KEEP_LAST` in `.env` ([`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §3.3–§3.4).
+
 `APIOME_BACKUP_KEY` (from `.env`) is mandatory — the wrapper refuses to run, and never writes
 plaintext, without it. Validate restores monthly with the DR drill and confirm RPO/RTO, exactly as
 in [`BACKUP_AND_DR.md`](BACKUP_AND_DR.md) §5. `--full` restores the newest full backup into a

@@ -19,6 +19,7 @@ import {
   listBackups,
   loadDataset,
   pruneBackups,
+  readBackupDir,
   resolveBackupKey,
   resolveScope,
   restoreToSandbox,
@@ -27,9 +28,10 @@ import {
 import {
   DEFAULT_RETENTION,
   describeRetention,
+  hasGuards,
   type RetentionPolicy,
 } from "../backup/retention.js";
-import { createDumpBackup, realDumpDeps } from "../backup/dump.js";
+import { createDumpBackup } from "../backup/dump.js";
 
 /** Build a filesystem-safe, sortable backup id from scope + timestamp. */
 function makeBackupId(
@@ -74,13 +76,7 @@ export async function runBackupCreate(
   }
   const dir = opts.outDir ?? defaultBackupDir();
   const offsiteDir = opts.offsiteDir ?? defaultOffsiteDir();
-  const key = await resolveBackupKey(opts.keyFile);
-  if (key === null && opts.requireEncryption) {
-    throw new CliError("Encryption is required but no key was provided.", {
-      hint: "Pass --encrypt-key-file <path> or set APIOME_BACKUP_KEY (omit --require-encryption to allow plaintext).",
-      exitCode: 2,
-    });
-  }
+  const key = await requireKeyIfAsked(opts.keyFile, opts.requireEncryption);
 
   const scope = opts.full
     ? await resolveScope(client, {})
@@ -99,7 +95,7 @@ export async function runBackupCreate(
   });
 
   if (!key) {
-    note("WARNING: backup written UNENCRYPTED (no key provided). Do not store off-site as-is.");
+    note(UNENCRYPTED_WARNING);
   }
   if (mode.json) {
     printRecord(mode, { ...manifest, dir, offsiteDir: offsiteDir ?? null });
@@ -117,10 +113,13 @@ export async function runBackupList(
   mode: OutputMode,
 ): Promise<void> {
   const dir = outDir ?? defaultBackupDir();
-  const backups = await listBackups(dir);
+  const { backups, unreadable } = await readBackupDir(dir);
   if (mode.json) {
-    printRecord(mode, { dir, backups });
+    printRecord(mode, { dir, backups, unreadable });
     return;
+  }
+  for (const bad of unreadable) {
+    note(`WARNING: skipping unreadable backup manifest ${bad.file}: ${bad.error}`);
   }
   note(`Backups in ${dir}: ${backups.length}`);
   printRows(
@@ -188,20 +187,68 @@ export type PruneOptions = {
   outDir?: string;
   keepDays?: number;
   keepLast?: number;
+  /** Off-site directory (default: APIOME_BACKUP_OFFSITE_DIR). */
+  offsiteDir?: string;
+  /** Off-site age guard. Off-site is pruned only when this or `offsiteKeepLast` is given. */
+  offsiteKeepDays?: number;
+  /** Off-site count guard. */
+  offsiteKeepLast?: number;
 };
 
+/**
+ * `backup prune` — apply the retention policy to the backup directory and, when an off-site
+ * policy is given, to the off-site directory with that policy. Without an off-site policy the
+ * off-site copies are left alone (they may be the only copies that reach further back).
+ */
 export async function runBackupPrune(opts: PruneOptions, mode: OutputMode): Promise<void> {
   const dir = opts.outDir ?? defaultBackupDir();
   const policy: RetentionPolicy = {
     keepDays: opts.keepDays ?? DEFAULT_RETENTION.keepDays,
     keepLast: opts.keepLast ?? DEFAULT_RETENTION.keepLast,
   };
-  const result = await pruneBackups(dir, policy, new Date());
+  const now = new Date();
+  const result = await pruneBackups(dir, policy, now);
+
+  const offsiteDir = opts.offsiteDir ?? defaultOffsiteDir();
+  const offsitePolicy: RetentionPolicy = {
+    keepDays: opts.offsiteKeepDays,
+    keepLast: opts.offsiteKeepLast,
+  };
+  if (hasGuards(offsitePolicy) && !offsiteDir) {
+    throw new CliError("An off-site retention policy was given but no off-site directory is set.", {
+      hint: "Pass --offsite <dir> or set APIOME_BACKUP_OFFSITE_DIR.",
+      exitCode: 2,
+    });
+  }
+  const offsite =
+    offsiteDir && hasGuards(offsitePolicy)
+      ? { dir: offsiteDir, policy: offsitePolicy, ...(await pruneBackups(offsiteDir, offsitePolicy, now)) }
+      : null;
+
   if (mode.json) {
-    printRecord(mode, { dir, policy, ...result });
+    printRecord(mode, { dir, policy, ...result, offsite });
     return;
   }
-  note(`Retention (${describeRetention(policy)}) applied to ${dir}.`);
+  describePrune(`Retention (${describeRetention(policy)}) applied to ${dir}.`, result);
+  if (offsite) {
+    describePrune(
+      `Off-site retention (${describeRetention(offsite.policy)}) applied to ${offsite.dir}.`,
+      offsite,
+    );
+  } else if (offsiteDir) {
+    note(`Off-site ${offsiteDir} not pruned: no off-site policy set (--offsite-keep-days / --offsite-keep-last).`);
+  }
+}
+
+/** Print the outcome of pruning one directory. */
+function describePrune(
+  heading: string,
+  result: { pruned: string[]; kept: number; protectedFull: string | null },
+): void {
+  note(heading);
+  if (result.protectedFull) {
+    note(`Kept ${result.protectedFull} past the policy: it is the newest full backup that verifies.`);
+  }
   if (result.pruned.length === 0) {
     note(`Nothing to prune; ${result.kept} backup(s) kept.`);
     return;
@@ -320,33 +367,56 @@ export async function runBackupDecrypt(opts: DecryptOptions, mode: OutputMode): 
 
 export type DumpOptions = {
   outDir?: string;
-  full?: boolean;
+  offsiteDir?: string;
+  keyFile?: string;
+  requireEncryption?: boolean;
 };
 
 /**
- * `backup dump` — write a dated plain-SQL dump, or, when a prior-day backup exists, only the
- * unified diff from that prior state to the new dump.
+ * `backup dump` — take today's dated full backup (`backup-YYYY-MM-DD`). A same-day re-run replaces
+ * the day's backup only after the new dump was written completely.
  */
 export async function runBackupDump(
+  client: pg.Client,
   conn: ConnectionOptions,
   opts: DumpOptions,
   mode: OutputMode,
 ): Promise<void> {
   const dir = opts.outDir ?? defaultBackupDir();
-  const result = await createDumpBackup(dir, realDumpDeps(conn), {
-    now: new Date(),
-    force: Boolean(opts.full),
-  });
+  const offsiteDir = opts.offsiteDir ?? defaultOffsiteDir();
+  const key = await requireKeyIfAsked(opts.keyFile, opts.requireEncryption);
+  const result = await createDumpBackup(client, conn, { dir, offsiteDir, key, now: new Date() });
+  const { manifest } = result;
 
+  if (!key) note(UNENCRYPTED_WARNING);
   if (mode.json) {
-    printRecord(mode, { dir, ...result });
+    printRecord(mode, { dir, offsiteDir: offsiteDir ?? null, ...result });
     return;
   }
-  if (result.kind === "full") {
-    note(`Full backup written: ${result.path} (${result.bytes} bytes).`);
-  } else {
-    note(`Incremental backup written: ${result.path} (${result.bytes} bytes).`);
-    note(`  diff from prior day ${result.priorDate} → ${result.date}.`);
-    note(`  restore: apply patches in date order onto the latest full (see README).`);
+  note(`Backup ${result.replaced ? "replaced" : "written"}: ${result.path}`);
+  note(`  size:       ${manifest.sizeBytes} bytes${manifest.encrypted ? ", encrypted" : ""}`);
+  note(`  sha256:     ${manifest.sha256}`);
+  if (offsiteDir) note(`  off-site:   ${offsiteDir}`);
+  note(`  check it:   apiome-db backup drill --backup-id ${manifest.id}`);
+}
+
+const UNENCRYPTED_WARNING =
+  "WARNING: backup written UNENCRYPTED (no key provided). Do not store off-site as-is.";
+
+/**
+ * Resolve the backup key, failing when encryption is required and none is configured.
+ *
+ * @param keyFile - `--encrypt-key-file`, if given (else `APIOME_BACKUP_KEY`).
+ * @param required - `--require-encryption`.
+ * @returns the key, or null when none is configured and encryption is optional.
+ */
+async function requireKeyIfAsked(keyFile?: string, required?: boolean): Promise<Buffer | null> {
+  const key = await resolveBackupKey(keyFile);
+  if (key === null && required) {
+    throw new CliError("Encryption is required but no key was provided.", {
+      hint: "Pass --encrypt-key-file <path> or set APIOME_BACKUP_KEY (omit --require-encryption to allow plaintext).",
+      exitCode: 2,
+    });
   }
+  return key;
 }

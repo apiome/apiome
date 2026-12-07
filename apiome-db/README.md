@@ -218,13 +218,22 @@ scope, size, SHA-256 integrity, encryption status, recovery-point marker, and ro
 backup's manifest records every table's row count and the migration history from the same
 snapshot `pg_dump` read, so a drill can check a restore against them.
 
+Backups are written as a stream, so their size is not limited by memory: `pg_dump` output goes
+through the cipher straight to `<artifact>.partial`, is flushed to disk and renamed into place only
+after `pg_dump` exited successfully, and the manifest is written after that (also through a temp
+file). A failed run leaves no artifact and no manifest, and never touches an earlier backup.
+Encrypted artifacts use a chunked format (1 MiB frames, each authenticated); artifacts written by
+versions before 0.322.0 are still read.
+
 ```
-backup dump   [--out <dir>] [--full]        Dump the DB to a dated .sql file; when a prior-day
-                                            backup exists, write only the diff vs. that day
+backup dump   [--out <dir>] [--offsite <dir>] [--encrypt-key-file <path>]
+              [--require-encryption]        Take today's dated full backup (backup-YYYY-MM-DD);
+                                            a same-day re-run replaces it only on success
 backup create [--tenant <slug|id>] [--project <slug|id>] [--full]
               [--out <dir>] [--offsite <dir>] [--encrypt-key-file <path>]
               [--require-encryption]        Create a backup (logical or pg_dump)
-backup list   [--out <dir>]                 List backups from manifest sidecars
+backup list   [--out <dir>]                 List backups from manifest sidecars (an unreadable
+                                            manifest is skipped with a warning)
 backup restore <id> --sandbox <schema>
               [--as-of <iso8601>] [--out <dir>] [--encrypt-key-file <path>]
                                             Restore into an isolated sandbox schema (PITR
@@ -234,7 +243,11 @@ backup decrypt <id> --to <file> [--out <dir>] [--encrypt-key-file <path>]
                                             new file (mode 0600); a full backup becomes an
                                             archive for pg_restore
 backup prune  [--keep-days N] [--keep-last N] [--out <dir>]
-                                            Delete backups that have aged out of retention
+              [--offsite <dir>] [--offsite-keep-days N] [--offsite-keep-last N]
+                                            Delete backups that have aged out of retention, per
+                                            kind and scope; the newest full backup that verifies
+                                            is always kept. The off-site directory is pruned
+                                            only when an --offsite-keep-* option is given
 backup drill  [--backup-id <id>] [--full] [--sandbox <schema>]
               [--scratch-database <name>] [--as-of <iso8601>]
               [--rto-target-minutes N] [--rpo-target-minutes N]
@@ -245,9 +258,11 @@ backup drill  [--backup-id <id>] [--full] [--sandbox <schema>]
 ```
 
 Configuration is via env (or flags): `APIOME_BACKUP_DIR`, `APIOME_BACKUP_OFFSITE_DIR`,
-`APIOME_BACKUP_KEY` (32-byte AES-256 key as hex/base64), `APIOME_BACKUP_KEEP_DAYS`,
-`APIOME_BACKUP_KEEP_LAST` (see [`.env.example`](./.env.example)). The encryption key is the
-key recovery dependency — store it in a secrets manager, **separate from the artifacts**.
+`APIOME_BACKUP_KEY` (32-byte AES-256 key as hex/base64), and — read by the scheduled wrapper and
+passed to `backup prune` as flags — `APIOME_BACKUP_KEEP_DAYS`, `APIOME_BACKUP_KEEP_LAST`,
+`APIOME_BACKUP_OFFSITE_KEEP_DAYS`, `APIOME_BACKUP_OFFSITE_KEEP_LAST` (see
+[`.env.example`](./.env.example)). The encryption key is the key recovery dependency — store it in
+a secrets manager, **separate from the artifacts**.
 
 ### Examples
 
@@ -281,39 +296,42 @@ Scheduling uses [`scripts/backup/scheduled-backup.sh`](./scripts/backup/schedule
 (`full` | `tenant <slug>` | `project <tenant> <proj>`), which always encrypts and then prunes per
 the retention policy — see the runbook for cron examples.
 
-### Daily plain-SQL dumps with diffs (`backup dump`)
+### One dated backup per day (`backup dump`)
 
-`backup dump` is a simpler, self-contained path for routine daily dumps: it runs
-`pg_dump --format=plain` and writes a dated file under `APIOME_BACKUP_DIR` (or `--out`).
+`backup dump` takes a full backup through the same path as `backup create --full` and names it
+after the local calendar day, so a simple daily job keeps exactly one backup per day:
 
-- The first run (or any `--full` run) writes a **full** dump: `backup-YYYY-MM-DD.sql`.
-- When a backup for an earlier day already exists, the run instead writes only the **unified
-  diff** from that prior day's state to the fresh dump: `backup-YYYY-MM-DD.sql.patch`. This is the
-  standard incremental scheme — a full dump of a real database is large; a day's changes are tiny.
+- `backup-YYYY-MM-DD.dump.enc` — the compressed custom-format `pg_dump` archive, encrypted (plain
+  `.dump` when no key is configured; pass `--require-encryption` to refuse that).
+- `backup-YYYY-MM-DD.manifest.json` — its manifest (SHA-256, size, row counts, migration history).
 
 ```bash
 export APIOME_BACKUP_DIR=/var/backups/apiome
+export APIOME_BACKUP_KEY="$(cat /secure/apiome-backup.key)"
 
-# Day 1 → full dump (backup-2026-06-22.sql)
-apiome-db backup dump
-# Day 2 → only the diff vs. day 1 (backup-2026-06-23.sql.patch)
-apiome-db backup dump
-# Force a fresh full dump regardless of prior days:
-apiome-db backup dump --full
+apiome-db backup dump --require-encryption      # backup-2026-06-23.dump.enc + manifest
+apiome-db backup drill --backup-id backup-2026-06-23   # prove it restores
 ```
 
-**Restore** a given day by starting from the most recent full dump and applying each later
-`.patch` in date order with the standard `patch` tool:
+Running it again on the same day replaces that day's backup, but only after the new dump has been
+written completely. If the re-run fails (for example `pg_dump` loses its connection), the earlier
+backup of the day is left exactly as it was.
+
+The result is an ordinary full backup: `backup list` shows it, `backup drill` and `backup decrypt`
+work on it, `backup prune` retains it with the other full backups, and it is mirrored off-site.
+Restore it as in the runbook (decrypt, `createdb`, `pg_restore`).
+
+**Files from before 0.322.0.** `backup dump` used to write plain SQL (`backup-YYYY-MM-DD.sql`) and,
+on later days, a unified diff from the previous day (`backup-YYYY-MM-DD.sql.patch`). Those files
+are no longer written and are never deleted or pruned by the CLI. To restore one of those days,
+start from the most recent `.sql` on or before it and apply each later `.patch` in date order with
+the standard `patch` tool, then remove the files once you no longer need them:
 
 ```bash
 cp backup-2026-06-22.sql restored.sql           # latest full ≤ target day
 patch restored.sql backup-2026-06-23.sql.patch  # apply each later day's diff, in order
-psql -d apiome_restore -f restored.sql      # load into a fresh database
+psql -d apiome_restore -f restored.sql          # load into a fresh database
 ```
-
-> Requires `pg_dump` and GNU `diff`/`patch` on `PATH`. Note that PostgreSQL 17+ emits a random
-> `\restrict`/`\unrestrict` token in every plain dump, so an "unchanged" day still produces a small
-> (≈1 KB) diff; this is expected and harmless.
 
 ### Docker
 

@@ -293,6 +293,9 @@ services:
       APIOME_BACKUP_KEY: ${APIOME_BACKUP_KEY:-}
       APIOME_BACKUP_KEEP_DAYS: ${APIOME_BACKUP_KEEP_DAYS:-30}
       APIOME_BACKUP_KEEP_LAST: ${APIOME_BACKUP_KEEP_LAST:-7}
+      # Off-site retention has no default: the mirror is pruned only when one of these is set.
+      APIOME_BACKUP_OFFSITE_KEEP_DAYS: ${APIOME_BACKUP_OFFSITE_KEEP_DAYS:-}
+      APIOME_BACKUP_OFFSITE_KEEP_LAST: ${APIOME_BACKUP_OFFSITE_KEEP_LAST:-}
     volumes:
       - apiome_backups:/var/backups/apiome
       - apiome_backups_offsite:/mnt/offsite/apiome

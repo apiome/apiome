@@ -1,5 +1,5 @@
 import crypto from "node:crypto";
-import { mkdtemp, readFile, readdir, rm } from "node:fs/promises";
+import { mkdtemp, readFile, readdir, rm, truncate, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -12,6 +12,9 @@ import {
   loadDataset,
   pgDumpInvocation,
   pruneBackups,
+  readBackupDir,
+  restoreToSandbox,
+  RESTORE_BATCH_ROWS,
   serializeDataset,
   writeBackup,
   type LogicalDataset,
@@ -169,26 +172,56 @@ describe("listBackups", () => {
   it("returns [] for a missing directory", async () => {
     expect(await listBackups(path.join(dir, "does-not-exist"))).toEqual([]);
   });
+
+  it("skips a truncated manifest with a warning instead of failing (#7773)", async () => {
+    await mkBackup("good", "tenant", 1);
+    const bad = await mkBackup("cut", "tenant", 2);
+    // A crash half-way through a manifest write (writes were not atomic before the fix).
+    await truncate(path.join(dir, `${bad.id}.manifest.json`), 40);
+    await writeFile(path.join(dir, "empty.manifest.json"), "");
+
+    const warnings: string[] = [];
+    const listed = await listBackups(dir, (m) => warnings.push(m));
+    expect(listed.map((b) => b.id)).toEqual(["good"]);
+    expect(warnings).toHaveLength(2);
+    expect(warnings[0]).toMatch(/skipping unreadable backup manifest .*cut\.manifest\.json/);
+
+    const { unreadable } = await readBackupDir(dir);
+    expect(unreadable.map((u) => u.file)).toEqual(["cut.manifest.json", "empty.manifest.json"]);
+  });
+
+  it("ignores partial artifacts and temp manifests", async () => {
+    await mkBackup("good", "tenant", 1);
+    await writeFile(path.join(dir, "next.dump.enc.partial"), "half");
+    await writeFile(path.join(dir, ".next.manifest.json.abc123.tmp"), "{");
+    const warnings: string[] = [];
+    expect((await listBackups(dir, (m) => warnings.push(m))).map((b) => b.id)).toEqual(["good"]);
+    expect(warnings).toEqual([]);
+  });
 });
+
+const NOW = new Date("2026-06-23T00:00:00Z");
+
+/** Write a small backup of `kind` created `daysAgo` before NOW (in `into`, default the primary dir). */
+function mkBackup(id: string, kind: "full" | "tenant", daysAgo: number, into: string = dir) {
+  return writeBackup({
+    dir: into,
+    id,
+    kind,
+    tenant: kind === "tenant" ? "acme" : null,
+    createdAt: new Date(NOW.getTime() - daysAgo * 86400_000).toISOString(),
+    body: kind === "full" ? Buffer.from(`archive ${id}`) : serializeDataset(sampleDataset()),
+    key: null,
+    extension: kind === "full" ? ".dump" : ".json",
+  });
+}
 
 describe("pruneBackups", () => {
   it("removes artifacts + manifests for expired backups only", async () => {
-    const mk = (id: string, daysAgo: number) =>
-      writeBackup({
-        dir,
-        id,
-        kind: "tenant",
-        tenant: "acme",
-        createdAt: new Date(Date.parse("2026-06-23T00:00:00Z") - daysAgo * 86400_000).toISOString(),
-        body: serializeDataset(sampleDataset()),
-        key: null,
-        extension: ".json",
-      });
-    await mk("recent", 1);
-    await mk("old", 90);
+    await mkBackup("recent", "tenant", 1);
+    await mkBackup("old", "tenant", 90);
 
-    const now = new Date("2026-06-23T00:00:00Z");
-    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, now);
+    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, NOW);
     expect(result.pruned).toEqual(["old"]);
     expect(result.kept).toBe(1);
 
@@ -196,6 +229,121 @@ describe("pruneBackups", () => {
     expect(remaining).toContain("recent.json");
     expect(remaining).not.toContain("old.json");
     expect(remaining).not.toContain("old.manifest.json");
+  });
+
+  it("keeps the last full when newer tenant backups fill keepLast (#7773)", async () => {
+    await mkBackup("full-40d", "full", 40);
+    for (let day = 1; day <= 8; day++) await mkBackup(`tenant-${day}d`, "tenant", day);
+
+    // On main, one pool: the full was 9th newest and older than 30 days, so it was deleted.
+    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 7 }, NOW);
+    expect(result.pruned).toEqual([]);
+    expect(await readdir(dir)).toContain("full-40d.dump");
+  });
+
+  it("keeps the newest full that verifies even when the policy would delete it", async () => {
+    await mkBackup("full-60d", "full", 60);
+    await mkBackup("full-50d", "full", 50);
+    const newest = await mkBackup("full-40d", "full", 40);
+    await writeFile(path.join(dir, newest.artifact), "damaged"); // newest full no longer verifies
+
+    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, NOW);
+    expect(result.protectedFull).toBe("full-50d");
+    expect(result.pruned).toEqual(["full-40d", "full-60d"]);
+    expect(result.kept).toBe(1);
+    expect((await readdir(dir)).sort()).toEqual(["full-50d.dump", "full-50d.manifest.json"]);
+  });
+
+  it("does not read artifacts when no full is about to be deleted", async () => {
+    const full = await mkBackup("full-1d", "full", 1);
+    await writeFile(path.join(dir, full.artifact), "damaged");
+    await mkBackup("tenant-90d", "tenant", 90);
+    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, NOW);
+    expect(result.pruned).toEqual(["tenant-90d"]);
+    expect(result.protectedFull).toBeNull();
+  });
+
+  it("prunes around an unreadable manifest and leaves its files alone", async () => {
+    await mkBackup("old", "tenant", 90);
+    await mkBackup("cut", "tenant", 95);
+    await truncate(path.join(dir, "cut.manifest.json"), 10);
+    const warnings: string[] = [];
+    const result = await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, NOW, (m) => warnings.push(m));
+    expect(result.pruned).toEqual(["old"]);
+    expect(warnings).toHaveLength(1);
+    expect((await readdir(dir)).sort()).toEqual(["cut.json", "cut.manifest.json"]);
+  });
+
+  it("prunes an off-site directory under its own policy", async () => {
+    await writeBackup({
+      dir,
+      offsiteDir: offsite,
+      id: "full-60d",
+      kind: "full",
+      createdAt: new Date(NOW.getTime() - 60 * 86400_000).toISOString(),
+      body: Buffer.from("archive"),
+      key: null,
+      extension: ".dump",
+    });
+    await mkBackup("full-1d", "full", 1);
+    await mkBackup("full-1d", "full", 1, offsite);
+
+    // Primary: 30 days. Off-site: 90 days, so the 60-day copy survives there.
+    expect((await pruneBackups(dir, { keepDays: 30, keepLast: 0 }, NOW)).pruned).toEqual(["full-60d"]);
+    expect((await pruneBackups(offsite, { keepDays: 90, keepLast: 0 }, NOW)).pruned).toEqual([]);
+    expect(await readdir(offsite)).toContain("full-60d.dump");
+    expect((await pruneBackups(offsite, { keepDays: 45, keepLast: 0 }, NOW)).pruned).toEqual(["full-60d"]);
+  });
+});
+
+describe("writeBackup is atomic (#7773)", () => {
+  it("mirrors off-site and writes no partial or temp files", async () => {
+    await mkBackup("a", "full", 1);
+    const m = await writeBackup({
+      dir,
+      offsiteDir: offsite,
+      id: "b",
+      kind: "full",
+      createdAt: NOW.toISOString(),
+      body: Buffer.from("archive b"),
+      key: crypto.randomBytes(KEY_BYTES),
+      extension: ".dump",
+    });
+    expect((await readdir(offsite)).sort()).toEqual(["b.dump.enc", "b.manifest.json"]);
+    expect((await readFile(path.join(offsite, m.artifact))).equals(await readFile(path.join(dir, m.artifact)))).toBe(true);
+    expect((await readdir(dir)).filter((n) => n.endsWith(".partial") || n.endsWith(".tmp"))).toEqual([]);
+  });
+});
+
+describe("restoreToSandbox batches its inserts (#7773)", () => {
+  it("sends one INSERT per batch of records, not one per record", async () => {
+    const total = RESTORE_BATCH_ROWS * 2 + 5;
+    const dataset: LogicalDataset = {
+      ...sampleDataset(),
+      events: Array.from({ length: total }, (_, i) => ({
+        recordId: `00000000-0000-0000-0000-${String(i).padStart(12, "0")}`,
+        recordSequence: 1,
+        action: "created" as const,
+        data: { n: i },
+        createdAt: "2026-06-23T09:40:00.000Z",
+      })),
+    };
+    const inserts: unknown[][] = [];
+    const client = {
+      query: async (text: string, params?: unknown[]) => {
+        if (/^INSERT INTO/.test(text.trim())) inserts.push(params as unknown[]);
+        return { rows: [] };
+      },
+    } as unknown as Parameters<typeof restoreToSandbox>[0];
+
+    const result = await restoreToSandbox(client, "dr_sandbox", dataset, null);
+    expect(result.recordsRestored).toBe(total);
+    expect(inserts).toHaveLength(3); // on main: one round trip per record (2005)
+    expect(inserts.map((p) => (p[0] as unknown[]).length)).toEqual([RESTORE_BATCH_ROWS, RESTORE_BATCH_ROWS, 5]);
+    // Every column array lines up with the ids, and the JSON travels as text.
+    const last = inserts[2] as [string[], string[], number[], unknown[]];
+    expect(last.map((column) => column.length)).toEqual([5, 5, 5, 5]);
+    expect(JSON.parse(last[1][4] as string)).toEqual({ n: total - 1 });
   });
 });
 
