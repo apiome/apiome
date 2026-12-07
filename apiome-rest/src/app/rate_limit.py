@@ -1,15 +1,26 @@
-"""Per-tenant rate limiting middleware (#3612).
+"""Per-tenant rate limiting middleware (#3612; hardened by RCH-5, #7528).
 
 Public and authenticated endpoints are rate limited so a single tenant (or a
 single unauthenticated client) cannot exhaust the service for everyone. The
-limiter is an in-process fixed-window counter:
+limiter is an in-process fixed-window counter. The middleware runs before the
+authentication dependencies, so it only trusts what it can check without the
+database:
 
-* **Identity / key** — requests are bucketed, in priority order, by API key
-  (``X-API-Key``, hashed — naturally per tenant and cheap, no DB hit), then by
-  the tenant slug parsed from the path (covers JWT and unauthenticated
-  tenant-scoped routes per tenant), then by client IP (everything else).
-* **Tier** — requests carrying any credential (API key or ``Authorization``)
-  use the higher *authenticated* limit; the rest use the lower *public* limit.
+* **Authenticated tier** — a session JWT that verifies against the signing
+  secret (bucketed by the tenant slug in the path, else by the JWT's user), or
+  an API key that the database verified recently (bucketed by the key's hash;
+  :meth:`Database.validate_api_key` and the MCP key lookup call
+  :func:`note_verified_credential`). A key's first request, before it has been
+  verified, is charged as public traffic.
+* **Public tier** — everything else: no credential, a made-up key, a junk or
+  expired ``Authorization``. It is bucketed by **client address** (plus the
+  tenant slug in the path), so it never spends a tenant's shared bucket and a
+  fresh made-up key per request does not buy a fresh bucket.
+* **Client address** — the direct peer, or, when the peer is one of
+  ``APIOME_TRUSTED_PROXIES``, the right-most untrusted ``X-Forwarded-For`` hop.
+* **Bounds** — the window table is pruned at most once a second and capped at
+  :data:`_MAX_WINDOWS` (oldest evicted), so a flood of distinct keys costs
+  constant work per request and bounded memory.
 * **Response** — over-limit requests get ``429`` with ``Retry-After``; every
   response carries ``X-RateLimit-{Limit,Remaining,Reset}``.
 
@@ -23,11 +34,16 @@ replica count and needs a shared store (Redis) — tracked as a follow-up.
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
+import ipaddress
 import threading
 import time
+from collections import OrderedDict
 from dataclasses import dataclass
-from typing import Dict, Tuple
+from functools import lru_cache
+from typing import List, Optional, Tuple, Union
 
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.requests import Request
@@ -52,9 +68,20 @@ _EXEMPT_PATHS = frozenset(
 # carries no tenant credential.
 _NON_TENANT_AREAS = frozenset({"browse", "tenants", "platform", "repositories"})
 
-# Sweep stale buckets once the table grows past this many keys, so a flood of
-# distinct IPs/tenants cannot grow memory without bound.
+# Sweep stale buckets once the table grows past this many keys — at most once per
+# :data:`_PRUNE_INTERVAL_SECONDS`, never on every request (RCH-5).
 _PRUNE_THRESHOLD = 10_000
+_PRUNE_INTERVAL_SECONDS = 1.0
+# Hard cap on the window table. A flood of distinct keys inside one window has nothing
+# expired to prune; past the cap the oldest windows are evicted, so memory stays bounded.
+_MAX_WINDOWS = 50_000
+
+# The verified-credential set (RCH-5): sha256 digests of API keys the database verified,
+# each for :data:`_VERIFIED_TTL_SECONDS`, at most :data:`_VERIFIED_MAX` of them.
+_VERIFIED_TTL_SECONDS = 300.0
+_VERIFIED_MAX = 10_000
+_verified_lock = threading.Lock()
+_verified: "OrderedDict[str, float]" = OrderedDict()
 
 
 @dataclass
@@ -75,7 +102,14 @@ class FixedWindowRateLimiter:
 
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self._windows: Dict[str, _Window] = {}
+        # Insertion-ordered: the first entry is the oldest window (a reset moves a key to the end).
+        self._windows: "OrderedDict[str, _Window]" = OrderedDict()
+        self._last_prune = float("-inf")
+
+    def __len__(self) -> int:
+        """How many windows the table holds."""
+        with self._lock:
+            return len(self._windows)
 
     def check(
         self, key: str, limit: int, window_seconds: int, now: float
@@ -99,17 +133,29 @@ class FixedWindowRateLimiter:
             if window is None or now >= window.reset_at:
                 window = _Window(count=0, reset_at=now + window_seconds)
                 self._windows[key] = window
+                self._windows.move_to_end(key)
+                self._bound(now)
             window.count += 1
             count = window.count
             reset_after = max(0, int(round(window.reset_at - now)))
-
-            if len(self._windows) > _PRUNE_THRESHOLD:
-                self._prune(now)
 
         allowed = count <= limit
         remaining = max(0, limit - count)
         retry_after = reset_after if not allowed else 0
         return allowed, remaining, reset_after, retry_after
+
+    def _bound(self, now: float) -> None:
+        """Keep the table small after a new window was added. Caller must hold the lock.
+
+        Past :data:`_PRUNE_THRESHOLD` keys the expired windows are swept — at most once per
+        :data:`_PRUNE_INTERVAL_SECONDS`, so a flood cannot make every request scan the table.
+        Past :data:`_MAX_WINDOWS` the oldest windows are evicted, one per new key (O(1) each).
+        """
+        if len(self._windows) > _PRUNE_THRESHOLD and now - self._last_prune >= _PRUNE_INTERVAL_SECONDS:
+            self._last_prune = now
+            self._prune(now)
+        while len(self._windows) > _MAX_WINDOWS:
+            self._windows.popitem(last=False)
 
     def _prune(self, now: float) -> None:
         """Drop windows that have already reset. Caller must hold the lock."""
@@ -118,11 +164,122 @@ class FixedWindowRateLimiter:
             del self._windows[k]
 
 
+# ─────────────────────────────── verified credentials ───────────────────────────────
+
+
+def _digest(credential: str) -> str:
+    """The bucket-safe hash of a raw credential (never stored or logged in the clear)."""
+    return hashlib.sha256(credential.encode("utf-8")).hexdigest()[:32]
+
+
+def note_verified_credential(credential: str, *, now: Optional[float] = None) -> None:
+    """Remember that the database verified ``credential`` (RCH-5, #7528).
+
+    Called by :meth:`Database.validate_api_key` and :meth:`Database.resolve_mcp_api_key_tenant_id`
+    on success. Later requests presenting the same key get the authenticated tier and their own
+    bucket; until then the key is charged as public traffic, so a made-up key never gets either.
+
+    Args:
+        credential: The raw key the caller presented.
+        now: Monotonic time (tests); defaults to ``time.monotonic()``.
+    """
+    if not credential:
+        return
+    now = time.monotonic() if now is None else now
+    digest = _digest(credential)
+    with _verified_lock:
+        _verified[digest] = now + _VERIFIED_TTL_SECONDS
+        _verified.move_to_end(digest)
+        while len(_verified) > _VERIFIED_MAX:
+            _verified.popitem(last=False)
+
+
+def _is_verified(credential: str, now: float) -> bool:
+    """True when ``credential`` was verified within :data:`_VERIFIED_TTL_SECONDS`."""
+    digest = _digest(credential)
+    with _verified_lock:
+        expires = _verified.get(digest)
+        if expires is None:
+            return False
+        if now >= expires:
+            del _verified[digest]
+            return False
+        return True
+
+
+def forget_verified_credentials() -> None:
+    """Empty the verified-credential set (tests, and a process-wide key revocation)."""
+    with _verified_lock:
+        _verified.clear()
+
+
+def verified_credential_count() -> int:
+    """How many credentials are currently remembered as verified."""
+    with _verified_lock:
+        return len(_verified)
+
+
+# ─────────────────────────────── client address ───────────────────────────────
+
+_Network = Union[ipaddress.IPv4Network, ipaddress.IPv6Network]
+
+
+@lru_cache(maxsize=8)
+def _trusted_networks(raw: str) -> Tuple[_Network, ...]:
+    """Parse ``APIOME_TRUSTED_PROXIES`` (comma-separated IPs / CIDRs); bad entries are skipped."""
+    networks: List[_Network] = []
+    for part in (raw or "").split(","):
+        part = part.strip()
+        if not part:
+            continue
+        try:
+            networks.append(ipaddress.ip_network(part, strict=False))
+        except ValueError:
+            continue
+    return tuple(networks)
+
+
+def _is_trusted(address: str, networks: Tuple[_Network, ...]) -> bool:
+    """True when ``address`` is a valid IP inside one of ``networks``."""
+    try:
+        ip = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return any(ip in network for network in networks)
+
+
 def _client_ip(request: Request) -> str:
-    """Best-effort client address (the direct peer; forwarded headers are not
-    trusted to avoid trivial spoofing of the rate-limit key)."""
+    """The client's address for per-address budgets and the access log.
+
+    The direct peer, unless the peer is one of ``APIOME_TRUSTED_PROXIES`` (RCH-5, #7528): then
+    ``X-Forwarded-For`` is read from the right, skipping trusted hops, and the first untrusted
+    address is the client. Values left of it were written by the client and are not believed. A
+    malformed hop ends the walk at the last address known good. With no trusted proxies configured
+    (the default) forwarded headers are ignored, so the key cannot be spoofed.
+
+    Args:
+        request: The incoming request.
+
+    Returns:
+        An IP address, or ``"unknown"`` when the server did not report a peer.
+    """
     client = request.client
-    return client.host if client and client.host else "unknown"
+    peer = client.host if client and client.host else "unknown"
+    networks = _trusted_networks(settings.trusted_proxies or "")
+    if not networks or not _is_trusted(peer, networks):
+        return peer
+    forwarded = request.headers.get("x-forwarded-for") or ""
+    hops = [hop.strip() for hop in forwarded.split(",") if hop.strip()]
+    candidate = peer
+    for hop in reversed(hops):
+        try:
+            ipaddress.ip_address(hop)
+        except ValueError:
+            break
+        candidate = hop
+        if not _is_trusted(hop, networks):
+            break
+    return candidate
 
 
 def _tenant_from_path(path: str) -> str | None:
@@ -139,22 +296,80 @@ def _tenant_from_path(path: str) -> str | None:
     return segments[2]
 
 
+def _presented_credentials(request: Request) -> Tuple[Optional[str], List[str]]:
+    """Split a request's credentials into a bearer token and candidate API keys.
+
+    Returns:
+        ``(bearer, keys)``: the ``Authorization: Bearer`` token (``None`` without one), and the
+        raw keys the request carries — ``X-API-Key``, the password of basic auth (Pact clients,
+        the schema registry) and the bearer token itself (MCP keys travel as bearer tokens).
+    """
+    keys: List[str] = []
+    x_api_key = (request.headers.get("x-api-key") or "").strip()
+    if x_api_key:
+        keys.append(x_api_key)
+    authorization = (request.headers.get("authorization") or "").strip()
+    scheme, _, value = authorization.partition(" ")
+    value = value.strip()
+    bearer: Optional[str] = None
+    if scheme.lower() == "bearer" and value:
+        bearer = value
+        keys.append(value)
+    elif scheme.lower() == "basic" and value:
+        try:
+            _, sep, password = base64.b64decode(value, validate=True).decode("utf-8").partition(":")
+        except (binascii.Error, UnicodeDecodeError, ValueError):
+            sep, password = "", ""
+        if sep and password:
+            keys.append(password)
+    return bearer, keys
+
+
+def _verified_jwt_subject(token: str) -> Optional[str]:
+    """The user of a session JWT that verifies against the signing secret, else ``None``.
+
+    A local signature check (no database), so the middleware can afford it on every request.
+    """
+    from .auth import decode_jwt  # local import: auth → database → this module would be a cycle
+
+    if token.count(".") != 2:
+        return None
+    payload = decode_jwt(token)
+    if not payload:
+        return None
+    subject = payload.get("user_id") or payload.get("sub")
+    return str(subject) if subject else None
+
+
 def resolve_identity(request: Request) -> Tuple[str, bool]:
     """Resolve the rate-limit bucket key and authenticated tier for a request.
 
-    Returns ``(key, is_authenticated)``. The key is prefixed by its source
-    (``key:`` / ``tenant:`` / ``ip:``) so the namespaces never collide.
-    """
-    api_key = request.headers.get("x-api-key")
-    if api_key:
-        digest = hashlib.sha256(api_key.encode("utf-8")).hexdigest()[:16]
-        return f"key:{digest}", True
+    Only a credential the middleware can trust earns the authenticated tier (RCH-5, #7528): a
+    session JWT that verifies locally, or an API key the database verified recently (see
+    :func:`note_verified_credential`). Everything else is public traffic, bucketed by client
+    address (and the tenant slug in the path), so it can neither escape the public limit with a
+    made-up credential nor spend the bucket a tenant's signed-in users share.
 
-    is_authenticated = bool(request.headers.get("authorization"))
+    Returns ``(key, is_authenticated)``. The key is prefixed by its source (``key:`` /
+    ``tenant:`` / ``user:`` / ``ip:``) so the namespaces never collide.
+    """
     tenant = _tenant_from_path(request.url.path)
+    bearer, keys = _presented_credentials(request)
+
+    if bearer:
+        subject = _verified_jwt_subject(bearer)
+        if subject:
+            return (f"tenant:{tenant}", True) if tenant else (f"user:{subject}", True)
+
+    now = time.monotonic()
+    for key in keys:
+        if _is_verified(key, now):
+            return f"key:{_digest(key)}", True
+
+    address = _client_ip(request)
     if tenant:
-        return f"tenant:{tenant}", is_authenticated
-    return f"ip:{_client_ip(request)}", is_authenticated
+        return f"ip:{address}:tenant:{tenant}", False
+    return f"ip:{address}", False
 
 
 class RateLimitMiddleware(BaseHTTPMiddleware):

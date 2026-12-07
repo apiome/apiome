@@ -34,7 +34,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 9 | ☑ | [#7524](https://github.com/apiome/apiome/issues/7524) | RCH-1 | Path link, content-type and copy-from-class routes act on other tenants' rows | M | |
 | 10 | ☑ | [#7526](https://github.com/apiome/apiome/issues/7526) | RCH-3 | MCP catalog and mock write routes have no RBAC check — a Viewer can set credentials,… | L | Viewers must be read-only; add the MCP and mock rows to the role matrix. |
 | 11 | ☑ | [#7527](https://github.com/apiome/apiome/issues/7527) | RCH-4 | Restricted-scope API keys bypass the scope allowlist on Browse optional-auth routes and the… | S | |
-| 12 | ☐ | [#7528](https://github.com/apiome/apiome/issues/7528) | RCH-5 | Global rate limiter is bypassed by any made-up `X-API-Key`, lets one client throttle a… | M | |
+| 12 | ☑ | [#7528](https://github.com/apiome/apiome/issues/7528) | RCH-5 | Global rate limiter is bypassed by any made-up `X-API-Key`, lets one client throttle a… | M | |
 | 13 | ☐ | [#7529](https://github.com/apiome/apiome/issues/7529) | RCH-6 | MCP outbound client can be pointed at loopback and at hostnames that resolve to private… | S | |
 | 14 | ☐ | [#7580](https://github.com/apiome/apiome/issues/7580) | RCB-1 | Public changelogs can expose a private baseline version | M | |
 | 15 | ☐ | [#7581](https://github.com/apiome/apiome/issues/7581) | RCB-2 | A disabled workspace's public content stays visible in Browse | M | |

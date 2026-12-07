@@ -722,6 +722,40 @@ runbook has the Compose form of these steps.
 token under the newest version. Remove the old version once the command reports
 `"tokens_resealed": 0`.
 
+### Rate limits
+
+The REST API limits how many requests each caller may send in a window (60 seconds by default).
+Over the limit it answers `429` with `Retry-After`. Every response carries `X-RateLimit-Limit`,
+`X-RateLimit-Remaining` and `X-RateLimit-Reset`.
+
+A request counts against one of two buckets:
+
+| Bucket | Who | Limit | Counted per |
+| --- | --- | --- | --- |
+| **Authenticated** | A signed-in session whose token verifies, or an API key the API has verified | `APIOME_RATE_LIMIT_AUTHENTICATED_PER_MINUTE` (600) | Workspace for a session, the key itself for an API key |
+| **Public** | Everything else: no credential, an unknown or mistyped key, an expired session | `APIOME_RATE_LIMIT_PUBLIC_PER_MINUTE` (120) | Client address, and the workspace in the path |
+
+- **An API key's first request counts as public.** The limit is checked before the key is looked
+  up. Once the key has been verified, its later requests count against its own authenticated
+  bucket for the next 5 minutes, and the check repeats after that.
+- **Public traffic cannot use up a workspace's budget.** Anonymous callers, made-up keys and junk
+  `Authorization` headers are counted per client address, so they cannot get a workspace's
+  signed-in users throttled.
+- **The counters are per replica.** Each REST process keeps its own, so with several replicas a
+  caller can send up to the limit to each one.
+
+`APIOME_RATE_LIMIT_WINDOW_SECONDS` sets the window and `APIOME_RATE_LIMIT_ENABLED=false` turns the
+limits off.
+
+**Behind a reverse proxy.** By default the client address is the direct peer. Behind a proxy that
+makes every caller share the proxy's address. Set `APIOME_TRUSTED_PROXIES` to the proxy's
+addresses, as comma-separated IPs or CIDRs, for example `172.16.0.0/12`. When a request comes
+from one of them, the API reads `X-Forwarded-For` from the right, skips the trusted hops, and
+uses the first other address as the client. The per-address limits, the sign-in limits and the
+access log's `client` all use that address. The production Compose file sets it to the private
+Docker ranges, since only Caddy and the stack's own services can reach the API there. Never list
+an address that clients can connect from directly, or they can choose their own address.
+
 ## Runbooks
 
 | Runbook | Use it to |
