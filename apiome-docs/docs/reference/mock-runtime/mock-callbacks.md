@@ -194,7 +194,7 @@ The response is the delivery record. The trigger itself fails only on caller err
 
 ### `GET …/{version}/__mock__/callbacks/deliveries`
 
-The runtime's recent delivery records — every attempt, its scheduled delay, and its outcome.
+The recent delivery records **of this version only** — every attempt, its scheduled delay, and its outcome.
 Optional `callback=<name>` and `limit=<n>` narrow the list. This is the assertable form of
 "delivery outcome is visible in mock logs": the same facts the `mock_callback_attempt` and
 `mock_callback_delivery` log lines carry, in a shape a test can read back.
@@ -209,11 +209,11 @@ Optional `callback=<name>` and `limit=<n>` narrow the list. This is the assertab
       "digest": "sha256:…",
       "outcome": "delivered",
       "detail": "Destination accepted the callback with 200.",
-      "destination": "https://hooks.example.com/orders",
+      "destination": "https://hooks.example.com/…",
       "method": "POST",
       "trigger": "POST /orders",
       "status": 200,
-      "session": "ci-42",
+      "session": "5f0c1a9e7b3d2a48",
       "attempts": [
         {"attempt": 1, "delayMs": 0, "status": 503, "error": null, "durationMs": 1.9},
         {"attempt": 2, "delayMs": 100, "status": 200, "error": null, "durationMs": 1.4}
@@ -223,10 +223,16 @@ Optional `callback=<name>` and `limit=<n>` narrow the list. This is the assertab
 }
 ```
 
-Records and log lines carry the destination's origin and path but **never** its query string,
-never header values, and never the payload — a webhook URL routinely carries a token in its query,
-and a mock must not be the thing that writes it to a CI log. The log is in-memory and bounded (100
-records), so observability never becomes a place data accumulates.
+Records and log lines carry the destination's origin but **never** its path (shown as `/…`) or
+query string, never header values, and never the payload — a webhook URL routinely carries a token
+in its path or query, and a mock must not be the thing that writes it to a CI log. `session` is a
+short digest of the caller's `X-Mock-Session` token, never the token itself, which is all that
+protects that caller's stateful session.
+
+Each `(tenant, project, version)` has its own log, so a reader sees only the deliveries of the
+version it is calling, and a busy tenant cannot read or evict anybody else's records. The logs are
+in-memory and bounded (100 records per version, and the 256 most recently used versions), so
+observability never becomes a place data accumulates.
 
 ## Enabling delivery
 

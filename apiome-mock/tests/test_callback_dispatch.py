@@ -15,6 +15,7 @@ from unittest.mock import patch
 import pytest
 from app.mock_callbacks import CALLBACK_FORMAT
 from app.mock_match import MatchContext
+from app.pact_capture import mock_session_digest  # noqa: E402
 
 from apiome_mock.callback_dispatch import (
     CALLBACK_ATTEMPT_HEADER,
@@ -27,6 +28,7 @@ from apiome_mock.callback_dispatch import (
     TransportError,
     build_dispatcher,
     redact_destination,
+    redact_destination_path,
 )
 from apiome_mock.callbacks import CallbackDefinition, parse_callbacks
 
@@ -360,7 +362,8 @@ def test_a_record_carries_the_definition_digest_and_trigger(sleeper: Sleeper) ->
     )
     assert record.digest == definition.digest
     assert record.trigger == "POST /orders"
-    assert record.session == "test-1"
+    assert record.session == mock_session_digest("test-1")
+    assert "test-1" not in str(record.as_dict())
     assert record.delivered is True
 
 
@@ -370,7 +373,7 @@ def test_a_record_redacts_the_destination_query_string(sleeper: Sleeper) -> None
         _definition(),
         DispatchRequest(ctx=_ctx(), destination=f"{DESTINATION}?token=super-secret"),
     )
-    assert record.destination == DESTINATION
+    assert record.destination == "https://hooks.example.com/…"
     assert "super-secret" not in str(record.as_dict())
 
 
@@ -401,3 +404,25 @@ def test_a_misbehaving_transport_becomes_an_outcome_not_an_exception(sleeper: Sl
 
 def test_aclose_is_safe_for_a_transport_that_holds_nothing(sleeper: Sleeper) -> None:
     asyncio.run(_dispatcher(RecordingTransport([200]), sleeper).aclose())
+
+
+def test_the_served_destination_hides_the_path() -> None:
+    assert (
+        redact_destination_path("https://h.example.com:8443/hooks/T0/B0/secret?x=1#f") == "https://h.example.com:8443/…"
+    )
+    assert redact_destination_path("https://h.example.com/") == "https://h.example.com"
+
+
+def test_the_log_is_kept_per_scope_and_a_busy_scope_evicts_only_itself(sleeper: Sleeper) -> None:
+    log = DeliveryLog(max_records=2, max_scopes=2)
+    dispatcher = CallbackDispatcher(transport=RecordingTransport([200] * 10), log=log, sleeper=sleeper)
+    mine, other = ("t1", "p", "v1"), ("t2", "p", "v1")
+    _deliver(dispatcher, _definition(), DispatchRequest(ctx=_ctx(), scope=mine))
+    for _ in range(5):
+        _deliver(dispatcher, _definition(), DispatchRequest(ctx=_ctx(), scope=other))
+    assert [r.id for r in log.recent(scope=mine)] == ["delivery-1"]
+    assert len(log.recent(scope=other)) == 2
+    assert log.recent(scope=("t3", "p", "v1")) == ()
+    # A third scope evicts the least recently used one.
+    _deliver(dispatcher, _definition(), DispatchRequest(ctx=_ctx(), scope=("t3", "p", "v1")))
+    assert log.recent(scope=mine) == ()
