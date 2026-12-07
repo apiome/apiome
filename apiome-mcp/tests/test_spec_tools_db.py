@@ -523,3 +523,55 @@ def test_semantic_search_stops_at_the_paging_depth(seeded: dict[str, Any], pool:
     assert pages[-1]["has_more"] is False and pages[-1]["next_cursor"] is None
     exact = _semantic(legacy_spec_semantic_search_tool, pool, vector, limit=5)
     assert [i for p in pages for i in p["items"]] == exact[0]["items"]
+
+
+# ==================================================================================================
+# A disabled or deleted workspace (#7637)
+# ==================================================================================================
+@pytest.mark.parametrize("state", ["enabled = FALSE", "deleted_at = now()"])
+def test_a_disabled_or_deleted_workspace_loses_its_key_and_its_listings(
+    seeded: dict[str, Any], pool: CountingPool, state: str
+) -> None:
+    """The key stops authenticating and the tenant's specs leave list, project list and tags."""
+    import secrets
+
+    from apiome_mcp.mcp_auth import (
+        MCP_KEY_CACHE,
+        AuthorizationError,
+        hash_mcp_api_key_secret,
+        mcp_key_prefix,
+        validate_mcp_api_key,
+    )
+
+    assert DATABASE_URL
+    catalog = seeded["catalog"]
+    tenant_b = catalog["tenants"][1]
+    ours = {str(p) for p in catalog["projects"][tenant_b]}
+    secret = "mcp_" + secrets.token_urlsafe(40)
+    auth = _callers(catalog)["anonymous"]
+
+    def listed() -> set[str]:
+        pages = _pages(spec_list_tool.build_spec_list_response, pool, limit=100, auth_ctx=auth)
+        return {i["project_id"] for page in pages for i in page["items"]} & ours
+
+    with psycopg.connect(DATABASE_URL) as conn:
+        conn.execute(
+            "INSERT INTO apiome.mcp_api_keys (key_hash, prefix, label, tenant_id) VALUES (%s, %s, 'rcm-6', %s)",
+            (hash_mcp_api_key_secret(secret).decode("ascii"), mcp_key_prefix(secret), tenant_b),
+        )
+        conn.commit()
+    try:
+        assert listed()
+        assert asyncio.run(validate_mcp_api_key(pool, secret)).tenant_id == str(tenant_b)  # type: ignore[arg-type]
+        with psycopg.connect(DATABASE_URL) as conn:
+            conn.execute(f"UPDATE apiome.tenants SET {state} WHERE id = %s", (tenant_b,))
+            conn.commit()
+        assert listed() == set()
+        with pytest.raises(AuthorizationError, match="workspace"):
+            asyncio.run(validate_mcp_api_key(pool, secret))  # type: ignore[arg-type]
+    finally:
+        MCP_KEY_CACHE.clear()
+        with psycopg.connect(DATABASE_URL) as conn:
+            conn.execute("DELETE FROM apiome.mcp_api_keys WHERE tenant_id = %s", (tenant_b,))
+            conn.execute("UPDATE apiome.tenants SET enabled = TRUE, deleted_at = NULL WHERE id = %s", (tenant_b,))
+            conn.commit()

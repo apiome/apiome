@@ -62,7 +62,7 @@ Open a tenant's **⋮** menu in the list:
 | Item | What it does |
 | --- | --- |
 | **Edit Tenant** | Change the name, slug and description, then **click “Save Changes”** |
-| **Disable Tenant** / **Enable Tenant** | A disabled tenant is left out of **Active Tenants**, its workspace API keys stop authenticating against the REST API, and its public content leaves [Browse](#disabled-tenants-in-browse) until it is enabled again |
+| **Disable Tenant** / **Enable Tenant** | A disabled tenant is left out of **Active Tenants**, its workspace API keys stop authenticating against the REST API, its [MCP keys](#disabled-tenants-in-browse) stop working on the next call, and its public content leaves [Browse](#disabled-tenants-in-browse) until it is enabled again |
 | **Delete Tenant** | Deletes the tenant after you type its name to confirm. Every member loses access, and its projects, versions and API keys go with it |
 
 Deleting a tenant also deletes its files from the [document store](./document-store.mdx#deleted-tenants):
@@ -79,6 +79,7 @@ does, but keeps everything so you can enable it again:
 - Its organization page, projects, versions, changelogs and RSS / JSON feeds answer *Not found*.
 - It drops out of catalog search, search suggestions, the home page rails and the directory counts.
 - Its public MCP endpoints and collections leave the MCP catalog, its search and analytics.
+- Its MCP keys are refused on the next call (deleting the tenant does the same), and its specs leave the MCP catalog's `spec.list`, `project.list`, `spec.search` and `spec.list_tags` listings.
 - **Try It** stops relaying requests for its versions.
 
 A Browse server remembers the home page rails and counts for up to two minutes
