@@ -84,3 +84,55 @@ describe('generateExample', () => {
     expect(first).not.toEqual(second);
   });
 });
+
+describe('generateExample resource limits (#7583)', () => {
+  it('clamps a huge minItems to the array cap', () => {
+    const out = generateExample({ type: 'array', minItems: 100_000_000, items: { type: 'string' } }) as unknown[];
+    expect(out.length).toBeLessThanOrEqual(5);
+  });
+
+  it('clamps a huge minLength', () => {
+    const out = generateExample({ type: 'string', minLength: 500_000_000 }) as string;
+    expect(out.length).toBeLessThanOrEqual(1024);
+  });
+
+  it('stops 12-level, 10-way required fan-out with the node budget', () => {
+    const defs: Record<string, unknown> = {};
+    for (let i = 0; i < 12; i++) {
+      const props: Record<string, unknown> = {};
+      for (let j = 0; j < 10; j++) props[`p${j}`] = i < 11 ? { $ref: `#/$defs/S${i + 1}` } : { type: 'string' };
+      defs[`S${i}`] = { type: 'object', required: Object.keys(props), properties: props };
+    }
+    const root = { $defs: defs };
+    const start = Date.now();
+    generateExample({ $ref: '#/$defs/S0' }, root);
+    expect(Date.now() - start).toBeLessThan(2000);
+  });
+
+  it('answers a self-referencing required schema', () => {
+    const root = {
+      components: { schemas: { Node: { type: 'object', required: ['parent'], properties: { parent: { $ref: '#/components/schemas/Node' } } } } },
+    };
+    expect(() => generateExample({ $ref: '#/components/schemas/Node' }, root)).not.toThrow();
+  });
+
+  it('survives cyclic allOf and oneOf', () => {
+    const root = {
+      components: {
+        schemas: {
+          A: { allOf: [{ $ref: '#/components/schemas/B' }] },
+          B: { allOf: [{ $ref: '#/components/schemas/A' }] },
+          C: { oneOf: [{ $ref: '#/components/schemas/C' }] },
+        },
+      },
+    };
+    expect(() => generateExample({ $ref: '#/components/schemas/A' }, root)).not.toThrow();
+    expect(() => generateExample({ $ref: '#/components/schemas/C' }, root)).not.toThrow();
+  });
+
+  it('ignores a non-array required', () => {
+    expect(() =>
+      generateExample({ type: 'object', required: true, properties: { a: { type: 'string' } } })
+    ).not.toThrow();
+  });
+});

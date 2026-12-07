@@ -10,6 +10,20 @@ import { resolveRef } from './operation';
 
 const MAX_DEPTH = 6;
 const MAX_ARRAY_ITEMS = 5;
+/** Hard recursion limit: past it every schema becomes a `null` leaf, required or not. */
+const HARD_DEPTH = 12;
+/** Total schema nodes one `generateExample` call may visit (guards fan-out blow-ups). */
+const MAX_NODES = 5000;
+/** Longest string synthesised to satisfy `minLength`. */
+const MAX_STRING_LENGTH = 1024;
+
+/** Shared, mutable state threaded through one synthesis run. */
+interface SynthContext {
+  /** Remaining node budget; the run returns `null` leaves once it is spent. */
+  nodes: number;
+  /** `$ref` strings currently being expanded; re-entering one yields `null`. */
+  refs: string[];
+}
 
 const FIRST_NAMES = ['Ada', 'Bjarne', 'Grace', 'Linus', 'Margaret', 'Dennis', 'Barbara', 'Ken'];
 const LAST_NAMES = ['Lovelace', 'Stroustrup', 'Hopper', 'Torvalds', 'Hamilton', 'Ritchie', 'Liskov'];
@@ -75,15 +89,21 @@ function derefSchema(schema: unknown, root: unknown): Record<string, unknown> | 
   return resolved;
 }
 
-function mergeAllOf(schema: Record<string, unknown>, root: unknown): Record<string, unknown> {
+function mergeAllOf(
+  schema: Record<string, unknown>,
+  root: unknown,
+  seen: ReadonlySet<string> = new Set()
+): Record<string, unknown> {
   const merged: Record<string, unknown> = { ...schema };
   delete merged.allOf;
   const props: Record<string, unknown> = { ...(merged.properties as Record<string, unknown> | undefined) };
-  const required: string[] = [...((merged.required as string[] | undefined) ?? [])];
+  const required: string[] = Array.isArray(merged.required) ? merged.required.map(String) : [];
   for (const subNode of (schema.allOf as unknown[]) ?? []) {
+    const ref = isObject(subNode) && typeof subNode.$ref === 'string' ? subNode.$ref : null;
+    if (ref && seen.has(ref)) continue; // cyclic allOf
     let sub = derefSchema(subNode, root);
     if (!sub) continue;
-    if (Array.isArray(sub.allOf)) sub = mergeAllOf(sub, root);
+    if (Array.isArray(sub.allOf)) sub = mergeAllOf(sub, root, ref ? new Set([...seen, ref]) : seen);
     if (sub.type && !merged.type) merged.type = sub.type;
     if (isObject(sub.properties)) Object.assign(props, sub.properties);
     if (Array.isArray(sub.required)) required.push(...sub.required.map(String));
@@ -101,7 +121,8 @@ function clampString(value: string, schema: Record<string, unknown>): string {
   const minLen = schema.minLength;
   const maxLen = schema.maxLength;
   if (typeof minLen === 'number' && out.length < minLen) {
-    out = (out + 'x'.repeat(minLen)).slice(0, minLen);
+    const target = Math.min(minLen, MAX_STRING_LENGTH);
+    out = (out + 'x'.repeat(target)).slice(0, target);
   }
   if (typeof maxLen === 'number' && out.length > maxLen) {
     out = out.slice(0, maxLen);
@@ -173,18 +194,18 @@ function genObject(
   seed: number,
   field: string,
   depth: number,
-  rng: SeededRng
+  ctx: SynthContext
 ): Record<string, unknown> {
   const result: Record<string, unknown> = {};
   const properties = { ...((schema.properties as Record<string, unknown> | undefined) ?? {}) };
-  const required = new Set((schema.required as string[] | undefined) ?? []);
+  const required = new Set(Array.isArray(schema.required) ? schema.required.map(String) : []);
   const entries =
     depth >= MAX_DEPTH
       ? Object.entries(properties).filter(([name]) => required.has(name))
       : Object.entries(properties);
 
   for (const [propName, propSchema] of entries) {
-    result[propName] = generateExample(propSchema, root, { seed, field: propName, depth: depth + 1 });
+    result[propName] = generateExample(propSchema, root, { seed, field: propName, depth: depth + 1, ctx });
   }
 
   if (Object.keys(properties).length === 0 && isObject(schema.additionalProperties)) {
@@ -192,6 +213,7 @@ function genObject(
       seed,
       field: 'value',
       depth: depth + 1,
+      ctx,
     });
   }
   return result;
@@ -203,18 +225,22 @@ function genArray(
   seed: number,
   field: string,
   depth: number,
-  rng: SeededRng
+  rng: SeededRng,
+  ctx: SynthContext
 ): unknown[] {
   const minItems = typeof schema.minItems === 'number' ? schema.minItems : 1;
   const maxItems =
     typeof schema.maxItems === 'number'
       ? Math.min(schema.maxItems, MAX_ARRAY_ITEMS)
       : Math.min(minItems || 1, MAX_ARRAY_ITEMS);
-  const count = Math.max(minItems, Math.min(maxItems, rng.int(1, Math.max(1, maxItems))));
+  const count = Math.min(
+    MAX_ARRAY_ITEMS,
+    Math.max(minItems, Math.min(maxItems, rng.int(1, Math.max(1, maxItems))))
+  );
   const items = schema.items;
   if (!items) return [];
   return Array.from({ length: count }, (_, index) =>
-    generateExample(items, root, { seed, field: `${field}[${index}]`, depth: depth + 1 })
+    generateExample(items, root, { seed, field: `${field}[${index}]`, depth: depth + 1, ctx })
   );
 }
 
@@ -222,6 +248,8 @@ export interface GenerateExampleOptions {
   seed?: number;
   field?: string;
   depth?: number;
+  /** Internal: shared budget and `$ref` stack; callers leave it unset. */
+  ctx?: SynthContext;
 }
 
 /**
@@ -233,6 +261,27 @@ export function generateExample(
   schemaNode: unknown,
   root: unknown = null,
   options: GenerateExampleOptions = {}
+): unknown {
+  const ctx = options.ctx ?? { nodes: MAX_NODES, refs: [] };
+  const depth = options.depth ?? 0;
+  if (depth >= HARD_DEPTH || --ctx.nodes < 0) return null;
+
+  const ref = isObject(schemaNode) && typeof schemaNode.$ref === 'string' ? schemaNode.$ref : null;
+  if (ref === null) return synthesize(schemaNode, root, options, ctx);
+  if (ctx.refs.includes(ref)) return null; // recursive $ref: stop at the re-entry
+  ctx.refs.push(ref);
+  try {
+    return synthesize(schemaNode, root, options, ctx);
+  } finally {
+    ctx.refs.pop();
+  }
+}
+
+function synthesize(
+  schemaNode: unknown,
+  root: unknown,
+  options: GenerateExampleOptions,
+  ctx: SynthContext
 ): unknown {
   const seed = options.seed ?? 0;
   const field = options.field ?? 'root';
@@ -267,17 +316,17 @@ export function generateExample(
     if (Array.isArray(branches) && branches.length > 0) {
       const branch = derefSchema(branches[0], specRoot);
       if (branch) {
-        return generateExample(branch, specRoot, { seed, field, depth: depth + 1 });
+        return generateExample(branch, specRoot, { seed, field, depth: depth + 1, ctx });
       }
     }
   }
 
   const jtype = schemaType(schema);
   if (jtype === 'object' || 'properties' in schema) {
-    return genObject(schema, specRoot, seed, field, depth, rng);
+    return genObject(schema, specRoot, seed, field, depth, ctx);
   }
   if (jtype === 'array') {
-    return genArray(schema, specRoot, seed, field, depth, rng);
+    return genArray(schema, specRoot, seed, field, depth, rng, ctx);
   }
   if (jtype === 'boolean') return rng.bool();
   if (jtype === 'integer') return genNumber(schema, rng, true);
