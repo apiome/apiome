@@ -210,10 +210,13 @@ Two backup kinds, both AES-256-GCM encrypted at rest and mirrored off-site:
 
 - **Logical, scoped** (`--tenant`/`--project`) — exports the event/snapshot model
   (`class_schema`, `data_record`, `data_snapshot`) as a JSON dataset. This is what PITR replays.
-- **Full cluster** (`--full`) — a whole-database `pg_dump` (custom format) for total-loss DR.
+- **Full database** (`--full`) — a `pg_dump` (custom format) of the connected database for
+  total-loss DR. Roles and other cluster-wide objects are not included (see the runbook).
 
 Each backup writes the (encrypted) artifact plus a plaintext `*.manifest.json` sidecar recording
-scope, size, SHA-256 integrity, encryption status, recovery-point marker, and row counts.
+scope, size, SHA-256 integrity, encryption status, recovery-point marker, and row counts. A full
+backup's manifest records every table's row count and the migration history from the same
+snapshot `pg_dump` read, so a drill can check a restore against them.
 
 ```
 backup dump   [--out <dir>] [--full]        Dump the DB to a dated .sql file; when a prior-day
@@ -226,12 +229,19 @@ backup restore <id> --sandbox <schema>
               [--as-of <iso8601>] [--out <dir>] [--encrypt-key-file <path>]
                                             Restore into an isolated sandbox schema (PITR
                                             with --as-of); never touches the live apiome schema
+backup decrypt <id> --to <file> [--out <dir>] [--encrypt-key-file <path>]
+                                            Verify SHA-256 + key, then stream the plaintext to a
+                                            new file (mode 0600); a full backup becomes an
+                                            archive for pg_restore
 backup prune  [--keep-days N] [--keep-last N] [--out <dir>]
                                             Delete backups that have aged out of retention
-backup drill  [--backup-id <id>] [--sandbox <schema>] [--as-of <iso8601>]
+backup drill  [--backup-id <id>] [--full] [--sandbox <schema>]
+              [--scratch-database <name>] [--as-of <iso8601>]
               [--rto-target-minutes N] [--rpo-target-minutes N]
-                                            Restore to a throwaway sandbox, verify, measure
-                                            RPO/RTO, then tear it down (pass/warn/fail)
+                                            Restore to a throwaway sandbox schema (logical) or
+                                            scratch database (full, via pg_restore), verify
+                                            against the manifest, measure RPO/RTO, then tear it
+                                            down (pass/warn/fail)
 ```
 
 Configuration is via env (or flags): `APIOME_BACKUP_DIR`, `APIOME_BACKUP_OFFSITE_DIR`,
@@ -259,6 +269,12 @@ apiome-db backup restore tenant-acme-corp-20260623T094730Z \
 
 # Prove restorability and measure RPO/RTO.
 apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60
+apiome-db backup drill --full --rto-target-minutes 30
+
+# Total loss: decrypt the newest full backup and pg_restore it into a new database.
+apiome-db backup decrypt full-20260623T020000Z --to /secure/restore/apiome.dump
+createdb apiome_restore
+pg_restore --exit-on-error --dbname=apiome_restore /secure/restore/apiome.dump
 ```
 
 Scheduling uses [`scripts/backup/scheduled-backup.sh`](./scripts/backup/scheduled-backup.sh)

@@ -8,8 +8,10 @@
 import type pg from "pg";
 
 import type { ConnectionOptions } from "../db.js";
+import type { BackupManifest } from "../backup/manifest.js";
 import { CliError } from "../errors.js";
 import { note, printRecord, printRows, type OutputMode } from "../output.js";
+import { decryptBackupToFile, defaultScratchDatabase } from "../backup/full.js";
 import {
   createBackupArtifacts,
   defaultBackupDir,
@@ -210,63 +212,109 @@ export async function runBackupPrune(opts: PruneOptions, mode: OutputMode): Prom
 
 export type DrillOptions = {
   backupId?: string;
+  /** Drill the newest full backup instead of the newest logical one. */
+  full?: boolean;
   outDir?: string;
   keyFile?: string;
   sandbox?: string;
+  scratchDatabase?: string;
   asOf?: string;
   rtoTargetMinutes?: number;
   rpoTargetMinutes?: number;
 };
 
+/** Pick the backup a drill runs against: `--backup-id`, else the newest full or logical one. */
+function selectDrillBackup(backups: BackupManifest[], opts: DrillOptions, dir: string): BackupManifest {
+  if (opts.backupId) {
+    const found = backups.find((b) => b.id === opts.backupId);
+    if (!found) throw new CliError(`No backup with id "${opts.backupId}" in ${dir}.`);
+    return found;
+  }
+  const found = opts.full
+    ? backups.find((b) => b.kind === "full")
+    : (backups.find((b) => b.kind !== "full") ?? backups[0]);
+  if (!found) {
+    throw new CliError(`No ${opts.full ? "full " : ""}backups found in ${dir} to drill against.`, {
+      hint: `Create one first: \`apiome-db backup create ${opts.full ? "--full" : "--tenant <slug>"}\`.`,
+    });
+  }
+  return found;
+}
+
 export async function runBackupDrill(
   client: pg.Client,
+  conn: ConnectionOptions,
   opts: DrillOptions,
   mode: OutputMode,
 ): Promise<void> {
   const dir = opts.outDir ?? defaultBackupDir();
-  const backups = await listBackups(dir);
-  if (backups.length === 0) {
-    throw new CliError(`No backups found in ${dir} to drill against.`, {
-      hint: "Create one first: `apiome-db backup create --tenant <slug>`.",
-    });
-  }
-  const manifest = opts.backupId
-    ? backups.find((b) => b.id === opts.backupId)
-    : backups.find((b) => b.kind !== "full") ?? backups[0];
-  if (!manifest) {
-    throw new CliError(`No backup with id "${String(opts.backupId)}" in ${dir}.`);
-  }
-  if (manifest.kind === "full") {
-    throw new CliError("DR drills run against logical (tenant/project) backups, not full pg_dump archives.");
-  }
+  const manifest = selectDrillBackup(await listBackups(dir), opts, dir);
   const key = await resolveBackupKey(opts.keyFile);
   const sandbox = opts.sandbox ?? `dr_drill_${manifest.id.replace(/[^a-z0-9_]/gi, "_").toLowerCase()}`.slice(0, 48);
-  const startedAt = new Date();
   const result = await runDrill(client, {
     dir,
     manifest,
     key,
     sandboxSchema: sandbox,
+    scratchDatabase: opts.scratchDatabase ?? defaultScratchDatabase(manifest.id),
+    conn,
     asOf: parseAsOf(opts.asOf),
-    startedAt,
-    now: new Date(),
     rtoTargetSeconds: opts.rtoTargetMinutes !== undefined ? opts.rtoTargetMinutes * 60 : undefined,
     rpoTargetSeconds: opts.rpoTargetMinutes !== undefined ? opts.rpoTargetMinutes * 60 : undefined,
   });
 
+  if (result.summary.result === "fail") process.exitCode = 1;
   if (mode.json) {
     printRecord(mode, result);
-    if (result.summary.result === "fail") process.exitCode = 1;
     return;
   }
-  note(`DR drill for backup ${result.backupId}:`);
-  note(`  records restored: ${result.restore.recordsRestored}`);
+  note(`DR drill for ${result.kind} backup ${result.backupId}:`);
+  if (result.restore) {
+    note(`  records restored: ${result.restore.recordsRestored}`);
+  } else {
+    note(`  restored into:    scratch database "${String(result.scratchDatabase)}" (dropped)`);
+    note(`  rows restored:    ${result.summary.recordsRestored}`);
+  }
+  for (const check of result.checks) {
+    note(`  ${check.ok ? "ok  " : "FAIL"} ${check.name}: expected ${check.expected}, got ${check.actual}`);
+  }
   note(`  measured RTO:     ${result.summary.rtoLabel}`);
   note(`  recovery-point:   ${result.summary.rpoLabel ?? "n/a"}`);
   note(`  result:           ${result.summary.result.toUpperCase()}`);
   if (result.summary.result === "fail") {
-    process.exitCode = 1;
-    note("Drill FAILED: restored state did not verify.");
+    note("Drill FAILED: the restored data does not match the backup's manifest.");
+  }
+}
+
+export type DecryptOptions = {
+  backupId: string;
+  to: string;
+  outDir?: string;
+  keyFile?: string;
+};
+
+/**
+ * `backup decrypt <id> --to <file>` — verify a backup's SHA-256 and write its plaintext (for a full
+ * backup, the archive to hand to `pg_restore`) to a new file with mode 0600.
+ */
+export async function runBackupDecrypt(opts: DecryptOptions, mode: OutputMode): Promise<void> {
+  const dir = opts.outDir ?? defaultBackupDir();
+  const manifest = (await listBackups(dir)).find((b) => b.id === opts.backupId);
+  if (!manifest) {
+    throw new CliError(`No backup with id "${opts.backupId}" in ${dir}.`, {
+      hint: "Run `apiome-db backup list` to see available backups.",
+    });
+  }
+  const key = manifest.encrypted ? await resolveBackupKey(opts.keyFile) : null;
+  const result = await decryptBackupToFile(dir, manifest, key, opts.to);
+  if (mode.json) {
+    printRecord(mode, result);
+    return;
+  }
+  note(`Backup ${manifest.id} verified (SHA-256)${result.decrypted ? " and decrypted" : ""}.`);
+  note(`  written to: ${result.path} (${result.bytes} bytes, mode 0600)`);
+  if (manifest.kind === "full") {
+    note(`  restore:    pg_restore --dbname=<empty database> ${result.path}`);
   }
 }
 

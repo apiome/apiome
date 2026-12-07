@@ -478,7 +478,7 @@ apiKeysCmd
 // ───────────────────────────── backup ────────────────────────────
 const backupCmd = program
   .command("backup")
-  .description("Dump, create, list, restore, prune, and drill database backups (logical + PITR)");
+  .description("Dump, create, list, restore, decrypt, prune, and drill database backups (logical + PITR)");
 
 backupCmd
   .command("dump")
@@ -558,6 +558,20 @@ backupCmd
   });
 
 backupCmd
+  .command("decrypt <backup-id>")
+  .description("Verify a backup's SHA-256 and write its plaintext to a new file (mode 0600); a full backup becomes a pg_restore archive")
+  .requiredOption("--to <file>", "File to write (must not exist)")
+  .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
+  .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
+  .action(async (backupId: string, opts, cmd: Command) => {
+    const g = cmd.optsWithGlobals() as GlobalOpts;
+    await backup.runBackupDecrypt(
+      { backupId, to: opts.to, outDir: opts.out, keyFile: opts.encryptKeyFile },
+      modeOf(g),
+    );
+  });
+
+backupCmd
   .command("prune")
   .description("Delete backups that have aged out of the retention policy")
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
@@ -577,11 +591,15 @@ backupCmd
 
 backupCmd
   .command("drill")
-  .description("Restore a backup into a throwaway sandbox, verify it, and measure RPO/RTO")
-  .option("--backup-id <id>", "Backup to drill (default: newest logical backup)")
+  .description(
+    "Restore a backup into a throwaway sandbox schema (logical) or scratch database (full), verify it against its manifest, and measure RPO/RTO",
+  )
+  .option("--backup-id <id>", "Backup to drill (default: newest logical backup, or newest full with --full)")
+  .option("--full", "Drill the newest full backup (pg_restore into a scratch database)", false)
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
-  .option("--sandbox <schema>", "Sandbox schema name (default: derived from the backup id)")
+  .option("--sandbox <schema>", "Logical backups: sandbox schema name (default: derived from the backup id)")
+  .option("--scratch-database <name>", "Full backups: scratch database to create and drop (default: derived from the backup id)")
   .option("--as-of <timestamp>", "Recover state as of an ISO 8601 instant (default: latest)")
   .option("--rto-target-minutes <n>", "Warn if measured restore time exceeds N minutes")
   .option("--rpo-target-minutes <n>", "Warn if the recovery-point age exceeds N minutes")
@@ -590,8 +608,11 @@ backupCmd
     await withClient(connectionOf(g), (client) =>
       backup.runBackupDrill(
         client,
+        connectionOf(g),
         {
           backupId: opts.backupId,
+          full: Boolean(opts.full),
+          scratchDatabase: opts.scratchDatabase,
           outDir: opts.out,
           keyFile: opts.encryptKeyFile,
           sandbox: opts.sandbox,
