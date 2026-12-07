@@ -568,3 +568,20 @@ def _fresh_document_store():
     set_document_store(None)
     yield
     set_document_store(None)
+
+
+@pytest.fixture(autouse=True)
+def _mcp_integration_tests_may_use_loopback(request, monkeypatch):
+    """Let the MCP integration tests reach their in-process loopback servers (#7529).
+
+    The MCP outbound client refuses loopback / private targets unless
+    ``APIOME_SSRF_ALLOW_PRIVATE`` is on. The ``test_mcp_*_integration`` modules (and the MCP
+    emitter round trip) talk to a real server on 127.0.0.1, so they run with it on; every other
+    test keeps the production default.
+    """
+    name = request.module.__name__.rsplit(".", 1)[-1]
+    if name.startswith("test_mcp_") and (name.endswith("_integration") or name == "test_mcp_emitter"):
+        from app.config import settings
+
+        monkeypatch.setattr(settings, "ssrf_allow_private", True)
+    yield

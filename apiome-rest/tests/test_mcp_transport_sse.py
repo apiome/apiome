@@ -312,12 +312,16 @@ async def test_an_auth_challenge_on_the_stream_surfaces_as_auth_required() -> No
     assert exc.value.www_authenticate == 'Bearer realm="mcp"'
 
 
-def test_the_streamable_http_security_rules_apply() -> None:
+def test_the_streamable_http_security_rules_apply(monkeypatch) -> None:
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
     with pytest.raises(McpTransportError, match="plaintext"):
         LegacySseTransport("http://mcp.example.com/sse")
     with pytest.raises(McpSsrfError):
         LegacySseTransport("https://10.0.0.5/sse")
-    LegacySseTransport("http://127.0.0.1:9000/sse")  # loopback stays allowed
+    with pytest.raises(McpSsrfError):
+        LegacySseTransport("http://127.0.0.1:9000/sse")  # loopback refused unless allowed
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", True)
+    LegacySseTransport("http://127.0.0.1:9000/sse")
 
 
 # ===========================================================================

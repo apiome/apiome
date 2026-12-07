@@ -575,8 +575,9 @@ async def test_context_manager_closes_session_on_exit():
 # ===========================================================================
 
 
-def test_plain_http_to_loopback_is_allowed():
-    # Local reference servers run http:// on loopback — must be permitted.
+def test_plain_http_to_loopback_is_allowed(monkeypatch):
+    # Local reference servers run http:// on loopback — permitted under APIOME_SSRF_ALLOW_PRIVATE.
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", True)
     for host in ("http://127.0.0.1:9000/mcp", "http://localhost:9000/mcp", "http://[::1]:9000/mcp"):
         t = StreamableHttpTransport(host)
         assert t.url == host
@@ -626,11 +627,35 @@ def test_private_ip_endpoint_allowed_with_opt_in():
     assert t.url == "https://10.0.0.5/mcp"
 
 
-def test_loopback_ip_is_exempt_from_ssrf_guard():
-    # Loopback is the local reference-server case; never an SSRF block.
-    for url in ("http://127.0.0.1:9000/mcp", "http://[::1]:9000/mcp"):
-        t = StreamableHttpTransport(url)
-        assert t.url == url
+def test_loopback_ip_is_exempt_from_ssrf_guard_only_when_private_allowed(monkeypatch):
+    # #7529: loopback is refused by default and permitted under APIOME_SSRF_ALLOW_PRIVATE.
+    urls = ("http://127.0.0.1:9000/mcp", "http://[::1]:9000/mcp", "http://localhost:9000/mcp")
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
+    for url in urls:
+        with pytest.raises(McpSsrfError) as info:
+            StreamableHttpTransport(url)
+        assert info.value.reason == "loopback"
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", True)
+    for url in urls:
+        assert StreamableHttpTransport(url).url == url
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
+    assert StreamableHttpTransport(urls[0], allow_private_network=True).url == urls[0]
+
+
+def test_hostname_resolving_to_private_address_is_refused(monkeypatch):
+    # #7529: only IP literals used to be classified; a name with a 10.x / metadata A record passed.
+    import socket
+
+    monkeypatch.setattr("app.config.settings.ssrf_allow_private", False)
+    for address, reason in (("10.1.2.3", "private"), ("169.254.169.254", "link-local")):
+        monkeypatch.setattr(
+            socket, "getaddrinfo", lambda *a, _ip=address, **k: [(2, 1, 6, "", (_ip, 0))]
+        )
+        with pytest.raises(McpSsrfError) as info:
+            StreamableHttpTransport("https://sneaky.example/mcp")
+        assert info.value.reason == reason
+    monkeypatch.setattr(socket, "getaddrinfo", lambda *a, **k: [(2, 1, 6, "", ("93.184.216.34", 0))])
+    StreamableHttpTransport("https://ok.example/mcp")
 
 
 def test_public_ip_and_hostname_endpoints_pass_ssrf_guard():

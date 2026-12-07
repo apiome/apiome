@@ -57,6 +57,14 @@ the local stack, use Apiome's own MCP server.
 5. **Click “Discover →”.** When it finishes, the dialog says the server is cataloged — **click “View
    endpoint”**.
 
+:::note Local and private servers
+Apiome's API server makes the discovery, test and OAuth calls, so it refuses an endpoint whose
+host is — or resolves to — a loopback, private, link-local (cloud metadata) or reserved address.
+That includes `localhost`, `127.0.0.1`, `10.x` and a hostname whose DNS record points there, and
+the OAuth `token_endpoint` and `registration_endpoint` a server advertises. The address is checked
+again on every request. On a deployment you run yourself, set `APIOME_SSRF_ALLOW_PRIVATE=true` to allow them (add it to `apiome-rest/.env` for the local stack).
+:::
+
 If discovery fails, read the reason, then **“Discard”** (which removes the server) or **“Add this
 server anyway”**. **“← Back”** returns to the form and removes a server you did not keep.
 
