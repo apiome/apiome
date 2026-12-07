@@ -82,11 +82,10 @@ No message contains the key, its hash or its prefix.
 ## Mounting it (AGX-2.1)
 
 The agent runtime ([`apiome_mcp.agent_server.build_agent_server`](../src/apiome_mcp/agent_server.py),
-served at `/agent/mcp`) mounts it, after the bearer stash and before the AGX-3.2 quota middleware:
+served at `/agent/mcp`) mounts it, after the protocol-version gate and before the AGX-3.2 quota middleware:
 
 ```python
 agent_mcp = FastMCP("Apiome agent runtime", lifespan=agent_lifespan, providers=[AgentToolsetProvider(proxy)])
-agent_mcp.add_middleware(StashHttpBearerInToolContextMiddleware())
 agent_mcp.add_middleware(AgentAccessMiddleware())  # enabled tools read from AGX-1.2 curation
 agent_mcp.add_middleware(AgentQuotaMiddleware(guard=AgentQuotaGuard.from_settings(settings)))
 ```

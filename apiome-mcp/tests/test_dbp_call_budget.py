@@ -41,7 +41,6 @@ from apiome_mcp.audit_writer import AuditWriter, register_audit_writer, unregist
 from apiome_mcp.capability_middleware import CapabilityCallGateMiddleware
 from apiome_mcp.catalog_key_gate import McpKeyRequiredMiddleware
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY, get_db_pool
-from apiome_mcp.http_credential_middleware import StashHttpBearerInToolContextMiddleware
 from apiome_mcp.mcp_auth import hash_mcp_api_key_secret, validate_mcp_api_key
 
 CATALOG_SECRET = "apiome_mcp_" + "c" * 40
@@ -123,7 +122,6 @@ def _catalog_app(pool: CountingPool) -> FastMCP:
     app = FastMCP("budget-probe", lifespan=_lifespan)
     app.add_middleware(CapabilityCallGateMiddleware())
     app.add_middleware(McpKeyRequiredMiddleware())
-    app.add_middleware(StashHttpBearerInToolContextMiddleware())
 
     @app.tool(name="ping")
     async def ping(ctx: Context) -> str:

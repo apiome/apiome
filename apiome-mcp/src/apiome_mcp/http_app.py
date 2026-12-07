@@ -22,7 +22,6 @@ from starlette.middleware import Middleware as StarletteMiddleware
 from starlette.routing import Mount
 
 from apiome_mcp.agent_server import AGENT_MCP_MOUNT
-from apiome_mcp.http_credential_middleware import HttpCredentialExtractionMiddleware
 from apiome_mcp.protocol_version_gate import ProtocolVersionGateMiddleware
 
 __all__ = ["MCP_PATH", "build_http_app"]
@@ -41,7 +40,7 @@ def build_http_app(catalog: FastMCP, agent: FastMCP | None) -> Starlette:
     Returns:
         The ASGI app to run with Uvicorn (``lifespan="on"``).
     """
-    middleware = [StarletteMiddleware(HttpCredentialExtractionMiddleware)]
+    middleware: list[StarletteMiddleware] = []
     catalog_app = catalog.http_app(path=MCP_PATH, transport="streamable-http", middleware=middleware)
     if agent is None:
         return catalog_app

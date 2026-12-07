@@ -16,7 +16,6 @@ from mcp import McpError
 from pydantic import SecretStr
 
 from apiome_mcp.catalog_key_gate import MCP_KEY_REJECTED_CODE, McpKeyRequiredMiddleware
-from apiome_mcp.http_credential_middleware import StashHttpBearerInToolContextMiddleware
 from apiome_mcp.mcp_auth import McpAuthContext, require_mcp_auth
 
 _SECRET = "mcp_live_0123456789abcdef"
@@ -30,7 +29,6 @@ def _gated_server() -> FastMCP:
     """Two tools behind the gate: one keyless in signature (like ``spec.search``), one keyed."""
     server = FastMCP("gate-probe")
     server.add_middleware(McpKeyRequiredMiddleware())
-    server.add_middleware(StashHttpBearerInToolContextMiddleware())
 
     @server.tool
     async def public_probe() -> str:

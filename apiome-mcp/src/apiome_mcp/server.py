@@ -29,7 +29,6 @@ from apiome_mcp.contract_tools import (
 )
 from apiome_mcp.database_pool import MCP_DB_POOL_KEY, create_async_pool, get_db_pool, ping_pool
 from apiome_mcp.export_tools import build_export_targets_response, build_version_export_response
-from apiome_mcp.http_credential_middleware import StashHttpBearerInToolContextMiddleware
 from apiome_mcp.logging_config import configure_logging
 from apiome_mcp.mcp_auth import McpAuthContext, require_mcp_auth
 from apiome_mcp.pact_tools import (
@@ -104,7 +103,6 @@ mcp = FastMCP("Apiome", lifespan=database_lifespan)
 mcp.add_middleware(CapabilityCallGateMiddleware())
 mcp.add_middleware(RegistryFailClosedMiddleware())
 mcp.add_middleware(McpKeyRequiredMiddleware())
-mcp.add_middleware(StashHttpBearerInToolContextMiddleware())
 
 
 @mcp.custom_route("/health", methods=["GET"])
