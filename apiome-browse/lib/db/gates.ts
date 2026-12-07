@@ -22,3 +22,38 @@ export const LIVE_OWNER_GATES = `t.deleted_at IS NULL
  * "latest" (`id` only breaks a tie, as in the summary table).
  */
 export const NEWEST_VERSION_ORDER = 'v.published_at DESC NULLS LAST, v.created_at DESC, v.id DESC';
+
+/**
+ * The stored changelog aliased `vc` may be shown with its version (RCB-1, #7580): it is an initial
+ * publication (no baseline), or its baseline is itself a published, public, live version. A public
+ * version whose changelog diffs against a private (or since deleted / unpublished) baseline would
+ * otherwise reveal that baseline's label and contents, so such a row is treated as not classified
+ * yet ("pending"). Put it in the `ON` clause of the `version_changelogs` join.
+ *
+ * @param vc - The alias of the `version_changelogs` row.
+ * @returns A boolean SQL expression.
+ */
+export function publicChangelogBaselineGate(vc = 'vc'): string {
+  return `(${vc}.baseline_revision_id IS NULL
+            OR EXISTS (SELECT 1 FROM apiome.versions blg
+                        WHERE blg.id = ${vc}.baseline_revision_id
+                          AND blg.published = true
+                          AND blg.visibility = 'public'
+                          AND blg.deleted_at IS NULL))`;
+}
+
+/**
+ * A changelog payload with every entry's `before` / `after` snapshots removed (RCB-1, #7580). No
+ * Browse screen prints them, and they can carry a whole removed operation or schema.
+ *
+ * @param payload - A `jsonb` changelog payload expression (e.g. `vc.changelog_json`).
+ * @returns A `jsonb` expression: the payload, its `entries` stripped when they are an array.
+ */
+export function changelogWithoutSnapshotsSql(payload: string): string {
+  return `CASE WHEN jsonb_typeof(${payload} -> 'entries') = 'array'
+               THEN jsonb_set(${payload}, '{entries}', COALESCE((
+                      SELECT jsonb_agg(se.entry - 'before' - 'after' ORDER BY se.ord)
+                        FROM jsonb_array_elements(${payload} -> 'entries') WITH ORDINALITY AS se(entry, ord)
+                    ), '[]'::jsonb))
+               ELSE ${payload} END`;
+}

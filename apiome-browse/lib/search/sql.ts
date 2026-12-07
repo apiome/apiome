@@ -28,6 +28,7 @@
  */
 
 import { cardFactsJoinSql } from '../cardFacts';
+import { publicChangelogBaselineGate } from '../db/gates';
 import { PORTAL_PRODUCT_ROW_GATES } from '../products/sql';
 import { HIT_KIND_WEIGHT, type HitKind } from './kinds';
 import type { SearchRequest } from './params';
@@ -435,7 +436,8 @@ function unescapedPointer(expr: string): string {
 /**
  * Classified changelog entries (CTG-3.2): one hit per entry of `version_changelogs.changelog_json`
  * for every version in scope. A version with no classification row (or a row whose payload has no
- * `entries` array — initial publications, failed runs) joins to nothing and contributes no hits.
+ * `entries` array — initial publications, failed runs), or whose baseline is not public (#7580),
+ * joins to nothing and contributes no hits.
  *
  * Unknown stored severities fold into `docs-only`, as the Changes tab does. Words match the summary,
  * the pointer and path group (escaped and unescaped), the rule id and the change kind. The rank puts severity
@@ -465,7 +467,8 @@ const changeMember: MemberBuilder = ({ request, params }) => {
              COALESCE(NULLIF(TRIM(ch.summary), ''), ch.pointer) AS name_key,
              ch.severity
       FROM sv
-      JOIN apiome.version_changelogs vc ON vc.published_revision_id = sv.version_pk
+      JOIN apiome.version_changelogs vc
+        ON vc.published_revision_id = sv.version_pk AND ${publicChangelogBaselineGate('vc')}
       CROSS JOIN LATERAL jsonb_array_elements(
         CASE WHEN jsonb_typeof(vc.changelog_json -> 'entries') = 'array'
              THEN vc.changelog_json -> 'entries' ELSE '[]'::jsonb END

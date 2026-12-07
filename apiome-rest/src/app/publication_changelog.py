@@ -46,6 +46,18 @@ def initial_publication_changelog_json(
     }
 
 
+def is_public_version(version: Optional[Dict[str, Any]]) -> bool:
+    """True when a version row is ``visibility = 'public'`` (its changelog is anonymously readable).
+
+    Args:
+        version: A ``versions`` row (``get_version_by_id``), or ``None``.
+
+    Returns:
+        Whether the row's ``visibility`` is ``public``.
+    """
+    return str((version or {}).get("visibility") or "").lower() == "public"
+
+
 def generate_version_changelog_on_publish(
     *,
     tenant_slug: str,
@@ -123,8 +135,13 @@ def _generate_version_changelog_on_publish_impl(
         return
 
     to_label = str(version.get("version_id") or "—")
+    # A public version's changelog is served anonymously by Browse, so its baseline must be public
+    # too: diffing against a private ancestor would publish that ancestor's contents (RCB-1, #7580).
     baseline_revision_id = db.get_prior_published_baseline_revision_id(
-        project_id, tenant_id, published_revision_id
+        project_id,
+        tenant_id,
+        published_revision_id,
+        public_only=is_public_version(version),
     )
 
     if not baseline_revision_id:
@@ -222,7 +239,20 @@ def backfill_latest_version_changelogs(
         Summary dict with ``processed``, ``ready``, ``initial``, ``failed`` counts
         and a ``failures`` list of ``{projectId, revisionId, error}``.
     """
-    candidates = db.list_projects_needing_changelog_backfill(limit=limit)
+    return _regenerate_rows(db.list_projects_needing_changelog_backfill(limit=limit))
+
+
+def _regenerate_rows(candidates: Any) -> Dict[str, Any]:
+    """Run the publish hook for each candidate row and tally the stored outcome.
+
+    Args:
+        candidates: Rows with ``tenant_id``, ``tenant_slug``, ``project_id`` and
+            ``published_revision_id``.
+
+    Returns:
+        Summary dict with ``processed``, ``ready``, ``initial``, ``failed`` counts and a
+        ``failures`` list of ``{projectId, revisionId, error}``.
+    """
     summary: Dict[str, Any] = {
         "processed": 0,
         "ready": 0,
@@ -269,3 +299,23 @@ def backfill_latest_version_changelogs(
                 }
             )
     return summary
+
+
+def reclassify_public_changelogs_with_hidden_baseline(
+    *,
+    limit: Optional[int] = None,
+) -> Dict[str, Any]:
+    """Re-classify public versions' changelogs that diff against a non-public baseline (RCB-1, #7580).
+
+    Each row from :meth:`Database.list_public_changelogs_with_hidden_baseline` is regenerated with
+    the publish hook, which now picks the prior **public** ancestor (or writes the ``initial``
+    marker when there is none). Safe to re-run: a fixed row no longer matches the listing.
+
+    Args:
+        limit: Optional max number of changelogs to re-classify in this run.
+
+    Returns:
+        Summary dict with ``processed``, ``ready``, ``initial``, ``failed`` counts and a
+        ``failures`` list of ``{projectId, revisionId, error}``.
+    """
+    return _regenerate_rows(db.list_public_changelogs_with_hidden_baseline(limit=limit))

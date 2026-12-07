@@ -134,6 +134,30 @@ def test_prior_published_baseline_matches_main_for_every_revision(graph) -> None
     assert db.get_prior_published_baseline_revision_id(graph["other_project"], tenant, graph["linear"][29]) is None
 
 
+def test_public_baseline_skips_private_ancestors(graph) -> None:
+    """RCB-1 (#7580): a public version's changelog baseline is its newest *public* published ancestor."""
+    db, tenant, project, conn = graph["db"], graph["tenant"], graph["project"], graph["conn"]
+    g = graph["g"]
+    v1 = g.add("pub-v1", published=True)
+    v2 = g.add("priv-v2", parent="pub-v1", published=True)
+    v3 = g.add("pub-v3", parent="priv-v2", published=True)
+    lone_private = g.add("priv-only", published=True)
+    lone_public = g.add("pub-after-private", parent="priv-only", published=True)
+    with conn.cursor() as cur:
+        cur.execute(
+            "UPDATE apiome.versions SET visibility = 'public' WHERE id = ANY(%s::uuid[])",
+            ([v1, v3, lone_public],),
+        )
+    conn.commit()
+    assert db.get_prior_published_baseline_revision_id(project, tenant, v3) == v2
+    public_baseline = _one_statement(
+        lambda: db.get_prior_published_baseline_revision_id(project, tenant, v3, public_only=True)
+    )
+    assert public_baseline == v1
+    assert db.get_prior_published_baseline_revision_id(project, tenant, lone_public, public_only=True) is None
+    assert db.get_prior_published_baseline_revision_id(project, tenant, lone_public) == lone_private
+
+
 def test_transitive_check_candidates_match_main_for_every_revision(graph) -> None:
     db, tenant, project = graph["db"], graph["tenant"], graph["project"]
     for rid in _all_revisions(graph):

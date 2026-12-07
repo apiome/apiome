@@ -6,6 +6,21 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.4] - 2026-12-07
+
+### Security
+- **A public version's changelog no longer diffs against a private version (RCB-1, #7580).** OpenAPI 1.775.4.
+  The stored publish changelog took the newest *published* ancestor as its baseline whatever its visibility, so
+  publishing v1 private and then v2 public served v1's contents (removed operations in full, its label) to anonymous
+  Browse readers.
+  - A public version's changelog now compares against its newest published **public** ancestor; with none it is an
+    initial publication. Private versions keep the newest published ancestor.
+  - `scripts/backfill_version_changelogs.py --hidden-baselines` re-classifies existing changelogs of public versions
+    whose baseline is not public. Run it once after upgrading; Browse treats those versions as pending until then.
+  - Browse (0.70.1) shows a changelog only when its baseline is a published public version, on the Changes tab and
+    `changes.json`, the changelog page, its RSS / JSON feeds, compare and catalog search, and no longer serves the
+    `before` / `after` snapshots of entries.
+
 ## [1.954.3] - 2026-12-07
 
 ### Security

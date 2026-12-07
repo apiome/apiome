@@ -7,6 +7,8 @@ from app.publication_changelog import (
     backfill_latest_version_changelogs,
     generate_version_changelog_on_publish,
     initial_publication_changelog_json,
+    is_public_version,
+    reclassify_public_changelogs_with_hidden_baseline,
 )
 from revision_reads import always
 
@@ -218,3 +220,70 @@ def test_backfill_latest_version_changelogs_counts_statuses():
         assert summary["failures"][0]["revisionId"] == "r3"
         assert gen.call_count == 3
         mdb.list_projects_needing_changelog_backfill.assert_called_once_with(limit=10)
+
+
+
+# ───── RCB-1 (#7580): a public version's changelog never diffs against a private baseline ─────
+
+
+def test_is_public_version():
+    assert is_public_version({"visibility": "public"}) is True
+    assert is_public_version({"visibility": "PUBLIC"}) is True
+    assert is_public_version({"visibility": "private"}) is False
+    assert is_public_version({}) is False
+    assert is_public_version(None) is False
+
+
+def _baseline_call_for(visibility):
+    ver = {"published": True, "version_id": "2.0.0", "project_id": "pid", "visibility": visibility}
+    with patch("app.publication_changelog.db") as mdb:
+        mdb.get_version_by_id.return_value = ver
+        mdb.get_prior_published_baseline_revision_id.return_value = None
+        generate_version_changelog_on_publish(
+            tenant_slug="ten", tenant_id="tid", project_id="pid", published_revision_id="vid", actor_id="uid"
+        )
+        return mdb.get_prior_published_baseline_revision_id.call_args
+
+
+def test_a_public_version_asks_for_a_public_baseline():
+    call = _baseline_call_for("public")
+    assert call.args == ("pid", "tid", "vid")
+    assert call.kwargs == {"public_only": True}
+
+
+def test_a_private_version_keeps_the_newest_published_baseline():
+    assert _baseline_call_for("private").kwargs == {"public_only": False}
+
+
+def test_a_public_version_with_only_private_ancestors_is_an_initial_publication():
+    ver = {"published": True, "version_id": "2.0.0", "project_id": "pid", "visibility": "public"}
+    with patch("app.publication_changelog.db") as mdb:
+        mdb.get_version_by_id.return_value = ver
+        # The only published ancestor is private, so the public-only lookup finds none.
+        mdb.get_prior_published_baseline_revision_id.side_effect = (
+            lambda *a, public_only=False: None if public_only else "private-v1"
+        )
+        generate_version_changelog_on_publish(
+            tenant_slug="ten", tenant_id="tid", project_id="pid", published_revision_id="vid", actor_id="uid"
+        )
+        kwargs = mdb.upsert_version_changelog.call_args[1]
+        assert kwargs["status"] == "initial"
+        assert kwargs["baseline_revision_id"] is None
+        assert kwargs["changelog_json"]["fromVersion"] is None
+
+
+def test_reclassify_hidden_baselines_regenerates_each_listed_row():
+    candidates = [
+        {"tenant_id": "t1", "tenant_slug": "a", "project_id": "p1", "published_revision_id": "r1"},
+        {"tenant_id": "t1", "tenant_slug": "a", "project_id": "p1", "published_revision_id": "r2"},
+    ]
+    with patch("app.publication_changelog.db") as mdb, patch(
+        "app.publication_changelog.generate_version_changelog_on_publish"
+    ) as gen:
+        mdb.list_public_changelogs_with_hidden_baseline.return_value = candidates
+        stored = {"r1": {"status": "ready"}, "r2": {"status": "initial"}}
+        mdb.get_version_changelog.side_effect = lambda rid, _t, _p: stored[rid]
+        summary = reclassify_public_changelogs_with_hidden_baseline(limit=5)
+    mdb.list_public_changelogs_with_hidden_baseline.assert_called_once_with(limit=5)
+    assert [c.kwargs["published_revision_id"] for c in gen.call_args_list] == ["r1", "r2"]
+    assert summary == {"processed": 2, "ready": 1, "initial": 1, "failed": 0, "failures": []}
