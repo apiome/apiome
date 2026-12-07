@@ -1,0 +1,27 @@
+---
+slug: seed-refuses-real-databases
+title: "Database: seed no longer runs against a real database"
+description: "apiome-db seed asks first and refuses databases that hold real users or tenants."
+authors: [apiome]
+---
+
+**Fixed.** The only guard on `apiome-db seed` was `NODE_ENV=production`, which an operator shell
+rarely sets. With `DATABASE_URL` or `APIOME_DB_URL` pointing at a real database, `seed` committed
+the published sample administrator (`ada@example.com`, a password that is in the repository, with
+paid entitlements) and an API key with every scope. `seed --profile scale` inserted millions of
+rows and rewrote every tenant's revisions with triggers off.
+
+{/* truncate */}
+
+- `seed` names its target (`host:port/database`) and asks before it writes. Without a terminal it
+  refuses unless `--yes` is passed. `--dry-run` writes nothing and does not ask.
+- The dev profile refuses a database that has users other than the sample ones (and the
+  first migration's users). The scale profile refuses a database that has
+  tenants other than `scale-…` ones (and the first migration's). Pass
+  `--i-know-this-is-a-scratch-database` to seed a scratch database that holds other data.
+- The scale profile's publish-count update and public-catalog refresh now touch only the projects
+  of its own `scale-…` tenants.
+- The Compose `seed` service passes both flags: it only ever targets the bundled database, and
+  `docker-compose.prod.yml` still keeps it behind the `dev-only` profile. The README no longer says
+  the seed is not wired into Compose.
+- apiome-db 0.323.0.

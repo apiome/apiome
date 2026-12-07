@@ -58,7 +58,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 33 | ☑ | [#7771](https://github.com/apiome/apiome/issues/7771) | RDB-2 | The production backup wrapper points at a CLI path that does not exist, so no scheduled… | S | Confirm a backup file exists afterwards. |
 | 34 | ☑ | [#7772](https://github.com/apiome/apiome/issues/7772) | RDB-3 | Encrypted full backups cannot be decrypted by any command, are never restore-tested, and the… | M | Finish with a real restore drill. |
 | 35 | ☑ | [#7773](https://github.com/apiome/apiome/issues/7773) | RDB-4 | Backups stop working at about 512 MB / 1 GiB, a failed same-day dump deletes the existing… | L | |
-| 36 | ☐ | [#7774](https://github.com/apiome/apiome/issues/7774) | RDB-5 | `seed` can be pointed at a real database: it installs published credentials, or rewrites… | S | |
+| 36 | ☑ | [#7774](https://github.com/apiome/apiome/issues/7774) | RDB-5 | `seed` can be pointed at a real database: it installs published credentials, or rewrites… | S | |
 
 ## 2. Safety net and clean-up
 

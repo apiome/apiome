@@ -61,13 +61,28 @@ with `--dir` or `APIOME_DB_SEED_DIR`), creating a runnable local fixture:
 | Credential accounts | Better Auth `providerId='credential'` rows for the seed users, so the documented passwords sign in ([`seed/dev/008_credential_accounts.sql`](./seed/dev/008_credential_accounts.sql)) |
 | Entitlements | `Paid` for both seed users and for `acme-corp` — the lowest catalog tier bundling the Authoring products, so a fresh stack reaches the commercial surfaces without manual SQL ([`seed/dev/009_entitlements.sql`](./seed/dev/009_entitlements.sql)) |
 
-Seeds are **never** run automatically (not wired into the Docker entrypoint or compose) and the
-command refuses under `NODE_ENV=production` without `--force`.
+The seed installs **published credentials** (the passwords above, the API key with every scope),
+so it is guarded against being aimed at a real database (#7774). It is not wired into the Docker
+entrypoint, and in `docker-compose.yml` — the local dev stack, whose database is a throwaway
+container — it runs as the one-shot `seed` service; `docker-compose.prod.yml` parks that service
+behind the `dev-only` profile, so a production `up` skips it. The command:
+
+- refuses under `NODE_ENV=production` without `--force`;
+- **names its target and asks** (`Load dev seed data … into host:port/database? [y/N]`); without a
+  terminal it refuses unless `--yes` is passed;
+- **refuses a database that holds users other than the fixtures** (and the administrator the first
+  migration creates), so a database exported by `DATABASE_URL` or `APIOME_DB_URL` for a real
+  environment is turned away. If the database really is a scratch one, pass
+  `--i-know-this-is-a-scratch-database`;
+- does nothing to the database under `--dry-run`, which skips the checks.
 
 ### Scale profile and plan check (DBP-1.1)
 
 `apiome-db seed --profile scale` builds a large, deterministic benchmark database on a **scratch**
-database (migrate it first): 200 tenants, 20,000 projects (5,000 in the skewed tenant
+database (migrate it first). It asks first (`--yes` without a terminal) and **refuses a database
+that has any tenant other than `scale-…` or the one the first migration creates**, unless
+`--i-know-this-is-a-scratch-database` is passed; its bulk `UPDATE` and public-catalog refresh only
+touch the projects of its own `scale-…` tenants. It builds: 200 tenants, 20,000 projects (5,000 in the skewed tenant
 `scale-large`), 200,000 versions, 1,000,000 classes (20,000 in one version), 3,100,000 class
 properties, 600,000 paths, 1,200,000 operations, MCP endpoints, versions and capability items,
 usage rows and audit rows, then fills Home's per-revision count rollup (`version_content_counts`,
@@ -168,8 +183,10 @@ migrate [--dry-run] [--scripts-dir <path>] [--baseline <version>]
 migrate status [--scripts-dir <path>]       List applied / pending migrations
 repair [--scripts-dir <path>]               Realign flyway_schema_history checksums; drop failed rows
 clean [--force]                             Drop the apiome schema + history (destructive; guarded)
-seed [--dir <path>] [--dry-run] [--force]   Load dev seed data (development only)
-seed --profile scale [--scale-factor <n>]   Build the scale benchmark database (scratch databases only)
+seed [--dir <path>] [--dry-run] [--force] [--yes] [--i-know-this-is-a-scratch-database]
+                                            Load dev seed data (development only; asks first)
+seed --profile scale [--scale-factor <n>] [--yes] [--i-know-this-is-a-scratch-database]
+                                            Build the scale benchmark database (scratch databases only)
 plan-check [--queries <file>] [--row-threshold <n>] [--runs <n>] [--only <names>] [--markdown <file>]
                                             EXPLAIN ANALYZE the hot queries; fail on large seq scans / slow plans
 backfill mcp-version-facts [--batch <n>] [--verify]

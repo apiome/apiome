@@ -79,11 +79,15 @@ services:
   # One-shot dev seed (sample tenant `acme-corp`, sample user, dev API key). Runs after migrations
   # complete and exits. NODE_ENV is forced to development so the seed guard (which refuses to load
   # dev data under NODE_ENV=production) allows it. Seed SQL is idempotent (ON CONFLICT DO NOTHING).
+  # The seed command asks for confirmation and refuses a database holding other users; this service
+  # answers both (--yes, --i-know-this-is-a-scratch-database) because its target is always the
+  # bundled `postgres` container above. docker-compose.prod.yml parks it behind the `dev-only`
+  # profile, so a production `up` never runs it.
   seed:
     build:
       context: ./apiome-db
       dockerfile: Dockerfile
-    command: ["seed"]
+    command: ["seed", "--yes", "--i-know-this-is-a-scratch-database"]
     environment:
       NODE_ENV: development
       POSTGRES_USER: ${POSTGRES_USER:-postgres}

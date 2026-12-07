@@ -39,6 +39,7 @@ import { createHash } from "node:crypto";
 import type pg from "pg";
 
 import { CliError } from "./errors.js";
+import { SCALE_PROJECT_IDS_SQL } from "./seed-guard.js";
 
 /** Row counts of the scale profile. Every field is a whole number ≥ 0 (counts) or ≥ 1 (sizes). */
 export type ScaleParams = {
@@ -433,11 +434,13 @@ export function buildScaleSteps(params: ScaleParams): ScaleStep[] {
            GROUP BY c.version_id
         ) s ON s.version_id = pv.id
        WHERE v.id = pv.id
+         AND v.project_id IN ${SCALE_PROJECT_IDS_SQL}
          AND pv.published
          AND pv.deleted_at IS NULL
          AND (v.operation_count IS NULL OR v.schema_count IS NULL)`),
       doneSql:
         "SELECT NOT EXISTS (SELECT 1 FROM apiome.versions WHERE published AND deleted_at IS NULL " +
+        `AND project_id IN ${SCALE_PROJECT_IDS_SQL} ` +
         "AND (operation_count IS NULL OR schema_count IS NULL)) AS done",
     },
     // The derived facts of every MCP endpoint version (V425, DBP-1.17 #7200). apiome-rest stores
@@ -458,7 +461,7 @@ export function buildScaleSteps(params: ScaleParams): ScaleStep[] {
     // rank every project at zero operations.
     {
       ...step("browse_public_projects", "apiome.browse_public_projects", Math.ceil(params.projects / 4), "", `
-      SELECT apiome.refresh_browse_public_projects(ARRAY(SELECT id FROM apiome.projects))`),
+      SELECT apiome.refresh_browse_public_projects(ARRAY(SELECT id FROM ${SCALE_PROJECT_IDS_SQL} AS scale_projects))`),
       doneSql:
         "SELECT EXISTS (SELECT 1 FROM apiome.browse_public_projects) AND NOT EXISTS (" +
         "SELECT 1 FROM apiome.browse_public_projects b JOIN apiome.versions v ON v.id = b.latest_version_id " +

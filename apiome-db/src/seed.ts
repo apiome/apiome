@@ -2,7 +2,10 @@
  * Apply development seed data from seed/<env>/ (sample user, tenant, membership, license, API
  * key). Seeds are plain, idempotent SQL (`ON CONFLICT DO NOTHING`) applied in filename order
  * inside a single transaction. This is a DEV convenience: it is never wired into the Docker
- * entrypoint or compose, and the CLI refuses to run it under NODE_ENV=production without --force.
+ * entrypoint, and only the base `docker-compose.yml` (the local dev stack, scratch database) runs
+ * it — the production overlay parks it behind the `dev-only` profile. The CLI refuses to run it
+ * under NODE_ENV=production without --force, asks for confirmation naming the target, and refuses a
+ * database that holds users other than the fixtures (see `seed-guard.ts`, #7774).
  */
 
 import fs from "node:fs/promises";
