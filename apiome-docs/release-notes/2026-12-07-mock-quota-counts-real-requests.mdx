@@ -1,0 +1,22 @@
+---
+slug: mock-quota-counts-real-requests
+title: "Mock: made-up URLs no longer use up a tenant's monthly quota"
+description: "Only requests that reach a real published version count toward mock usage."
+authors: [apiome]
+---
+
+**Fixed.** Anyone could send requests for a real tenant with made-up project or version names. Each
+one counted toward the tenant's monthly mock quota, and once it ran out every public mock of the
+tenant answered `429` until the month ended. Each made-up name also added a usage row, and some
+reached the tenant's access audit.
+
+{/* truncate */}
+
+- Only a request that reaches a published, enabled version counts, and it is recorded under the
+  project and version names stored with the spec.
+- Requests for an unknown project or version, with a rejected API key, or to a version whose mock is
+  disabled are not counted or audited. They share one rate limit per client address.
+- A request for an operation a real version does not have still counts.
+- apiome-mock 0.26.6.
+
+See [What the hosted mock counts against a tenant's quota](/reference/mock-runtime/portable-mock-runtime#what-the-hosted-mock-counts-against-a-tenants-quota).

@@ -1,3 +1,3 @@
 """Apiome mock server package."""
 
-__version__ = "0.26.5"
+__version__ = "0.26.6"
