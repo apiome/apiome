@@ -9,6 +9,12 @@
  * AND not among the `keepLast` most recent. That ordering means a quiet system that takes one
  * backup a week never prunes its only good copies just because they aged out. With neither guard
  * set, nothing is ever pruned (a deliberate, safe default).
+ *
+ * The policy is applied **per group** — one group per backup kind and scope (`full`, each tenant,
+ * each project) — so frequent backups of one scope never count against another's `keepLast`
+ * (RDB-4 / #7773: hourly tenant backups used to push the daily full out of the newest N). The
+ * caller can also name backups that must survive whatever the policy says (`protectedIds`); the
+ * engine uses that for the newest full backup whose checksum still verifies.
  */
 
 import { CliError } from "../errors.js";
@@ -38,45 +44,76 @@ export type Retainable = {
   id: string;
   /** ISO 8601 creation timestamp. */
   createdAt: string;
+  /** What the backup covers; backups of different kinds are retained independently. */
+  kind?: string;
+  /** Tenant of a scoped backup. */
+  tenant?: string | null;
+  /** Project of a project-scoped backup. */
+  project?: string | null;
 };
+
+/** The retention group of a backup: its kind and scope. Backups without a kind share one group. */
+export function retentionGroup(backup: Retainable): string {
+  return JSON.stringify([backup.kind ?? "", backup.tenant ?? "", backup.project ?? ""]);
+}
 
 /**
  * Decide which backups to prune under `policy` as of `now`.
  *
- * Returns the items to delete (the complement is what is kept). Backups are evaluated newest
- * first; the `keepLast` newest are always retained, and of the remainder only those older than
- * `keepDays` are pruned. Items with an unparseable `createdAt` are never pruned (fail safe).
+ * Backups are split into groups (`retentionGroup`) and each group is evaluated on its own, newest
+ * first: its `keepLast` newest are always retained, and of the remainder only those older than
+ * `keepDays` are pruned. Items with an unparseable `createdAt` are never pruned (fail safe), and
+ * neither is any id in `protectedIds`.
+ *
+ * @param backups - every backup in the directory.
+ * @param policy - the guards to apply to each group.
+ * @param now - the instant ages are measured from.
+ * @param protectedIds - backups to keep regardless of the policy.
+ * @returns the items to delete, newest first (the complement is what is kept).
  */
 export function selectExpired<T extends Retainable>(
   backups: T[],
   policy: RetentionPolicy,
   now: Date,
+  protectedIds: ReadonlySet<string> = new Set(),
 ): T[] {
   if (policy.keepDays === undefined && policy.keepLast === undefined) {
     return [];
   }
-  // Newest first so index < keepLast identifies the protected, most-recent copies.
-  const ordered = [...backups].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
   const cutoffMs =
     policy.keepDays === undefined ? null : now.getTime() - policy.keepDays * 24 * 60 * 60 * 1000;
 
+  // Newest first so, within a group, index < keepLast identifies the protected copies.
+  const ordered = [...backups].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  const seenInGroup = new Map<string, number>();
   const expired: T[] = [];
-  ordered.forEach((backup, index) => {
+  for (const backup of ordered) {
+    const group = retentionGroup(backup);
+    const index = seenInGroup.get(group) ?? 0;
+    seenInGroup.set(group, index + 1);
     if (policy.keepLast !== undefined && index < policy.keepLast) {
-      return; // protected by count guard
+      continue; // protected by the group's count guard
     }
     if (cutoffMs === null) {
-      return; // only a count guard is set, and this copy survived it
+      continue; // only a count guard is set, and this copy survived it
+    }
+    if (protectedIds.has(backup.id)) {
+      continue; // named by the caller
     }
     const createdMs = Date.parse(backup.createdAt);
     if (Number.isNaN(createdMs)) {
-      return; // unparseable timestamp → never prune
+      continue; // unparseable timestamp → never prune
     }
     if (createdMs < cutoffMs) {
       expired.push(backup);
     }
-  });
+  }
   return expired;
+}
+
+/** True when a policy has at least one guard set (an empty policy prunes nothing). */
+export function hasGuards(policy: RetentionPolicy): boolean {
+  return policy.keepDays !== undefined || policy.keepLast !== undefined;
 }
 
 /** Human-readable description of a policy for status output. */

@@ -1,0 +1,41 @@
+---
+slug: backups-stream-and-retention
+title: "Database: backups of any size, and retention that keeps the last good full"
+description: "Streamed backups, safe same-day dumps, per-scope retention and off-site pruning."
+authors: [apiome]
+---
+
+**Fixed.** `backup create --full` held the whole dump in memory and failed with `pg_dump failed.`
+once the dump passed 1 GiB; `backup dump` failed earlier, at about 512 MB. A `backup dump` run
+again on the same day deleted the day's file before the new dump was taken, so a failed re-run
+left no backup for that day. Retention counted every backup in one pool, so hourly workspace
+backups could cause the last good full backup to be deleted.
+
+{/* truncate */}
+
+- Backups are written as a stream: `pg_dump` output is encrypted and written to
+  `<artifact>.partial`, flushed, and renamed into place only after `pg_dump` exited successfully.
+  The manifest is written after the artifact. A failed run leaves no artifact and no manifest.
+- Encrypted artifacts use a chunked format, so a backup of any size can be decrypted as a stream
+  and a truncated artifact is detected. Backups written by earlier versions are still read.
+- `apiome-db backup dump` now takes one dated full backup per day, `backup-YYYY-MM-DD.dump.enc`
+  with a manifest: a compressed `pg_dump` archive, encrypted when a key is set
+  (`--require-encryption` refuses to write without one), mirrored off-site, and usable with
+  `backup list`, `backup drill` and `backup decrypt`. A same-day re-run replaces the day's backup
+  only after the new one succeeded. It no longer writes plain `.sql` files or day-over-day
+  `.sql.patch` diffs; existing ones are left in place, and the apiome-db README says how to
+  restore them. `--full` is accepted and no longer needed.
+- `apiome-db backup prune` applies `--keep-days` and `--keep-last` to each kind and scope
+  separately (full backups, each workspace, each project), and never deletes the newest full
+  backup whose checksum still verifies.
+- The off-site mirror can be pruned with its own policy: `--offsite-keep-days` and
+  `--offsite-keep-last`, or `APIOME_BACKUP_OFFSITE_KEEP_DAYS` and
+  `APIOME_BACKUP_OFFSITE_KEEP_LAST` for the scheduled job. There is no default: until one is set,
+  off-site copies are kept and `prune` says so.
+- A manifest that cannot be read is skipped with a warning instead of stopping `backup list`,
+  `restore`, `drill` and `prune`.
+- `backup restore` inserts records in batches of 1,000.
+- apiome-db 0.322.0.
+
+The backup and disaster-recovery runbook (`docs/runbooks/BACKUP_AND_DR.md`) describes how a backup
+is written, the retention rules and off-site retention.

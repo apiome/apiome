@@ -5,26 +5,38 @@
  * `pitr`). This file orchestrates them against the filesystem, the `pg` client, and `pg_dump`:
  *
  *   - exportLogicalData  — query the scoped event/snapshot model into a JSON dataset.
- *   - writeBackup        — serialize → optionally encrypt → write artifact + manifest (+ off-site).
+ *   - writeBackup        — stream → optionally encrypt → write artifact, then manifest (+ off-site),
+ *                          each through a temp file (`store.ts`).
  *   - createBackupArtifacts — full (pg_dump, see `full.ts`) or logical backup, encrypted + manifested.
- *   - listBackups        — read the manifest sidecars in a directory.
+ *   - readBackupDir / listBackups — read the manifest sidecars in a directory, skipping (and
+ *                          reporting) any that cannot be read.
  *   - loadDataset        — read + decrypt + parse a logical artifact for restore/drill.
  *   - restoreToSandbox   — fold events as-of a point and materialize them into a sandbox schema.
- *   - pruneBackups       — enforce a retention policy on a backup directory.
+ *   - pruneBackups       — enforce a retention policy on a backup directory, per kind and scope,
+ *                          always keeping the newest full backup that still verifies.
  *   - runDrill           — restore → verify against the manifest → measure RPO/RTO → tear down
  *                          (logical backups into a sandbox schema; full ones via `full.ts`).
  */
 
 import fs from "node:fs/promises";
 import path from "node:path";
+import { Readable } from "node:stream";
 
 import type pg from "pg";
 
 import { resolveTenant, type ConnectionOptions } from "../db.js";
 import { CliError } from "../errors.js";
+import { note } from "../output.js";
 import { isUuid } from "../util.js";
-import { decryptArtifact, encryptArtifact, isEncryptedArtifact, normalizeKey } from "./crypto.js";
-import { captureFullBackup, runFullDrill, runPgDump, type FullDrillDeps } from "./full.js";
+import { decryptArtifact, isEncryptedArtifact, normalizeKey } from "./crypto.js";
+import {
+  captureFullBackup,
+  openPgDump,
+  runFullDrill,
+  sha256File,
+  type FullDrillDeps,
+  type PgDumpOpener,
+} from "./full.js";
 import {
   buildManifest,
   parseManifest,
@@ -35,11 +47,17 @@ import {
   type SchemaHistorySummary,
 } from "./manifest.js";
 import { selectExpired, type RetentionPolicy } from "./retention.js";
+import {
+  copyArtifactAtomic,
+  writeArtifactAtomic,
+  writeFileAtomic,
+  type WrittenArtifact,
+} from "./store.js";
 import { foldEventsAsOf, summarizeDrill, type DataEvent, type DrillSummary } from "./pitr.js";
 import { compareTableCounts, type VerificationCheck } from "./verify.js";
 
 // The pg_dump helpers live with the rest of the full-backup code; re-exported for existing callers.
-export { pgDumpInvocation, runPgDump, type PgDumpFormat } from "./full.js";
+export { openPgDump, pgDumpInvocation, type PgDumpFormat } from "./full.js";
 
 /** Default directory for backup artifacts (override with --out / APIOME_BACKUP_DIR). */
 export function defaultBackupDir(): string {
@@ -210,7 +228,8 @@ export async function exportLogicalData(
 
 // ──────────────────────────── write / list ────────────────────────────
 
-export type WriteBackupOptions = {
+/** Everything about a backup except its body: where it goes and what its manifest records. */
+export type BackupDescription = {
   dir: string;
   offsiteDir?: string;
   id: string;
@@ -219,8 +238,6 @@ export type WriteBackupOptions = {
   project?: string | null;
   createdAt: string;
   rpoMarker?: string | null;
-  /** Plaintext backup body (a serialized dataset, or a pg_dump archive). */
-  body: Buffer;
   /** Encryption key, or null to write unencrypted. */
   key: Buffer | null;
   /** Row counts to record in the manifest. */
@@ -231,54 +248,128 @@ export type WriteBackupOptions = {
   extension: string;
 };
 
-/** Write an artifact + manifest to `dir`, mirroring to `offsiteDir` when given. */
-export async function writeBackup(opts: WriteBackupOptions): Promise<BackupManifest> {
-  await fs.mkdir(opts.dir, { recursive: true });
-  const encrypted = opts.key !== null;
-  const artifactName = `${opts.id}${opts.extension}${encrypted ? ".enc" : ""}`;
-  const artifactBytes = encrypted ? encryptArtifact(opts.body, opts.key as Buffer) : opts.body;
+export type WriteBackupOptions = BackupDescription & {
+  /** Plaintext backup body (a serialized dataset, or a pg_dump archive), in memory or as a stream. */
+  body: Buffer | Readable;
+};
 
+/** The artifact file name of a backup: `<id><extension>`, plus `.enc` when encrypted. */
+export function artifactFileName(id: string, extension: string, encrypted: boolean): string {
+  return `${id}${extension}${encrypted ? ".enc" : ""}`;
+}
+
+/** The manifest file name of a backup. */
+export function manifestFileName(id: string): string {
+  return `${id}${MANIFEST_SUFFIX}`;
+}
+
+const MANIFEST_SUFFIX = ".manifest.json";
+
+/**
+ * Finish a backup whose artifact is already in `dir`: write its manifest, then mirror both
+ * off-site. Every file goes through a temp file and a rename, and the manifest is written only
+ * after its artifact, so a manifest never describes an artifact that is not fully there.
+ *
+ * When a backup with the same id already existed under another artifact name (a same-day
+ * `backup dump` re-run that switched encryption on or off), the old artifact is removed last.
+ *
+ * @param desc - the backup's description.
+ * @param written - the size and SHA-256 of the artifact as written.
+ */
+export async function finishBackup(
+  desc: BackupDescription,
+  written: WrittenArtifact,
+): Promise<BackupManifest> {
+  const encrypted = desc.key !== null;
+  const artifactName = artifactFileName(desc.id, desc.extension, encrypted);
+  const staleName = artifactFileName(desc.id, desc.extension, !encrypted);
   const manifest = buildManifest({
-    id: opts.id,
-    kind: opts.kind,
-    tenant: opts.tenant ?? null,
-    project: opts.project ?? null,
-    createdAt: opts.createdAt,
-    rpoMarker: opts.rpoMarker ?? null,
+    id: desc.id,
+    kind: desc.kind,
+    tenant: desc.tenant ?? null,
+    project: desc.project ?? null,
+    createdAt: desc.createdAt,
+    rpoMarker: desc.rpoMarker ?? null,
     artifact: artifactName,
-    artifactBytes,
+    sizeBytes: written.sizeBytes,
+    sha256: written.sha256,
     encrypted,
-    tableCounts: opts.tableCounts,
-    schemaHistory: opts.schemaHistory ?? null,
+    tableCounts: desc.tableCounts,
+    schemaHistory: desc.schemaHistory ?? null,
   });
-  const manifestName = `${opts.id}.manifest.json`;
+  const manifestName = manifestFileName(desc.id);
 
-  await fs.writeFile(path.join(opts.dir, artifactName), artifactBytes);
-  await fs.writeFile(path.join(opts.dir, manifestName), serializeManifest(manifest));
+  await writeFileAtomic(path.join(desc.dir, manifestName), serializeManifest(manifest));
+  await fs.rm(path.join(desc.dir, staleName), { force: true });
 
-  if (opts.offsiteDir) {
-    await fs.mkdir(opts.offsiteDir, { recursive: true });
-    await fs.writeFile(path.join(opts.offsiteDir, artifactName), artifactBytes);
-    await fs.writeFile(path.join(opts.offsiteDir, manifestName), serializeManifest(manifest));
+  if (desc.offsiteDir) {
+    await fs.mkdir(desc.offsiteDir, { recursive: true });
+    await copyArtifactAtomic(desc.dir, desc.offsiteDir, artifactName, written);
+    await writeFileAtomic(path.join(desc.offsiteDir, manifestName), serializeManifest(manifest));
+    await fs.rm(path.join(desc.offsiteDir, staleName), { force: true });
   }
   return manifest;
 }
 
-/** Read every `*.manifest.json` in `dir`, newest first. Missing dir → empty list. */
-export async function listBackups(dir: string): Promise<BackupManifest[]> {
+/**
+ * Write an artifact + manifest to `dir`, mirroring to `offsiteDir` when given. The body is
+ * streamed (and encrypted as a stream), so it is never held in memory twice; a failure leaves no
+ * artifact, no manifest, and any earlier backup with the same id untouched.
+ */
+export async function writeBackup(opts: WriteBackupOptions): Promise<BackupManifest> {
+  await fs.mkdir(opts.dir, { recursive: true });
+  const body = Buffer.isBuffer(opts.body) ? Readable.from([opts.body]) : opts.body;
+  const name = artifactFileName(opts.id, opts.extension, opts.key !== null);
+  const written = await writeArtifactAtomic(opts.dir, name, body, opts.key);
+  return finishBackup(opts, written);
+}
+
+/** A manifest file that could not be read, and why. */
+export type UnreadableManifest = { file: string; error: string };
+
+/** The readable backups of a directory (newest first) and the manifests that were skipped. */
+export type BackupDirListing = { backups: BackupManifest[]; unreadable: UnreadableManifest[] };
+
+/**
+ * Read every `*.manifest.json` in `dir`, newest first. A manifest that cannot be read or parsed
+ * (truncated by a crash, hand-edited) is skipped and reported in `unreadable` instead of failing
+ * the whole listing — one bad sidecar must not stop `list`, `restore`, `drill` and `prune` for
+ * every other backup. Missing dir → empty listing.
+ */
+export async function readBackupDir(dir: string): Promise<BackupDirListing> {
   let entries: string[];
   try {
     entries = await fs.readdir(dir);
   } catch (err) {
-    if ((err as { code?: string }).code === "ENOENT") return [];
+    if ((err as { code?: string }).code === "ENOENT") return { backups: [], unreadable: [] };
     throw err;
   }
-  const manifests: BackupManifest[] = [];
-  for (const name of entries.filter((n) => n.endsWith(".manifest.json"))) {
-    const json = await fs.readFile(path.join(dir, name), "utf8");
-    manifests.push(parseManifest(json));
+  const backups: BackupManifest[] = [];
+  const unreadable: UnreadableManifest[] = [];
+  for (const name of entries.filter((n) => n.endsWith(MANIFEST_SUFFIX) && !n.startsWith(".")).sort()) {
+    try {
+      backups.push(parseManifest(await fs.readFile(path.join(dir, name), "utf8")));
+    } catch (err) {
+      unreadable.push({ file: name, error: err instanceof Error ? err.message : String(err) });
+    }
   }
-  return manifests.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  backups.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+  return { backups, unreadable };
+}
+
+/**
+ * The readable backups in `dir`, newest first. Unreadable manifests are skipped with a warning
+ * (`warn`, stderr by default); use `readBackupDir` to get them as data.
+ */
+export async function listBackups(
+  dir: string,
+  warn: (message: string) => void = note,
+): Promise<BackupManifest[]> {
+  const { backups, unreadable } = await readBackupDir(dir);
+  for (const bad of unreadable) {
+    warn(`WARNING: skipping unreadable backup manifest ${path.join(dir, bad.file)}: ${bad.error}`);
+  }
+  return backups;
 }
 
 /** Load and decrypt a logical dataset artifact, verifying integrity against its manifest. */
@@ -336,6 +427,9 @@ export function assertSafeSandboxName(name: string): void {
   }
 }
 
+/** Records inserted per statement by `restoreToSandbox`. */
+export const RESTORE_BATCH_ROWS = 1000;
+
 export type RestoreResult = {
   sandboxSchema: string;
   recordsRestored: number;
@@ -371,11 +465,20 @@ export async function restoreToSandbox(
          last_event_at TIMESTAMPTZ NOT NULL
        )`,
     );
-    for (const rec of folded.records) {
+    // One statement per batch (arrays unnested server-side), not one round trip per record.
+    for (let start = 0; start < folded.records.length; start += RESTORE_BATCH_ROWS) {
+      const batch = folded.records.slice(start, start + RESTORE_BATCH_ROWS);
       await client.query(
         `INSERT INTO ${schema}.pitr_records (record_id, data, last_sequence, last_event_at)
-         VALUES ($1, $2, $3, $4)`,
-        [rec.recordId, JSON.stringify(rec.data), rec.lastSequence, rec.lastEventAt],
+         SELECT r.record_id, r.data::jsonb, r.last_sequence, r.last_event_at
+           FROM unnest($1::uuid[], $2::text[], $3::int[], $4::timestamptz[])
+                AS r(record_id, data, last_sequence, last_event_at)`,
+        [
+          batch.map((rec) => rec.recordId),
+          batch.map((rec) => JSON.stringify(rec.data)),
+          batch.map((rec) => rec.lastSequence),
+          batch.map((rec) => rec.lastEventAt),
+        ],
       );
     }
     await client.query("COMMIT");
@@ -400,22 +503,69 @@ export async function dropSandbox(client: pg.Client, sandboxSchema: string): Pro
 
 // ──────────────────────────────── prune ───────────────────────────────
 
-export type PruneResult = { pruned: string[]; kept: number };
+export type PruneResult = {
+  /** Ids of the backups deleted, newest first. */
+  pruned: string[];
+  /** Backups left in the directory. */
+  kept: number;
+  /** A full backup that had aged out but was kept because it is the newest one that verifies. */
+  protectedFull: string | null;
+};
 
-/** Delete artifacts + manifests in `dir` that have expired under `policy`. */
+/** True when a backup's artifact is on disk with the size and SHA-256 its manifest records. */
+export async function artifactVerifies(dir: string, manifest: BackupManifest): Promise<boolean> {
+  const file = path.join(dir, manifest.artifact);
+  try {
+    const stat = await fs.stat(file);
+    if (manifest.sizeBytes > 0 && stat.size !== manifest.sizeBytes) return false;
+    return (await sha256File(file)) === manifest.sha256;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Delete artifacts + manifests in `dir` that have expired under `policy`.
+ *
+ * The policy applies to each kind and scope separately (`selectExpired`). On top of it, the newest
+ * full backup whose artifact still verifies is never deleted: if the full job has been failing or
+ * its recent output is damaged, the last good full must outlive every policy. That check reads
+ * artifacts, so it only runs when a full backup is about to be deleted.
+ *
+ * Unreadable manifests are skipped with a warning and their files are left alone.
+ *
+ * @param dir - the backup directory (primary or off-site).
+ * @param policy - retention guards; with none set nothing is deleted.
+ * @param now - the instant ages are measured from.
+ * @param warn - receives warnings about unreadable manifests (stderr by default).
+ */
 export async function pruneBackups(
   dir: string,
   policy: RetentionPolicy,
   now: Date,
+  warn: (message: string) => void = note,
 ): Promise<PruneResult> {
-  const backups = await listBackups(dir);
-  const expired = selectExpired(backups, policy, now);
-  const expiredIds = new Set(expired.map((b) => b.id));
-  for (const manifest of expired) {
-    await fs.rm(path.join(dir, manifest.artifact), { force: true });
-    await fs.rm(path.join(dir, `${manifest.id}.manifest.json`), { force: true });
+  const backups = await listBackups(dir, warn);
+  let expired = selectExpired(backups, policy, now);
+  let protectedFull: string | null = null;
+  if (expired.some((b) => b.kind === "full")) {
+    // `backups` is newest first: the first full that verifies is the one to keep.
+    for (const full of backups.filter((b) => b.kind === "full")) {
+      if (await artifactVerifies(dir, full)) {
+        if (expired.some((b) => b.id === full.id)) {
+          protectedFull = full.id;
+          expired = selectExpired(backups, policy, now, new Set([full.id]));
+        }
+        break;
+      }
+    }
   }
-  return { pruned: expired.map((b) => b.id), kept: backups.length - expiredIds.size };
+  for (const manifest of expired) {
+    // Manifest first: an artifact without a manifest is invisible, the reverse is a broken backup.
+    await fs.rm(path.join(dir, manifestFileName(manifest.id)), { force: true });
+    await fs.rm(path.join(dir, manifest.artifact), { force: true });
+  }
+  return { pruned: expired.map((b) => b.id), kept: backups.length - expired.length, protectedFull };
 }
 
 // ──────────────────────────────── drill ───────────────────────────────
@@ -554,20 +704,21 @@ export type CreateBackupArtifactsOptions = {
 };
 
 /**
- * Top-level create: branch on scope. `full` runs pg_dump and stores the archive with the row counts
- * and migration history of the same snapshot (`captureFullBackup`); `tenant`/
+ * Top-level create: branch on scope. `full` runs pg_dump and streams the archive to disk with the
+ * row counts and migration history of the same snapshot (`captureFullBackup`); `tenant`/
  * `project` export the event/snapshot model to a JSON dataset. Both are encrypted (when a key is
  * given), written with a manifest, and mirrored off-site.
+ *
+ * @param open - the pg_dump opener (injected by tests).
  */
 export async function createBackupArtifacts(
   client: pg.Client,
   conn: ConnectionOptions,
   opts: CreateBackupArtifactsOptions,
-  dump: typeof runPgDump = runPgDump,
+  open: PgDumpOpener = openPgDump,
 ): Promise<BackupManifest> {
   if (opts.scope.kind === "full") {
-    const { body, tableCounts, schemaHistory } = await captureFullBackup(client, conn, dump);
-    return writeBackup({
+    const desc: BackupDescription = {
       dir: opts.dir,
       offsiteDir: opts.offsiteDir,
       id: opts.id,
@@ -576,12 +727,23 @@ export async function createBackupArtifacts(
       project: null,
       createdAt: opts.createdAt,
       rpoMarker: opts.createdAt,
-      body,
       key: opts.key,
-      tableCounts,
-      schemaHistory,
       extension: ".dump",
-    });
+    };
+    await fs.mkdir(opts.dir, { recursive: true });
+    const name = artifactFileName(opts.id, desc.extension, opts.key !== null);
+    // The archive goes from pg_dump through the cipher to `<name>.partial`; it becomes `<name>`
+    // only after pg_dump exited 0, and the manifest is written only after the snapshot closed.
+    const capture = await captureFullBackup(
+      client,
+      conn,
+      (dump) => writeArtifactAtomic(opts.dir, name, dump.stream, opts.key, dump.done),
+      open,
+    );
+    return finishBackup(
+      { ...desc, tableCounts: capture.tableCounts, schemaHistory: capture.schemaHistory },
+      capture.written,
+    );
   }
 
   const { dataset, rpoMarker } = await exportLogicalData(client, opts.scope);

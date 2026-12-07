@@ -1,6 +1,7 @@
 # Backup & Disaster-Recovery Runbook
 
-**Status:** RC1 baseline (RC1-1.3 / #3613), full-backup decrypt and restore drill (RDB-3 / #7772)
+**Status:** RC1 baseline (RC1-1.3 / #3613), full-backup decrypt and restore drill (RDB-3 / #7772),
+streamed backups, per-scope retention and off-site pruning (RDB-4 / #7773)
 · **Owner:** Platform / on-call · **Scope:** `apiome-db`
 
 Apiome is the **source of truth** for an organization's schemas, contracts, and data. This
@@ -52,6 +53,9 @@ Two complementary backup kinds, both encrypted at rest (AES-256-GCM) and mirrore
      newest version, digest). The full drill (§5) checks a restore against both.
    - Format: `full-<timestamp>.dump.enc` — the `pg_dump` archive inside apiome's AES-256-GCM
      envelope. `backup decrypt` (§4.3) turns it back into a file `pg_restore` reads.
+   - `backup dump` takes the same kind of backup but names it after the day
+     (`backup-YYYY-MM-DD.dump.enc`), one per calendar day: running it again the same day replaces
+     the day's backup only after the new one has been written completely.
 
 **Not in any backup:** cluster-wide objects — roles, role passwords, tablespaces — and other
 databases on the same server. In the Docker Compose deployment the only role is the
@@ -63,6 +67,23 @@ your infrastructure code.
 Every backup writes an **artifact** + a plaintext **manifest** (scope, size, SHA-256, encryption
 flag, RPO marker, row counts, and for full backups the migration history). The manifest carries no
 secrets, so operators can audit the backup catalog without the encryption key.
+
+**How a backup is written.** The backup is streamed, so its size is not limited by memory. The
+`pg_dump` output passes through the cipher into `<artifact>.partial`; that file is flushed to disk
+and renamed to its final name only after `pg_dump` has exited successfully. The manifest is written
+next, and then both are copied off-site the same way (the off-site copy's SHA-256 is compared with
+the original). Consequences you can rely on:
+
+- A backup that failed part-way leaves no artifact and no manifest, and never changes an earlier
+  backup. A `*.partial` file means a run was killed; the next run overwrites it, or delete it.
+- A manifest always describes a complete artifact.
+- If one manifest cannot be read (damaged by hand or by the storage), `list`, `restore`, `drill`
+  and `prune` skip it with a `WARNING: skipping unreadable backup manifest …` line and carry on
+  with the others. Its files are left alone; investigate, then remove them by hand.
+
+Encrypted artifacts written since RDB-4 use a chunked format (1 MiB frames, each authenticated), so
+decryption never releases unauthenticated data and a truncated artifact is detected. Artifacts
+written earlier are still read by every command.
 
 ---
 
@@ -110,6 +131,46 @@ This guarantees a quiet system never prunes its only good copies just because th
 ```bash
 apiome-db backup prune --keep-days 30 --keep-last 7
 ```
+
+**Per kind and scope.** The guards are applied to each group of backups separately: the full
+backups, each tenant's backups, and each project's backups. `keep-last 7` therefore keeps the 7
+newest full backups **and** the 7 newest backups of each tenant and project. Hourly tenant backups
+can no longer use up the count and push the daily full out.
+
+**The last good full is never pruned.** Whenever a full backup is about to be deleted, `prune`
+first finds the newest full backup whose artifact is present and matches its manifest's SHA-256,
+and keeps it whatever the policy says. If the full job has been failing for longer than
+`keep-days`, or its recent output is damaged, the last full that can still be restored stays. The
+command reports it: `Kept <id> past the policy: it is the newest full backup that verifies.` Treat
+that line as an alert — the full backup job needs attention.
+
+**One directory, one policy.** `prune` applies the values it is given to every group in the
+directory. The schedule in §3.2 runs the tenant job with 7 days and the full job with 30, so the
+hourly run also prunes full backups older than 7 days down to the 7 newest. If you want full
+backups kept for 30 days, give both jobs the same `APIOME_BACKUP_KEEP_DAYS`, or raise
+`APIOME_BACKUP_KEEP_LAST`.
+
+### 3.4 Off-site retention
+
+The off-site mirror has its own policy and **no default**: it is pruned only when you set one.
+Until then every off-site copy is kept, and `prune` says so
+(`Off-site … not pruned: no off-site policy set`).
+
+| Guard | Env (wrapper) / flag | Default |
+|-------|----------------------|---------|
+| Age | `APIOME_BACKUP_OFFSITE_KEEP_DAYS` / `--offsite-keep-days` | none |
+| Count | `APIOME_BACKUP_OFFSITE_KEEP_LAST` / `--offsite-keep-last` | none |
+
+```bash
+# Keep 30 days locally and 90 days off-site.
+apiome-db backup prune --keep-days 30 --keep-last 7 --offsite-keep-days 90 --offsite-keep-last 7
+```
+
+The off-site directory is `APIOME_BACKUP_OFFSITE_DIR` (or `--offsite <dir>`). The same rules apply
+there: per kind and scope, and the newest full backup that verifies is always kept. With
+`scheduled-backup.sh`, set the two variables in the job's environment (in Docker Compose, in
+`.env`). Choose the off-site values before you set them: the first run deletes every off-site copy
+the policy no longer covers.
 
 ---
 
@@ -261,7 +322,9 @@ availability).
 | Restore a full backup | `createdb <db> && pg_restore --exit-on-error --dbname=<db> <file>` |
 | Drill the newest full backup | `apiome-db backup drill --full --rto-target-minutes 30` |
 | Drill the newest logical backup | `apiome-db backup drill --rto-target-minutes 30 --rpo-target-minutes 60` |
+| Dated full backup, one per day | `apiome-db backup dump --require-encryption` |
 | Enforce retention | `apiome-db backup prune --keep-days 30 --keep-last 7` |
+| Enforce retention off-site too | `apiome-db backup prune --offsite-keep-days 90 --offsite-keep-last 7` |
 | Scheduled job | `scripts/backup/scheduled-backup.sh full \| tenant <slug> \| project <tenant> <proj>` |
 
 See [`apiome-db/README.md`](../../apiome-db/README.md#backups--disaster-recovery) for the

@@ -9,16 +9,17 @@
  */
 
 import crypto from "node:crypto";
-import { mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
+import { chmod, mkdir, mkdtemp, readFile, readdir, rm, stat, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import type { Readable } from "node:stream";
+import { Readable } from "node:stream";
 
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 
 import {
   ARTIFACT_HEADER_BYTES,
   KEY_BYTES,
+  FRAME_BYTES,
   createArtifactDecipher,
   encryptArtifact,
 } from "../src/backup/crypto.js";
@@ -35,12 +36,19 @@ import {
   connectionForDatabase,
   decryptBackupToFile,
   defaultScratchDatabase,
+  openPgDump,
   pgRestoreInvocation,
   runFullDrill,
   type FullDrillDeps,
   type Queryable,
 } from "../src/backup/full.js";
-import { parseManifest, serializeManifest, type BackupManifest } from "../src/backup/manifest.js";
+import {
+  buildManifest,
+  parseManifest,
+  serializeManifest,
+  sha256,
+  type BackupManifest,
+} from "../src/backup/manifest.js";
 import {
   compareSchemaHistory,
   compareTableCounts,
@@ -104,22 +112,144 @@ async function writeFullBackup(
 // ─────────────────────────────── crypto ───────────────────────────────
 
 describe("createArtifactDecipher", () => {
-  it("decrypts encryptArtifact output as a stream", () => {
+  it("decrypts encryptArtifact (format 1) output as a stream", async () => {
     const key = crypto.randomBytes(KEY_BYTES);
     const plaintext = crypto.randomBytes(5000);
     const artifact = encryptArtifact(plaintext, key);
     const decipher = createArtifactDecipher(artifact.subarray(0, ARTIFACT_HEADER_BYTES), key);
-    const out = Buffer.concat([
-      decipher.update(artifact.subarray(ARTIFACT_HEADER_BYTES)),
-      decipher.final(),
-    ]);
-    expect(out.equals(plaintext)).toBe(true);
+    decipher.end(artifact.subarray(ARTIFACT_HEADER_BYTES));
+    expect((await drain(decipher)).equals(plaintext)).toBe(true);
   });
 
   it("rejects a buffer that is not an apiome artifact", () => {
     expect(() =>
       createArtifactDecipher(Buffer.alloc(ARTIFACT_HEADER_BYTES), crypto.randomBytes(KEY_BYTES)),
     ).toThrow(CliError);
+  });
+});
+
+// ─────────────────────────────── pg_dump ──────────────────────────────
+
+/** Put a fake `pg_dump` shell script first on PATH for the duration of `fn`. */
+async function withFakePgDump<T>(script: string, fn: () => Promise<T>): Promise<T> {
+  const bin = path.join(dir, "bin");
+  await mkdir(bin, { recursive: true });
+  await writeFile(path.join(bin, "pg_dump"), `#!/bin/sh\n${script}\n`);
+  await chmod(path.join(bin, "pg_dump"), 0o755);
+  const before = process.env.PATH;
+  process.env.PATH = `${bin}:${before ?? ""}`;
+  try {
+    return await fn();
+  } finally {
+    process.env.PATH = before;
+  }
+}
+
+describe("openPgDump (#7773)", () => {
+  it("streams a dump far larger than a pipe buffer without holding it", async () => {
+    // 8 MiB of output: the dump arrives in many chunks, none of them the whole dump.
+    const total = 8 * 1024 * 1024;
+    await withFakePgDump(`head -c ${total} /dev/zero`, async () => {
+      const dump = openPgDump({ databaseUrl: "postgresql://u:p@h:5/db" });
+      let bytes = 0;
+      let largest = 0;
+      for await (const chunk of dump.stream) {
+        bytes += (chunk as Buffer).length;
+        largest = Math.max(largest, (chunk as Buffer).length);
+      }
+      await dump.done();
+      expect(bytes).toBe(total);
+      expect(largest).toBeLessThan(total / 4);
+    });
+  });
+
+  it("reports a pg_dump that printed part of a dump and then failed", async () => {
+    await withFakePgDump(`printf 'half'; echo 'connection lost' >&2; exit 1`, async () => {
+      const dump = openPgDump({ databaseUrl: "postgresql://u:p@h:5/db" });
+      expect((await drain(dump.stream)).toString()).toBe("half"); // the stream itself ends normally
+      await expect(dump.done()).rejects.toThrow(/pg_dump failed: connection lost/);
+    });
+  });
+
+  it("lets a pg_dump that exits a moment after closing its output finish", async () => {
+    // stdout is closed first, the exit code comes later (a slow wrapper such as `docker exec`).
+    await withFakePgDump(`printf 'dump'; exec 1>&-; sleep 0.3; exit 0`, async () => {
+      const dump = openPgDump({ databaseUrl: "postgresql://u:p@h:5/db" });
+      expect((await drain(dump.stream)).toString()).toBe("dump");
+      await expect(dump.done()).resolves.toBeUndefined();
+    });
+  });
+
+  it("stops pg_dump when the reader gives up early", async () => {
+    await withFakePgDump(`printf 'start'; exec sleep 30`, async () => {
+      const dump = openPgDump({ databaseUrl: "postgresql://u:p@h:5/db" });
+      await new Promise((resolve) => dump.stream.once("data", resolve));
+      dump.stream.destroy();
+      await expect(dump.done()).rejects.toThrow(/pg_dump failed \(killed by SIGTERM\)/);
+    });
+  });
+
+  it("says so when pg_dump is not installed", async () => {
+    const before = process.env.PATH;
+    process.env.PATH = path.join(dir, "empty-bin");
+    try {
+      const dump = openPgDump({ databaseUrl: "postgresql://u:p@h:5/db" });
+      await drain(dump.stream);
+      await expect(dump.done()).rejects.toThrow(/pg_dump was not found on PATH/);
+    } finally {
+      process.env.PATH = before;
+    }
+  });
+});
+
+// ─────────────────────── backups in the older format ───────────────────
+
+describe("backups written before the streamed format (#7773)", () => {
+  it("still decrypt to the exact archive", async () => {
+    const key = crypto.randomBytes(KEY_BYTES);
+    const body = crypto.randomBytes(150_000);
+    const artifact = encryptArtifact(body, key); // format 1: one GCM stream, tag in the header
+    const manifest = buildManifest({
+      id: "full-20261101T020000Z",
+      kind: "full",
+      createdAt: "2026-11-01T02:00:00.000Z",
+      artifact: "full-20261101T020000Z.dump.enc",
+      sizeBytes: artifact.length,
+      sha256: sha256(artifact),
+      encrypted: true,
+    });
+    await writeFile(path.join(dir, manifest.artifact), artifact);
+    const dest = path.join(dir, "old.dump");
+
+    await decryptBackupToFile(dir, manifest, key, dest);
+    expect((await readFile(dest)).equals(body)).toBe(true);
+    await expect(
+      decryptBackupToFile(dir, manifest, crypto.randomBytes(KEY_BYTES), path.join(dir, "bad.dump")),
+    ).rejects.toThrow(/decryption failed/i);
+  });
+});
+
+describe("a full backup larger than one frame", () => {
+  it("is written in the chunked format and decrypts to the same bytes", async () => {
+    const key = crypto.randomBytes(KEY_BYTES);
+    const body = crypto.randomBytes(2 * FRAME_BYTES + 12_345);
+    const manifest = await writeBackup({
+      dir,
+      id: "full-20261206T020000Z",
+      kind: "full",
+      createdAt: "2026-12-06T02:00:00.000Z",
+      body: Readable.from([body.subarray(0, 700_000), body.subarray(700_000)]),
+      key,
+      extension: ".dump",
+    });
+    const onDisk = await readFile(path.join(dir, manifest.artifact));
+    expect(onDisk[8]).toBe(2); // format version byte
+    expect(manifest.sizeBytes).toBe(onDisk.length);
+    expect(manifest.sha256).toBe(sha256(onDisk));
+
+    const dest = path.join(dir, "big.dump");
+    await decryptBackupToFile(dir, manifest, key, dest);
+    expect((await readFile(dest)).equals(body)).toBe(true);
   });
 });
 
@@ -290,12 +420,25 @@ describe("captureFullBackup", () => {
   it("dumps from the same exported snapshot it counts in", async () => {
     const db = fakeDatabase(COUNTS, HISTORY_ROWS);
     const snapshots: string[] = [];
-    const capture = await captureFullBackup(db, {}, async (_conn, format, snapshot) => {
-      expect(format).toBe("custom");
-      snapshots.push(snapshot);
-      return Buffer.from("archive");
-    });
+    let sunkWhileOpen = false;
+    const capture = await captureFullBackup(
+      db,
+      {},
+      async (dump) => {
+        sunkWhileOpen = db.sql.at(-1) !== "COMMIT"; // written inside the snapshot transaction
+        const body = await drain(dump.stream);
+        await dump.done();
+        return body.toString("utf8");
+      },
+      (_conn, format, snapshot) => {
+        expect(format).toBe("custom");
+        snapshots.push(String(snapshot));
+        return { stream: Readable.from([Buffer.from("archive")]), done: async () => undefined };
+      },
+    );
 
+    expect(sunkWhileOpen).toBe(true);
+    expect(capture.written).toBe("archive");
     expect(db.sql[0]).toBe("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY");
     expect(db.sql.at(-1)).toBe("COMMIT");
     expect(snapshots).toEqual(["00000003-0000001B-1"]);
@@ -306,9 +449,20 @@ describe("captureFullBackup", () => {
   it("rolls back when pg_dump fails", async () => {
     const db = fakeDatabase(COUNTS, HISTORY_ROWS);
     await expect(
-      captureFullBackup(db, {}, async () => {
-        throw new CliError("pg_dump failed.");
-      }),
+      captureFullBackup(
+        db,
+        {},
+        async (dump) => {
+          await drain(dump.stream);
+          await dump.done();
+        },
+        () => ({
+          stream: Readable.from([Buffer.from("half a dump")]),
+          done: async () => {
+            throw new CliError("pg_dump failed.");
+          },
+        }),
+      ),
     ).rejects.toThrow(/pg_dump failed/);
     expect(db.sql.at(-1)).toBe("ROLLBACK");
   });
@@ -324,7 +478,7 @@ describe("pg_dump / pg_restore invocations", () => {
     expect(args).toContain("--snapshot=snap-1");
   });
 
-  it("still strips owners and grants from the plain `backup dump`", () => {
+  it("strips owners and grants from a plain-format dump", () => {
     const { args } = pgDumpInvocation({ databaseUrl: "postgresql://u:p@h:5/db" }, "plain");
     expect(args).toEqual(expect.arrayContaining(["--no-owner", "--no-privileges"]));
   });
@@ -508,8 +662,9 @@ describe("runFullDrill", () => {
 function fakeSandboxClient(opts: { loseRows?: number } = {}) {
   let inserted = 0;
   return {
-    query: async (text: string) => {
-      if (/^INSERT INTO/.test(text.trim())) inserted += 1;
+    query: async (text: string, params?: unknown[]) => {
+      // Inserts are batched: the first parameter is the array of record ids in the batch.
+      if (/^INSERT INTO/.test(text.trim())) inserted += (params?.[0] as unknown[]).length;
       if (/count\(\*\)/.test(text)) {
         return { rows: [{ count: String(inserted - (opts.loseRows ?? 0)) }] };
       }

@@ -482,15 +482,28 @@ const backupCmd = program
 
 backupCmd
   .command("dump")
-  .description("Dump the database to a dated .sql file; store only a diff vs. the prior day's backup when one exists")
+  .description(
+    "Take today's dated full backup (backup-YYYY-MM-DD: compressed pg_dump archive + manifest); a same-day re-run replaces it only after the new dump succeeded",
+  )
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
-  .option("--full", "Force a full dump even when a prior-day backup exists", false)
+  .option("--offsite <dir>", "Also mirror the backup to this off-site directory (env: APIOME_BACKUP_OFFSITE_DIR)")
+  .option("--encrypt-key-file <path>", "32-byte AES-256 key file (env: APIOME_BACKUP_KEY)")
+  .option("--require-encryption", "Fail rather than write an unencrypted backup", false)
+  .option("--full", "Accepted for older scripts; every dump is a full backup", false)
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
-    await backup.runBackupDump(
-      connectionOf(g),
-      { outDir: opts.out, full: Boolean(opts.full) },
-      modeOf(g),
+    await withClient(connectionOf(g), (client) =>
+      backup.runBackupDump(
+        client,
+        connectionOf(g),
+        {
+          outDir: opts.out,
+          offsiteDir: opts.offsite,
+          keyFile: opts.encryptKeyFile,
+          requireEncryption: Boolean(opts.requireEncryption),
+        },
+        modeOf(g),
+      ),
     );
   });
 
@@ -526,7 +539,7 @@ backupCmd
 
 backupCmd
   .command("list")
-  .description("List backups (reads the manifest sidecars in the backup directory)")
+  .description("List backups (reads the manifest sidecars in the backup directory; unreadable ones are skipped with a warning)")
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
@@ -573,10 +586,15 @@ backupCmd
 
 backupCmd
   .command("prune")
-  .description("Delete backups that have aged out of the retention policy")
+  .description(
+    "Delete backups that have aged out of the retention policy (applied per kind and scope; the newest full backup that verifies is always kept)",
+  )
   .option("--out <dir>", "Backup directory (env: APIOME_BACKUP_DIR; default ./backups)")
   .option("--keep-days <days>", "Delete backups older than N days (default 30)")
-  .option("--keep-last <count>", "Always keep the N most-recent backups (default 7)")
+  .option("--keep-last <count>", "Always keep the N most-recent backups of each kind and scope (default 7)")
+  .option("--offsite <dir>", "Off-site directory to prune with its own policy (env: APIOME_BACKUP_OFFSITE_DIR)")
+  .option("--offsite-keep-days <days>", "Off-site: delete backups older than N days (no default: off-site is only pruned when an off-site option is given)")
+  .option("--offsite-keep-last <count>", "Off-site: always keep the N most-recent backups of each kind and scope")
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     await backup.runBackupPrune(
@@ -584,6 +602,9 @@ backupCmd
         outDir: opts.out,
         keepDays: parseCount(opts.keepDays, "--keep-days"),
         keepLast: parseCount(opts.keepLast, "--keep-last"),
+        offsiteDir: opts.offsite,
+        offsiteKeepDays: parseCount(opts.offsiteKeepDays, "--offsite-keep-days"),
+        offsiteKeepLast: parseCount(opts.offsiteKeepLast, "--offsite-keep-last"),
       },
       modeOf(g),
     );

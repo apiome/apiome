@@ -30,7 +30,7 @@ afterEach(() => {
  * @param opts.root - Package root to run from; a copy of the layout with or without `dist/cli.js`.
  * @returns Exit status, stderr and the argument lines the stub saw (one per CLI invocation).
  */
-function runWrapper(args: string[], opts: { dist: boolean }) {
+function runWrapper(args: string[], opts: { dist: boolean; env?: Record<string, string> }) {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), "apiome-backup-wrapper-"));
   tempDirs.push(root);
   fs.mkdirSync(path.join(root, "scripts", "backup"), { recursive: true });
@@ -46,7 +46,7 @@ function runWrapper(args: string[], opts: { dist: boolean }) {
   fs.writeFileSync(path.join(bin, "node"), `#!/bin/sh\necho "$@" >> "${log}"\n`, { mode: 0o755 });
 
   const res = spawnSync(path.join(root, "scripts", "backup", "scheduled-backup.sh"), args, {
-    env: { PATH: `${bin}:/usr/bin:/bin`, APIOME_BACKUP_KEY: "00".repeat(32) },
+    env: { PATH: `${bin}:/usr/bin:/bin`, APIOME_BACKUP_KEY: "00".repeat(32), ...opts.env },
     encoding: "utf8",
   });
   const calls = fs.existsSync(log) ? fs.readFileSync(log, "utf8").trim().split("\n") : [];
@@ -69,6 +69,23 @@ describe("scheduled-backup.sh", () => {
     expect(runWrapper(["project", "acme", "pets"], { dist: true }).calls[0]).toContain(
       "--tenant acme --project pets --require-encryption",
     );
+  });
+
+  it("prunes the off-site mirror only when an off-site policy is set (#7773)", () => {
+    const unset = runWrapper(["full"], { dist: true });
+    expect(unset.calls[1]).not.toContain("--offsite");
+
+    const set = runWrapper(["full"], {
+      dist: true,
+      env: { APIOME_BACKUP_OFFSITE_KEEP_DAYS: "90", APIOME_BACKUP_OFFSITE_KEEP_LAST: "12" },
+    });
+    expect(set.status).toBe(0);
+    expect(set.calls[1]).toMatch(
+      /backup prune --keep-days 30 --keep-last 7 --offsite-keep-days 90 --offsite-keep-last 12$/,
+    );
+
+    const daysOnly = runWrapper(["full"], { dist: true, env: { APIOME_BACKUP_OFFSITE_KEEP_DAYS: "90" } });
+    expect(daysOnly.calls[1]).toMatch(/--keep-last 7 --offsite-keep-days 90$/);
   });
 
   it("fails with a clear message when dist/cli.js is missing", () => {

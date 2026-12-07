@@ -2,7 +2,8 @@
  * Full (whole-database) backups end to end: take them, decrypt them, and prove they restore
  * (RDB-3 / #7772).
  *
- *   - pgDumpInvocation / runPgDump — run `pg_dump`, optionally inside an exported snapshot.
+ *   - pgDumpInvocation / openPgDump — run `pg_dump`, optionally inside an exported snapshot, and
+ *                                   hand back its output as a stream (never buffered: #7773).
  *   - captureFullBackup           — dump the database and, in the same snapshot, record every
  *                                   table's row count and the migration history for the manifest.
  *   - decryptBackupToFile         — verify an artifact's SHA-256, then decrypt it as a stream to a
@@ -15,14 +16,13 @@
  * so the dependency runs one way.
  */
 
-import { execFile, spawn } from "node:child_process";
+import { spawn } from "node:child_process";
 import crypto from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import fs from "node:fs/promises";
 import path from "node:path";
-import { PassThrough, type Readable } from "node:stream";
+import { PassThrough, Writable, type Readable, type Transform } from "node:stream";
 import { pipeline } from "node:stream/promises";
-import { promisify } from "node:util";
 
 import type pg from "pg";
 
@@ -40,8 +40,6 @@ import {
   type SchemaHistoryRow,
   type VerificationCheck,
 } from "./verify.js";
-
-const execFileAsync = promisify(execFile);
 
 /** The query surface this module needs from a `pg.Client` (narrow, so tests can fake it). */
 export type Queryable = Pick<pg.Client, "query">;
@@ -127,31 +125,83 @@ export function pgDumpInvocation(
   return { args: [...args, ...conn.args], env: conn.env };
 }
 
-/** Run `pg_dump` and return the archive bytes. Surfaces a friendly error if pg_dump is absent. */
-export async function runPgDump(
+/** A running `pg_dump`: its output, and how it ended. */
+export type PgDumpStream = {
+  /** The dump, as `pg_dump` writes it to stdout. */
+  stream: Readable;
+  /**
+   * Resolves once `pg_dump` has exited successfully; rejects with a `CliError` when it is not
+   * installed or exits non-zero. Await it after reading `stream` to the end and before keeping
+   * what was read: a dump that stopped half-way ends the stream normally and fails only here.
+   */
+  done: () => Promise<void>;
+};
+
+/** Opens a `pg_dump` (the real one, or a fake in tests). */
+export type PgDumpOpener = (
+  opts: ConnectionOptions,
+  format: PgDumpFormat,
+  snapshot?: string,
+) => PgDumpStream;
+
+/** How much of a child's stderr is kept for the error message. */
+const STDERR_LIMIT = 64 * 1024;
+
+/**
+ * Start `pg_dump` and return its output as a stream. Nothing is buffered, so the size of the
+ * database does not matter (the previous `execFile` call killed `pg_dump` at 1 GiB of output).
+ *
+ * @param opts - connection options.
+ * @param format - `custom` (default) or `plain`.
+ * @param snapshot - an exported snapshot id to dump from.
+ * @returns the output stream and a `done()` to await after consuming it.
+ */
+export function openPgDump(
   opts: ConnectionOptions,
   format: PgDumpFormat = "custom",
   snapshot?: string,
-): Promise<Buffer> {
+): PgDumpStream {
   const { args, env } = pgDumpInvocation(opts, format, snapshot);
-  try {
-    const { stdout } = await execFileAsync("pg_dump", args, {
-      env,
-      encoding: "buffer",
-      maxBuffer: 1024 * 1024 * 1024, // 1 GiB
+  const child = spawn("pg_dump", args, { env, stdio: ["ignore", "pipe", "pipe"] });
+  let stderr = "";
+  child.stderr.on("data", (chunk: Buffer) => {
+    if (stderr.length < STDERR_LIMIT) stderr += chunk.toString("utf8");
+  });
+  const exited = new Promise<void>((resolve, reject) => {
+    child.on("error", (err) => {
+      if ((err as { code?: string }).code === "ENOENT") {
+        reject(
+          new CliError("pg_dump was not found on PATH.", {
+            hint: "Install the PostgreSQL client tools (e.g. `apt install postgresql-client`).",
+            exitCode: 2,
+          }),
+        );
+        return;
+      }
+      reject(new CliError(`pg_dump could not be started: ${err.message}`));
     });
-    return stdout as Buffer;
-  } catch (err) {
-    const e = err as { code?: string; stderr?: Buffer | string };
-    if (e.code === "ENOENT") {
-      throw new CliError("pg_dump was not found on PATH.", {
-        hint: "Install the PostgreSQL client tools (e.g. `apt install postgresql-client`).",
-        exitCode: 2,
-      });
+    child.on("close", (code, signal) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      const detail = stderr.trim();
+      const how = signal ? ` (killed by ${signal})` : "";
+      reject(new CliError(`pg_dump failed${how}${detail ? `: ${detail}` : "."}`));
+    });
+  });
+  // The caller awaits `done()` later; until then a failure must not count as unhandled.
+  exited.catch(() => undefined);
+  // If the reader gives up before the end of the dump (a failed write), do not leave pg_dump
+  // running against the database. A stream that ended normally is left alone: pg_dump closes its
+  // output a moment before it exits, and must be allowed to report its own exit code.
+  child.stdout.on("close", () => {
+    if (!child.stdout.readableEnded && child.exitCode === null && child.signalCode === null) {
+      child.stderr.destroy(); // so "close" does not wait on a wrapper's children holding the pipe
+      child.kill();
     }
-    const stderr = e.stderr ? Buffer.from(e.stderr).toString("utf8").trim() : "";
-    throw new CliError(`pg_dump failed${stderr ? `: ${stderr}` : "."}`);
-  }
+  });
+  return { stream: child.stdout, done: () => exited };
 }
 
 // ─────────────────────────── counts and history ──────────────────────────
@@ -217,9 +267,10 @@ export async function readSchemaHistory(client: Queryable): Promise<SchemaHistor
   return summarizeSchemaHistory(rows);
 }
 
-/** What a full backup captured: the archive plus the facts its manifest records. */
-export type FullCapture = {
-  body: Buffer;
+/** What a full backup captured: what the sink made of the archive, plus the manifest's facts. */
+export type FullCapture<T> = {
+  /** Whatever `sink` returned (the written artifact's size and checksum). */
+  written: T;
   tableCounts: TableCounts;
   schemaHistory: SchemaHistorySummary;
 };
@@ -229,15 +280,21 @@ export type FullCapture = {
  * migration history. A read-only REPEATABLE READ transaction exports its snapshot and `pg_dump`
  * reads through it (`--snapshot`), so the counts describe exactly the rows in the archive.
  *
+ * The archive is not returned: it is handed to `sink` as a stream while the snapshot is still
+ * open, so it goes straight to disk whatever its size.
+ *
  * @param client - a connection to the database being backed up.
  * @param conn - the connection options `pg_dump` uses.
- * @param dump - the pg_dump runner (injected by tests).
+ * @param sink - consumes the dump (writes it to disk); must await `dump.done()` before it keeps
+ *   what it read. Its result is returned as `written`.
+ * @param open - the pg_dump opener (injected by tests).
  */
-export async function captureFullBackup(
+export async function captureFullBackup<T>(
   client: Queryable,
   conn: ConnectionOptions,
-  dump: (conn: ConnectionOptions, format: PgDumpFormat, snapshot: string) => Promise<Buffer> = runPgDump,
-): Promise<FullCapture> {
+  sink: (dump: PgDumpStream) => Promise<T>,
+  open: PgDumpOpener = openPgDump,
+): Promise<FullCapture<T>> {
   await client.query("BEGIN ISOLATION LEVEL REPEATABLE READ, READ ONLY");
   try {
     const snap = await client.query<{ snapshot: string }>("SELECT pg_export_snapshot() AS snapshot");
@@ -245,9 +302,9 @@ export async function captureFullBackup(
     if (!snapshot) throw new CliError("Could not export a snapshot for the backup.");
     const tableCounts = await countTables(client);
     const schemaHistory = await readSchemaHistory(client);
-    const body = await dump(conn, "custom", snapshot);
+    const written = await sink(open(conn, "custom", snapshot));
     await client.query("COMMIT");
-    return { body, tableCounts, schemaHistory };
+    return { written, tableCounts, schemaHistory };
   } catch (err) {
     await client.query("ROLLBACK");
     throw err;
@@ -265,34 +322,59 @@ export async function sha256File(file: string): Promise<string> {
 
 /**
  * Read an artifact once, hashing it and — when it is encrypted — decrypting it into the void so
- * AES-GCM authenticates the key. Nothing is written.
+ * the key and every byte are authenticated. Nothing is written.
  *
+ * @param decipher - the artifact's decipher (from `createArtifactDecipher`), or null when the
+ *   artifact is not encrypted.
  * @returns the hex SHA-256, and whether decryption authenticated (null when not encrypted).
  */
 async function checkArtifact(
   artifactPath: string,
-  decipher: crypto.DecipherGCM | null,
+  decipher: Transform | null,
 ): Promise<{ digest: string; authenticated: boolean | null }> {
   const hash = crypto.createHash("sha256");
   let offset = 0;
-  for await (const chunk of createReadStream(artifactPath)) {
-    const buf = chunk as Buffer;
-    hash.update(buf);
-    if (decipher) {
-      const skip = Math.max(0, ARTIFACT_HEADER_BYTES - offset);
-      if (skip < buf.length) decipher.update(buf.subarray(skip));
-    }
-    offset += buf.length;
-  }
   let authenticated: boolean | null = null;
+  /** The write waiting for the decipher to drain, if any (released if the decipher fails). */
+  let waiting: (() => void) | null = null;
+  const release = (): void => {
+    const next = waiting;
+    waiting = null;
+    next?.();
+  };
+  // Hash every byte; pass what follows the header on to the decipher.
+  const tee = new Writable({
+    write(chunk: Buffer, _encoding, callback) {
+      hash.update(chunk);
+      const skip = Math.max(0, ARTIFACT_HEADER_BYTES - offset);
+      offset += chunk.length;
+      if (!decipher || authenticated === false || skip >= chunk.length) {
+        callback();
+        return;
+      }
+      if (decipher.write(chunk.subarray(skip))) callback();
+      else waiting = callback;
+    },
+  });
+  let settled: Promise<void> = Promise.resolve();
   if (decipher) {
-    try {
-      decipher.final();
-      authenticated = true;
-    } catch {
-      authenticated = false;
-    }
+    decipher.resume(); // discard the plaintext
+    decipher.on("drain", release);
+    settled = new Promise<void>((resolve) => {
+      decipher.once("error", () => {
+        authenticated = false; // keep hashing, stop decrypting
+        release();
+        resolve();
+      });
+      decipher.once("end", () => {
+        if (authenticated === null) authenticated = true;
+        resolve();
+      });
+    });
   }
+  await pipeline(createReadStream(artifactPath), tee);
+  if (decipher && authenticated !== false) decipher.end();
+  await settled;
   return { digest: hash.digest("hex"), authenticated };
 }
 
@@ -303,7 +385,8 @@ async function checkArtifact(
  * The first pass reads the whole artifact without writing anything, so a corrupt artifact or a
  * wrong key fails here with a clear error, before a restore starts or a file is created. The
  * returned stream decrypts again (AES-GCM, authenticated at the end); should the file change
- * between the passes, that surfaces as a stream error (a `CliError`).
+ * between the passes, that surfaces as a stream error (a `CliError`). Works for both artifact
+ * formats (`createArtifactDecipher`).
  *
  * @param dir - the backup directory.
  * @param manifest - the backup's manifest.
@@ -356,7 +439,7 @@ export async function openVerifiedPlaintext(
   const source = createReadStream(artifactPath, { start: ARTIFACT_HEADER_BYTES });
   const out = new PassThrough();
   source.on("error", (err) => out.destroy(err));
-  decipher.on("error", () => out.destroy(decryptionFailedError()));
+  decipher.on("error", (err) => out.destroy(err instanceof CliError ? err : decryptionFailedError()));
   source.pipe(decipher).pipe(out);
   return out;
 }

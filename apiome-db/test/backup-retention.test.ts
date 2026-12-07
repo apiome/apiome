@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   DEFAULT_RETENTION,
   describeRetention,
+  hasGuards,
   parseCount,
+  retentionGroup,
   selectExpired,
   type Retainable,
 } from "../src/backup/retention.js";
@@ -66,5 +68,64 @@ describe("describeRetention", () => {
   it("renders both guards and the forever default", () => {
     expect(describeRetention(DEFAULT_RETENTION)).toBe("keep 30d · keep last 7");
     expect(describeRetention({})).toBe("retain forever");
+  });
+});
+
+// ───────────────────────── per kind and scope (#7773) ─────────────────────────
+
+/** A backup of `kind` (and scope) created `hours` before `now`. */
+function backup(id: string, hours: number, kind: string, tenant?: string, project?: string): Retainable {
+  return {
+    id,
+    createdAt: new Date(now.getTime() - hours * 3600_000).toISOString(),
+    kind,
+    tenant: tenant ?? null,
+    project: project ?? null,
+  };
+}
+
+describe("selectExpired groups by kind and scope", () => {
+  it("does not let frequent tenant backups push out the last full", () => {
+    // The full job stopped 40 days ago; the hourly tenant job kept running.
+    const backups = [
+      backup("full-old", 40 * 24, "full"),
+      ...Array.from({ length: 24 }, (_, h) => backup(`tenant-${h}`, h, "tenant", "acme")),
+    ];
+    const expired = selectExpired(backups, { keepDays: 30, keepLast: 7 }, now).map((b) => b.id);
+    expect(expired).not.toContain("full-old"); // on main this was pruned: it was 25th newest overall
+    expect(expired).toEqual([]);
+  });
+
+  it("applies keepLast to each tenant and project on its own", () => {
+    const backups = [
+      backup("acme-1", 24 * 40, "tenant", "acme"),
+      backup("acme-2", 24 * 50, "tenant", "acme"),
+      backup("globex-1", 24 * 60, "tenant", "globex"),
+      backup("acme-pets-1", 24 * 70, "project", "acme", "pets"),
+      backup("acme-pets-2", 24 * 80, "project", "acme", "pets"),
+    ];
+    const expired = selectExpired(backups, { keepDays: 30, keepLast: 1 }, now).map((b) => b.id);
+    expect(expired).toEqual(["acme-2", "acme-pets-2"]);
+  });
+
+  it("never prunes a protected id", () => {
+    const backups = [backup("f1", 24 * 40, "full"), backup("f2", 24 * 50, "full")];
+    const policy = { keepDays: 30, keepLast: 0 };
+    expect(selectExpired(backups, policy, now).map((b) => b.id)).toEqual(["f1", "f2"]);
+    expect(selectExpired(backups, policy, now, new Set(["f2"])).map((b) => b.id)).toEqual(["f1"]);
+  });
+
+  it("keeps scopes with similar labels apart", () => {
+    expect(retentionGroup(backup("a", 0, "tenant", "a", "b"))).not.toBe(
+      retentionGroup(backup("b", 0, "tenant", "a|b")),
+    );
+  });
+});
+
+describe("hasGuards", () => {
+  it("is false only for an empty policy", () => {
+    expect(hasGuards({})).toBe(false);
+    expect(hasGuards({ keepDays: 0 })).toBe(true);
+    expect(hasGuards({ keepLast: 3 })).toBe(true);
   });
 });
