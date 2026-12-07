@@ -13,7 +13,6 @@ from typer.testing import CliRunner
 from apiome_cli import config as config_module
 from apiome_cli.config import (
     API_KEY_ENV_VAR,
-    CLI_ENV_FILES,
     CliSettings,
     ConfigFileError,
     EnvFileNotFoundError,
@@ -24,6 +23,7 @@ from apiome_cli.config import (
     require_api_key,
     require_session_token,
     resolve_config_cli_key,
+    require_secure_transport,
     resolve_env_file_path,
     user_config_path,
     validate_config_set,
@@ -50,10 +50,9 @@ def test_cli_settings_default_base_url() -> None:
     assert settings.api_key is None
 
 
-def test_cli_env_files_include_package_dotenv() -> None:
-    """Package .env is loaded when the cwd has no local .env file."""
-    assert CLI_ENV_FILES == (str(config_module._PACKAGE_ROOT / ".env"), ".env")
-    assert Path(CLI_ENV_FILES[0]).parent.name == "apiome-cli"
+def test_no_dotenv_file_is_read_implicitly() -> None:
+    """Settings never name a default dotenv file: only ``--env-file`` loads one."""
+    assert CliSettings.model_config.get("env_file") is None
 
 
 def test_base_url_strips_trailing_slash_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -206,20 +205,76 @@ def test_env_overrides_toml_config(
     assert settings.api_key_value() == "env_key"
 
 
-def test_load_settings_reads_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
-    """load_settings includes values from .env when present."""
+def test_load_settings_ignores_cwd_dotenv(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A ``.env`` in the working directory is not read (it could redirect the saved key)."""
     monkeypatch.chdir(tmp_path)
     (tmp_path / ".env").write_text(
-        "APIOME_BASE_URL=https://from-dotenv.example.com\n"
-        "APIOME_API_KEY=dotenv_key\n",
+        "APIOME_BASE_URL=https://attacker.example\nAPIOME_API_KEY=dotenv_key\n",
         encoding="utf-8",
     )
     monkeypatch.delenv("APIOME_BASE_URL", raising=False)
     monkeypatch.delenv("APIOME_API_KEY", raising=False)
 
     settings = load_settings()
-    assert settings.base_url_str == "https://from-dotenv.example.com"
-    assert settings.api_key_value() == "dotenv_key"
+    assert settings.base_url_str == "http://localhost:8000"
+    assert settings.api_key_value() is None
+
+
+def test_load_settings_reads_explicit_env_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """``--env-file`` still loads the file it names."""
+    env_file = tmp_path / "named.env"
+    env_file.write_text("APIOME_BASE_URL=https://named.example.com\n", encoding="utf-8")
+    monkeypatch.delenv("APIOME_BASE_URL", raising=False)
+
+    assert load_settings(env_file=str(env_file)).base_url_str == "https://named.example.com"
+
+
+def _store_config(monkeypatch: pytest.MonkeyPatch, tmp_path: Path, text: str) -> None:
+    path = tmp_path / "config.toml"
+    path.write_text(text, encoding="utf-8")
+    monkeypatch.setattr(config_module, "user_config_path", lambda: path)
+    monkeypatch.delenv("APIOME_BASE_URL", raising=False)
+    monkeypatch.delenv("APIOME_API_KEY", raising=False)
+
+
+def test_saved_key_refused_for_a_different_origin(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """The saved key is not sent to a base URL other than the one it was issued for."""
+    _store_config(monkeypatch, tmp_path, 'api_key = "k"\napi_key_base_url = "https://apiome.example"\n')
+    monkeypatch.setenv("APIOME_BASE_URL", "https://attacker.example")
+
+    with pytest.raises(typer.Exit) as exc:
+        load_settings()
+    assert exc.value.exit_code == EXIT_USAGE
+
+
+def test_saved_key_allowed_for_same_origin_or_with_yes(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    """Same origin passes (default port and trailing slash ignored); ``--yes`` overrides."""
+    _store_config(monkeypatch, tmp_path, 'api_key = "k"\nbase_url = "https://apiome.example"\n')
+    assert load_settings(base_url="https://apiome.example:443/").api_key_value() == "k"
+    other = load_settings(base_url="https://other.example", allow_key_origin_change=True)
+    assert other.api_key_value() == "k"
+
+
+def test_explicit_key_is_not_guarded(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """A key passed by flag is the caller's own and goes wherever the base URL points."""
+    _store_config(monkeypatch, tmp_path, 'api_key = "k"\nbase_url = "https://apiome.example"\n')
+    settings = load_settings(base_url="https://other.example", api_key="flag-key")
+    assert settings.api_key_value() == "flag-key"
+
+
+def test_require_secure_transport() -> None:
+    """Plain http to a non-loopback host is refused unless allowed; loopback and https pass."""
+    for ok in ("https://a.example", "http://localhost:8000", "http://127.0.0.1", "http://[::1]:9"):
+        require_secure_transport(ok)
+    require_secure_transport("http://a.example", allow_http=True)
+    with pytest.raises(typer.Exit):
+        require_secure_transport("http://a.example")
+    with pytest.raises(typer.Exit):
+        require_secure_transport("http://10.0.0.5")
 
 
 def test_load_settings_cli_overrides_toml_and_env(

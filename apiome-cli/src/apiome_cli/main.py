@@ -196,8 +196,7 @@ def main(
         None,
         "--env-file",
         help=(
-            "Load settings from this dotenv file instead of the default "
-            "package and cwd .env files."
+            "Load settings from this dotenv file. No .env file is read unless you name it here."
         ),
     ),
     json_output: bool = typer.Option(
@@ -257,6 +256,16 @@ def main(
             "For local development with self-signed certificates only."
         ),
     ),
+    insecure_http: bool = typer.Option(
+        False,
+        "--insecure-http",
+        help="Allow plain http:// to a non-loopback host (credentials are sent unencrypted).",
+    ),
+    yes: bool = typer.Option(
+        False,
+        "--yes",
+        help="Send the saved API key to a server other than the one it was issued for.",
+    ),
 ) -> None:
     """Apiome REST client and import tool."""
     ctx.ensure_object(dict)
@@ -292,6 +301,8 @@ def main(
     ctx.obj["timeout"] = timeout
     ctx.obj["no_progress"] = no_progress
     ctx.obj["insecure"] = insecure
+    ctx.obj["insecure_http"] = insecure_http
+    ctx.obj["yes"] = yes
 
     if version:
         typer.echo(f"apiome {__version__}")

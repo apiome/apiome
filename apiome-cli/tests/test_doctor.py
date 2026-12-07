@@ -34,7 +34,7 @@ def test_doctor_prints_ok_and_base_url(httpx_mock: object) -> None:
 
 def test_doctor_base_url_in_output_matches_configured_url(httpx_mock: object) -> None:
     """The base URL printed reflects --base-url when overridden."""
-    custom = "http://api.example.com:9000"
+    custom = "https://api.example.com:9000"
     httpx_mock.add_response(
         url=f"{custom}/health",
         json={"status": "ok"},

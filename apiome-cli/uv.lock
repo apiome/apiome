@@ -35,7 +35,7 @@ wheels = [
 
 [[package]]
 name = "apiome-cli"
-version = "0.204.3"
+version = "0.204.4"
 source = { editable = "." }
 dependencies = [
     { name = "click" },
