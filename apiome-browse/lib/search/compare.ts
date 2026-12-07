@@ -13,6 +13,7 @@
  * Everything here is pure (no React, no database) so the rules are unit-tested.
  */
 
+import { LIVE_TENANT_GATES } from '../db/gates';
 import { operationAnchorId, schemaAnchorId, versionHref } from './anchors';
 import type { CatalogSearchHit } from './hits';
 import type { HitKind } from './kinds';
@@ -254,7 +255,7 @@ export function buildHitVersionsSql(
     located AS (
       SELECT w.hit_id, w.hit_type, w.method, w.item_key, p.id AS project_id, b.version_count
       FROM wanted w
-      JOIN apiome.tenants t ON t.slug = w.tenant_slug AND t.deleted_at IS NULL
+      JOIN apiome.tenants t ON t.slug = w.tenant_slug AND ${LIVE_TENANT_GATES}
       JOIN apiome.projects p ON p.tenant_id = t.id AND p.slug = w.project_slug AND p.deleted_at IS NULL
       JOIN apiome.browse_public_projects b ON b.project_id = p.id
     )

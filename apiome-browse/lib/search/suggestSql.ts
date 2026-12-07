@@ -43,6 +43,7 @@
  * Pure; `lib/db/search.ts` runs it. Unit-tested in `lib/search/__tests__/suggestSql.test.ts`.
  */
 
+import { LIVE_TENANT_GATES } from '../db/gates';
 import { PORTAL_PRODUCT_ROW_GATES } from '../products/sql';
 import type { HitKind } from './kinds';
 import type { SearchRequest } from './params';
@@ -253,7 +254,7 @@ const organizationMember: Member = (build, tier) => {
                ${rankExpr('organization', ['t.name', 't.slug'], build.request, build.params)} AS rank,
                t.name AS name_key, NULL::text AS severity
           FROM apiome.tenants t
-         WHERE t.deleted_at IS NULL
+         WHERE ${LIVE_TENANT_GATES}
            AND ${containsSql(ORG_NAME_EXPR, build)}${org ? `\n           AND ${org}` : ''}
            AND ${tenantInScopeSql(build, true)}`;
 };
@@ -275,7 +276,7 @@ const productMember: Member = (build, tier) => {
           FROM apiome.api_products ap
           JOIN apiome.tenants t ON t.id = ap.tenant_id
          WHERE ${PORTAL_PRODUCT_ROW_GATES}
-           AND t.deleted_at IS NULL
+           AND ${LIVE_TENANT_GATES}
            AND ${containsSql(PRODUCT_NAME_EXPR, build)}${org ? `\n           AND ${org}` : ''}
            AND ${tenantInScopeSql(build, false)}`;
 };
@@ -306,7 +307,7 @@ const projectMember: Member = (build, tier) => {
           )} p
           JOIN apiome.tenants t ON t.id = p.tenant_id
           JOIN apiome.versions v ON v.id = ${latestVersionIdSql('p.id')}
-         WHERE t.deleted_at IS NULL${filters.map((f) => `\n           AND ${f}`).join('')}`;
+         WHERE ${LIVE_TENANT_GATES}${filters.map((f) => `\n           AND ${f}`).join('')}`;
 };
 
 /** The SELECT list of an operation hit; `vp`, `po`, `pod`, `v`, `p`, `t` must be in scope. */
@@ -491,7 +492,7 @@ function recentScopeSql(build: Build): string {
                 FROM apiome.projects p
                 JOIN apiome.tenants t ON t.id = p.tenant_id
                WHERE p.deleted_at IS NULL
-                 AND t.deleted_at IS NULL${ownerFilters.map((f) => `\n                 AND ${f}`).join('')}
+                 AND ${LIVE_TENANT_GATES}${ownerFilters.map((f) => `\n                 AND ${f}`).join('')}
                ORDER BY p.created_at DESC, p.id DESC
                LIMIT ${params.add(SUGGEST_RECENT_SCAN_CAP)}) rp
         JOIN apiome.versions v ON v.id = ${latestVersionIdSql('rp.id')}${

@@ -12,6 +12,7 @@
  */
 
 import { cache } from 'react';
+import { LIVE_TENANT_GATES } from './gates';
 import { dbQuery } from './query';
 
 /** An organization with at least one public API. */
@@ -48,7 +49,7 @@ export const getPublicTenantIdentity = cache(async (tenantSlug: string): Promise
     `SELECT t.id, t.name, t.slug, t.description, t.created_at
        FROM apiome.tenants t
       WHERE t.slug = $1
-        AND t.deleted_at IS NULL
+        AND ${LIVE_TENANT_GATES}
         AND EXISTS (SELECT 1 FROM apiome.browse_public_projects b WHERE b.tenant_id = t.id)`,
     [tenantSlug]
   );
@@ -75,7 +76,7 @@ export const getPublicProjectIdentity = cache(
          JOIN apiome.browse_public_projects b ON b.project_id = p.id
         WHERE t.slug = $1
           AND p.slug = $2
-          AND t.deleted_at IS NULL
+          AND ${LIVE_TENANT_GATES}
           AND p.deleted_at IS NULL`,
       [tenantSlug, projectSlug]
     );

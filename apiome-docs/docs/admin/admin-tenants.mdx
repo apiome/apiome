@@ -62,7 +62,7 @@ Open a tenant's **⋮** menu in the list:
 | Item | What it does |
 | --- | --- |
 | **Edit Tenant** | Change the name, slug and description, then **click “Save Changes”** |
-| **Disable Tenant** / **Enable Tenant** | A disabled tenant is left out of **Active Tenants**, and its workspace API keys stop authenticating against the REST API until it is enabled again |
+| **Disable Tenant** / **Enable Tenant** | A disabled tenant is left out of **Active Tenants**, its workspace API keys stop authenticating against the REST API, and its public content leaves [Browse](#disabled-tenants-in-browse) until it is enabled again |
 | **Delete Tenant** | Deletes the tenant after you type its name to confirm. Every member loses access, and its projects, versions and API keys go with it |
 
 Deleting a tenant also deletes its files from the [document store](./document-store.mdx#deleted-tenants):
@@ -70,6 +70,20 @@ the original documents of its imports, rendered and frozen documents, and export
 happens `APIOME_DOCUMENT_GC_GRACE_HOURS` after the deletion (24 hours by default), when the REST
 API's retention run empties the tenant's folder in the bucket or directory. The run is audited in
 `apiome.document_lifecycle_events`.
+
+### Disabled tenants in Browse
+
+Disabling a tenant takes its whole public catalog off [Browse](../ship/browse-published-specs.md), as deleting it
+does, but keeps everything so you can enable it again:
+
+- Its organization page, projects, versions, changelogs and RSS / JSON feeds answer *Not found*.
+- It drops out of catalog search, search suggestions, the home page rails and the directory counts.
+- Its public MCP endpoints and collections leave the MCP catalog, its search and analytics.
+- **Try It** stops relaying requests for its versions.
+
+A Browse server remembers the home page rails and counts for up to two minutes
+(`BROWSE_CACHE_TTL_SECONDS`, at most five) and a Try It policy for 30 seconds, so the change can take
+that long to show everywhere. **Enable Tenant** brings everything back on the same schedule.
 
 ## Manage members
 
