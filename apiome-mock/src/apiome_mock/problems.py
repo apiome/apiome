@@ -297,6 +297,17 @@ def template_limits_exceeded(detail: str, *, instance: str | None = None) -> JSO
     )
 
 
+def spec_work_timeout(detail: str, *, instance: str | None = None) -> JSONResponse:
+    """503 returned when synthesis or request validation outlives its deadline (RMK-2, #7726)."""
+    return problem_response(
+        status=503,
+        title="Spec Work Timeout",
+        detail=detail,
+        problem_type="spec-work-timeout",
+        instance=instance,
+    )
+
+
 def chaos_injected_error(detail: str, *, instance: str | None = None) -> JSONResponse:
     """500 returned by chaos error injection when the spec defines no 5xx (#4455, SIM-4.3)."""
     return problem_response(

@@ -236,8 +236,8 @@ corpus" is one reproducible command. Both commands exit `5` on any failure and p
 The corpus covers example-first responses, path parameters, request validation, `405`/`404`/`406`
 handling, forced statuses (`Prefer: code=`), scenarios and scenario sequences, declarative match
 rules and bounded templates, chaos injection and delay reporting, session-scoped CRUD and its
-isolation, fixture packs and the session-reset lifecycle, seeded deterministic synthesis, and the
-two operational endpoints.
+isolation, fixture packs and the session-reset lifecycle, seeded deterministic synthesis, the
+synthesis and validation limits below, and the two operational endpoints.
 
 The corpus document declares a `corpusVersion` and resolves a content digest over its canonical
 JSON, both reported in `--json` output under `corpus`. That identity is what a release-proof mock
@@ -323,6 +323,29 @@ apiome-mock serverless --provider aws-lambda --bundle petstore-1.0.0-mock-bundle
 Preflight reports the provider's published package, payload, and timeout limits, measures what a
 cold start actually costs against the provider's budget, and refuses a bundle carrying a cloud
 credential. Full guide: [Serverless mock adapter](./serverless-mock-adapter.md).
+
+## Synthesis and validation limits
+
+A published spec decides how much work one request does, so the runtime — hosted, portable and
+serverless alike — bounds it. A request never waits on a spec that would otherwise hang the mock or
+exhaust its memory:
+
+| Limit | Value | What happens past it |
+| --- | --- | --- |
+| Array items synthesized | 5 | A larger `minItems` still gets 5 items. |
+| String length synthesized | 4,096 characters | A larger `minLength`, or a `pattern` that repeats, is cut to 4,096. |
+| Nesting depth | 8 levels | Deeper required properties, such as a schema that refers to itself, are left `null`. |
+| Work per response | 2,000 schema nodes, 1 MiB of text | The rest of the body is left `null`. |
+| Time per request | 5 seconds for validation, 5 for synthesis | The request answers `503` with problem type `spec-work-timeout`. |
+
+A body cut short by a limit does not match its schema. The runtime serves it anyway, and the
+[response preview](./mock-response-preview.md) reports `schemaValid: false` for it.
+
+A `pattern` that could backtrack badly is **not enforced** on requests. Such a pattern has a repeat
+inside a repeat, such as `^(a+)+$`, alternation inside a repeat, a back-reference, more than two
+open-ended repeats, or more than 512 characters. A pattern with two open-ended repeats is checked
+only on values up to 512 characters. Every other keyword is still checked, and your real API still
+enforces the pattern.
 
 ## What the portable runtime does not do
 

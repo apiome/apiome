@@ -1,0 +1,23 @@
+---
+slug: mock-synthesis-limits
+title: "Mock: a published spec can no longer stall the mock server"
+description: "Mock example synthesis and request validation now run within fixed limits."
+authors: [apiome]
+---
+
+**Fixed.** A spec published by any tenant could hang or exhaust the memory of the mock server, which
+serves every tenant. A large `minItems` or `minLength`, a `pattern` that repeats a repeat, a schema
+that requires itself, or a request parameter `pattern` such as `^(a+)+$` was enough.
+
+{/* truncate */}
+
+- A synthesized body gets at most 5 array items and 4,096 characters per string. It stops 8 levels
+  deep and after 2,000 schema nodes. A body cut short by a limit is still served.
+- A `pattern` that could backtrack badly is not enforced on requests. Every other keyword is still
+  checked.
+- Validation and synthesis run off the server's main loop. A request whose validation or synthesis
+  takes longer than 5 seconds answers `503` with problem type `spec-work-timeout`.
+- The conformance corpus checks the limits on the hosted, portable and serverless runtimes alike.
+- apiome-mock 0.26.4, apiome-mcp 0.22.7, REST API 1.954.5 (OpenAPI 1.775.5).
+
+See [Synthesis and validation limits](/reference/mock-runtime/portable-mock-runtime#synthesis-and-validation-limits).

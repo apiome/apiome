@@ -99,6 +99,7 @@ Without it you can see *that* a value appeared but not *why*.
 | `empty` | The matched response declares no body. |
 | `forced-status` | `Prefer: code=` or `?__status=` pinned the status. |
 | `request-invalid` | Request validation rejected the request (400/415). |
+| `spec-work-timeout` | Request validation or synthesis ran past its 5-second limit; a `503` problem was served. See [Synthesis and validation limits](./portable-mock-runtime.md#synthesis-and-validation-limits). |
 | `no-operation` | Nothing in the spec matches the path — a decision, **not** a 404 about a missing version. |
 | `method-not-allowed` | The path exists but declares no operation for that method. |
 | `unknown-scenario` | `X-Mock-Scenario` named a scenario this version does not define. |

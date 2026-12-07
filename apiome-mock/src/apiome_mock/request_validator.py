@@ -9,6 +9,7 @@ from typing import Any
 from app.mock_routing import MockOperation
 from fastapi import Request
 
+from apiome_mock.bounded_work import run_spec_work
 from apiome_mock.response_resolver import match_request_content_type
 from apiome_mock.schema_synthesizer import validate_value
 
@@ -137,7 +138,35 @@ async def validate_operation_request(
     path_params: dict[str, str],
     spec: dict[str, Any],
 ) -> ValidationFailure | None:
-    """Validate path, query, header params, and request body; return failure or ``None``."""
+    """Validate path, query, header params, and request body; return failure or ``None``.
+
+    The body is read here, on the event loop; the schema checks themselves run in a worker thread
+    under a deadline (RMK-2, #7726), because the schemas come from a published spec.
+
+    Args:
+        request: The incoming request.
+        operation: The matched operation.
+        path_params: Path parameters extracted by routing.
+        spec: The full OpenAPI document, for ``$ref`` resolution.
+
+    Returns:
+        The failure, or ``None`` when the request is valid.
+
+    Raises:
+        SpecWorkTimeoutError: Validation did not finish within the deadline.
+    """
+    body_bytes = await request.body() if isinstance(operation.operation.get("requestBody"), dict) else b""
+    return await run_spec_work(_validate_operation_request, request, operation, path_params, spec, body_bytes)
+
+
+def _validate_operation_request(
+    request: Request,
+    operation: MockOperation,
+    path_params: dict[str, str],
+    spec: dict[str, Any],
+    body_bytes: bytes,
+) -> ValidationFailure | None:
+    """Synchronous body of :func:`validate_operation_request` (the request body already read)."""
     violations: list[dict[str, Any]] = []
     op_obj = operation.operation
 
@@ -213,7 +242,6 @@ async def validate_operation_request(
         body_required = bool(request_body.get("required", False))
         content = request_body.get("content")
         allowed_types = list(content.keys()) if isinstance(content, dict) else []
-        body_bytes = await request.body()
         has_body = bool(body_bytes)
 
         if body_required and not has_body:
