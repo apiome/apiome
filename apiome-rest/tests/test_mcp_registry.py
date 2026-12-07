@@ -391,7 +391,11 @@ def test_workspace_api_key_sees_private_entries(catalog):
         resp = client.get(_BASE, headers={"X-API-Key": "apiome_workspace_key"})
     assert resp.status_code == 200
     assert "delta" in _names(resp.json())
-    resolver.assert_called_once_with("acme", authorization=None, x_api_key="apiome_workspace_key")
+    resolver.assert_called_once()
+    assert resolver.call_args.args == ("acme",)
+    assert resolver.call_args.kwargs["authorization"] is None
+    assert resolver.call_args.kwargs["x_api_key"] == "apiome_workspace_key"
+    assert resolver.call_args.kwargs["request"].url.path.endswith("/v0.1/servers")
 
 
 def test_session_jwt_member_sees_private_entries(catalog):

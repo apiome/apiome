@@ -149,7 +149,9 @@ def test_a_reader_token_sent_as_a_bearer_is_refused_too(reader_token):
 
 def test_browse_auth_accepts_a_live_session_as_the_public_slice(reader_token):
     assert (
-        resolve_optional_tenant_member_auth("acme", authorization=f"Reader {reader_token}", x_api_key=None)
+        resolve_optional_tenant_member_auth(
+            "acme", authorization=f"Reader {reader_token}", x_api_key=None, request=_request()
+        )
         is False
     )
 
@@ -157,12 +159,16 @@ def test_browse_auth_accepts_a_live_session_as_the_public_slice(reader_token):
 def test_browse_auth_refuses_a_revoked_session_on_the_next_request(repo, reader_token):
     portal_auth_store.revoke_session(repo, reader_token)
     with pytest.raises(HTTPException) as exc:
-        resolve_optional_tenant_member_auth("acme", authorization=f"Reader {reader_token}", x_api_key=None)
+        resolve_optional_tenant_member_auth(
+            "acme", authorization=f"Reader {reader_token}", x_api_key=None, request=_request()
+        )
     assert exc.value.status_code == 401
     assert exc.value.detail["code"] == "portal-session-invalid"
 
 
 def test_browse_auth_refuses_a_malformed_reader_header(repo):
     with pytest.raises(HTTPException) as exc:
-        resolve_optional_tenant_member_auth("acme", authorization="Reader sk_live_key", x_api_key=None)
+        resolve_optional_tenant_member_auth(
+            "acme", authorization="Reader sk_live_key", x_api_key=None, request=_request()
+        )
     assert exc.value.status_code == 401

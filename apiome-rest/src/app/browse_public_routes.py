@@ -272,6 +272,7 @@ def list_public_browse_tenants(
 )
 def list_public_browse_projects(
     tenant_slug: str,
+    request: Request,
     search: str | None = Query(
         None,
         description="Case-insensitive substring filter on project slug and name.",
@@ -305,6 +306,7 @@ def list_public_browse_projects(
         tenant_slug,
         authorization=authorization,
         x_api_key=x_api_key,
+        request=request,
     )
     tenant_id = tenant["id"]
     protocol_filter = normalize_protocol_filter(protocol)
@@ -380,6 +382,7 @@ def list_public_browse_projects(
 )
 def list_public_browse_versions(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     since: datetime | None = Query(
         None,
@@ -404,6 +407,7 @@ def list_public_browse_versions(
         tenant_slug,
         authorization=authorization,
         x_api_key=x_api_key,
+        request=request,
     )
     tenant_id = tenant["id"]
 

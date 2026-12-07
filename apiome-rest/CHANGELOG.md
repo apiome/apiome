@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.1] - 2026-12-07
+
+### Security
+- **A restricted-scope API key no longer reads private specs and the Browse member slice (RCH-4, #7527).** OpenAPI
+  1.775.1. A key minted for one narrow job — `usage:ingest` for a Collector, `diff:read` or `lint:read` for CI,
+  `registry:read`, `pact:*` — was accepted as full workspace membership on routes that validate the key themselves,
+  so a leaked collector or CI key could read every private project and spec of its workspace. These now apply the
+  machine-key scope allowlist, as `validate_authentication` does; none of them is on it, so they answer `403` to a
+  restricted key and admit a full-access (`*`) key as before:
+  - `GET /v1/browse/tenants/{tenant}/projects` and `…/projects/{project}/versions` (the member slice — private and
+    unpublished-visibility projects). Without a key the public slice is served as before.
+  - the MCP registry routes (`GET /v1/{tenant}/mcp-registry/v0.1/servers`, `…/servers/{name}/versions`,
+    `…/versions/{version}`) when a workspace key asks for the private entries. An MCP API key is judged by its own
+    capability set, as before.
+  - the private-version document routes `GET /v1/schema/…`, `/v1/swagger/…`, `/v1/arazzo/…` and `/v1/json/…` (header
+    or `?api_key=`). A public version needs no key.
+
+  No new read scope was added; a key that should read these takes the full-access scope. A key with an empty scope
+  list is still treated as full access (`normalize_api_key_scopes`), as before.
+
 ## [1.954.0] - 2026-12-06
 
 ### Security

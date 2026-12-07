@@ -34,6 +34,7 @@ from .api_product_routes import router as api_product_router
 from .arazzo_generator import generate_arazzo_spec, generate_class_arazzo_spec
 from .arazzo_spec import ArazzoVersionError
 from .arazzo_workflow_routes import router as arazzo_workflow_router
+from .auth import enforce_api_key_row_scopes
 from .auth_provider_config_routes import router as auth_provider_config_router
 from .auth_provider_resolved_routes import router as auth_provider_resolved_router
 from .auth_provider_secret_crypto import validate_auth_config_encryption_keys
@@ -2043,14 +2044,20 @@ async def shutdown_event():
     db.close()
 
 
-def validate_private_access(version: Dict[str, Any], tenant_slug: str, api_key: Optional[str]) -> None:
+def validate_private_access(
+    version: Dict[str, Any], tenant_slug: str, api_key: Optional[str], request: Request
+) -> None:
     """
     Validate access to a private version.
+
+    A restricted machine key (``usage:ingest``, ``diff:read``, …) is refused (RCH-4, #7527): these
+    document routes are not on the scope allowlist, so only a full-access key reads a private spec.
 
     Args:
         version: The version data from database
         tenant_slug: The requested tenant slug
         api_key: The API key from request headers (if provided)
+        request: The incoming request, matched against the machine-key scope allowlist
 
     Raises:
         HTTPException: If access is denied
@@ -2083,6 +2090,8 @@ def validate_private_access(version: Dict[str, Any], tenant_slug: str, api_key: 
             status_code=401,
             detail="API key does not have access to this tenant"
         )
+
+    enforce_api_key_row_scopes(api_key_data, request)
 
 
 @app.get("/")
@@ -2151,6 +2160,7 @@ def root():
 )
 def get_version_openapi_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -2199,7 +2209,7 @@ def get_version_openapi_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
 
     version_record_id = str(version['id'])
     tenant_id = str(version.get('tenant_id') or '')
@@ -2243,6 +2253,7 @@ def get_version_openapi_spec(
 @app.get("/v1/schema/{tenant_slug}/{project_slug}/{version_slug}/{class_name}")
 def get_class_openapi_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     class_name: str,
@@ -2281,7 +2292,7 @@ def get_class_openapi_spec(
         )
 
     # Validate access for private versions
-    validate_private_access(version, tenant_slug, x_api_key)
+    validate_private_access(version, tenant_slug, x_api_key, request)
 
     # Get the specific class
     class_data = db.get_class_by_name(version['id'], class_name)
@@ -2327,6 +2338,7 @@ def get_class_openapi_spec(
 @app.get("/v1/swagger/{tenant_slug}/{project_slug}/{version_slug}", response_class=HTMLResponse)
 def get_swagger_ui(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -2362,7 +2374,7 @@ def get_swagger_ui(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
 
     # The document /v1/schema serves, read through the rendered document cache (COA-5.14, #7090)
     openapi_spec = revision_openapi(
@@ -2426,6 +2438,7 @@ def get_swagger_ui(
 @app.get("/v1/arazzo/{tenant_slug}/{project_slug}/{version_slug}")
 def get_version_arazzo_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -2476,7 +2489,7 @@ def get_version_arazzo_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
 
     # Get all classes for this version
     classes = db.get_classes_for_version(version['id'])
@@ -2516,6 +2529,7 @@ def get_version_arazzo_spec(
 @app.get("/v1/arazzo/{tenant_slug}/{project_slug}/{version_slug}/{class_name}")
 def get_class_arazzo_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     class_name: str,
@@ -2566,7 +2580,7 @@ def get_class_arazzo_spec(
         )
 
     # Validate access for private versions
-    validate_private_access(version, tenant_slug, x_api_key)
+    validate_private_access(version, tenant_slug, x_api_key, request)
 
     # Get the specific class
     class_data = db.get_class_by_name(version['id'], class_name)
@@ -2611,6 +2625,7 @@ def get_class_arazzo_spec(
 @app.get("/v1/json/{tenant_slug}/{project_slug}/{version_slug}")
 def get_version_jsonschema_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     x_api_key: Optional[str] = Header(None, alias="X-API-Key"),
@@ -2649,7 +2664,7 @@ def get_version_jsonschema_spec(
         )
 
     # Validate access for private versions (header or query param)
-    validate_private_access(version, tenant_slug, x_api_key or api_key)
+    validate_private_access(version, tenant_slug, x_api_key or api_key, request)
 
     # Get all classes for this version
     classes = db.get_classes_for_version(version['id'])
@@ -2689,6 +2704,7 @@ def get_version_jsonschema_spec(
 @app.get("/v1/json/{tenant_slug}/{project_slug}/{version_slug}/{class_name}")
 def get_class_jsonschema_spec(
     tenant_slug: str,
+    request: Request,
     project_slug: str,
     version_slug: str,
     class_name: str,
@@ -2727,7 +2743,7 @@ def get_class_jsonschema_spec(
         )
 
     # Validate access for private versions
-    validate_private_access(version, tenant_slug, x_api_key)
+    validate_private_access(version, tenant_slug, x_api_key, request)
 
     # Get the specific class
     class_data = db.get_class_by_name(version['id'], class_name)
