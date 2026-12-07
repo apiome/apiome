@@ -25,6 +25,7 @@ from .axis_score import (
     mcp_axis_evaluation,
 )
 from . import authz_cache
+from .rate_limit import note_verified_credential
 from .catalog_graph import GraphScope
 from .config import WEBHOOK_MAX_DELIVERY_ATTEMPTS, settings
 from .db_bulk import DEFAULT_PAGE_SIZE as DEFAULT_BULK_PAGE_SIZE
@@ -2156,6 +2157,7 @@ class Database:
         if cached is not None:
             live = self._live_cached_api_key(cached)
             if live is not None:
+                note_verified_credential(api_key)  # the rate limiter's authenticated tier (RCH-5)
                 return live
             # The row no longer accepts that secret (or cannot be read): verify from scratch.
             authz_cache.forget_api_key(api_key)
@@ -2278,6 +2280,7 @@ class Database:
                             variant=variant,
                         ),
                     )
+                    note_verified_credential(api_key)  # the rate limiter's authenticated tier (RCH-5)
                     return api_key_data
             except (ValueError, TypeError):
                 continue
@@ -31067,6 +31070,7 @@ class Database:
                 (cached.key_id, cached.key_hash),
             )
             if live:
+                note_verified_credential(secret)  # the rate limiter's authenticated tier (RCH-5)
                 return str(live[0]["tenant_id"])
             authz_cache.forget_api_key(cache_key)
         rows = self.execute_query(
@@ -31099,6 +31103,7 @@ class Database:
                                 stamped_at=time.monotonic(),
                             ),
                         )
+                    note_verified_credential(secret)  # the rate limiter's authenticated tier (RCH-5)
                     return str(row["tenant_id"])
             except (ValueError, TypeError):
                 continue

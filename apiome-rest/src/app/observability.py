@@ -39,6 +39,18 @@ from . import authz_cache, statement_stats
 from .config import settings
 from .logging_config import bind_contextvars, clear_contextvars, get_logger
 
+
+def _client_address(request: Request) -> Optional[str]:
+    """The client address for the access log: behind a trusted proxy, the forwarded client (RCH-5).
+
+    Same rule as the rate limiter (:func:`app.rate_limit._client_ip`); ``None`` without a peer.
+    """
+    if not request.client:
+        return None
+    from .rate_limit import _client_ip  # local import: rate_limit imports this module lazily too
+
+    return _client_ip(request)
+
 # Max latency samples retained for percentile math. Bounded so a long-lived process cannot grow
 # memory without limit; a few thousand samples is ample for p50/p95/p99 on a single replica.
 _MAX_LATENCY_SAMPLES = 4096
@@ -242,7 +254,7 @@ class ObservabilityMiddleware(BaseHTTPMiddleware):
             log = _log.bind(
                 status_code=status_code,
                 duration_ms=round(latency_ms, 3),
-                client=request.client.host if request.client else None,
+                client=_client_address(request),
                 db_statements=db_stats.count,
                 db_time_ms=round(db_stats.total_ms, 3),
             )

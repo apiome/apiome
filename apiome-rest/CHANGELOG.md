@@ -6,6 +6,26 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.2] - 2026-12-07
+
+### Security
+- **The global rate limiter counts only verified credentials as authenticated (RCH-5, #7528).** OpenAPI 1.775.2.
+  `RateLimitMiddleware` bucketed by the unverified `X-API-Key`, so a fresh made-up key per request got a fresh bucket
+  at the authenticated limit, and any `Authorization` header (valid or not) promoted a request to that tier.
+  - **Authenticated tier** only for a session JWT that verifies against the signing secret (bucketed per workspace in
+    the path, else per user) or an API key the database verified within the last 5 minutes (bucketed per key). The
+    verified-key set is filled by `Database.validate_api_key` and the MCP key lookup; a key's first request counts as
+    public.
+  - **Public tier** for everything else, bucketed by client address (plus the workspace in the path). Anonymous and
+    junk-credential traffic can no longer exhaust the bucket a workspace's signed-in users share.
+  - **Bounded table.** Expired windows are swept at most once a second (it used to scan the whole table on every
+    request past 10,000 keys, under the lock), and the table is capped at 50,000 windows, oldest evicted.
+  - **Client address behind a proxy.** New `APIOME_TRUSTED_PROXIES` (comma-separated IPs / CIDRs, empty by default).
+    When the peer is one of them, the client is the right-most untrusted `X-Forwarded-For` hop. It is used by every
+    per-address budget (sign-in, portal magic links, public checks and exports) and the access log's `client`.
+    `docker-compose.prod.yml` sets it to the private Docker ranges.
+  - Limits stay per replica (in-process counters).
+
 ## [1.954.1] - 2026-12-07
 
 ### Security

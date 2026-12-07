@@ -1,0 +1,35 @@
+---
+slug: rate-limits-count-verified-callers
+title: "Rate limits count only verified callers as signed in"
+description: "Made-up keys no longer escape the limit, and anonymous traffic cannot throttle a workspace."
+authors: [apiome]
+---
+
+**Security fix.** The REST API's rate limit now gives the higher, signed-in limit only to callers
+whose session or API key it has verified.
+
+{/* truncate */}
+
+## Fixed
+
+- **Made-up API keys escaped the limit.** A client that sent a different invented `X-API-Key` on
+  every request got a fresh allowance each time, at the higher signed-in limit, so it was never
+  throttled. Unknown keys and junk `Authorization` headers now count as public traffic, per client
+  address.
+- **One client could throttle a whole workspace.** Anonymous requests to a workspace's URLs shared
+  one allowance with everyone else's, and a junk `Authorization` header shared the allowance of
+  every signed-in user of that workspace. Public traffic is now counted per client address, so
+  it cannot use up a workspace's budget.
+- **A flood of distinct callers slowed every request.** Past 10,000 callers the limiter scanned
+  its whole table on each request. It now cleans up at most once a second and keeps at most 50,000
+  entries.
+- **Behind a proxy, everyone shared one address.** Set `APIOME_TRUSTED_PROXIES` to your reverse
+  proxy's addresses and the API uses the client address from `X-Forwarded-For`, for rate limits
+  and the access log. The production Compose file sets it for you.
+
+## What changes for you
+
+- An API key's first request counts against the public limit, and later ones against the key's own
+  allowance. Scripts with a valid key see no difference beyond that first request.
+- If you run the API behind your own proxy, set `APIOME_TRUSTED_PROXIES` — see
+  [Rate limits](/admin/operating-apiome#rate-limits).

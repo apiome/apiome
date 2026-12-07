@@ -881,10 +881,10 @@ class Settings(BaseSettings):
         ),
     )
 
-    # Per-tenant rate limiting (#3612). The limiter buckets requests per API key
-    # / tenant slug / client IP and enforces a fixed window. Authenticated
-    # traffic (API key or Authorization header) uses the higher limit; public
-    # traffic uses the lower one. Set ``APIOME_RATE_LIMIT_ENABLED=false`` to
+    # Per-tenant rate limiting (#3612, RCH-5 #7528). Verified traffic (a session JWT
+    # that verifies, or an API key the database verified) uses the higher limit,
+    # bucketed per tenant / user / key; everything else uses the lower one,
+    # bucketed per client address (and tenant slug). Set ``APIOME_RATE_LIMIT_ENABLED=false`` to
     # disable entirely. Limits are per replica (in-process counter).
     rate_limit_enabled: bool = Field(
         default=True,
@@ -912,6 +912,17 @@ class Settings(BaseSettings):
         validation_alias=AliasChoices(
             "APIOME_RATE_LIMIT_WINDOW_SECONDS",
             "rate_limit_window_seconds",
+        ),
+    )
+    # RCH-5 (#7528): the reverse proxies in front of the REST API, as comma-separated IPs or
+    # CIDRs (e.g. ``172.16.0.0/12,10.0.0.0/8``). When the direct peer is one of them, the client
+    # address for per-address rate limits and the access log is the right-most untrusted
+    # ``X-Forwarded-For`` hop. Empty (the default) ignores forwarded headers entirely.
+    trusted_proxies: str = Field(
+        default="",
+        validation_alias=AliasChoices(
+            "APIOME_TRUSTED_PROXIES",
+            "trusted_proxies",
         ),
     )
 
