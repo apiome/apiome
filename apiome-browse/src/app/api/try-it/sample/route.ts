@@ -48,6 +48,7 @@ export async function POST(request: Request): Promise<Response> {
     const value = generateExample(body.schema, specRoot, { seed, field });
     return Response.json({ value, seed });
   } catch (err) {
+    // Budgets in synthesis.ts bound the work; anything thrown here is still answered, not crashed.
     console.error('[try-it/sample] synthesis error:', err instanceof Error ? err.message : String(err));
     return problem(500, 'Request-body synthesis failed.');
   }
