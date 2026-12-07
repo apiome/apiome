@@ -2,8 +2,9 @@
 -- Tables: users, groups, tenants
 -- All IDs use uuid_generate_v4() for automatic UUIDv4 generation
 
-DROP SCHEMA IF EXISTS apiome CASCADE;
-CREATE SCHEMA apiome;
+-- The first release began with `DROP SCHEMA IF EXISTS apiome CASCADE`, which wiped a populated
+-- database whenever the migrator could not find its history (#7770). Never drop here.
+CREATE SCHEMA IF NOT EXISTS apiome;
 
 -- Set the search path to use apiome schema by default
 SET search_path TO apiome, public;

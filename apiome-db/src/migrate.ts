@@ -7,7 +7,9 @@
  *   claiming one version is an error, because only one of them could ever be applied.
  * - Applied state is tracked in a Flyway-shaped history table (`flyway_schema_history`) living
  *   in the configured history schema (default `public`, which survives the app `apiome` schema
- *   being dropped by the first migration / `clean`).
+ *   being dropped by `clean`).
+ * - A database with no recorded history but a populated `apiome` schema is refused rather than
+ *   migrated from V001; `--baseline <version>` records the scripts it already has instead.
  * - Each script's content is checksummed (CRC32 over newline-normalized bytes). On a re-run the
  *   stored checksum is validated against the current file so accidental edits to an already
  *   applied migration are surfaced (resolve with `repair`).
@@ -271,6 +273,9 @@ export const SUPERSEDED_CHECKSUMS: Readonly<Record<string, readonly number[]>> =
   // Missing `SET search_path TO apiome, public`: the trigram indexes failed on a database upgraded
   // from V418 or later. Where it succeeded, the search path carried over from V417 was that one.
   "V424__public_browse_counts_and_name_search_7199.sql": [-1622066416],
+  // Began with `DROP SCHEMA IF EXISTS apiome CASCADE` (#7770). On the empty database V001 runs
+  // against, dropping a missing schema and `CREATE SCHEMA IF NOT EXISTS` leave the same state.
+  "V001__database_schema_for_multi_tenant_system.sql": [508674931],
 };
 
 /**
@@ -288,6 +293,8 @@ export type MigrationStatus = {
   scriptsDir: string;
   applied: string[];
   pending: string[];
+  /** Successful rows in the history table, counting any whose script is no longer on disk. */
+  recorded: number;
 };
 
 /**
@@ -302,7 +309,9 @@ export async function getMigrationStatus(
   const files = await listMigrationFiles(scriptsDir);
   const appliedRows = await fetchAppliedMigrations(client, opts);
   const appliedByVersion = new Map<string, AppliedMigration>();
+  let recorded = 0;
   for (const row of appliedRows) {
+    if (row.success) recorded += 1;
     if (row.version !== null && row.success) appliedByVersion.set(row.version, row);
   }
 
@@ -330,7 +339,176 @@ export async function getMigrationStatus(
       );
     }
   }
-  return { scriptsDir, applied, pending };
+  return { scriptsDir, applied, pending, recorded };
+}
+
+// ─────────────────────────────── baseline ───────────────────────────────
+
+/** The application schema the migrations build (and `clean` drops). */
+const APP_SCHEMA = "apiome";
+
+/**
+ * Name one table, view or sequence in the application schema, ignoring the history table itself
+ * (it lives there when `FLYWAY_DEFAULT_SCHEMA=apiome`). Extension functions do not count, so a
+ * schema that holds only `uuid-ossp` / `pg_trgm` reads as empty.
+ *
+ * @param client - Open connection.
+ * @returns A schema-qualified relation name, or null when the schema is missing or empty.
+ */
+export async function findAppSchemaRelation(client: pg.Client): Promise<string | null> {
+  const res = await client.query<{ relname: string }>(
+    `SELECT c.relname
+       FROM pg_catalog.pg_class c
+       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $1
+        AND c.relkind IN ('r', 'p', 'v', 'm', 'S', 'f')
+        AND NOT (n.nspname = $2 AND c.relname = $3)
+      ORDER BY c.relname
+      LIMIT 1`,
+    [APP_SCHEMA, historySchema(), historyTable()],
+  );
+  const name = res.rows[0]?.relname;
+  return name === undefined ? null : `${APP_SCHEMA}.${name}`;
+}
+
+/**
+ * Compare two migration versions part by part as numbers (`9` < `10`, `1_1` < `2`).
+ *
+ * @returns Negative, zero or positive, like `Array.prototype.sort` comparators.
+ */
+export function compareVersions(a: string, b: string): number {
+  const left = versionKey(a).split(".").map(Number);
+  const right = versionKey(b).split(".").map(Number);
+  for (let i = 0; i < Math.max(left.length, right.length); i++) {
+    const diff = (left[i] ?? 0) - (right[i] ?? 0);
+    if (diff !== 0) return diff;
+  }
+  return 0;
+}
+
+/**
+ * Split the pending scripts at a `--baseline` version: the ones at or below it are recorded as
+ * applied without running, the rest run as usual.
+ *
+ * @param pending - Pending script filenames, sorted.
+ * @param baseline - Version as typed (`490`, `V490`, `0490` all name `V490__…`).
+ * @returns The scripts to record and the scripts still to run.
+ * @throws CliError (exit 2) when no script has that version.
+ */
+export function splitAtBaseline(
+  pending: string[],
+  baseline: string,
+): { baselined: string[]; remaining: string[] } {
+  const version = baseline.trim().replace(/^[Vv]/, "");
+  if (!/^\d+(?:[._]\d+)*$/.test(version)) {
+    throw new CliError(`--baseline must be a migration version such as 490 or V490, not "${baseline}".`, {
+      exitCode: 2,
+    });
+  }
+  if (!pending.some((file) => compareVersions(parseMigrationName(file).version, version) === 0)) {
+    throw new CliError(`--baseline ${baseline} does not name a migration script.`, {
+      hint: "Pass the version of the last migration the database already has, e.g. --baseline 490.",
+      exitCode: 2,
+    });
+  }
+  const baselined: string[] = [];
+  const remaining: string[] = [];
+  for (const file of pending) {
+    if (compareVersions(parseMigrationName(file).version, version) <= 0) baselined.push(file);
+    else remaining.push(file);
+  }
+  return { baselined, remaining };
+}
+
+/**
+ * Record scripts as applied without running them (Flyway `baseline`), in one transaction. Each row
+ * has type `BASELINE`, the current file's checksum and an execution time of 0.
+ *
+ * @param client - Open connection; the history table must exist.
+ * @param scriptsDir - Directory holding the scripts.
+ * @param files - Script filenames to record, in version order.
+ */
+async function recordBaseline(client: pg.Client, scriptsDir: string, files: string[]): Promise<void> {
+  await client.query("BEGIN");
+  try {
+    let rank = await nextInstalledRank(client);
+    for (const file of files) {
+      const { version, description } = parseMigrationName(file);
+      const checksum = computeChecksum(await fs.readFile(path.join(scriptsDir, file), "utf8"));
+      await client.query(
+        `INSERT INTO ${historyRef()}
+           (installed_rank, version, description, type, script, checksum,
+            installed_by, execution_time, success)
+         VALUES ($1, $2, $3, 'BASELINE', $4, $5, current_user, 0, true)`,
+        [rank, version, description, file, checksum],
+      );
+      rank += 1;
+    }
+    await client.query("COMMIT");
+  } catch (err) {
+    await client.query("ROLLBACK");
+    throw err;
+  }
+}
+
+/**
+ * Decide what to do with a database whose history records nothing.
+ *
+ * Without history every script is pending, and running them from the top on a populated schema
+ * would rebuild it over live data (the first release of V001 began with `DROP SCHEMA apiome
+ * CASCADE`). That happens when the history table moved (`FLYWAY_DEFAULT_SCHEMA` or
+ * `FLYWAY_SCHEMA_HISTORY_TABLE` changed), or after a restore of only the `apiome` schema.
+ *
+ * @param client - Open connection.
+ * @param status - Current migration status.
+ * @param baseline - The `--baseline` version, if given.
+ * @returns The scripts to record without running (empty when there is no baseline).
+ * @throws CliError (exit 2) when the schema is populated and no baseline was given, or when a
+ *   baseline is given for a database that has history or an empty schema.
+ */
+async function checkBaseline(
+  client: pg.Client,
+  status: MigrationStatus,
+  baseline: string | undefined,
+): Promise<{ baselined: string[]; remaining: string[] }> {
+  const history = `${historySchema()}.${historyTable()}`;
+  if (status.recorded > 0) {
+    if (baseline !== undefined) {
+      throw new CliError(`--baseline applies only to a database with no migration history; ${history} has ${status.recorded} row(s).`, {
+        hint: "Run `apiome-db migrate` without --baseline.",
+        exitCode: 2,
+      });
+    }
+    return { baselined: [], remaining: status.pending };
+  }
+
+  const relation = await findAppSchemaRelation(client);
+  if (relation === null) {
+    if (baseline !== undefined) {
+      throw new CliError(`--baseline given, but the ${APP_SCHEMA} schema is empty: there is nothing to baseline.`, {
+        hint: "Run `apiome-db migrate` without --baseline to build the schema.",
+        exitCode: 2,
+      });
+    }
+    return { baselined: [], remaining: status.pending };
+  }
+  if (baseline === undefined) {
+    throw new CliError(
+      `Refusing to migrate: ${history} records no migrations, but the ${APP_SCHEMA} schema ` +
+        `already holds data (found ${relation}).`,
+      {
+        hint:
+          "Running every script from V001 over an existing schema would damage it. Usually the " +
+          "history table is elsewhere: check FLYWAY_DEFAULT_SCHEMA and FLYWAY_SCHEMA_HISTORY_TABLE " +
+          "against the first run, or restore public.flyway_schema_history with the apiome schema. " +
+          "If the schema really is at a known version (the newest script of the apiome-db release " +
+          "that last migrated it), record it without running anything:\n" +
+          "  apiome-db migrate --baseline <version> --dry-run   (preview, then run without --dry-run)",
+        exitCode: 2,
+      },
+    );
+  }
+  return splitAtBaseline(status.pending, baseline);
 }
 
 // ──────────────────────────────── apply ─────────────────────────────────
@@ -338,11 +516,19 @@ export async function getMigrationStatus(
 export type ApplyOptions = {
   scriptsDir: string;
   dryRun?: boolean;
+  /**
+   * Version the database is already at when its history is missing (`--baseline`). Scripts up to
+   * and including it are recorded without running; later ones run. Accepted only when the history
+   * is empty and the `apiome` schema is populated.
+   */
+  baseline?: string;
 };
 
 export type ApplyResult = {
   applied: string[];
   skipped: string[];
+  /** Scripts recorded as applied without running (`--baseline`). */
+  baselined: string[];
   dryRun: boolean;
 };
 
@@ -388,18 +574,20 @@ export async function applyPendingMigrations(
 ): Promise<ApplyResult> {
   const { scriptsDir, dryRun = false } = opts;
   const status = await getMigrationStatus(client, scriptsDir, { createTable: !dryRun });
+  const { baselined, remaining } = await checkBaseline(client, status, opts.baseline);
 
   if (status.pending.length === 0) {
-    return { applied: [], skipped: status.applied, dryRun };
+    return { applied: [], skipped: status.applied, baselined: [], dryRun };
   }
   if (dryRun) {
-    return { applied: status.pending, skipped: status.applied, dryRun: true };
+    return { applied: remaining, skipped: status.applied, baselined, dryRun: true };
   }
 
   await ensureHistoryTable(client);
+  if (baselined.length > 0) await recordBaseline(client, scriptsDir, baselined);
 
   const applied: string[] = [];
-  for (const filename of status.pending) {
+  for (const filename of remaining) {
     try {
       await applyOneFile(client, scriptsDir, filename);
       applied.push(filename);
@@ -417,7 +605,7 @@ export async function applyPendingMigrations(
       });
     }
   }
-  return { applied, skipped: status.applied, dryRun };
+  return { applied, skipped: status.applied, baselined, dryRun };
 }
 
 // ──────────────────────────────── repair ────────────────────────────────
@@ -476,8 +664,6 @@ export async function repairHistory(
 }
 
 // ──────────────────────────────── clean ─────────────────────────────────
-
-const APP_SCHEMA = "apiome";
 
 export type CleanResult = {
   droppedSchema: string;

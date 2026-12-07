@@ -1,0 +1,22 @@
+---
+slug: migrate-baseline-guard
+title: "Database: migrate no longer rebuilds a schema it has no history for"
+description: "apiome-db migrate refuses a populated database with no migration history; --baseline records it."
+authors: [apiome]
+---
+
+**Fixed.** When `apiome-db migrate` could not find its history table, it ran every migration from
+`V001`, and `V001` began by dropping the `apiome` schema: every workspace's data was deleted.
+
+{/* truncate */}
+
+- A database with an empty history but tables in the `apiome` schema is refused with exit code `2`,
+  and nothing is changed. Restore the history table, or set `FLYWAY_DEFAULT_SCHEMA` and
+  `FLYWAY_SCHEMA_HISTORY_TABLE` back to their first-run values.
+- New `apiome-db migrate --baseline <version>` records the migrations up to `<version>` as applied
+  without running them, then runs the newer ones. Add `--dry-run` to preview.
+- `V001` no longer drops the `apiome` schema. Its earlier checksum is still accepted, so no
+  `apiome-db repair` is needed.
+- apiome-db 0.320.1.
+
+See [When `migrate` refuses a database with no history](/admin/operating-apiome#when-migrate-refuses-a-database-with-no-history).

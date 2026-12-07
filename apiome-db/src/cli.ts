@@ -129,12 +129,16 @@ const migrateCmd = program
   .description("Apply pending Flyway migrations (V*__*.sql) from scripts/ (flyway_schema_history)")
   .option("--scripts-dir <path>", "Directory containing V*__*.sql migrations (default: package scripts/)")
   .option("--dry-run", "Print pending scripts without applying them", false)
+  .option(
+    "--baseline <version>",
+    "History is missing but the schema is populated: record scripts up to <version> as applied without running them",
+  )
   .action(async (opts, cmd: Command) => {
     const g = cmd.optsWithGlobals() as GlobalOpts;
     await withClient(connectionOf(g), (client) =>
       migrate.runMigrateApply(
         client,
-        { scriptsDir: opts.scriptsDir, dryRun: Boolean(opts.dryRun) },
+        { scriptsDir: opts.scriptsDir, dryRun: Boolean(opts.dryRun), baseline: opts.baseline },
         modeOf(g),
       ),
     );

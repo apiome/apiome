@@ -19,10 +19,16 @@ Migrations follow Flyway conventions (a self-contained TypeScript engine — no 
   (`V001`, `V002`, … e.g. `V001__multitenant_init.sql`); scripts apply in version order. When
   adding a migration, use the next number after the highest existing one.
 - **Tracking** — applied scripts are recorded in `flyway_schema_history` (in the `public`
-  schema by default, so it survives the app `apiome` schema being dropped) with a CRC32 `checksum`
+  schema by default, so it survives `clean` dropping the app `apiome` schema) with a CRC32 `checksum`
   of each script's contents.
 - **Validation** — on every run the recorded checksum of each applied script is compared with
   the file on disk; editing an already-applied migration is rejected (resolve with `repair`).
+- **Baseline guard** — when the history records nothing but the `apiome` schema already holds
+  tables (history table moved by `FLYWAY_DEFAULT_SCHEMA` / `FLYWAY_SCHEMA_HISTORY_TABLE`, or a
+  restore without it), `migrate` refuses with exit code 2 instead of running every script from
+  `V001`. `migrate --baseline <version>` records the scripts up to `<version>` as applied (type
+  `BASELINE`) without running them, then runs the rest. No script may drop a schema or a database,
+  or truncate a table, outside the allowlist in `test/migration-destructive-statements.test.ts`.
 - **Transactions** — each migration runs in its own transaction (the history insert included),
   so a failure rolls back cleanly with no orphan row.
 
@@ -155,7 +161,10 @@ required for destructive operations when there is no TTY).
 ```
 apiome-db ping                         Verify the database connection
 
-migrate [--dry-run] [--scripts-dir <path>]  Apply pending Flyway migrations (V*__*.sql)
+migrate [--dry-run] [--scripts-dir <path>] [--baseline <version>]
+                                            Apply pending Flyway migrations (V*__*.sql); --baseline
+                                            records scripts up to <version> without running them
+                                            (only when the history is empty and the schema is not)
 migrate status [--scripts-dir <path>]       List applied / pending migrations
 repair [--scripts-dir <path>]               Realign flyway_schema_history checksums; drop failed rows
 clean [--force]                             Drop the apiome schema + history (destructive; guarded)
