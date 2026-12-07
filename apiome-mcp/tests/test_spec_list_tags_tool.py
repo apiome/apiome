@@ -216,3 +216,32 @@ def test_spec_list_tags_tool_registered_on_mcp() -> None:
     tool = asyncio.run(load())
     assert tool is not None
     assert tool.name == "spec.list_tags"
+
+
+def test_scoped_key_counts_its_own_tags_and_skips_the_cache() -> None:
+    from uuid import uuid4
+
+    from apiome_mcp.mcp_auth import McpAuthContext
+    from apiome_mcp.scope import Scope
+
+    pid = uuid4()
+    auth = McpAuthContext(key_id="k", tenant_id=str(uuid4()), label="t", scope=Scope(projects=[str(pid)]))
+    pool, cur = _pool_mock_for_fetch([{"tag": "mine", "cnt": 1}])
+    out = asyncio.run(build_spec_list_tags_response(pool, limit=10, auth_ctx=auth))
+    assert out["items"] == [{"tag": "mine", "count": 1}]
+    sql, params = cur.execute.await_args.args
+    assert "v.project_id = ANY(%s::uuid[])" in sql
+    assert params == [[pid]]
+
+
+def test_deny_all_key_gets_no_tags_and_no_statement() -> None:
+    from uuid import uuid4
+
+    from apiome_mcp.mcp_auth import McpAuthContext
+    from apiome_mcp.scope import Scope
+
+    auth = McpAuthContext(key_id="k", tenant_id=str(uuid4()), label="t", scope=Scope(deny_all=True))
+    pool, cur = _pool_mock_for_fetch([{"tag": "x", "cnt": 1}])
+    out = asyncio.run(build_spec_list_tags_response(pool, limit=10, auth_ctx=auth))
+    assert out["items"] == []
+    cur.execute.assert_not_awaited()

@@ -45,7 +45,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 20 | ☑ | [#7634](https://github.com/apiome/apiome/issues/7634) | RCM-3 | `spec.describe_operation` / `spec.describe_component`: `$ref` expansion is exponential and… | S | |
 | 21 | ☑ | [#7635](https://github.com/apiome/apiome/issues/7635) | RCM-4 | A `tools/call` without `Authorization` authenticates as the key that opened the session | S | |
 | 22 | ☑ | [#7637](https://github.com/apiome/apiome/issues/7637) | RCM-6 | Catalog MCP keys of a deleted or disabled workspace keep working, and its specs stay in listings | S | |
-| 23 | ☐ | [#7638](https://github.com/apiome/apiome/issues/7638) | RCM-7 | `spec.search`, `spec.search_semantic` and `spec.list_tags` ignore the key's scope; the scope… | S | |
+| 23 | ☑ | [#7638](https://github.com/apiome/apiome/issues/7638) | RCM-7 | `spec.search`, `spec.search_semantic` and `spec.list_tags` ignore the key's scope; the scope… | S | |
 | 24 | ☐ | [#7666](https://github.com/apiome/apiome/issues/7666) | RCC-1 | `--spec FILE` with a relative `$ref` zips and uploads every JSON / YAML file under the… | S | |
 | 25 | ☐ | [#7667](https://github.com/apiome/apiome/issues/7667) | RCC-2 | The credentials file is written world-readable and non-atomically, and every rewrite drops… | S | |
 | 26 | ☐ | [#7668](https://github.com/apiome/apiome/issues/7668) | RCC-3 | A `.env` in the current directory can redirect the saved API key to another host | S | |

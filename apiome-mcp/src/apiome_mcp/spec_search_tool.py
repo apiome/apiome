@@ -16,6 +16,8 @@ from apiome_mcp.cursor_codec import (
     encode_cursor_payload,
     utc,
 )
+from apiome_mcp.mcp_auth import McpAuthContext
+from apiome_mcp.spec_authorization import build_mcp_scope_named_predicate, is_unrestricted_predicate
 from apiome_mcp.spec_listing_sql import LISTED_PROJECT, listed_version
 
 SEARCH_CURSOR_VERSION = 1
@@ -110,7 +112,21 @@ ORDER BY page.rank_score DESC, page.updated_at DESC, page.id DESC
 SEARCH_CURSOR_SQL = "(rank_score, updated_at, id) < (%(cur_rank)s::integer, %(cur_ts)s::timestamptz, %(cur_id)s::uuid)"
 
 
-def build_spec_search_query(*, has_cursor: bool) -> str:
+def scope_exists_sql(access_sql: str) -> str:
+    """The ``AND EXISTS`` term that applies a key's scope to ``versions`` rows (alias ``v``).
+
+    Args:
+        access_sql: A scope predicate over ``p.tenant_id`` / ``v.project_id`` (``TRUE`` = none).
+
+    Returns:
+        An ``AND ...`` fragment, empty when the key's scope places no restriction.
+    """
+    if is_unrestricted_predicate(access_sql):
+        return ""
+    return f"AND EXISTS (SELECT 1 FROM apiome.projects p WHERE p.id = v.project_id AND {access_sql})"
+
+
+def build_spec_search_query(*, has_cursor: bool, access_sql: str = "TRUE") -> str:
     """The ``spec.search`` statement (DBP-1.22): rank and page on ``versions``, then join.
 
     ``hit`` reads only ``apiome.versions`` — the GIN match, the rank and the stored listing
@@ -119,6 +135,7 @@ def build_spec_search_query(*, has_cursor: bool) -> str:
 
     Args:
         has_cursor: Whether the statement takes ``cur_rank`` / ``cur_ts`` / ``cur_id``.
+        access_sql: The key's scope predicate (see :func:`scope_exists_sql`); default unrestricted.
 
     Returns:
         SQL with named parameters ``q``, ``lim`` and, with a cursor, the three cursor values.
@@ -140,6 +157,7 @@ WITH hit AS (
   FROM apiome.versions v
   WHERE v.mcp_public_doc_tsv @@ plainto_tsquery('english', %(q)s)
     AND {listed_version("public")}
+    {scope_exists_sql(access_sql)}
 ),
 page AS (
   SELECT id, project_id, updated_at, rank_score
@@ -165,20 +183,33 @@ async def build_spec_search_response(
     q: str,
     limit: int | None = None,
     cursor: str | None = None,
+    auth_ctx: McpAuthContext | None = None,
 ) -> dict[str, Any]:
-    """Return ranked ``items``, ``has_more``, and ``next_cursor`` (Postgres full-text)."""
+    """Return ranked ``items``, ``has_more``, and ``next_cursor`` (Postgres full-text).
+
+    ``auth_ctx`` limits the hits to the key's scope (as ``spec.list`` does); a deny-all key gets
+    an empty page without a statement.
+    """
     query_text = normalize_search_query(q)
 
     lim = _clamp_limit(limit)
     decoded = decode_spec_search_cursor(cursor)
 
-    params: dict[str, Any] = {"q": query_text, "lim": lim + 1}
+    access_sql, access_params = "TRUE", {}
+    if auth_ctx is not None:
+        access_sql, access_params = build_mcp_scope_named_predicate(
+            auth_ctx, tenant_column="p.tenant_id", project_column="v.project_id"
+        )
+        if access_sql == "FALSE":
+            return {"items": [], "has_more": False, "next_cursor": None}
+
+    params: dict[str, Any] = {"q": query_text, "lim": lim + 1, **access_params}
     if decoded is not None:
         params.update(cur_rank=decoded[0], cur_ts=decoded[1], cur_id=decoded[2])
 
     async with pool.connection() as conn:
         async with conn.cursor(row_factory=dict_row) as cur:
-            await cur.execute(build_spec_search_query(has_cursor=decoded is not None), params)
+            await cur.execute(build_spec_search_query(has_cursor=decoded is not None, access_sql=access_sql), params)
             rows = await cur.fetchall()
 
     has_more = len(rows) > lim

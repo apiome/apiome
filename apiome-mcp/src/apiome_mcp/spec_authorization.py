@@ -173,3 +173,31 @@ def build_mcp_scope_sql_predicate(
         return "FALSE", []
 
     return _scope_predicate_sql(auth_ctx.scope, tenant_column, project_column)
+
+
+def is_unrestricted_predicate(sql: str) -> bool:
+    """Whether a scope predicate from this module places no restriction (``TRUE``)."""
+    return sql == "TRUE"
+
+
+def build_mcp_scope_named_predicate(
+    auth_ctx: McpAuthContext,
+    *,
+    tenant_column: str,
+    project_column: str,
+    prefix: str = "scope",
+) -> tuple[str, dict[str, Any]]:
+    """:func:`build_mcp_scope_sql_predicate` with ``%(prefix_N)s`` named placeholders.
+
+    For statements that already use named parameters (``spec.search``, ``spec.search_semantic``),
+    where positional ``%s`` cannot be mixed in.
+
+    Returns:
+        The SQL boolean expression and its ``{name: value}`` parameters.
+    """
+    sql, params = build_mcp_scope_sql_predicate(auth_ctx, tenant_column=tenant_column, project_column=project_column)
+    named: dict[str, Any] = {}
+    for i, value in enumerate(params):
+        sql = sql.replace("%s", f"%({prefix}_{i})s", 1)
+        named[f"{prefix}_{i}"] = value
+    return sql, named

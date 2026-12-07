@@ -24,16 +24,36 @@ mis-scoped keys are detected promptly.
 from __future__ import annotations
 
 import logging
+import uuid
 from dataclasses import dataclass, field
 from typing import Any
 
 _log = logging.getLogger(__name__)
 
 
-def _coerce_str_tuple(value: Any) -> tuple[str, ...]:
+def _canonical_id(value: str) -> str:
+    """A UUID string in canonical lower-case form; any other string is stripped and lower-cased."""
+    text = value.strip()
+    try:
+        return str(uuid.UUID(text))
+    except ValueError:
+        return text.lower()
+
+
+def _coerce_str_tuple(value: Any) -> tuple[str, ...] | None:
+    """The canonical ids of a ``scope_json`` list, or ``None`` when any item is not a non-empty string.
+
+    A silently dropped item would widen the scope (an emptied list is the unrestricted scope), so
+    the caller treats ``None`` as deny-all.
+    """
     if not isinstance(value, list):
         return ()
-    return tuple(item for item in value if isinstance(item, str))
+    out: list[str] = []
+    for item in value:
+        if not isinstance(item, str) or not item.strip():
+            return None
+        out.append(_canonical_id(item))
+    return tuple(out)
 
 
 @dataclass(frozen=True)
@@ -56,15 +76,18 @@ class Scope:
             object.__setattr__(self, "tenants", tuple(self.tenants))
         if isinstance(self.projects, list):
             object.__setattr__(self, "projects", tuple(self.projects))
+        # Ids compare in canonical form, matching the SQL path that parses them as UUIDs.
+        object.__setattr__(self, "tenants", tuple(_canonical_id(t) for t in self.tenants))
+        object.__setattr__(self, "projects", tuple(_canonical_id(p) for p in self.projects))
 
     def allows(self, tenant: str, project: str | None = None) -> bool:
         """Return True if reading *tenant* / *project* is allowed by this scope."""
         if self.deny_all:
             return False
-        if self.tenants and tenant not in self.tenants:
+        if self.tenants and _canonical_id(str(tenant)) not in self.tenants:
             return False
         if self.projects:
-            if project is None or project not in self.projects:
+            if project is None or _canonical_id(str(project)) not in self.projects:
                 return False
         return True
 
@@ -78,8 +101,8 @@ def parse_scope_json(raw: Any) -> Scope:
 
     Returns a **deny-all** :class:`Scope` (``deny_all=True``) and logs a
     ``WARNING`` for any structurally invalid payload (non-dict, or ``tenants``/
-    ``projects`` present but not a list).  ``None`` and ``{}`` both yield a
-    public (allow-all) scope — they are valid "no restriction" shapes.
+    ``projects`` present but not a list, or a list holding a non-string or empty item).
+    ``None`` and ``{}`` both yield a public (allow-all) scope — they are valid "no restriction" shapes.
     """
     if raw is None:
         return Scope()
@@ -109,7 +132,9 @@ def parse_scope_json(raw: Any) -> Scope:
         )
         return Scope(deny_all=True)
 
-    return Scope(
-        tenants=_coerce_str_tuple(tenants_raw) if tenants_raw is not None else (),
-        projects=_coerce_str_tuple(projects_raw) if projects_raw is not None else (),
-    )
+    tenants = _coerce_str_tuple(tenants_raw) if tenants_raw is not None else ()
+    projects = _coerce_str_tuple(projects_raw) if projects_raw is not None else ()
+    if tenants is None or projects is None:
+        _log.warning("scope_json lists must hold non-empty strings only; denying all access")
+        return Scope(deny_all=True)
+    return Scope(tenants=tenants, projects=projects)

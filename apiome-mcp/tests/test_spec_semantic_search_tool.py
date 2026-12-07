@@ -220,3 +220,21 @@ def test_query_embeddings_use_the_shared_client_when_given() -> None:
     assert len(vector) == settings.openai_embedding_dimensions
     assert len(seen) == 2
     assert seen[0].headers["authorization"].startswith("Bearer ")
+
+
+def test_semantic_search_scope_applies_in_nearest(monkeypatch: pytest.MonkeyPatch) -> None:
+    from apiome_mcp.mcp_auth import McpAuthContext
+    from apiome_mcp.scope import Scope
+
+    _patch_embedding(monkeypatch)
+    pool, cur = _pool_mock_for_fetch([])
+    pid = uuid4()
+    auth = McpAuthContext(key_id="k", tenant_id=str(uuid4()), label="t", scope=Scope(projects=[str(pid)]))
+    _search(pool, auth_ctx=auth)
+    sql, params = cur.execute.await_args.args
+    assert "v.project_id = ANY(%(scope_0)s::uuid[])" in sql
+    assert params["scope_0"] == [pid]
+    deny = McpAuthContext(key_id="k", tenant_id=str(uuid4()), label="t", scope=Scope(deny_all=True))
+    pool2, cur2 = _pool_mock_for_fetch([])
+    assert _search(pool2, auth_ctx=deny)["items"] == []
+    cur2.execute.assert_not_awaited()

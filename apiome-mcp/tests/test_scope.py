@@ -81,10 +81,9 @@ def test_parse_scope_json_wrong_field_type_denies_all(caplog: Any) -> None:
     assert len(caplog.records) >= 2
 
 
-def test_parse_scope_json_filters_non_string_items() -> None:
-    """Non-string items inside a valid list are silently filtered out."""
-    s = parse_scope_json({"tenants": [1, "keep", None]})
-    assert s == Scope(tenants=["keep"])
+def test_parse_scope_json_non_string_items_are_not_filtered() -> None:
+    """A non-string item denies all rather than being dropped (#7638)."""
+    assert parse_scope_json({"tenants": [1, "keep", None]}).deny_all
 
 
 def test_parse_scope_json_non_dict_denies_all(caplog: Any) -> None:
@@ -101,3 +100,19 @@ def test_parse_scope_json_non_dict_denies_all(caplog: Any) -> None:
 def test_parse_scope_json_scope_instance() -> None:
     s = Scope(tenants=["a"])
     assert parse_scope_json(s) is s
+
+
+def test_parse_scope_json_non_string_items_deny_all() -> None:
+    """A dropped item would widen the scope to unrestricted, so any bad item denies all (#7638)."""
+    assert parse_scope_json({"projects": [123]}).deny_all
+    assert parse_scope_json({"tenants": [{"id": "x"}]}).deny_all
+    assert parse_scope_json({"projects": [str(uuid.uuid4()), None]}).deny_all
+    assert parse_scope_json({"projects": ["  "]}).deny_all
+
+
+def test_parse_scope_json_normalises_uuid_case_and_padding() -> None:
+    pid = uuid.uuid4()
+    s = parse_scope_json({"projects": [f"  {str(pid).upper()} "]})
+    assert s.projects == (str(pid),)
+    assert s.allows(str(uuid.uuid4()), str(pid))
+    assert s.allows(str(uuid.uuid4()), str(pid).upper())
