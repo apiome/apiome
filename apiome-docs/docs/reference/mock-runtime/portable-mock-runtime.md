@@ -185,6 +185,7 @@ always wins over its environment variable; omitting a flag leaves the environmen
 | `--callbacks` | `APIOME_MOCK_CALLBACKS_ENABLED` | `false` | Deliver the bundle's contract callbacks/webhooks outbound. Off by default: a portable mock makes no network connections unless it is told to. |
 | `--callback-allow-private` | `APIOME_MOCK_CALLBACK_ALLOW_PRIVATE` | `false` | Permit callback destinations on loopback/private addresses, for a CI job whose receiver runs beside the mock. |
 | `--callback-timeout SECONDS` | `APIOME_MOCK_CALLBACK_TIMEOUT_SECONDS` | `5` | Ceiling on one callback delivery attempt. |
+| `--max-request-body-bytes BYTES` | `APIOME_MOCK_MAX_REQUEST_BODY_BYTES` | `1048576` | Largest request body the runtime reads. A bigger one is refused with `413` before it is read. |
 | `--session-ttl SECONDS` | `APIOME_MOCK_SESSION_TTL_SECONDS` | `3600` | Sliding TTL for `X-Mock-Session` state. |
 | `--session-max-resources COUNT` | `APIOME_MOCK_SESSION_MAX_RESOURCES` | `200` | Resources per session. |
 | `--session-max-bytes BYTES` | `APIOME_MOCK_SESSION_MAX_BYTES` | `1048576` | JSON bytes per session. |
@@ -362,6 +363,19 @@ or version that does not exist, a rejected API key, or a version with its mock d
 counted or audited. Those requests share one rate limit per client address, so probing made-up
 names cannot use up a tenant's quota or fill its usage and audit tables. A request that reaches a
 real version but asks for an operation it does not have still counts.
+
+## Request body limit
+
+Every runtime — hosted, portable and serverless — refuses a request body larger than
+`APIOME_MOCK_MAX_REQUEST_BODY_BYTES` (1 MiB by default, 1,024 B to 100 MiB). The check uses the
+`Content-Length` header first, so an oversized request is turned away without reading a byte, and
+counts the bytes of a chunked request as they arrive. The answer is `413` with a
+`application/problem+json` body that names the limit. On the hosted runtime, capture keeps at most
+`APIOME_MOCK_CAPTURE_MAX_BODY_BYTES` of a request body, and the token-gated internal bundle routes
+(`/__sandbox__`, `/__preview__`) accept up to `APIOME_MOCK_MAX_INTERNAL_BODY_BYTES` (16 MiB by
+default). Those routes check `X-Internal-Service-Token` **before** reading the body, so a caller
+without the token gets `401` or `403` (or `503` when the token is not configured) and nothing is
+parsed.
 
 ## What the portable runtime does not do
 

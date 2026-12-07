@@ -148,6 +148,13 @@ RUNTIME_OPTIONS: tuple[RuntimeOption, ...] = (
         kind="flag",
     ),
     RuntimeOption(
+        field="max_request_body_bytes",
+        flag="--max-request-body-bytes",
+        env=f"{ENV_PREFIX}MAX_REQUEST_BODY_BYTES",
+        help="Largest request body the runtime reads; bigger ones are refused with 413.",
+        metavar="BYTES",
+    ),
+    RuntimeOption(
         field="callback_timeout_seconds",
         flag="--callback-timeout",
         env=f"{ENV_PREFIX}CALLBACK_TIMEOUT_SECONDS",
@@ -232,6 +239,7 @@ class PortableSettings(BaseSettings):
     callbacks_enabled: bool = Field(default=False)
     callback_allow_private: bool = Field(default=False)
     callback_timeout_seconds: float = Field(default=5.0, gt=0, le=60.0)
+    max_request_body_bytes: int = Field(default=1_048_576, ge=1024, le=104_857_600)
     session_ttl_seconds: float = Field(default=3600.0, gt=0, le=86_400.0)
     session_max_resources: int = Field(default=200, ge=1, le=100_000)
     session_max_bytes: int = Field(default=1_048_576, ge=1024, le=100_000_000)

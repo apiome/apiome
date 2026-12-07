@@ -236,6 +236,18 @@ class Settings(BaseSettings):
         le=1_048_576,
         description="Largest request/response body a capture stores; larger bodies are dropped.",
     )
+    max_request_body_bytes: int = Field(
+        default=1_048_576,
+        ge=1024,
+        le=104_857_600,
+        description="Largest request body any mock route reads; bigger ones are refused with 413 (#7729).",
+    )
+    max_internal_body_bytes: int = Field(
+        default=16_777_216,
+        ge=1024,
+        le=268_435_456,
+        description="Largest body on the token-gated /__sandbox__ and /__preview__ routes (bundles).",
+    )
     capture_retention_hours: int = Field(
         default=168,
         ge=1,
