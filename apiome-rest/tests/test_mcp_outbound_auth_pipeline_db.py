@@ -310,6 +310,7 @@ class Harness:
 
     def __init__(self, db: Database, conn: Any, server: _ProtectedServer) -> None:
         self.db = db
+        self.conn = conn
         self.server = server
         self.client = TestClient(app)
         with conn.cursor() as cursor:
@@ -322,6 +323,12 @@ class Harness:
                 "RETURNING id::text AS id"
             )
             self.user_id = cursor.fetchone()["id"]
+            # A tenant administrator: the write routes ask for mcp_catalog permissions (#7526).
+            cursor.execute(
+                "INSERT INTO apiome.tenant_administrators (tenant_id, user_id) "
+                "SELECT t, %s::uuid FROM unnest(%s::uuid[]) AS t",
+                (self.user_id, [self.tenant_id]),
+            )
         self.endpoint = db.insert_mcp_endpoint(
             tenant_id=self.tenant_id,
             creator_id=self.user_id,
@@ -518,7 +525,19 @@ async def test_a_callback_is_accepted_once(harness: Harness) -> None:
 async def test_a_callback_from_another_user_is_refused(harness: Harness) -> None:
     await harness.discover()
     redirect = harness.authorize()
-    harness.auth = {**harness.auth, "user_id": "00000000-0000-0000-0000-000000000000"}
+    # Another administrator of the same tenant: allowed to complete a flow (mcp_catalog:publish,
+    # #7526), but not one somebody else started.
+    with harness.conn.cursor() as cursor:
+        cursor.execute(
+            "INSERT INTO apiome.users (name, email, password) VALUES ('Bob', 'auth-epic-bob@acme.example', 'x') "
+            "RETURNING id::text AS id"
+        )
+        other_user = cursor.fetchone()["id"]
+        cursor.execute(
+            "INSERT INTO apiome.tenant_administrators (tenant_id, user_id) VALUES (%s, %s)",
+            (harness.tenant_id, other_user),
+        )
+    harness.auth = {**harness.auth, "user_id": other_user}
     app.dependency_overrides[validate_authentication] = lambda: harness.auth
 
     refused = harness.complete(redirect)

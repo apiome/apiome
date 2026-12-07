@@ -1,0 +1,45 @@
+---
+slug: roles-govern-mcp-servers-and-mocks
+title: "Roles now govern MCP servers and mocks"
+description: "Changing the MCP catalog and mock instances now needs a role permission; Viewers only read."
+authors: [apiome]
+---
+
+**Security fix, and a behaviour change.** Changing the MCP catalog and managing mock instances used
+to be open to every member of a workspace. They now follow your [role](/workspace/roles).
+
+{/* truncate */}
+
+## Fixed
+
+- **A Viewer could change the MCP catalog.** Any member, including one with the read-only
+  **Viewer** role, could add, edit and delete MCP servers, store or clear a server's credential,
+  start its OAuth connection, publish it to the public catalog and run its tools, including tools
+  flagged destructive. The REST API now refuses each of these with `403` unless your role holds the
+  permission.
+- **A Viewer could manage mock instances** through the REST API: create one, switch its active
+  scenario and delete it. These now need the **Mocks** permission.
+
+## What changes for you
+
+**Settings → Roles** has two new rows, **MCP catalog** and **Mocks**.
+
+| Role | MCP catalog | Mocks |
+| --- | --- | --- |
+| **Owner**, **Admin** | Everything, including **Publish** | Everything |
+| **Editor**, and members with no role | **View**, **Create**, **Edit** | Everything |
+| **Viewer** | **View** | **View** |
+| A custom role | Nothing until you grant it | Nothing until you grant it |
+
+- **Publish** on **MCP catalog** is the elevated permission. It covers publishing a server to the
+  public catalog, storing or clearing its credential, connecting it with OAuth, and running a tool
+  flagged destructive or open-world.
+- **Editors can no longer** delete a server, a category or a collection, publish a server, change
+  its credential or run a destructive tool. Ask an Owner or Admin, or have them grant the
+  permission on a custom role.
+- **If you use custom roles**, open **Settings → Roles** and tick the **MCP catalog** and **Mocks**
+  cells for each role whose members should keep making these changes.
+- Saved searches, notes on a server, the recently-viewed marker and the digest preview stay open to
+  every member. Calling a mock, **Try it** and test-driving an export are not affected.
+
+The full table is on [MCP servers](/bring-in/mcp-servers#who-can-do-what).

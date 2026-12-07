@@ -27,6 +27,7 @@ from .auth import validate_authentication
 from .config import settings
 from .database import db
 from .mcp_catalog_digest import build_digest_payload, compile_digest
+from .permissions import Action, Resource, enforce_permission
 
 router = APIRouter(prefix="/v1/mcp", tags=["mcp-catalog"])
 
@@ -143,6 +144,7 @@ def put_mcp_digest_config(
     Returns:
         The stored digest configuration.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     tenant_id = str(auth_data["tenant_id"])
     row = db.upsert_mcp_catalog_digest_config(

@@ -40,7 +40,7 @@ it; the editor says so above the description.
 Rows are resources — **Projects**, **Versions**, **Classes**, **Properties**, **Paths**,
 **Primitives / Types**, **Imports**, **Members**, **API keys**, **Billing**, **Lint findings**,
 **Verification targets**, **Verification evidence**, **Consumer contracts**, **Teams**, **Pacts**,
-**Contracts**, **Agreements** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
+**Contracts**, **Agreements**, **MCP catalog**, **Mocks** and **Document storage** — each with the key the server checks under it (`projects`, `api_keys`, …).
 Columns are the actions: **View**, **Create**, **Edit**, **Delete**, **Publish** and **Manage**.
 **Manage** applies to **Document storage** only, which has no other action; a cell that is not a
 permission shows a dash. Each cell is a
@@ -54,7 +54,7 @@ starting an import — and only shows you workspaces you belong to.
   row is fully granted, a dash when it is partly granted, and is empty when nothing is.
 - **“Grant view on all”** ticks **View** on every resource; **“Clear all”** empties the matrix.
 
-The line above the matrix counts what is on — *26 of 91 cells on*.
+The line above the matrix counts what is on — *28 of 101 cells on*.
 
 **Teams** (`teams`) controls [teams](./teams.mdx) and their members. The built-in **Owner** and
 **Admin** roles hold all of it; **Editor** and **Viewer** can only view teams. Custom roles do not
@@ -94,6 +94,22 @@ terminating an agreement needs **Edit**; deleting a draft needs **Delete**. The 
 and **Admin** roles hold all of it; **Editor** can view, create and edit but not delete; **Viewer**
 can only view. Custom roles do not get it automatically. Every change it allows is recorded in the
 [Access audit](../govern/access-audit.mdx#agreements-events).
+
+**MCP catalog** (`mcp_catalog`) controls [MCP servers](../bring-in/mcp-servers.mdx#who-can-do-what):
+the catalogued servers, their sources, tags, categories, collections, probes and the digest
+settings. Adding a server, importing a manifest and creating a category or a collection need
+**Create**; changing them, running discovery or a probe and testing a tool need **Edit**; deleting a
+server, a category or a collection needs **Delete**. **Publish** is the elevated permission:
+publishing a server to the public catalog, storing or clearing its credential, connecting it with
+OAuth, and running a tool that is flagged destructive. The built-in **Owner** and **Admin** roles
+hold all of it; **Editor** can view, create and edit; **Viewer** can only view. Custom roles do not
+get it automatically. Saved searches, notes and the recently-viewed marker need no permission.
+
+**Mocks** (`mocks`) controls mock instances created through the REST API: creating one needs
+**Create**, switching its active scenario needs **Edit** and deleting it needs **Delete**. The
+built-in **Owner**, **Admin** and **Editor** roles hold all of it; **Viewer** can only view. Custom
+roles do not get it automatically. Calling a mock, **Try it** and test-driving an export are not
+affected — see [Mock try-out](../ship/mock-try-out.mdx#with-the-cli-or-the-api).
 
 **Document storage** (`document_store`) has one permission, **Manage**: choosing where the
 workspace's documents are kept — see

@@ -54,6 +54,13 @@ class Resource:
     AGREEMENTS = "agreements"
     #: Where the tenant's documents are kept (COA-5.15, #7092). Its only action is ``manage``.
     DOCUMENT_STORE = "document_store"
+    #: The MCP catalog: endpoints, their sources, tags, categories, collections, probes and digest
+    #: settings (RCH-3, #7526). Its ``publish`` is the elevated grant: publishing to the public
+    #: registry, storing or clearing a credential, the OAuth flow and a confirmed destructive live
+    #: tool call.
+    MCP_CATALOG = "mcp_catalog"
+    #: Mock instances: provisioning one, switching its active scenario and deleting it (RCH-3, #7526).
+    MOCKS = "mocks"
 
 
 class Action:
@@ -90,6 +97,8 @@ RESOURCES = frozenset(
         Resource.CONTRACTS,
         Resource.AGREEMENTS,
         Resource.DOCUMENT_STORE,
+        Resource.MCP_CATALOG,
+        Resource.MOCKS,
     }
 )
 

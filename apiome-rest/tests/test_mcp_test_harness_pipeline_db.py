@@ -218,6 +218,12 @@ class Harness:
                 (f"ada-{suffix}@example.com",),
             )
             self.user_id = cursor.fetchone()["id"]
+            # A tenant administrator: the write routes ask for mcp_catalog permissions (#7526).
+            cursor.execute(
+                "INSERT INTO apiome.tenant_administrators (tenant_id, user_id) "
+                "SELECT t, %s::uuid FROM unnest(%s::uuid[]) AS t",
+                (self.user_id, [self.tenant_id, self.other_tenant_id]),
+            )
         self.endpoint_id = self.endpoint("stub")
         self.version_id = self.snapshot(_surface(*ALL_TOOLS))
         self.act_as(self.tenant_id)

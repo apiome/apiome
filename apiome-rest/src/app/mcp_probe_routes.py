@@ -58,6 +58,7 @@ from .mcp_probe import (
 )
 from .mcp_probe import PROFILES as PROBE_PROFILES
 from .mcp_protocol_transcript import ProtocolTranscript
+from .permissions import Action, Resource, enforce_permission
 
 router = APIRouter(prefix="/v1/mcp", tags=["mcp-probe"])
 
@@ -187,6 +188,7 @@ def enroll_probe_target(
     the ownership assertion — probing a system nobody vouched for is exactly what the allowlist
     exists to prevent. Idempotent per ``(endpoint, transport)``. 404 for a cross-tenant endpoint.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     endpoint = _require_tenant_endpoint(auth_data, endpoint_id)
     if not bool(body.get("ownership_declared")):
@@ -238,6 +240,7 @@ def retire_probe_target(
 
     404 for a cross-tenant endpoint or a target id that is not this endpoint's live entry.
     """
+    enforce_permission(db, auth_data, Resource.MCP_CATALOG, Action.DELETE)
     _ = tenant_slug
     _require_tenant_endpoint(auth_data, endpoint_id)
     if not db.retire_mcp_probe_target(str(endpoint_id), str(target_id)):
@@ -274,6 +277,7 @@ async def run_probe(
     404 when the endpoint/version is not the caller's; 400 on an unknown profile; 403 when a gate
     refuses; 503 when active probing is requested but this deployment has no probe runner configured.
     """
+    await run_in_threadpool(enforce_permission, db, auth_data, Resource.MCP_CATALOG, Action.EDIT)
     _ = tenant_slug
     endpoint = await run_in_threadpool(_require_tenant_endpoint, auth_data, endpoint_id)
     version = await run_in_threadpool(db.get_mcp_endpoint_version, str(endpoint_id), str(version_id))

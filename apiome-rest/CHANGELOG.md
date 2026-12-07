@@ -6,7 +6,35 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
-## [1.953.1] - 2026-12-06
+## [1.954.0] - 2026-12-06
+
+### Security
+- **MCP catalog and mock write routes check the caller's role (RCH-3, #7526).** OpenAPI 1.775.0, apiome-db V491.
+  Forty write routes checked tenant membership only, so a Viewer could store an MCP endpoint's credential, publish it,
+  delete it, fire live tool calls and manage mock instances. Each now calls `enforce_permission` first and answers
+  `403` naming the permission. Two new resources, `mcp_catalog` and `mocks`:
+  - `mcp_catalog:create` — `POST /v1/mcp/{tenant}/endpoints`, `…/endpoints/manifest-import`, `…/categories`,
+    `…/collections`.
+  - `mcp_catalog:edit` — `PATCH …/endpoints/{id}`, `…/discover`, `POST …/sources`, `…/sbom`, `…/lint`, the tag,
+    category-update, collection-update and collection-member routes, `…/probe-targets`, `…/probe`,
+    `…/trust-baseline`, `PUT /digest/config`, `…/insight/similar/reindex`, `…/insight/summary/generate` and
+    `POST …/endpoints/{id}/test`.
+  - `mcp_catalog:delete` — `DELETE …/endpoints/{id}`, `…/sources/{id}`, `…/categories/{slug}`, `…/collections/{id}`,
+    `…/probe-targets/{id}`.
+  - `mcp_catalog:publish` (the elevated grant) — `…/publish`, `…/unpublish`, `PUT` / `DELETE …/credentials`,
+    `…/oauth/authorize`, `/oauth/callback`, and `…/test` with `confirm=true` on a tool flagged destructive or
+    open-world (that call needs `edit` and `publish`).
+  - `mocks:create` / `edit` / `delete` — `POST /v1/mocks/{tenant}`, `PUT …/{mock_id}/active-scenario`,
+    `DELETE …/{mock_id}`.
+  - `projects:edit` — `POST` / `DELETE /v1/identity/{tenant}/link`.
+
+  Built-in grants (V491): Owner and Admin hold everything; Editor holds `mcp_catalog` view / create / edit and all of
+  `mocks`; Viewer views. A member with no role inherits Editor. **Custom roles hold nothing on the new resources until
+  an administrator grants it.** Still open to every member: saved searches, endpoint notes, `POST …/views` and
+  `POST /digest/preview`. Unchanged: `/v1/internal/mcp/*`, `mcp-keys` and `mcp-policy` (tenant administrators), mock
+  broker bindings, a mock's own `/v1/mock/{mock_id}` routes and `/v1/export/{tenant}/mock`.
+  `docs/mcp-catalog-permission-matrix.json` tables every route; `tests/test_mcp_catalog_permission_matrix.py` fails on
+  a write route in these modules that has no row.
 
 ### Fixed
 - **Path links, content types and copy-from-class stay in your tenant (RCH-1, #7524).** OpenAPI 1.774.1. Ten
