@@ -55,7 +55,7 @@ Exploitable or data-losing today. Small and independent — do these before anyt
 | 30 | ☐ | [#7728](https://github.com/apiome/apiome/issues/7728) | RMK-4 | Anyone can exhaust a tenant's monthly mock quota and write junk rows to its usage and audit… | S | |
 | 31 | ☐ | [#7729](https://github.com/apiome/apiome/issues/7729) | RMK-5 | No request body size limit on the hosted data plane; the internal routes parse the body… | S | |
 | 32 | ☑ | [#7770](https://github.com/apiome/apiome/issues/7770) | RDB-1 | `migrate` drops the whole `apiome` schema when it cannot find its history table | M | Do before any further deploy that runs `migrate`. |
-| 33 | ☐ | [#7771](https://github.com/apiome/apiome/issues/7771) | RDB-2 | The production backup wrapper points at a CLI path that does not exist, so no scheduled… | S | Confirm a backup file exists afterwards. |
+| 33 | ☑ | [#7771](https://github.com/apiome/apiome/issues/7771) | RDB-2 | The production backup wrapper points at a CLI path that does not exist, so no scheduled… | S | Confirm a backup file exists afterwards. |
 | 34 | ☐ | [#7772](https://github.com/apiome/apiome/issues/7772) | RDB-3 | Encrypted full backups cannot be decrypted by any command, are never restore-tested, and the… | M | Finish with a real restore drill. |
 | 35 | ☐ | [#7773](https://github.com/apiome/apiome/issues/7773) | RDB-4 | Backups stop working at about 512 MB / 1 GiB, a failed same-day dump deletes the existing… | L | |
 | 36 | ☐ | [#7774](https://github.com/apiome/apiome/issues/7774) | RDB-5 | `seed` can be pointed at a real database: it installs published credentials, or rewrites… | S | |
