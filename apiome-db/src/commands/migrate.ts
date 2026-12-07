@@ -19,6 +19,8 @@ import { confirmDestructive } from "../util.js";
 export type MigrateOptions = {
   scriptsDir?: string;
   dryRun?: boolean;
+  /** `--baseline <version>`: record scripts up to this version without running them. */
+  baseline?: string;
 };
 
 export async function runMigrateStatus(
@@ -55,7 +57,11 @@ export async function runMigrateApply(
   mode: OutputMode,
 ): Promise<void> {
   const scriptsDir = opts.scriptsDir ?? defaultScriptsDir();
-  const result = await applyPendingMigrations(client, { scriptsDir, dryRun: opts.dryRun });
+  const result = await applyPendingMigrations(client, {
+    scriptsDir,
+    dryRun: opts.dryRun,
+    baseline: opts.baseline,
+  });
   // Resumable backfills run after the migrations, one batch per transaction (src/backfill.ts).
   // They run on every migrate, not only when a migration was applied, so an interrupted backfill
   // is finished by the next run; with nothing pending each costs one index probe.
@@ -66,6 +72,10 @@ export async function runMigrateApply(
     return;
   }
 
+  if (result.baselined.length > 0) {
+    const verb = result.dryRun ? "Dry run: would record" : "Recorded";
+    note(`${verb} ${result.baselined.length} migration(s) as applied without running them (baseline).`);
+  }
   if (result.dryRun) {
     if (result.applied.length === 0) {
       note("Dry run: no pending migrations.");

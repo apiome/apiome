@@ -146,6 +146,12 @@ pg_restore --no-owner --no-privileges --dbname=apiome_restore <decrypted-archive
 apiome-db migrate status --database-url postgresql://…/apiome_restore
 ```
 
+Restore `public.flyway_schema_history` together with the `apiome` schema. If it is missing,
+`apiome-db migrate` refuses the restored database (exit code 2) instead of rebuilding it from `V001`;
+restore the history table, or record the version the schema is at with
+`apiome-db migrate --baseline <version>` (see *When `migrate` refuses a database with no history* on
+the Operating Apiome docs page).
+
 > Decryption of `--full` artifacts: the CLI encrypts/decrypts logical datasets directly; for the
 > `.dump.enc` archive, decrypt with the same key used to create it before handing the plaintext to
 > `pg_restore`. (Automated `pg_restore` integration is tracked for Phase 5.)

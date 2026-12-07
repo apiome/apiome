@@ -1019,6 +1019,42 @@ moment; those servers are just slower to list until they are done.
 Snapshots stay write-once: the database refuses every update of a snapshot, except filling the
 facts of one that has none.
 
+## When `migrate` refuses a database with no history
+
+`apiome-db migrate` keeps its history in `public.flyway_schema_history`. Without that history every
+migration looks pending. When the history is empty but the `apiome` schema already holds tables,
+`migrate` stops with exit code `2` and changes nothing:
+
+```text
+apiome-db: Refusing to migrate: public.flyway_schema_history records no migrations, but the apiome schema already holds data (found apiome.access_audit).
+```
+
+The `migrate` service in Docker Compose fails, so the services that wait for it do not start. A
+database usually gets here in one of these ways:
+
+- `FLYWAY_DEFAULT_SCHEMA` or `FLYWAY_SCHEMA_HISTORY_TABLE` is set differently from the first run, so
+  `migrate` reads an empty table. Set them back and run `migrate` again.
+- Only the `apiome` schema was restored, or the `public` schema was dropped or recreated. Restore
+  `public.flyway_schema_history` from the same backup and run `migrate` again.
+- The database came from a logical export that left out the history table.
+
+If the history cannot be restored and you know which release last migrated the schema, record its
+migrations without running them:
+
+1. Find the newest script of that `apiome-db` release, for example `V490__…`.
+2. Preview: `apiome-db migrate --baseline 490 --dry-run`. It lists how many migrations it would
+   record and the newer ones it would then run.
+3. Run `apiome-db migrate --baseline 490`. Scripts up to `V490` are recorded with type `BASELINE`
+   and are not run; later scripts run as usual.
+
+`--baseline` is refused (exit code `2`) when the history already has rows or the `apiome` schema is
+empty. Pick the version carefully: a migration recorded as applied is never run, so a version newer
+than the schema leaves those changes missing.
+
+An empty or missing `apiome` schema is still built from `V001` as before. No migration drops the
+`apiome` schema: `V001` creates it only if it is missing (its earlier checksum is still accepted, so
+existing databases need no `apiome-db repair`).
+
 ## Upgrade a large database without blocking writes
 
 Each `apiome-db` migration runs in one transaction, so an index it creates blocks writes to that
