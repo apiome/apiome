@@ -1,0 +1,28 @@
+---
+slug: database-tests-run-in-ci
+title: "Database: the database tests run in CI, and clean works on a stock server"
+description: "apiome-db's database-backed tests now run in CI; clean no longer runs out of locks."
+authors: [apiome]
+---
+
+**Fixed.** Most of `apiome-db`'s database-backed tests had never run in CI. The job without a
+database skipped them and still passed. The job with a database ran only the foreign-key index
+test. `migrate`, `seed`, `repair`, `clean` and the full backup had no test against a real
+database at all.
+
+{/* truncate */}
+
+- The `schema` CI job now runs the whole `apiome-db` suite on a migrated database. It fails when
+  the database URL is missing or the database is not at the current migration, so the database
+  tests can no longer pass by being skipped.
+- A new test runs the CLI against databases of its own. It migrates twice (the second run changes
+  nothing) and applies the dev seed twice (the same rows). It corrupts a checksum (`migrate` stops)
+  and runs `repair` to fix it. It round-trips `backup create --full` → `backup decrypt` →
+  `pg_restore` (every table's rows and the migration history come back). Then it runs `clean`.
+- `apiome-db clean` failed with "out of shared memory" on a server with default settings. It
+  dropped the whole schema in one transaction, which needs more locks than a default lock table
+  holds. It now drops the history table, then the tables in batches, then the schema.
+- Migration V493 indexes five foreign keys added in RC10 without an index: on agreement comments,
+  signed agreement documents, the contract run queue (two) and verification schedules. Deleting the
+  row they point at no longer scans the whole child table.
+- apiome-db 0.324.0.

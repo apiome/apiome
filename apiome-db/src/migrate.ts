@@ -671,19 +671,49 @@ export type CleanResult = {
 };
 
 /**
+ * Tables dropped per transaction by {@link cleanDatabase}. Each table brings its indexes,
+ * constraints, triggers and row types with it (about 25 locks per table on the current schema),
+ * so a batch stays far below the server's shared lock table (64 × max_connections by default).
+ */
+export const CLEAN_TABLE_BATCH = 20;
+
+/**
  * Flyway-style clean: drop the application schema (`apiome`) and the migration history table so the
  * database can be rebuilt from scratch by `migrate`. Destructive; callers must gate this.
+ *
+ * One `DROP SCHEMA … CASCADE` takes a lock on every object in the schema in a single transaction:
+ * over 11,000 on the current schema, more than a default server's lock table holds, so it failed
+ * with "out of shared memory" (#7795). The work is split instead:
+ *
+ *   1. drop the history table, so an interrupted clean leaves a database `migrate` refuses (its
+ *      schema is populated but it records no migrations) instead of one it thinks is current;
+ *   2. drop the schema's tables {@link CLEAN_TABLE_BATCH} at a time, one transaction per batch;
+ *   3. drop the schema, now holding only functions, types, views and sequences.
+ *
+ * Run again after an interruption, it finishes the job.
+ *
+ * @param client - Open connection, outside a transaction.
+ * @returns The dropped schema and history table names.
  */
 export async function cleanDatabase(client: pg.Client): Promise<CleanResult> {
-  await client.query("BEGIN");
-  try {
-    await client.query(`DROP SCHEMA IF EXISTS ${quoteIdent(APP_SCHEMA)} CASCADE`);
-    await client.query(`DROP TABLE IF EXISTS ${historyRef()}`);
-    await client.query("COMMIT");
-  } catch (err) {
-    await client.query("ROLLBACK");
-    throw err;
+  await client.query(`DROP TABLE IF EXISTS ${historyRef()}`);
+
+  const tables = await client.query<{ name: string }>(
+    `SELECT c.relname AS name
+       FROM pg_catalog.pg_class c
+       JOIN pg_catalog.pg_namespace n ON n.oid = c.relnamespace
+      WHERE n.nspname = $1 AND c.relkind IN ('r', 'p') AND NOT c.relispartition
+      ORDER BY c.relname`,
+    [APP_SCHEMA],
+  );
+  const names = tables.rows.map((r) => `${quoteIdent(APP_SCHEMA)}.${quoteIdent(r.name)}`);
+  for (let i = 0; i < names.length; i += CLEAN_TABLE_BATCH) {
+    const batch = names.slice(i, i + CLEAN_TABLE_BATCH).join(", ");
+    // One statement, so one transaction per batch (the connection is in autocommit).
+    await client.query(`DROP TABLE IF EXISTS ${batch} CASCADE`);
   }
+
+  await client.query(`DROP SCHEMA IF EXISTS ${quoteIdent(APP_SCHEMA)} CASCADE`);
   return { droppedSchema: APP_SCHEMA, droppedHistory: `${historySchema()}.${historyTable()}` };
 }
 

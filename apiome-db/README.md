@@ -47,6 +47,12 @@ apiome-db seed                    # load dev fixtures (development only)
 [`.env.example`](./.env.example)): `FLYWAY_SCHEMA_HISTORY_TABLE`, `FLYWAY_DEFAULT_SCHEMA`,
 `FLYWAY_CLEAN_DISABLED`, and `APIOME_DB_SEED_DIR`.
 
+`clean` drops the history table first, then the schema's tables 20 at a time (one transaction
+per batch), then the schema. A single `DROP SCHEMA … CASCADE` would lock over 11,000 objects in one
+transaction, more than a default server's lock table holds ("out of shared memory"). An interrupted
+`clean` leaves a populated schema with no history, which `migrate` refuses; run `clean` again to
+finish.
+
 ### Seed data (development only)
 
 `apiome-db seed` applies the idempotent `*.sql` files in [`seed/dev/`](./seed/dev) (override
@@ -123,6 +129,30 @@ Readers must stay correct while a backfill is pending: they recompute a value th
 | Backfill | Migration | What it fills |
 | --- | --- | --- |
 | `mcp-version-facts` | `V425` | Per-kind counts, safety flags, widest tool and change count of each `mcp_endpoint_versions` row recorded before the columns existed. `mcp_endpoint_versions` is write-once; its guard lets through only this update. |
+
+### Tests
+
+`yarn workspace apiome-db test` runs the whole suite. Tests that need a database are skipped unless
+`APIOME_DB_SCHEMA_TEST_URL` names one migrated to the current head; they run inside transactions
+that are rolled back. `test/database-lifecycle.test.ts` instead creates its own scratch databases
+on that server (the role needs CREATEDB) and runs the CLI for real: `migrate` twice, `seed` twice,
+a corrupted checksum then `repair`, `backup create --full` → `backup decrypt` → `pg_restore`, and
+`clean`. It needs `pg_dump` and `pg_restore` on PATH.
+
+```bash
+createdb apiome_t && node dist/cli.js migrate --database-url postgresql://localhost/apiome_t
+APIOME_DB_SCHEMA_TEST_URL=postgresql://localhost/apiome_t yarn workspace apiome-db test
+dropdb apiome_t
+```
+
+CI's `schema` job (`.github/workflows/apiome-db.yml`) runs the whole suite that way with
+`APIOME_DB_SCHEMA_TESTS_REQUIRED=1`, so a missing or unmigrated database fails the job
+(`test/schema-test-database-guard.test.ts`) instead of every database test being skipped. The `cli`
+job runs the suite without a database.
+
+Prefer catalog assertions on the migrated database (`pg_get_constraintdef`, `pg_get_indexdef`,
+`pg_get_functiondef`) over assertions on a script's text: text assertions fail when a script is
+reformatted and pass when it has a runtime error. Convert them as you touch the scripts they cover.
 
 ## Admin CLI
 
