@@ -17,7 +17,6 @@ from apiome_cli.import_.detect import (
     looks_like_openapi,
     recommended_import_command,
     resolve_auto_import_command,
-    type_library_importer_message,
     unrecognized_auto_import_message,
     wrong_importer_message,
 )
@@ -368,9 +367,3 @@ def test_looks_like_json_schema_type_false_when_properties_present() -> None:
 
 def test_looks_like_json_schema_type_false_for_openapi() -> None:
     assert looks_like_json_schema_type(_OPENAPI_SPEC) is False
-
-
-def test_type_library_importer_message_names_correct_command() -> None:
-    message = type_library_importer_message()
-    assert "import json-schema-type" in message
-    assert "Use: apiome import json-schema-type" in message

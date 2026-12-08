@@ -14,17 +14,6 @@ from apiome_cli.client.tenant_scope import require_tenant_slug
 from apiome_cli.config import require_api_key
 
 
-def tier2_client(ctx: typer.Context) -> RestClient:
-    """Build an authenticated REST client after enforcing Tier 2 API key configuration."""
-    settings = settings_from_context(ctx)
-    require_api_key(settings)
-    return RestClient(
-        settings,
-        timeout=timeout_from_context(ctx),
-        verify=not insecure_from_context(ctx),
-    )
-
-
 def tenant_scoped_client(ctx: typer.Context) -> tuple[RestClient, str]:
     """Return authenticated client and ``tenant_slug`` for tenant-scoped routes."""
     settings = settings_from_context(ctx)

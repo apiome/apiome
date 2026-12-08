@@ -441,13 +441,6 @@ def mcp_endpoint_source(
     return f"{mcp_endpoint_sources(tenant_slug, endpoint_id)}/{source_id}"
 
 
-def mcp_endpoint_source_sbom(
-    tenant_slug: str, endpoint_id: str | UUID, source_id: str | UUID
-) -> str:
-    """Attach an SBOM to a linked source."""
-    return f"{mcp_endpoint_source(tenant_slug, endpoint_id, source_id)}/sbom"
-
-
 def mcp_endpoint_version_trust_posture(
     tenant_slug: str,
     endpoint_id: str | UUID,
@@ -470,13 +463,6 @@ def mcp_probe_catalog() -> str:
 def mcp_endpoint_probe_targets(tenant_slug: str, endpoint_id: str | UUID) -> str:
     """An MCP endpoint's active-probe allowlist (CLX-3.3, #4857)."""
     return f"{mcp_endpoint(tenant_slug, endpoint_id)}/probe-targets"
-
-
-def mcp_endpoint_probe_target(
-    tenant_slug: str, endpoint_id: str | UUID, target_id: str | UUID
-) -> str:
-    """One allowlist entry."""
-    return f"{mcp_endpoint_probe_targets(tenant_slug, endpoint_id)}/{target_id}"
 
 
 def mcp_endpoint_version_probe(
@@ -750,15 +736,6 @@ def version_lint_evidence(
     return f"{version_record(tenant_slug, project_id, version_id)}/lint/evidence"
 
 
-def mcp_endpoint_version_lint_gate(
-    tenant_slug: str,
-    endpoint_id: str | UUID,
-    version_id: str | UUID,
-) -> str:
-    """Lint CI gate evaluation for an MCP endpoint snapshot (GET .../lint/gate)."""
-    return f"{mcp_endpoint(tenant_slug, endpoint_id)}/versions/{version_id}/lint/gate"
-
-
 def version_publish(
     tenant_slug: str,
     project_id: str | UUID,
@@ -952,15 +929,6 @@ def path_operations(
     return f"{path_record(tenant_slug, version_record_id, path_id)}/operations"
 
 
-def path_operation(
-    tenant_slug: str,
-    version_record_id: str | UUID,
-    path_id: str | UUID,
-    operation_id: str | UUID,
-) -> str:
-    return f"{path_operations(tenant_slug, version_record_id, path_id)}/{operation_id}"
-
-
 def path_full(
     tenant_slug: str,
     version_record_id: str | UUID,
@@ -969,32 +937,12 @@ def path_full(
     return f"{path_record(tenant_slug, version_record_id, path_id)}/full"
 
 
-def browse_tenants() -> str:
-    return f"{V1}/browse/tenants"
-
-
-def browse_projects(tenant_slug: str) -> str:
-    return f"{V1}/browse/tenants/{tenant_slug}/projects"
-
-
-def browse_versions(tenant_slug: str, project_slug: str) -> str:
-    return f"{V1}/browse/tenants/{tenant_slug}/projects/{project_slug}/versions"
-
-
 def schema_export(tenant_slug: str, project_slug: str, version_slug: str) -> str:
     return f"{V1}/schema/{tenant_slug}/{project_slug}/{version_slug}"
 
 
-def swagger_export(tenant_slug: str, project_slug: str, version_slug: str) -> str:
-    return f"{V1}/swagger/{tenant_slug}/{project_slug}/{version_slug}"
-
-
 def arazzo_export(tenant_slug: str, project_slug: str, version_slug: str) -> str:
     return f"{V1}/arazzo/{tenant_slug}/{project_slug}/{version_slug}"
-
-
-def json_export(tenant_slug: str, project_slug: str, version_slug: str) -> str:
-    return f"{V1}/json/{tenant_slug}/{project_slug}/{version_slug}"
 
 
 def shadow_report(tenant_slug: str) -> str:
