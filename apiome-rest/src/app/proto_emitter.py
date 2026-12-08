@@ -941,10 +941,6 @@ class _ProtoWriter:
         self._imports: set[str] = set()
         self.field_identity_assignments: Dict[str, int] = {}
 
-    def _is_local(self, key: str) -> bool:
-        """True when ``key`` is defined in this file's package."""
-        return key in self._local_keys
-
     @property
     def output_path(self) -> str:
         """The emitted filename for this writer's package."""

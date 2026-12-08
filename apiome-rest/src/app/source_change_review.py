@@ -173,10 +173,6 @@ class RefIntegrityError(BaseModel):
     message: str
 
 
-def _segment_label(segments: List[str]) -> str:
-    return format_pointer(segments) or "/"
-
-
 def scope_for_pointer(pointer: str) -> Tuple[ChangeScope, str]:
     """Map a change pointer to its review scope and stable group key.
 

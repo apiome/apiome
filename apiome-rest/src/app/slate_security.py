@@ -1692,24 +1692,6 @@ def _exception_for(
     return None
 
 
-def _exception_summary(exception: Mapping[str, Any]) -> Dict[str, str]:
-    """Reduce an exception to the fields a verdict reports.
-
-    Args:
-        exception: A normalized exception.
-
-    Returns:
-        Id, subject, matcher and reason, as strings the REST layer can serialize directly.
-    """
-    return {
-        "id": exception["id"],
-        "subject_kind": exception["subject_kind"],
-        "subject_ref": exception["subject_ref"],
-        "matcher": f"{exception['matcher_kind']} {exception['matcher_value']}",
-        "reason": exception["reason"],
-    }
-
-
 def _consider_custom_rules(
     *,
     rules: Sequence[Mapping[str, Any]],

@@ -38,7 +38,7 @@ import math
 import re
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Any, Dict, Iterable, List, Mapping, Optional, Pattern, Sequence, Tuple
+from typing import Any, Dict, List, Mapping, Optional, Pattern, Sequence, Tuple
 
 from .mcp_owasp import (
     MCP03_EXCESSIVE_PERMISSIONS,
@@ -612,8 +612,3 @@ def documents_from_mapping(files: Mapping[str, str]) -> List[SourceDocument]:
         The documents, sorted by path so a scan over the same file set is order-independent.
     """
     return [SourceDocument(path=path, text=text) for path, text in sorted(files.items())]
-
-
-def iter_findings(result: StaticScanResult) -> Iterable[StaticFinding]:
-    """Iterate a scan result's findings (convenience for rule packs folding them in)."""
-    return iter(result.findings)

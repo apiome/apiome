@@ -116,11 +116,6 @@ def effective_commit_policy(
     return replace(lim, **updates)
 
 
-def limits_for_tenant(tenant_id: str) -> VersionNotesLimits:
-    """Backward-compatible: defaults only (no project metadata). Prefer :func:`effective_commit_policy`."""
-    return effective_commit_policy(tenant_id, None)
-
-
 def commit_request_json_byte_length(model: BaseModel) -> int:
     """UTF-8 size of the JSON representation (alias keys, excluding unset fields), for payload policy."""
     return len(model.model_dump_json(by_alias=True, exclude_unset=True).encode("utf-8"))

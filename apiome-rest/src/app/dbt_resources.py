@@ -502,11 +502,6 @@ class DbtTest:
     severity: Optional[str] = None
     definition: Any = None
 
-    @property
-    def is_package_test(self) -> bool:
-        """Whether the test name is package-qualified (``dbt_utils.recency``)."""
-        return "." in self.name
-
 
 @dataclass(frozen=True)
 class DbtRelationship:

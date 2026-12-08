@@ -243,42 +243,6 @@ def normalize_email(email: str) -> str:
     return email.strip().lower()
 
 
-def _deep_equal(a: Any, b: Any) -> bool:
-    """Recursive equality for JSON-like values."""
-    if type(a) != type(b):
-        return False
-    if a is None or isinstance(a, (str, int, float, bool)):
-        return a == b
-    if isinstance(a, dict):
-        if set(a) != set(b):
-            return False
-        return all(_deep_equal(a[k], b[k]) for k in a)
-    if isinstance(a, list):
-        if len(a) != len(b):
-            return False
-        return all(_deep_equal(x, y) for x, y in zip(a, b))
-    return False
-
-
-def _parse_pgvector_text(text: Optional[str]) -> Optional[List[float]]:
-    """Parse a pgvector column read as text (``"[0.1,0.2,...]"``) into a float list.
-
-    Reading a ``vector`` column with ``::text`` avoids needing the ``pgvector`` psycopg2 adapter
-    (``register_vector``) just to fetch stored embeddings for in-process nearest-neighbour ranking.
-    Returns ``None`` for a NULL / blank / unparseable value so the caller can simply skip that row and
-    fall back to the non-embedding path rather than raising.
-    """
-    if not text:
-        return None
-    inner = text.strip().strip("[]")
-    if not inner:
-        return None
-    try:
-        return [float(part) for part in inner.split(",")]
-    except (TypeError, ValueError):
-        return None
-
-
 def format_mcp_version_tag(discovered_at: datetime) -> str:
     """Build the human-readable UTC date/time tag for an MCP version snapshot (#3671).
 
@@ -354,21 +318,6 @@ class ComponentLibraryConflictError(Exception):
         self.code = code
         self.payload = payload or {}
         super().__init__(code)
-
-
-def _compute_delta(old: Dict[str, Any], new: Dict[str, Any]) -> Dict[str, Any]:
-    """
-    Compute top-level delta: keys added, removed, or changed.
-    Removed keys appear as key: None. If nothing changed, returns {}.
-    """
-    delta = {}
-    all_keys = set(old) | set(new)
-    for k in all_keys:
-        if k not in new:
-            delta[k] = None
-        elif k not in old or not _deep_equal(old[k], new[k]):
-            delta[k] = new[k]
-    return delta
 
 
 class TenantProvisioningError(Exception):
@@ -3684,17 +3633,6 @@ class Database:
             conn.rollback()
             raise e
 
-    def increment_primitive_usage(self, primitive_id: str) -> None:
-        """Increment the usage count for a primitive."""
-        query = "UPDATE apiome.primitives SET usage_count = usage_count + 1 WHERE id = %s"
-        conn = self.connect()
-        try:
-            with conn.cursor() as cursor:
-                cursor.execute(query, (primitive_id,))
-                conn.commit()
-        except Exception:
-            rollback_quietly(conn)  # Don't fail if we can't increment usage
-
     # ============== Unresolved-$ref detection, flags & counts (#3457) ==============
     #
     # A primitive's relative ``$ref`` edges live in the ``refs`` JSONB column, each
@@ -6157,61 +6095,6 @@ class Database:
         )
         return rows[0] if rows else None
 
-    def get_payload_analysis_by_id(
-        self, analysis_id: str, tenant_id: str
-    ) -> Optional[Dict[str, Any]]:
-        """Read one analysis record by id, scoped to a tenant (CPDO-1.1, #4794).
-
-        The by-id read is what makes an analysis *citable*: a projection manifest (CPDO-1.3)
-        references a specific record, and must still resolve it after a newer analysis of the same
-        revision has superseded it.
-
-        Args:
-            analysis_id: The analysis row id.
-            tenant_id: Tenant the caller is acting in; a record in another tenant reads as absent.
-
-        Returns:
-            The analysis row, or ``None`` when it does not exist in this tenant.
-        """
-        if not analysis_id or not is_uuid_string(str(analysis_id)):
-            return None
-        if not tenant_id or not is_uuid_string(str(tenant_id)):
-            return None
-        rows = self.execute_query(
-            f"""
-            SELECT {self._PAYLOAD_ANALYSIS_COLUMNS}
-            FROM apiome.payload_analysis
-            WHERE id = %s::uuid AND tenant_id = %s::uuid
-            """,
-            (analysis_id, tenant_id),
-        )
-        return rows[0] if rows else None
-
-    def list_payload_analyses_for_version(
-        self, version_id: str, *, limit: int = 20
-    ) -> List[Dict[str, Any]]:
-        """A revision's analyses, newest sequence first (CPDO-1.1, #4794).
-
-        Args:
-            version_id: The source revision.
-            limit: Maximum rows to return (clamped to 1..200).
-
-        Returns:
-            The analysis rows, newest first; empty when the revision has never been analysed.
-        """
-        if not version_id or not is_uuid_string(str(version_id)):
-            return []
-        return self.execute_query(
-            f"""
-            SELECT {self._PAYLOAD_ANALYSIS_COLUMNS}
-            FROM apiome.payload_analysis
-            WHERE version_id = %s::uuid
-            ORDER BY analysis_sequence DESC
-            LIMIT %s
-            """,
-            (version_id, max(1, min(int(limit), 200))),
-        )
-
     def insert_payload_analysis(
         self,
         *,
@@ -7842,23 +7725,6 @@ class Database:
             LIMIT 1
         """
         rows = self.execute_query(query, (version_record_id, tenant_id))
-        return rows[0] if rows else None
-
-    def get_latest_lint_policy_evaluation_for_mcp_version(
-        self, version_id: str
-    ) -> Optional[Dict[str, Any]]:
-        """Return the latest policy evaluation for an MCP snapshot (CLX-1.3, #4850)."""
-        query = """
-            SELECT e.id, e.subject_type, e.version_record_id, e.mcp_version_id,
-                   e.policy_version_id, e.policy_content_fingerprint, e.evidence_run_id,
-                   e.axis_evaluation_id, e.evidence_fingerprint, e.passed, e.gate_results,
-                   e.finding_decisions, e.maturity_level, e.evaluated_at, e.created_at
-            FROM apiome.lint_policy_evaluations e
-            WHERE e.mcp_version_id = %s
-            ORDER BY e.evaluated_at DESC, e.id DESC
-            LIMIT 1
-        """
-        rows = self.execute_query(query, (version_id,))
         return rows[0] if rows else None
 
     # --- Lint workspace — tenant-wide read paths (CLX-4.1, #4859) ----------------------------
@@ -13617,37 +13483,6 @@ class Database:
         finally:
             conn.autocommit = prev_autocommit
 
-    def list_workflow_audit_for_version(
-        self,
-        version_id: str,
-        tenant_id: str,
-        since=None,
-        until=None,
-        limit: int = 500,
-    ) -> List[Dict[str, Any]]:
-        """Rows for one revision, tenant-scoped, optional created_at range (for queries / tests)."""
-        clauses = [
-            "wa.version_id = %s",
-            "wa.tenant_id = %s",
-        ]
-        params: List[Any] = [version_id, tenant_id]
-        if since is not None:
-            clauses.append("wa.created_at >= %s")
-            params.append(since)
-        if until is not None:
-            clauses.append("wa.created_at <= %s")
-            params.append(until)
-        q = f"""
-            SELECT wa.id, wa.tenant_id, wa.project_id, wa.version_id, wa.action, wa.outcome,
-                   wa.actor_id, wa.detail, wa.created_at
-            FROM apiome.workflow_audit wa
-            WHERE {' AND '.join(clauses)}
-            ORDER BY wa.created_at ASC, wa.id ASC
-            LIMIT %s
-        """
-        params.append(limit)
-        return self.execute_query(q, tuple(params))
-
     def _workflow_audit_filter_clauses(
         self,
         tenant_id: str,
@@ -16523,12 +16358,6 @@ class Database:
             copied += len(level)
             depth += 1
         return copied
-
-    def _copy_class_properties_recursive(
-        self, cursor: Any, source_class_id: str, target_class_id: str
-    ) -> None:
-        """Copy one class's properties, nested ones included, to another class."""
-        self._cursor_copy_class_properties(cursor, [(source_class_id, target_class_id)])
 
     def copy_classes_from_version_for_merge(
         self, cursor: Any, source_version_id: str, target_version_id: str
@@ -21179,68 +21008,6 @@ class Database:
             ORDER BY branch ASC, path ASC
         """
         return self.execute_query(q, (tenant_id, repository_id))
-
-    def resolve_repository_conflict_policy(
-        self,
-        tenant_id: str,
-        repository_id: str,
-        branch: str,
-        path: str,
-    ) -> Optional[Dict[str, Any]]:
-        """Resolve the conflict policy in force for one file (RAR-4.5).
-
-        Reads both levels in one round trip — the repository setting and the
-        file's override, if any — and hands them to
-        :func:`repository_conflict_policy.resolve_conflict_policy`, which applies
-        the ``file -> repository -> default`` precedence. This is the read the
-        refresh executor makes per file before acting on a divergence.
-
-        Args:
-            tenant_id: Owning tenant id (scopes the read for isolation).
-            repository_id: The repository the file belongs to.
-            branch: The branch the file was imported from.
-            path: The repository-relative file path.
-
-        Returns:
-            ``{"policy": str, "source": str, "repository_policy": str | None,
-            "file_policy": str | None}`` describing the resolution, or None when
-            the repository does not belong to the tenant.
-        """
-        from .repository_conflict_policy import resolve_conflict_policy
-
-        q = """
-            SELECT r.refresh_conflict_policy AS repository_policy,
-                   o.policy AS file_policy
-            FROM apiome.tenant_repositories r
-            LEFT JOIN apiome.repository_conflict_policy_override o
-                   ON o.repository_id = r.id
-                  AND o.branch = %s
-                  AND o.path = %s
-            WHERE r.id = %s::uuid AND r.tenant_id = %s::uuid AND r.deleted_at IS NULL
-            LIMIT 1
-        """
-        rows = self.execute_query(
-            q,
-            (
-                (branch or "").strip(),
-                (path or "").strip(),
-                repository_id,
-                tenant_id,
-            ),
-        )
-        if not rows:
-            return None
-        row = rows[0]
-        resolved = resolve_conflict_policy(
-            file_policy=row.get("file_policy"),
-            repository_policy=row.get("repository_policy"),
-        )
-        return {
-            "policy": resolved.policy.value,
-            "source": resolved.source.value,
-            "repository_policy": row.get("repository_policy"),
-            "file_policy": row.get("file_policy"),
-        }
 
     def record_repository_refresh_failure(
         self,
@@ -32174,63 +31941,6 @@ class Database:
         except Exception as e:
             conn.rollback()
             raise e
-
-    def get_repository_import_spec(
-        self, tenant_id: str, repository_id: str, branch: str, path: str
-    ) -> Optional[Dict[str, Any]]:
-        """Return the persisted import spec for one repository file, or None.
-
-        Args:
-            tenant_id: Owning tenant id (scopes the lookup).
-            repository_id: Source repository id.
-            branch: Branch the file was imported from.
-            path: Repository-relative file path (lineage key).
-
-        Returns:
-            The stored row as a dict, or None when no spec exists.
-        """
-        query = """
-            SELECT id, tenant_id, repository_id, branch, path, project_id,
-                   source_kind, format_override, content_type,
-                   options_json, spec_schema_version, created_by,
-                   last_imported_commit_sha, last_imported_committed_at,
-                   last_imported_blob_sha, backfilled, created_at, updated_at
-            FROM apiome.repository_import_spec
-            WHERE tenant_id = %s::uuid
-              AND repository_id = %s::uuid
-              AND branch = %s
-              AND path = %s
-        """
-        results = self.execute_query(query, (tenant_id, repository_id, branch, path))
-        return results[0] if results else None
-
-    def get_repository_import_options(
-        self, tenant_id: str, repository_id: str, branch: str, path: str
-    ) -> Optional[Dict[str, Any]]:
-        """Return the stored import options for one file, migrated to the current shape.
-
-        Reads the persisted envelope and applies the versioned upgrade path
-        (RAR-1.4): if the row's ``spec_schema_version`` is older than the current
-        envelope version, the stored ``options_json`` blob is migrated forward so
-        the caller always receives a current-shape options dictionary, regardless
-        of when the spec was written. Used by repository auto-refresh to replay
-        the user's original request.
-
-        Args:
-            tenant_id: Owning tenant id (scopes the lookup).
-            repository_id: Source repository id.
-            branch: Branch the file was imported from.
-            path: Repository-relative file path (lineage key).
-
-        Returns:
-            The current-shape options as a dict, or None when no spec exists.
-        """
-        from .models import load_repository_import_options
-
-        row = self.get_repository_import_spec(tenant_id, repository_id, branch, path)
-        if row is None:
-            return None
-        return load_repository_import_options(row).model_dump()
 
     def get_repository_import_spec_by_id(
         self, tenant_id: str, spec_id: str

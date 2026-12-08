@@ -1214,43 +1214,6 @@ async def schedule_spec_import(
     )
 
 
-async def schedule_spec_import_multipart(
-    tenant_slug: str,
-    tenant_id: str,
-    user_id: str,
-    metadata: SpecImportStartMetadata,
-    file_bytes: bytes,
-    filename: Optional[str],
-    content_type: Optional[str],
-) -> SpecImportJobAccepted:
-    """Schedule a multipart import, streaming bytes to a tempfile (IXH-6.5).
-
-    Avoids base64-doubling the upload in the worker payload. The owning instance
-    reads ``document_path`` during the job and deletes the tempfile when the job
-    reaches a terminal state.
-    """
-    from .intake_resource_guard import resolve_guard_profile
-    from .intake_streaming import write_bytes_to_tempfile
-
-    profile = resolve_guard_profile(tenant_id=tenant_id)
-    suffix = Path(filename or "").suffix or ".upload"
-    path, _size = write_bytes_to_tempfile(
-        file_bytes,
-        limits=profile.limits,
-        suffix=suffix,
-        source_label=filename,
-    )
-    return await schedule_spec_import_from_path(
-        tenant_slug,
-        tenant_id,
-        user_id,
-        metadata,
-        document_path=path,
-        filename=filename,
-        content_type=content_type,
-    )
-
-
 async def schedule_spec_import_from_path(
     tenant_slug: str,
     tenant_id: str,

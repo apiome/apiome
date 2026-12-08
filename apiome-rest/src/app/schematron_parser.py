@@ -427,14 +427,6 @@ def parse_schematron(
 # --- Reading -----------------------------------------------------------------------------------
 
 
-@dataclass
-class _AbstractRule:
-    """An ``abstract="true"`` rule, held aside until a concrete rule ``extends`` it."""
-
-    rule_id: str
-    element: ET.Element
-
-
 class _Reader:
     """Reads one rule set: include splicing, then a single pass over the assembled elements.
 

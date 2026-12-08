@@ -716,28 +716,6 @@ class PropertySchema(BaseModel):
         from_attributes = True
 
 
-class VersionInfo(BaseModel):
-    """Pydantic model for version information."""
-    id: str
-    version_id: str
-    visibility: str
-    published: bool
-
-    class Config:
-        from_attributes = True
-
-
-class OpenAPIResponse(BaseModel):
-    """Pydantic model for OpenAPI specification response."""
-    openapi: str = "3.1.0"
-    info: Dict[str, Any]
-    paths: Dict[str, Any] = Field(default_factory=dict)
-    components: Dict[str, Any] = Field(default_factory=dict)
-
-    class Config:
-        from_attributes = True
-
-
 class PrimitiveSchema(BaseModel):
     """Pydantic model for a primitive type definition."""
     id: str
@@ -9401,25 +9379,6 @@ def lint_finding_decision_out_from_row(row: Mapping[str, Any]) -> LintFindingDec
     )
 
 
-def lint_policy_evaluation_out_from_row(
-    row: Mapping[str, Any],
-    *,
-    subject_type: str,
-    subject_id: str,
-) -> LintPolicyEvaluationOut:
-    """Shape a ``lint_policy_evaluations`` row into its API projection."""
-    return LintPolicyEvaluationOut(
-        id=str(row["id"]) if row.get("id") is not None else None,
-        subject_type=subject_type,
-        subject_id=subject_id,
-        policy_version_id=str(row["policy_version_id"]),
-        policy_content_fingerprint=str(row["policy_content_fingerprint"]),
-        passed=bool(row.get("passed")),
-        gate_results=row.get("gate_results") if isinstance(row.get("gate_results"), dict) else {},
-        evaluated_at=_iso_or_none(row.get("evaluated_at") or row.get("created_at")),
-    )
-
-
 def _iso_or_none(value: Any) -> Optional[str]:
     """Render a timestamp column value as an ISO-8601 string, passing strings through."""
     if value is None:
@@ -9524,18 +9483,6 @@ class LintWorkspaceAxisSummaryOut(BaseModel):
             "carry an assessed security axis."
         ),
     )
-
-
-class LintWorkspaceCoverageSubjectOut(BaseModel):
-    """One subject missing required axis coverage (CLX-4.1, #4859)."""
-
-    model_config = ConfigDict(populate_by_name=True)
-
-    subject_type: str = Field(serialization_alias="subjectType")
-    subject_id: str = Field(serialization_alias="subjectId")
-    project_id: Optional[str] = Field(default=None, serialization_alias="projectId")
-    subject_label: Optional[str] = Field(default=None, serialization_alias="subjectLabel")
-    missing_axes: List[str] = Field(default_factory=list, serialization_alias="missingAxes")
 
 
 class LintWorkspaceSummaryResponse(BaseModel):

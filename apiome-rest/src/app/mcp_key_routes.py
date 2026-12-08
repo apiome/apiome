@@ -196,14 +196,6 @@ class McpKeyCapabilitiesPreviewResponse(BaseModel):
     tools: List[McpKeyEffectiveToolRow]
 
 
-def _tenant_id(auth_data: Dict[str, Any]) -> str:
-    """Return the authenticated tenant id or fail loudly when the context is missing."""
-    tid = auth_data.get("tenant_id")
-    if not tid:
-        raise HTTPException(status_code=500, detail="Missing tenant context")
-    return str(tid)
-
-
 def _require_tenant_admin(auth_data: Dict[str, Any]) -> str:
     """Gate MCP key lifecycle to a JWT tenant-admin session; reject API-key auth."""
     return require_tenant_admin_session(

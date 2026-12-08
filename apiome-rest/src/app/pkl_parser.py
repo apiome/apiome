@@ -298,10 +298,6 @@ class TypeNode:
     arguments: List["TypeNode"] = field(default_factory=list)
     constraints: List[str] = field(default_factory=list)
 
-    def has_constraints(self) -> bool:
-        """Whether this node or any node below it carries a constraint."""
-        return bool(self.constraints) or any(arg.has_constraints() for arg in self.arguments)
-
 
 class _TypeParser:
     """A small recursive-descent parser for Pkl type annotations."""

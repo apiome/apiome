@@ -1111,17 +1111,6 @@ def _named_type_reference(
     return simple
 
 
-def _named_type_reference_by_key(key: str, *, namespace: Optional[str]) -> str:
-    """Return an Avro name reference from a package-qualified type key."""
-    if "." not in key:
-        return _sanitize_name(key)
-    ref_namespace, simple = key.rsplit(".", 1)
-    simple = _sanitize_name(simple)
-    if namespace and ref_namespace == namespace:
-        return simple
-    return f"{ref_namespace}.{simple}"
-
-
 def _canonical_primitive(name: str, fmt: Optional[str] = None) -> Optional[str]:
     """Map a canonical primitive name to an Avro primitive, or ``None`` (case-insensitive).
 

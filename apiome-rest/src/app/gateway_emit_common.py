@@ -442,19 +442,6 @@ class GatewayEmitPlan:
                 route.name,
             )
 
-    def declare_query_losses(self, route: GatewayRoute) -> None:
-        """Record that a route's query-parameter matches have no equivalent in the target."""
-        for match in route.matches:
-            if match.query:
-                self.losses.record(
-                    LossKind.NA,
-                    "query-match",
-                    f"Route {route.name!r} matches on query parameters "
-                    f"({', '.join(name for name, _ in match.query)}); a {self.label} route has no "
-                    "query-matching field, so the condition is not emitted.",
-                    route.name,
-                )
-
 
 # ===========================================================================
 # Serialization

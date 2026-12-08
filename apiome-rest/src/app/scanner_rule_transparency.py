@@ -1459,14 +1459,6 @@ def blocking_rule_ids() -> Tuple[str, ...]:
     return tuple(sorted(BLOCKING_RULES))
 
 
-def blocking_rules_for_engine(engine: str) -> List[BlockingRuleMeta]:
-    """Return blocking metadata entries for one engine, sorted by rule id."""
-    return sorted(
-        (m for m in BLOCKING_RULES.values() if m.engine == engine),
-        key=lambda m: m.rule_id,
-    )
-
-
 def _pack_transparency() -> Mapping[str, Mapping[str, Any]]:
     """Rule id -> transparency fields published by a **non-blocking** rule pack (FMT-5.5).
 

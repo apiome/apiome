@@ -545,14 +545,6 @@ def build_change_report(baseline_openapi: Dict[str, Any], candidate_openapi: Dic
     return report
 
 
-def compute_openapi_change_report(
-    baseline_openapi: Dict[str, Any],
-    candidate_openapi: Dict[str, Any],
-) -> Dict[str, Any]:
-    """Alias for :func:`build_change_report` (explicit name for callers)."""
-    return build_change_report(baseline_openapi, candidate_openapi)
-
-
 # Sections of a ChangeReportModel that represent a *substantive* change. ``warnings``
 # and ``skipped`` are diagnostic notes (e.g. an external $ref that could not be
 # followed) and are intentionally excluded: a refresh whose only output is a warning
