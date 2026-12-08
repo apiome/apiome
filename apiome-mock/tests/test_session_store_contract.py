@@ -27,7 +27,10 @@ BACKENDS = [
     "memory",
     pytest.param(
         "postgres",
-        marks=pytest.mark.skipif(not DB_URL, reason="APIOME_MOCK_TEST_DATABASE_URL not set"),
+        marks=[
+            pytest.mark.requires_database,
+            pytest.mark.skipif(not DB_URL, reason="APIOME_MOCK_TEST_DATABASE_URL not set"),
+        ],
     ),
 ]
 

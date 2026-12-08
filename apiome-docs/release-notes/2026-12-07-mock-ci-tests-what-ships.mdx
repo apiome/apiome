@@ -1,0 +1,22 @@
+---
+slug: mock-ci-tests-what-ships
+title: "Mock: CI tests the image and Python that ship"
+description: "apiome-mock CI self-tests the image on PRs and keeps version tags immutable."
+authors: [apiome]
+---
+
+**Fixed.** The apiome-mock workflow tested Python 3.11 while the image ships 3.12, built the image only after a merge
+without running it, and let every push to `main` or `develop` overwrite `:latest` and `:<version>`.
+
+{/* truncate */}
+
+- The tests run on Python 3.11 and 3.12, against a database migrated by the apiome-db CLI; a skipped database test
+  fails the run.
+- Every pull request builds the image and runs `selftest` in it.
+- A `:<version>` tag is published once, from `main`. Pushes to `develop` publish `:develop` and `:<version>-dev.<sha>`
+  and no longer move `:latest`.
+- The base images are pinned by digest and `uv` by version.
+- The lockfile is current again (it was missing `pynacl`, `dnspython` and the OpenTelemetry packages), and CI fails on
+  a stale one.
+- `run.sh` no longer exits silently when `apiome-rest/.env` has no `DATABASE_URL`.
+- apiome-mock 0.26.8.

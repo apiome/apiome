@@ -22,7 +22,10 @@ from apiome_mock.postgres_session_store import (
 from apiome_mock.session_store import SessionKey
 from test_session_store_contract import DB_URL, KEY, FakeClock, _caps, open_store
 
-pytestmark = pytest.mark.skipif(not DB_URL, reason="APIOME_MOCK_TEST_DATABASE_URL not set")
+pytestmark = [
+    pytest.mark.requires_database,
+    pytest.mark.skipif(not DB_URL, reason="APIOME_MOCK_TEST_DATABASE_URL not set"),
+]
 
 
 async def _fetch(pool: AsyncConnectionPool, sql: str, params: Any = None) -> list[dict[str, Any]]:

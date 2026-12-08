@@ -1,6 +1,6 @@
 [project]
 name = "apiome-mock"
-version = "0.26.7"
+version = "0.26.8"
 description = "Objectified mock server runtime for Apiome (FastAPI)."
 readme = "README.md"
 requires-python = ">=3.11"
@@ -63,7 +63,8 @@ src = ["src", "tests"]
 select = ["E", "F", "I", "N", "W"]
 
 [tool.mypy]
-python_version = "3.11"
+# The Python the image ships; CI runs mypy on that leg only, and numpy's stubs there need 3.12.
+python_version = "3.12"
 strict = true
 warn_unused_configs = true
 explicit_package_bases = true
@@ -85,6 +86,9 @@ ignore_missing_imports = true
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["src", "../apiome-rest/src", "../apiome-mcp/src"]
+markers = [
+    "requires_database: needs a migrated database in APIOME_MOCK_TEST_DATABASE_URL (tests/db_requirement.py)",
+]
 
 [tool.uv.sources]
 apiome-mcp = { path = "../apiome-mcp", editable = true }

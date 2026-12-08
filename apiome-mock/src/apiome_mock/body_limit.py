@@ -61,7 +61,9 @@ class InternalRoute:
     max_body_bytes: int
 
 
-def _problem(status: int, title: str, detail: str, problem_type: str, instance: str) -> tuple[bytes, list]:
+def _problem(
+    status: int, title: str, detail: str, problem_type: str, instance: str
+) -> tuple[bytes, list[tuple[bytes, bytes]]]:
     """Encode one problem+json body and its headers."""
     body = json.dumps(
         {

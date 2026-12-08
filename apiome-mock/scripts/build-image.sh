@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
-# Build the official multi-architecture apiome-mock image (#4742, PMR-1.2).
+# Build the multi-architecture apiome-mock image by hand (#4742, PMR-1.2).
+#
+# CI does not run this script: .github/workflows/apiome-mock.yml builds linux/amd64 only and pushes
+# to the project registry. Use it when an arm64 image is needed, or to publish under another name.
 #
 # The portable runtime is meant to run wherever a team's CI and laptops live, which in practice
 # means both linux/amd64 and linux/arm64. Every layer supports both: the uv builder image and the

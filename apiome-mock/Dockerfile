@@ -8,8 +8,9 @@
 # Build from the repository root:
 #   docker build -f apiome-mock/Dockerfile .
 #
-# Multi-architecture build (linux/amd64 + linux/arm64 — both base images and every wheel this
-# runtime depends on publish for both):
+# CI (.github/workflows/apiome-mock.yml) builds linux/amd64 only and pushes to the project registry.
+# A multi-architecture build (linux/amd64 + linux/arm64 — both base images and every wheel this
+# runtime depends on publish for both) is a manual step:
 #   apiome-mock/scripts/build-image.sh --push ghcr.io/apiome/apiome-mock:<tag>
 #
 # Run a bundle:
@@ -19,7 +20,14 @@
 # Prove the running container behaves like every other deployment of the runtime:
 #   docker exec <container> apiome-mock conformance --base-url http://127.0.0.1:8775
 
-FROM ghcr.io/astral-sh/uv:python3.12-bookworm-slim AS builder
+# Every external image is pinned by digest (RMK-42, #7766), so a rebuild of a commit starts from the
+# same bytes. Both digests name multi-arch indexes. To move one, take the new digest from
+# `docker buildx imagetools inspect <image>:<tag>`; keep the uv version equal to the one
+# .github/workflows/apiome-mock.yml installs.
+FROM ghcr.io/astral-sh/uv:0.13.9@sha256:d3b601f0c7b118bc1753febf7c41cc80981df678445e0254284eecf84db79a7d AS uv
+
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS builder
+COPY --from=uv /uv /usr/local/bin/uv
 WORKDIR /build
 
 COPY apiome-rest/pyproject.toml /build/apiome-rest/pyproject.toml
@@ -35,11 +43,13 @@ COPY apiome-mock/src /build/apiome-mock/src
 
 WORKDIR /build/apiome-mock
 
-ENV UV_PROJECT_ENVIRONMENT=/app/.venv
+# The venv must point at the runtime stage's own interpreter, never a downloaded one.
+ENV UV_PROJECT_ENVIRONMENT=/app/.venv \
+    UV_PYTHON_DOWNLOADS=never
 RUN --mount=type=cache,target=/root/.cache/uv \
     uv sync --frozen --no-dev --compile-bytecode --no-editable
 
-FROM python:3.12-slim-bookworm AS runtime
+FROM python:3.12-slim-bookworm@sha256:44cf1793efa7c7a476bb0f2cff81443f4a072c90c1cb127e2924933daa3e8c64 AS runtime
 
 LABEL org.opencontainers.image.title="apiome-mock" \
       org.opencontainers.image.description="Apiome mock runtime: hosted (serve) and portable bundle (run)." \

@@ -7,6 +7,8 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+from db_requirement import pytest_runtest_makereport  # noqa: F401 — pytest hook (RMK-42)
+
 
 @pytest.fixture(autouse=True)
 def disable_grpc_in_tests(monkeypatch: pytest.MonkeyPatch) -> None:
