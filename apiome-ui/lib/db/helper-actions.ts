@@ -155,18 +155,6 @@ export async function permanentDeleteProject(...args: Parameters<typeof helper.p
   return helper.permanentDeleteProject(...args);
 }
 
-/**
- * Import an OpenAPI document as a new project. Creates a project, so it needs `projects:create`
- * in the target workspace, and the creator must be the caller.
- */
-export async function importProjectFromOpenAPI(...args: Parameters<typeof helper.importProjectFromOpenAPI>) {
-  const [tenantId, creatorId] = args;
-  const check = requireSelf(creatorId).then(
-    (refusal) => refusal ?? requireTenantPermission(tenantId, 'projects:create')
-  );
-  return guarded(check, () => helper.importProjectFromOpenAPI(...args));
-}
-
 // ---- Versions, classes and properties -----------------------------------------------------------
 
 export async function getPublishedVersionsForTenant(

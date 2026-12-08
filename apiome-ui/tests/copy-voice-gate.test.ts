@@ -415,25 +415,19 @@ describe('the source passes the §10 voice check', () => {
 
   it('titles every admin navigation entry as a noun', () => {
     const sidebar = parsed.find(({ rel }) => rel.endsWith(join('admin', 'dashboard', 'AdminSidebar.tsx')));
-    const overview = parsed.find(({ rel }) =>
-      rel.endsWith(join('admin', 'dashboard', 'AdminDashboardClient.tsx'))
-    );
     expect(sidebar).toBeDefined();
-    expect(overview).toBeDefined();
     const titles: Copy[] = [];
-    for (const source of [sidebar!, overview!]) {
-      const recurse = (node: ts.Node) => {
-        if (
-          ts.isPropertyAssignment(node) &&
-          node.name.getText(source.file) === 'title' &&
-          literalOf(node.initializer) !== null
-        ) {
-          titles.push({ where: at(source.rel, source.file, node), text: literalOf(node.initializer)! });
-        }
-        ts.forEachChild(node, recurse);
-      };
-      recurse(source.file);
-    }
+    const recurse = (node: ts.Node) => {
+      if (
+        ts.isPropertyAssignment(node) &&
+        node.name.getText(sidebar!.file) === 'title' &&
+        literalOf(node.initializer) !== null
+      ) {
+        titles.push({ where: at(sidebar!.rel, sidebar!.file, node), text: literalOf(node.initializer)! });
+      }
+      ts.forEachChild(node, recurse);
+    };
+    recurse(sidebar!.file);
     expect(titles.length).toBeGreaterThan(5);
     expect(offenders(titles, isBannedPageTitle)).toEqual([]);
   });

@@ -1,6 +1,7 @@
 /**
  * OpenAPI export validation for Studio Code download (#2655 / P-16).
- * Uses @seriousme/openapi-schema-validator (OAS JSON Schema for 3.2.x) plus semantic checks.
+ * Semantic checks (operationId, path parameters, local `$ref` targets) and the formatting of
+ * schema-validator errors into issues.
  */
 
 export type OpenAPIExportIssueSeverity = 'error' | 'warning';
@@ -11,18 +12,6 @@ export interface OpenAPIExportIssue {
   /** JSON Pointer–style path when known */
   path?: string;
 }
-
-export interface OpenAPIExportValidationResult {
-  errors: OpenAPIExportIssue[];
-  warnings: OpenAPIExportIssue[];
-  /** False if the schema validator threw (caller should surface limitation; do not claim full validation). */
-  schemaValidationCompleted: boolean;
-  /** Human-readable note on validator behavior (release notes / UI). */
-  validatorNote: string;
-}
-
-export const VALIDATOR_NOTE =
-  'Document structure is validated with @seriousme/openapi-schema-validator against the OpenAPI 3.2 JSON Schema, plus Apiome checks for operationId, path parameters, and local $ref targets.';
 
 const HTTP_METHODS = new Set([
   'get',
@@ -251,8 +240,3 @@ export function validateOpenAPISemantics(spec: Record<string, unknown>): OpenAPI
 
   return issues;
 }
-
-/**
- * Full validation (`validateOpenAPIExport`) runs in a **server action** — the schema validator uses Node (`fs`) and cannot ship to the browser bundle.
- * @see `./openapi-export-validation-server`
- */

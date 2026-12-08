@@ -49,7 +49,6 @@ jest.mock('../lib/db/helper', () => {
     'deleteProject',
     'restoreProject',
     'permanentDeleteProject',
-    'importProjectFromOpenAPI',
     'getPublishedVersionsForTenant',
     'updateVersionVisibility',
     'deleteVersion',
@@ -154,30 +153,8 @@ describe('guarded actions', () => {
     const covered = new Set<string>([
       ...CASES.map(([name]) => name),
       ...PASS_THROUGH,
-      'importProjectFromOpenAPI',
       ]);
     expect(Object.keys(actions).filter((name) => !covered.has(name))).toEqual([]);
-  });
-});
-
-describe('importProjectFromOpenAPI', () => {
-  const args = ['tenant-1', 'user-1', 'Pets', 'pets', null, '1.0.0', null, []] as const;
-
-  test('needs the creator to be the caller and projects:create in the workspace', async () => {
-    await actions.importProjectFromOpenAPI(...(args as unknown as Parameters<typeof actions.importProjectFromOpenAPI>));
-    expect(guard.requireSelf).toHaveBeenCalledWith('user-1');
-    expect(guard.requireTenantPermission).toHaveBeenCalledWith('tenant-1', 'projects:create');
-    expect(helper.importProjectFromOpenAPI).toHaveBeenCalled();
-  });
-
-  test('stops at the first refusal', async () => {
-    verdict = 'Unauthorized';
-    const result = await actions.importProjectFromOpenAPI(
-      ...(args as unknown as Parameters<typeof actions.importProjectFromOpenAPI>)
-    );
-    expect(JSON.parse(result as string).error).toBe('Unauthorized');
-    expect(guard.requireTenantPermission).not.toHaveBeenCalled();
-    expect(helper.importProjectFromOpenAPI).not.toHaveBeenCalled();
   });
 });
 

@@ -8312,21 +8312,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@seriousme/openapi-schema-validator@npm:^2.8.0":
-  version: 2.9.0
-  resolution: "@seriousme/openapi-schema-validator@npm:2.9.0"
-  dependencies:
-    ajv: "npm:^8.18.0"
-    ajv-draft-04: "npm:^1.0.0"
-    ajv-formats: "npm:^3.0.1"
-    yaml: "npm:^2.8.3"
-  bin:
-    bundle-api: bin/bundle-api-cli.js
-    validate-api: bin/validate-api-cli.js
-  checksum: 10c0/4c5915f67661d073479d0b8c9f90de4621615001d53952b2ca559e6664d18da067669f3f0b2d7c4ac2a501fa39b7fed3ab15328311faa5c8eca56391e68678c8
-  languageName: node
-  linkType: hard
-
 "@sideway/address@npm:^4.1.5":
   version: 4.1.5
   resolution: "@sideway/address@npm:4.1.5"
@@ -11105,7 +11090,7 @@ __metadata:
   languageName: node
   linkType: hard
 
-"ajv-draft-04@npm:^1.0.0, ajv-draft-04@npm:~1.0.0":
+"ajv-draft-04@npm:~1.0.0":
   version: 1.0.0
   resolution: "ajv-draft-04@npm:1.0.0"
   peerDependencies:
@@ -11460,7 +11445,6 @@ __metadata:
     "@radix-ui/react-toggle-group": "npm:^1.1.11"
     "@radix-ui/react-tooltip": "npm:^1.2.8"
     "@sendgrid/mail": "npm:^8.1.5"
-    "@seriousme/openapi-schema-validator": "npm:^2.8.0"
     "@tailwindcss/postcss": "npm:^4.2.2"
     "@testing-library/dom": "npm:^10.4.1"
     "@testing-library/jest-dom": "npm:^6.9.1"

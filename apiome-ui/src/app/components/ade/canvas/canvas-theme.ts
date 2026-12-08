@@ -71,7 +71,7 @@ export type TypeChipRole = 'ref' | 'array' | 'composition' | 'primitive' | 'obje
 
 /**
  * Classify a display type string (e.g. "User", "string[]", "allOf(2)") into a
- * visual role for NodeTypeChip. Cheap heuristic — purely cosmetic.
+ * visual role for a type chip. Cheap heuristic — purely cosmetic.
  */
 export function classifyTypeLabel(label: string): TypeChipRole {
   if (!label) return 'primitive';
