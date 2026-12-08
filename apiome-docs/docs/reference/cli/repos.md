@@ -18,15 +18,7 @@ List tenant Git repositories and inspect repository files.
 apiome repos [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`add`](#repos-add), [`content`](#repos-content), [`files`](#repos-files), [`import`](#repos-import), [`imports`](#repos-imports), [`inspect`](#repos-inspect), [`list`](#repos-list), [`scan`](#repos-scan), [`show`](#repos-show), [`verify`](#repos-verify).
-
-## apiome repos add {#repos-add}
-
-Register a tenant repository (not exposed on /v1 REST).
-
-```text
-apiome repos add [OPTIONS]
-```
+Subcommands: [`content`](#repos-content), [`files`](#repos-files), [`list`](#repos-list), [`show`](#repos-show).
 
 ## apiome repos content {#repos-content}
 
@@ -74,30 +66,6 @@ apiome repos files [OPTIONS] REPOSITORY_ID
 | `--importable` / `--not-importable` | flag | `--not-importable` |  | Filter by importable verdict. |
 | `--format` | text |  |  | Output format: table (default) or json. |
 
-## apiome repos import {#repos-import}
-
-Import repository file(s) (not exposed on /v1 REST).
-
-```text
-apiome repos import [OPTIONS]
-```
-
-## apiome repos imports {#repos-imports}
-
-List repository import history (not exposed on /v1 REST).
-
-```text
-apiome repos imports [OPTIONS]
-```
-
-## apiome repos inspect {#repos-inspect}
-
-Run content sniff on a repository file (not exposed on /v1 REST).
-
-```text
-apiome repos inspect [OPTIONS]
-```
-
 ## apiome repos list {#repos-list}
 
 List tenant repositories (GET /v1/tenants/{tenant_slug}/repositories).
@@ -114,14 +82,6 @@ apiome repos list [OPTIONS]
 | `--status` | text |  |  | Filter by lifecycle status: pending, scanning, ready, error, or archived. |
 | `--name` | text |  |  | Case-insensitive substring match on repository display name. |
 | `--format` | text |  |  | Output format: table (default) or json. |
-
-## apiome repos scan {#repos-scan}
-
-Enqueue a repository branch scan (not exposed on /v1 REST).
-
-```text
-apiome repos scan [OPTIONS]
-```
 
 ## apiome repos show {#repos-show}
 
@@ -142,11 +102,3 @@ apiome repos show [OPTIONS] REPOSITORY_ID
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
 | `--format` | text |  |  | Output format: table (default) or json. |
-
-## apiome repos verify {#repos-verify}
-
-Verify repository file trust (not exposed on /v1 REST).
-
-```text
-apiome repos verify [OPTIONS]
-```

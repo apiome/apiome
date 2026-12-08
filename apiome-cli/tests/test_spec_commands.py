@@ -323,20 +323,3 @@ def test_spec_export_requires_tenant_scope(httpx_mock: object, tmp_path: Path, m
     )
     assert result.exit_code == EXIT_USAGE
     assert "Tenant scope required" in result.stderr
-
-
-def test_download_original_not_supported_via_rest() -> None:
-    """download-original is not exposed on /v1 REST."""
-    result = runner.invoke(
-        app,
-        [
-            "spec",
-            "download-original",
-            "--import-id",
-            _VERSION_ID,
-            "--output",
-            "-",
-        ],
-    )
-    assert result.exit_code == EXIT_USAGE
-    assert "not supported via the /v1 REST API" in result.stderr

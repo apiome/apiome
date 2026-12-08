@@ -56,7 +56,7 @@ The CLI inspects paths, operations, and Arazzo workflows for a version (read-onl
 apiome paths      list <project> <version>
 apiome paths      show <project> <version> <path>
 apiome operations show <op-ref>   --project <id-or-slug> --version <id-or-label>
-apiome workflows  list --project <id-or-slug> --version <id-or-label>
+apiome arazzo     list --project <id-or-slug> --version <id-or-label>
 ```
 
 The project is a slug or UUID and the version a label (`2.1.0`), slug or UUID. The older

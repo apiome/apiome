@@ -18,22 +18,7 @@ Export reconstructed OpenAPI/Arazzo specs.
 apiome spec [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`download-original`](#spec-download-original), [`export`](#spec-export).
-
-## apiome spec download-original {#spec-download-original}
-
-Download original import bytes. With --output -, document bytes are written to stdout; --json metadata is written to stderr so stdout stays byte-safe for pipelines.
-
-```text
-apiome spec download-original [OPTIONS]
-```
-
-**Options**
-
-| Option | Type | Default | Required | Description |
-| --- | --- | --- | --- | --- |
-| `--import-id` | text |  | yes | Project version UUID that owned the original import artifact. |
-| `--output`, `-o` | text |  | yes | Destination file path, or - for stdout (artifact bytes only). |
+Subcommands: [`export`](#spec-export).
 
 ## apiome spec export {#spec-export}
 

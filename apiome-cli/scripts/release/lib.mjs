@@ -19,7 +19,7 @@ export const SKIP_LABEL = "no-cli-release";
 /** Branch prefix of the changesets bot pull request (it consumes changesets, it adds none). */
 export const RELEASE_BRANCH_PREFIX = "changeset-release/";
 
-/** Git tag prefix that triggers the publish workflow (12.2, #3268). */
+/** Git tag prefix of a CLI release (12.2, #3268); releases are published by hand. */
 export const TAG_PREFIX = "cli-v";
 
 const SEMVER = /^(\d+)\.(\d+)\.(\d+)(?:-([0-9A-Za-z.-]+))?$/;

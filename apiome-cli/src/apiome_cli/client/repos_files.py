@@ -133,7 +133,6 @@ def emit_repository_files_table(
     items: Sequence[dict[str, Any]],
     *,
     total: int,
-    show_closure: bool = False,
 ) -> None:
     """Render repository file rows with detected kind and importable verdict."""
     if not items:
@@ -146,8 +145,6 @@ def emit_repository_files_table(
     table.add_column("Size")
     table.add_column("Kind")
     table.add_column("Importable")
-    if show_closure:
-        table.add_column("Closure")
 
     for item in items:
         row = [
@@ -156,8 +153,6 @@ def emit_repository_files_table(
             format_detected_kind(item.get("detected_kind")),
             format_importable_verdict_for_row(item),
         ]
-        if show_closure:
-            row.append(str(item.get("closure_indicator") or "—"))
         table.add_row(*row)
 
     make_console().print(table)

@@ -61,7 +61,7 @@ def test_readme_examples_are_copy_pasteable(readme: str) -> None:
         "apiome arazzo show",
         "apiome arazzo validate",
         "apiome spec export",
-        "apiome spec download-original",
+        "apiome versions original",
     ):
         assert command in examples, f"missing example command: {command}"
 
@@ -72,36 +72,19 @@ def test_readme_examples_are_copy_pasteable(readme: str) -> None:
 
 
 def test_readme_documents_repository_store_subcommands(readme: str) -> None:
-    """README documents each repos subcommand with copy-pasteable examples."""
+    """README documents the read-only repos commands with copy-pasteable examples."""
     assert "### Repository Store" in readme
-    assert "#### `repos list`" in readme
-    assert "#### `repos add`" in readme
-    assert "#### `repos scan`" in readme
-    assert "#### `repos files`" in readme
-    assert "#### `repos inspect`" in readme
-    assert "#### `repos verify`" in readme
-    assert "#### `repos import`" in readme
-    assert "#### `repos imports`" in readme
+    repo_section = readme[readme.index("### Repository Store") :]
 
-    repo_section_start = readme.index("### Repository Store")
-    repo_section = readme[repo_section_start:]
-
+    assert "#### `repos list`" in repo_section
+    assert "#### `repos files`" in repo_section
     for command in (
         "apiome repos list",
-        "apiome repos add --url",
-        "apiome repos add --account",
-        "apiome repos scan",
+        "apiome repos show",
         "apiome repos files",
-        "apiome repos inspect",
-        "apiome repos verify",
-        "apiome repos import",
-        "apiome repos imports",
+        "apiome repos content",
     ):
         assert command in repo_section, f"missing repos example: {command}"
-
-    assert "--deep" in repo_section
-    assert "--manifest" in repo_section
-    assert "add` → `scan` → `files` → `inspect` → `import` → `imports`" in repo_section
 
 
 def test_readme_documents_preflight_and_gate_exit_codes(readme: str) -> None:

@@ -25,8 +25,6 @@ app = typer.Typer(
     add_completion=False,
 )
 
-_NOT_SUPPORTED = "Type publish/unpublish is not supported via the /v1 REST API yet."
-
 
 @app.callback(invoke_without_command=True)
 def types_group(ctx: typer.Context) -> None:
@@ -120,25 +118,3 @@ def search_types(
         json_mode=json_mode_from_context(ctx),
         search_query=query,
     )
-
-
-@app.command("publish")
-def publish_type(
-    ctx: typer.Context,
-    identifier: str = typer.Argument(..., help="Type UUID or slug."),
-) -> None:
-    """Publish a tenant-owned type (not exposed on /v1 REST)."""
-    del ctx, identifier
-    typer.echo(_NOT_SUPPORTED, err=True)
-    raise typer.Exit(EXIT_USAGE)
-
-
-@app.command("unpublish")
-def unpublish_type(
-    ctx: typer.Context,
-    identifier: str = typer.Argument(..., help="Type UUID or slug."),
-) -> None:
-    """Unpublish a system-wide type (not exposed on /v1 REST)."""
-    del ctx, identifier
-    typer.echo(_NOT_SUPPORTED, err=True)
-    raise typer.Exit(EXIT_USAGE)

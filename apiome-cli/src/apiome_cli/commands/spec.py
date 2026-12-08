@@ -144,27 +144,3 @@ def export_spec(
         output=output,
     )
     emit_download_metadata(metadata, json_mode=json_mode_from_context(ctx))
-
-
-@app.command("download-original", help=f"Download original import bytes. {_JSON_STDOUT_NOTE}")
-def download_original(
-    ctx: typer.Context,
-    import_id: str = typer.Option(
-        ...,
-        "--import-id",
-        help="Project version UUID that owned the original import artifact.",
-    ),
-    output: str = typer.Option(
-        ...,
-        "--output",
-        "-o",
-        help="Destination file path, or - for stdout (artifact bytes only).",
-    ),
-) -> None:
-    """Download the byte-identical original import artifact (not exposed on /v1 REST)."""
-    del ctx, import_id, output
-    typer.echo(
-        "Downloading original import artifacts is not supported via the /v1 REST API yet.",
-        err=True,
-    )
-    raise typer.Exit(EXIT_USAGE)

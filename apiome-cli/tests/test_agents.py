@@ -26,14 +26,10 @@ def test_agents_documents_layout_and_commands(agents: str) -> None:
     assert "`import`" in agents
     assert "`projects`" in agents
     assert "`auth`" in agents
-    assert "`tokens`" in agents
-    assert "`api-keys`" in agents
-    assert "`integrations`" in agents
     assert "`repos`" in agents
     assert "`types`" in agents
     assert "`paths`" in agents
     assert "`operations`" in agents
-    assert "`workflows`" in agents
     assert "`spec`" in agents
     assert "`arazzo`" in agents or "POST /imports/arazzo" in agents
 
@@ -48,24 +44,11 @@ def test_agents_references_clig_dev_and_rest_contract(agents: str) -> None:
     assert "POST /imports/arazzo" in agents
 
 
-def test_agents_documents_repository_store_section(agents: str) -> None:
-    """AGENTS.md documents Repository Store repos subcommands and REST surfaces."""
-    assert "### Repository Store (`repos`)" in agents
-    assert "`repos list`" in agents
-    assert "`repos add`" in agents
-    assert "`repos scan`" in agents
-    assert "`repos files`" in agents
-    assert "`repos inspect`" in agents
-    assert "`repos verify`" in agents
-    assert "`repos import`" in agents
-    assert "`repos imports`" in agents
-    assert "--deep" in agents
-    assert "--manifest" in agents
-    assert "POST /tenants/{id}/repositories/{repository_id}/files/{file_id}/verify" in agents
-    assert "POST /tenants/{id}/repositories/{repository_id}/files/{file_id}/import" in agents
-    assert "POST /tenants/{id}/repositories/{repository_id}/imports:manifest" in agents
-    assert "GET /tenants/{id}/repositories/{repository_id}/imports" in agents
-    assert "emit_import_result" in agents
+def test_agents_documents_repository_commands(agents: str) -> None:
+    """AGENTS.md documents the read-only repos group and its REST surfaces."""
+    assert "| `repos` |" in agents
+    assert "src/apiome_cli/client/repos_files.py" in agents or "client/repos_files.py" in agents
+    assert "GET /v1/tenants/{tenant_slug}/repositories" in agents
 
 
 def test_agents_documents_testing_and_yarn_commands(agents: str) -> None:

@@ -54,13 +54,7 @@ def test_expected_scaffold_paths_exist() -> None:
         "src/apiome_cli/extract/__init__.py",
         "src/apiome_cli/extract/openapi_info.py",
         "src/apiome_cli/commands/repos.py",
-        "src/apiome_cli/client/repos_add.py",
         "src/apiome_cli/client/repos_files.py",
-        "src/apiome_cli/client/repos_scan.py",
-        "src/apiome_cli/client/repos_inspect.py",
-        "src/apiome_cli/client/repos_closure.py",
-        "src/apiome_cli/client/repos_import.py",
-        "src/apiome_cli/client/repos_verify.py",
     ]
     for relative in expected:
         assert (root / relative).is_file(), f"expected {relative} to exist"
@@ -71,13 +65,7 @@ def test_repos_command_test_modules_exist() -> None:
     root = Path(__file__).resolve().parents[1]
     expected = [
         "tests/test_repos_commands.py",
-        "tests/test_repos_add_helpers.py",
         "tests/test_repos_files_helpers.py",
-        "tests/test_repos_scan_helpers.py",
-        "tests/test_repos_inspect_helpers.py",
-        "tests/test_repos_closure_helpers.py",
-        "tests/test_repos_import_helpers.py",
-        "tests/test_repos_verify_helpers.py",
     ]
     for relative in expected:
         assert (root / relative).is_file(), f"expected {relative} to exist"
