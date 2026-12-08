@@ -847,25 +847,6 @@ def _scenarios(api: CanonicalApi, builder: _Builder, messages: List[_Structure])
                     {"name": r.name, "msgType": r.msg_type} for r in responses]})
 
 
-def build_orchestra_repository(api: CanonicalApi, options: Optional[FixOrchestraEmitOptions] = None,
-                               losses: Optional[LossTracker] = None) -> ET.Element:
-    """Lay a canonical model out as an Orchestra repository element.
-
-    Args:
-        api: The canonical model.
-        options: The emit options.
-        losses: Where every made-up or approximated decision is recorded.
-
-    Returns:
-        The ``fixr:repository`` root element.
-
-    Raises:
-        EmitPreconditionError: When the model has no record type, or none yields a message with a member.
-        EmitOptionsError: When ``version`` is not an Orchestra version.
-    """
-    return _build(api, options, losses)[0]
-
-
 def _build(api: CanonicalApi, options: Optional[FixOrchestraEmitOptions] = None,
            losses: Optional[LossTracker] = None) -> Tuple[ET.Element, _Builder]:
     """Lay a canonical model out as an Orchestra repository element, returning the builder too.

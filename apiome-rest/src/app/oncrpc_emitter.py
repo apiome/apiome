@@ -427,14 +427,6 @@ class _OncRpcWriter:
         self.tracker.record(field.key, Provenance.SOURCE)
         return rendered
 
-    def _render_type_expr(self, type_expr: str) -> str:
-        match = re.fullmatch(r"(\w+)<(\d+)>", type_expr)
-        if match and match.group(1) in {"string", "opaque"}:
-            return f"{match.group(1)} {match.group(2)}"
-        if match:
-            return f"{match.group(1)}<{match.group(2)}>"
-        return type_expr
-
     def _render_type_ref(self, ref: TypeRef, fmt: Optional[str] = None) -> str:
         """Render a field's type: an XDR scalar, a declared type's name, or the closest scalar.
 

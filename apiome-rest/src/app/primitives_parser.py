@@ -170,11 +170,6 @@ class ParsedType:
         """Total number of ``$ref`` values anywhere within the fragment."""
         return sum(1 for _ in iter_refs(self.schema))
 
-    @property
-    def internal_ref_count(self) -> int:
-        """Number of intra-document ``$ref`` edges captured for rewrite."""
-        return len(self.internal_refs)
-
     def as_candidate_dict(self) -> Dict[str, Any]:
         """Return the parsed type as the JSON-serializable staged-candidate mapping.
 

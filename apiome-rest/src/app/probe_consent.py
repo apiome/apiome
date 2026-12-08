@@ -463,12 +463,6 @@ def authorize_active_run(
 # =================================================================================================
 
 
-class SizedResponse(Protocol):
-    """Anything a probe transport returns: it must say how many bytes it read."""
-
-    response_bytes: int
-
-
 class LimitExceededError(RuntimeError):
     """Raised by :class:`CountingTransport` when a run would exceed its request or byte budget."""
 

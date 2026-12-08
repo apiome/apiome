@@ -193,18 +193,6 @@ def _model_rows(tenant_id: str, limit: Optional[int], cursor: Optional[Sequence[
     return [dict(row) for row in rows or []]
 
 
-def list_models(tenant_id: str) -> List[ModelOut]:
-    """The tenant's live models, by name, with their owners.
-
-    Args:
-        tenant_id: The tenant.
-
-    Returns:
-        The models.
-    """
-    return [_model_out(row) for row in _model_rows(tenant_id, None, None)]
-
-
 def page_models(tenant_id: str, *, limit: int, cursor: Optional[Sequence[Any]] = None) -> Page[ModelOut]:
     """One page of the tenant's live models, by name (#7196).
 
@@ -490,11 +478,6 @@ def _agent_rows(tenant_id: str, limit: Optional[int], cursor: Optional[Sequence[
         (tenant_id, *after_params, *limit_params),
     )
     return [dict(row) for row in rows or []]
-
-
-def list_agents(tenant_id: str) -> List[AgentOut]:
-    """The tenant's live agents, by name, with model and owner (keys and consumers on the detail read)."""
-    return [_agent_out(row) for row in _agent_rows(tenant_id, None, None)]
 
 
 def page_agents(tenant_id: str, *, limit: int, cursor: Optional[Sequence[Any]] = None) -> Page[AgentOut]:

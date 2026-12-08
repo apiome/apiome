@@ -227,11 +227,6 @@ def member_skip_reason(name: str) -> Optional[str]:
     return None
 
 
-def _should_skip_member(name: str) -> bool:
-    """Whether unpacking drops *name* (the boolean view of :func:`member_skip_reason`)."""
-    return member_skip_reason(name) is not None
-
-
 def _record_ignored(
     ignored: Optional[List[IgnoredMember]], path: str, reason: str
 ) -> None:

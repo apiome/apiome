@@ -21,8 +21,6 @@ A FastAPI-based REST service that exposes OpenAPI specifications stored in the A
 3. **`src/app/models.py`** - Pydantic models for type safety
    - `ClassSchema` - Model for class data
    - `PropertySchema` - Model for property data
-   - `VersionInfo` - Model for version information
-   - `OpenAPIResponse` - Model for OpenAPI specs
 
 4. **`src/app/openapi_generator.py`** - OpenAPI specification generation
    - `generate_openapi_spec()` - Full version specification

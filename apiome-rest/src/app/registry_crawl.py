@@ -37,7 +37,7 @@ import hashlib
 import json
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Any, Callable, Dict, Iterable, Iterator, List, Mapping, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Mapping, Optional, Sequence, Tuple
 from urllib.parse import urljoin, urlsplit
 
 import httpx
@@ -695,11 +695,6 @@ class RegistryConnectorSource(ConnectorRefreshSource):
         if self._http is not None:
             self._http.close()
             self._http = None
-
-
-def iter_json_list(value: Any) -> Iterable[Any]:
-    """``value`` when it is a list, else nothing (lenient helper for registry payloads)."""
-    return value if isinstance(value, list) else ()
 
 
 register_connector_source(KIND, RegistryConnectorSource, scope_validator=validate_registry_scope)

@@ -54,12 +54,6 @@ def _stable_json(obj: Any) -> str:
     return json.dumps(obj, sort_keys=True, separators=(",", ":"), default=str)
 
 
-def _sorted_keys(d: Any) -> List[str]:
-    if not isinstance(d, dict):
-        return []
-    return sorted(d.keys())
-
-
 def _finding(
     path: str, category: Category, rule: str, message: str
 ) -> CompatibilityFinding:

@@ -373,12 +373,6 @@ def get_export_artifact_store() -> ExportArtifactStore:
     return _store
 
 
-def set_export_artifact_store(store: Optional[ExportArtifactStore]) -> None:
-    """Replace (or clear) the process-wide store — for tests."""
-    global _store
-    _store = store
-
-
 def put_export_artifact(
     *,
     job_id: str,

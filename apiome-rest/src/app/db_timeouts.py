@@ -161,14 +161,6 @@ def apply_statement_timeout(conn: Any) -> None:
         _applied[conn] = wanted
 
 
-def forget_statement_timeout(conn: Any) -> None:
-    """Drop what is known about ``conn``'s ceiling (after a ``RESET`` or ``DISCARD ALL`` elsewhere)."""
-    try:
-        _applied.pop(conn, None)
-    except TypeError:
-        pass
-
-
 def typed_timeout(exc: BaseException) -> BaseException:
     """``exc`` as a :class:`StatementTimeout` when it is a statement timeout, else ``exc`` itself.
 

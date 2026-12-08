@@ -107,11 +107,6 @@ def _worst(values: Iterable[Optional[str]], rank: Mapping[str, int]) -> Optional
     return min(present, key=lambda v: rank.get(v, len(rank)))
 
 
-def _value(field: Any) -> Any:
-    """An enum's value, or the field itself."""
-    return getattr(field, "value", field)
-
-
 def _lint_verdict(gate: Optional[Mapping[str, Any]]) -> Optional[str]:
     """``block`` / ``warn`` / ``pass`` from a delivery-gate report's lint reasons, or ``None`` with no gate."""
     if not gate:

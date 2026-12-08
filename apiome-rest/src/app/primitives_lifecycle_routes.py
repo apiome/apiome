@@ -11,7 +11,7 @@ a coherent record are in ``primitives_lifecycle.py``; every write is recorded in
 audit log (#3481).
 """
 
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from fastapi import APIRouter, Depends, HTTPException
 
@@ -52,23 +52,6 @@ def _load_writable_primitive(primitive_id: str, tenant_id: str) -> Dict[str, Any
     if existing.get("is_system"):
         raise HTTPException(status_code=403, detail="Cannot deprecate system primitives")
     return existing
-
-
-def with_replacement(row: Dict[str, Any], tenant_id: str) -> Dict[str, Any]:
-    """Attach the replacement type's ``{id, name, schema_id}`` to a primitive row.
-
-    Args:
-        row: A primitive row carrying ``replacement_id``.
-        tenant_id: The caller's tenant id (the replacement must be visible to it).
-
-    Returns:
-        A copy of the row with ``replacement`` set (None when there is no visible replacement).
-    """
-    replacement_id = row.get("replacement_id")
-    replacement: Optional[Dict[str, Any]] = (
-        db.get_primitive_by_id(str(replacement_id), tenant_id) if replacement_id else None
-    )
-    return {**row, "replacement": replacement_summary(replacement)}
 
 
 @router.post("/{tenant_slug}/{primitive_id}/deprecate", response_model=PrimitiveSchema)

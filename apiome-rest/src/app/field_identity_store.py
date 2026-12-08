@@ -195,16 +195,3 @@ def persist_field_number_assignments(
             field_key,
             field_number,
         )
-
-
-def merge_persisted_into_options(
-    opts: Any,
-    persisted: Dict[str, int],
-) -> Any:
-    """Return ``opts`` with ``persisted_field_numbers`` merged in (proto emit options)."""
-    if not persisted:
-        return opts
-    data = opts.model_dump()
-    existing = data.get("persisted_field_numbers") or {}
-    merged = {**existing, **persisted}
-    return opts.__class__.model_validate({**data, "persisted_field_numbers": merged})

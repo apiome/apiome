@@ -6,6 +6,13 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.8] - 2026-12-07
+
+### Removed
+- **Code that nothing referenced (RDC-10, #7887).** OpenAPI 1.775.8. Dead functions, methods and models in
+  `src/app`, plus the stray `example_paths_generation.py` script at the package root, are deleted. No REST route,
+  schema or behaviour changed.
+
 ## [1.954.7] - 2026-12-07
 
 ### Security

@@ -121,13 +121,6 @@ class RelaxNgNameClass:
     alternatives: Tuple["RelaxNgNameClass", ...] = ()
     excepted: Tuple["RelaxNgNameClass", ...] = ()
 
-    @property
-    def is_wildcard(self) -> bool:
-        """Whether this name class matches more than one specific name."""
-        return self.kind in (NameClassKind.ANY_NAME, NameClassKind.NS_NAME) or any(
-            alternative.is_wildcard for alternative in self.alternatives
-        )
-
     def describe(self) -> str:
         """Return a short human-readable spelling, for extras and error messages."""
         if self.kind is NameClassKind.NAME:

@@ -212,17 +212,6 @@ def _gateway_config_rows(
     return [dict(row) for row in rows or []]
 
 
-def list_gateway_configs(db: Any, tenant_id: str, connector_id: Optional[str] = None) -> List[GatewayConfigOut]:
-    """The tenant's live gateway configs (optionally one connector's), by name.
-
-    Args:
-        db: Database handle.
-        tenant_id: The tenant.
-        connector_id: Only this connector's environments.
-    """
-    return [_out(row) for row in _gateway_config_rows(db, tenant_id, connector_id, None, None)]
-
-
 def page_gateway_configs(
     db: Any,
     tenant_id: str,

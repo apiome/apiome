@@ -3166,12 +3166,6 @@ def _get_record_locked(tenant_slug: str, job_id: str) -> _ExportJobRecord:
     return rec
 
 
-def _get_record(tenant_slug: str, job_id: str) -> _ExportJobRecord:
-    """Look up a job scoped to the tenant; 404 when unknown or cross-tenant."""
-    with _jobs_lock:
-        return _get_record_locked(tenant_slug, job_id)
-
-
 def _status_path(tenant_slug: str, job_id: str) -> str:
     """Relative poll URL for a job (matches the router's path layout)."""
     return f"/v1/export/{tenant_slug}/jobs/{job_id}"

@@ -30,7 +30,7 @@ recognizes as an exploit-tier probe; an ``observed`` probe never produces eviden
 
 from __future__ import annotations
 
-from typing import Dict, List, NamedTuple, Tuple
+from typing import Dict, List, NamedTuple
 
 from .mcp_owasp import MCP01_PROMPT_INJECTION, MCP07_AUTH_FAILURE
 from .mcp_probe_probes import PROBE_PARAMETER_INJECTION, PROBE_UNAUTHENTICATED_READ
@@ -136,8 +136,3 @@ def _proven_from_probe_evidence(context: PostureContext, findings: List[PostureF
                 remediation=mapping.remediation,
             )
         )
-
-
-def proven_rule_ids() -> Tuple[str, ...]:
-    """Return the proven rule ids this bridge registers (for tests and documentation)."""
-    return (RULE_PROVEN_AUTH_BYPASS, RULE_PROVEN_INPUT_INJECTION)

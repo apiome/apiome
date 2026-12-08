@@ -289,11 +289,6 @@ register_rules(READINESS_RULES)
 # --- Helpers --------------------------------------------------------------------------------------
 
 
-def _is_blank(value: Any) -> bool:
-    """True when ``value`` is absent or an empty/whitespace-only string."""
-    return not (isinstance(value, str) and value.strip())
-
-
 def _text(value: Any) -> str:
     """Return ``value`` as stripped text, or ``""`` when it is not a usable string."""
     return value.strip() if isinstance(value, str) else ""

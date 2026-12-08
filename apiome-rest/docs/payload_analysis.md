@@ -27,7 +27,7 @@ whether what it is looking at still describes the source in front of it.
 | `app/payload_analysis.py` | The pure contract: models, vocabulary, bounds, redaction, fingerprinting, summary projection, published JSON Schema. No I/O. |
 | `app/payload_analysis_store.py` | The only door to the store: redacts on write, validates against the contract, reads back a declared record, restricts on read. |
 | `app/catalog_routes.py` | `GET /v1/catalog/{tenant}/{item}` (summary) and `GET /v1/catalog/{tenant}/{item}/analysis` (record). |
-| `database.py` | `insert_payload_analysis`, `get_payload_analysis_for_version`, `get_payload_analysis_summary_row_for_version`, `get_payload_analysis_by_id`, `list_payload_analyses_for_version`, `purge_payload_analysis`. |
+| `database.py` | `insert_payload_analysis`, `get_payload_analysis_for_version`, `get_payload_analysis_summary_row_for_version`, `purge_payload_analysis`. |
 | apiome-db `V209__payload_analysis_4794.sql` | `payload_analysis`, its write-once trigger, and `purge_payload_analysis(retention_days)`. |
 | apiome-db `V210__payload_analysis_capabilities_4795.sql` | The additive `capabilities` column (CPDO-1.2). |
 

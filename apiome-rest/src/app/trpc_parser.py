@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass, field
-from typing import Any, Dict, List, Mapping, Optional, Tuple
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from .typescript_types_parser import TYPESCRIPT_SUFFIXES, LimitRecorder
 from .zod_parser import (
@@ -249,8 +249,3 @@ def parse_trpc_fileset(
             code="INPUT_SEMANTIC_INVALID",
         )
     return _read(files, root, source_label=source_label or root)
-
-
-def procedure_paths(document: TrpcDocument) -> List[str]:
-    """Every procedure path across the document's routers, sorted (for messages and tests)."""
-    return sorted(p["path"] for r in document.routers for p in r.get("procedures") or [])
