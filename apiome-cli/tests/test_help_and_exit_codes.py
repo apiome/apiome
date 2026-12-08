@@ -173,12 +173,7 @@ _ALL_COMMAND_PATHS: tuple[list[str], ...] = (
     ["health"],
     ["repos"],
     ["repos", "list"],
-    ["repos", "add"],
-    ["repos", "scan"],
     ["repos", "files"],
-    ["repos", "inspect"],
-    ["repos", "import"],
-    ["repos", "imports"],
     ["projects"],
     ["projects", "list"],
     ["projects", "get"],
@@ -195,8 +190,6 @@ _ALL_COMMAND_PATHS: tuple[list[str], ...] = (
     ["types", "list"],
     ["types", "show"],
     ["types", "search"],
-    ["types", "publish"],
-    ["types", "unpublish"],
     ["primitives"],
     ["primitives", "import"],
     ["versions"],
@@ -218,7 +211,6 @@ _ALL_COMMAND_PATHS: tuple[list[str], ...] = (
     ["operations", "show"],
     ["spec"],
     ["spec", "export"],
-    ["spec", "download-original"],
 )
 
 

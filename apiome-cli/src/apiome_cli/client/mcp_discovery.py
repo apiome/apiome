@@ -1,8 +1,8 @@
 """Helpers for ``apiome mcp discover`` trigger and poll.
 
-Mirrors the import (``import_/jobs.py``) and repository-scan (``repos_scan.py``)
-poll loops: a single long-poll over the ergonomic discovery-job *status* contract
-(``GET …/endpoints/{id}/jobs/{job_id}``) until the run reaches a terminal state.
+Mirrors the import poll loop (``import_/jobs.py``): a single long-poll over the
+ergonomic discovery-job *status* contract (``GET …/endpoints/{id}/jobs/{job_id}``)
+until the run reaches a terminal state.
 The status snapshot lifts the poller-facing fields out of the raw job row —
 ``state``, ``terminal``, the produced ``version_id`` / ``changed`` (success) or the
 structured ``error`` / ``error_detail`` (failure) — so the command only has to read

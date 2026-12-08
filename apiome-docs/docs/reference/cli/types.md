@@ -18,7 +18,7 @@ Browse tenant JSON Schema primitive types.
 apiome types [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`list`](#types-list), [`publish`](#types-publish), [`search`](#types-search), [`show`](#types-show), [`unpublish`](#types-unpublish).
+Subcommands: [`list`](#types-list), [`search`](#types-search), [`show`](#types-show).
 
 ## apiome types list {#types-list}
 
@@ -27,20 +27,6 @@ List tenant primitives (GET /v1/primitives/{tenant_slug}).
 ```text
 apiome types list [OPTIONS]
 ```
-
-## apiome types publish {#types-publish}
-
-Publish a tenant-owned type (not exposed on /v1 REST).
-
-```text
-apiome types publish [OPTIONS] IDENTIFIER
-```
-
-**Arguments**
-
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `IDENTIFIER` | text | yes | Type UUID or slug. |
 
 ## apiome types search {#types-search}
 
@@ -62,20 +48,6 @@ Fetch one primitive by UUID or slug.
 
 ```text
 apiome types show [OPTIONS] IDENTIFIER
-```
-
-**Arguments**
-
-| Argument | Type | Required | Description |
-| --- | --- | --- | --- |
-| `IDENTIFIER` | text | yes | Type UUID or slug. |
-
-## apiome types unpublish {#types-unpublish}
-
-Unpublish a system-wide type (not exposed on /v1 REST).
-
-```text
-apiome types unpublish [OPTIONS] IDENTIFIER
 ```
 
 **Arguments**

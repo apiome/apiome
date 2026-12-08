@@ -28,7 +28,7 @@ Global options go before the command, e.g. `apiome --base-url http://localhost:8
 | `--tenant` | text |  |  | Tenant UUID (overrides APIOME_TENANT_ID, config file, and .env). |
 | `--api-key` | text |  |  | API key for Tier 2 endpoints (overrides APIOME_API_KEY, config file, and .env). Prefer --api-key-file: a secret in argv is visible to other processes. |
 | `--api-key-file` | text |  |  | Read the API key from a file, or from stdin with '-'. |
-| `--session-token` | text |  |  | UI session bearer token for auth and PAT commands (overrides APIOME_SESSION_TOKEN, config file, and .env). Prefer --session-token-file. |
+| `--session-token` | text |  |  | UI session bearer token for auth and MCP governance commands (overrides APIOME_SESSION_TOKEN, config file, and .env). Prefer --session-token-file. |
 | `--session-token-file` | text |  |  | Read the session token from a file, or from stdin with '-'. |
 | `--env-file` | text |  |  | Load settings from this dotenv file. No .env file is read unless you name it here. |
 | `--json` | flag |  |  | Emit raw API JSON on stdout (machine-readable). |

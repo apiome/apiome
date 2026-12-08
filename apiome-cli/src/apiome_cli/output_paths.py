@@ -1,4 +1,4 @@
-"""Human-readable formatters for path, operation, and workflow CLI commands."""
+"""Human-readable formatters for path and operation CLI commands."""
 
 from __future__ import annotations
 
@@ -7,7 +7,7 @@ from typing import Any
 import typer
 from rich.table import Table
 
-from apiome_cli.output import ListColumn, emit_json, emit_list_table, emit_record_table
+from apiome_cli.output import ListColumn, emit_json, emit_list_table
 from apiome_cli.terminal import make_console
 
 
@@ -130,81 +130,6 @@ def emit_operation_show(
                 ", ".join(kind for kind in kinds if kind),
             )
         make_console().print(response_table)
-
-
-def emit_workflows_list_table(
-    items: list[dict[str, Any]],
-    *,
-    total: int | None = None,
-) -> None:
-    """Render workflow list rows."""
-    columns: tuple[ListColumn, ...] = (
-        ("Workflow ID", "workflow_id", None),
-        ("Summary", "summary", lambda value: "" if value is None else str(value)),
-        ("Description", "description", lambda value: "" if value is None else str(value)),
-        ("Row ID", "id", None),
-    )
-    emit_list_table(items, columns, total=total, empty_message="No workflows.")
-
-
-def emit_workflow_show(
-    workflow_record: dict[str, Any],
-    steps: list[dict[str, Any]],
-) -> None:
-    """Render one workflow and its ordered steps."""
-    emit_record_table(
-        workflow_record,
-        (
-            ("Row ID", "id", None),
-            ("Workflow ID", "workflow_id", None),
-            ("Summary", "summary", lambda value: "" if value is None else str(value)),
-            ("Description", "description", lambda value: "" if value is None else str(value)),
-        ),
-    )
-    typer.echo("")
-    if not steps:
-        typer.echo("Steps: (none)")
-        return
-
-    table = Table(show_header=True, header_style="bold")
-    table.add_column("#")
-    table.add_column("Step ID")
-    table.add_column("Operation ID")
-    table.add_column("Operation path")
-    table.add_column("Linked operation")
-    table.add_column("Unresolved")
-
-    for step in steps:
-        linked = step.get("path_operation_id")
-        operation_id = step.get("operation_id")
-        unresolved = (
-            isinstance(operation_id, str)
-            and operation_id
-            and not linked
-        )
-        table.add_row(
-            str(step.get("position", "")),
-            str(step.get("step_id", "")),
-            "" if operation_id is None else str(operation_id),
-            "" if step.get("operation_path") is None else str(step["operation_path"]),
-            "" if linked is None else str(linked),
-            "yes" if unresolved else "",
-        )
-
-    make_console().print(table)
-
-
-def emit_workflow_show_json(
-    workflow_record: dict[str, Any],
-    steps: list[dict[str, Any]],
-) -> None:
-    """Emit workflow detail and steps for ``workflows show --json``."""
-    emit_json(
-        {
-            "workflow": workflow_record,
-            "steps": {"total": len(steps), "items": steps},
-        },
-    )
 
 
 def emit_operation_show_json(

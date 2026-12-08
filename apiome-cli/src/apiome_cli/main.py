@@ -181,7 +181,7 @@ def main(
         None,
         "--session-token",
         help=(
-            "UI session bearer token for auth and PAT commands "
+            "UI session bearer token for auth and MCP governance commands "
             "(overrides APIOME_SESSION_TOKEN, config file, and .env). "
             "Prefer --session-token-file."
         ),

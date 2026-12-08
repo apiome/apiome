@@ -142,12 +142,7 @@ test("README documents install, configuration, and examples", () => {
   assert.match(raw, /config\.toml/);
   assert.match(raw, /apiome projects list/);
   assert.match(raw, /apiome repos list/);
-  assert.match(raw, /apiome repos add --url/);
-  assert.match(raw, /apiome repos scan/);
   assert.match(raw, /apiome repos files/);
-  assert.match(raw, /apiome repos inspect/);
-  assert.match(raw, /apiome repos import/);
-  assert.match(raw, /apiome repos imports/);
   assert.match(raw, /apiome import openapi/);
   assert.match(raw, /apiome import arazzo/);
   assert.match(raw, /apiome paths list/);

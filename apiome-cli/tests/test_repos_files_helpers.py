@@ -118,25 +118,3 @@ def test_emit_repository_files_table_empty_state(capsys: pytest.CaptureFixture[s
     output = strip_ansi(capsys.readouterr().out)
     assert "No items." in output
     assert "Total: 0" in output
-
-
-def test_emit_repository_files_table_renders_closure_column(
-    capsys: pytest.CaptureFixture[str],
-) -> None:
-    emit_repository_files_table(
-        [
-            {
-                "path": "openapi.yaml",
-                "size_bytes": 128,
-                "detected_kind": "openapi-candidate",
-                "importable": True,
-                "closure_indicator": "2 resolved, 1 missing",
-            },
-        ],
-        total=1,
-        show_closure=True,
-    )
-    output = strip_ansi(capsys.readouterr().out)
-    assert "Closure" in output
-    assert "2 resolved" in output
-    assert "missing" in output

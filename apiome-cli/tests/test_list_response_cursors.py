@@ -13,7 +13,6 @@ from apiome_cli.client.list_response import (
     next_cursor_of,
     paginate_offset_list,
 )
-from apiome_cli.client.pagination import paginate_list
 from apiome_cli.config import CliSettings
 
 BASE = "http://localhost:8000"
@@ -113,7 +112,7 @@ def test_fetch_list_stops_when_a_cursor_leads_to_an_empty_page(httpx_mock: objec
     assert fetch_list(_client(), "/v1/projects/acme") == ([A], 1)
 
 
-# --- paginate_offset_list / paginate_list ------------------------------------------------------
+# --- paginate_offset_list ---------------------------------------------------------------------
 
 
 def test_paginate_offset_list_switches_to_the_cursor_after_the_first_page(httpx_mock: object) -> None:
@@ -144,15 +143,3 @@ def test_paginate_offset_list_first_page_only_by_default(httpx_mock: object) -> 
         url=f"{BASE}/t?offset=0&limit=2", json={"items": [A, B], "has_more": True, "next_cursor": "n1"}
     )
     assert paginate_offset_list(_client(), "/t", limit=2) == ([A, B], 2)
-
-
-def test_paginate_list_follows_next_cursor_when_total_is_absent(httpx_mock: object) -> None:
-    httpx_mock.add_response(
-        url=f"{BASE}/widgets?offset=0&limit=2",
-        json={"items": [A, B], "total": None, "has_more": True, "next_cursor": "n/1="},
-    )
-    httpx_mock.add_response(
-        url=f"{BASE}/widgets?cursor=n%2F1%3D&limit=2",
-        json={"items": [C], "total": None, "has_more": False, "next_cursor": None},
-    )
-    assert paginate_list(_client(), "/widgets", limit=2, fetch_all=True) == ([A, B, C], 3)

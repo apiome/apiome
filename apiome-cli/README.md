@@ -82,8 +82,8 @@ Settings resolve in this order (highest wins first):
 |----------|-------------|
 | `APIOME_BASE_URL` | REST API base URL (default `http://localhost:8000`) |
 | `APIOME_TENANT_ID` | Tenant UUID (optional; some operations need tenant scope) |
-| `APIOME_API_KEY` | API key sent as `X-API-Key` (required for Tier 2 API-key-authenticated commands/routes, including list/import and `api-keys`) |
-| `APIOME_SESSION_TOKEN` | UI session bearer token from `POST /auth/login` (required for `auth`, `tokens`, and `integrations` commands) |
+| `APIOME_API_KEY` | API key sent as `X-API-Key` (required for Tier 2 API-key-authenticated commands/routes, including list and import) |
+| `APIOME_SESSION_TOKEN` | UI session bearer token from `POST /auth/login` (required for `mcp policy` and `mcp key capabilities`; `auth` commands use it when set) |
 | `PACT_BROKER_BASE_URL` | `apiome pact` only: the broker base URL `https://<api>/v1/tenants/<tenant>/pact-broker` (names the API and the workspace); wins over `APIOME_BASE_URL` / `APIOME_TENANT_ID`, loses to the root `--base-url` and the command's `--broker-base-url` |
 | `PACT_BROKER_TOKEN` | `apiome pact` only: the workspace API key; wins over `APIOME_API_KEY`, loses to `--api-key` and `--broker-token` |
 | `NO_COLOR` | Set to any non-empty value to disable colour ([no-color.org](https://no-color.org)) |
@@ -184,58 +184,25 @@ base_url = "https://api.example.com"
 api_key = "obj_your_key_here"
 ```
 
-`config show` masks `api-key` and `session-token` values; commands other than `tokens create` do not print full secret values.
+`config show` masks `api-key` and `session-token` values.
 
-### Identity and personal access tokens
+### Identity
 
-Auth commands use a session bearer token (from dashboard login or `POST /auth/login`), not the workspace API key:
+`auth` commands show the workspaces you can reach (`GET /v1/tenants/me`). They use the session
+bearer token when one is configured (from dashboard login or `POST /auth/login`), and the workspace
+API key otherwise:
 
 ```bash
-export APIOME_SESSION_TOKEN=obj_sess_your_token_here
-
-apiome config set session-token obj_sess_your_token_here
 apiome auth whoami
 apiome auth status
 apiome auth tenants
-apiome tokens list
-apiome tokens create my-cli-token --scope read --scope write --ttl-days 30
-apiome tokens revoke <pat-uuid>
 ```
 
-`tokens create` prints the full PAT secret once in human mode; list and revoke never expose it.
-
-### Workspace API keys and integrations
-
-API key lifecycle commands use the workspace API key (`X-API-Key`). Integration status uses a session bearer token like `auth` and `tokens`:
-
-```bash
-export APIOME_API_KEY=obj_your_key_here
-export APIOME_SESSION_TOKEN=obj_sess_your_token_here
-
-apiome api-keys list
-apiome list-api-keys
-apiome api-keys list --type mcp --output json
-apiome api-keys create --type browser --label "CI reader" --scope read,write --yes
-apiome api-keys create --type mcp --label "Agent" --transport streamable_http --tools spec.list --yes
-apiome api-keys show <key-uuid>
-apiome api-keys rotate <key-uuid>
-apiome api-keys revoke <key-uuid>
-apiome integrations list
-apiome integrations show github
-```
-
-`api-keys create` and `api-keys rotate` print the one-time secret once in human mode (`--output json` includes `secret`); list and show only show masked key prefixes. Use `--yes` to skip the create or revoke confirmation prompt in CI. `integrations show` flags re-auth when status is `expired`.
+API keys and personal access tokens are created, rotated and revoked in the web app.
 
 ### Repository Store credentials
 
-`repos` commands require a workspace API key (`X-API-Key`) and tenant scope (`APIOME_TENANT_ID` or `--tenant`). Registering via a linked Git account also requires a session bearer token (`APIOME_SESSION_TOKEN` or `--session-token`) to resolve `GET /dashboard/linked-accounts` and `GET /dashboard/linked-accounts/{id}/repositories`.
-
-```bash
-export APIOME_BASE_URL=http://localhost:8000
-export APIOME_API_KEY=obj_dev_key
-export APIOME_TENANT_ID=acme-corp
-export APIOME_SESSION_TOKEN=obj_sess_your_token_here
-```
+`repos` commands require a workspace API key (`X-API-Key`) and tenant scope (`APIOME_TENANT_ID` or `--tenant`).
 
 ## Examples
 
@@ -623,9 +590,7 @@ apiome spec export \
   --format openapi \
   --output ./artifacts/openapi.json
 
-apiome spec download-original \
-  --import-id <version-uuid> \
-  --output ./artifacts/original.yaml
+apiome versions original payments-api 1.0.0 -o ./artifacts/original.yaml
 ```
 
 Machine-readable inspection (`--json` on stdout):
@@ -1200,49 +1165,15 @@ differs from what was accepted. Re-run the export (which re-previews) or re-fetc
 
 ### Repository Store
 
-Connect Git repositories, scan branches for spec files, sniff importability, and import into projects or versions. The CLI mirrors the Control Panel Repositories tab (`add` → `scan` → `files` → `inspect` → `import` → `imports`).
-
-End-to-end workflow (replace placeholders with values from your tenant):
+Read the Git repositories your workspace has connected and the spec files found in them. Connect, scan
+and import from the **Repositories** screen of the web app; to import a spec straight from a Git URL
+in a terminal, use `apiome import git`.
 
 ```bash
-# 1. Register a repository (public URL or linked account)
-apiome repos add --url https://github.com/acme/public-specs.git
-apiome repos add --url https://github.com/acme/public-specs.git --branch release
-apiome repos add --account "Acme GitHub" --repo acme/api-specs
-
-# 2. Scan the default or selected branch (--wait polls until complete)
-apiome repos scan <repository-uuid>
-apiome repos scan <repository-uuid> --branch release --wait
-
-# 3. List scanned files (filters match the Files tab)
+apiome repos list
+apiome repos show <repository-uuid>
 apiome repos files <repository-uuid>
-apiome repos files <repository-uuid> --glob "**/openapi*.yaml, **/arazzo/*.yaml"
-apiome repos files <repository-uuid> --preset openapi --importable
-
-# 4. Sniff a file before import
-apiome repos inspect <repository-uuid> <file-uuid>
-apiome repos inspect <repository-uuid> <file-uuid> --format json
-apiome repos inspect <repository-uuid> <file-uuid> --closure
-apiome repos inspect <repository-uuid> <file-uuid> --closure --format json
-apiome repos inspect <repository-uuid> <file-uuid> --deep
-apiome repos inspect <repository-uuid> <file-uuid> --deep --format json
-
-# 4b. Verify integrity + signature trust (CI-friendly; exits 1 on failure)
-apiome repos verify <repository-uuid>
-apiome repos verify <repository-uuid> <file-uuid>
-apiome repos verify <repository-uuid> --format json
-
-# 5. Import into a new or existing project/version
-apiome repos import <repository-uuid> <file-uuid> --new-project
-apiome repos import <repository-uuid> --files "**/openapi*.yaml" --new-project
-apiome repos import <repository-uuid> <file-uuid> --project <project-uuid> --version-name 2.0.0
-apiome repos import <repository-uuid> <file-uuid> --project <project-uuid> --version-id <version-uuid>
-apiome repos import <repository-uuid> <file-uuid> --new-project --dry-run
-
-# 6. Review import provenance
-apiome repos imports <repository-uuid>
-apiome repos imports <repository-uuid> --project <project-uuid> --format json
-apiome repos imports <repository-uuid> --since 2026-06-01T00:00:00Z --until 2026-06-30T23:59:59Z
+apiome repos content <repository-uuid> <file-uuid> --output ./openapi.yaml
 ```
 
 #### `repos list`
@@ -1251,100 +1182,20 @@ List registered repositories for the tenant. Filters: `--provider` (`github`, `g
 
 ```bash
 apiome repos list
-apiome repos list --tenant <uuid-or-slug>
 apiome repos list --provider github --status ready
-apiome repos list --name api-specs --all --format json
-```
-
-#### `repos add`
-
-Register a repository via public HTTPS clone URL or a linked account. Public URLs are pre-flighted with `POST /tenants/{id}/repositories/test-public-url`. Linked-account mode requires `--account` (display name from `integrations list`) and `--repo` (`OWNER/NAME` slug).
-
-```bash
-apiome repos add --url https://github.com/acme/public-specs.git
-apiome repos add --url https://github.com/acme/public-specs.git --branch release
-apiome repos add --account "Acme GitHub" --repo acme/api-specs
-apiome repos add --account "Acme GitHub" --repo acme/api-specs --branch develop --format json
-```
-
-#### `repos scan`
-
-Enqueue a branch scan (`POST /tenants/{id}/repositories/{repository_id}/scans`). Omit `--branch` to use the repository default. `--wait` polls `GET …/scans/{scan_id}` until the scan finishes and prints file counts.
-
-```bash
-apiome repos scan <repository-uuid>
-apiome repos scan <repository-uuid> --branch release
-apiome repos scan <repository-uuid> --wait
-apiome repos scan <repository-uuid> --branch main --wait --poll-interval 2
+apiome repos list --name api-specs --format json
 ```
 
 #### `repos files`
 
-List files discovered by the latest scan (`GET …/files`). `--glob` accepts comma-separated patterns; `--regex` is mutually exclusive with `--glob`. `--preset` values: `all_importable`, `openapi`, `arazzo`, `asyncapi`, `json_schema`, `graphql`, `protobuf`, `avro`, `postman`, `sql_ddl`. Use `--importable` or `--not-importable` to filter by sniff verdict; omit both to include unsniffed rows. `--closure` adds a closure indicator column showing resolved and missing `$ref` targets per file.
+List files discovered by the latest scan (`GET …/files`). `--glob` accepts comma-separated patterns; `--regex` is mutually exclusive with `--glob`. `--preset` values: `all_importable`, `openapi`, `arazzo`, `asyncapi`, `json_schema`, `graphql`, `protobuf`, `avro`, `postman`, `sql_ddl`. Use `--importable` or `--not-importable` to filter by sniff verdict; omit both to include unsniffed rows.
 
 ```bash
 apiome repos files <repository-uuid>
 apiome repos files <repository-uuid> --glob "**/openapi*.yaml"
 apiome repos files <repository-uuid> --regex 'openapi.*\.ya?ml$'
 apiome repos files <repository-uuid> --preset openapi --importable
-apiome repos files <repository-uuid> --detected-kind openapi-candidate --all
-apiome repos files <repository-uuid> --closure
-apiome repos files <repository-uuid> --closure --format json
-```
-
-#### `repos inspect`
-
-Run content sniff on a cached file (`POST …/files/{file_id}/sniff`). Prints importable verdict, detected kind, version, and reasons. Sniff before import when the Files table shows a pending verdict. Use `--closure` to print the resolved `$ref` closure and flag unresolved targets. Use `--deep` to run the deep pre-import verdict (`POST …/files/{file_id}/verify`) and print validation, lint, fidelity, and secrets findings; exits with code `1` when blocking findings are reported.
-
-```bash
-apiome repos inspect <repository-uuid> <file-uuid>
-apiome repos inspect <repository-uuid> <file-uuid> --format json
-apiome repos inspect <repository-uuid> <file-uuid> --closure
-apiome repos inspect <repository-uuid> <file-uuid> --closure --format json
-apiome repos inspect <repository-uuid> <file-uuid> --deep
-apiome repos inspect <repository-uuid> <file-uuid> --deep --format json
-```
-
-#### `repos verify`
-
-Check repository file integrity and commit signature metadata (`GET …/files` or `GET …/files/{file_id}`). Prints per-file integrity and signature status. Exits with code `1` when any file has failed git blob verification or an invalid signature. Omit the file UUID to verify all files (fetches all pages by default).
-
-```bash
-apiome repos verify <repository-uuid>
-apiome repos verify <repository-uuid> <file-uuid>
-apiome repos verify <repository-uuid> --format json
-apiome --json repos verify <repository-uuid>
-```
-
-#### `repos import`
-
-Import a repository file into the catalog (`POST …/files/{file_id}/import`), many files in one batch run (`POST …/imports:batch`), or per a GitOps manifest (`POST …/imports:manifest`). Single-file mode requires a file UUID argument. Batch mode selects files with `--files` (comma-separated globs) or `--regex`, then applies either global target flags or a `--map` YAML/JSON file with per-path mappings. Manifest mode uses `--manifest` to import from the repository's scanned `.apiome.yaml`, or `--manifest-file PATH` to validate and import from a local manifest file (resolved against scanned repository files). Use exactly one target mode per file: `--new-project` (create project + version from document metadata), or `--project` with optional `--version-id` (existing version) or `--version-name` (new version under the project). `--resume-run-id` retries a prior batch or manifest run without re-selecting files. Reuses the same `ImportResult` output as `import openapi` / `import arazzo` for single imports; batch and manifest modes print an aggregate summary. `--dry-run` plans without persisting.
-
-```bash
-apiome repos import <repository-uuid> <file-uuid> --new-project
-apiome repos import <repository-uuid> <file-uuid> --new-project --version-name 1.0.0
-apiome repos import <repository-uuid> <file-uuid> --project <project-uuid> --version-name 2.0.0
-apiome repos import <repository-uuid> <file-uuid> --project <project-uuid> --version-id <version-uuid>
-apiome repos import <repository-uuid> <file-uuid> --new-project --dry-run
-apiome repos import <repository-uuid> --files "**/openapi*.yaml" --new-project
-apiome repos import <repository-uuid> --files "**/*.yaml" --map ./import-map.yaml
-apiome repos import <repository-uuid> --regex 'openapi' --project <project-uuid> --version-id <version-uuid>
-apiome repos import <repository-uuid> --resume-run-id <batch-run-uuid>
-apiome repos import <repository-uuid> --manifest
-apiome repos import <repository-uuid> --manifest-file ./.apiome.yaml
-apiome repos import <repository-uuid> --manifest --dry-run
-apiome --json repos import <repository-uuid> --files "**/*.yaml" --new-project
-```
-
-#### `repos imports`
-
-List import provenance for a repository (`GET …/imports`). Filters: `--project`, `--version-id`, `--actor` (user UUID), `--since` / `--until` (ISO-8601). Table columns: file path, project, version, importer, `imported_at`, blob SHA.
-
-```bash
-apiome repos imports <repository-uuid>
-apiome repos imports <repository-uuid> --project <project-uuid>
-apiome repos imports <repository-uuid> --version-id <version-uuid> --format json
-apiome repos imports <repository-uuid> --actor <user-uuid> --since 2026-06-01T00:00:00Z
+apiome repos files <repository-uuid> --detected-kind openapi-candidate
 ```
 
 ### Repository auto-refresh
@@ -1978,26 +1829,6 @@ apiome projects get <uuid>
 apiome properties get <uuid>
 ```
 
-### Publish and unpublish types
-
-Requires the master tenant API key (Tier 2). Publishing promotes a tenant-owned
-type to the system-wide library (`system: true`). Unpublishing demotes a
-system-wide type to tenant scope under the master tenant.
-
-```bash
-# Publish a tenant-owned type by slug
-apiome types publish email
-
-# Publish by UUID
-apiome types publish <type-uuid>
-
-# Unpublish a system-wide type
-apiome types unpublish email
-
-# Machine-readable result
-apiome --json types publish email
-```
-
 ### Publish and unpublish versions
 
 Requires an API key (Tier 2). Publishing records `published_on` and makes the
@@ -2199,16 +2030,11 @@ apiome --json spec export \
 
 ### Download original import artifact
 
-`--import-id` is the project version UUID that owns the active import provenance row (`GET /versions/{id}/import-source`). Requires an API key.
+`versions original` writes the document a version was imported from, byte for byte. Requires an API key.
 
 ```bash
-apiome spec download-original \
-  --import-id <version-uuid> \
-  --output ./artifacts/original.yaml
-
-apiome spec download-original \
-  --import-id <version-uuid> \
-  --output -
+apiome versions original payments-api 1.0.0 -o ./artifacts/original.yaml
+apiome versions original payments-api 1.0.0
 ```
 
 ## Development

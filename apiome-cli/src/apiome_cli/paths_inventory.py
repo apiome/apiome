@@ -1,4 +1,4 @@
-"""Helpers to load version paths, operations, and workflow steps from REST."""
+"""Helpers to load version paths and operations from REST."""
 
 from __future__ import annotations
 
@@ -11,10 +11,6 @@ from apiome_cli.client.http import RestClient
 from apiome_cli.client.list_response import fetch_list
 from apiome_cli.client.version_scope import version_paths_base
 from apiome_cli.exit_codes import EXIT_USAGE
-
-_WORKFLOW_NOT_SUPPORTED = (
-    "Workflow list/show is not available via the /v1 REST API yet."
-)
 
 
 def normalize_pathname(value: str) -> str:
@@ -42,11 +38,6 @@ def _encode_multi_params(
         for value in tag:
             pairs.append(("tag", value))
     return pairs
-
-
-def _workflow_not_supported() -> None:
-    typer.echo(_WORKFLOW_NOT_SUPPORTED, err=True)
-    raise typer.Exit(EXIT_USAGE)
 
 
 def fetch_version_paths(
@@ -271,44 +262,6 @@ def fetch_operation_responses(
         )
         result.append({"response": response_row, "contents": contents})
     return result
-
-
-def fetch_version_workflows(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    *,
-    fetch_all: bool = True,
-    limit: int = 50,
-) -> tuple[list[dict[str, Any]], int]:
-    """List workflows for a project version (not exposed on /v1 REST)."""
-    del client, tenant_slug, version_id, fetch_all, limit
-    _workflow_not_supported()
-    return [], 0
-
-
-def resolve_workflow_record(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    workflow_ref: str,
-) -> dict[str, Any]:
-    """Resolve a workflow by UUID or Arazzo ``workflow_id`` string."""
-    del client, tenant_slug, version_id, workflow_ref
-    _workflow_not_supported()
-    return {}
-
-
-def fetch_workflow_steps(
-    client: RestClient,
-    tenant_slug: str,
-    version_id: UUID,
-    workflow_id: UUID,
-) -> list[dict[str, Any]]:
-    """List ordered workflow steps for one version workflow."""
-    del client, tenant_slug, version_id, workflow_id
-    _workflow_not_supported()
-    return []
 
 
 def build_path_operation_rows(

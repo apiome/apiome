@@ -21,7 +21,6 @@ from apiome_cli.client.repos_files import (
 )
 from apiome_cli.client.tenant_scope import require_tenant_slug
 from apiome_cli.config import require_api_key
-from apiome_cli.exit_codes import EXIT_USAGE
 from apiome_cli.help_util import group_callback_without_subcommand
 from apiome_cli.output import (
     ListColumn,
@@ -37,8 +36,6 @@ app = typer.Typer(
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
-
-_NOT_SUPPORTED = "This repository command is not supported via the /v1 REST API yet."
 
 _REPOSITORY_PROVIDERS = frozenset({"github", "gitlab", "bitbucket", "public_url"})
 _REPOSITORY_STATUSES = frozenset({"pending", "scanning", "ready", "error", "archived"})
@@ -95,11 +92,6 @@ def _normalize_status_filter(value: str | None) -> str | None:
 
 def _format_optional_int(value: object) -> str:
     return "" if value is None else str(value)
-
-
-def _not_supported() -> None:
-    typer.echo(_NOT_SUPPORTED, err=True)
-    raise typer.Exit(EXIT_USAGE)
 
 
 _REPO_LIST_COLUMNS: tuple[ListColumn, ...] = (
@@ -249,7 +241,7 @@ def list_repository_files(
     if json_mode:
         emit_json({"total": total, "items": items})
     else:
-        emit_repository_files_table(items, total=total, show_closure=False)
+        emit_repository_files_table(items, total=total)
 
 
 @app.command("content")
@@ -277,45 +269,3 @@ def get_repository_file_content(
         return
     with open(output, "wb") as handle:
         handle.write(response.content)
-
-
-@app.command("add")
-def add_repository(ctx: typer.Context) -> None:
-    """Register a tenant repository (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()
-
-
-@app.command("scan")
-def scan_repository(ctx: typer.Context) -> None:
-    """Enqueue a repository branch scan (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()
-
-
-@app.command("inspect")
-def inspect_repository_file(ctx: typer.Context) -> None:
-    """Run content sniff on a repository file (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()
-
-
-@app.command("import")
-def import_repository_file(ctx: typer.Context) -> None:
-    """Import repository file(s) (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()
-
-
-@app.command("imports")
-def list_repository_imports(ctx: typer.Context) -> None:
-    """List repository import history (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()
-
-
-@app.command("verify")
-def verify_repository_files(ctx: typer.Context) -> None:
-    """Verify repository file trust (not exposed on /v1 REST)."""
-    del ctx
-    _not_supported()

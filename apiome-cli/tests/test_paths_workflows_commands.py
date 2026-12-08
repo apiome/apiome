@@ -353,12 +353,6 @@ def test_operations_show_json_mode(httpx_mock: object) -> None:
     assert payload["operation"]["id"] == _OPERATION_ID
 
 
-def test_workflows_command_removed_from_cli() -> None:
-    """Workflows are not registered after /v1 REST alignment."""
-    result = runner.invoke(app, ["workflows", "list", "--help"])
-    assert result.exit_code != EXIT_SUCCESS
-
-
 def test_paths_list_missing_project_exits_usage(httpx_mock: object) -> None:
     """Unknown project slug maps to a clear usage error."""
     httpx_mock.add_response(
