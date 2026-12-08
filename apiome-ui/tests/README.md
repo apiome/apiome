@@ -74,19 +74,38 @@ Imports all examples to ensure none fail
 
 ### Test Database
 
-The test suite uses a separate test database to avoid affecting production data:
+Most suites mock the database pool. The **real-PostgreSQL suites** run against a database migrated
+to head by the apiome-db CLI; each names the variable that holds its URL through
+`tests/helpers/database-suite.ts` (RCU-67, #7871):
 
-**Environment Variables:**
+| Suite | Variable |
+|---|---|
+| `action-guard-db.test.ts` | `ACTION_GUARD_TEST_DATABASE_URL` |
+| `import-staging-db.test.ts` | `IMPORT_STAGING_TEST_DATABASE_URL` |
+| `import-tenant-scope-db.test.ts` | `TENANT_SCOPE_TEST_DATABASE_URL` |
+
 ```bash
-TEST_POSTGRES_DB=apiome_test
-POSTGRES_HOST=localhost
-POSTGRES_PORT=5432
-POSTGRES_USER=postgres
-POSTGRES_PASSWORD=postgres
+createdb apiome_ui_test
+node apiome-db/dist/cli.js migrate --database-url postgresql://localhost:5432/apiome_ui_test
+U=postgresql://localhost:5432/apiome_ui_test
+ACTION_GUARD_TEST_DATABASE_URL=$U IMPORT_STAGING_TEST_DATABASE_URL=$U TENANT_SCOPE_TEST_DATABASE_URL=$U \
+  yarn workspace apiome-ui jest tests/action-guard-db.test.ts tests/import-staging-db.test.ts \
+  tests/import-tenant-scope-db.test.ts
 ```
 
-**Database Schema:**
-The test suite creates a `test_schema` with the necessary tables and automatically cleans up after tests.
+Without its variable a suite is skipped locally. CI sets `APIOME_UI_REQUIRE_DB_SUITES=1`, which turns
+a missing variable into a failure, and `tests/ci-gates.test.ts` checks that the workflow sets every
+variable a suite names. Each suite creates its own workspaces and users and removes what it wrote.
+
+### The session in tests
+
+`lib/auth/server-session` is not mapped to a stub for every suite. A component test (`*.test.tsx`)
+gets the signed-out stub (`tests/__mocks__/server-session.ts`) from `tests/setup.ts`; a server test
+(`*.test.ts`) gets the real module, so it must mock the session it runs as:
+
+```typescript
+jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
+```
 
 ### Adding New Tests
 
@@ -112,17 +131,20 @@ test('should import XX-feature-name.yaml', async () => {
 
 ### Continuous Integration
 
-Add to CI pipeline:
+`.github/workflows/apiome-ui.yml` runs on every pull request that touches apiome-ui (RCU-67, #7871):
 
-```yaml
-# .github/workflows/test.yml
-- name: Run Import Validation Tests
-  run: |
-    yarn install
-    yarn test import-validation --ci
-  env:
-    TEST_POSTGRES_DB: apiome_test
-```
+1. `yarn install --immutable` — a `yarn.lock` out of step with the `package.json` files fails.
+2. `yarn lint --max-warnings=0` — every rule is an error. The violations that existed when the gate
+   was switched on are listed in `eslint-suppressions.json`, so only a new one fails. After fixing
+   listed ones, run `yarn lint --prune-suppressions` and commit the smaller file; never run
+   `--suppress-all` to let a new violation through.
+3. The apiome-db migrations are applied to the job's PostgreSQL container, and the real-PostgreSQL
+   suites above run against it.
+4. `yarn test:coverage` — every suite, with the coverage floor in `jest.config.ts`
+   (`coverageThreshold`). Raise the floor as coverage grows; do not lower it to pass a pull request.
+5. `yarn build` with Next's production configuration.
+
+The browser suites run in their own workflows: see `e2e/README.md`.
 
 ### Troubleshooting
 

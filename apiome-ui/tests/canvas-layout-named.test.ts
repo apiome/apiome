@@ -1,5 +1,8 @@
 import { beforeEach, describe, expect, jest, test } from '@jest/globals';
 
+// The session this suite scripts (RCU-67, #7871: server tests no longer get it implicitly).
+jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
+
 jest.mock('../lib/db/db', () => {
   const query = jest.fn();
   return {

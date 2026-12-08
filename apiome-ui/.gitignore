@@ -20,6 +20,7 @@
 /playwright-report-catalog-exporter-journey/
 /playwright-report-a11y/
 /playwright-report-visual/
+/playwright-report-signed-out/
 /playwright/.cache/
 /test-results/
 /test-results-visual/

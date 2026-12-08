@@ -21,6 +21,9 @@
  */
 
 import fs from 'fs';
+
+// The session this suite scripts (RCU-67, #7871: server tests no longer get it implicitly).
+jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
 import path from 'path';
 import YAML from 'yaml';
 import { describe, test, expect, jest, beforeEach } from '@jest/globals';

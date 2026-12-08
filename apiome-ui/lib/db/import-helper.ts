@@ -2115,6 +2115,8 @@ export async function startImport(input: ImportJobInput) {
                 parentVersionUuid: parentVersionUuidTx ?? undefined,
                 projectSlug: input.project.slug,
                 pending: true,
+                // A project this import created is staged (hidden) until Accept (#7871).
+                stagedProject: !existingTx,
               }
             ),
           { maxAttempts: 3, initialDelayMs: 500, label: 'createVersion' }

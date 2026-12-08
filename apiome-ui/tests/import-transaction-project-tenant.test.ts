@@ -14,7 +14,12 @@ jest.mock('../lib/db/plan-entitlements', () => ({
   getPlanBlockMessageForNewVersion: jest.fn(async () => null),
 }));
 
-import { createVersionTx, isImportTargetProjectInTenant, isProjectInTenantTx } from '../lib/db/import-transaction';
+import {
+  createVersionTx,
+  isImportTargetProjectInTenant,
+  isProjectInTenantTx,
+  isStagedProjectInTenantTx,
+} from '../lib/db/import-transaction';
 
 const PROJECT = '11111111-1111-4111-8111-111111111111';
 const TENANT_A = '22222222-2222-4222-8222-222222222222';
@@ -77,5 +82,50 @@ describe('createVersionTx', () => {
     const res = JSON.parse(await createVersionTx(c, PROJECT, 'user-1', '1.0.0', '', '', { tenantId: TENANT_A }));
     expect(res).toEqual({ success: true, version: { id: 'v-1' } });
     expect(c.query.mock.calls[0][1]).toEqual([PROJECT, TENANT_A]);
+  });
+});
+
+/**
+ * RCU-67 (#7871): a transaction-mode import into a new project stages the project hidden
+ * (`deleted_at` set), so the live-project check above refused it and every new-project wizard
+ * import answered "Project not found". The staged check sees it — and only it.
+ */
+describe('isStagedProjectInTenantTx', () => {
+  test('matches a hidden project of the workspace that has no version yet', async () => {
+    const c = client([{}]);
+    await expect(isStagedProjectInTenantTx(c, PROJECT, TENANT_A)).resolves.toBe(true);
+    const [sql, params] = c.query.mock.calls[0];
+    expect(sql).toMatch(/p\.id = \$1 AND p\.tenant_id = \$2 AND p\.deleted_at IS NOT NULL/);
+    expect(sql).toMatch(/NOT EXISTS \(SELECT 1 FROM apiome\.versions v WHERE v\.project_id = p\.id\)/);
+    expect(params).toEqual([PROJECT, TENANT_A]);
+  });
+
+  test('no row means another workspace’s, a live, or a used project', async () => {
+    await expect(isStagedProjectInTenantTx(client([]), PROJECT, TENANT_A)).resolves.toBe(false);
+  });
+});
+
+describe('createVersionTx for a project the import staged', () => {
+  const STAGED = { tenantId: TENANT_A, pending: true, stagedProject: true };
+
+  test('inserts the staged version into the staged project', async () => {
+    const c = client([{}]);
+    const res = JSON.parse(await createVersionTx(c, PROJECT, 'user-1', '1.0.0', '', '', STAGED));
+    expect(res).toEqual({ success: true, version: { id: 'v-1' } });
+    expect(c.query.mock.calls[0][0]).toMatch(/p\.deleted_at IS NOT NULL/);
+    expect(c.query.mock.calls[0][1]).toEqual([PROJECT, TENANT_A]);
+  });
+
+  test('still refuses a staged project of another workspace', async () => {
+    const c = client([]);
+    const res = JSON.parse(await createVersionTx(c, PROJECT, 'user-1', '1.0.0', '', '', STAGED));
+    expect(res).toEqual({ success: false, error: 'Project not found' });
+    expect(c.query.mock.calls.some(([sql]) => /INSERT INTO apiome\.versions/.test(sql))).toBe(false);
+  });
+
+  test('ignores stagedProject on a live (not pending) import', async () => {
+    const c = client([{}]);
+    await createVersionTx(c, PROJECT, 'user-1', '1.0.0', '', '', { tenantId: TENANT_A, stagedProject: true });
+    expect(c.query.mock.calls[0][0]).toMatch(/deleted_at IS NULL/);
   });
 });

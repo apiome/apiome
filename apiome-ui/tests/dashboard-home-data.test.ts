@@ -23,6 +23,9 @@
  */
 
 import { getAuthSession } from './__mocks__/server-session';
+
+// The session this suite scripts (RCU-67, #7871: server tests no longer get it implicitly).
+jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
 import {
   ATTENTION_HREF,
   PROJECT_PIN_LIMIT,

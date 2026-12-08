@@ -6,6 +6,21 @@
 
 // Import React Testing Library setup
 import '@testing-library/jest-dom';
+import { expect, jest } from '@jest/globals';
+
+/*
+ * The signed-out session stub, for component tests only (RCU-67, #7871).
+ *
+ * A component test (`*.test.tsx`) renders screens whose server imports reach
+ * `lib/auth/server-session`; it gets `tests/__mocks__/server-session.ts` (`getAuthSession`
+ * resolves `null`) unless it mocks the module itself. A server test (`*.test.ts`) gets the real
+ * module, so a guard, an action or a route that reads the session must say which session it runs
+ * as — `jest.mock('../lib/auth/server-session', () => ({ getAuthSession: jest.fn() }))` — instead of
+ * silently running signed out.
+ */
+if (expect.getState().testPath?.endsWith('.tsx')) {
+  jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
+}
 import { configure } from '@testing-library/react';
 
 // The self-hosted CI runner is about ten times slower than a developer machine, so Testing Library's
