@@ -48,6 +48,9 @@ jobs:
     # DBP-1.12 (#7195): migrate an empty database and run the schema tests that need one — every
     # foreign key must have an index the referential check can use, or a reviewed entry in
     # apiome-db/test/foreign-key-index-allowlist.json.
+    # RDB-26 (#7795): run the whole suite here, not one file, so every `describe.skipIf(!SCHEMA_TEST_URL)`
+    # block runs (the `cli` job has no database and skips them). APIOME_DB_SCHEMA_TESTS_REQUIRED makes
+    # test/schema-test-database-guard.test.ts fail if the database URL is missing or not migrated.
     name: Schema checks on a migrated database
     runs-on: self-hosted
     timeout-minutes: 20
@@ -55,6 +58,7 @@ jobs:
       POSTGRES_DB: apiome_schema
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
+      APIOME_DB_SCHEMA_TESTS_REQUIRED: "1"
       PG_CONTAINER: apiome-db-schema-pg-${{ github.run_id }}-${{ github.run_attempt }}
     steps:
       - name: Checkout code
@@ -82,6 +86,7 @@ jobs:
                 --health-interval 5s --health-timeout 5s --health-retries 20 \
                 pgvector/pgvector:pg16-bookworm >/dev/null 2>docker-run.err; then
               echo "APIOME_DB_SCHEMA_TEST_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
+              echo "PG_HOST_PORT=${port}" >> "$GITHUB_ENV"
               started="yes"
               break
             fi
@@ -97,6 +102,30 @@ jobs:
           done
           docker logs "$PG_CONTAINER" || true
           exit 1
+
+      # The runner has no PostgreSQL client tools. pg_dump / pg_restore on PATH run the container's own
+      # (same server version), with the host port in a --dbname URL rewritten to the container's 5432.
+      # Used by the backup round trip in test/database-lifecycle.test.ts and the backup wrapper below.
+      - name: PostgreSQL client tools
+        run: |
+          set -euo pipefail
+          bin="$RUNNER_TEMP/pg-client-bin"
+          mkdir -p "$bin"
+          cat > "$bin/pg-container-tool" <<'SHIM'
+          #!/usr/bin/env bash
+          set -euo pipefail
+          tool="$(basename "$0")"
+          args=()
+          for a in "$@"; do
+            case "$a" in --dbname=*) a="${a/@localhost:${PG_HOST_PORT}\//@localhost:5432/}";; esac
+            args+=("$a")
+          done
+          exec docker exec -i "$PG_CONTAINER" "$tool" "${args[@]}"
+          SHIM
+          chmod +x "$bin/pg-container-tool"
+          ln -sf pg-container-tool "$bin/pg_dump"
+          ln -sf pg-container-tool "$bin/pg_restore"
+          echo "$bin" >> "$GITHUB_PATH"
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -114,28 +143,27 @@ jobs:
       - name: Migrate
         run: node apiome-db/dist/cli.js migrate --database-url "$APIOME_DB_SCHEMA_TEST_URL"
 
-      - name: Foreign-key index coverage
-        run: yarn workspace apiome-db vitest run test/foreign-key-index-coverage.test.ts
+      - name: Require the schema test database
+        run: |
+          test -n "${APIOME_DB_SCHEMA_TEST_URL:-}" || {
+            echo "APIOME_DB_SCHEMA_TEST_URL is empty: the database-backed tests would all be skipped." >&2
+            exit 1
+          }
+
+      # Every test, including the database-backed ones (foreign-key index coverage, the V428–V431 and
+      # V492 behaviour tests, and the migrate / seed / repair / clean / backup round trip). Two workers
+      # keep the shared runner and the 1 GiB database container responsive.
+      - name: apiome-db tests on the migrated database
+        run: yarn workspace apiome-db test --maxWorkers=2
 
       # RDB-2 (#7771): the production `backup` service runs this wrapper. Run it for real against the
-      # migrated database and require an artifact and its manifest. The runner has no pg_dump, so a
-      # stand-in on PATH runs the one in the Postgres container (same server version).
+      # migrated database and require an artifact and its manifest. pg_dump is the container's, through
+      # the "PostgreSQL client tools" step.
       - name: Scheduled backup wrapper writes an artifact
         run: |
           set -euo pipefail
           work="$(mktemp -d)"
-          mkdir "$work/bin" "$work/backups"
-          cat > "$work/bin/pg_dump" <<SHIM
-          #!/usr/bin/env bash
-          args=()
-          for a in "\$@"; do
-            case "\$a" in --dbname=*) a="--dbname=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:5432/${POSTGRES_DB}";; esac
-            args+=("\$a")
-          done
-          exec docker exec -i "$PG_CONTAINER" pg_dump "\${args[@]}"
-          SHIM
-          chmod +x "$work/bin/pg_dump"
-          PATH="$work/bin:$PATH" \
+          mkdir "$work/backups"
           APIOME_DB_URL="$APIOME_DB_SCHEMA_TEST_URL" \
           APIOME_BACKUP_DIR="$work/backups" \
           APIOME_BACKUP_KEY="$(openssl rand -hex 32)" \
