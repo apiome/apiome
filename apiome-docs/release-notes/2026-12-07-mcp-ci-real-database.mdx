@@ -1,0 +1,24 @@
+---
+slug: mcp-ci-real-database
+title: "MCP: CI tests the catalog SQL and the image before a merge"
+description: "apiome-mcp CI runs its database tests, Python 3.12 and an image smoke test on PRs."
+authors: [apiome]
+---
+
+**Fixed.** The apiome-mcp workflow started a database that was never migrated, so its 115 real-database tests were
+skipped on every run. It also tested Python 3.11 while the image ships 3.12, and built the image only after a merge.
+
+{/* truncate */}
+
+- CI now migrates a `pgvector` database with the apiome-db CLI and runs the real-database tests against it; a skipped
+  database test fails the run.
+- The tests run on Python 3.11 and 3.12.
+- Every pull request builds the image and smoke-tests it: an MCP `initialize` and a key-checked `tools/list` against a
+  migrated database.
+- Pushes to `develop` publish `:develop` and `:<version>-dev.<sha>` and no longer move `:latest` or `:<version>`,
+  which now name a `main` build only.
+- The `uv` version CI uses is pinned.
+- Three checks already failing on `main` pass again: four type errors in the spec search and tag tools, the MCP protocol
+  self-conformance gate (the client's SSRF guard refused the test's own `127.0.0.1` server), and a test that still
+  expected the session key stash RCM-4 removed (it now asserts the stash is ignored).
+- apiome-mcp 0.22.8.

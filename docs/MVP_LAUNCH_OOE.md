@@ -68,7 +68,7 @@ Tests that actually run, then delete dead code so later steps have less to fix.
 |---|---|---|---|---|---|---|
 | 37 | ☑ | [#7871](https://github.com/apiome/apiome/issues/7871) | RCU-67 | CI for apiome-ui: the sign-in journey gate is a no-op that reports success, ESLint never… | L | Do first: later fixes need these tests to exist. |
 | 38 | ☑ | [#7795](https://github.com/apiome/apiome/issues/7795) | RDB-26 | Four of the five database-backed tests never run in CI, and the rest of the suite asserts on… | M | |
-| 39 | ☐ | [#7662](https://github.com/apiome/apiome/issues/7662) | RCM-31 | CI never executes the catalog SQL, tests a different Python than it ships, builds the image… | M | |
+| 39 | ☑ | [#7662](https://github.com/apiome/apiome/issues/7662) | RCM-31 | CI never executes the catalog SQL, tests a different Python than it ships, builds the image… | M | |
 | 40 | ☐ | [#7766](https://github.com/apiome/apiome/issues/7766) | RMK-42 | CI tests a different Python than it ships, never builds the image on PRs, pushes mutable… | S | |
 | 41 | ☐ | [#7812](https://github.com/apiome/apiome/issues/7812) | RCU-8 | Admin console sign-in: rate limit bypass with a spoofed X-Forwarded-For, one shared… | M | Needed before job audit (#7919) can name an operator. |
 | 42 | ☐ | [#7887](https://github.com/apiome/apiome/issues/7887) | RDC-10 | apiome-rest: remove 51 definitions and one file that nothing references (about 855 lines) | XS | Pure deletion; no test changes. |

@@ -433,12 +433,15 @@ def test_the_key_can_arrive_in_request_meta() -> None:
     assert resolver.await_args.args[1] == AGENT_SECRET
 
 
-def test_the_key_can_arrive_through_the_http_bearer_stash() -> None:
+def test_a_key_stashed_in_session_state_is_not_used() -> None:
+    """RCM-4 (#7635): only the message in flight carries the key, never a session-opener stash."""
     mw, resolver, _ = _middleware()
     fc = _fc()
     fc.get_state = AsyncMock(return_value=AGENT_SECRET)
-    _dispatch(mw, "tools/list", SimpleNamespace(), AsyncMock(return_value=[]), headers={}, fc=fc)
-    assert resolver.await_args.args[1] == AGENT_SECRET
+    with pytest.raises(AgentAccessDeniedError) as exc:
+        _dispatch(mw, "tools/list", SimpleNamespace(), AsyncMock(return_value=[]), headers={}, fc=fc)
+    assert exc.value.reason == AgentAccessReason.KEY_MISSING
+    resolver.assert_not_awaited()
 
 
 def test_no_fastmcp_context_fails_closed() -> None:

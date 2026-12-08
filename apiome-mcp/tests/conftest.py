@@ -5,6 +5,9 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 from psycopg_pool import AsyncConnectionPool
 
+# RCM-31 (#7662): with APIOME_MCP_DB_TESTS_REQUIRED=1 (CI), a skipped `requires_database` test fails.
+from db_requirement import pytest_runtest_makereport  # noqa: F401
+
 
 def pytest_addoption(parser: pytest.Parser) -> None:
     """Register ``--update-golden``, which regenerates the AGX-1.4 golden toolsets.
