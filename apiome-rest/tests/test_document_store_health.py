@@ -447,11 +447,22 @@ class TestProbe:
 
 def _mint_admin_token(key: str = _ADMIN_SECRET) -> str:
     """A far-future super-admin session token (same recipe as the other admin route tests)."""
-    payload = {"v": 1, "sub": "admin", "iat": 0, "exp": 9_999_999_999_999}
+    payload = {
+        "v": 2,
+        "sub": "admin",
+        "jti": "6f1c1f2e-0d7a-4b8e-9a51-3f4c2b1d0e9a",
+        "iat": 0,
+        "exp": 9_999_999_999_999,
+    }
     encoded = base64.urlsafe_b64encode(json.dumps(payload).encode()).rstrip(b"=").decode()
     digest = hmac.new(key.encode(), encoded.encode(), sha256).digest()
     return f"{encoded}.{base64.urlsafe_b64encode(digest).rstrip(b'=').decode()}"
 
+
+@pytest.fixture(autouse=True)
+def _no_admin_session_revocations(monkeypatch):
+    """No database in these tests: no admin session has been signed out (RCU-8, #7812)."""
+    monkeypatch.setattr("app.admin_session.is_admin_session_revoked", lambda jti: False)
 
 @pytest.fixture
 def active_store():

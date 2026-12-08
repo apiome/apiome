@@ -6,6 +6,17 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.7] - 2026-12-07
+
+### Security
+- **A signed-out admin console session is refused (RCU-8, #7812).** OpenAPI 1.775.7. `require_super_admin`
+  (`/v1/admin/auth-providers`, `/v1/admin/sso/providers`, `/v1/admin/signup-policy`, `/v1/admin/document-store`,
+  `/v1/admin/users/{id}/two-factor/reset`) now accepts only version 2 admin session tokens, which carry a `jti`,
+  and refuses one whose `jti` is in `apiome.admin_session_revocations` (apiome-db V494), written by the console's
+  sign-out. Before, a copied `X-Admin-Session` stayed valid for the rest of its 8 hours. A failed lookup refuses
+  the token. New: `app.admin_session.read_admin_session_claims` and `is_admin_session_revoked`. Version 1 tokens
+  are refused, so operators sign in to the console again once. No REST route changed.
+
 ## [1.954.6] - 2026-12-07
 
 ### Security

@@ -37,7 +37,7 @@ export async function POST(
       { status: 401 }
     );
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return NextResponse.json(
       { success: false, error: 'Invalid or expired super-admin session.' },
       { status: 403 }

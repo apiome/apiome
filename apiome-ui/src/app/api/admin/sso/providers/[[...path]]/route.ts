@@ -28,7 +28,7 @@ async function adminToken(): Promise<{ token: string } | { response: NextRespons
       ),
     };
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return {
       response: NextResponse.json(
         { error: 'forbidden', message: 'Invalid or expired super-admin session.' },

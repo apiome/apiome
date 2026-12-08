@@ -16,7 +16,7 @@ export async function isAdminAuthenticated(): Promise<boolean> {
     const cookieStore = await cookies();
     const adminSession = cookieStore.get('admin_session');
 
-    return verifyAdminSessionToken(adminSession?.value);
+    return await verifyAdminSessionToken(adminSession?.value);
   } catch {
     return false;
   }

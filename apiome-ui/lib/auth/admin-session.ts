@@ -18,14 +18,24 @@
  *
  * With neither configured there is no key, so sessions can be neither minted nor
  * verified: the portal fails closed rather than falling back to an unsigned token.
+ *
+ * Revocation (RCU-8, #7812): every token carries a random `jti`. Signing out writes that id to
+ * `apiome.admin_session_revocations` ({@link revokeAdminSessionToken}), and
+ * {@link verifyAdminSessionToken} refuses a token whose id is there, so a copied cookie stops working
+ * at sign-out instead of living out its 8 hours. Tokens minted before the `jti` (version 1) are
+ * refused: they could never be revoked.
  */
-import { createHmac, timingSafeEqual } from 'crypto';
+import { createHmac, randomUUID, timingSafeEqual } from 'crypto';
+import { isAdminSessionRevoked, revokeAdminSession } from './admin-session-revocations';
 
 /** Session lifetime: 8 hours, matching the historical admin cookie timeout. */
 export const ADMIN_SESSION_MAX_AGE_MS = 8 * 60 * 60 * 1000;
 
-/** Payload version, so the format can evolve without silently accepting old shapes. */
-const ADMIN_SESSION_VERSION = 1;
+/**
+ * Payload version, so the format can evolve without silently accepting old shapes. Version 2 added
+ * the `jti` (RCU-8, #7812); version 1 tokens are refused.
+ */
+const ADMIN_SESSION_VERSION = 2;
 
 /** Fixed subject claim; the admin portal has exactly one principal. */
 const ADMIN_SESSION_SUBJECT = 'admin';
@@ -36,6 +46,8 @@ interface AdminSessionPayload {
   v: number;
   /** Subject — always {@link ADMIN_SESSION_SUBJECT}. */
   sub: string;
+  /** Token id (a random UUID), the key a sign-out revokes. */
+  jti: string;
   /** Issued-at, epoch milliseconds. */
   iat: number;
   /** Expiry, epoch milliseconds. */
@@ -113,6 +125,7 @@ export function createAdminSessionToken(now: number = Date.now()): string {
   const payload: AdminSessionPayload = {
     v: ADMIN_SESSION_VERSION,
     sub: ADMIN_SESSION_SUBJECT,
+    jti: randomUUID(),
     iat: now,
     exp: now + ADMIN_SESSION_MAX_AGE_MS,
   };
@@ -121,30 +134,41 @@ export function createAdminSessionToken(now: number = Date.now()): string {
   return `${encoded}.${sign(encoded, key)}`;
 }
 
+/** Shape of a UUID, the only `jti` this module mints (and the column type that stores it). */
+const JTI_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Claims of a verified token that callers need: its id and its expiry. */
+export interface AdminSessionClaims {
+  /** Token id; the key a sign-out revokes. */
+  jti: string;
+  /** Expiry, epoch milliseconds. */
+  exp: number;
+}
+
 /**
- * Verify a signed admin session token: signature first, then expiry.
+ * Check a token's signature, shape and expiry, without the revocation lookup.
  *
  * @param token The raw cookie value, or `undefined`/`null` when absent.
  * @param now Current time in epoch milliseconds (injectable for tests).
- * @returns `true` only when the signature is valid, the payload is well-formed
- *   for the current version, and the token has not expired.
+ * @returns The token's `jti` and `exp` when the signature is valid, the payload is well-formed for
+ *   the current version and the token has not expired; otherwise `null`.
  */
-export function verifyAdminSessionToken(
+export function readAdminSessionClaims(
   token: string | undefined | null,
   now: number = Date.now()
-): boolean {
+): AdminSessionClaims | null {
   if (!token) {
-    return false;
+    return null;
   }
 
   const key = resolveSigningKey();
   if (!key) {
-    return false;
+    return null;
   }
 
   const dot = token.indexOf('.');
   if (dot <= 0 || dot === token.length - 1) {
-    return false;
+    return null;
   }
 
   const encoded = token.slice(0, dot);
@@ -152,24 +176,74 @@ export function verifyAdminSessionToken(
 
   // Reject any tampered token before trusting a single byte of its payload.
   if (!signaturesMatch(signature, sign(encoded, key))) {
-    return false;
+    return null;
   }
 
   let payload: AdminSessionPayload;
   try {
     payload = JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
   } catch {
-    return false;
+    return null;
   }
 
   if (
+    !payload ||
+    typeof payload !== 'object' ||
     payload.v !== ADMIN_SESSION_VERSION ||
     payload.sub !== ADMIN_SESSION_SUBJECT ||
+    typeof payload.jti !== 'string' ||
+    !JTI_PATTERN.test(payload.jti) ||
     typeof payload.exp !== 'number' ||
     typeof payload.iat !== 'number'
   ) {
-    return false;
+    return null;
   }
 
-  return payload.exp > now;
+  return payload.exp > now ? { jti: payload.jti, exp: payload.exp } : null;
+}
+
+/**
+ * Verify a signed admin session token: signature, shape and expiry, then the revocation list.
+ *
+ * @param token The raw cookie value, or `undefined`/`null` when absent.
+ * @param now Current time in epoch milliseconds (injectable for tests).
+ * @returns `true` only when {@link readAdminSessionClaims} accepts the token and its `jti` has not
+ *   been signed out. A revocation lookup that fails (database down) returns `false`: fail closed.
+ */
+export async function verifyAdminSessionToken(
+  token: string | undefined | null,
+  now: number = Date.now()
+): Promise<boolean> {
+  const claims = readAdminSessionClaims(token, now);
+  if (!claims) {
+    return false;
+  }
+  try {
+    return !(await isAdminSessionRevoked(claims.jti));
+  } catch (error) {
+    console.error('Admin session revocation lookup failed; refusing the session:', error);
+    return false;
+  }
+}
+
+/**
+ * Sign a session out server-side: its `jti` goes on the revocation list until the token expires.
+ *
+ * A token that does not verify (absent, forged, expired) needs no revocation and is ignored.
+ *
+ * @param token The raw cookie value being signed out.
+ * @param now Current time in epoch milliseconds (injectable for tests).
+ * @returns `true` when a revocation was written, `false` when the token was not a live session.
+ *   Throws when the database write fails, so the caller can report that sign-out did not complete.
+ */
+export async function revokeAdminSessionToken(
+  token: string | undefined | null,
+  now: number = Date.now()
+): Promise<boolean> {
+  const claims = readAdminSessionClaims(token, now);
+  if (!claims) {
+    return false;
+  }
+  await revokeAdminSession(claims.jti, claims.exp);
+  return true;
 }

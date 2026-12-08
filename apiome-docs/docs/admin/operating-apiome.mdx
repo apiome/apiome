@@ -59,8 +59,10 @@ Every service reads its settings from environment variables. Each workspace ship
 | `apiome-db/.env.example` | Migrations |
 | `apiome-cli/.env.example` | The command-line client |
 
-The admin console's own settings — `ADMIN_PASSWORD` and `ADMIN_SESSION_SECRET` — are described on
-[The admin console](./admin-console.mdx).
+The admin console's own settings — `ADMIN_PASSWORD`, `ADMIN_SESSION_SECRET` and
+`APIOME_TRUSTED_PROXY_HOPS` — are described on [The admin console](./admin-console.mdx).
+`APIOME_TRUSTED_PROXY_HOPS` also sets the client address apiome-ui uses for its other sign-in and
+sign-up limits.
 
 ### Database connections
 
