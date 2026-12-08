@@ -51,29 +51,6 @@ psql -U your_user -d apiome -f 20260101-120000.sql
 \di apiome.path_tags*
 ```
 
-### Step 3: Run Automated Tests
-
-```bash
-# Run the comprehensive test suite
-psql -U your_user -d apiome -f /Users/kenji/Development/apiome/apiome-ui/tests/path-tags-test.sql
-```
-
-**Expected Output**:
-```
-NOTICE:  TEST 1: Assigning tags to path...
-NOTICE:    ✓ Tags assigned successfully
-NOTICE:  TEST 2: Querying tags for path...
-NOTICE:    ✓ Tags query successful
-NOTICE:  TEST 3: Testing unique constraint...
-NOTICE:    ✓ Unique constraint working - duplicate prevented
-NOTICE:  TEST 4: Testing tag replacement (transaction)...
-NOTICE:    ✓ Tag replacement successful
-NOTICE:  TEST 5: Removing a single tag...
-NOTICE:    ✓ Tag removal successful
-NOTICE:  TEST 6: Testing cascade delete...
-NOTICE:    ✓ Cascade delete working correctly
-```
-
 ## Code Implementation
 
 ### Database Functions (helper-paths.ts)
@@ -304,7 +281,6 @@ GROUP BY ap.id;
 
 ### Database
 - `apiome-db/scripts/20260101-120000.sql` - Migration script
-- `apiome-ui/tests/path-tags-test.sql` - Test suite
 
 ### Backend  
 - `apiome-ui/lib/db/helper-paths.ts` - Database functions

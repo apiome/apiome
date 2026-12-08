@@ -8023,28 +8023,7 @@ button.tfa-reset-notice__close > svg {
   opacity: 0.2;
 }
 
-/* Studio AI chat: indeterminate bar while assistant streams (#523) */
-@keyframes studio-chat-indeterminate-progress {
-  0% {
-    transform: translateX(-100%);
-  }
-  100% {
-    transform: translateX(400%);
-  }
-}
-
-.studio-chat-indeterminate-progress-fill {
-  animation: studio-chat-indeterminate-progress 1.25s var(--ease-in-out) infinite;
-}
-
 @media (prefers-reduced-motion: reduce) {
-  .studio-chat-indeterminate-progress-fill {
-    animation: none;
-    width: 100%;
-    transform: none;
-    opacity: 0.55;
-  }
-
   .projection-panel svg .motion-safe\:transition-colors,
   .projection-panel table .motion-safe\:transition-colors {
     transition: none !important;
@@ -16465,12 +16444,8 @@ button.tfa-reset-notice__close > svg {
   color: var(--fg-muted);
 }
 
-/* `LoadingState` takes a class rather than a height, so its two heights here
-   are named once instead of frozen at each call site. */
-.vdlg-min-h-block {
-  min-block-size: 10rem;
-}
-
+/* `LoadingState` takes a class rather than a height, so the height it needs here
+   is named once instead of frozen at each call site. */
 .vdlg-min-h-canvas {
   min-block-size: min(45vh, 24rem);
 }
@@ -27309,10 +27284,6 @@ button.cid-entity__head {
   color: var(--fg-muted);
 }
 
-.repo-det-note--tight {
-  margin-block-start: var(--space-1);
-}
-
 /* A card's own title. An `h3`/`h4` here rather than a `text-sm font-semibold`
    utility, because the unlayered `h3`/`h4` base rules outrank `@layer
    utilities` whatever the utility's specificity. */
@@ -30890,96 +30861,6 @@ button.cid-entity__head {
   color: var(--fg);
 }
 
-/* ---- Key/value rows ----------------------------------------------------
-   The mockup's `.kv-row`: a divided list used by the digest, the trust drift
-   alerts, the trust axes and the peer ranking. One rule, four panels. */
-.mcp-kv {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
-.mcp-kv__row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-  padding: var(--space-2) 0;
-  border-block-start: 1px solid var(--border);
-  font-size: var(--fs-sm);
-}
-
-.mcp-kv__row:first-child {
-  border-block-start: 0;
-}
-
-/* The axis name in the trust and peer lists. `rem`, not the mockup's 130px /
-   140px, so the column grows with the font-size preference. */
-.mcp-kv__term {
-  flex-shrink: 0;
-  inline-size: 9rem;
-  font-weight: 500;
-  color: var(--fg);
-}
-
-.mcp-kv__note {
-  flex: 1 1 12rem;
-  min-inline-size: 0;
-  font-size: var(--fs-xs);
-  color: var(--fg-muted);
-}
-
-/* ---- Matrix cells ------------------------------------------------------
-   The presence matrix and the safety-annotation matrix both draw a grid of
-   one-glyph cells. The mark carries a tone; the cell's own `sr-only` text
-   carries the same fact in words, because a coloured square is never the only
-   signal (DESIGN.md §6). */
-.mcp-matrix th,
-.mcp-matrix td {
-  text-align: center;
-}
-
-.mcp-matrix th:first-child,
-.mcp-matrix td:first-child {
-  text-align: start;
-}
-
-/* `em`, not the mockup's 22px: the mark scales with the table's own type. */
-.mcp-cell-mark {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 1.75em;
-  block-size: 1.75em;
-  border-radius: var(--r-sm);
-  font-size: var(--fs-2xs);
-  font-weight: 700;
-}
-
-/* Present: no fill at all, and the page's quiet ink. A capability that is
-   merely *still there* should not shout as loudly as one that arrived, and the
-   mockup's answer - the added tone at a third of its tint - puts an `-fg` ink
-   on a ground far weaker than the `-soft` it is calibrated against (1.5-3.2:1
-   in the seven appearances that inherit the light pairs; see
-   `.mcp-tone-figure`). The glyph is the difference: `+` arrived, dot is still
-   here, and each cell states which in its own `sr-only` text. */
-.mcp-cell-mark[data-mark='present'] {
-  color: var(--fg-muted);
-}
-
-/* Not declared / absent. The one surviving `--fg-faint` on this route, and
-   decorative: the legend and the cell's own `sr-only` label both say it. */
-.mcp-cell-mark[data-mark='absent'] {
-  color: var(--fg-faint);
-}
-
-/* Declared false - an outline, so "the server said no" reads differently from
-   "the server said nothing". */
-.mcp-cell-mark[data-mark='false'] {
-  box-shadow: inset 0 0 0 1px var(--border-strong);
-  font-weight: 500;
-  color: var(--fg-muted);
-}
-
 /* ---- Versions: the timeline beside the diff ---------------------------- */
 .mcp-versions {
   display: grid;
@@ -33256,24 +33137,6 @@ tr:focus-within .pub-url__glyph {
 }
 
 /* ---- The screen ---------------------------------------------------------- */
-.xstd-back {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-1);
-  margin-block-end: var(--space-2);
-  font-size: var(--fs-sm);
-  color: var(--accent-fg);
-}
-
-.xstd-back:hover {
-  text-decoration: underline;
-}
-
-.xstd-back > svg {
-  inline-size: var(--icon-rail);
-  block-size: var(--icon-rail);
-}
-
 /* The Export studio's page title (HIVE-11.11b): the icon sits in the title row, quiet, at the
    title's own scale — not as a tile above it. */
 .xstd-page-title {
@@ -33287,25 +33150,6 @@ tr:focus-within .pub-url__glyph {
   inline-size: 0.9em;
   block-size: 0.9em;
   color: var(--fg-subtle);
-}
-
-.xstd-title-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-}
-
-.xstd-subtitle {
-  margin-block-start: var(--space-1);
-  max-inline-size: 68ch;
-  font-size: var(--fs-md);
-  color: var(--fg-muted);
-}
-
-.xstd-subtitle strong {
-  color: var(--fg);
 }
 
 /* ---- The stepper --------------------------------------------------------- */
@@ -33525,10 +33369,6 @@ tr:focus-within .pub-url__glyph {
 .xstd-notice__grow {
   flex: 1 1 16rem;
   min-inline-size: 0;
-}
-
-.xstd-notice__title {
-  font-weight: 600;
 }
 
 /* ---- Step 1 · Source ----------------------------------------------------- */
@@ -33799,21 +33639,6 @@ tr:focus-within .pub-url__glyph {
   border-radius: var(--r-md);
   background: var(--bg-surface);
   box-shadow: inset 0 0 0 1px var(--ok), var(--shadow-sm);
-}
-
-.xstd-original__main {
-  display: flex;
-  align-items: flex-start;
-  gap: var(--space-3);
-  min-inline-size: 0;
-}
-
-.xstd-original__main > svg {
-  inline-size: 1.25rem;
-  block-size: 1.25rem;
-  flex-shrink: 0;
-  margin-block-start: 0.125rem;
-  color: var(--ok);
 }
 
 .xstd-original__title {
@@ -34761,13 +34586,6 @@ tr:focus-within .pub-url__glyph {
   box-shadow: inset 0 0 0 1px var(--border);
 }
 
-.xstd-map__lane-label {
-  fill: var(--fg-muted);
-  font-weight: 600;
-  text-transform: uppercase;
-  letter-spacing: 0.04em;
-}
-
 .xstd-map__snapshot {
   padding: 0.0625rem var(--space-2);
   border-radius: var(--r-full);
@@ -35555,15 +35373,6 @@ tr:focus-within .pub-url__glyph {
   box-shadow:
     inset 0 0 0 1px color-mix(in srgb, var(--danger) 38%, var(--border)),
     inset 3px 0 0 0 var(--danger);
-}
-
-/* The mockup pins this glyph column at 14px; a `ch` follows the scale. */
-.xstd-rt__glyph {
-  display: inline-block;
-  inline-size: 2ch;
-  text-align: center;
-  font-weight: 700;
-  color: var(--fg-muted);
 }
 
 .xstd-rt__unexplained-title {
@@ -44140,7 +43949,6 @@ a.apx-name:focus-visible,
   color: var(--rail-fg-muted-resolved);
   box-shadow: inset 0 0 0 1px color-mix(in srgb, color-mix(in srgb, white 14%, transparent) var(--rail-dark), transparent);
 }
-.rail .hive-kbd,
 .rail kbd {
   background: color-mix(in srgb, color-mix(in srgb, white 10%, transparent) var(--rail-dark), var(--bg-surface));
   color: var(--rail-fg-muted-resolved);
@@ -44180,24 +43988,6 @@ a.apx-name:focus-visible,
   font-weight: 700;
   letter-spacing: var(--track-tight);
 }
-.hive-display--xl {
-  font-size: var(--fs-5xl);
-  font-weight: 800;
-  letter-spacing: calc(var(--track-tight) * 1.75);
-}
-
-/* ---- layers — surfaces by depth, not borders --------------------------------
-   Three levels: the canvas, a raised card (soft shadow, no ring) and an inset well. The
-   stat strip becomes separate tiles; a table's toolbar folds into a tinted band inside the
-   card. `.hive-well` is the inset level for a panel inside a panel. */
-.hive-well {
-  background: color-mix(in srgb, var(--bg-subtle) 80%, var(--bg-surface));
-  border-radius: var(--r-md);
-}
-.hive-table-toolbar {
-  background: color-mix(in srgb, var(--bg-subtle) 60%, var(--bg-surface));
-}
-
 /* ---- color — format and status colour carry the page -------------------------
    A 3 px rule in the item's format colour on cards and rows; a hex avatar filled with it;
    an identity wash on a detail page's header; a hero band on Home; the selection in azure. */
@@ -47002,8 +46792,7 @@ tr[data-selected="true"] > td:first-child {
   color: var(--danger-fg);
 }
 
-.penv-verdict__reasons,
-.penv-supported__list {
+.penv-verdict__reasons {
   display: grid;
   gap: var(--space-1);
   margin: 0;

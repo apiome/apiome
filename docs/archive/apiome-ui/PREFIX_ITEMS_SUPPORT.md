@@ -106,16 +106,12 @@ if (schema.prefixItems && Array.isArray(schema.prefixItems)) {
 
 ### Test 1: Preprocessing Logic
 
-Created `tests/test-prefix-items-preprocessing.ts` to verify the conversion logic works correctly.
-
 **Result:** ✅ PASS
 - `prefixItems` correctly removed
 - `items` converted to array
 - `minItems` and `maxItems` set appropriately
 
 ### Test 2: json-schema-faker Integration
-
-Created `tests/test-jsf-integration.ts` to verify `json-schema-faker` can generate valid examples from the preprocessed schema.
 
 **Result:** ✅ PASS
 
@@ -224,8 +220,6 @@ Build a custom example generator that fully supports Draft 2020-12:
 ## Related Files
 
 - `src/app/components/ade/studio/ClassEditDialog.tsx` - Main implementation
-- `tests/test-prefix-items-preprocessing.ts` - Preprocessing test
-- `tests/test-jsf-integration.ts` - Integration test
 
 ## References
 

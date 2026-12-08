@@ -104,12 +104,7 @@ try {
 
 ## Testing
 
-Run the test file to verify template rendering:
-```bash
-node tests/test-arazzo-template.mjs
-```
-
-Expected output shows:
+A template rendering check showed:
 - Arazzo version: 1.0.1
 - Number of workflows: 2 (for test data)
 - Each workflow has 4 steps

@@ -97,13 +97,6 @@ Created comprehensive documentation:
    - Common use cases
    - Troubleshooting tips
 
-3. **Unit Tests**
-   - File: `/tests/test-extensions-editor.ts`
-   - Key validation tests
-   - Value parsing tests
-   - Schema integration tests
-   - OpenAPI compliance tests
-
 ## Technical Highlights
 
 ### Validation
@@ -195,15 +188,11 @@ Object.keys(formData.extensions).forEach(key => {
 3. `/docs/CLASS_EXTENSIONS_QUICK_REFERENCE.md`
    - User quick reference guide
 
-4. `/tests/test-extensions-editor.ts`
-   - Unit tests
-
 ## Testing Status
 
 ✅ Component compiles without errors
 ✅ TypeScript type checking passes
 ✅ Integration with ClassEditDialog complete
-✅ Unit tests created
 
 **Manual Testing Required:**
 - [ ] Create class with extensions
