@@ -14,7 +14,7 @@ configuration.
 |---|---|
 | CLI | `apiome mock run BUNDLE` |
 | Runtime | `apiome-mock run --bundle BUNDLE` (apiome-mock ≥ 0.3.0) |
-| Image | `ghcr.io/apiome/apiome-mock` — `linux/amd64`, `linux/arm64` |
+| Image | `ghcr.io/apiome/apiome-mock` — [how it is published](#publishing) |
 | Liveness | `GET /health` |
 | Readiness | `GET /ready` |
 | Conformance | `apiome-mock selftest` · `apiome-mock conformance --base-url URL` |
@@ -63,7 +63,20 @@ The image defaults `APIOME_MOCK_BUNDLE=/bundle/mock-bundle.json` and
 `APIOME_MOCK_HTTP_HOST=0.0.0.0`, so mounting a bundle at that path is all `run` needs. The same
 image still runs the hosted, database-backed mock as its default command (`serve`).
 
-Build it for every supported architecture:
+### Publishing
+
+CI builds the image on every pull request and runs `selftest` in it. It publishes `linux/amd64` only,
+to the project's own registry as `<registry>/apiome-mock`:
+
+| Push to | Tags |
+|---|---|
+| `main` | `<version>`, `latest`, `<commit sha>` |
+| `develop` | `develop`, `<version>-dev.<12-character sha>`, `<commit sha>` |
+
+A `<version>` tag is published once and never overwritten. `latest` moves with `main`.
+
+CI does not publish a multi-architecture image or the `ghcr.io/apiome/apiome-mock` name. Build both
+architectures by hand:
 
 ```bash
 apiome-mock/scripts/build-image.sh --push ghcr.io/apiome/apiome-mock:0.7.0

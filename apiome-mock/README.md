@@ -466,8 +466,13 @@ docker run --rm -p 8775:8775 -v "$PWD/mock-bundle.json:/bundle/mock-bundle.json:
   ghcr.io/apiome/apiome-mock:latest run
 docker run --rm ghcr.io/apiome/apiome-mock:latest selftest   # the image passes the corpus
 
-scripts/build-image.sh --push ghcr.io/apiome/apiome-mock:0.7.0   # linux/amd64 + linux/arm64
+scripts/build-image.sh --push ghcr.io/apiome/apiome-mock:0.7.0   # linux/amd64 + linux/arm64, by hand
 ```
+
+CI (`.github/workflows/apiome-mock.yml`) builds the image on every pull request and runs `selftest`
+in it. It publishes `linux/amd64` only, to the project registry: `main` pushes `<version>` (once,
+never overwritten), `latest` and the commit sha; `develop` pushes `develop`, `<version>-dev.<sha>`
+and the sha. Base images in the `Dockerfile` are pinned by digest.
 
 ## Development
 
@@ -486,3 +491,11 @@ uv run ruff format --check .
 uv run mypy -p apiome_mock
 uv run pytest
 ```
+
+The real-database tests skip unless `APIOME_MOCK_TEST_DATABASE_URL` names a scratch database migrated
+with apiome-db (they empty tables; never point them at one in use). CI sets it, and
+`APIOME_MOCK_DB_TESTS_REQUIRED=1` turns a skip into a failure.
+
+CI runs `uv lock --check`. The lock records the versions and dependencies of `apiome-rest` and
+`apiome-mcp`, so **run `uv lock` here whenever either of them (or apiome-mock) changes version or
+dependencies**.

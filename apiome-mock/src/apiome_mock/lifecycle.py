@@ -215,9 +215,7 @@ def _list_callbacks(compiled: CompiledSpec, dispatcher: CallbackDispatcher | Non
     )
 
 
-def _list_deliveries(
-    request: Request, dispatcher: CallbackDispatcher | None, scope: tuple[str, str, str]
-) -> Response:
+def _list_deliveries(request: Request, dispatcher: CallbackDispatcher | None, scope: tuple[str, str, str]) -> Response:
     """Serve the recent delivery records of this version only, newest last.
 
     Query parameters:

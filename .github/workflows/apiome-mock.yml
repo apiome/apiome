@@ -16,6 +16,12 @@ on:
       - 'mock-action/**'
       - 'docker-compose.yml'
       - 'docker-compose.env.example'
+      # RMK-42 (#7766): the test and image jobs migrate their databases with the apiome-db CLI.
+      - 'apiome-db/scripts/**'
+      - 'apiome-db/src/**'
+      - 'apiome-db/package.json'
+      - '.github/scripts/start-pgvector-ci.sh'
+      - '.github/scripts/push-immutable-tags.sh'
   pull_request:
     branches: [ main, develop ]
     paths:
@@ -31,69 +37,124 @@ on:
       - 'mock-action/**'
       - 'docker-compose.yml'
       - 'docker-compose.env.example'
+      # RMK-42 (#7766): the test and image jobs migrate their databases with the apiome-db CLI.
+      - 'apiome-db/scripts/**'
+      - 'apiome-db/src/**'
+      - 'apiome-db/package.json'
+      - '.github/scripts/start-pgvector-ci.sh'
+      - '.github/scripts/push-immutable-tags.sh'
   workflow_dispatch:
 
 jobs:
   test:
-    name: Lint, type-check and test apiome-mock
+    name: Lint, type-check and test apiome-mock (Python ${{ matrix.python }})
     runs-on: self-hosted
-    env:
-      APIOME_MOCK_DATABASE_URL: postgresql://postgres:postgres@localhost:55432/apiome_ci
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # RMK-42 (#7766): 3.12 is the Python the image ships (apiome-mock/Dockerfile); 3.11 is the
+        # floor of requires-python. Lint, format and mypy run once, on the 3.12 leg.
+        python: [ "3.11", "3.12" ]
 
-    services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: apiome_ci
-        ports:
-          - 55432:5432
-        options: >-
-          --health-cmd "pg_isready -U postgres -d apiome_ci"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
+    # RMK-42 (#7766): a pgvector database migrated by the apiome-db CLI. APIOME_MOCK_TEST_DATABASE_URL
+    # turns on the real-database tests, and APIOME_MOCK_DB_TESTS_REQUIRED makes any of them that
+    # skips fail the job (apiome-mock/tests/db_requirement.py).
+    env:
+      POSTGRES_DB: apiome_ci
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      APIOME_MOCK_DB_TESTS_REQUIRED: "1"
+      # Unique per run, attempt and leg so parallel/retried jobs never share a container name.
+      PG_CONTAINER: apiome-mock-pg-${{ github.run_id }}-${{ github.run_attempt }}-py${{ matrix.python }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
+      # A random free host port per run: a `services:` block's fixed port collides on the shared runner.
+      - name: Start PostgreSQL (pgvector) on a random free port
+        run: .github/scripts/start-pgvector-ci.sh "$PG_CONTAINER"
+
+      - name: Export the database URLs
+        run: |
+          url="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${PG_HOST_PORT}/${POSTGRES_DB}"
+          echo "APIOME_MOCK_DATABASE_URL=${url}" >> "$GITHUB_ENV"
+          echo "APIOME_MOCK_TEST_DATABASE_URL=${url}" >> "$GITHUB_ENV"
+
       - name: Validate Docker Compose specification
         run: docker compose config
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      # Only apiome-db's dependencies, not the whole monorepo's.
+      - name: Build the apiome-db migrator
+        run: |
+          yarn workspaces focus apiome-db
+          yarn workspace apiome-db build
+
+      - name: Migrate the test database
+        run: node apiome-db/dist/cli.js migrate --database-url "$APIOME_MOCK_TEST_DATABASE_URL"
+
+      - name: Require the test database
+        run: |
+          test -n "${APIOME_MOCK_TEST_DATABASE_URL:-}" || {
+            echo "APIOME_MOCK_TEST_DATABASE_URL is empty: the real-database tests would all be skipped." >&2
+            exit 1
+          }
 
       # Python comes from uv, not actions/setup-python: the CPython builds setup-python
       # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
       # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
       # required". uv's python-build-standalone builds are baseline x86-64.
+      # uv is pinned (RMK-42): a new uv release must not change a run without a commit.
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
         with:
-          version: "latest"
-          python-version: "3.11"
+          version: "0.13.9"
+          python-version: ${{ matrix.python }}
 
       - name: Set up Python
         run: uv python install
+
+      # RMK-42: `uv sync --frozen` installs whatever the lock says, stale or not. This fails when the
+      # lock no longer matches apiome-mock, apiome-mcp or apiome-rest (their versions included).
+      - name: Check the lockfile is current
+        run: uv lock --check
+        working-directory: apiome-mock
 
       - name: Install dependencies
         run: uv sync --frozen
         working-directory: apiome-mock
 
       - name: Ruff lint
+        if: matrix.python == '3.12'
         run: uv run ruff check .
         working-directory: apiome-mock
 
       - name: Ruff format check
+        if: matrix.python == '3.12'
         run: uv run ruff format --check .
         working-directory: apiome-mock
 
       - name: Mypy type check
+        if: matrix.python == '3.12'
         run: uv run mypy -p apiome_mock
         working-directory: apiome-mock
 
       - name: Run pytest
         run: uv run pytest
         working-directory: apiome-mock
+
+      - name: Stop PostgreSQL
+        if: always()
+        run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
 
   mock-action:
     name: Test the mock CI action
@@ -116,36 +177,62 @@ jobs:
         run: node --test tests/*.test.js
         working-directory: mock-action
 
-  publish-docker-image:
-    name: Build and push apiome-mock image
+  # RMK-42 (#7766): the image is built and runs the conformance corpus (`selftest`) on every pull
+  # request, not only after a merge, and is published only from a push to main or develop.
+  #
+  # Tags: main publishes `:<version>` (once — a version tag is never overwritten), `:latest` and
+  # `:<sha>`; develop publishes `:develop`, `:<version>-dev.<sha12>` and `:<sha>`, so `latest` and
+  # `<version>` only ever name a main build.
+  image:
+    name: Build, self-test and publish the apiome-mock image
     needs: test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: self-hosted
+    timeout-minutes: 30
     env:
       DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
       IMAGE_NAME: apiome-mock
+      # Unique per run and attempt, so parallel jobs never run each other's build.
+      SELFTEST_IMAGE: apiome-mock-selftest:${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Read package version
-        id: meta
+      - name: Image tags
+        id: tags
         working-directory: apiome-mock
         run: |
           set -euo pipefail
           version=$(grep -E '^version\s*=' pyproject.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          repo="${DOCKER_REGISTRY}/${IMAGE_NAME}"
+          release=""
+          case "${GITHUB_EVENT_NAME}:${GITHUB_REF}" in
+            push:refs/heads/main)
+              publish=true
+              release="${repo}:${version}"
+              tags="${repo}:latest
+          ${repo}:${GITHUB_SHA}" ;;
+            push:refs/heads/develop)
+              publish=true
+              tags="${repo}:develop
+          ${repo}:${version}-dev.${GITHUB_SHA::12}
+          ${repo}:${GITHUB_SHA}" ;;
+            *)
+              publish=false
+              tags="" ;;
+          esac
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+          echo "release=${release}" >> "$GITHUB_OUTPUT"
+          { echo "tags<<EOF"; printf '%s\n' "$tags"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          echo "version=${version} publish=${publish} release=${release}"
+          printf '%s\n' "$tags"
 
       - name: Set up Docker Buildx
         run: |
           chmod +x .github/scripts/setup-buildx-self-hosted.sh
           .github/scripts/setup-buildx-self-hosted.sh
-
-      - name: Log in to Docker registry
-        run: echo "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_USERNAME" --password-stdin
 
       - name: Build Docker image
         uses: docker/build-push-action@v7
@@ -158,14 +245,28 @@ jobs:
           provenance: false
           sbom: false
           tags: |
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.SELFTEST_IMAGE }}
+            ${{ steps.tags.outputs.release }}
+            ${{ steps.tags.outputs.tags }}
+
+      - name: Self-test the image
+        run: docker run --rm --memory 1g "$SELFTEST_IMAGE" selftest
+
+      - name: Log in to Docker registry
+        if: steps.tags.outputs.publish == 'true'
+        run: echo "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_USERNAME" --password-stdin
 
       - name: Push Docker image
+        if: steps.tags.outputs.publish == 'true'
+        env:
+          RELEASE: ${{ steps.tags.outputs.release }}
+          TAGS: ${{ steps.tags.outputs.tags }}
         run: |
-          chmod +x .github/scripts/docker-push-with-retry.sh
-          .github/scripts/docker-push-with-retry.sh \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest" \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          set -euo pipefail
+          refs=()
+          while IFS= read -r ref; do [ -n "$ref" ] && refs+=("$ref"); done <<< "$TAGS"
+          .github/scripts/push-immutable-tags.sh "$RELEASE" "${refs[@]}"
+
+      - name: Clean up
+        if: always()
+        run: docker image rm "$SELFTEST_IMAGE" >/dev/null 2>&1 || true

@@ -494,9 +494,10 @@ def create_app() -> FastAPI:
         if resolved is None:
             # No servable version (unknown project/version, bad key, disabled): not metered, not
             # audited; bounded by an address-keyed probe bucket instead (#7728, RMK-4).
-            return check_unresolved_probe(
-                request, tenant=tenant, project=project, version=version, settings=settings
-            ) or response
+            return (
+                check_unresolved_probe(request, tenant=tenant, project=project, version=version, settings=settings)
+                or response
+            )
         if limits is not None:
             record_mock_request(
                 pool=pool,
