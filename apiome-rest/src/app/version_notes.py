@@ -163,21 +163,3 @@ def validate_version_notes(
             f"Changelog exceeds maximum length ({limits.max_changelog_chars} characters)",
         )
     return sm, cl
-
-
-def extract_breaking_hints_from_changelog(changelog: Optional[str]) -> list[str]:
-    """
-    Lines in markdown changelog that look like breaking-change bullets, for downstream
-    docs (#746 / migration guides). Best-effort; does not parse full Markdown.
-    """
-    if not changelog:
-        return []
-    out: list[str] = []
-    for raw in changelog.splitlines():
-        line = raw.strip()
-        if not line:
-            continue
-        lower = line.lower().lstrip("-*•").strip()
-        if lower.startswith("breaking:") or lower.startswith("breaking "):
-            out.append(raw.strip())
-    return out

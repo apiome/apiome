@@ -59,17 +59,6 @@ The primitives table has been successfully preloaded with **36 industry-standard
   - Verification results
   - Next steps
 
-### 5. **Test Suite**
-- **Path**: `apiome-rest/test_iso_primitives_preload.py`
-- **Type**: Pytest test suite
-- **Tests**: 17 comprehensive tests
-- **Coverage**:
-  - Category validation
-  - Schema correctness
-  - Tag verification
-  - System primitive flags
-  - Enablement verification
-
 ---
 
 ## 🎯 Primitives by Category
@@ -232,13 +221,7 @@ curl -H "X-API-Key: YOUR_API_KEY" \
 
 ## 📋 Next Steps
 
-### 1. Verify Tests (Optional)
-```bash
-cd apiome-rest
-pytest test_iso_primitives_preload.py -v
-```
-
-### 2. Add to Documentation
+### 1. Add to Documentation
 - Update main README to reference available primitives
 - Link to `ISO_PRIMITIVES_QUICK_REFERENCE.md`
 - Include in API documentation
@@ -279,7 +262,6 @@ ORDER BY usage_count DESC;
 | `ISO_PRIMITIVES_PRELOAD.md` | Detailed reference for all 36 primitives |
 | `ISO_PRIMITIVES_QUICK_REFERENCE.md` | Quick lookup and examples |
 | `ISO_PRIMITIVES_IMPLEMENTATION_SUMMARY.md` | Technical implementation details |
-| `test_iso_primitives_preload.py` | Test suite and validation |
 
 ---
 

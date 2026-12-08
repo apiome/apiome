@@ -76,17 +76,6 @@ Description: NULL
 }
 ```
 
-## Testing
-Run the test suites to verify functionality:
-
-```bash
-# Unit tests for description logic
-python3 test_description.py
-
-# Integration tests with realistic scenarios
-python3 test_integration_description.py
-```
-
 ## Implementation Details
 
 ### Database Query

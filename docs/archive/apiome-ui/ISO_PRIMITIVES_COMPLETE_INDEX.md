@@ -104,34 +104,6 @@ Successfully preloaded the primitives table with **36 industry-standard ISO prim
 
 ---
 
-### Test Suite
-
-#### 6. Comprehensive Tests
-**File**: `apiome-rest/test_iso_primitives_preload.py`  
-**Size**: 8.5 KB  
-**Type**: Pytest Test Suite  
-**Tests**: 17 comprehensive tests
-
-**Test Coverage**:
-- String primitives (20 total)
-- Integer primitives (5 total)
-- Number primitives (4 total)
-- Array primitives (4 total)
-- Boolean, Object, Null primitives
-- Schema validation
-- Tag verification
-- System primitive flags
-- Enablement verification
-- Total count validation
-
-**Run Tests**:
-```bash
-cd apiome-rest
-pytest test_iso_primitives_preload.py -v
-```
-
----
-
 ## 📊 Preloaded Primitives Breakdown
 
 ### By Category
@@ -259,13 +231,6 @@ curl -H "X-API-Key: YOUR_API_KEY" \
 - Feature breakdown
 - Next steps
 
-### For Testing
-→ `test_iso_primitives_preload.py`
-- 17 comprehensive tests
-- Category validation
-- Schema verification
-- System primitive checks
-
 ### For Executive Overview
 → `PRELOAD_COMPLETION_SUMMARY.md`
 - Task completion status
@@ -343,7 +308,6 @@ GROUP BY t.id, t.slug;
 | `ISO_PRIMITIVES_QUICK_REFERENCE.md` | Quick lookup | 4.4 KB |
 | `ISO_PRIMITIVES_IMPLEMENTATION_SUMMARY.md` | Technical details | 7.4 KB |
 | `PRELOAD_COMPLETION_SUMMARY.md` | Executive summary | 7.0 KB |
-| `test_iso_primitives_preload.py` | Test suite | 8.5 KB |
 
 ### Migration File
 | File | Purpose | Size |

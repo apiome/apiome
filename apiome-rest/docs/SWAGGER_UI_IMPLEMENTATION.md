@@ -77,12 +77,6 @@ The endpoint generates a custom HTML page that:
 #### Updated Documentation
 - `docs/README.md` - Added Swagger UI endpoint section with examples
 
-### 4. Test Script
-Created `test_swagger_endpoint.py` - A verification script to test:
-- Required imports
-- App structure
-- Endpoint registration
-
 ## Usage Examples
 
 ### Public Version
@@ -160,8 +154,7 @@ Potential improvements for future iterations:
 ## Files Created
 
 1. `/Users/kenji/Development/apiome/apiome-rest/docs/swagger-ui-endpoint.md`
-2. `/Users/kenji/Development/apiome/apiome-rest/test_swagger_endpoint.py`
-3. `/Users/kenji/Development/apiome/apiome-rest/docs/SWAGGER_UI_IMPLEMENTATION.md` (this file)
+2. `/Users/kenji/Development/apiome/apiome-rest/docs/SWAGGER_UI_IMPLEMENTATION.md` (this file)
 
 ## Testing
 

@@ -73,14 +73,6 @@ GET /v1/arazzo/{tenant-slug}/{project-slug}/{version-slug}/{class-name}
 - Troubleshooting guide
 - Code snippets
 
-### 5. Tests
-
-**`test_arazzo_endpoints.py`** (new)
-- Endpoint registration tests
-- Spec format validation tests
-- Workflow structure tests
-- Step dependency tests
-
 ---
 
 ## Endpoint Parity Matrix
@@ -296,18 +288,6 @@ curl -H "Accept: application/yaml" \
 
 ## Testing
 
-### Unit Tests
-File: `test_arazzo_endpoints.py`
-
-**Test Coverage:**
-- ✅ Root endpoint includes Arazzo paths
-- ✅ Endpoints are registered (not 405)
-- ✅ Arazzo spec format validation
-- ✅ Class Arazzo spec format validation
-- ✅ Workflow structure validation
-- ✅ Step structure validation
-- ✅ Dependency chain validation
-
 ### Manual Testing
 ```bash
 # 1. Start server
@@ -334,7 +314,6 @@ curl http://localhost:8000/v1/arazzo/test/test/1.0.0 | jq .
 ### Created
 ```
 src/app/arazzo_generator.py          # Arazzo generation logic
-test_arazzo_endpoints.py             # Test suite
 README.md                            # Project documentation
 docs/ARAZZO_ENDPOINTS.md             # Full endpoint docs
 docs/ARAZZO_QUICK_REFERENCE.md       # Quick reference
@@ -451,12 +430,10 @@ Arazzo endpoints automatically stay in sync with:
 ### Resources
 - 📖 [Full Documentation](docs/ARAZZO_ENDPOINTS.md)
 - ⚡ [Quick Reference](docs/ARAZZO_QUICK_REFERENCE.md)
-- 🧪 [Test Suite](test_arazzo_endpoints.py)
 - 📘 [Arazzo Spec](https://spec.openapis.org/arazzo/latest.html)
 
 ### Getting Help
 - Check documentation first
-- Review test examples
 - Examine generated specs
 - Compare with OpenAPI endpoints
 

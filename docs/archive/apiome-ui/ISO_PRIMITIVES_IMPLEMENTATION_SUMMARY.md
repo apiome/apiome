@@ -27,17 +27,6 @@ Comprehensive documentation including:
 - Usage examples and API queries
 - Database metrics and performance notes
 
-### 3. Test File
-**Location**: `/Users/kenji/Development/apiome/apiome-rest/test_iso_primitives_preload.py`
-
-Test suite with 17 comprehensive tests covering:
-- All data type categories (string, integer, number, boolean, array, object, null)
-- Specific primitive validation (email, UUID, ISO 8601 dates, etc.)
-- Schema correctness verification
-- ISO-standard tagging
-- System primitive flags
-- Total count validation
-
 ## Preloaded Primitives Summary
 
 ### Distribution by Category
@@ -120,17 +109,11 @@ ORDER BY category, name;
 
 ## Next Steps
 
-1. **Testing**: Run the test suite with proper authentication setup:
-   ```bash
-   cd apiome-rest
-   pytest test_iso_primitives_preload.py -v
-   ```
+1. **Custom Extensions**: Users can add domain-specific primitives on top of these standards
 
-2. **Custom Extensions**: Users can add domain-specific primitives on top of these standards
+2. **Documentation**: Reference `ISO_PRIMITIVES_PRELOAD.md` in the main README
 
-3. **Documentation**: Reference `ISO_PRIMITIVES_PRELOAD.md` in the main README
-
-4. **Integration**: Update API documentation to reference available primitives
+3. **Integration**: Update API documentation to reference available primitives
 
 ## Files Modified/Created
 
@@ -138,7 +121,6 @@ ORDER BY category, name;
 |------|------|---------|
 | `20260124-140000.sql` | Migration | Main preload logic |
 | `ISO_PRIMITIVES_PRELOAD.md` | Documentation | Comprehensive reference |
-| `test_iso_primitives_preload.py` | Test Suite | Verification tests |
 
 ## Implementation Complete ✅
 

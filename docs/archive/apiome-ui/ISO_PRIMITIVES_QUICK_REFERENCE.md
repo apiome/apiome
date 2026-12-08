@@ -190,7 +190,6 @@ AND is_system = true;
 - **Migration**: `apiome-db/scripts/20260124-140000.sql`
 - **Documentation**: `ISO_PRIMITIVES_PRELOAD.md`
 - **Implementation**: `ISO_PRIMITIVES_IMPLEMENTATION_SUMMARY.md`
-- **Tests**: `apiome-rest/test_iso_primitives_preload.py`
 
 ## Key Points
 
@@ -206,6 +205,5 @@ AND is_system = true;
 ## Need Help?
 
 1. Check `ISO_PRIMITIVES_PRELOAD.md` for detailed information
-2. Review test file: `test_iso_primitives_preload.py`
-3. Query database directly for schema details
-4. Use REST API to explore available primitives
+2. Query database directly for schema details
+3. Use REST API to explore available primitives

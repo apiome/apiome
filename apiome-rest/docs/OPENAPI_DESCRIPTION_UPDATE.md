@@ -35,21 +35,7 @@ Updated the OpenAPI code generation to use the project description from the data
 - OpenAPI info.description uses the project's description field from the database
 - If no description exists (None, empty string, or whitespace), it defaults to: `"No description provided"`
 
-## Test Coverage
-Created comprehensive test suite (`test_description.py`) covering:
-1. ✓ Valid project description is used
-2. ✓ None defaults to "No description provided"
-3. ✓ Empty string defaults to "No description provided"
-4. ✓ Whitespace-only string defaults to "No description provided"
-5. ✓ Omitted parameter defaults to "No description provided"
-
-All tests pass successfully.
-
 ## Files Modified
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/database.py`
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/main.py`
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/openapi_generator.py`
-
-## Files Created
-- `/Users/kenji/Development/apiome/apiome-rest/test_description.py`
-
