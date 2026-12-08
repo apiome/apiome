@@ -157,8 +157,3 @@ def emit_repository_files_table(
 
     make_console().print(table)
     typer.echo(f"Showing {len(items)} of {total}")
-
-
-def preset_choices() -> Sequence[str]:
-    """Return sorted preset values for help text and tests."""
-    return tuple(sorted(_REPOSITORY_FILE_PRESETS))

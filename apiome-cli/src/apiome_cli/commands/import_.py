@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import copy
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -67,7 +66,6 @@ from apiome_cli.import_.detect import (
     DocumentKind,
     describe_document_format,
     detect_document_kind,
-    looks_like_json_schema_type,
     resolve_auto_import_command,
     unrecognized_auto_import_message,
     wrong_importer_message,
@@ -109,7 +107,6 @@ from apiome_cli.import_.publish import (
     TYPE_PUBLISH_FLAG_HELP,
     VISIBILITY_FLAG_HELP,
     resolve_publish_visibility,
-    resolve_type_publish_system,
 )
 from apiome_cli.import_.source import is_local_file_source
 from apiome_cli.import_.upload import (
@@ -200,19 +197,6 @@ def _coerce_publish_visibility(
     """Resolve ``--publish`` / ``--visibility`` to a REST API visibility value."""
     try:
         return resolve_publish_visibility(publish=publish, visibility=visibility)
-    except ValueError as exc:
-        typer.echo(str(exc), err=True)
-        raise typer.Exit(EXIT_USAGE) from exc
-
-
-def _coerce_type_publish_system(
-    *,
-    publish: str | None,
-    visibility: str | None,
-) -> bool | None:
-    """Resolve ``--publish`` / ``--visibility`` to a REST ``system`` flag."""
-    try:
-        return resolve_type_publish_system(publish=publish, visibility=visibility)
     except ValueError as exc:
         typer.echo(str(exc), err=True)
         raise typer.Exit(EXIT_USAGE) from exc
@@ -448,24 +432,6 @@ def _format_openapi_import_target(
         f"{target.name} @ {target.version} "
         f"({resolved_project_slug}/{resolved_version_slug})"
     )
-
-
-def _document_has_multi_type_defs(document: dict[str, Any]) -> bool:
-    """Return True when the document is a ``$defs`` type library without a concrete top-level type."""
-    return looks_like_json_schema_type(document)
-
-
-def _apply_type_description_override(
-    document: dict[str, Any],
-    *,
-    description: str | None,
-) -> dict[str, Any]:
-    """Return *document* with an optional top-level ``description`` override."""
-    if description is None:
-        return document
-    updated = copy.deepcopy(document)
-    updated["description"] = description
-    return updated
 
 
 @app.callback(invoke_without_command=True)

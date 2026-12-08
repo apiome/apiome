@@ -335,14 +335,6 @@ def unrecognized_auto_import_message(document: dict[str, Any]) -> str:
     )
 
 
-def type_library_importer_message() -> str:
-    """Build a stderr hint when ``import json-schema`` receives a type library."""
-    return (
-        "This file looks like a JSON Schema type library ($defs without top-level "
-        "properties). Use: apiome import json-schema-type <path>"
-    )
-
-
 def wrong_importer_message(
     detected: DocumentKind,
     *,
