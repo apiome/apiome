@@ -77,7 +77,7 @@ Tests that actually run, then delete dead code so later steps have less to fix.
 | 45 | ☑ | [#7879](https://github.com/apiome/apiome/issues/7879) | RDC-2 | apiome-cli: remove leftovers of the removed `data` and `types publish` commands and other… | S | |
 | 46 | ☑ | [#7889](https://github.com/apiome/apiome/issues/7889) | RDC-12 | apiome-rest: 18 test files at the package root (3,532 lines) are never collected; remove or… | XS | |
 | 47 | ☑ | [#7896](https://github.com/apiome/apiome/issues/7896) | RDC-19 | apiome-ui: remove the legacy sign-up sweep that runs at every start, orphan test scripts,… | S | Remove the legacy sign-up sweep before dropping its tables. |
-| 48 | ☐ | [#7880](https://github.com/apiome/apiome/issues/7880) | RDC-3 | apiome-db: drop eight tables no package reads or writes (`groups`, `group_classes`,… | S | Check production row counts first. |
+| 48 | ☑ | [#7880](https://github.com/apiome/apiome/issues/7880) | RDC-3 | apiome-db: drop eight tables no package reads or writes (`groups`, `group_classes`,… | S | Check production row counts first. |
 
 ## 3. Job handling
 
