@@ -18,8 +18,12 @@ on:
       - 'apiome-rest/tests/corpus_*.py'
       - 'docker-compose.yml'
       - 'docker-compose.env.example'
-      # test_agent_quotas.py pins the SQL of migration V272.
+      # test_agent_quotas.py pins the SQL of migration V272; the test job migrates its database with
+      # the apiome-db CLI and test_ci_postgres_service.py requires the head migration (RCM-31).
       - 'apiome-db/scripts/**'
+      - 'apiome-db/src/**'
+      - 'apiome-db/package.json'
+      - '.github/scripts/start-pgvector-ci.sh'
       # test_plan_check_queries.py pins the apiome-mcp statements in the plan check's query list.
       - 'apiome-db/plan-check/**'
       # The AGX-1.4 golden toolsets (tests/golden/toolsets) are compiled from the import
@@ -42,8 +46,12 @@ on:
       - 'apiome-rest/tests/corpus_*.py'
       - 'docker-compose.yml'
       - 'docker-compose.env.example'
-      # test_agent_quotas.py pins the SQL of migration V272.
+      # test_agent_quotas.py pins the SQL of migration V272; the test job migrates its database with
+      # the apiome-db CLI and test_ci_postgres_service.py requires the head migration (RCM-31).
       - 'apiome-db/scripts/**'
+      - 'apiome-db/src/**'
+      - 'apiome-db/package.json'
+      - '.github/scripts/start-pgvector-ci.sh'
       # test_plan_check_queries.py pins the apiome-mcp statements in the plan check's query list.
       - 'apiome-db/plan-check/**'
       # The AGX-1.4 golden toolsets (tests/golden/toolsets) are compiled from the import
@@ -51,103 +59,87 @@ on:
       - 'apiome-ui/examples/**'
   workflow_dispatch:
 
+
 jobs:
   test:
-    name: Lint, type-check and test apiome-mcp
+    name: Lint, type-check and test apiome-mcp (Python ${{ matrix.python }})
     runs-on: self-hosted
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        # RCM-31 (#7662): 3.12 is the Python the image ships (apiome-mcp/Dockerfile); 3.11 is the
+        # floor of requires-python. Lint, format and mypy run once, on the 3.12 leg.
+        python: [ "3.11", "3.12" ]
 
-    # PostgreSQL is started manually (see "Start PostgreSQL" below) instead of via
-    # a `services:` block. A service maps to a fixed host port, and on this shared
-    # self-hosted runner two concurrent runs binding the same host port collide
-    # ("port is already allocated"). Instead we bind a randomly chosen free port
-    # per run and tear the container down in an always() step.
+    # RCM-31 (#7662): a pgvector database migrated by the apiome-db CLI, not a bare postgres:16 that
+    # only `SELECT 1` used. APIOME_MCP_TEST_DATABASE_URL turns on the real-database tests
+    # (tests/test_spec_tools_db.py, tests/test_ci_postgres_service.py), and
+    # APIOME_MCP_DB_TESTS_REQUIRED makes any of them that skips fail the job
+    # (tests/db_requirement.py).
     env:
       POSTGRES_DB: apiome_ci
-      POSTGRES_HOST: localhost
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
-      # Unique per run+attempt so parallel/retried jobs never share a container name.
-      PG_CONTAINER: apiome-mcp-pg-${{ github.run_id }}-${{ github.run_attempt }}
+      APIOME_MCP_DB_TESTS_REQUIRED: "1"
+      # Unique per run, attempt and leg so parallel/retried jobs never share a container name.
+      PG_CONTAINER: apiome-mcp-pg-${{ github.run_id }}-${{ github.run_attempt }}-py${{ matrix.python }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Start PostgreSQL on a random free port
+      # A random free host port per run: a `services:` block's fixed port collides on the shared runner.
+      - name: Start PostgreSQL (pgvector) on a random free port
+        run: .github/scripts/start-pgvector-ci.sh "$PG_CONTAINER"
+
+      - name: Export the database URLs
         run: |
-          set -euo pipefail
-
-          pick_free_port() {
-            if command -v python3 >/dev/null 2>&1; then
-              python3 -c 'import socket; s=socket.socket(); s.bind(("", 0)); print(s.getsockname()[1]); s.close()'
-            else
-              while :; do
-                p=$(( (RANDOM % 20000) + 20000 ))
-                if ! (exec 3<>/dev/tcp/127.0.0.1/"$p") 2>/dev/null; then
-                  echo "$p"; return
-                fi
-              done
-            fi
-          }
-
-          started=""
-          for attempt in $(seq 1 10); do
-            port="$(pick_free_port)"
-            echo "Attempt ${attempt}: starting postgres on host port ${port}"
-            if docker run -d \
-                --name "$PG_CONTAINER" \
-                -e POSTGRES_DB="$POSTGRES_DB" \
-                -e POSTGRES_USER="$POSTGRES_USER" \
-                -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" \
-                -p "${port}:5432" \
-                --health-cmd "pg_isready -U postgres -d $POSTGRES_DB" \
-                --health-interval 10s \
-                --health-timeout 5s \
-                --health-retries 5 \
-                postgres:16 >/dev/null 2>docker-run.err; then
-              echo "POSTGRES_PORT=${port}" >> "$GITHUB_ENV"
-              echo "APIOME_MCP_DATABASE_URL=postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@${POSTGRES_HOST}:${port}/${POSTGRES_DB}" >> "$GITHUB_ENV"
-              echo "Started container ${PG_CONTAINER} on host port ${port}"
-              started="yes"
-              break
-            fi
-            echo "Could not bind port ${port}:"; cat docker-run.err || true
-            docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
-            sleep 1
-          done
-
-          if [ -z "$started" ]; then
-            echo "Failed to start PostgreSQL on a free port after 10 attempts" >&2
-            exit 1
-          fi
-
-      - name: Wait for PostgreSQL to be healthy
-        run: |
-          set -euo pipefail
-          for i in $(seq 1 30); do
-            status="$(docker inspect --format '{{.State.Health.Status}}' "$PG_CONTAINER" 2>/dev/null || echo unknown)"
-            echo "Health check ${i}: ${status}"
-            if [ "$status" = "healthy" ]; then
-              exit 0
-            fi
-            sleep 2
-          done
-          echo "PostgreSQL did not become healthy in time" >&2
-          docker logs "$PG_CONTAINER" || true
-          exit 1
+          url="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${PG_HOST_PORT}/${POSTGRES_DB}"
+          echo "APIOME_MCP_DATABASE_URL=${url}" >> "$GITHUB_ENV"
+          echo "APIOME_MCP_TEST_DATABASE_URL=${url}" >> "$GITHUB_ENV"
 
       - name: Validate Docker Compose specification
         run: docker compose config
+
+      # The AGX-1.4 golden toolset suite compiles every corpus entry, and the protobuf /
+      # connectrpc (buf), asyncapi (asyncapi-parser), typescript-types
+      # (typescript-types-extractor) and zod (zod-schema-extractor) entries skip without their
+      # bundled tool. Node also runs the apiome-db migrator below.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      # Only apiome-db's dependencies, not the whole monorepo's.
+      - name: Build the apiome-db migrator
+        run: |
+          yarn workspaces focus apiome-db
+          yarn workspace apiome-db build
+
+      - name: Migrate the test database
+        run: node apiome-db/dist/cli.js migrate --database-url "$APIOME_MCP_TEST_DATABASE_URL"
+
+      - name: Require the test database
+        run: |
+          test -n "${APIOME_MCP_TEST_DATABASE_URL:-}" || {
+            echo "APIOME_MCP_TEST_DATABASE_URL is empty: the real-database tests would all be skipped." >&2
+            exit 1
+          }
 
       # Python comes from uv, not actions/setup-python: the CPython builds setup-python
       # downloads for Ubuntu 26.04 declare `x86 ISA needed: x86-64-v3`, which the self-hosted
       # runner's vCPU does not provide, so they abort with "CPU ISA level is lower than
       # required". uv's python-build-standalone builds are baseline x86-64.
+      # uv is pinned (RCM-31): a new uv release must not change a run without a commit.
       - name: Install uv
         uses: astral-sh/setup-uv@v10.3.3
         with:
-          version: "latest"
-          python-version: "3.11"
+          version: "0.13.9"
+          python-version: ${{ matrix.python }}
 
       - name: Set up Python
         run: uv python install
@@ -156,29 +148,24 @@ jobs:
         run: uv sync --frozen
         working-directory: apiome-mcp
 
-      # The AGX-1.4 golden toolset suite compiles every corpus entry, and the protobuf /
-      # connectrpc (buf), asyncapi (asyncapi-parser), typescript-types
-      # (typescript-types-extractor) and zod (zod-schema-extractor) entries skip without their
-      # bundled tool. Install the pinned toolchain into apiome-rest/.tools, where the editable
-      # apiome-rest resolves it, so the drift gate covers the whole corpus.
-      - name: Set up Node
-        uses: actions/setup-node@v7
-        with:
-          node-version: lts/*
-
+      # Installs the pinned toolchain into apiome-rest/.tools, where the editable apiome-rest
+      # resolves it, so the drift gate covers the whole corpus.
       - name: Install the corpus toolchain (buf, the required Node tools and the CUE/Pkl/Dhall evaluators)
         run: ./scripts/install_dev_toolchain.sh buf asyncapi-parser typescript-types-extractor zod-schema-extractor dbml-validator prisma-validator cue pkl dhall
         working-directory: apiome-rest
 
       - name: Ruff lint
+        if: matrix.python == '3.12'
         run: uv run ruff check .
         working-directory: apiome-mcp
 
       - name: Ruff format check
+        if: matrix.python == '3.12'
         run: uv run ruff format --check .
         working-directory: apiome-mcp
 
       - name: Mypy type check
+        if: matrix.python == '3.12'
         run: uv run mypy -p apiome_mcp
         working-directory: apiome-mcp
 
@@ -195,39 +182,69 @@ jobs:
 
       - name: Stop PostgreSQL
         if: always()
-        run: |
-          docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
+        run: docker rm -f "$PG_CONTAINER" >/dev/null 2>&1 || true
 
-  publish-docker-image:
-    name: Build and push apiome-mcp image
+  # RCM-31 (#7662): the image is built and smoke-tested on every pull request, not only after a merge,
+  # and published only from a push to main or develop. The smoke runs the image against a migrated
+  # database: apiome-mcp/scripts/image_smoke.py seeds an MCP API key with the image's own code, then
+  # sends `initialize` and the key-gated `tools/list` over HTTP.
+  #
+  # Tags: main publishes `:<version>`, `:latest` and `:<sha>`; develop publishes `:develop`,
+  # `:<version>-dev.<sha12>` and `:<sha>`, so `latest` and `<version>` only ever name a main build.
+  image:
+    name: Build, smoke-test and publish the apiome-mcp image
     needs: test
-    if: github.event_name == 'push' && (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/develop')
     runs-on: self-hosted
+    timeout-minutes: 30
     env:
       DOCKER_REGISTRY: ${{ secrets.DOCKER_REGISTRY }}
       DOCKER_USERNAME: ${{ secrets.DOCKER_USERNAME }}
       DOCKER_PASSWORD: ${{ secrets.DOCKER_PASSWORD }}
       IMAGE_NAME: apiome-mcp
+      POSTGRES_DB: apiome_smoke
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      # Unique per run and attempt: the containers, the network and the local image tag.
+      PG_CONTAINER: apiome-mcp-smoke-pg-${{ github.run_id }}-${{ github.run_attempt }}
+      MCP_CONTAINER: apiome-mcp-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+      SMOKE_NETWORK: apiome-mcp-smoke-${{ github.run_id }}-${{ github.run_attempt }}
+      SMOKE_IMAGE: apiome-mcp-smoke:${{ github.run_id }}-${{ github.run_attempt }}
 
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
 
-      - name: Read package version
-        id: meta
+      - name: Image tags
+        id: tags
         working-directory: apiome-mcp
         run: |
           set -euo pipefail
           version=$(grep -E '^version\s*=' pyproject.toml | head -1 | sed -E 's/.*"([^"]+)".*/\1/')
-          echo "version=${version}" >> "$GITHUB_OUTPUT"
+          repo="${DOCKER_REGISTRY}/${IMAGE_NAME}"
+          case "${GITHUB_EVENT_NAME}:${GITHUB_REF}" in
+            push:refs/heads/main)
+              publish=true
+              tags="${repo}:${version}
+          ${repo}:latest
+          ${repo}:${GITHUB_SHA}" ;;
+            push:refs/heads/develop)
+              publish=true
+              tags="${repo}:develop
+          ${repo}:${version}-dev.${GITHUB_SHA::12}
+          ${repo}:${GITHUB_SHA}" ;;
+            *)
+              publish=false
+              tags="" ;;
+          esac
+          echo "publish=${publish}" >> "$GITHUB_OUTPUT"
+          { echo "tags<<EOF"; printf '%s\n' "$tags"; echo "EOF"; } >> "$GITHUB_OUTPUT"
+          echo "version=${version} publish=${publish}"
+          printf '%s\n' "$tags"
 
       - name: Set up Docker Buildx
         run: |
           chmod +x .github/scripts/setup-buildx-self-hosted.sh
           .github/scripts/setup-buildx-self-hosted.sh
-
-      - name: Log in to Docker registry
-        run: echo "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_USERNAME" --password-stdin
 
       - name: Build Docker image
         uses: docker/build-push-action@v7
@@ -240,14 +257,69 @@ jobs:
           provenance: false
           sbom: false
           tags: |
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest
-            ${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}
+            ${{ env.SMOKE_IMAGE }}
+            ${{ steps.tags.outputs.tags }}
+
+      - name: Start the smoke database
+        run: |
+          docker network create "$SMOKE_NETWORK" >/dev/null
+          .github/scripts/start-pgvector-ci.sh "$PG_CONTAINER" "$SMOKE_NETWORK"
+
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version: lts/*
+
+      - name: Enable Corepack and set Yarn to 4.12.0
+        run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
+
+      - name: Migrate the smoke database
+        run: |
+          yarn workspaces focus apiome-db
+          yarn workspace apiome-db build
+          node apiome-db/dist/cli.js migrate \
+            --database-url "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${PG_HOST_PORT}/${POSTGRES_DB}"
+
+      - name: Seed an MCP API key with the image
+        run: |
+          set -euo pipefail
+          key="$(docker run -i --rm --network "$SMOKE_NETWORK" "$SMOKE_IMAGE" \
+            python - seed --database-url "postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}" \
+            < apiome-mcp/scripts/image_smoke.py)"
+          echo "::add-mask::${key}"
+          echo "SMOKE_KEY=${key}" >> "$GITHUB_ENV"
+
+      - name: Start the image
+        run: |
+          docker run -d --name "$MCP_CONTAINER" --network "$SMOKE_NETWORK" --network-alias mcp --memory 1g \
+            -e APIOME_MCP_DATABASE_URL="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}" \
+            -e APIOME_MCP_INTERNAL_SECRET="$(openssl rand -hex 24)" \
+            "$SMOKE_IMAGE"
+
+      - name: Smoke test (initialize + tools/list)
+        run: |
+          docker run -i --rm --network "$SMOKE_NETWORK" "$SMOKE_IMAGE" \
+            python - check --url http://mcp:8765 --key "$SMOKE_KEY" < apiome-mcp/scripts/image_smoke.py \
+            || { docker logs "$MCP_CONTAINER" || true; exit 1; }
+
+      - name: Log in to Docker registry
+        if: steps.tags.outputs.publish == 'true'
+        run: echo "$DOCKER_PASSWORD" | docker login "$DOCKER_REGISTRY" -u "$DOCKER_USERNAME" --password-stdin
 
       - name: Push Docker image
+        if: steps.tags.outputs.publish == 'true'
+        env:
+          TAGS: ${{ steps.tags.outputs.tags }}
         run: |
+          set -euo pipefail
+          refs=()
+          while IFS= read -r ref; do [ -n "$ref" ] && refs+=("$ref"); done <<< "$TAGS"
           chmod +x .github/scripts/docker-push-with-retry.sh
-          .github/scripts/docker-push-with-retry.sh \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.meta.outputs.version }}" \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:latest" \
-            "${{ env.DOCKER_REGISTRY }}/${{ env.IMAGE_NAME }}:${{ github.sha }}"
+          .github/scripts/docker-push-with-retry.sh "${refs[@]}"
+
+      - name: Clean up
+        if: always()
+        run: |
+          docker rm -f "$MCP_CONTAINER" "$PG_CONTAINER" >/dev/null 2>&1 || true
+          docker network rm "$SMOKE_NETWORK" >/dev/null 2>&1 || true
+          docker image rm "$SMOKE_IMAGE" >/dev/null 2>&1 || true

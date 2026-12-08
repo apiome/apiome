@@ -219,14 +219,15 @@ async def build_spec_list_tags_response(
         if not is_unrestricted_predicate(access_sql):
             # A scoped key counts only its own revisions' tags, paged from that fresh histogram.
             scoped = await _scoped_histogram(pool, access_sql, access_params)
-            start = 0
+            first = 0
             if decoded is not None:
-                start = next((i + 1 for i, row in enumerate(scoped) if row == (decoded[1], decoded[0])), None)
-                if start is None:
-                    start = sum(
-                        1 for tag, cnt in scoped if cnt > decoded[0] or (cnt == decoded[0] and tag <= decoded[1])
-                    )
-            return _page_response(scoped[start : start + lim + 1], lim)
+                found = next((i + 1 for i, row in enumerate(scoped) if row == (decoded[1], decoded[0])), None)
+                first = (
+                    found
+                    if found is not None
+                    else sum(1 for tag, cnt in scoped if cnt > decoded[0] or (cnt == decoded[0] and tag <= decoded[1]))
+                )
+            return _page_response(scoped[first : first + lim + 1], lim)
 
     rows = TAG_HISTOGRAM_CACHE.rows()
     if rows is None:

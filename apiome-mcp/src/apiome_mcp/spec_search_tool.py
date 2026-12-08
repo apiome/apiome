@@ -195,7 +195,8 @@ async def build_spec_search_response(
     lim = _clamp_limit(limit)
     decoded = decode_spec_search_cursor(cursor)
 
-    access_sql, access_params = "TRUE", {}
+    access_sql: str = "TRUE"
+    access_params: dict[str, Any] = {}
     if auth_ctx is not None:
         access_sql, access_params = build_mcp_scope_named_predicate(
             auth_ctx, tenant_column="p.tenant_id", project_column="v.project_id"

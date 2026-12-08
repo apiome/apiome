@@ -230,6 +230,26 @@ From the **repository root**, **`docker compose up --build --wait`** starts Post
 Multi-stage **`Dockerfile`** in this directory: build from repo root with  
 **`docker build -f apiome-mcp/Dockerfile .`**. Includes non-root user, **`GET /health`**, and **`HEALTHCHECK`**.
 
+CI (**`.github/workflows/apiome-mcp.yml`**) builds the image on every pull request and smoke-tests it against a migrated
+database: **`scripts/image_smoke.py`** seeds an MCP API key with the image's own code, then sends **`initialize`** and
+**`tools/list`**. Pushes to **`main`** publish **`:<version>`**, **`:latest`** and **`:<sha>`**; pushes to **`develop`**
+publish **`:develop`**, **`:<version>-dev.<sha12>`** and **`:<sha>`**.
+
+### Tests
+
+**`uv run pytest`** from **`apiome-mcp/`**. Tests marked **`requires_database`** (**`tests/test_spec_tools_db.py`**,
+**`tests/test_ci_postgres_service.py`**) need **`APIOME_MCP_TEST_DATABASE_URL`** to name a migrated, disposable database
+with **`pgvector`**, and skip without it:
+
+```bash
+createdb apiome_mcp_test
+node ../apiome-db/dist/cli.js migrate --database-url postgresql://localhost/apiome_mcp_test
+APIOME_MCP_TEST_DATABASE_URL=postgresql://localhost/apiome_mcp_test uv run pytest
+```
+
+CI runs the suite on Python 3.11 and 3.12 (the image's) against such a database, with
+**`APIOME_MCP_DB_TESTS_REQUIRED=1`**: a skipped **`requires_database`** test fails the run.
+
 ---
 
 ## Configuration

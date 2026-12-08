@@ -1,8 +1,9 @@
 """DBP-1.22 (#7205) on a real database: budgets, plans' results and parity with the old tools.
 
 Skipped unless ``APIOME_MCP_TEST_DATABASE_URL`` names a **migrated, disposable** PostgreSQL
-database with the ``vector`` extension (the workflow's service database is not migrated, so CI
-skips these; the SQL they cover is also pinned by ``apiome-db``'s plan check and schema tests)::
+database with the ``vector`` extension. CI (``.github/workflows/apiome-mcp.yml``) migrates a
+``pgvector`` database with the apiome-db CLI and sets ``APIOME_MCP_DB_TESTS_REQUIRED=1``, so there a
+skip fails the run (RCM-31, #7662; see ``tests/db_requirement.py``). Locally::
 
     createdb apiome_t7205
     node ../apiome-db/dist/cli.js migrate --database-url postgresql://localhost/apiome_t7205
@@ -59,7 +60,10 @@ from spec_db_fixture import cluster_vector, seed_catalog, seed_spec
 
 DATABASE_URL = os.environ.get("APIOME_MCP_TEST_DATABASE_URL")
 
-pytestmark = pytest.mark.skipif(not DATABASE_URL, reason="set APIOME_MCP_TEST_DATABASE_URL to a migrated database")
+pytestmark = [
+    pytest.mark.requires_database,
+    pytest.mark.skipif(not DATABASE_URL, reason="set APIOME_MCP_TEST_DATABASE_URL to a migrated database"),
+]
 
 
 # ==================================================================================================

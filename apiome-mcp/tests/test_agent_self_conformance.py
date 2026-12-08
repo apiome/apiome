@@ -115,7 +115,11 @@ def _offer_order(offered: str) -> tuple[str, ...]:
 async def _discover(base_url: str, offered: str) -> tuple[str, ConformanceReport]:
     """Discover ``/agent/mcp`` offering ``offered``; return the negotiated version and the gated report."""
     recorder = TranscriptRecorder()
-    async with StreamableHttpTransport(url=f"{base_url}/agent/mcp", headers=AUTH, transcript=recorder) as transport:
+    # The server under test is this test's own uvicorn on 127.0.0.1: a trusted endpoint, so the
+    # client's SSRF guard (RCH-6, #7529) is told to allow the loopback host.
+    async with StreamableHttpTransport(
+        url=f"{base_url}/agent/mcp", headers=AUTH, transcript=recorder, allow_private_network=True
+    ) as transport:
         initialize = await initialize_session(transport, supported_versions=_offer_order(offered))
         listings = await discover_listings(transport, initialize.capabilities)
     surface = DiscoverySurface.from_discovery(initialize, listings)
@@ -151,7 +155,9 @@ def test_unserved_handshake_offer_is_counter_offered_not_echoed(base_url: str) -
     """The SDK alone would agree to 2024-11-05; the runtime answers its latest handshake revision."""
 
     async def run() -> None:
-        async with StreamableHttpTransport(url=f"{base_url}/agent/mcp", headers=AUTH) as transport:
+        async with StreamableHttpTransport(
+            url=f"{base_url}/agent/mcp", headers=AUTH, allow_private_network=True
+        ) as transport:
             await initialize_session(transport, supported_versions=("2024-11-05",))
 
     with pytest.raises(McpVersionNegotiationError) as info:
