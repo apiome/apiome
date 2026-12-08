@@ -115,13 +115,6 @@ const PRELUDES = [
   '.mcp-menu__item[data-disabled]',
   '.mcp-menu__note',
   '.mcp-menu__error',
-  // Shared marks
-  '.mcp-kv',
-  '.mcp-kv__row',
-  '.mcp-kv__row:first-child',
-  '.mcp-kv__term',
-  '.mcp-kv__note',
-  '.mcp-cell-mark',
   // Versions
   '.mcp-versions',
   '.mcp-timeline',
@@ -165,8 +158,6 @@ const PRELUDES = [
 
 /** The rules this ticket declares under more than one selector at once. */
 const GROUPED_PRELUDES = [
-  '.mcp-matrix th, .mcp-matrix td',
-  '.mcp-matrix th:first-child, .mcp-matrix td:first-child',
   '.mcp-menu__item[data-highlighted], .mcp-menu__item:hover',
 ] as const;
 
@@ -311,15 +302,6 @@ describe('the eight measurements the mockup froze in pixels', () => {
     expect(SECTION_CODE).toContain('minmax(0, 22rem) minmax(0, 1fr)');
   });
 
-  it('sizes a matrix cell in em, so it scales with the table’s own type', () => {
-    expect(declaration('.mcp-cell-mark', 'inline-size')).toBe('1.75em');
-    expect(declaration('.mcp-cell-mark', 'block-size')).toBe('1.75em');
-  });
-
-  it('sizes the trust/peer axis label in rem, not the mockup’s 130px', () => {
-    expect(declaration('.mcp-kv__term', 'inline-size')).toBe('9rem');
-  });
-
   it('sizes every glyph from the type scale rather than a fixed box', () => {
     expect(declaration('.mcp-insight__glyph', 'inline-size')).toBe('var(--fs-md)');
     expect(declaration('.mcp-notes__glyph', 'inline-size')).toBe('var(--fs-md)');
@@ -383,13 +365,11 @@ describe('quiet text', () => {
     '.mcp-cap-item__desc',
     '.mcp-insight__group-label',
     '.mcp-insight__glyph',
-    '.mcp-kv__note',
     '.mcp-timeline__sub',
     '.mcp-change__fields',
     '.mcp-finding__message',
     '.mcp-note__foot',
     '.mcp-posture__remediation',
-    '.mcp-cell-mark[data-mark=\'present\']',
     '.mcp-compare-bar__glyph',
     '.mcp-menu__note',
   ] as const;
@@ -404,13 +384,11 @@ describe('quiet text', () => {
     expect(SECTION_CODE).not.toContain('var(--fg-subtle)');
   });
 
-  it('spends --fg-faint on exactly two marks, both of them decorative', () => {
+  it('spends --fg-faint on exactly one mark, a state the control already says', () => {
     const faint = SECTION_RULES.filter(
       (rule) => parseDeclarations(rule.body).get('color') === 'var(--fg-faint)'
     );
     expect(faint.map((rule) => rule.prelude).sort()).toEqual([
-      // The "not declared" cell, whose legend and `sr-only` text both say it in words.
-      ".mcp-cell-mark[data-mark='absent']",
       // A menu item nobody can choose, which `aria-disabled` already states.
       '.mcp-menu__item[data-disabled]',
     ]);
@@ -624,13 +602,5 @@ describe('a tone-carrying figure', () => {
         }).toEqual({ tone, name, ok: true });
       }
     }
-  });
-
-  it('leaves the "still present" matrix cell unfilled rather than under-tinted', () => {
-    // The mockup tints it at 10% of `--ok` and inks it `--ok-fg`, which is a ground far weaker
-    // than the `-soft` that ink is calibrated against. The glyph is the difference instead.
-    const body = sectionRule(".mcp-cell-mark[data-mark='present']").body;
-    expect(body).not.toMatch(/background\s*:/);
-    expect(parseDeclarations(body).get('color')).toBe('var(--fg-muted)');
   });
 });

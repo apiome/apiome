@@ -91,16 +91,6 @@ if (schema.prefixItems && Array.isArray(schema.prefixItems)) {
 
 ## Testing
 
-### Automated Tests Created
-
-1. **`tests/test-prefix-items-preprocessing.ts`**
-   - Verifies preprocessing logic
-   - Result: ✅ PASS
-
-2. **`tests/test-jsf-integration.ts`**
-   - Tests actual example generation with json-schema-faker
-   - Result: ✅ PASS
-
 ### Test Results
 
 Generated example from user's schema:
@@ -131,12 +121,6 @@ All validations passed:
 npx tsc --noEmit
 ```
 ✅ No errors introduced by changes
-
-### Runtime Testing
-```bash
-npx ts-node tests/test-jsf-integration.ts
-```
-✅ Example generation successful
 
 ## User Impact
 

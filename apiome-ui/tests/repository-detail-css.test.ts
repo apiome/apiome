@@ -77,7 +77,6 @@ const BASE_TYPE_RULE_LINE = (() => {
  */
 const REPOSITORY_DETAIL_PRELUDES = [
   '.repo-det-note',
-  '.repo-det-note--tight',
   '.repo-det-link',
   '.repo-det-link:hover',
   '.repo-det-link:focus-visible',

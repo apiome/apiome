@@ -87,7 +87,6 @@ const STUDIO_PRELUDES = [
   '.xstd-panel',
   '.xstd-panel:focus-visible',
   // header + stepper
-  '.xstd-back',
   '.xstd-steps',
   '.xstd-step',
   '.xstd-step__num',
@@ -108,7 +107,6 @@ const STUDIO_PRELUDES = [
   '.xstd-count-chip',
   '.xstd-count-chip__value',
   '.xstd-original',
-  '.xstd-original__main',
   '.xstd-original__title',
   '.xstd-original__why',
   '.xstd-family__title',
@@ -253,7 +251,6 @@ const STUDIO_PRELUDES = [
   '.xstd-rt__prompt',
   '.xstd-rt__diff',
   '.xstd-rt__diff[data-unexplained]',
-  '.xstd-rt__glyph',
   '.xstd-rt__unexplained-title',
   '.xstd-rt__provenance',
   // the evidence drawer
@@ -462,9 +459,8 @@ describe('the fourteen lengths the mockup froze all follow the font scale', () =
     expect(offenders).toEqual([]);
   });
 
-  it('sizes the gate’s dimension column and the round-trip glyph in ch, not px', () => {
+  it('sizes the gate’s dimension column in ch, not px', () => {
     expect(declaration('.xstd-gate__dimension', 'inline-size')).toMatch(/ch$/);
-    expect(declaration('.xstd-rt__glyph', 'inline-size')).toMatch(/ch$/);
   });
 
   it('caps the tall panes against the viewport as well as the scale', () => {

@@ -145,20 +145,13 @@ new, empty account; nothing from the deleted one comes back.
 Earlier versions had a **Pending Signups** tab: people asked for an account and a super-admin
 approved them. That queue is retired — the tab, the request form and its actions are gone.
 
-Anyone still waiting in it gets one email, *Finish creating your account*, the first time the
-upgraded app starts. It links to the sign-up page, where they enter the same email address and
-choose a new password; the password from their old request is never used. The email is sent only
-when:
+Anyone who was still waiting can create the account themselves on the sign-up page, with the same
+email address and a new password, if the [sign-up policy](./auth-providers.mdx#sign-up-policy)
+allows it. See [email sign-up](./auth-providers.mdx#email-sign-up).
 
-- [email sign-up](./auth-providers.mdx#email-sign-up) is configured — if it is not, configure it
-  and restart apiome-ui to send the emails then;
-- the address has no account yet — an address that already has one is skipped;
-- the [sign-up policy](./auth-providers.mdx#sign-up-policy) allows the address — while sign-up is
-  closed, by invitation, or limited to other domains, the request waits, and a later restart sends
-  it once the policy allows it.
-
-Each address is emailed once, even with several app servers. The old requests stay in the database,
-read-only, for one more release.
+Releases before this one also emailed each waiting person once, *Finish creating your account*, when
+the app started. The app no longer sends that email or reads the old requests, so if you upgrade
+straight from a release that had the tab, tell those people to sign up.
 
 ## With the API
 

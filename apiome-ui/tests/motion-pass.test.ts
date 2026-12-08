@@ -45,7 +45,6 @@ const AMBIENT_LOOPS: Record<string, string> = {
   'hive-shimmer': 'skeleton shimmer while content loads (hive.css .skeleton)',
   'hive-stripes': 'striped progress bar for work in flight (hive.css .progress--striped)',
   'prm-spin': 'spinner glyph in the primitives import (hive.css .spinner)',
-  'studio-chat-indeterminate-progress': 'indeterminate progress while the studio assistant works',
   'auth-chip-float': 'decorative float on the sign-in art (auth/login.html @keyframes float)',
   'pvl-stripes': 'striped progress bar of a live pact verification or migration',
   'pfm-rec-pulse': 'recording dot while a pact is captured from the mock',

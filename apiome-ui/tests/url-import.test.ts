@@ -2,7 +2,7 @@
  * URL Import Cache Tests (TypeScript)
  *
  * Covers cache hit/miss, TTL expiry, invalid storedAt, and auth-keyed isolation.
- * The broader functional tests live in url-import.test.js.
+ * URL validation, fetching and the accessibility probe are in url-import-functions.test.ts.
  */
 
 import { fetchSpecificationFromUrl } from '../src/app/utils/url-import';

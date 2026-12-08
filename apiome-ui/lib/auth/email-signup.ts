@@ -37,9 +37,6 @@ export const VERIFY_EMAIL_PATH = '/signup/verify';
 /** Where the account-exists email sends the reader. */
 export const SIGN_IN_PATH = '/login';
 
-/** The sign-up page; the legacy-queue invitation (SGN-1.3) sends the reader here. */
-export const SIGNUP_PATH = '/signup';
-
 /** Longest display name accepted (the `users.name` column). */
 export const SIGNUP_NAME_MAX_LENGTH = 255;
 
@@ -261,36 +258,5 @@ export function buildAccountExistsEmail(params: {
     subject: 'You already have an Apiome account',
     text: [...lines, `Sign in: ${params.signInUrl}`].join('\n\n'),
     html: frameHtml(lines, { label: 'Sign in', href: params.signInUrl }),
-  };
-}
-
-/**
- * The invitation sent once to each person left in the retired sign-up request queue (SGN-1.3,
- * #5652).
- *
- * They asked for an account under the old approval flow; the queue is gone, so this tells them to
- * create the account themselves. The password they typed into the old form is never used: it was
- * never confirmed, so they choose a new one on the sign-up page.
- *
- * @param params.name The name they gave on the old request form (may be blank).
- * @param params.signupUrl Absolute URL of the sign-up page ({@link SIGNUP_PATH}).
- * @returns Subject, plain text and HTML.
- */
-export function buildLegacySignupInvitationEmail(params: {
-  name?: string | null;
-  signupUrl: string;
-}): SignupEmailMessage {
-  const name = params.name?.trim();
-  const greeting = name ? `Hello ${name},` : 'Hello,';
-  const lines = [
-    greeting,
-    'You asked for an Apiome account. Accounts no longer wait for approval, so you can finish creating yours now.',
-    'Open the sign-up page, enter this email address and choose a password. We then send you a link to confirm the address.',
-    'If you no longer want an account, you can ignore this email; nothing is created until you sign up.',
-  ];
-  return {
-    subject: 'Finish creating your Apiome account',
-    text: [...lines, `Create your account: ${params.signupUrl}`].join('\n\n'),
-    html: frameHtml(lines, { label: 'Create your account', href: params.signupUrl }),
   };
 }

@@ -846,50 +846,6 @@
       "count": 1
     }
   },
-  "tests/test-arazzo-template.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/test-extensions-editor.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 9
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "tests/test-external-docs.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 8
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
-  "tests/test-jsf-integration.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 1
-    }
-  },
-  "tests/test-not-composition.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 11
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 16
-    }
-  },
-  "tests/test-prefix-items-preprocessing.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 3
-    }
-  },
-  "tests/test-user-schema-exact.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
   "tests/unit/arazzo-import.test.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
@@ -954,11 +910,6 @@
     },
     "@typescript-eslint/no-require-imports": {
       "count": 9
-    }
-  },
-  "tests/url-import.test.js": {
-    "@next/next/no-assign-module-variable": {
-      "count": 1
     }
   },
   "tests/utils/graphql.test.ts": {

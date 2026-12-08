@@ -257,7 +257,7 @@ describe('token contrast gate (HIVE-10.2)', () => {
  */
 const MARK_TEXT_BASELINE: Record<string, number> = {
   accent: 127,
-  ok: 59,
+  ok: 58,
   warn: 48,
   danger: 83,
   violet: 10,
