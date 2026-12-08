@@ -1,6 +1,6 @@
 /**
  * Merge OpenAPI / Swagger `info` into catalog project fields for REST/CLI imports.
- * Parity with dashboard OpenAPIImportDialog (title/description from info).
+ * Title and description come from `info`.
  *
  * `projectMetadata` uses the same flat shape as the Projects "API Metadata" tab and
  * published OpenAPI `x-metadata` / `info` enrichment (summary, termsOfService, contact,

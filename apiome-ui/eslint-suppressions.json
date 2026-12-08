@@ -22,16 +22,6 @@
       "count": 1
     }
   },
-  "lib/api/paths-client.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 61
-    }
-  },
-  "lib/api/rest-client.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 20
-    }
-  },
   "lib/auth/account-resolution.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 7
@@ -251,20 +241,6 @@
       "count": 1
     }
   },
-  "src/app/components/ade/dashboard/OpenAPIImportDialog.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 34
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 4
-    },
-    "react-hooks/exhaustive-deps": {
-      "count": 2
-    },
-    "react/no-unescaped-entities": {
-      "count": 2
-    }
-  },
   "src/app/components/ade/dashboard/PostmanImportPanel.tsx": {
     "@typescript-eslint/no-unused-vars": {
       "count": 1
@@ -312,11 +288,6 @@
       "count": 1
     }
   },
-  "src/app/components/ade/paths/PathNode.tsx": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 4
-    }
-  },
   "src/app/components/ade/preferences/ThemeRadioGroup.tsx": {
     "react-hooks/exhaustive-deps": {
       "count": 1
@@ -358,11 +329,6 @@
       "count": 1
     }
   },
-  "src/app/utils/canvas-annotations.ts": {
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
   "src/app/utils/canvas-auto-layout.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -382,14 +348,6 @@
       "count": 1
     }
   },
-  "src/app/utils/graphql-generator.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 13
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/app/utils/graphql.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 5
@@ -400,22 +358,9 @@
       "count": 4
     }
   },
-  "src/app/utils/java-pojo.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 18
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/app/utils/jsonschema-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 29
-    }
-  },
-  "src/app/utils/jsonschema.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
     }
   },
   "src/app/utils/layout-quality.ts": {
@@ -491,30 +436,6 @@
       "count": 1
     }
   },
-  "src/app/utils/python-dataclass.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
-    }
-  },
-  "src/app/utils/python-dto.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 35
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 4
-    }
-  },
-  "src/app/utils/python-sqlalchemy.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 7
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 2
-    }
-  },
   "src/app/utils/raml-converter.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 13
@@ -531,14 +452,6 @@
   "src/app/utils/reference-conflict-detection.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 2
-    }
-  },
-  "src/app/utils/scala-generator.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 6
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "src/app/utils/schema-definition-equal.ts": {
@@ -603,14 +516,6 @@
   "src/app/utils/type-mismatch-detection.ts": {
     "@typescript-eslint/no-explicit-any": {
       "count": 6
-    }
-  },
-  "src/app/utils/typescript-dto.ts": {
-    "@typescript-eslint/no-explicit-any": {
-      "count": 18
-    },
-    "@typescript-eslint/no-unused-vars": {
-      "count": 1
     }
   },
   "tests/LLMImportDialog-markdown.test.tsx": {

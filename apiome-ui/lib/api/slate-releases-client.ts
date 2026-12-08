@@ -3,7 +3,7 @@
  *
  * Calls the `/api/slate/*` Next proxy, which mints the REST JWT server-side; the browser
  * never sees a tenant slug or a token. Every function returns a result object rather than
- * throwing, matching `rest-client.ts` and `paths-client.ts`.
+ * throwing.
  *
  * **Refusals are not errors.** The control plane answers a blocked promotion or rollback
  * with 409 and a named `reason` plus an operator-facing `message`. Collapsing that into a
