@@ -60,8 +60,6 @@ NOT_RENDERED: Dict[str, str] = {
     "canvas_layouts": "canvas layout",
     "tenant_canvas_layout_defaults": "canvas layout",
     "user_canvas_layout_defaults": "canvas layout",
-    "groups": "canvas groups",
-    "group_classes": "canvas group membership",
     "version_path_canvas": "per-path canvas",
     "domains": "workspace folders (domain_id writes on classes/paths are covered there)",
     # lifecycle, branching and collaboration
@@ -72,7 +70,6 @@ NOT_RENDERED: Dict[str, str] = {
     "change_reports": "publication change report",
     "merge_requests": "merge request",
     "merge_sessions": "merge session",
-    "migration_plans": "migration plan between revisions",
     "comment_threads": "comments",
     "reviews": "reviews",
     "review_suggestions": "review suggestions",
@@ -480,11 +477,7 @@ def test_a_write_after_publish_in_the_same_transaction_clears_the_counts(env) ->
 
 
 def test_writes_to_unrendered_tables_do_not_bump(env) -> None:
-    _one(
-        env,
-        "INSERT INTO apiome.groups (version_id, name) VALUES (%s, 'Billing')",
-        (env["version"],),
-    )
+    _one(env, "INSERT INTO apiome.canvas_layouts (version_id) VALUES (%s)", (env["version"],))
     assert _stamp(env) == 0
 
 

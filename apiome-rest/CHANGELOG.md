@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.10] - 2026-12-07
+
+### Removed
+- **Eight unused database tables (RDC-3, #7880).** OpenAPI 1.775.10. Migration V495 drops `groups`,
+  `group_classes`, `class_templates`, `class_template_dependencies`, `canvas_layout_revisions`, `migration_plans`,
+  `migration_plan_rules` and `migration_rule_templates`, which no package read or wrote. Rows somebody made are
+  first copied to `apiome.retired_7880` as JSON; export what you want, then drop it. Seeded templates are not
+  copied. `property_templates` stays. No REST route, schema or behaviour changed.
+
 ## [1.954.9] - 2026-12-07
 
 ### Removed
