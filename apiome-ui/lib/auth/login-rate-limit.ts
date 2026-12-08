@@ -16,6 +16,11 @@
  *    of outcome (link-intent, signup-intent). Over-budget callers get a
  *    structured 429 carrying {@link AUTH_RATE_LIMITED_CODE}.
  *
+ * Memory (RCU-8, #7812): each map holds at most {@link MAX_TRACKED_KEYS} keys. Adding a key
+ * to a full map first drops the records that have aged out, then the least recently updated
+ * ones, so callers that invent a new key per request cannot grow the process without bound.
+ * Keys under {@link GLOBAL_KEY_PREFIX} (a form-wide budget) are never evicted.
+ *
  * Scope / limitations: counters live in this Node process only. They reset on
  * restart and are not shared across instances or replicas. This is sufficient for
  * the single-node RC1 spine; a durable (DB/Redis) store is the documented upgrade
@@ -44,6 +49,59 @@ export const LOGIN_WINDOW_MS = 15 * 60 * 1000;
 
 /** Lockout duration, in milliseconds, once the threshold is reached (15 minutes). */
 export const LOGIN_BLOCK_MS = 15 * 60 * 1000;
+
+/**
+ * Most keys each limiter map tracks (RCU-8, #7812). A full map evicts aged-out records first,
+ * then the least recently updated ones.
+ */
+export const MAX_TRACKED_KEYS = 10_000;
+
+/** Prefix of form-wide keys that eviction never drops (a global budget must not reset). */
+export const GLOBAL_KEY_PREFIX = 'global:';
+
+/**
+ * Failed admin console sign-ins allowed inside {@link LOGIN_WINDOW_MS} across **all** callers
+ * before the form locks for {@link LOGIN_BLOCK_MS} (RCU-8, #7812). The admin plane is one
+ * shared password, so a per-IP key alone is not a bound: this budget caps guesses no matter
+ * how many addresses they come from. The trade-off is that a flood of wrong guesses also
+ * locks the real operator out for the block period.
+ */
+export const ADMIN_GLOBAL_MAX_FAILURES = 20;
+
+/** Rate-limit key of the admin console's form-wide failure budget. */
+export const ADMIN_GLOBAL_RATE_LIMIT_KEY = `${GLOBAL_KEY_PREFIX}admin`;
+
+/**
+ * Store `value` under `key`, keeping the map at or below {@link MAX_TRACKED_KEYS}.
+ *
+ * The key moves to the end of the map's insertion order (most recently updated). When a new
+ * key would overflow the map, entries for which `isStale` holds are dropped first, then the
+ * oldest evictable entries.
+ *
+ * @param map The limiter map to write.
+ * @param key The key being written.
+ * @param value The record to store.
+ * @param isStale Whether an existing record no longer carries any state worth keeping.
+ */
+function remember<V>(
+  map: Map<string, V>,
+  key: string,
+  value: V,
+  isStale: (record: V) => boolean
+): void {
+  if (map.has(key)) {
+    map.delete(key);
+  } else if (map.size >= MAX_TRACKED_KEYS) {
+    for (const [k, record] of map) {
+      if (isStale(record)) map.delete(k);
+    }
+    for (const k of map.keys()) {
+      if (map.size < MAX_TRACKED_KEYS) break;
+      if (!k.startsWith(GLOBAL_KEY_PREFIX)) map.delete(k);
+    }
+  }
+  map.set(key, value);
+}
 
 interface AttemptRecord {
   /** Epoch-millis timestamps of recent failures still inside the window. */
@@ -141,7 +199,12 @@ export function recordLoginFailure(
     record.blockedUntil = now + LOGIN_BLOCK_MS;
   }
 
-  attempts.set(key, record);
+  remember(
+    attempts,
+    key,
+    record,
+    (r) => r.blockedUntil <= now && r.failures.every((t) => now - t >= LOGIN_WINDOW_MS)
+  );
 
   if (record.blockedUntil > now) {
     return { blocked: true, remainingAttempts: 0, retryAfterMs: record.blockedUntil - now };
@@ -242,7 +305,7 @@ export function checkRequestBudget(
   let window = budgets.get(key);
   if (!window || now >= window.resetAt) {
     window = { count: 0, resetAt: now + windowMs };
-    budgets.set(key, window);
+    remember(budgets, key, window, (w) => now >= w.resetAt);
   }
   window.count += 1;
 
@@ -263,4 +326,22 @@ export function checkRequestBudget(
 export function _resetLoginRateLimit(): void {
   attempts.clear();
   budgets.clear();
+}
+
+/**
+ * Test-only helper: how many keys each limiter map holds.
+ *
+ * @internal
+ */
+export function _trackedKeyCounts(): { attempts: number; budgets: number } {
+  return { attempts: attempts.size, budgets: budgets.size };
+}
+
+/**
+ * Test-only helper: whether the failure map holds a record for `key`.
+ *
+ * @internal
+ */
+export function _isTracked(key: string): boolean {
+  return attempts.has(key);
 }

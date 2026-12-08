@@ -36,7 +36,7 @@ export async function PUT(
       { status: 401 }
     );
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return NextResponse.json(
       { error: 'forbidden', message: 'Invalid or expired super-admin session.' },
       { status: 403 }
@@ -77,7 +77,7 @@ export async function DELETE(
       { status: 401 }
     );
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return NextResponse.json(
       { error: 'forbidden', message: 'Invalid or expired super-admin session.' },
       { status: 403 }

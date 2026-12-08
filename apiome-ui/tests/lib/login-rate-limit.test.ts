@@ -18,6 +18,11 @@ import {
   credentialsIpRateLimitKey,
   checkRequestBudget,
   _resetLoginRateLimit,
+  _trackedKeyCounts,
+  _isTracked,
+  MAX_TRACKED_KEYS,
+  ADMIN_GLOBAL_RATE_LIMIT_KEY,
+  ADMIN_GLOBAL_MAX_FAILURES,
 } from '@lib/auth/login-rate-limit';
 
 const KEY = 'cred:user@example.com';
@@ -216,5 +221,51 @@ describe('checkRequestBudget (OLO-7.1)', () => {
 describe('AUTH_RATE_LIMITED_CODE', () => {
   it('matches the REST-side stable code (apiome-rest/src/app/auth_rate_limit.py)', () => {
     expect(AUTH_RATE_LIMITED_CODE).toBe('auth-rate-limited');
+  });
+});
+
+describe('bounded memory (RCU-8, #7812)', () => {
+  it('a new key per request never grows the failure map past MAX_TRACKED_KEYS', () => {
+    const now = 1_000_000;
+    for (let i = 0; i < MAX_TRACKED_KEYS + 500; i += 1) {
+      recordLoginFailure(`admin:spoofed-${i}`, now);
+    }
+    expect(_trackedKeyCounts().attempts).toBe(MAX_TRACKED_KEYS);
+    // The newest key is kept; the oldest was evicted.
+    expect(_isTracked(`admin:spoofed-${MAX_TRACKED_KEYS + 499}`)).toBe(true);
+    expect(_isTracked('admin:spoofed-0')).toBe(false);
+  });
+
+  it('a new key per request never grows the request-budget map past MAX_TRACKED_KEYS', () => {
+    const now = 1_000_000;
+    for (let i = 0; i < MAX_TRACKED_KEYS + 500; i += 1) {
+      checkRequestBudget(`link:ip:spoofed-${i}`, 10, AUTH_ROUTE_WINDOW_MS, now);
+    }
+    expect(_trackedKeyCounts().budgets).toBe(MAX_TRACKED_KEYS);
+  });
+
+  it('a full map drops aged-out records before evicting live ones', () => {
+    const start = 1_000_000;
+    recordLoginFailure('cred:live@example.com', start + LOGIN_WINDOW_MS);
+    for (let i = 0; i < MAX_TRACKED_KEYS - 1; i += 1) {
+      recordLoginFailure(`admin:old-${i}`, start);
+    }
+    // All the old records have left the window by now; the live one has not.
+    const later = start + LOGIN_WINDOW_MS + 1;
+    recordLoginFailure('admin:new', later);
+    expect(_isTracked('cred:live@example.com')).toBe(true);
+    expect(_trackedKeyCounts().attempts).toBe(2);
+  });
+
+  it('never evicts the form-wide admin budget, however many keys arrive after it', () => {
+    const now = 1_000_000;
+    recordLoginFailure(ADMIN_GLOBAL_RATE_LIMIT_KEY, now, ADMIN_GLOBAL_MAX_FAILURES);
+    for (let i = 0; i < MAX_TRACKED_KEYS * 2; i += 1) {
+      recordLoginFailure(`admin:spoofed-${i}`, now);
+    }
+    expect(_isTracked(ADMIN_GLOBAL_RATE_LIMIT_KEY)).toBe(true);
+    expect(checkLoginRateLimit(ADMIN_GLOBAL_RATE_LIMIT_KEY, now, ADMIN_GLOBAL_MAX_FAILURES).remainingAttempts).toBe(
+      ADMIN_GLOBAL_MAX_FAILURES - 1
+    );
   });
 });

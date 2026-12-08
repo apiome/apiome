@@ -311,7 +311,7 @@ export async function requireTenantPermission(
 export async function requireSuperAdmin(): Promise<Refusal> {
   try {
     const store = await cookies();
-    return verifyAdminSessionToken(store.get('admin_session')?.value) ? null : UNAUTHORIZED;
+    return (await verifyAdminSessionToken(store.get('admin_session')?.value)) ? null : UNAUTHORIZED;
   } catch {
     return UNAUTHORIZED;
   }

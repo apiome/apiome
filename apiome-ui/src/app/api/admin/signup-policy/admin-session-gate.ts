@@ -26,7 +26,7 @@ export async function requireAdminSession(): Promise<{ token: string } | { respo
       ),
     };
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return {
       response: NextResponse.json(
         {

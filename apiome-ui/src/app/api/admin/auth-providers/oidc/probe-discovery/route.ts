@@ -23,7 +23,7 @@ export async function POST(request: NextRequest) {
       { status: 401 }
     );
   }
-  if (!verifyAdminSessionToken(token)) {
+  if (!(await verifyAdminSessionToken(token))) {
     return NextResponse.json(
       { error: 'forbidden', message: 'Invalid or expired super-admin session.' },
       { status: 403 }

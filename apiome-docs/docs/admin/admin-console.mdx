@@ -24,9 +24,17 @@ apiome-ui host.
    environment.
 3. **Click “Access Admin Portal”.** The console opens on the **Overview**.
 
-A wrong password reads *Invalid password*. After 5 failed attempts from the same address in
-15 minutes, sign-in is refused for 15 minutes with *Too many failed attempts. Try again later.* If
-`ADMIN_PASSWORD` is not set at all, every attempt fails with *Admin password not configured* — the
+A wrong password reads *Invalid password*. Wrong guesses are limited twice over, and either limit
+refuses sign-in for 15 minutes with *Too many failed attempts. Try again later.*:
+
+- **From one address:** 5 failed attempts in 15 minutes. The address is read from
+  `X-Forwarded-For` counted from the right — see `APIOME_TRUSTED_PROXY_HOPS` below — so a caller
+  cannot pick a new address by sending its own header.
+- **From everywhere:** 20 failed attempts in 15 minutes across all addresses. Signing in correctly
+  does not reset this count, so a flood of guesses also keeps you out until it clears; wait 15
+  minutes, or restart apiome-ui, which clears both limits.
+
+If `ADMIN_PASSWORD` is not set at all, every attempt fails with *Admin password not configured* — the
 console cannot be opened.
 
 ### The session
@@ -34,12 +42,19 @@ console cannot be opened.
 Signing in sets an `admin_session` cookie: HTTP-only, same-site strict, secure in production, and
 signed with HMAC-SHA256. It lasts **8 hours from sign-in**, whatever you do in the meantime, and a
 cookie that was not issued by the server is refused. **Click “Sign out”** at the foot of the sidebar
-to end it early.
+to end it early. Signing out ends the session on the server too: a copy of the cookie — or of the
+`X-Admin-Session` header apiome-ui sends apiome-rest — is refused from then on, by both services.
+Other open sessions, in other browsers, are not affected.
+
+Signed-out sessions are kept in the `apiome.admin_session_revocations` table until they would have
+expired anyway. Both apiome-ui and apiome-rest read it on every admin request; if the database cannot
+be read, the session is refused.
 
 | Variable | Required | What it does |
 | --- | --- | --- |
 | `ADMIN_PASSWORD` | yes | The one admin password. There are no individual admin accounts. |
 | `ADMIN_SESSION_SECRET` | recommended | The key that signs the session cookie. When unset, a key is derived from `ADMIN_PASSWORD`, so changing the password also ends every open session. Generate one with `openssl rand -base64 48`. |
+| `APIOME_TRUSTED_PROXY_HOPS` | no | How many proxies in front of apiome-ui add an entry to `X-Forwarded-For` (default `1`). The client address used for sign-in limits is the entry that many places from the right. Set it to `2` behind a CDN and a load balancer that both append. |
 
 Set both in `apiome-ui/.env`, and the **same** values in `apiome-rest/.env` (under Docker,
 `docker-compose.yml` passes them to both services from the compose `.env`). apiome-rest checks the
@@ -87,7 +102,10 @@ The console's sign-in is a route of apiome-ui itself, not of the REST API:
 | Route | Does |
 | --- | --- |
 | `POST /api/admin/auth` | Checks `{"password": "…"}` and sets the session cookie |
-| `DELETE /api/admin/auth` | Signs out (clears the cookie) |
+| `DELETE /api/admin/auth` | Signs out: revokes the session and clears the cookie |
+
+`POST /api/admin/auth` answers `400` when the body is not a JSON object with a string `password`,
+`401` for a wrong password and `429` (with `Retry-After`) while either limit is reached.
 
 The management screens read and write the database through apiome-ui's server, and have no REST or
 CLI equivalent. The exceptions are [Sign-in providers](./auth-providers.mdx), which apiome-ui forwards to

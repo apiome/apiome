@@ -109,7 +109,8 @@ describe('verifyTurnstileToken', () => {
 });
 
 describe('signupGuardAuthEvent', () => {
-  const headers = new Headers({ 'x-forwarded-for': '203.0.113.7, 10.0.0.1', 'user-agent': 'curl/8' });
+  // The right-most hop is the address the trusted proxy appended (RCU-8, #7812).
+  const headers = new Headers({ 'x-forwarded-for': '10.0.0.1, 203.0.113.7', 'user-agent': 'curl/8' });
 
   it('builds a failed sign_up row naming the guard', () => {
     expect(
