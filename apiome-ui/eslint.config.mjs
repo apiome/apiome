@@ -18,7 +18,30 @@ const eslintConfig = defineConfig([
     // Import corpus fixtures: deliberately malformed by design, and never app code.
     // Also excluded from tsconfig.json, so `next build` does not type-check them.
     "examples/**",
+    // The GraphiQL test-drive bundle (MFX-44.3): built by scripts/build-test-drive-graphiql.mjs,
+    // gitignored, minified third-party code.
+    "public/test-drive/**",
   ]),
+  {
+    /*
+     * The CI lint gate (RCU-67, #7871): `yarn lint --max-warnings=0` runs on every pull request.
+     *
+     * Every rule the presets leave at "warn" is raised to "error" here, and a stale
+     * `eslint-disable` comment is an error too. Errors that already existed when the gate was
+     * switched on are recorded in `eslint-suppressions.json` (ESLint bulk suppressions), so the
+     * gate fails only on a *new* violation. Fixing a recorded one makes ESLint report the entry
+     * as unused: run `yarn lint --prune-suppressions` and commit the smaller file. Never run
+     * `--suppress-all` to make a new violation pass.
+     */
+    linterOptions: { reportUnusedDisableDirectives: "error" },
+    rules: {
+      "@typescript-eslint/no-unused-vars": "error",
+      "@typescript-eslint/no-unused-expressions": "error",
+      "react-hooks/exhaustive-deps": "error",
+      "@next/next/no-img-element": "error",
+      "import/no-anonymous-default-export": "error",
+    },
+  },
   {
     /*
      * The `rem` audit's lint backstop (HIVE-1.6, #5279).

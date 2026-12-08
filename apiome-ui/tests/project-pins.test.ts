@@ -14,6 +14,9 @@
 
 import { getAuthSession } from './__mocks__/server-session';
 
+// The session this suite scripts (RCU-67, #7871: server tests no longer get it implicitly).
+jest.mock('../lib/auth/server-session', () => jest.requireActual('./__mocks__/server-session'));
+
 /** Every statement the pooled client ran, in order. */
 const statements: { sql: string; params: unknown[] }[] = [];
 

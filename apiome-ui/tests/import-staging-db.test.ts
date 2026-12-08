@@ -18,10 +18,11 @@
  */
 
 import { randomUUID } from 'crypto';
-import { afterAll, beforeAll, describe, expect, jest, test } from '@jest/globals';
+import { afterAll, beforeAll, expect, jest, test } from '@jest/globals';
+import { databaseSuite } from './helpers/database-suite';
 
-const DATABASE_URL = process.env.IMPORT_STAGING_TEST_DATABASE_URL;
-const describeDb = DATABASE_URL ? describe : describe.skip;
+// Skipped locally without the variable; required in CI (RCU-67, #7871).
+const { url: DATABASE_URL, describeDb } = databaseSuite('IMPORT_STAGING_TEST_DATABASE_URL');
 
 jest.mock('../lib/db/helper', () => ({
   permanentDeleteProject: jest.fn(),

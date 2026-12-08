@@ -132,7 +132,6 @@ export function tryLoadOptionalSuiteHost(): void {
     // Resolve `require` indirectly through `eval` so bundlers (Turbopack in dev,
     // webpack in `next build`) don't statically resolve — and warn about — this
     // specifier, which is intentionally absent from open-source installs.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports, no-eval
     (eval('require') as NodeRequire)('@suite/host/register');
   } catch {
     // OSS / main-app without the commercial package — Design-only builtins.

@@ -206,7 +206,10 @@ export async function mergeProjectImportOpenApiFieldsTx(
  *   approval (DBP-1.9, #7192) — `deleted_at` and `import_pending_at` are set, so no reader shows it
  *   until the import is accepted (`lib/db/import-staging.ts`); `tenantId` is the importing
  *   workspace — a project outside it reads as "Project not found" and nothing is inserted
- *   (RCU-29, #7833).
+ *   (RCU-29, #7833); `stagedProject` says the project was created by this same import with
+ *   `createProjectTx(..., { pending: true })`, so it is still hidden (`deleted_at` set) and is
+ *   checked with {@link isStagedProjectInTenantTx} instead of the live-project check (RCU-67,
+ *   #7871). Pass it only for a project this transaction has just created.
  * @returns A JSON `{ success, version }` / `{ success: false, error }` response.
  */
 export async function createVersionTx(
@@ -216,11 +219,21 @@ export async function createVersionTx(
   versionId: string,
   description: string,
   changeLog: string,
-  opts: { tenantId: string; parentVersionUuid?: string | null; projectSlug?: string | null; pending?: boolean }
+  opts: {
+    tenantId: string;
+    parentVersionUuid?: string | null;
+    projectSlug?: string | null;
+    pending?: boolean;
+    stagedProject?: boolean;
+  }
 ): Promise<string> {
   try {
     if (!versionId?.trim()) return errorResponse('Version ID is required');
-    if (!(await isProjectInTenantTx(client, projectId, opts.tenantId))) return errorResponse('Project not found');
+    const projectInTenant =
+      opts.stagedProject === true && opts.pending === true
+        ? await isStagedProjectInTenantTx(client, projectId, opts.tenantId)
+        : await isProjectInTenantTx(client, projectId, opts.tenantId);
+    if (!projectInTenant) return errorResponse('Project not found');
 
     const planErr = await getPlanBlockMessageForNewVersion(creatorId, client);
     if (planErr) return errorResponse(planErr);
@@ -276,6 +289,33 @@ export async function isProjectInTenantTx(
 ): Promise<boolean> {
   const result = await q.query(
     `SELECT 1 FROM apiome.projects WHERE id = $1 AND tenant_id = $2 AND deleted_at IS NULL`,
+    [projectId, tenantId],
+  );
+  return (result.rows?.length ?? 0) > 0;
+}
+
+/**
+ * Whether a project staged by an import awaiting approval belongs to a workspace (RCU-67, #7871).
+ *
+ * A transaction-mode import into a new project writes the project with `deleted_at` set
+ * (`createProjectTx(..., { pending: true })`), so {@link isProjectInTenantTx} cannot see it. This
+ * check accepts only such a project: in the workspace, still hidden, and with no version yet, so a
+ * deleted project that holds revisions can never be revived through this path.
+ *
+ * @param q Query target (the import's transaction client).
+ * @param projectId The project id `createProjectTx` returned.
+ * @param tenantId The workspace id.
+ * @returns `true` when the staged project exists in the workspace and has no version.
+ */
+export async function isStagedProjectInTenantTx(
+  q: Pick<PoolClient, 'query'>,
+  projectId: string,
+  tenantId: string,
+): Promise<boolean> {
+  const result = await q.query(
+    `SELECT 1 FROM apiome.projects p
+      WHERE p.id = $1 AND p.tenant_id = $2 AND p.deleted_at IS NOT NULL
+        AND NOT EXISTS (SELECT 1 FROM apiome.versions v WHERE v.project_id = p.id)`,
     [projectId, tenantId],
   );
   return (result.rows?.length ?? 0) > 0;

@@ -62,6 +62,24 @@ yarn test:e2e:visual -g published
 add a route when a redesign ticket lands. The pure half of the harness — snapping, scoring,
 the route ledger and the report — is pinned in jest by `tests/visual-parity-*.test.ts`.
 
+### Where each spec runs (RCU-67)
+
+Every top-level `e2e/*.spec.ts` has one home, listed in `e2e/signed-out-specs.ts` or in the
+accessibility ledger (`e2e/a11y/routes.ts`); `tests/ci-gates.test.ts` fails on a spec with none:
+
+| List | Runs | Command |
+|---|---|---|
+| `SIGNED_OUT_SPEC_FILES` | every pull request (`.github/workflows/apiome-ui-e2e.yml`) — no session, REST API or Postgres needed | `yarn test:e2e:signed-out` |
+| accessibility ledger | every pull request (`.github/workflows/apiome-ui-a11y.yml`) | `yarn test:e2e:a11y` |
+| `NEEDS_BACKEND_SPEC_FILES` | on demand, against a running stack | `yarn test:e2e e2e/<file>` |
+| `FAILING_SIGNED_OUT_SPEC_FILES` | nowhere until fixed: some of their tests fail against the current screens | — |
+
+A new spec that needs no backend goes in `SIGNED_OUT_SPEC_FILES`. Fixing a failing one moves it
+there; a spec whose surface is gone is deleted.
+
+The OLO sign-in journey (`e2e/journey/`) runs on demand in `.github/workflows/e2e-journey.yml`:
+start it from the Actions tab before a release, or after a change to sign-in or onboarding.
+
 ## Running Tests
 
 ### Basic Commands

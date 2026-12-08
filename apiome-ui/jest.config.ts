@@ -17,6 +17,14 @@ const config: Config = {
   // `text-summary` gives a compact console table; `json-summary` writes
   // coverage/coverage-summary.json which CI parses into the job summary (RC1-3.1, #3616).
   coverageReporters: ['text', 'text-summary', 'json-summary', 'lcov', 'html'],
+  // The coverage floor (RCU-67, #7871), checked whenever coverage is collected (`yarn test:coverage`,
+  // which CI runs). Set about a point under main's totals on 2026-12-07 (statements 88.1 %,
+  // branches 79.6 %, functions 85.7 %, lines 89.9 %): a change that drops coverage below it fails.
+  // Raise it as coverage grows; never lower it to make a pull request pass. Running a few files with
+  // `--coverage` reads as far below the floor, so pass `--coverage=false` (or use `yarn test`) there.
+  coverageThreshold: {
+    global: { statements: 87, branches: 78, functions: 84, lines: 89 },
+  },
   transform: {
     '^.+\\.[tj]sx?$': ['ts-jest', {
       tsconfig: {
@@ -39,7 +47,9 @@ const config: Config = {
     '^react-markdown$': '<rootDir>/tests/__mocks__/react-markdown.tsx',
     '^remark-gfm$': '<rootDir>/tests/__mocks__/remark-gfm.ts',
     '^rehype-raw$': '<rootDir>/tests/__mocks__/rehype-raw.ts',
-    '^.*auth/server-session$': '<rootDir>/tests/__mocks__/server-session.ts',
+    // `lib/auth/server-session` is NOT mapped here (RCU-67, #7871): a mapper replaced it in every
+    // suite, so server code was only ever tested signed out. Component tests (`*.test.tsx`) get the
+    // signed-out stub from `tests/setup.ts`; a server test mocks the session it needs explicitly.
     // `better-auth` is ESM-only (ts-jest cannot require it). Component tests now transitively import
     // the Better Auth browser client via the OLO-10.12 session compat layer, so stub the two client
     // entrypoints. Server-side better-auth tests still `jest.mock` these, which takes precedence.

@@ -165,10 +165,8 @@ jest.mock('@/app/components/ade/dashboard/PreviewPanel', () => ({
   ),
 }));
 
-// eslint-disable-next-line import/first
 import { getActiveShortcuts } from '@/app/hooks/useShortcuts';
 import ImportDialog from '@/app/components/ade/dashboard/ImportDialog';
-// eslint-disable-next-line import/first
 import ImportExecutionPanel from '@/app/components/ade/dashboard/ImportExecutionPanel';
 
 /** An analysis that passes every gate. */

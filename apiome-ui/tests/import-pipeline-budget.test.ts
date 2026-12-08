@@ -43,6 +43,8 @@ jest.mock('../lib/db/db', () => {
       return { rows: text.includes('RETURNING id') ? rows.map((r) => ({ id: r.id })) : [], rowCount: rows.length };
     }
     if (text.includes('INSERT INTO apiome.projects')) return { rows: [{ id: 'proj-1' }], rowCount: 1 };
+    // The staged-project check (#7871): the project this import just wrote, still hidden.
+    if (text.includes('p.deleted_at IS NOT NULL')) return { rows: [{ '?column?': 1 }], rowCount: 1 };
     if (text.includes('INSERT INTO apiome.versions')) {
       mockPool.staged = params[6] === true;
       return { rows: [{ id: 'ver-1' }], rowCount: 1 };

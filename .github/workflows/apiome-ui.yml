@@ -23,6 +23,8 @@ on:
       # COA-4.2: the Catalog ↔ Projects path-parity fixtures and expected projection.
       - 'apiome-rest/tests/golden/path_parity/**'
       - 'apiome-db/scripts/**'
+      # RCU-67: the jest database suites run against a container migrated by the apiome-db CLI.
+      - 'apiome-db/src/**'
       - 'scripts/auth_providers/registry.json'
       - 'scripts/format_capabilities/vocabulary.json'
       - 'scripts/golden_path/contract.json'
@@ -51,6 +53,8 @@ on:
       # COA-4.2: the Catalog ↔ Projects path-parity fixtures and expected projection.
       - 'apiome-rest/tests/golden/path_parity/**'
       - 'apiome-db/scripts/**'
+      # RCU-67: the jest database suites run against a container migrated by the apiome-db CLI.
+      - 'apiome-db/src/**'
       - 'scripts/auth_providers/registry.json'
       - 'scripts/format_capabilities/vocabulary.json'
       - 'scripts/golden_path/contract.json'
@@ -163,10 +167,32 @@ jobs:
       - name: Enable Corepack and set Yarn to 4.12.0
         run: npm install -g corepack@0.36.0 && corepack enable && corepack prepare yarn@4.12.0 --activate
 
+      # --immutable: a pull request whose yarn.lock does not match its package.json files fails here
+      # instead of being resolved afresh on the runner (RCU-67, #7871).
       - name: Install Apiome UI dependencies
         run: |
           cd apiome-ui
-          yarn install
+          yarn install --immutable
+
+      # RCU-67 (#7871): every rule is an error and the violations that existed when the gate was
+      # switched on are recorded in apiome-ui/eslint-suppressions.json, so only a new one fails.
+      # Fixed one? `yarn lint --prune-suppressions` and commit the smaller file.
+      - name: Lint Apiome UI
+        run: |
+          cd apiome-ui
+          yarn lint --max-warnings=0
+        env:
+          NODE_OPTIONS: --max-old-space-size=4096
+
+      # RCU-67 (#7871): the jest database suites (`tests/helpers/database-suite.ts`) run against the
+      # container above, migrated to head exactly as production is, instead of being skipped.
+      - name: Migrate the test database
+        run: |
+          set -euo pipefail
+          yarn workspace apiome-db build
+          url="postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@localhost:${POSTGRES_PORT}/${POSTGRES_DB}"
+          node apiome-db/dist/cli.js migrate --database-url "$url"
+          echo "APIOME_UI_TEST_DATABASE_URL=${url}" >> "$GITHUB_ENV"
 
       - name: Run validation tests with coverage
         run: |
@@ -185,8 +211,13 @@ jobs:
           yarn test:coverage --ci --maxWorkers=50% --workerIdleMemoryLimit=2GB
         env:
           # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
-          # "Start PostgreSQL" step.
-          NODE_ENV: test
+          # "Start PostgreSQL" step. Jest sets NODE_ENV=test itself.
+          # The real-PostgreSQL suites (RCU-67, #7871): each names its own variable; all point at
+          # the migrated container, and a suite whose variable is missing fails instead of skipping.
+          APIOME_UI_REQUIRE_DB_SUITES: "1"
+          ACTION_GUARD_TEST_DATABASE_URL: ${{ env.APIOME_UI_TEST_DATABASE_URL }}
+          IMPORT_STAGING_TEST_DATABASE_URL: ${{ env.APIOME_UI_TEST_DATABASE_URL }}
+          TENANT_SCOPE_TEST_DATABASE_URL: ${{ env.APIOME_UI_TEST_DATABASE_URL }}
 
       - name: Coverage summary
         if: always()
@@ -223,9 +254,8 @@ jobs:
           cd apiome-ui
           yarn build
         env:
-          # POSTGRES_* come from job-level env; POSTGRES_PORT is exported by the
-          # "Start PostgreSQL" step.
-          NODE_ENV: test
+          # Built with Next's production configuration (NODE_ENV=production, which `next build`
+          # sets), the way the published image is built — not under NODE_ENV=test (RCU-67, #7871).
           # Cap heap so the build cannot balloon and swap-thrash the shared
           # self-hosted runner into losing communication (worker count is also
           # bounded in next.config.ts via experimental.cpus / memoryBasedWorkersCount).
