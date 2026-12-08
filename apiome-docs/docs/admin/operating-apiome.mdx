@@ -758,6 +758,14 @@ access log's `client` all use that address. The production Compose file sets it 
 Docker ranges, since only Caddy and the stack's own services can reach the API there. Never list
 an address that clients can connect from directly, or they can choose their own address.
 
+## Background work
+
+Today the API process runs Apiome's background work itself: its scheduled sweeps and the queues
+for imports, exports, deliveries and runs. RC10 moves that work under one
+[job contract](./background-jobs.mdx) — one set of states, one claim, a lease that returns the work
+of a stopped process to the queue, and retries with back-off — and then into separate `worker` and
+`scheduler` roles. The contract page lists how each of today's queues moves over.
+
 ## Runbooks
 
 | Runbook | Use it to |

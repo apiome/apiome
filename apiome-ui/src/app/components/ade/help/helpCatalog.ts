@@ -2803,6 +2803,23 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['docker compose', 'deploy', 'backup', 'disaster recovery', '.env', 'operator'],
   },
   {
+    id: 'background-jobs',
+    title: 'Background jobs',
+    summary:
+      'The job contract: how background work is queued, claimed, retried, cancelled and recovered when a process stops.',
+    page: 'apiome-docs/docs/admin/background-jobs.mdx',
+    section: 'reference',
+    keywords: ['queue', 'worker', 'scheduler', 'lease', 'retry', 'stuck'],
+  },
+  {
+    id: 'add-a-job-kind',
+    title: 'Add a job kind',
+    summary: 'Define new background work under the job contract: settings, enqueue, handler and tests.',
+    page: 'apiome-docs/docs/admin/add-a-job-kind.mdx',
+    section: 'reference',
+    keywords: ['contributor', 'queue', 'idempotency', 'handler', 'worker'],
+  },
+  {
     id: 'document-store',
     title: 'Document store',
     summary:
