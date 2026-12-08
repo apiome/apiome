@@ -6,6 +6,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.954.9] - 2026-12-07
+
+### Removed
+- **Test files that never ran (RDC-12, #7889).** OpenAPI 1.775.9. The 18 `test_*.py` files at the package root were
+  outside `testpaths`, and are deleted. The scenarios the suite lacked now run from `tests/`: schema compatibility
+  rules, primitive import provenance, note length limits, project restore, fork validation, history filters, the
+  deprecated-revision `409`, the embedding service and the `401` on core routes. With them go
+  `FrozenClassSchemaModel`, `extract_breaking_hints_from_changelog` and the `requests` dev dependency. No REST
+  route, schema or behaviour changed.
+
 ## [1.954.8] - 2026-12-07
 
 ### Removed

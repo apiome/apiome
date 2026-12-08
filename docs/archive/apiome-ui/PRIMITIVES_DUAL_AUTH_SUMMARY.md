@@ -67,14 +67,7 @@ Updated all endpoints to use `Depends(validate_authentication)`:
 - Updated `created_by` field to use `get_authenticated_user_id(auth_data)` for JWT auth
 - Simplified endpoint logic by using dependency injection
 
-### 5. Tests
-**File**: `apiome-rest/test_primitives_api.py`
-- Updated test descriptions to reflect dual authentication
-- Added test for invalid JWT token
-- Added test for invalid API key
-- Added test for both JWT and API key provided (JWT takes precedence)
-
-### 6. Documentation
+### 5. Documentation
 
 #### Updated Files:
 1. **FEATURE_PRIMITIVES.md**
@@ -170,10 +163,6 @@ curl -H "Authorization: Bearer <jwt-token>" \
 # Test API key authentication
 curl -H "X-API-Key: <api-key>" \
   http://localhost:8000/v1/primitives/test-tenant
-
-# Run automated tests
-cd apiome-rest
-pytest test_primitives_api.py -v
 ```
 
 ## Database Schema Used
@@ -216,7 +205,6 @@ This table is queried during JWT authentication to verify the user has access to
 - `apiome-rest/requirements.txt` - Added PyJWT
 - `apiome-rest/src/app/config.py` - Added JWT configuration
 - `apiome-rest/src/app/primitives_routes.py` - Updated all endpoints
-- `apiome-rest/test_primitives_api.py` - Updated tests
 - `FEATURE_PRIMITIVES.md` - Updated documentation
 - `PRIMITIVES_QUICK_REFERENCE.md` - Added dual auth examples
 

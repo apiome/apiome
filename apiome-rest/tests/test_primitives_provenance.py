@@ -8,16 +8,15 @@ Covers:
 - Pydantic model contracts for the import request/record and the `source` field.
 """
 
-import pytest
 from fastapi.testclient import TestClient
 
-from src.app.main import app
-from src.app.models import (
-    PrimitiveSchema,
-    PrimitiveImportRequest,
+from app import primitives_routes
+from app.main import app
+from app.models import (
     PrimitiveImportRecord,
+    PrimitiveImportRequest,
+    PrimitiveSchema,
 )
-from src.app import primitives_routes
 
 client = TestClient(app)
 

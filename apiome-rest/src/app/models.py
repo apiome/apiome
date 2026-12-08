@@ -11362,21 +11362,6 @@ class CopyClassToInlineSchemaRequest(BaseModel):
         from_attributes = True
 
 
-# ==================== Frozen class schemas (class_schema) ====================
-
-class FrozenClassSchemaModel(BaseModel):
-    """Pydantic model for apiome.class_schema (frozen JSON Schema 2020-12 per class per version)."""
-    id: str
-    version_id: str
-    class_id: str
-    schema: Dict[str, Any]
-    created_at: Optional[Union[datetime, str]] = None
-    updated_at: Optional[Union[datetime, str]] = None
-
-    class Config:
-        from_attributes = True
-
-
 # ==================== Workflow audit (git-like ledger, #2578) ====================
 
 

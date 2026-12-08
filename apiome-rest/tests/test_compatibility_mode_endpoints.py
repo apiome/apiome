@@ -344,6 +344,24 @@ def test_compatibility_check_409s_on_a_break_the_mode_finds(authed: None) -> Non
     assert r.json()["detail"]["report"]["evaluatedUnder"]["mode"] == "FORWARD"
 
 
+def test_compatibility_check_warns_about_a_deprecated_revision_and_409s_on_request(authed: None) -> None:
+    db = _db()
+    row = db.get_version_by_id.side_effect
+    db.get_version_by_id.side_effect = lambda vid, tid: {
+        **row(vid, tid),
+        "metadata": {"deprecated": True} if vid == _UUID["v1"] else {},
+    }
+    pair = {"baseRevisionId": _UUID["v1"], "headRevisionId": _UUID["v3"]}
+
+    warned = _compat(db, pair)
+    assert warned.status_code == 200, warned.text
+    assert [w["revisionId"] for w in warned.json()["deprecationWarnings"]] == [_UUID["v1"]]
+
+    refused = _compat(db, {**pair, "policy": {"http409WhenDeprecatedRevision": True}})
+    assert refused.status_code == 409
+    assert refused.json()["detail"]["code"] == "DEPRECATED_REVISION"
+
+
 def test_compatibility_check_rejects_an_unknown_category(authed: None) -> None:
     pair = {"baseRevisionId": _UUID["v1"], "headRevisionId": _UUID["v3"]}
     assert _compat(_db(), {**pair, "category": "BYTES"}).status_code == 400

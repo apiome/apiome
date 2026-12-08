@@ -49,14 +49,6 @@ Updated both API endpoints that generate OpenAPI specifications:
 
 Both now pass the `version_db_id` to `generate_openapi_spec()` to enable path loading.
 
-### 5. Test Updates
-Updated all test files to use the new function signature:
-
-- **`test_description.py`** - All 5 tests updated to use `version_db_id=None` keyword argument
-- **`test_integration_description.py`** - Both integration tests updated
-
-All tests pass successfully (8/8 passed).
-
 ## Features Supported
 
 The paths generator supports the full OpenAPI 3.1.0 specification for paths, including:
@@ -128,12 +120,6 @@ The changes are fully backward compatible:
 - The paths object defaults to an empty dictionary if there are errors
 - This ensures that OpenAPI specs are still generated even if path loading fails
 
-## Testing
-
-All tests pass successfully:
-- 5/5 unit tests in `test_description.py`
-- 3/3 integration tests in `test_integration_description.py`
-
 ## Next Steps
 
 To use this feature in production:
@@ -148,5 +134,3 @@ To use this feature in production:
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/database.py`
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/openapi_generator.py`
 - `/Users/kenji/Development/apiome/apiome-rest/src/app/main.py`
-- `/Users/kenji/Development/apiome/apiome-rest/test_description.py`
-- `/Users/kenji/Development/apiome/apiome-rest/test_integration_description.py`

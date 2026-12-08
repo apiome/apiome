@@ -381,10 +381,7 @@ apiome-rest/
 │       └── arazzo_generator.py  # Arazzo spec generation
 ├── docs/
 │   └── ARAZZO_ENDPOINTS.md      # Arazzo endpoint documentation
-├── tests/
-│   ├── test_arazzo_endpoints.py
-│   ├── test_description.py
-│   └── test_swagger_endpoint.py
+├── tests/                   # pytest suite
 ├── requirements.txt
 ├── pyproject.toml
 ├── uv.lock
@@ -402,7 +399,7 @@ apiome-rest/
 pytest
 
 # Run specific test file
-pytest test_arazzo_endpoints.py
+pytest tests/test_arazzo_generator_versions.py
 
 # Run with verbose output
 pytest -v

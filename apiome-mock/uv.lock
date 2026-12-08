@@ -210,7 +210,7 @@ dev = [
 
 [[package]]
 name = "apiome-rest"
-version = "1.954.8"
+version = "1.954.9"
 source = { editable = "../apiome-rest" }
 dependencies = [
     { name = "aiokafka" },
@@ -301,7 +301,6 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6.0.2" },
     { name = "rdflib", specifier = ">=7.0.0" },
     { name = "regex", specifier = ">=2024.4.16" },
-    { name = "requests", marker = "extra == 'dev'", specifier = ">=2.31.0" },
     { name = "sqlglot", specifier = "==30.23.0" },
     { name = "structlog", specifier = ">=24.4.0" },
     { name = "thriftpy2", specifier = ">=0.7.1" },
@@ -319,7 +318,6 @@ dev = [
     { name = "pytest", specifier = ">=8.0.0" },
     { name = "pytest-asyncio", specifier = ">=0.23.0" },
     { name = "pytest-cov", specifier = ">=5.0.0" },
-    { name = "requests", specifier = ">=2.31.0" },
 ]
 
 [[package]]

@@ -236,7 +236,6 @@ const result = await importPrimitivesFromSchema(
 - `src/app/database.py` (modified)
 - `src/app/primitives_routes.py` (new)
 - `src/app/main.py` (modified)
-- `test_primitives_api.py` (new)
 
 ### TypeScript (apiome-ui)
 - `lib/db/helper.ts` (modified)

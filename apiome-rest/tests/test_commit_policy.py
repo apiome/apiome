@@ -197,3 +197,12 @@ def test_post_create_payload_too_large_envelope():
         )
     assert r.status_code == 400
     assert r.json()["detail"]["code"] == "PAYLOAD_TOO_LARGE"
+
+
+def test_validate_version_notes_rejects_over_long_note_and_changelog():
+    """The revision note and the changelog each have their own length limit."""
+    lim = DEFAULT_VERSION_NOTES_LIMITS
+    with pytest.raises(CommitPolicyViolation, match="Revision note exceeds"):
+        validate_version_notes("a" * (lim.max_short_message_chars + 1), None, lim)
+    with pytest.raises(CommitPolicyViolation, match="Changelog exceeds"):
+        validate_version_notes("ok", "b" * (lim.max_changelog_chars + 1), lim)

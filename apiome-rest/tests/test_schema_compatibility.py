@@ -2,7 +2,7 @@
 
 import json
 
-from src.app.schema_compatibility import (
+from app.schema_compatibility import (
     CompatibilityRules,
     analyze_schema_compatibility,
 )
