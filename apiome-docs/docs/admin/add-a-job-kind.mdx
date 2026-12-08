@@ -1,0 +1,129 @@
+---
+title: Add a job kind
+description: "Define new background work as a job kind under the job contract."
+sidebar_position: 2.7
+tags: [admin, operations]
+---
+
+New background work in Apiome is a **job kind**: a name, its settings, and a handler that follows
+the [job contract](./background-jobs.mdx). This page is for contributors adding one. Do not add a
+sweep to the API process, a `BackgroundTasks` call for work that can fail or run long, or a queue
+table with its own claim logic.
+
+The code is in `apiome-rest`: `app/job_contract.py` (the rules and the `JobQueue` interface),
+`app/job_queue_pg.py` (PostgreSQL) and `app/job_queue_memory.py` (in-process, for tests).
+
+## 1. Define the kind
+
+Name it `<area>.<action>` and set only what differs from the defaults (5 attempts, a 60-second
+lease, back-off from 5 seconds doubling to an hour, priority `100`):
+
+```python
+from app.job_contract import BackoffPolicy, JobKind
+
+EXPORT_WEBHOOK_DELIVERY = JobKind(
+    "export.webhook_delivery",
+    max_attempts=6,
+    lease_seconds=120,
+    backoff=BackoffPolicy(base_seconds=30, max_seconds=6 * 3600),
+)
+```
+
+- **`lease_seconds`** — how long a worker may go without a heartbeat. Pick it so the handler can
+  heartbeat at least three times per lease; a lease that is too long delays recovery after a crash.
+- **`max_attempts`** — attempts before the job fails for good.
+- **`priority`** — lower runs first. Use `PRIORITY_INTERACTIVE` (`0`) only when a person waits on
+  the answer.
+
+## 2. Enqueue it
+
+```python
+from app.job_contract import NewJob, idempotency_key
+
+job, created = queue.enqueue(
+    NewJob(
+        kind=EXPORT_WEBHOOK_DELIVERY.name,
+        idempotency_key=idempotency_key(EXPORT_WEBHOOK_DELIVERY.name, run_id),
+        payload={"run_id": run_id},
+        tenant_id=tenant_id,
+    ),
+    EXPORT_WEBHOOK_DELIVERY,
+)
+```
+
+- **The idempotency key** identifies the work, not the request: a run id, or the schedule slot for
+  periodic work. Enqueueing the same key again returns the first job — even a finished one.
+- **The payload** is small JSON — ids and options, at most 64 KiB. Put documents and archives in
+  object storage and pass the reference.
+- **`tenant_id`** is the tenant the work is for, so the worker can share capacity fairly. Leave it
+  out only for installation-wide work.
+
+## 3. Write the handler
+
+A handler gets the claimed job, does the work, and finishes it exactly once:
+
+```python
+from app.job_contract import LeaseLostError
+
+def deliver(queue, claimed):
+    run_id = claimed.job.payload["run_id"]
+    sent = 0
+    try:
+        for chunk in chunks_of(run_id):
+            send(chunk)
+            sent += 1
+            beat = queue.heartbeat(claimed, EXPORT_WEBHOOK_DELIVERY.lease_seconds)
+            if beat.cancel_requested:
+                queue.cancelled(claimed)
+                return
+        queue.complete(claimed, {"chunks": sent})
+    except LeaseLostError:
+        return  # another attempt holds the job now: write nothing more
+    except ReceiverRejected as exc:
+        queue.fail(claimed, exc, retryable=False)
+    except Exception as exc:
+        queue.fail(claimed, exc, backoff=EXPORT_WEBHOOK_DELIVERY.backoff)
+```
+
+- **Heartbeat between steps**, and check `cancel_requested` there: those are the handler's safe
+  points.
+- **Stop on `LeaseLostError`.** The lease ran out and another attempt may be running; anything you
+  write now would overwrite it.
+- **Not retryable** is for errors another attempt cannot fix: a payload that does not validate, a
+  resource that was deleted, a receiver that refused the request for good.
+- **Results** are small JSON (64 KiB). Put larger output in object storage and pass
+  `result_ref=` to `complete`.
+
+## Make the handler safe to run twice
+
+A job can run more than once: the worker can die after the work is done but before `complete`
+is recorded, and the lease expiring sends the job round again. Design every handler so a second run
+does no harm:
+
+- **Write results under a key derived from the job** (`exports/<job id>.zip`), so a second run
+  overwrites rather than duplicates.
+- **Check before you act.** Look up whether the work is already done — the run is already
+  `delivered`, the pull request is already open — and finish without repeating it.
+- **For external systems, send an idempotency key the receiver understands** — the job's
+  idempotency key, or `<job id>:<step>` — in a header such as `Idempotency-Key`, or as the commit
+  message or branch name a Git provider can find again. Record what you sent before you send it,
+  and on a second run look for that record and ask the receiver whether it already has the change.
+- **Make database writes upserts** keyed by the job or the record it works on, inside one
+  transaction with the step they belong to.
+
+## Change a payload
+
+Add a field the old handler can ignore without a version change. For anything else:
+
+1. Raise `payload_version` and keep `min_payload_version` at the old version, so the new release
+   reads both. Workers on the old release leave the new jobs for a newer worker.
+2. Upgrade old payloads at the start of the handler.
+3. One release later, when no job of the old version can still be queued, raise
+   `min_payload_version`.
+
+## Test it
+
+Run the handler against `InMemoryJobQueue`, which follows the same contract as the PostgreSQL
+queue (the shared suite in `tests/test_job_queue.py` runs both). Cover at least: success, a
+retryable failure, a non-retryable failure, a cancel request, a lost lease, and a second run of the
+same job.

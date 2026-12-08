@@ -1,0 +1,222 @@
+---
+title: Background jobs
+description: "The job contract: how background work is queued, claimed, retried and reported."
+sidebar_position: 2.6
+tags: [admin, operations]
+---
+
+Apiome does a lot of work that nobody waits on in a request: scheduled sweeps, imports and exports,
+webhook deliveries, SDK regeneration, contract runs, MCP discovery. This page is the **job
+contract** — the one set of rules every piece of that work follows — and the decisions behind it.
+It is written for contributors and for operators who want to know what happens to work when a
+process stops.
+
+The contract is implemented by `app.job_contract` in `apiome-rest`, with a PostgreSQL queue
+(`app.job_queue_pg`) and an in-process one for tests (`app.job_queue_memory`). To add a new kind of
+work, follow [Add a job kind](./add-a-job-kind.mdx).
+
+:::note Rolling out in RC10
+The contract and its module ship first. The shared job table, and the `worker` and `scheduler`
+roles that run jobs outside the API process, follow in the next steps of the job-handling work
+(#7898). Until then the API process still runs today's sweeps and queues; the
+[table below](#how-todays-queues-map-onto-the-contract) says how each one moves over.
+:::
+
+## Decisions
+
+- **PostgreSQL is the queue.** No Temporal, no Spark and no new stateful service for RC10. Most
+  jobs are one step with retries, and every installation already runs PostgreSQL.
+- **The queue sits behind a small interface** (`JobQueue`). Handlers and runners call the
+  interface, never SQL, so a workflow engine can replace it later for multi-step flows without
+  touching handlers.
+- **Workers and the scheduler have no REST API.** They talk only to PostgreSQL and object storage,
+  and expose a health and metrics port for the orchestrator. People and the CLI see jobs through
+  `apiome-rest`, which records a job, answers, and serves its status.
+- **One state vocabulary.** Every kind uses the same five states, so one admin view, one set of
+  metrics and one retention rule cover all of them.
+
+## States
+
+```mermaid
+stateDiagram-v2
+    [*] --> queued: enqueue
+    queued --> running: claim
+    queued --> cancelled: cancel
+    running --> succeeded: complete
+    running --> queued: retry, lease expired, hand back
+    running --> failed: last attempt failed
+    running --> cancelled: stopped on request
+    succeeded --> [*]
+    failed --> [*]
+    cancelled --> [*]
+```
+
+| State | Meaning |
+| --- | --- |
+| `queued` | Waiting to be claimed. `retry_at` says when it is due; a retry sets it in the future. |
+| `running` | A worker holds it under a lease. |
+| `succeeded` | Finished; `result` and/or `result_ref` hold the outcome. |
+| `failed` | Finished without success after its last attempt, or with an error another attempt cannot fix. `last_error` says why. |
+| `cancelled` | Stopped on request. |
+
+`succeeded`, `failed` and `cancelled` are terminal: a job never leaves them.
+
+## The rules
+
+### Claim
+
+A worker claims due jobs in one statement that locks rows with `FOR UPDATE SKIP LOCKED`, so any
+number of workers can claim at the same time without two of them getting the same job. Jobs are
+taken by **priority** (lower runs first: `0` when a person is waiting, `100` by default, `200` for
+background work) and then by **age** (`retry_at`, then `created_at`).
+
+**Fairness is per tenant.** One claim takes at most a set number of jobs of one tenant, and skips the
+tenants the worker is already running its share of — the same per-key bound as today's sweep worker
+pool (`sweep_worker_pool.drain_keyed`). One tenant's backlog therefore never holds up the others.
+
+### Lease and heartbeat
+
+A claimed job carries `leased_by` (the worker) and `leased_until`. While the handler works, the
+worker extends the lease with a **heartbeat** — at least three per lease. When a lease runs out,
+the job goes back to `queued`; if that was its last attempt it becomes `failed` with
+`last_error` = `lease expired`, and if someone asked for it to stop it becomes `cancelled`.
+
+This is the **only stuck-job rule**. A process that dies, a container that is killed or a network
+that drops all end the same way: the lease expires and the job runs again.
+
+**Fencing.** Every claim adds one to `attempts`. A worker remembers which attempt it holds, and every
+write it makes afterwards — heartbeat, complete, fail, cancel — checks both the worker and the
+attempt. A worker that was paused past its lease, and whose job was claimed again, gets `LeaseLostError`
+and must stop: it can never overwrite the newer attempt.
+
+### Retries
+
+| Setting | Default | Per kind |
+| --- | --- | --- |
+| Attempts before the job fails | 5 | `max_attempts` |
+| Delay after the first failed attempt | 5 s | `backoff.base_seconds` |
+| Growth per attempt | × 2 | `backoff.factor` |
+| Longest delay | 1 hour | `backoff.max_seconds` |
+| Jitter (share of the delay taken off at random) | 50 % | `backoff.jitter` |
+
+A handler that hits an error another attempt cannot fix (a payload that does not validate, a
+resource that was deleted) fails the job as **not retryable**, and it becomes `failed` at once.
+`last_error` keeps the last error, cut to 4,000 characters.
+
+### Cancellation
+
+Cancelling a `queued` job cancels it immediately. Cancelling a `running` job sets
+`cancel_requested`; the next heartbeat reports it, and the handler stops at its next safe point
+and finishes the job as `cancelled`. A handler that never checks still stops when its lease runs
+out.
+
+### Payloads and results
+
+The row holds **small JSON only**: at most **64 KiB** of payload and 64 KiB of result. Anything
+larger — a document, an export archive, a report — goes to object storage, and the job keeps the
+reference in `result_ref`. The queue refuses an oversized payload or result with
+`PayloadTooLargeError` rather than storing it.
+
+### Idempotency
+
+Every job has an **idempotency key**, unique per kind. Enqueueing a key that already exists returns
+the existing job, whatever its state, so work that already ran is not run again. Build the key from
+what identifies the *work* — a run id, a schedule slot — not from the request.
+
+Handlers must also be **safe to run twice**: a lease can expire after the handler did its work but
+before it recorded success. See [Add a job kind](./add-a-job-kind.mdx#make-the-handler-safe-to-run-twice)
+for the pattern for handlers that call external systems.
+
+### Version tolerance
+
+Each job stores its `payload_version`. A worker claims only the kinds it knows and only the
+payload versions each kind reads (`min_payload_version` up to `payload_version`). A job written by
+a newer release waits, untouched, for a worker that reads it — so old and new workers can run side
+by side during a rolling deploy.
+
+### Wake-up
+
+Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel with the job kind. Workers `LISTEN`
+and claim at once; a slow periodic scan is the safety net, so a lost notification only delays a
+job.
+
+## The job row
+
+These are the columns the queue reads and writes. The shared table is created by the database
+migration for the job-handling work; until then the test suite builds this exact table in a
+scratch schema.
+
+```sql
+CREATE TABLE apiome.job (
+    id               uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+    kind             text NOT NULL,
+    state            text NOT NULL
+                     CHECK (state IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
+    tenant_id        uuid,                       -- NULL for installation-wide work
+    priority         integer NOT NULL DEFAULT 100,
+    payload          jsonb NOT NULL DEFAULT '{}'::jsonb,
+    payload_version  integer NOT NULL DEFAULT 1,
+    idempotency_key  text NOT NULL,
+    attempts         integer NOT NULL DEFAULT 0,
+    max_attempts     integer NOT NULL,
+    retry_at         timestamptz NOT NULL DEFAULT now(),
+    leased_by        text,
+    leased_until     timestamptz,
+    cancel_requested boolean NOT NULL DEFAULT false,
+    last_error       text,
+    result           jsonb,
+    result_ref       text,
+    created_at       timestamptz NOT NULL DEFAULT now(),
+    updated_at       timestamptz NOT NULL DEFAULT now(),
+    started_at       timestamptz,
+    finished_at      timestamptz,
+    UNIQUE (kind, idempotency_key)
+);
+```
+
+## The interface
+
+Handlers and runners use these calls on a `JobQueue`:
+
+| Call | What it does |
+| --- | --- |
+| `enqueue(new_job, kind)` | Adds a job, or returns the one with the same idempotency key. |
+| `claim(worker_id, kinds, limit, per_tenant, exclude_tenants)` | Takes due jobs of known kinds and versions, fairly across tenants. |
+| `heartbeat(claimed, lease_seconds)` | Extends the lease; reports `cancel_requested`. |
+| `complete(claimed, result, result_ref)` | Finishes as `succeeded`. |
+| `fail(claimed, error, retryable, backoff)` | Retries after the back-off, or finishes as `failed`. |
+| `release(claimed)` | Hands the job back unrun (shutdown); the attempt does not count. |
+| `cancelled(claimed)` | Finishes as `cancelled` after the handler stopped on request. |
+| `request_cancel(job_id, tenant_id)` | Cancels a queued job, or asks a running one to stop. |
+| `recover_expired_leases(limit)` | Applies the stuck-job rule. |
+| `get(job_id)` | Reads a job. |
+
+## How today's queues map onto the contract
+
+Each queue table that exists today moves onto the contract in one of three ways:
+
+- **Adopt** — the table already has attempts, back-off and a claim; its rows become jobs of one kind.
+- **Wrap** — the table stays as the record people see (a run with its attempts and progress); each
+  unit of execution becomes a job whose idempotency key is the record's id, and the job contract
+  decides claiming, leases and retries.
+- **Migrate** — the table is only a queue; its rows move to the shared job table and it is dropped.
+
+| Queue table | States today | Recovery today | Under the contract |
+| --- | --- | --- | --- |
+| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | None — the API instance that started a job runs it, and the row is only its shared status | **Migrate.** Becomes, or moves into, the shared job table; `completed` → `succeeded`, `canceled` → `cancelled`. The bespoke retention sweep is replaced by the shared retention. |
+| `contract_run_queue` | `queued`, `running`, `done`, `skipped`, `error` | None | **Migrate** to kind `contract.run`; the run id goes in the payload. `skipped` is `succeeded` with a result that says so; `error` is `failed`. |
+| `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
+| `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
+| `tenant_repository_file_scan_jobs` | `queued`, `running`, `succeeded`, `failed` | None — a crashed scan blocks its branch (#7538) | **Migrate** to kind `repository.file_scan`, keyed by repository, branch and commit. |
+| `sdk_regen_jobs` | `pending`, `running`, `retrying`, `succeeded`, `dead_letter`, `cancelled`; attempts, `next_attempt_at`, claim token | Claim token and retries | **Adopt** as kind `sdk.regen`: `pending` and `retrying` → `queued`, `next_attempt_at` → `retry_at`, `dead_letter` → `failed`, the claim token → lease and attempt fencing. |
+| Delivery runs: `export_webhook_delivery_runs`, `export_git_delivery_runs`, `export_object_storage_delivery_runs`, `sdk_git_delivery_runs` | Per table (`pending` … `delivered` / `failed`, or `in_progress` … `failed`), with an attempts log | Retries on the webhook table; none on the others | **Wrap.** The run keeps its status and attempts log, which customers see. Each delivery runs as a job (`export.webhook_delivery`, `export.git_delivery`, `export.object_storage_delivery`, `sdk.git_delivery`) keyed by the run id. |
+| `push_webhook_delivery_events` | `pending`, `retrying`, `processing`, `delivered`, `dead_letter` | None — a `processing` row is never reclaimed (#7537) | **Wrap.** The event keeps its attempts; delivery runs as kind `webhook.push_delivery` keyed by the event id. |
+| `pact_migration_run` | `running`, `completed`, `stopped`, `failed`, with `heartbeat_at` | Resumable when the heartbeat is old | **Wrap.** The run keeps its progress; the migration runs as kind `pact.migration`, whose lease and heartbeat replace `heartbeat_at`, and whose retry is the resume. |
+
+The queue bugs named above are closed as each table moves.
+
+## Rule for new work
+
+From RC10 on, no new background work is added to the API process: no new sweep, no
+`BackgroundTasks` for work that can fail or run long, and no new queue table with its own claim
+logic. Define a job kind instead — see [Add a job kind](./add-a-job-kind.mdx).

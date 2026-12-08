@@ -6,6 +6,18 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.955.0] - 2026-12-07
+
+### Added
+- **The job contract (JOB-1.1, #7899).** OpenAPI 1.775.11. One way to queue, claim, retry and report background
+  work: `app.job_contract` defines the five states (`queued`, `running`, `succeeded`, `failed`, `cancelled`), job
+  kinds with payload versions, leases with attempt fencing, exponential back-off with jitter, idempotency keys and
+  64 KiB payload/result limits, behind a `JobQueue` interface. `app.job_queue_pg` implements it on PostgreSQL
+  (`FOR UPDATE SKIP LOCKED` claim with a per-tenant cap) and `app.job_queue_memory` in process for tests; one
+  shared suite runs both. Nothing uses it yet — the job table (JOB-1.2) and the worker and scheduler follow. The
+  design, decisions and the mapping of every existing queue table are on the new **Background jobs** docs page.
+  No REST route, schema or behaviour changed.
+
 ## [1.954.10] - 2026-12-07
 
 ### Removed

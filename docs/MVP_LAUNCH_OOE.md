@@ -85,7 +85,7 @@ Move background work out of apiome-rest before building more features on it. Fro
 
 | # | Done | Ticket | Key | What | Effort | Notes |
 |---|---|---|---|---|---|---|
-| 49 | ☐ | [#7899](https://github.com/apiome/apiome/issues/7899) | JOB-1.1 | Job contract and decision record: one way to queue, claim, retry and report background work | M | Design first; everything below builds on it. |
+| 49 | ☑ | [#7899](https://github.com/apiome/apiome/issues/7899) | JOB-1.1 | Job contract and decision record: one way to queue, claim, retry and report background work | M | Design first; everything below builds on it. |
 | 50 | ☐ | [#7900](https://github.com/apiome/apiome/issues/7900) | JOB-1.2 | Database: the shared job table, wake-up notification, indexes and plan-check entries | M | |
 | 51 | ☐ | [#7901](https://github.com/apiome/apiome/issues/7901) | JOB-1.3 | Run apiome-rest as three commands from one image: `api`, `worker`, `scheduler` | M | No code moves — same image, three commands. Measure API latency before and after. |
 | 52 | ☐ | [#7902](https://github.com/apiome/apiome/issues/7902) | JOB-1.4 | Scheduler: move the 19 in-process sweeps out of the API process | L | |
