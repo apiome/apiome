@@ -9,9 +9,14 @@ Bring the local spine up with Docker and load the dev seed (the `acme-corp` tena
 `petstore-sample` project):
 
 ```bash
-docker compose up --build --wait      # postgres, migrate, seed, rest (:8000), mcp (:8765)
+docker compose up --build --wait      # postgres, migrate, seed, rest (:8000), apiome-worker, apiome-scheduler, mcp (:8765)
 docker compose run --rm seed          # idempotent; ensures the dev tenant + sample exist
 ```
+
+`rest` answers requests; `apiome-worker` and `apiome-scheduler` run the background work (webhook
+delivery, repository refresh and the other sweeps) from the same image. If you run the API on its
+own — `./run.sh` in `apiome-rest`, or `docker compose up rest` with `APIOME_REST_ROLE=all` — it
+runs that work itself. See [Process roles](../admin/operating-apiome.mdx#process-roles).
 
 Then sign in to the UI with the dev login `ada@example.com` / `apiome-dev` and **click “Control
 Panel”** on the launcher to open **Home**. The default service ports are:

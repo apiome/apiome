@@ -66,6 +66,17 @@ Work that runs on a timetable is a schedule row as well as a kind: add a row to
 keyed by the schedule name and the slot, so a slot runs once even with two schedulers. See
 [Schedules](./background-jobs.mdx#schedules).
 
+### Which process runs it
+
+The worker runs handlers and the scheduler enqueues periodic work; the API process (role `api`)
+runs neither (see [Process roles](./operating-apiome.mdx#process-roles)). Until the job runner
+arrives, the existing sweeps still start from `app.main`'s startup, each through
+`start_sweep("<name>", …)`, and `app/process_role.py` lists the role that owns each name:
+`WORKER_SWEEPS` for a sweep that drains a queue, `SCHEDULER_SWEEPS` for one on a timer.
+`tests/test_process_role.py` fails when `app.main` starts a task that neither set names, or starts
+one with `asyncio.create_task` directly. Don't add a name to either set for new work: define a job
+kind.
+
 ## 3. Write the handler
 
 A handler gets the claimed job, does the work, and finishes it exactly once:

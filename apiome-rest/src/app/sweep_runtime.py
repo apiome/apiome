@@ -24,7 +24,10 @@ advisory lock the tick forgot (``pg_advisory_unlock_all``), as closing used to.
 A tick runs under :func:`app.db_timeouts.long_statements`: sweeps roll up, prune and re-derive
 whole tables, so they keep the long statement ceiling rather than the 30-second request one.
 
-:func:`close_sweep_databases` closes every handle at shutdown.
+:func:`close_sweep_databases` closes every handle at shutdown. Before that, shutdown calls
+:func:`wait_for_running_ticks` so a tick already at work finishes (or the grace period runs out)
+instead of losing its connection mid-statement (JOB-1.3, #7901): cancelling a sweep task stops its
+loop, but a tick running on a worker thread carries on until it returns.
 """
 
 from __future__ import annotations
@@ -36,10 +39,60 @@ from typing import Any, AsyncIterator, Iterator, List
 
 from .db_timeouts import long_statements
 
-__all__ = ["async_sweep_tick", "close_sweep_databases", "sweep_database", "sweep_tick"]
+__all__ = [
+    "async_sweep_tick",
+    "close_sweep_databases",
+    "running_ticks",
+    "sweep_database",
+    "sweep_tick",
+    "wait_for_running_ticks",
+]
 
 _handles: List[Any] = []
 _handles_lock = threading.Lock()
+
+# Ticks at work right now, across every sweep (JOB-1.3): shutdown waits for this to reach zero.
+_running = 0
+_running_changed = threading.Condition()
+
+
+def _tick_started() -> None:
+    """Count a tick as running."""
+    global _running
+    with _running_changed:
+        _running += 1
+
+
+def _tick_finished() -> None:
+    """Count a tick as done and wake anyone waiting for the count to drop."""
+    global _running
+    with _running_changed:
+        _running = max(0, _running - 1)
+        _running_changed.notify_all()
+
+
+def running_ticks() -> int:
+    """How many sweep ticks are at work right now."""
+    with _running_changed:
+        return _running
+
+
+def wait_for_running_ticks(timeout: float) -> bool:
+    """Block until no sweep tick is running, or ``timeout`` seconds pass.
+
+    Call it at shutdown after cancelling the sweep tasks (no new tick starts then) and before
+    :func:`close_sweep_databases`. It blocks, so run it with ``asyncio.to_thread``.
+
+    Args:
+        timeout: Most seconds to wait; ``0`` or less checks once.
+
+    Returns:
+        ``True`` when every tick finished, ``False`` when some were still running at the deadline
+        (their transactions roll back when the connections close; the queues they claimed from
+        hand the rows out again by lease or ``SKIP LOCKED``).
+    """
+    with _running_changed:
+        return _running_changed.wait_for(lambda: _running == 0, timeout=max(0.0, float(timeout)))
 
 
 def sweep_database() -> Any:
@@ -66,11 +119,15 @@ def sweep_tick(db: Any) -> Iterator[Any]:
     Yields:
         ``db``, for the tick's work.
     """
-    with long_statements():
-        try:
-            yield db
-        finally:
-            db.release_connections()
+    _tick_started()
+    try:
+        with long_statements():
+            try:
+                yield db
+            finally:
+                db.release_connections()
+    finally:
+        _tick_finished()
 
 
 @asynccontextmanager
@@ -86,11 +143,15 @@ async def async_sweep_tick(db: Any) -> AsyncIterator[Any]:
     Yields:
         ``db``, for the tick's work.
     """
-    with long_statements():
-        try:
-            yield db
-        finally:
-            await asyncio.to_thread(db.release_connections)
+    _tick_started()
+    try:
+        with long_statements():
+            try:
+                yield db
+            finally:
+                await asyncio.to_thread(db.release_connections)
+    finally:
+        _tick_finished()
 
 
 def close_sweep_databases() -> None:

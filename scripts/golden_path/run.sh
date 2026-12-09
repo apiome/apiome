@@ -2,7 +2,7 @@
 #
 # End-to-end golden-path smoke test (#3608) against a clean `docker compose up`.
 #
-# Brings up the full spine (postgres + migrate + seed + rest + mcp + mock), runs the golden-path
+# Brings up the full spine (postgres + migrate + seed + rest + apiome-worker + apiome-scheduler + mcp + mock), runs the golden-path
 # harness (scripts/golden_path/smoke.py), and tears the stack down. Exits non-zero if any
 # step of the golden path fails, so it works both by hand and as a CI gate.
 #

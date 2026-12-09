@@ -23,6 +23,8 @@
 #                 shared volume that REST reads (APIOME_BACKUP_DIR) so the ops dashboard
 #                 (RC1-3.2) can report backup freshness.
 #   • Resilience: long-running services get `restart: unless-stopped`.
+#   • Roles:      `rest` serves the API only; `apiome-worker` and `apiome-scheduler` run the
+#                 background work from the same image with the same settings (JOB-1.3, #7901).
 #
 # REQUIRES Docker Compose v2.24+ (for the `!override` / `!reset` merge tags used below).
 
@@ -66,7 +68,7 @@ services:
     profiles: ["dev-only"]
 
   rest:
-    environment:
+    environment: &rest-prod-environment
       # Turn on REST's fail-closed production checks (insecure JWT default is refused, etc.).
       APIOME_ENV: production
       # Shared session/JWT secret (HS256). Signs the Better Auth UI session and the downstream REST JWT.
@@ -137,6 +139,30 @@ services:
     ports: !override []
     volumes:
       - apiome_backups:/var/backups/apiome:ro
+    restart: unless-stopped
+
+  # Worker and scheduler roles (JOB-1.3, #7901): the REST image started as `python -m app worker` /
+  # `python -m app scheduler`. They take the same production settings as `rest` (keys, document
+  # store, fail-closed checks) because they run the same sweeps rest used to. Neither publishes a
+  # port: health and metrics are on 8001 inside the network, and nothing calls them over REST.
+  # `rest` runs as `api` (base file), so it starts no sweep; set APIOME_REST_ROLE=all and leave
+  # these two stopped for a single-container install.
+  apiome-worker:
+    environment:
+      <<: *rest-prod-environment
+      APIOME_ROLE: worker
+    depends_on: !override
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+  apiome-scheduler:
+    environment:
+      <<: *rest-prod-environment
+      APIOME_ROLE: scheduler
+    depends_on: !override
+      postgres:
+        condition: service_healthy
     restart: unless-stopped
 
   mcp:

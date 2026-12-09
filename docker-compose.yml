@@ -106,15 +106,25 @@ services:
 
   # apiome-rest FastAPI service. The golden-path smoke test drives import / edit / version /
   # publish / browse / export through this service (the same endpoints the UI calls).
+  #
+  # Process roles (JOB-1.3, #7901): one image, three services. `rest` serves the API (role `api`)
+  # and starts no background sweep; `apiome-worker` drains the work queues and `apiome-scheduler`
+  # runs the timed sweeps (both below, no published ports). Start all three — `docker compose up
+  # rest apiome-worker apiome-scheduler` — or set APIOME_REST_ROLE=all to run everything in `rest`
+  # alone, as before the split.
   rest:
-    build:
+    build: &rest-build
       # Repo root context so the Dockerfile can pull in the apiome-ui workspace (the
       # spec-import worker runs as a tsx script from apiome-ui).
       context: .
       dockerfile: apiome-rest/Dockerfile
     ports:
       - "${APIOME_REST_HTTP_PORT:-8000}:8000"
-    environment:
+    # Shutdown waits up to APIOME_SHUTDOWN_GRACE_SECONDS (25 s) for a running sweep tick.
+    stop_grace_period: 30s
+    environment: &rest-environment
+      # `api` (default here), or `all` for a single container that also runs every sweep.
+      APIOME_ROLE: ${APIOME_REST_ROLE:-api}
       POSTGRES_USER: ${POSTGRES_USER:-postgres}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-apiome_local_dev}
       POSTGRES_HOST: postgres
@@ -215,7 +225,7 @@ services:
       APIOME_DOCUMENT_STORE_TENANT_ALLOW_PRIVATE: ${APIOME_DOCUMENT_STORE_TENANT_ALLOW_PRIVATE:-false}
       APIOME_DOCUMENT_STORE_ACCESS_KEY_ID: ${APIOME_DOCUMENT_STORE_ACCESS_KEY_ID:-${MINIO_ROOT_USER:-apiome}}
       APIOME_DOCUMENT_STORE_SECRET_ACCESS_KEY: ${APIOME_DOCUMENT_STORE_SECRET_ACCESS_KEY:-${MINIO_ROOT_PASSWORD:-apiome_local_dev}}
-    depends_on:
+    depends_on: &rest-depends-on
       postgres:
         condition: service_healthy
       migrate:
@@ -232,6 +242,50 @@ services:
       test:
         - "CMD-SHELL"
         - "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz', timeout=4)\""
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - apiome-mcp
+
+  # Worker role (JOB-1.3, #7901): the same image, started as `python -m app worker`. Drains the work
+  # queues — webhook delivery, repository file scans, MCP discovery, SDK regeneration and
+  # auto-exports. It serves no REST API: only /livez, /readyz, /health and /metrics on port 8001
+  # inside the network, which is not published. It talks to PostgreSQL and object storage only.
+  apiome-worker:
+    build: *rest-build
+    command: ["python", "-m", "app", "worker"]
+    environment:
+      <<: *rest-environment
+      APIOME_ROLE: worker
+    depends_on: *rest-depends-on
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/readyz', timeout=4)\""
+      interval: 5s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+    networks:
+      - apiome-mcp
+
+  # Scheduler role (JOB-1.3, #7901): `python -m app scheduler`. Runs the timed sweeps (refreshes,
+  # roll-ups, expiry, retention, lifecycle). Health and metrics on port 8001, not published.
+  apiome-scheduler:
+    build: *rest-build
+    command: ["python", "-m", "app", "scheduler"]
+    environment:
+      <<: *rest-environment
+      APIOME_ROLE: scheduler
+    depends_on: *rest-depends-on
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - "CMD-SHELL"
+        - "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/readyz', timeout=4)\""
       interval: 5s
       timeout: 5s
       retries: 12

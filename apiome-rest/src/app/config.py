@@ -102,6 +102,36 @@ class Settings(BaseSettings):
     port: int = 8000
     reload: bool = True
 
+    # Process role (JOB-1.3, #7901). One image, four ways to start it:
+    #   api        serves the REST API; starts no background sweep and runs no job handler.
+    #   worker     drains the work queues (webhook delivery, repository scans, MCP discovery,
+    #              SDK regeneration, auto-exports); serves only health and metrics.
+    #   scheduler  runs the timed sweeps (refreshes, roll-ups, expiry, retention, lifecycle);
+    #              serves only health and metrics.
+    #   all        everything in one process — today's behaviour, for local development and
+    #              single-container installs (the default).
+    # Which sweep belongs to which role is ``app.process_role.SWEEP_ROLES``.
+    role: Literal["api", "worker", "scheduler", "all"] = Field(
+        default="all",
+        validation_alias=AliasChoices("APIOME_ROLE", "role"),
+    )
+    #: Port of the health and metrics endpoint a ``worker`` or ``scheduler`` serves (``/livez``,
+    #: ``/readyz``, ``/health``, ``/metrics``). Never published; orchestration probes it.
+    role_health_port: int = Field(
+        default=8001,
+        ge=1,
+        le=65535,
+        validation_alias=AliasChoices("APIOME_ROLE_HEALTH_PORT", "role_health_port"),
+    )
+    #: Seconds shutdown waits for sweep ticks already running to finish before it closes their
+    #: database connections. Keep it below the orchestrator's stop timeout (compose
+    #: ``stop_grace_period``, Kubernetes ``terminationGracePeriodSeconds``).
+    shutdown_grace_seconds: float = Field(
+        default=25.0,
+        ge=0,
+        validation_alias=AliasChoices("APIOME_SHUTDOWN_GRACE_SECONDS", "shutdown_grace_seconds"),
+    )
+
     # Deployment environment. "production"/"prod" enables fail-closed checks (e.g. the JWT
     # secret must be configured — no insecure built-in fallback). Defaults to development.
     app_env: str = Field(
