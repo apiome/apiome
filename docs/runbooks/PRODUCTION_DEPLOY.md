@@ -38,7 +38,14 @@ The production stack is the base [`docker-compose.yml`](../../docker-compose.yml
                       │ postgres  │
                       └───────────┘
    migrate (gated, `migrate` profile)   backup (scheduled, `ops` profile)   seed (`dev-only`, never in prod)
+   apiome-worker · apiome-scheduler (rest image, no ports; talk to postgres + object storage only)
 ```
+
+`rest` runs as role `api`: it answers requests and starts no background sweep. The same image runs
+twice more without a published port — `apiome-worker` (`python -m app worker`) drains the work
+queues and `apiome-scheduler` (`python -m app scheduler`) runs the timed sweeps (JOB-1.3, #7901).
+Run all three; with `rest` alone nothing delivers webhooks or refreshes repositories. For one
+container, set `APIOME_REST_ROLE=all` and leave the other two stopped.
 
 Only **80** and **443** are exposed to the network. `rest` (:8000) and `mcp` (:8765) are reached by
 Caddy over the internal compose network; Postgres is internal-only. The overlay's header comment
@@ -164,6 +171,9 @@ dc ps
 ```bash
 # Internal health (from the host, via the compose network):
 dc exec rest python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8000/readyz',timeout=4).status)"
+# Worker and scheduler: health and the background tasks each started, on their unpublished port.
+dc exec apiome-worker python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics',timeout=4).read().decode())"
+dc exec apiome-scheduler python -c "import urllib.request;print(urllib.request.urlopen('http://127.0.0.1:8001/metrics',timeout=4).read().decode())"
 
 # Public TLS endpoints (certificates may take a few seconds on first request):
 curl -fsS https://$DEPLOY_API_DOMAIN/livez && echo               # process liveness
@@ -317,7 +327,7 @@ Pick the smallest rollback that fixes the failure.
 
 | Situation | Rollback |
 |-----------|----------|
-| **App is bad, schema unchanged** (no migration in this release) | Check out the previous tag and recreate the app: `git checkout <prev-tag> && dc build && dc up -d rest mcp`. No DB action needed. |
+| **App is bad, schema unchanged** (no migration in this release) | Check out the previous tag and recreate the app: `git checkout <prev-tag> && dc build && dc up -d rest apiome-worker apiome-scheduler mcp`. No DB action needed. |
 | **App is bad, schema migrated** | Flyway migrations are **forward-only** (there are no down-scripts). Roll back by restoring the **pre-migration backup** taken in §4.3/§7, then redeploy the previous code: see below. |
 | **TLS / proxy only** | `dc restart caddy`; inspect `dc logs caddy` (ACME rate-limits, DNS). Certificates persist in the `caddy_data` volume across restarts. |
 
@@ -325,8 +335,9 @@ Schema-level rollback (restore the pre-migration state into a sandbox, verify, t
 restore blindly over live data):
 
 ```bash
-# 1. Stop the app so nothing writes during the restore (leave Postgres up).
-dc stop rest mcp caddy
+# 1. Stop the app so nothing writes during the restore (leave Postgres up). The worker and the
+#    scheduler write too, so stop them with the API.
+dc stop rest apiome-worker apiome-scheduler mcp caddy
 
 # 2. Restore the pre-migration backup into a sandbox and inspect it (BACKUP_AND_DR.md §4).
 dc --profile ops run --rm --entrypoint node backup dist/cli.js backup list
@@ -356,6 +367,14 @@ services:
     environment:
       POSTGRES_HOST: your-db.example.com
     depends_on: !override []      # no local DB to wait on
+  apiome-worker:                  # same for both background roles
+    environment:
+      POSTGRES_HOST: your-db.example.com
+    depends_on: !override []
+  apiome-scheduler:
+    environment:
+      POSTGRES_HOST: your-db.example.com
+    depends_on: !override []
   mcp:
     environment:
       APIOME_MCP_DATABASE_URL: postgresql://USER:PASS@your-db.example.com:5432/apiome

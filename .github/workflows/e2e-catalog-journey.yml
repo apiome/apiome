@@ -78,8 +78,8 @@ jobs:
             echo "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:${rest_port}/v1"
           } >> "$GITHUB_ENV"
 
-      - name: Bring up the spine (postgres -> migrate -> rest)
-        run: docker compose up --build --wait postgres migrate rest
+      - name: Bring up the spine (postgres -> migrate -> rest as api + worker + scheduler)
+        run: docker compose up --build --wait postgres migrate rest apiome-worker apiome-scheduler
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
@@ -179,8 +179,8 @@ jobs:
             echo "NEXT_PUBLIC_REST_API_BASE_URL=http://localhost:${rest_port}/v1"
           } >> "$GITHUB_ENV"
 
-      - name: Bring up the spine (postgres -> migrate -> rest)
-        run: docker compose up --build --wait postgres migrate rest
+      - name: Bring up the spine (postgres -> migrate -> rest as api + worker + scheduler)
+        run: docker compose up --build --wait postgres migrate rest apiome-worker apiome-scheduler
 
       - name: Setup Node.js
         uses: actions/setup-node@v7

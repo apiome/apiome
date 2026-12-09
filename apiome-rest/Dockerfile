@@ -573,4 +573,9 @@ ENV PYTHONPATH=/app/src \
 
 EXPOSE 8000
 
+# Process roles (JOB-1.3, #7901). This command serves the REST API in the role APIOME_ROLE names:
+# `all` (default — the API plus every background sweep, for a single container) or `api` (the API
+# only). The same image runs the background roles with a different command and no published port:
+#   python -m app worker      # drains the work queues; health + metrics on APIOME_ROLE_HEALTH_PORT (8001)
+#   python -m app scheduler   # runs the timed sweeps; health + metrics on 8001
 CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

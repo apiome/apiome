@@ -2800,7 +2800,17 @@ export const GUIDE_ENTRIES: readonly GuideEntry[] = [
     summary: 'The services, the environment reference and the runbooks for the people who run Apiome.',
     page: 'apiome-docs/docs/admin/operating-apiome.mdx',
     section: 'reference',
-    keywords: ['docker compose', 'deploy', 'backup', 'disaster recovery', '.env', 'operator'],
+    keywords: [
+      'docker compose',
+      'deploy',
+      'backup',
+      'disaster recovery',
+      '.env',
+      'operator',
+      'process role',
+      'apiome-worker',
+      'apiome-scheduler',
+    ],
   },
   {
     id: 'background-jobs',

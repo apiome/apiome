@@ -208,6 +208,7 @@ from .preservation_routes import router as preservation_router
 from .primitives_lifecycle_routes import router as primitives_lifecycle_router
 from .primitives_routes import router as primitives_router
 from .probe_consent_routes import router as probe_consent_router
+from .process_role import apply_role_connection_budget, reset_started_tasks, start_sweep, started_tasks
 from .project_references_routes import router as project_references_router
 from .project_repository_sources_routes import router as project_repository_sources_router
 from .project_tags_routes import router as project_tags_router
@@ -283,7 +284,13 @@ from .spec_sync_routes import router as spec_sync_router
 from .sso_provider_routes import admin_router as sso_provider_admin_router
 from .sso_provider_routes import internal_router as sso_provider_internal_router
 from .style_guide_routes import router as style_guide_router
-from .sweep_runtime import async_sweep_tick, close_sweep_databases, sweep_database, sweep_tick
+from .sweep_runtime import (
+    async_sweep_tick,
+    close_sweep_databases,
+    sweep_database,
+    sweep_tick,
+    wait_for_running_ticks,
+)
 from .team_routes import router as team_router
 from .tenant_document_store import TenantDocumentStoreUnavailable
 from .tenant_document_store_routes import router as tenant_document_store_router
@@ -961,9 +968,11 @@ _agreement_lifecycle_task: asyncio.Task | None = None
 
 @app.on_event("startup")
 async def startup_event():
-    """Connect to database on startup."""
-    db.connect()
+    """Connect to the database and start the background sweeps this process's role owns."""
     _startup_log = logging.getLogger("uvicorn.error")
+    # Each role has its own connection budget unless DB_POOL_MAX_IN_USE is set (JOB-1.3, #7901).
+    apply_role_connection_budget(log=_startup_log)
+    db.connect()
     # Request handlers that touch the database run on worker threads; keep that pool below the
     # connection cap (DBP-1.4, #7187).
     configure_request_thread_pool(_startup_log)
@@ -1775,70 +1784,81 @@ async def startup_event():
             except Exception:
                 log.exception("agreement lifecycle sweep")
 
+    # Each sweep starts only in the role that owns it (JOB-1.3, #7901): `api` starts none, `worker`
+    # the queue drains, `scheduler` the timed sweeps, `all` every one (app.process_role).
     global _webhook_delivery_task
-    _webhook_delivery_task = asyncio.create_task(_webhook_delivery_sweep())
+    _webhook_delivery_task = start_sweep("webhook_delivery", _webhook_delivery_sweep)
     global _repository_file_scan_task
-    _repository_file_scan_task = asyncio.create_task(_repository_file_scan_sweep())
+    _repository_file_scan_task = start_sweep("repository_file_scan", _repository_file_scan_sweep)
     global _repository_refresh_task
-    _repository_refresh_task = asyncio.create_task(_repository_refresh_sweep())
+    _repository_refresh_task = start_sweep("repository_refresh", _repository_refresh_sweep)
     global _url_import_refresh_task
-    _url_import_refresh_task = asyncio.create_task(_url_import_refresh_sweep())
+    _url_import_refresh_task = start_sweep("url_import_refresh", _url_import_refresh_sweep)
     global _repository_quality_task
-    _repository_quality_task = asyncio.create_task(_repository_quality_sweep())
+    _repository_quality_task = start_sweep("repository_quality", _repository_quality_sweep)
     global _mcp_discovery_task
-    _mcp_discovery_task = asyncio.create_task(_mcp_discovery_sweep())
+    _mcp_discovery_task = start_sweep("mcp_discovery", _mcp_discovery_sweep)
     global _mcp_health_task
-    _mcp_health_task = asyncio.create_task(_mcp_health_sweep())
+    _mcp_health_task = start_sweep("mcp_health", _mcp_health_sweep)
     global _catalog_refresh_task
     if int(settings.catalog_refresh_tick_seconds) > 0:
-        _catalog_refresh_task = asyncio.create_task(
-            _catalog_refresh_sweep(int(settings.catalog_refresh_tick_seconds))
+        _catalog_refresh_task = start_sweep(
+            "catalog_refresh",
+            lambda: _catalog_refresh_sweep(int(settings.catalog_refresh_tick_seconds)),
         )
     global _mcp_catalog_digest_task
-    _mcp_catalog_digest_task = asyncio.create_task(_mcp_catalog_digest_sweep())
+    _mcp_catalog_digest_task = start_sweep("mcp_catalog_digest", _mcp_catalog_digest_sweep)
     global _catalog_graph_task
-    _catalog_graph_task = asyncio.create_task(_catalog_graph_sweep())
+    _catalog_graph_task = start_sweep("catalog_graph", _catalog_graph_sweep)
     global _usage_sweep_task
     if int(settings.usage_sweep_interval_seconds) > 0:
-        _usage_sweep_task = asyncio.create_task(_usage_index_sweep(int(settings.usage_sweep_interval_seconds)))
+        _usage_sweep_task = start_sweep(
+            "usage_index",
+            lambda: _usage_index_sweep(int(settings.usage_sweep_interval_seconds)),
+        )
     global _lint_waiver_expiry_task
-    _lint_waiver_expiry_task = asyncio.create_task(_lint_waiver_expiry_sweep())
+    _lint_waiver_expiry_task = start_sweep("lint_waiver_expiry", _lint_waiver_expiry_sweep)
     global _verification_schedule_task
-    _verification_schedule_task = asyncio.create_task(_verification_schedule_sweep())
+    _verification_schedule_task = start_sweep("verification_schedule", _verification_schedule_sweep)
     global _contract_automation_task
-    _contract_automation_task = asyncio.create_task(_contract_automation_sweep())
+    _contract_automation_task = start_sweep("contract_automation", _contract_automation_sweep)
     global _pact_remediation_task
-    _pact_remediation_task = asyncio.create_task(_pact_remediation_sweep())
+    _pact_remediation_task = start_sweep("pact_remediation", _pact_remediation_sweep)
     global _pact_migration_sync_task
-    _pact_migration_sync_task = asyncio.create_task(_pact_migration_sync_sweep())
+    _pact_migration_sync_task = start_sweep("pact_migration_sync", _pact_migration_sync_sweep)
     global _async_job_retention_task
-    _async_job_retention_task = asyncio.create_task(_async_job_retention_sweep())
+    _async_job_retention_task = start_sweep("async_job_retention", _async_job_retention_sweep)
 
+    # Not a sweep: flushes the mock request counts this process buffered, so it runs wherever
+    # HTTP is served (`api`, `all`).
     global _mock_activity_flush_task
     if settings.mock_server_enabled:
-        _mock_activity_flush_task = asyncio.create_task(_mock_activity_flush_sweep())
+        _mock_activity_flush_task = start_sweep("mock_activity_flush", _mock_activity_flush_sweep)
     global _document_lifecycle_task
     if int(settings.document_lifecycle_interval_seconds) > 0:
-        _document_lifecycle_task = asyncio.create_task(
-            _document_lifecycle_sweep(int(settings.document_lifecycle_interval_seconds))
+        _document_lifecycle_task = start_sweep(
+            "document_lifecycle",
+            lambda: _document_lifecycle_sweep(int(settings.document_lifecycle_interval_seconds)),
         )
     global _repository_webhook_secret_task
-    _repository_webhook_secret_task = asyncio.create_task(
-        _repository_webhook_secret_sweep()
+    _repository_webhook_secret_task = start_sweep(
+        "repository_webhook_secret", _repository_webhook_secret_sweep
     )
     global _repository_webhook_ip_range_task
-    _repository_webhook_ip_range_task = asyncio.create_task(
-        _repository_webhook_ip_range_sweep()
+    _repository_webhook_ip_range_task = start_sweep(
+        "repository_webhook_ip_range", _repository_webhook_ip_range_sweep
     )
     global _sdk_regen_task
-    _sdk_regen_task = asyncio.create_task(_sdk_regen_sweep())
+    _sdk_regen_task = start_sweep("sdk_regen", _sdk_regen_sweep)
     global _export_auto_task
-    _export_auto_task = asyncio.create_task(_export_auto_sweep())
+    _export_auto_task = start_sweep("export_auto", _export_auto_sweep)
     global _agreement_lifecycle_task
     if int(settings.agreement_lifecycle_interval_seconds) > 0:
-        _agreement_lifecycle_task = asyncio.create_task(
-            _agreement_lifecycle_sweep(int(settings.agreement_lifecycle_interval_seconds))
+        _agreement_lifecycle_task = start_sweep(
+            "agreement_lifecycle",
+            lambda: _agreement_lifecycle_sweep(int(settings.agreement_lifecycle_interval_seconds)),
         )
+    _startup_log.info("background tasks started: %s", ", ".join(started_tasks()) or "none")
 
 
 @app.on_event("shutdown")
@@ -2040,6 +2060,14 @@ async def shutdown_event():
         except asyncio.CancelledError:
             pass
         _agreement_lifecycle_task = None
+    # A tick already running on a worker thread carries on after its task is cancelled; let it
+    # finish (up to APIOME_SHUTDOWN_GRACE_SECONDS) before its connection is closed (JOB-1.3).
+    if not await asyncio.to_thread(wait_for_running_ticks, float(settings.shutdown_grace_seconds)):
+        logging.getLogger("uvicorn.error").warning(
+            "shutdown: sweep ticks still running after %ss; closing their connections",
+            settings.shutdown_grace_seconds,
+        )
+    reset_started_tasks()
     close_sweep_databases()
     db.close()
 

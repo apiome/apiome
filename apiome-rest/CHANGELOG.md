@@ -6,6 +6,20 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.956.0] - 2026-12-08
+
+### Added
+- **Process roles: `api`, `worker`, `scheduler`, `all` (JOB-1.3, #7901).** OpenAPI 1.775.12. One image starts in
+  the role `APIOME_ROLE` (or `python -m app <role>`) names. `api` starts no background sweep; `worker` runs the
+  five queue drains (webhook delivery, repository file scans, MCP discovery, SDK regeneration, auto-exports) and
+  `scheduler` the eighteen timed sweeps, both serving only `/livez`, `/readyz`, `/health` and `/metrics` on
+  `APIOME_ROLE_HEALTH_PORT` (8001); `all` (the default) keeps today's single process. No sweep's code moved:
+  `app.process_role` assigns each one a role and `app.main` starts it through `start_sweep`. Each role has a
+  default connection budget (`api` 50, `worker` 20, `scheduler` 10, `all` 80) unless `DB_POOL_MAX_IN_USE` is set.
+  Shutdown waits up to `APIOME_SHUTDOWN_GRACE_SECONDS` (25) for running sweep ticks before closing their
+  connections. Compose and production compose gain `apiome-worker` and `apiome-scheduler` (no published ports)
+  and run `rest` as `api`. No REST route, schema or response changed.
+
 ## [1.955.0] - 2026-12-07
 
 ### Added
