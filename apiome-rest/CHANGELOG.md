@@ -6,6 +6,44 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.957.0] - 2026-12-08
+
+### Changed
+- **The scheduler only queues; the worker does the work (JOB-1.4, #7902).** OpenAPI 1.775.14. `app.main`'s startup
+  starts no sweep any more. Each of the eighteen timed sweeps is a row of `apiome.job_schedule` plus a job kind
+  (`app.scheduled_jobs`): the scheduler (`app.job_scheduler`) enqueues one job per due slot on the shared job table
+  and runs no handler; the worker's runner (`app.job_runner`) claims the jobs, heartbeats their leases and records
+  `succeeded` or `failed`. The five queue drains (webhook delivery, repository file scans, MCP discovery, SDK
+  regeneration, auto-exports) are worker loops (`app.worker_loops`). The mock request-count flush stays with the
+  process that serves HTTP.
+  - **One active scheduler.** A scheduler works while it holds a session advisory lock; a second one is a standby
+    that takes over when the first stops. A slot is keyed by schedule name and slot time, so it is enqueued once.
+  - **Missed and overlapping slots.** After downtime a schedule runs once, then one interval later. A slot that
+    comes due while the previous job is still queued or running is skipped.
+  - **Intervals live in the schedule table.** The scheduler creates each row on its first start with the interval
+    from the sweep's setting and never changes a row that exists; change `run_interval` or `enabled` in
+    `apiome.job_schedule`. A `0` interval setting still turns off catalog refresh, the usage roll-up, the document
+    lifecycle and the agreement lifecycle.
+  - **Role budgets.** The worker now runs the scheduled work: default `DB_POOL_MAX_IN_USE` is `25` for `worker`
+    (was `20`) and `5` for `scheduler` (was `10`); `api` 50 and `all` 80 are unchanged. A worker runs at most
+    `APIOME_JOB_RUNNER_CONCURRENCY` (4) scheduled jobs at once.
+  - `/metrics` of a scheduler adds `scheduler` (leader, last pass, jobs queued, slots skipped); a worker's adds
+    `runner` (jobs running, succeeded, failed).
+  - New settings: `APIOME_JOB_SCHEDULER_POLL_SECONDS` (2), `APIOME_JOB_SCHEDULER_STANDBY_SECONDS` (5),
+    `APIOME_JOB_RUNNER_POLL_SECONDS` (2), `APIOME_JOB_RUNNER_CONCURRENCY` (4).
+  - No REST route, schema or response changed.
+
+### Added
+- **Retention jobs (#7787, with JOB-1.4).** Ten scheduled jobs delete old rows. `retention_jobs` moves finished
+  jobs to `apiome.job_history` every 15 minutes (`APIOME_JOB_RETENTION_HOURS` 24,
+  `APIOME_JOB_HISTORY_RETENTION_DAYS` 30). Nine daily jobs call purge functions that nothing called before:
+  verification evidence, verification-target audit, payload analyses, conversion evidence snapshots, preservation
+  claims, mock capture exchanges, provider verification reports, verification schedule runs and security probe
+  reports, each with an `APIOME_…_RETENTION_DAYS` setting. Days are clamped to at least 1, so no value deletes
+  everything. **The first run, a day after the scheduler first starts, deletes what those tables have kept until
+  now**; raise a setting, turn a schedule off, or set `APIOME_RETENTION_PURGE_INTERVAL_SECONDS=0` before upgrading
+  to hold it back.
+
 ## [1.956.1] - 2026-12-08
 
 ### Changed

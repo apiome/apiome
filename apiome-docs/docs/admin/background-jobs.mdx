@@ -16,11 +16,13 @@ The contract is implemented by `app.job_contract` in `apiome-rest`, with a Postg
 work, follow [Add a job kind](./add-a-job-kind.mdx).
 
 :::note Rolling out in RC10
-The contract, its module and the shared job table (database migration `V496`) have shipped. The
-`worker` and `scheduler` roles that run jobs outside the API process follow in the next steps of the
-job-handling work (#7898). Until then nothing writes to the job table, and the API process still
-runs today's sweeps and queues; the [table below](#how-todays-queues-map-onto-the-contract) says how
-each one moves over.
+The contract, the shared job table (database migration `V496`) and the `worker` and `scheduler`
+roles have shipped. **Scheduled work runs on the contract now**: the scheduler queues a job for
+every due schedule and the worker runs it — see
+[Scheduled jobs and worker loops](#scheduled-jobs-and-worker-loops). Work a request starts
+(imports, exports, deliveries, discovery) still runs on its own queue table; the
+[table below](#how-todays-queues-map-onto-the-contract) says how each one moves over in the next
+steps of the job-handling work (#7898).
 :::
 
 ## Decisions
@@ -151,10 +153,35 @@ it up.
 
 Periodic work is a row of `apiome.job_schedule`: a **name**, either a fixed **interval**
 (`run_interval`) or a **cron expression** (`cron_expression`, in UTC) — exactly one of them —
-`next_run_at`, `last_run_at` and **enabled**. The scheduler takes the enabled rows that are due with
-`FOR UPDATE SKIP LOCKED`, enqueues one job for each with the schedule slot in its idempotency key,
-and moves `next_run_at` on. A disabled schedule is never due. Two schedulers can run side by side:
-a slot is enqueued once whichever of them takes it.
+`next_run_at`, `last_run_at` and **enabled**. A disabled schedule is never due.
+
+**The scheduler does no work.** Every `APIOME_JOB_SCHEDULER_POLL_SECONDS` it reads the enabled rows
+that are due, enqueues one job for each, and moves `next_run_at` on to now plus the interval. A
+worker runs the job. The scheduler maps a row's name to its job kind in code (`app.scheduled_jobs`);
+it leaves a row alone when it does not know the name (a newer release's schedule) and, for now,
+when the row has a cron expression — it runs interval schedules only.
+
+**One scheduler is active at a time.** A scheduler works only while it holds a session advisory
+lock on its own database connection. Any other scheduler is a standby: it asks for the lock every
+`APIOME_JOB_SCHEDULER_STANDBY_SECONDS` and takes over when the holder stops or loses its
+connection.
+
+**A slot is enqueued once.** The job's idempotency key is built from the schedule's name and the
+slot (the row's `next_run_at`), and the row moves on only where `next_run_at` still equals that
+slot. If two schedulers ever passed at the same moment, or one stopped between the enqueue and the
+update, the slot still produces one job.
+
+**A late slot runs once; an overlapping slot is skipped.** The next slot is counted from the pass
+that handled the row, so after the scheduler was down a schedule runs once, not once per missed
+slot. A slot that comes due while the schedule's previous job is still `queued` or `running` is
+passed over and the row moves on. Every schedule follows this one rule.
+
+**Rows are created, never overwritten.** The scheduler inserts a row for each scheduled job that
+has none, with the default interval from the job's setting, and never changes a row that exists.
+Operators change intervals and turn schedules off in the table (see
+[Scheduled jobs](./operating-apiome.mdx#scheduled-jobs)).
+
+Each pass also applies the stuck-job rule, so a job whose worker died does not stay `running`.
 
 ### Retention
 
@@ -163,8 +190,13 @@ takes up to `limit` jobs (1,000 by default) that finished more than `keep` ago, 
 summary of each to `apiome.job_history` — kind, tenant, final state, attempts, times, `last_error`
 and `result_ref`, never the payload or the result — and deletes them. It then deletes history older
 than `history_keep`. A `NULL` window keeps everything; `kind` limits both steps to one job kind, so
-kinds can keep their jobs for different times. Rows locked by another run are skipped, so the
-scheduler can call it on a schedule from any number of processes.
+kinds can keep their jobs for different times. Rows locked by another run are skipped, so any
+number of processes can call it.
+
+The scheduled job `retention_jobs` calls it every 15 minutes, in batches, with
+`APIOME_JOB_RETENTION_HOURS` (default 24) and `APIOME_JOB_HISTORY_RETENTION_DAYS` (default 30). Nine
+more retention jobs call the database's other purge functions once a day; they are listed under
+[Retention jobs](./operating-apiome.mdx#retention-jobs).
 
 Deleting a tenant deletes its jobs and their history.
 
@@ -235,6 +267,82 @@ Handlers and runners use these calls on a `JobQueue`:
 | `recover_expired_leases(limit)` | Applies the stuck-job rule. |
 | `get(job_id)` | Reads a job. |
 
+## Scheduled jobs and worker loops
+
+Until RC10 the API process started 24 background loops at startup: the 19 sweeps and the five
+added after them (catalog refresh, document lifecycle, webhook secret rotation, webhook IP ranges
+and agreement lifecycle). None of them starts there now. Each has one of three homes:
+
+- **A scheduled job** — a schedule row and a job kind. The scheduler enqueues it; the worker's
+  runner calls its handler, which is the old loop's pass, unchanged.
+- **A worker loop** — the loop never decided what was due; it drained a queue table that already
+  existed. It is now a loop of the worker (`app.worker_loops`), and its queue's rows become jobs
+  when that engine moves (see [the next table](#how-todays-queues-map-onto-the-contract)).
+- **With the API process** — one timer flushes counts that only the serving process holds.
+
+### Scheduled jobs
+
+One job per slot for the whole installation: the handler picks the tenants and rows that are due,
+as its loop did. **Default interval** is what a new row gets; **From** is the setting it is read
+from (a fixed value has none). Every schedule uses the same missed-slot rule — late: run once;
+overlapping: skip — described under [Schedules](#schedules).
+
+| Was (`main.py`) | Schedule row | Job kind | Default interval | From |
+| --- | --- | --- | --- | --- |
+| `_repository_refresh_sweep` | `repository_refresh` | `sweep.repository_refresh` | 60 s | `APIOME_REFRESH_MIN_INTERVAL` |
+| `_url_import_refresh_sweep` | `url_import_refresh` | `sweep.url_import_refresh` | 60 s | `APIOME_REFRESH_MIN_INTERVAL` |
+| `_repository_quality_sweep` | `repository_quality` | `sweep.repository_quality` | 30 s | `APIOME_REPOSITORY_QUALITY_INTERVAL` |
+| `_mcp_health_sweep` | `mcp_health` | `sweep.mcp_health` | 60 s | `APIOME_MCP_HEALTH_MIN_INTERVAL` |
+| `_catalog_refresh_sweep` | `catalog_refresh` | `sweep.catalog_refresh` | 5 min; `0` creates it off | `APIOME_CATALOG_REFRESH_TICK` |
+| `_mcp_catalog_digest_sweep` | `mcp_catalog_digest` | `sweep.mcp_catalog_digest` | 5 min | `APIOME_MCP_DIGEST_MIN_INTERVAL` |
+| `_catalog_graph_sweep` | `catalog_graph` | `sweep.catalog_graph` | 24 h | — |
+| `_usage_index_sweep` | `usage_index` | `sweep.usage_index` | 1 h; `0` creates it off | `APIOME_USAGE_SWEEP_INTERVAL_SECONDS` |
+| `_lint_waiver_expiry_sweep` | `lint_waiver_expiry` | `sweep.lint_waiver_expiry` | 5 min | — |
+| `_verification_schedule_sweep` | `verification_schedule` | `sweep.verification_schedule` | 60 s | `APIOME_VERIFICATION_SCHEDULE_INTERVAL` |
+| `_contract_automation_sweep` | `contract_automation` | `sweep.contract_automation` | 10 s | `APIOME_CONTRACTS_AUTOMATION_INTERVAL_SECONDS` |
+| `_pact_remediation_sweep` | `pact_remediation` | `sweep.pact_remediation` | 5 min (at least 30 s) | `APIOME_PACT_REMEDIATION_INTERVAL` |
+| `_pact_migration_sync_sweep` | `pact_migration_sync` | `sweep.pact_migration_sync` | 60 s (at least 15 s) | `APIOME_PACT_MIGRATION_SYNC_INTERVAL` |
+| `_async_job_retention_sweep` | `async_job_retention` | `sweep.async_job_retention` | 5 min | — |
+| `_document_lifecycle_sweep` | `document_lifecycle` | `sweep.document_lifecycle` | 1 h; `0` creates it off | `APIOME_DOCUMENT_LIFECYCLE_INTERVAL_SECONDS` |
+| `_repository_webhook_secret_sweep` | `repository_webhook_secret` | `sweep.repository_webhook_secret` | 5 min | — |
+| `_repository_webhook_ip_range_sweep` | `repository_webhook_ip_range` | `sweep.repository_webhook_ip_range` | 1 h; first run 20 s after the row is created | — |
+| `_agreement_lifecycle_sweep` | `agreement_lifecycle` | `sweep.agreement_lifecycle` | 1 h; first run 60 s after the row is created; `0` creates it off | `APIOME_AGREEMENT_LIFECYCLE_INTERVAL_SECONDS` |
+
+New in RC10, with no loop before them: `retention_jobs` (`retention.jobs`, every 15 minutes) and
+the nine daily purges `retention_<name>` (`retention.<name>`), listed under
+[Retention jobs](./operating-apiome.mdx#retention-jobs).
+
+A scheduled kind has **one attempt** and background priority (`200`): a job that fails, or whose
+worker dies, ends as `failed`, and the schedule's next slot is the retry.
+
+### Worker loops
+
+| Was (`main.py`) | Worker loop | Queue it drains | Pause between passes |
+| --- | --- | --- | --- |
+| `_webhook_delivery_sweep` | `webhook_delivery` | `push_webhook_delivery_events`, `export_webhook_delivery_runs` | 15 s |
+| `_repository_file_scan_sweep` | `repository_file_scan` | `tenant_repository_file_scan_jobs` | 5 s |
+| `_mcp_discovery_sweep` | `mcp_discovery` | `mcp_discovery_jobs` and the endpoints due for a discovery | `APIOME_MCP_DISCOVERY_MIN_INTERVAL` (60 s) |
+| `_sdk_regen_sweep` | `sdk_regen` | `sdk_regen_jobs` | `APIOME_SDK_REGEN_INTERVAL` (30 s) |
+| `_export_auto_sweep` | `export_auto` | `export_auto_runs` | `APIOME_EXPORT_AUTO_INTERVAL` (30 s) |
+
+Any number of workers share these queues: every claim is `FOR UPDATE SKIP LOCKED`.
+
+### With the API process
+
+| Was (`main.py`) | Now | Why it stays |
+| --- | --- | --- |
+| `_mock_activity_flush_sweep` | `mock_activity_flush`, started where HTTP is served (roles `api` and `all`) when the mock server is on | It writes the request counts the serving process buffered in memory; no other process has them |
+
+### The runner for scheduled jobs
+
+The worker's runner (`app.job_runner`) is small on purpose. It polls every
+`APIOME_JOB_RUNNER_POLL_SECONDS`, claims the due scheduled jobs, runs at most
+`APIOME_JOB_RUNNER_CONCURRENCY` at once and one per **lane** (a job is its own lane; the daily
+purges share one), heartbeats each lease three times per lease, and records `succeeded` or
+`failed`. On shutdown it lets running jobs finish for the grace period and hands the rest back.
+The full runner — wake-up by `NOTIFY`, per-kind time limits, child processes for heavy work and
+per-tenant caps — replaces it in the next step (#7903).
+
 ## How today's queues map onto the contract
 
 Each queue table that exists today moves onto the contract in one of three ways:
@@ -263,4 +371,5 @@ The queue bugs named above are closed as each table moves.
 
 From RC10 on, no new background work is added to the API process: no new sweep, no
 `BackgroundTasks` for work that can fail or run long, and no new queue table with its own claim
-logic. Define a job kind instead — see [Add a job kind](./add-a-job-kind.mdx).
+logic. Define a job kind instead, and a scheduled job if the work is periodic — see
+[Add a job kind](./add-a-job-kind.mdx).

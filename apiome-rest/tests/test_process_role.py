@@ -1,9 +1,9 @@
-"""Process roles: api / worker / scheduler / all (JOB-1.3, #7901).
+"""Process roles: api / worker / scheduler / all (JOB-1.3, #7901; JOB-1.4, #7902).
 
-Covers the role table (every sweep in ``app.main`` has exactly one owner), the startup itself in
-each role (``api`` starts zero background tasks, ``all`` starts every one), the per-role connection
-budget, the graceful wait for running ticks, the worker/scheduler health app and the
-``python -m app`` role argument.
+Covers the role table (every background task has exactly one owner), that ``app.main`` holds no
+sweep any more, the startup itself in each role (``api`` starts zero background tasks, ``all``
+starts every one), the per-role connection budget, the graceful wait for running ticks, the
+worker/scheduler health app and the ``python -m app`` role argument.
 """
 
 from __future__ import annotations
@@ -18,13 +18,14 @@ from types import SimpleNamespace
 import pytest
 from fastapi.testclient import TestClient
 
-from app import process_role, sweep_runtime
+from app import background_tasks, process_role, sweep_runtime
 from app.process_role import (
     HTTP_BUFFER_TASKS,
     ROLE_CONNECTION_BUDGETS,
-    SCHEDULER_SWEEPS,
+    SCHEDULER_TASKS,
     SWEEP_ROLES,
     WORKER_SWEEPS,
+    WORKER_TASKS,
     apply_role_connection_budget,
     runs_task,
     start_sweep,
@@ -33,24 +34,57 @@ from app.process_role import (
 MAIN_SOURCE = (Path(__file__).resolve().parents[1] / "src" / "app" / "main.py").read_text()
 
 
-def _main_task_names() -> set[str]:
-    """Every task name ``app.main``'s startup passes to ``start_sweep``."""
-    return set(re.findall(r'start_sweep\(\s*"([a-z_]+)"', MAIN_SOURCE))
-
-
 # ── The role table ──────────────────────────────────────────────────────────────────────────
 
 
-def test_every_startup_task_has_exactly_one_owner():
-    names = _main_task_names()
-    assert len(names) == 24  # 19 sweeps + the conditional ones, counted in JOB-1.4 (#7902)
+def test_every_background_task_has_exactly_one_owner(monkeypatch):
+    monkeypatch.setattr(background_tasks.settings, "mock_server_enabled", True)
+    names = set(background_tasks.background_task_factories())
     assert names == set(SWEEP_ROLES) | HTTP_BUFFER_TASKS
-    assert not WORKER_SWEEPS & SCHEDULER_SWEEPS
-    assert not (WORKER_SWEEPS | SCHEDULER_SWEEPS) & HTTP_BUFFER_TASKS
+    assert len(names) == 8  # five queue drains, the job runner, the scheduler, the mock flush
+    assert not WORKER_TASKS & SCHEDULER_TASKS
+    assert not (WORKER_TASKS | SCHEDULER_TASKS) & HTTP_BUFFER_TASKS
+    assert SCHEDULER_TASKS == {"job_scheduler"}
+    assert WORKER_TASKS == WORKER_SWEEPS | {"job_runner"}
 
 
-def test_main_creates_no_task_outside_start_sweep():
+def test_main_holds_no_sweep():
+    # JOB-1.4 acceptance: the lifespan creates no sweep task.
     assert "asyncio.create_task(" not in MAIN_SOURCE
+    assert "start_sweep(" not in MAIN_SOURCE
+    assert "sweep_database(" not in MAIN_SOURCE
+    assert not re.search(r"async def _\w+_sweep\(", MAIN_SOURCE)
+    assert not re.search(r"^_\w+_task\b", MAIN_SOURCE, flags=re.MULTILINE)
+    assert MAIN_SOURCE.count("start_background_tasks(") == 1
+    assert MAIN_SOURCE.count("stop_background_tasks(") == 1
+
+
+def test_every_former_scheduler_sweep_is_a_scheduled_job():
+    from app.scheduled_jobs import SCHEDULED_JOBS
+
+    # The eighteen timed sweeps JOB-1.3 assigned to the scheduler.
+    former = {
+        "repository_refresh",
+        "url_import_refresh",
+        "repository_quality",
+        "mcp_health",
+        "catalog_refresh",
+        "mcp_catalog_digest",
+        "catalog_graph",
+        "usage_index",
+        "lint_waiver_expiry",
+        "verification_schedule",
+        "contract_automation",
+        "pact_remediation",
+        "pact_migration_sync",
+        "async_job_retention",
+        "document_lifecycle",
+        "repository_webhook_secret",
+        "repository_webhook_ip_range",
+        "agreement_lifecycle",
+    }
+    assert former <= {job.name for job in SCHEDULED_JOBS}
+    assert not former & set(SWEEP_ROLES)
 
 
 def test_queue_drains_belong_to_the_worker():
@@ -142,9 +176,20 @@ def quiet_startup(monkeypatch):
     ):
         monkeypatch.setattr(main, name, lambda *a, **k: None)
     monkeypatch.setattr(main, "enforce_toolchain_selfcheck", _noop_async)
-    # Sweeps sleep before their first tick; the handle they build opens no connection, but keep
-    # them off the real Database class all the same.
-    monkeypatch.setattr(main, "sweep_database", lambda: SimpleNamespace())
+    # Every task is replaced by one that only waits: this test is about which tasks a role starts,
+    # not about what they do (no database handle is built).
+    async def _idle():
+        await asyncio.Event().wait()
+
+    names = list(background_tasks.background_task_factories())
+    monkeypatch.setattr(
+        background_tasks,
+        "background_task_factories",
+        lambda _version="": {
+            name: _idle for name in names if name != "mock_activity_flush" or main.settings.mock_server_enabled
+        },
+    )
+    monkeypatch.setattr("app.mock_data_plane.flush_activity", lambda *_a, **_k: 0)
     monkeypatch.setattr(main, "close_sweep_databases", lambda: None)
     # Keep the budget change off the shared settings object.
     monkeypatch.setattr(main.settings, "db_pool_max_in_use", main.settings.db_pool_max_in_use)
@@ -187,36 +232,20 @@ def test_api_role_runs_only_the_mock_request_buffer(quiet_startup, monkeypatch):
     assert left == []
 
 
-def test_worker_role_starts_only_queue_drains(quiet_startup, monkeypatch):
+def test_worker_role_starts_the_drains_and_the_job_runner(quiet_startup, monkeypatch):
     started, _, left = _start_in_role(quiet_startup, monkeypatch, "worker")
-    assert set(started) == WORKER_SWEEPS
+    assert set(started) == WORKER_TASKS
     assert left == []
 
 
-def test_scheduler_role_starts_only_timed_sweeps(quiet_startup, monkeypatch):
-    main = quiet_startup
-    for setting in (
-        "catalog_refresh_tick_seconds",
-        "usage_sweep_interval_seconds",
-        "document_lifecycle_interval_seconds",
-        "agreement_lifecycle_interval_seconds",
-    ):
-        monkeypatch.setattr(main.settings, setting, 60)
-    started, _, left = _start_in_role(main, monkeypatch, "scheduler")
-    assert set(started) == SCHEDULER_SWEEPS
+def test_scheduler_role_starts_only_the_scheduler(quiet_startup, monkeypatch):
+    started, _, left = _start_in_role(quiet_startup, monkeypatch, "scheduler")
+    assert started == ["job_scheduler"]
     assert left == []
 
 
 def test_all_role_starts_every_task(quiet_startup, monkeypatch):
-    main = quiet_startup
-    for setting in (
-        "catalog_refresh_tick_seconds",
-        "usage_sweep_interval_seconds",
-        "document_lifecycle_interval_seconds",
-        "agreement_lifecycle_interval_seconds",
-    ):
-        monkeypatch.setattr(main.settings, setting, 60)
-    started, sweeps, left = _start_in_role(main, monkeypatch, "all")
+    started, sweeps, left = _start_in_role(quiet_startup, monkeypatch, "all")
     assert set(started) == set(SWEEP_ROLES) | HTTP_BUFFER_TASKS
     assert len(sweeps) == len(started)
     assert left == []

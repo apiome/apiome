@@ -108,8 +108,9 @@ services:
   # publish / browse / export through this service (the same endpoints the UI calls).
   #
   # Process roles (JOB-1.3, #7901): one image, three services. `rest` serves the API (role `api`)
-  # and starts no background sweep; `apiome-worker` drains the work queues and `apiome-scheduler`
-  # runs the timed sweeps (both below, no published ports). Start all three — `docker compose up
+  # and starts no background work; `apiome-worker` drains the work queues and runs the scheduled
+  # jobs, and `apiome-scheduler` decides which scheduled jobs are due and queues them (JOB-1.4,
+  # #7902; both below, no published ports). Start all three — `docker compose up
   # rest apiome-worker apiome-scheduler` — or set APIOME_REST_ROLE=all to run everything in `rest`
   # alone, as before the split.
   rest:
@@ -272,8 +273,9 @@ services:
     networks:
       - apiome-mcp
 
-  # Scheduler role (JOB-1.3, #7901): `python -m app scheduler`. Runs the timed sweeps (refreshes,
-  # roll-ups, expiry, retention, lifecycle). Health and metrics on port 8001, not published.
+  # Scheduler role (JOB-1.3, #7901): `python -m app scheduler`. Queues a job for every schedule
+  # that is due (refreshes, roll-ups, expiry, retention, lifecycle); the worker runs them (JOB-1.4,
+  # #7902). A second scheduler is a standby. Health and metrics on port 8001, not published.
   apiome-scheduler:
     build: *rest-build
     command: ["python", "-m", "app", "scheduler"]

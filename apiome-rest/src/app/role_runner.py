@@ -8,7 +8,9 @@ self-check, document store — and serves only a small health and metrics app on
 * ``GET /livez`` — the process is up (no database call).
 * ``GET /readyz`` and ``GET /health`` — the database answers (``503`` otherwise); the same probes
   the API serves.
-* ``GET /metrics`` — the role, uptime, the background tasks it started and the ticks at work now.
+* ``GET /metrics`` — the role, uptime, the background tasks it started and the ticks at work now;
+  a scheduler adds whether it is the active one (``scheduler.leader``) and what it enqueued, a
+  worker the scheduled jobs it is running and has finished (``runner``).
 
 The health app's lifespan wraps :func:`app.main.startup_event` and :func:`app.main.shutdown_event`,
 so on ``SIGTERM`` uvicorn stops the health port, the sweep loops are cancelled, ticks already at
@@ -42,10 +44,22 @@ def metrics_payload(role: str, started_at: float) -> Dict[str, Any]:
 
     Returns:
         ``role``, ``uptime_seconds``, ``background_tasks`` (names, start order),
-        ``background_task_count``, ``running_ticks`` and ``db_pool_max_in_use``.
+        ``background_task_count``, ``running_ticks`` and ``db_pool_max_in_use``; plus
+        ``scheduler`` (:func:`app.job_scheduler.scheduler_status`) when the process runs the
+        scheduler and ``runner`` (:func:`app.job_runner.runner_status`) when it runs jobs.
     """
     tasks = started_tasks()
+    extra: Dict[str, Any] = {}
+    if "job_scheduler" in tasks:
+        from .job_scheduler import scheduler_status
+
+        extra["scheduler"] = scheduler_status()
+    if "job_runner" in tasks:
+        from .job_runner import runner_status
+
+        extra["runner"] = runner_status()
     return {
+        **extra,
         "role": role,
         "uptime_seconds": round(max(0.0, time.monotonic() - started_at), 3),
         "background_tasks": tasks,
