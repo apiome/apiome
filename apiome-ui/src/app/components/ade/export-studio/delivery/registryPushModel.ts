@@ -80,7 +80,7 @@ export interface RegistryPushSource {
  * @returns The problem, in words, or null.
  */
 export function registryDraftProblem(draft: RegistryPushDraft): string | null {
-  if (!draft.connectorId) return 'Choose a schema registry connector.';
+  if (!draft.connectorId) return 'Choose a schema registry API source.';
   if (draft.subjectNaming !== 'record_name' && !draft.topic.trim()) return 'Enter the Kafka topic the subjects are named after.';
   return null;
 }

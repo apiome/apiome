@@ -51,7 +51,7 @@ const STUDIO_BACK_TARGETS: Record<ExportStudioOrigin, ExportStudioBackTarget> = 
   versions: { href: '/ade/dashboard/versions', label: 'Versions' },
   catalog: { href: '/ade/dashboard/catalog', label: 'Catalog' },
   // CDG-5.3: a push-back started on a gateway config returns to the connectors.
-  'gateway-config': { href: '/ade/dashboard/connectors', label: 'Connectors' },
+  'gateway-config': { href: '/ade/dashboard/api-sources', label: 'API Sources' },
 };
 
 /** The fallback origin when none was carried (the version view is the primary export entry). */
@@ -63,13 +63,13 @@ const DEFAULT_STUDIO_ORIGIN: ExportStudioOrigin = 'versions';
  * held back, so a held-back origin returns to the default screen instead.
  */
 const STUDIO_BACK_FEATURE: Partial<Record<ExportStudioOrigin, string>> = {
-  'gateway-config': 'connectors',
+  'gateway-config': 'api-sources',
 };
 
 /**
  * Resolve the Studio's back-link target for a carried origin. Unknown or missing origins fall
  * back to the Versions screen, so the link is always valid; so does an origin whose screen is
- * still gated (the connectors' gateway configs while `connectors` is held back).
+ * still gated (the connectors' gateway configs while `api-sources` is held back).
  *
  * @param origin The `from` parameter.
  * @param released Which features are released; defaults to {@link isFeatureReleased} (tests pass

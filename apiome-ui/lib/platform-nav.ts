@@ -146,7 +146,7 @@ export type PlatformNavGroupId = (typeof PLATFORM_NAV_GROUP_IDS)[number];
  *   reached by drilling into a project — but **not** the sunset timeline,
  *   which lives under `/versions/` yet is its own nav entry.
  */
-export type PlatformNavMatch = 'exact' | 'subtree' | 'projects' | 'connectors';
+export type PlatformNavMatch = 'exact' | 'subtree' | 'projects' | 'api-sources';
 
 /** A destination in the rail, a menu, or the command palette. */
 export interface PlatformNavItem {
@@ -305,12 +305,12 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
       },
       {
         // CDG-1.7: gateways and registries whose APIs sync into the catalog.
-        id: 'connectors',
-        label: 'Connectors',
-        href: `${DASHBOARD_HREF}/connectors`,
+        id: 'api-sources',
+        label: 'API Sources',
+        href: `${DASHBOARD_HREF}/api-sources`,
         icon: 'plug',
         requiresTenant: true,
-        match: 'connectors',
+        match: 'api-sources',
       },
       {
         id: 'mcp',
@@ -416,7 +416,7 @@ export const PLATFORM_NAV_GROUPS: readonly PlatformNavGroup[] = [
         // CDG-1.6: what connected gateways serve that the catalog does not describe.
         id: 'shadow-apis',
         label: 'Shadow APIs',
-        href: `${DASHBOARD_HREF}/connectors/shadow`,
+        href: `${DASHBOARD_HREF}/api-sources/shadow`,
         icon: 'radar',
         requiresTenant: true,
       },
@@ -576,7 +576,7 @@ const ALL_MODEL_ITEMS: readonly PlatformNavItem[] = [
 ];
 
 /** The shadow-API report, which lives under the Connectors path but is a Govern destination. */
-const PLATFORM_NAV_SHADOW_APIS_HREF = `${DASHBOARD_HREF}/connectors/shadow`;
+const PLATFORM_NAV_SHADOW_APIS_HREF = `${DASHBOARD_HREF}/api-sources/shadow`;
 
 /** href → active-state rule, derived from the model so the two cannot drift. */
 const MATCH_BY_HREF: ReadonlyMap<string, PlatformNavMatch> = new Map(
@@ -611,7 +611,7 @@ export function isPlatformNavHrefActive(href: string, pathname: string | null | 
       if (pathname === href) return true;
       if (pathname === PLATFORM_NAV_SUNSET_TIMELINE_HREF) return false;
       return matchesSubtree(PLATFORM_NAV_VERSIONS_HREF, pathname);
-    case 'connectors':
+    case 'api-sources':
       // Connectors owns its add and detail pages, but not the shadow-API report, which is its own
       // entry under Govern.
       if (pathname === PLATFORM_NAV_SHADOW_APIS_HREF || pathname.startsWith(`${PLATFORM_NAV_SHADOW_APIS_HREF}/`)) {

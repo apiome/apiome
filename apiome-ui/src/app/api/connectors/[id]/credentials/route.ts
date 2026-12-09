@@ -13,7 +13,7 @@ export async function PUT(request: NextRequest, { params }: { params: Promise<{ 
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   const body = await request.json().catch(() => ({}));
-  return forwardConnectorRequest(tenantUrl(resolved.slug, `connectors/${encodeURIComponent(id)}/credentials`), {
+  return forwardConnectorRequest(tenantUrl(resolved.slug, `api-sources/${encodeURIComponent(id)}/credentials`), {
     method: 'PUT',
     user: resolved.user,
     body,

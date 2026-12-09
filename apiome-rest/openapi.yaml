@@ -4,7 +4,7 @@ info:
   description: REST API for managing tenants, projects, versions, primitives, classes,
     paths, operations, catalog items, imports, exports, governance, and MCP catalog
     surfaces.
-  version: 1.775.12
+  version: 1.775.13
   contact:
     name: Apiome
     url: https://apiome.dev
@@ -18843,10 +18843,10 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for search normalized modelresponse422.
-  /v1/tenants/{tenant_slug}/connectors:
+  /v1/tenants/{tenant_slug}/api-sources:
     get:
       tags:
-      - connectors
+      - api-sources
       summary: List Connectors
       description: 'List the tenant''s catalog connectors (``imports:view``).
 
@@ -18858,7 +18858,7 @@ paths:
         ``hasMore`` is false;
 
         a malformed cursor is a 400.'
-      operationId: list_connectors_v1_tenants__tenant_slug__connectors_get
+      operationId: list_connectors_v1_tenants__tenant_slug__api_sources_get
       parameters:
       - name: tenant_slug
         in: path
@@ -18936,7 +18936,7 @@ paths:
                 description: Response payload for list connectorsresponse422.
     post:
       tags:
-      - connectors
+      - api-sources
       summary: Create Connector
       description: 'Register a catalog connector (``imports:create``).
 
@@ -18948,7 +18948,7 @@ paths:
         range. Credentials
 
         are not accepted here; store them with ``PUT …/credentials``.'
-      operationId: create_connector_v1_tenants__tenant_slug__connectors_post
+      operationId: create_connector_v1_tenants__tenant_slug__api_sources_post
       parameters:
       - name: tenant_slug
         in: path
@@ -19006,10 +19006,258 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for create connectorresponse422.
+  /v1/tenants/{tenant_slug}/connectors:
+    get:
+      tags:
+      - api-sources
+      summary: List Connectors
+      description: 'List the tenant''s catalog connectors (``imports:view``).
+
+
+        Also returns every connector kind and the kinds this deployment can sync.
+        By name, at most
+
+        1,000 a page: pass the previous page''s ``nextCursor`` as ``cursor`` until
+        ``hasMore`` is false;
+
+        a malformed cursor is a 400.'
+      operationId: list_connectors_v1_tenants__tenant_slug__connectors_get
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 1000
+          minimum: 1
+          description: Page size. At most 1000.
+          default: 1000
+          title: Limit
+        description: Page size. At most 1000.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            description: List Connectorscursor schema.
+          - type: 'null'
+            description: List Connectorscursor schema.
+          description: Opaque cursor from the previous page (`next_cursor`, or the
+            `X-Next-Cursor` header). Omit for the first page.
+          title: Cursor
+        description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+          header). Omit for the first page.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connectorsauthorization schema.
+          - type: 'null'
+            description: List Connectorsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connectors Xapikey schema.
+          - type: 'null'
+            description: List Connectors Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list connectors.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorListResponse'
+                description: Response payload for list connectorsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for list connectorsresponse422.
+    post:
+      tags:
+      - api-sources
+      summary: Create Connector
+      description: 'Register a catalog connector (``imports:create``).
+
+
+        The base URL, when given, must pass the SSRF rule: a private-range URL is
+        a 422 with
+
+        ``detail.reason = "private-address"`` unless the operator allowlisted the
+        range. Credentials
+
+        are not accepted here; store them with ``PUT …/credentials``.'
+      operationId: create_connector_v1_tenants__tenant_slug__connectors_post
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Create Connectorauthorization schema.
+          - type: 'null'
+            description: Create Connectorauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Create Connector Xapikey schema.
+          - type: 'null'
+            description: Create Connector Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorCreate'
+              description: Request body for create connectorrequest.
+        description: Request body for create connector.
+      responses:
+        '201':
+          description: Successful response for create connector.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorOut'
+                description: Response payload for create connectorresponse201.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for create connectorresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/dry-run:
+    post:
+      tags:
+      - api-sources
+      summary: Dry Run Connector Route
+      description: 'Ask the provider once what a connector would sync, storing nothing
+        (``imports:create``).
+
+
+        The add-connector flow calls this before saving: the kind, base URL, scope
+        and credentials are
+
+        checked exactly as on create, then the source lists its inventory and the
+        answer is the item
+
+        count, a sample of up to 20 items and the source''s findings. The credentials
+        are used for this
+
+        call only — never stored, logged or returned. A provider refusal is a 422
+
+        ``connector-check-failed`` whose ``reason`` is the error class (``auth``,
+        ``not-found``, …) and whose
+
+        message is the provider''s; a kind with no source on this deployment is a
+        409.'
+      operationId: dry_run_connector_route_v1_tenants__tenant_slug__api_sources_dry_run_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Dry Run Connector Routeauthorization schema.
+          - type: 'null'
+            description: Dry Run Connector Routeauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Dry Run Connector Route Xapikey schema.
+          - type: 'null'
+            description: Dry Run Connector Route Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorDryRunRequest'
+              description: Request body for dry run connector routerequest.
+        description: Request body for dry run connector route.
+      responses:
+        '200':
+          description: Successful response for dry run connector route.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorDryRunOut'
+                description: Response payload for dry run connector routeresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for dry run connector routeresponse422.
   /v1/tenants/{tenant_slug}/connectors/dry-run:
     post:
       tags:
-      - connectors
+      - api-sources
       summary: Dry Run Connector Route
       description: 'Ask the provider once what a connector would sync, storing nothing
         (``imports:create``).
@@ -19032,6 +19280,7 @@ paths:
         message is the provider''s; a kind with no source on this deployment is a
         409.'
       operationId: dry_run_connector_route_v1_tenants__tenant_slug__connectors_dry_run_post
+      deprecated: true
       parameters:
       - name: tenant_slug
         in: path
@@ -19092,7 +19341,7 @@ paths:
   /v1/tenants/{tenant_slug}/refresh-runs:
     get:
       tags:
-      - connectors
+      - api-sources
       summary: List Refresh Runs
       description: 'The refresh ledger: Git refresh jobs and connector runs, interleaved
         newest first (``imports:view``).
@@ -19238,14 +19487,14 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for list refresh runsresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}:
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}:
     get:
       tags:
-      - connectors
+      - api-sources
       summary: Get Connector
       description: Read one connector (``imports:view``). ``hasCredentials`` says
         whether one is stored.
-      operationId: get_connector_v1_tenants__tenant_slug__connectors__connector_id__get
+      operationId: get_connector_v1_tenants__tenant_slug__api_sources__connector_id__get
       parameters:
       - name: tenant_slug
         in: path
@@ -19306,7 +19555,7 @@ paths:
                 description: Response payload for get connectorresponse422.
     patch:
       tags:
-      - connectors
+      - api-sources
       summary: Update Connector
       description: 'Update a connector (``imports:edit``). The kind cannot change.
 
@@ -19315,7 +19564,7 @@ paths:
         Setting
 
         ``baseUrl`` re-runs the SSRF check.'
-      operationId: update_connector_v1_tenants__tenant_slug__connectors__connector_id__patch
+      operationId: update_connector_v1_tenants__tenant_slug__api_sources__connector_id__patch
       parameters:
       - name: tenant_slug
         in: path
@@ -19384,7 +19633,7 @@ paths:
                 description: Response payload for update connectorresponse422.
     delete:
       tags:
-      - connectors
+      - api-sources
       summary: Delete Connector
       description: 'Delete a connector (``imports:delete``).
 
@@ -19393,7 +19642,7 @@ paths:
         its runs and the
 
         catalog items it imported are kept.'
-      operationId: delete_connector_v1_tenants__tenant_slug__connectors__connector_id__delete
+      operationId: delete_connector_v1_tenants__tenant_slug__api_sources__connector_id__delete
       parameters:
       - name: tenant_slug
         in: path
@@ -19447,10 +19696,222 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for delete connectorresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/sync:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}:
+    get:
+      tags:
+      - api-sources
+      summary: Get Connector
+      description: Read one connector (``imports:view``). ``hasCredentials`` says
+        whether one is stored.
+      operationId: get_connector_v1_tenants__tenant_slug__connectors__connector_id__get
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Connectorauthorization schema.
+          - type: 'null'
+            description: Get Connectorauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Get Connector Xapikey schema.
+          - type: 'null'
+            description: Get Connector Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for get connector.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorOut'
+                description: Response payload for get connectorresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for get connectorresponse422.
+    patch:
+      tags:
+      - api-sources
+      summary: Update Connector
+      description: 'Update a connector (``imports:edit``). The kind cannot change.
+
+
+        ``status`` takes ``active`` or ``paused``; ``failing`` is set by runs only.
+        Setting
+
+        ``baseUrl`` re-runs the SSRF check.'
+      operationId: update_connector_v1_tenants__tenant_slug__connectors__connector_id__patch
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Update Connectorauthorization schema.
+          - type: 'null'
+            description: Update Connectorauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Update Connector Xapikey schema.
+          - type: 'null'
+            description: Update Connector Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorUpdate'
+              description: Request body for update connectorrequest.
+        description: Request body for update connector.
+      responses:
+        '200':
+          description: Successful response for update connector.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorOut'
+                description: Response payload for update connectorresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for update connectorresponse422.
+    delete:
+      tags:
+      - api-sources
+      summary: Delete Connector
+      description: 'Delete a connector (``imports:delete``).
+
+
+        The connector stops syncing and its credential is destroyed. Its inventory,
+        its runs and the
+
+        catalog items it imported are kept.'
+      operationId: delete_connector_v1_tenants__tenant_slug__connectors__connector_id__delete
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Delete Connectorauthorization schema.
+          - type: 'null'
+            description: Delete Connectorauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Delete Connector Xapikey schema.
+          - type: 'null'
+            description: Delete Connector Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '204':
+          description: Successful response for delete connector.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for delete connectorresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/sync:
     post:
       tags:
-      - connectors
+      - api-sources
       summary: Sync Connector
       description: 'Sync a connector now (``imports:edit``) and return the finished
         run.
@@ -19466,7 +19927,7 @@ paths:
         A kind with
 
         no source on this deployment, or a sync already running, is a 409.'
-      operationId: sync_connector_v1_tenants__tenant_slug__connectors__connector_id__sync_post
+      operationId: sync_connector_v1_tenants__tenant_slug__api_sources__connector_id__sync_post
       parameters:
       - name: tenant_slug
         in: path
@@ -19525,10 +19986,89 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for sync connectorresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/sync:
+    post:
+      tags:
+      - api-sources
+      summary: Sync Connector
+      description: 'Sync a connector now (``imports:edit``) and return the finished
+        run.
+
+
+        A manual sync runs even when the connector is paused and is not limited by
+        the tenant quota
+
+        (like Git "Refresh now"), but its pulls still count against it. A provider
+        failure is not an
+
+        HTTP error: the run comes back ``failed`` with ``errorClass`` and ``httpStatus``.
+        A kind with
+
+        no source on this deployment, or a sync already running, is a 409.'
+      operationId: sync_connector_v1_tenants__tenant_slug__connectors__connector_id__sync_post
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Sync Connectorauthorization schema.
+          - type: 'null'
+            description: Sync Connectorauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Sync Connector Xapikey schema.
+          - type: 'null'
+            description: Sync Connector Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for sync connector.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorRunOut'
+                description: Response payload for sync connectorresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for sync connectorresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items:
     get:
       tags:
-      - connectors
+      - api-sources
       summary: List Connector Items
       description: 'List the remote APIs a connector has seen (``imports:view``).
 
@@ -19543,7 +20083,7 @@ paths:
         is false. The
 
         ``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).'
-      operationId: list_connector_items_v1_tenants__tenant_slug__connectors__connector_id__items_get
+      operationId: list_connector_items_v1_tenants__tenant_slug__api_sources__connector_id__items_get
       parameters:
       - name: tenant_slug
         in: path
@@ -19666,10 +20206,152 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for list connector itemsresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/runs:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items:
     get:
       tags:
-      - connectors
+      - api-sources
+      summary: List Connector Items
+      description: 'List the remote APIs a connector has seen (``imports:view``).
+
+
+        ``catalogItemId`` links an imported API to its catalog item. An API that left
+        the inventory
+
+        is ``missing``; it is never deleted.
+
+
+        Pages by ``cursor``: pass the previous page''s ``nextCursor`` until ``hasMore``
+        is false. The
+
+        ``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).'
+      operationId: list_connector_items_v1_tenants__tenant_slug__connectors__connector_id__items_get
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: status
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connector Itemsstatus schema.
+          - type: 'null'
+            description: List Connector Itemsstatus schema.
+          description: discovered | imported | ignored | missing
+          title: Status
+        description: discovered | imported | ignored | missing
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size. At most 200.
+          default: 50
+          title: Limit
+        description: Page size. At most 200.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            description: List Connector Itemscursor schema.
+          - type: 'null'
+            description: List Connector Itemscursor schema.
+          description: Opaque cursor from the previous page (`next_cursor`, or the
+            `X-Next-Cursor` header). Omit for the first page.
+          title: Cursor
+        description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+          header). Omit for the first page.
+      - name: include_total
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the matching rows. Off by default because counting
+            reads every match; the count stops at 10,000.
+          default: false
+          title: Include Total
+        description: Also count the matching rows. Off by default because counting
+          reads every match; the count stops at 10,000.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          description: 'Rows to skip. Deprecated: page with `cursor` instead. At most
+            10,000.'
+          deprecated: true
+          default: 0
+          title: Offset
+        description: 'Rows to skip. Deprecated: page with `cursor` instead. At most
+          10,000.'
+        deprecated: true
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connector Itemsauthorization schema.
+          - type: 'null'
+            description: List Connector Itemsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connector Items Xapikey schema.
+          - type: 'null'
+            description: List Connector Items Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list connector items.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorItemPage'
+                description: Response payload for list connector itemsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for list connector itemsresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/runs:
+    get:
+      tags:
+      - api-sources
       summary: List Connector Runs
       description: 'List a connector''s sync runs, newest first (``imports:view``).
 
@@ -19683,7 +20365,7 @@ paths:
         is false. The
 
         ``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).'
-      operationId: list_connector_runs_v1_tenants__tenant_slug__connectors__connector_id__runs_get
+      operationId: list_connector_runs_v1_tenants__tenant_slug__api_sources__connector_id__runs_get
       parameters:
       - name: tenant_slug
         in: path
@@ -19794,10 +20476,139 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for list connector runsresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/credentials:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/runs:
+    get:
+      tags:
+      - api-sources
+      summary: List Connector Runs
+      description: 'List a connector''s sync runs, newest first (``imports:view``).
+
+
+        Runs are rows of the same refresh ledger Git refresh jobs use (``refreshSource:
+
+        "connector"``), and their pulls count against the same tenant quota.
+
+
+        Pages by ``cursor``: pass the previous page''s ``nextCursor`` until ``hasMore``
+        is false. The
+
+        ``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).'
+      operationId: list_connector_runs_v1_tenants__tenant_slug__connectors__connector_id__runs_get
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: limit
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 200
+          minimum: 1
+          description: Page size. At most 200.
+          default: 50
+          title: Limit
+        description: Page size. At most 200.
+      - name: cursor
+        in: query
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            maxLength: 2048
+            description: List Connector Runscursor schema.
+          - type: 'null'
+            description: List Connector Runscursor schema.
+          description: Opaque cursor from the previous page (`next_cursor`, or the
+            `X-Next-Cursor` header). Omit for the first page.
+          title: Cursor
+        description: Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor`
+          header). Omit for the first page.
+      - name: include_total
+        in: query
+        required: false
+        schema:
+          type: boolean
+          description: Also count the matching rows. Off by default because counting
+            reads every match; the count stops at 10,000.
+          default: false
+          title: Include Total
+        description: Also count the matching rows. Off by default because counting
+          reads every match; the count stops at 10,000.
+      - name: offset
+        in: query
+        required: false
+        schema:
+          type: integer
+          maximum: 10000
+          minimum: 0
+          description: 'Rows to skip. Deprecated: page with `cursor` instead. At most
+            10,000.'
+          deprecated: true
+          default: 0
+          title: Offset
+        description: 'Rows to skip. Deprecated: page with `cursor` instead. At most
+          10,000.'
+        deprecated: true
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connector Runsauthorization schema.
+          - type: 'null'
+            description: List Connector Runsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: List Connector Runs Xapikey schema.
+          - type: 'null'
+            description: List Connector Runs Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for list connector runs.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorRunPage'
+                description: Response payload for list connector runsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for list connector runsresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/credentials:
     put:
       tags:
-      - connectors
+      - api-sources
       summary: Put Connector Credentials
       description: 'Store or replace a connector''s credential (``imports:edit``).
 
@@ -19809,7 +20620,7 @@ paths:
         values. A 503
 
         means this deployment has no credential encryption key (``APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS``).'
-      operationId: put_connector_credentials_v1_tenants__tenant_slug__connectors__connector_id__credentials_put
+      operationId: put_connector_credentials_v1_tenants__tenant_slug__api_sources__connector_id__credentials_put
       parameters:
       - name: tenant_slug
         in: path
@@ -19876,10 +20687,93 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for put connector credentialsresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/link:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/credentials:
+    put:
+      tags:
+      - api-sources
+      summary: Put Connector Credentials
+      description: 'Store or replace a connector''s credential (``imports:edit``).
+
+
+        The fields are sealed on arrival and the previous credential, if any, is replaced
+        as a whole;
+
+        there is no partial edit. The response names the stored fields and never their
+        values. A 503
+
+        means this deployment has no credential encryption key (``APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS``).'
+      operationId: put_connector_credentials_v1_tenants__tenant_slug__connectors__connector_id__credentials_put
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Put Connector Credentialsauthorization schema.
+          - type: 'null'
+            description: Put Connector Credentialsauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Put Connector Credentials Xapikey schema.
+          - type: 'null'
+            description: Put Connector Credentials Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorCredentialsPut'
+              description: Request body for put connector credentialsrequest.
+        description: Request body for put connector credentials.
+      responses:
+        '200':
+          description: Successful response for put connector credentials.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorCredentialsOut'
+                description: Response payload for put connector credentialsresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for put connector credentialsresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/link:
     post:
       tags:
-      - connectors
+      - api-sources
       summary: Link Connector Item
       description: 'Link an inventory row to a catalog item or Project (``imports:edit``).
 
@@ -19892,7 +20786,7 @@ paths:
 
         (404 otherwise). Linking is always a person''s decision: the shadow-API report
         only suggests.'
-      operationId: link_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__link_post
+      operationId: link_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__link_post
       parameters:
       - name: tenant_slug
         in: path
@@ -19968,10 +20862,103 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for link connector itemresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/ignore:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/link:
     post:
       tags:
-      - connectors
+      - api-sources
+      summary: Link Connector Item
+      description: 'Link an inventory row to a catalog item or Project (``imports:edit``).
+
+
+        The row becomes ``imported``, and the gateway''s current revision becomes
+        its freshness anchor,
+
+        so drift is measured from now. The target must be a live catalog item or Project
+        of the tenant
+
+        (404 otherwise). Linking is always a person''s decision: the shadow-API report
+        only suggests.'
+      operationId: link_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__link_post
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+          description: Item Id schema.
+        description: Catalog item identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Link Connector Itemauthorization schema.
+          - type: 'null'
+            description: Link Connector Itemauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Link Connector Item Xapikey schema.
+          - type: 'null'
+            description: Link Connector Item Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorItemLink'
+              description: Request body for link connector itemrequest.
+        description: Request body for link connector item.
+      responses:
+        '200':
+          description: Successful response for link connector item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorItemOut'
+                description: Response payload for link connector itemresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for link connector itemresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/ignore:
+    post:
+      tags:
+      - api-sources
       summary: Ignore Connector Item
       description: 'Ignore an inventory row, with a reason (``imports:edit``).
 
@@ -19983,7 +20970,7 @@ paths:
         gateway serves it
 
         somewhere else, the report shows it again with the reason beside it.'
-      operationId: ignore_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__ignore_post
+      operationId: ignore_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__ignore_post
       parameters:
       - name: tenant_slug
         in: path
@@ -20059,14 +21046,106 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for ignore connector itemresponse422.
-  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/unignore:
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/ignore:
     post:
       tags:
-      - connectors
+      - api-sources
+      summary: Ignore Connector Item
+      description: 'Ignore an inventory row, with a reason (``imports:edit``).
+
+
+        An ignored row is never fetched by a sync and leaves the report''s Shadow
+        and Possible-matches
+
+        sections. Its reason is kept, with the hosts and base path it had: when the
+        gateway serves it
+
+        somewhere else, the report shows it again with the reason beside it.'
+      operationId: ignore_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__ignore_post
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+          description: Item Id schema.
+        description: Catalog item identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ignore Connector Itemauthorization schema.
+          - type: 'null'
+            description: Ignore Connector Itemauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Ignore Connector Item Xapikey schema.
+          - type: 'null'
+            description: Ignore Connector Item Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConnectorItemIgnore'
+              description: Request body for ignore connector itemrequest.
+        description: Request body for ignore connector item.
+      responses:
+        '200':
+          description: Successful response for ignore connector item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorItemOut'
+                description: Response payload for ignore connector itemresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for ignore connector itemresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/unignore:
+    post:
+      tags:
+      - api-sources
       summary: Unignore Connector Item
       description: Stop ignoring an inventory row (``imports:edit``); its reason is
         cleared.
-      operationId: unignore_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__unignore_post
+      operationId: unignore_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__unignore_post
       parameters:
       - name: tenant_slug
         in: path
@@ -20134,10 +21213,173 @@ paths:
               schema:
                 $ref: '#/components/schemas/HTTPValidationError'
                 description: Response payload for unignore connector itemresponse422.
+  /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/unignore:
+    post:
+      tags:
+      - api-sources
+      summary: Unignore Connector Item
+      description: Stop ignoring an inventory row (``imports:edit``); its reason is
+        cleared.
+      operationId: unignore_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__unignore_post
+      deprecated: true
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+          description: Item Id schema.
+        description: Catalog item identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Unignore Connector Itemauthorization schema.
+          - type: 'null'
+            description: Unignore Connector Itemauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Unignore Connector Item Xapikey schema.
+          - type: 'null'
+            description: Unignore Connector Item Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for unignore connector item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorItemOut'
+                description: Response payload for unignore connector itemresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for unignore connector itemresponse422.
+  /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/import:
+    post:
+      tags:
+      - api-sources
+      summary: Import Connector Item
+      description: 'Import one inventory row now (``imports:edit``) and return the
+        finished run.
+
+
+        The connector syncs with only this API selected: its inventory is listed as
+        usual, and this
+
+        API is fetched and imported even when it is ignored, not newer than its last
+        import, or a
+
+        revision the connector would not import by default. A kind with no source
+        on this deployment,
+
+        or a sync already running, is a 409.'
+      operationId: import_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__import_post
+      parameters:
+      - name: tenant_slug
+        in: path
+        required: true
+        schema:
+          type: string
+          title: Tenant Slug
+          description: Tenant Slug schema.
+        description: URL-safe tenant slug that scopes the request.
+      - name: connector_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Connector Id
+          description: Connector Id schema.
+        description: Path parameter identifying the connector id segment.
+      - name: item_id
+        in: path
+        required: true
+        schema:
+          type: string
+          format: uuid
+          title: Item Id
+          description: Item Id schema.
+        description: Catalog item identifier.
+      - name: authorization
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Import Connector Itemauthorization schema.
+          - type: 'null'
+            description: Import Connector Itemauthorization schema.
+          title: Authorization
+          description: Authorization schema.
+        description: 'JWT bearer token for authenticated access (``Authorization:
+          Bearer <token>``).'
+      - name: X-API-Key
+        in: header
+        required: false
+        schema:
+          anyOf:
+          - type: string
+            description: Import Connector Item Xapikey schema.
+          - type: 'null'
+            description: Import Connector Item Xapikey schema.
+          title: X-Api-Key
+          description: X-Api-Key schema.
+        description: Tenant-scoped API key used as an alternative to JWT bearer authentication.
+      responses:
+        '200':
+          description: Successful response for import connector item.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ConnectorRunOut'
+                description: Response payload for import connector itemresponse200.
+        '422':
+          description: Validation Error
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HTTPValidationError'
+                description: Response payload for import connector itemresponse422.
   /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/import:
     post:
       tags:
-      - connectors
+      - api-sources
       summary: Import Connector Item
       description: 'Import one inventory row now (``imports:edit``) and return the
         finished run.
@@ -20154,6 +21396,7 @@ paths:
 
         or a sync already running, is a 409.'
       operationId: import_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__import_post
+      deprecated: true
       parameters:
       - name: tenant_slug
         in: path
@@ -20224,7 +21467,7 @@ paths:
   /v1/tenants/{tenant_slug}/shadow-report:
     get:
       tags:
-      - connectors
+      - api-sources
       summary: Get Shadow Report
       description: 'The shadow-API report (``imports:view``).
 
@@ -107229,7 +108472,7 @@ paths:
     post:
       tags:
       - export
-      summary: Register an Avro export on a schema registry through a connector
+      summary: Register an Avro export on a schema registry through an API source
       description: 'MFX-19.4: export one version to Avro (``.avsc``, one schema per
         type, each under the subject its naming strategy gives it), validate it with
         fastavro, then push each subject to the registry of an existing ``schema-registry``
@@ -107283,11 +108526,11 @@ paths:
               $ref: '#/components/schemas/AvroPushRequest'
               description: Request body for registeran avroexportonaschemaregistrythrrequest.
         description: Request body for register an avro export on a schema registry
-          through a connector.
+          through an api source.
       responses:
         '200':
           description: Successful response for register an avro export on a schema
-            registry through a connector.
+            registry through an api source.
           content:
             application/json:
               schema:
@@ -107305,7 +108548,7 @@ paths:
       tags:
       - export
       summary: Register an Avro, JSON Schema or Protobuf export on a schema registry
-        through a connector
+        through an API source
       description: 'MFX-19.6: export one version to ``avro`` (``.avsc``), ``json-schema``
         (one document per type by default) or ``protobuf`` (one ``.proto`` per package),
         validate it, then push each schema to the registry of an existing ``schema-registry``
@@ -107362,11 +108605,11 @@ paths:
               $ref: '#/components/schemas/RegistryPushRequest'
               description: Request body for registeran avro jsonschemaor protobufexportrequest.
         description: Request body for register an avro, json schema or protobuf export
-          on a schema registry through a connector.
+          on a schema registry through an api source.
       responses:
         '200':
           description: Successful response for register an avro, json schema or protobuf
-            export on a schema registry through a connector.
+            export on a schema registry through an api source.
           content:
             application/json:
               schema:

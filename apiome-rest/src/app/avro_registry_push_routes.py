@@ -94,7 +94,7 @@ def _refuse(status_code: int, code: str, message: str) -> HTTPException:
 @router.post(
     "/{tenant_slug}/avro/push",
     response_model=AvroPushResponse,
-    summary="Register an Avro export on a schema registry through a connector",
+    summary="Register an Avro export on a schema registry through an API source",
     description=(
         "MFX-19.4: export one version to Avro (``.avsc``, one schema per type, each under the subject "
         "its naming strategy gives it), validate it with fastavro, then push each subject to the "

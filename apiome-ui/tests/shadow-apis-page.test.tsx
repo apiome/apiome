@@ -1,5 +1,5 @@
 /**
- * The shadow-API report page — `/ade/dashboard/connectors/shadow` (CDG-1.6, #5957).
+ * The shadow-API report page — `/ade/dashboard/api-sources/shadow` (CDG-1.6, #5957).
  *
  * Pins what the page owes the acceptance criteria: the section chips carry the report's counts, a
  * possible match shows its tier and confidence and is linked only after a person confirms it in the
@@ -28,7 +28,7 @@ jest.mock('@lib/auth/session-client', () => ({
 const mockToast = { success: jest.fn(), error: jest.fn() };
 jest.mock('@/app/components/ui/toast', () => ({ toast: mockToast }));
 
-import ShadowApisClient from '../src/app/ade/dashboard/connectors/shadow/ShadowApisClient';
+import ShadowApisClient from '../src/app/ade/dashboard/api-sources/shadow/ShadowApisClient';
 import type { ShadowItem, ShadowReport } from '../lib/shadow-report';
 import { writeA11yFixture } from './helpers/a11y-fixture-dump';
 

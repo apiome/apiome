@@ -8,7 +8,7 @@ tags: [workspace, teams, ownership, permissions]
 A **team** is a named group of workspace members — *Payments*, *Platform*, *Identity* — and the
 links people use to reach it: a contact e-mail, a chat channel, an on-call schedule and its
 documentation. Teams are the [owners](#ownership) of projects, catalog items, MCP endpoints,
-consumers and connectors. A team is the only kind of group in a workspace.
+consumers and API sources. A team is the only kind of group in a workspace.
 
 **Go to Workspace → Teams** to see them. Teams are created and changed with the
 [`apiome teams`](../reference/cli/teams.md) command or the [REST API](../reference/rest/teams.md).
@@ -27,7 +27,7 @@ A team's page shows, top to bottom:
   **Suggested** and **Members** count the rest, and the team's links sit beside them.
 - **Members**, leads first.
 - **What it owns**, grouped by kind — projects, catalog items, MCP servers, consumers and
-  connectors — each with how it became the owner (*Assigned*, *Gateway tag*, *CODEOWNERS*, …).
+  API sources — each with how it became the owner (*Assigned*, *Gateway tag*, *CODEOWNERS*, …).
 - **Findings routed in the last 30 days**, newest first, one row per finding however many members
   it reached.
 
@@ -68,7 +68,7 @@ deleted.
 
 ## Ownership
 
-Every project, catalog item, MCP endpoint, consumer, connector and Pact Broker pacticipant can have an
+Every project, catalog item, MCP endpoint, consumer, API source and Pact Broker pacticipant can have an
 **owner**: a team.
 An owner is either:
 
@@ -83,11 +83,11 @@ A suggestion only becomes the owner when someone confirms it, and the access aud
 
 | Source | Evidence | Becomes a suggestion for |
 | --- | --- | --- |
-| `gateway_tag` | A Kong tag `owner:payments`, or an AWS API Gateway tag `apiome:owner` = `payments` (see [Connectors](/reference/rest/connectors)) | The catalog item the connector synced |
+| `gateway_tag` | A Kong tag `owner:payments`, or an AWS API Gateway tag `apiome:owner` = `payments` (see [API sources](/reference/rest/api-sources)) | The catalog item the API source synced |
 | `codeowners` | A CODEOWNERS rule naming `@your-org/payments` for the spec's path — the file in `.github/`, the repository root or `docs/`, last matching rule wins | The project or catalog item imported from that path |
 | `spec_extension` | `x-apiome-owner: payments` at the root of the document, or `info.contact.name: payments` | The project or catalog item the import wrote |
 
-Only team slugs count. A suggestion naming a team that does not exist is not stored. A connector
+Only team slugs count. A suggestion naming a team that does not exist is not stored. An API source
 says so in its run's findings — *unknown team `ghost` in tag* — so you can create the team or fix the
 tag. CODEOWNERS owners that are people (`@alice`) or e-mail addresses are not suggestions.
 Suggestions refresh on every sync, scan and import: when the tag, rule or extension goes away, so
@@ -122,7 +122,7 @@ team is refused with a non-zero exit. Over the API:
 `kind` is `project`, `catalog_item`, `mcp_endpoint`, `consumer`, `connector` or `pacticipant` (the
 API also accepts `agent`, `model`, `gateway_config` and `component`). Who may change an owner is
 whoever may edit the entity: `projects:edit` for projects, catalog items and MCP endpoints,
-`consumer_contracts:edit` for consumers, `imports:edit` for connectors and `pacts:edit` for
+`consumer_contracts:edit` for consumers, `imports:edit` for API sources and `pacts:edit` for
 pacticipants. Reading needs the matching `view`. A pacticipant's owner can also be set on
 [its page](../ship/pact-broker/pacticipants.mdx#give-a-pacticipant-an-owner). Every change is in the access audit as `owner.assign`, `owner.confirm`, `owner.remove`,
 `owner.bulk_assign`, or — when an importer changes the suggestions — `owner.suggestions`.
@@ -130,7 +130,7 @@ pacticipants. Reading needs the matching `view`. A pacticipant's owner can also 
 ### What an owner team hears about
 
 Lint regressions, breaking changes on refresh, verification drift, failing deploy gates, MCP trust
-drift, shadow APIs, failed connector syncs, stale-pact re-publish requests and failed Pact
+drift, shadow APIs, failed API source syncs, stale-pact re-publish requests and failed Pact
 verifications reach the **confirmed** owner team: a notification for
 each member and one message to the team's `chat_url`. See
 [Notifications → Owner findings](./notifications.mdx#owner-findings). Without a confirmed owner the

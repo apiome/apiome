@@ -87,7 +87,7 @@ def validate_apigee_scope(scope: Mapping[str, Any], base_url: Optional[str]) -> 
             key, or a malformed organization or environment name.
     """
     if base_url:
-        raise ConnectorError(CODE_INVALID, "An apigee connector takes no base URL; the Apigee API endpoint is fixed.")
+        raise ConnectorError(CODE_INVALID, "An apigee API source takes no base URL; the Apigee API endpoint is fixed.")
     unknown = sorted(set(scope) - _SCOPE_KEYS)
     if unknown:
         raise ConnectorError(CODE_INVALID, f"Unknown apigee scope key(s): {', '.join(unknown)}.")
@@ -202,7 +202,7 @@ class _Apigee:
             raw = self._credentials.get("credentialJson")
             if not raw:
                 raise RefreshSourceError(
-                    "No credential is stored for this connector; set it with PUT …/credentials "
+                    "No credential is stored for this API source; set it with PUT …/credentials "
                     '({"credentialJson": "…"}).',
                     error_class=ERROR_CLASS_INVALID_CONFIGURATION,
                 )
@@ -229,7 +229,7 @@ class _Apigee:
                 self._google.refresh(_auth_request_class()(self._client))
             except exceptions.RefreshError as exc:
                 raise RefreshSourceError(
-                    f"Google refused the connector's credential: {exc}", http_status=401, error_class=ERROR_CLASS_AUTH
+                    f"Google refused the API source's credential: {exc}", http_status=401, error_class=ERROR_CLASS_AUTH
                 ) from exc
             except exceptions.TransportError as exc:
                 raise RefreshSourceError(f"Google's token endpoint did not answer: {exc}") from exc

@@ -498,11 +498,11 @@ describe('the refresh ledger (CDG-1.7)', () => {
   });
 
   it('interleaves every Git refresh and connector run behind a source badge', async () => {
-    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'connectors';
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'api-sources';
     const { fetchMock } = await renderRepositories();
     const connector = await screen.findByTestId('refresh-run-run-connector');
     const git = screen.getByTestId('refresh-run-run-git');
-    expect(within(connector).getByTestId('refresh-run-source')).toHaveTextContent('Connector');
+    expect(within(connector).getByTestId('refresh-run-source')).toHaveTextContent('API source');
     expect(within(git).getByTestId('refresh-run-source')).toHaveTextContent('Git');
     const ledgerCall = fetchMock.mock.calls.map(([url]) => String(url)).find((url) => url.startsWith('/api/refresh-runs'));
     expect(ledgerCall).toBe('/api/refresh-runs?limit=10&include_total=true');

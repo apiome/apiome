@@ -1,0 +1,31 @@
+---
+slug: connectors-renamed-api-sources
+title: "Connectors is now called API Sources"
+description: "The gateways and registries Apiome syncs APIs from have a name that says what they are."
+authors: [apiome]
+---
+
+**Connectors** is now **API Sources**. The REST routes move to `/v1/tenants/{tenant}/api-sources…`
+and the CLI command to `apiome api-sources`; the old names keep working for now. See the
+[API sources REST reference](/reference/rest/api-sources) and
+[`apiome api-sources`](/reference/cli/api-sources).
+
+{/* truncate */}
+
+- **Why.** Each one is a place your APIs already live — a gateway, a registry, a URL — that Apiome
+  reads them from. **API Sources** says that; **Connectors** suggested something broader.
+- **REST API.** Every endpoint is served under `/v1/tenants/{tenant}/api-sources…` with the tag
+  `api-sources`. The `/v1/tenants/{tenant}/connectors…` paths still answer, with the same requests
+  and responses, and are marked deprecated in the OpenAPI document (version 1.775.13). Error
+  messages say **API source**. The shadow-API report, refresh runs and the schema-registry and Avro
+  push operations are listed under `api-sources` too.
+- **CLI.** `apiome api-sources list|add|show|sync|runs|items|remove|shadow-report` replaces
+  `apiome connectors …`, which still runs as a hidden, deprecated alias.
+- **In the app.** The page opens at `/ade/dashboard/api-sources`; links and bookmarks to
+  `/ade/dashboard/connectors…` redirect to it. Titles, breadcrumbs, buttons (**Add API source**,
+  **Save API source**), the **API source** run badge, the catalog kind and the **Failed API source
+  syncs** notification use the new name. The page itself stays held back until it is released.
+- **What keeps its name.** Field names such as `connectorId` and `sourceConnectorId`, the entity
+  kind `connector`, `?source=connector` on refresh runs, error codes such as
+  `connector-check-failed`, the `repository.connector.*` audit actions and the `imports:*`
+  permissions are unchanged, so existing integrations do not break.

@@ -17,7 +17,7 @@ import { connectorKindLabel } from '@lib/connector-kinds';
 import { listConnectors, runOutcome, syncConnector, type Connector } from '@lib/connectors-api';
 
 /**
- * Bring in → Connectors — `/ade/dashboard/connectors` (CDG-1.7, #5958).
+ * Bring in → Connectors — `/ade/dashboard/api-sources` (CDG-1.7, #5958).
  *
  * Every registered connector with its health and last run, as a list or a grid (the same two views
  * Repositories offers). "Sync now" runs one sync and reports its outcome in place; the name opens the
@@ -58,7 +58,7 @@ export default function ConnectorsClient() {
       setConnectors(list.connectors);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The connectors could not be read. Try again.');
+      setError(e instanceof Error ? e.message : 'The API sources could not be read. Try again.');
     }
   }, []);
 
@@ -72,7 +72,7 @@ export default function ConnectorsClient() {
       try {
         const run = await syncConnector(connector.id);
         if (run.status === 'succeeded') toast.success(`${connector.name}: ${runOutcome({ ...run, source: 'connector' })}.`);
-        else toast.error(`${connector.name}: ${run.errorMessage ?? 'the sync failed'}. Open the connector's runs for details.`);
+        else toast.error(`${connector.name}: ${run.errorMessage ?? 'the sync failed'}. Open the runs of the API source for details.`);
       } catch (e) {
         toast.error(e instanceof Error ? e.message : 'The sync did not start. Try again.');
       } finally {
@@ -85,7 +85,7 @@ export default function ConnectorsClient() {
 
   const addButton = (
     <Button asChild data-testid="connectors-add">
-      <Link href="/ade/dashboard/connectors/new">
+      <Link href="/ade/dashboard/api-sources/new">
         <Plus aria-hidden />
         Add connector
       </Link>
@@ -95,20 +95,20 @@ export default function ConnectorsClient() {
   return (
     <Page>
       <PageHeader
-        breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'Connectors' }]}
-        title="Connectors"
+        breadcrumb={[{ label: 'Home', href: HOME_ROUTE }, { label: 'API Sources' }]}
+        title="API Sources"
         description="Gateways and registries whose APIs sync into the catalog."
         actions={addButton}
       />
       <PageBody>
         {!tenantId ? (
-          <GatedState description="Connectors are registered against one workspace." />
+          <GatedState description="API sources are registered against one workspace." />
         ) : error ? (
           <EmptyState
             variant="compact"
             surface={false}
             tone="danger"
-            title="The connectors could not be read"
+            title="The API sources could not be read"
             description={error}
             action={
               <Button variant="soft" onClick={() => void load()}>
@@ -148,7 +148,7 @@ export default function ConnectorsClient() {
                 <table className="cnx-table" data-testid="connectors-table">
                   <thead>
                     <tr>
-                      <th scope="col">Connector</th>
+                      <th scope="col">API source</th>
                       <th scope="col">Health</th>
                       <th scope="col">Last run</th>
                       <th scope="col">Schedule</th>
@@ -161,7 +161,7 @@ export default function ConnectorsClient() {
                     {connectors.map((connector) => (
                       <tr key={connector.id} data-testid={`connector-row-${connector.id}`}>
                         <td>
-                          <Link href={`/ade/dashboard/connectors/${encodeURIComponent(connector.id)}`} className="cnx-link">
+                          <Link href={`/ade/dashboard/api-sources/${encodeURIComponent(connector.id)}`} className="cnx-link">
                             {connector.name}
                           </Link>
                           <span className="hive-meta">{connectorKindLabel(connector.kind)}</span>
@@ -195,7 +195,7 @@ export default function ConnectorsClient() {
               <ul className="cnx-grid" data-testid="connectors-grid">
                 {connectors.map((connector) => (
                   <li key={connector.id} className="cnx-card">
-                    <Link href={`/ade/dashboard/connectors/${encodeURIComponent(connector.id)}`} className="cnx-link">
+                    <Link href={`/ade/dashboard/api-sources/${encodeURIComponent(connector.id)}`} className="cnx-link">
                       {connector.name}
                     </Link>
                     <span className="hive-meta">{connectorKindLabel(connector.kind)}</span>

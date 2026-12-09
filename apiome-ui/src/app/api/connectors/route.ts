@@ -13,12 +13,12 @@ export const dynamic = 'force-dynamic';
 export async function GET() {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  return forwardConnectorRequest(tenantUrl(resolved.slug, 'connectors'), { method: 'GET', user: resolved.user });
+  return forwardConnectorRequest(tenantUrl(resolved.slug, 'api-sources'), { method: 'GET', user: resolved.user });
 }
 
 export async function POST(request: NextRequest) {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   const body = await request.json().catch(() => ({}));
-  return forwardConnectorRequest(tenantUrl(resolved.slug, 'connectors'), { method: 'POST', user: resolved.user, body });
+  return forwardConnectorRequest(tenantUrl(resolved.slug, 'api-sources'), { method: 'POST', user: resolved.user, body });
 }

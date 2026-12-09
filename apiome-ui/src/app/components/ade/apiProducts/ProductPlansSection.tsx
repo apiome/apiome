@@ -800,10 +800,10 @@ function EnvironmentsSection({
     <FormSection
       title="Environments"
       headingLevel="h4"
-      description="The gateway environments this plan is provisioned to. Until a connector can provision, the plan is declared only: Apiome records it and changes nothing on the gateway."
+      description="The gateway environments this plan is provisioned to. Until an API source can provision, the plan is declared only: Apiome records it and changes nothing on the gateway."
     >
       {choices.length === 0 ? (
-        <p className="apx-muted">No gateway environments yet. Connect a gateway under Bring in → Connectors.</p>
+        <p className="apx-muted">No gateway environments yet. Connect a gateway under Bring in → API Sources.</p>
       ) : (
         <ul className="apx-envs" data-testid="plan-environments">
           {choices.map((choice) => (

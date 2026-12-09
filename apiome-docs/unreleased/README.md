@@ -28,17 +28,17 @@ demo-video script are in the project). The gate ids live in `UNRELEASED_FEATURE_
 | --- | --- | --- | --- | --- |
 | Dependency graph | Dependency graph (and the Dependencies tabs, Blast radius) | `docs/govern/dependency-graph.mdx` | `dependency-graph` | [127](https://github.com/orgs/apiome/projects/127) |
 | Schema registry | Schema registry (and the catalog Subjects tab) | `docs/ship/schema-registry.mdx` | `schema-registry` | [128](https://github.com/orgs/apiome/projects/128) |
-| Connectors | Connectors (with gateway environments) | `docs/bring-in/connectors.mdx` | `connectors` | [129](https://github.com/orgs/apiome/projects/129) |
+| API Sources | API Sources, formerly Connectors (with gateway environments) | `docs/bring-in/api-sources.mdx` | `api-sources` | [129](https://github.com/orgs/apiome/projects/129) |
 | Shadow APIs | Shadow APIs | `docs/govern/shadow-apis.mdx` | `shadow-apis` | [130](https://github.com/orgs/apiome/projects/130) |
 | API products | Products and plans | `docs/ship/api-products.mdx` | `products` | [131](https://github.com/orgs/apiome/projects/131) |
 
 Each page sits at `unreleased/<original path>`; its 22 screenshots and manifest entries are in
 `unreleased/static/img/screens/` and `unreleased/screens.json`. Links to these pages from pages that
-stayed on the site point at the REST reference (`reference/rest/connectors.md`, `graph.md`,
+stayed on the site point at the REST reference (`reference/rest/api-sources.md`, `graph.md`,
 `schema-registry.md`, `api-products.md`) or are plain text (Shadow APIs); step 6 of *Restore a feature*
 points them back. The REST, CLI and MCP surfaces of all five stay released.
 
-Rollout order: Dependency graph, Schema registry, Connectors, Shadow APIs (needs Connectors), Products.
+Rollout order: Dependency graph, Schema registry, API Sources, Shadow APIs (needs API Sources), Products.
 
 ## What was held back earlier
 
@@ -118,7 +118,7 @@ Do all of it in the pull request that releases the feature. `<id>` is its rail i
    `bring-in/catalog.mdx`, `bring-in/repositories.mdx`, `bring-in/index.mdx`, `ship/index.mdx`,
    `ship/published.mdx`, `ship/publish-a-version.md`, `govern/index.mdx`, `workspace/index.mdx` and
    `getting-started/index.mdx` by hand, and pointed links into withdrawn pages at their REST
-   reference instead (`reference/rest/connectors.md`, `graph.md`, `teams.md`, `owners.md`,
+   reference instead (`reference/rest/api-sources.md`, `graph.md`, `teams.md`, `owners.md`,
    `schema-registry.md`, `catalog-agents.md`, `catalog-migrations.md`, `catalog-entities.md`,
    `consumer-contracts.md`) in the format-import pages, `govern/lint-posture.mdx`,
    `govern/runtime-usage.mdx`, `ship/export-fidelity.md`, `ship/export-to-a-gateway.md`,

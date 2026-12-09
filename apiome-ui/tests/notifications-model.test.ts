@@ -421,7 +421,7 @@ describe('owner findings (CDG-2.3)', () => {
 
   test('a finding with no summary still says what kind of finding it is', () => {
     expect(notificationSentence(owner({ type: 'owner_sync_failed', payload: {} }))).toBe(
-      'A connector sync failed'
+      'An API source sync failed'
     );
   });
 
@@ -429,14 +429,14 @@ describe('owner findings (CDG-2.3)', () => {
     expect(notificationContext(owner())).toBe('Payments · Payments API');
     expect(
       notificationContext(owner({ payload: { entity_kind: 'connector', team: { slug: 'payments' } } }))
-    ).toBe('payments · Connector');
+    ).toBe('payments · API source');
     expect(notificationContext(owner({ payload: {} }))).toBe('');
   });
 
   test('the link is the finding\'s own, and only an app path is followed', () => {
     expect(notificationHref(owner())).toBe('/ade/dashboard/catalog/abc');
-    expect(ownerFindingHref('/ade/dashboard/connectors/c-1?tab=runs')).toBe(
-      '/ade/dashboard/connectors/c-1?tab=runs'
+    expect(ownerFindingHref('/ade/dashboard/api-sources/c-1?tab=runs')).toBe(
+      '/ade/dashboard/api-sources/c-1?tab=runs'
     );
     for (const unsafe of [
       'https://evil.example/',

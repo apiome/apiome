@@ -54,7 +54,7 @@ export const NODE_KIND_LABELS: Readonly<Record<GraphNodeKind, string>> = {
   project: 'Project',
   catalog_item: 'Catalog item',
   consumer: 'Consumer',
-  connector: 'Connector',
+  connector: 'API source',
   mcp_endpoint: 'MCP server',
   mcp_source: 'MCP source',
   repository: 'Repository',

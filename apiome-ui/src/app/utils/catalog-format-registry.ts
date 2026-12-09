@@ -603,7 +603,7 @@ export const CATALOG_SOURCE_KIND_META: Readonly<Record<CatalogSourceKind, Catalo
   url: { kind: 'url', fallbackLabel: 'Source URL', icon: Link2 },
   paste: { kind: 'paste', fallbackLabel: 'Pasted content', icon: ClipboardPaste },
   discovery: { kind: 'discovery', fallbackLabel: 'Live discovery', icon: Radar },
-  connector: { kind: 'connector', fallbackLabel: 'Catalog connector', icon: Plug },
+  connector: { kind: 'connector', fallbackLabel: 'Catalog API source', icon: Plug },
 };
 
 /** A resolved source-material descriptor: an input kind and a human label to show on the badge. */

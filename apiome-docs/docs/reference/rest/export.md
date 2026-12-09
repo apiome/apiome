@@ -9,13 +9,13 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.775.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.775.13**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
 Tag: `export` · 19 operations
 
 ## `POST /v1/export/{tenant_slug}/avro/push` {#push-avro-export-v1-export-tenant-slug-avro-push-post}
 
-**Register an Avro export on a schema registry through a connector**
+**Register an Avro export on a schema registry through an API source**
 
 MFX-19.4: export one version to Avro (``.avsc``, one schema per type, each under the subject its naming strategy gives it), validate it with fastavro, then push each subject to the registry of an existing ``schema-registry`` connector, using the connector's base URL and stored credentials. Per subject, referenced schemas first: look the schema up (already registered → nothing written), check it against the subject's latest version under the subject's compatibility level (incompatible → not registered), then register it, with Confluent ``references`` to the subjects of the types it names. ``dry_run`` does everything but register. The response gives each subject's status, schema id and version. Needs ``imports:edit``.
 
@@ -31,7 +31,7 @@ Operation id: `push_avro_export_v1_export__tenant_slug__avro_push_post`
 
 **Request body** (required)
 
-Request body for register an avro export on a schema registry through a connector.
+Request body for register an avro export on a schema registry through an api source.
 
 - `application/json` — [`AvroPushRequest`](#schema-avropushrequest)
 
@@ -39,7 +39,7 @@ Request body for register an avro export on a schema registry through a connecto
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for register an avro export on a schema registry through a connector. | `application/json` [`AvroPushResponse`](#schema-avropushresponse) |
+| 200 | Successful response for register an avro export on a schema registry through an api source. | `application/json` [`AvroPushResponse`](#schema-avropushresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/export/{tenant_slug}/capability-registry` {#get-capability-registry-v1-export-tenant-slug-capability-registry-get}
@@ -354,7 +354,7 @@ Operation id: `get_export_run_v1_export__tenant_slug__runs__job_id__get`
 
 ## `POST /v1/export/{tenant_slug}/schema-registry/push` {#push-registry-export-v1-export-tenant-slug-schema-registry-push-post}
 
-**Register an Avro, JSON Schema or Protobuf export on a schema registry through a connector**
+**Register an Avro, JSON Schema or Protobuf export on a schema registry through an API source**
 
 MFX-19.6: export one version to ``avro`` (``.avsc``), ``json-schema`` (one document per type by default) or ``protobuf`` (one ``.proto`` per package), validate it, then push each schema to the registry of an existing ``schema-registry`` connector with its ``schemaType`` (``AVRO``, ``JSON``, ``PROTOBUF``), using the connector's base URL and stored credentials. Subjects are named the same way for every format (``subject_naming``, ``topic``, ``subject_role``). Per subject, referenced schemas first: look the schema up (already registered → nothing written), set ``compatibility_level`` when asked, check it against the subject's latest version (incompatible → not registered), then register it, with Confluent ``references`` to the subjects it names. ``dry_run`` writes nothing. Needs ``imports:edit``.
 
@@ -370,7 +370,7 @@ Operation id: `push_registry_export_v1_export__tenant_slug__schema_registry_push
 
 **Request body** (required)
 
-Request body for register an avro, json schema or protobuf export on a schema registry through a connector.
+Request body for register an avro, json schema or protobuf export on a schema registry through an api source.
 
 - `application/json` — [`RegistryPushRequest`](#schema-registrypushrequest)
 
@@ -378,7 +378,7 @@ Request body for register an avro, json schema or protobuf export on a schema re
 
 | Status | Description | Body |
 | --- | --- | --- |
-| 200 | Successful response for register an avro, json schema or protobuf export on a schema registry through a connector. | `application/json` [`RegistryPushResponse`](#schema-registrypushresponse) |
+| 200 | Successful response for register an avro, json schema or protobuf export on a schema registry through an api source. | `application/json` [`RegistryPushResponse`](#schema-registrypushresponse) |
 | 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `POST /v1/export/{tenant_slug}/studio-metrics` {#record-studio-metric-v1-export-tenant-slug-studio-metrics-post}

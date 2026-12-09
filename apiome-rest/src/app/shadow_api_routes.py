@@ -35,7 +35,7 @@ _SECTIONS = ("shadow", "possibleMatches", "undeployed", "drift", "ignored")
 
 __all__ = ["ShadowReport", "router"]
 
-router = APIRouter(prefix="/v1/tenants", tags=["connectors"])
+router = APIRouter(prefix="/v1/tenants", tags=["api-sources"])
 
 
 class _CamelModel(BaseModel):

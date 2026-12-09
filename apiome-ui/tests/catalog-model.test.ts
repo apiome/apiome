@@ -239,7 +239,7 @@ describe('quick filters', () => {
     }
   });
 
-  it('leaves Catalog connector out of the sources while connectors are held back (RC8)', () => {
+  it('leaves Catalog API source out of the sources while API Sources is held back (RC8)', () => {
     expect(catalogSourceOptions().map((option) => option.value)).not.toContain('connector');
   });
 

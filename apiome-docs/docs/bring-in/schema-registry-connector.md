@@ -5,31 +5,31 @@ sidebar_position: 14.5
 tags: [import, schema registry, confluent, karapace, apicurio, kafka, connector]
 ---
 
-A **schema registry connector** keeps a copy of a Confluent-compatible schema registry in Apiome:
+A **schema registry API source** keeps a copy of a Confluent-compatible schema registry in Apiome:
 Confluent Platform or Cloud, Karapace, or Apicurio Registry's compatibility API
 (`https://<apicurio>/apis/ccompat/v7`). Each upstream subject becomes a subject in Apiome's
 [schema registry](/reference/rest/schema-registry) and a catalog item with one revision per
 upstream version. A sync only reads: it never writes to the upstream registry. To register an
-Avro, JSON Schema or Protobuf export there, [push it through the connector](../ship/push-avro-to-a-schema-registry.md).
+Avro, JSON Schema or Protobuf export there, [push it through the API source](../ship/push-avro-to-a-schema-registry.md).
 
 A registry can hold thousands of subjects. Each sync works within a **crawl budget** and records
 where it stopped. The next sync carries on from there, so a large registry is mirrored over several
 syncs without overloading it, and an interrupted sync loses almost nothing.
 
-## Add the connector
+## Add the API source
 
 ```bash
-apiome connectors add --kind schema-registry --name "Prod registry" \
+apiome api-sources add --kind schema-registry --name "Prod registry" \
   --base-url https://psrc-123.eu-west-1.aws.confluent.cloud \
   --credentials-file creds.json          # {"username": "<API key>", "password": "<secret>"}
 ```
 
 `{"token": "…"}` sends a bearer token instead. Leave out `--credentials-file` for a registry that
-needs none. The connector syncs on the deployment's schedule; `apiome connectors sync <id>` runs one now.
+needs none. The API source syncs on the deployment's schedule; `apiome api-sources sync <id>` runs one now.
 
 ## The crawl budget
 
-A sync stops when it reaches any of these limits. Set them in the connector's scope; every key is
+A sync stops when it reaches any of these limits. Set them in the API source's scope; every key is
 optional.
 
 | Scope key | What it limits | Default | Highest |
@@ -40,9 +40,9 @@ optional.
 | `maxBytes` | Response bytes read in one sync | 500,000,000 | 2,000,000,000 |
 | `fullPassHours` | Hours between full passes (see below) | 24 | 720 |
 
-Give the scope when you add the connector (`--scope '{"maxRequests": 2000, "requestsPerSecond": 5}'`),
-or change it later with `PATCH /v1/tenants/{tenant}/connectors/{id}` and a `scope` body (see the
-[connectors reference](../reference/rest/connectors.md)).
+Give the scope when you add the API source (`--scope '{"maxRequests": 2000, "requestsPerSecond": 5}'`),
+or change it later with `PATCH /v1/tenants/{tenant}/api-sources/{id}` and a `scope` body (see the
+[API sources reference](../reference/rest/api-sources.md)).
 
 Listing subjects may use at most half the request budget. The other half is kept for mirroring the
 subjects it listed, so every sync makes progress.
@@ -56,7 +56,7 @@ subject it finished.
 **A full pass** reads the registry's subject list, then each subject's versions and compatibility
 level, in name order. A pass over a large registry can take several syncs: each one picks up after
 the last subject the previous sync finished. A subject the registry no longer lists becomes
-**missing** in the connector's inventory. Its catalog item stays.
+**missing** in the API source's inventory. Its catalog item stays.
 
 **An incremental pass** runs between full passes. Every new schema in a Confluent registry gets a
 higher id than the last one. Apiome remembers the highest id it has seen, asks the registry which
@@ -78,7 +78,7 @@ finished are not read again.
 
 ## Read a sync's crawl report
 
-Each sync's summary carries a `crawl` block (`apiome connectors runs <id> --format json`):
+Each sync's summary carries a `crawl` block (`apiome api-sources runs <id> --format json`):
 
 | Field | Meaning |
 | --- | --- |
@@ -96,7 +96,7 @@ Each sync's summary carries a `crawl` block (`apiome connectors runs <id> --form
 
 ## Other registry crawls
 
-[Registry crawl](/reference/rest/connectors) connectors (xRegistry, A2A agent registries, FHIR
+[Registry crawl](/reference/rest/api-sources) API sources (xRegistry, A2A agent registries, FHIR
 `/metadata`) accept `requestsPerSecond`, `maxRequests`, `maxPages` and `maxBytes` too. They read
 the whole registry on each sync, without a checkpoint.
 
@@ -104,5 +104,5 @@ the whole registry on each sync, without a checkpoint.
 
 - [Import Avro](./avro-import.md) — what a mirrored Avro schema becomes, and Confluent-style compatibility
 - [Import a CNCF xRegistry](./xregistry-import.md) — the registry crawl for CloudEvents catalogs
-- [`apiome connectors`](../reference/cli/connectors.md) — add, update, sync and read runs
-- [Push to a schema registry](../ship/push-avro-to-a-schema-registry.md) — register an export's Avro, JSON Schema or Protobuf subjects through the connector
+- [`apiome api-sources`](../reference/cli/api-sources.md) — add, update, sync and read runs
+- [Push to a schema registry](../ship/push-avro-to-a-schema-registry.md) — register an export's Avro, JSON Schema or Protobuf subjects through the API source

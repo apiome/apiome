@@ -22,7 +22,7 @@ connected first, with its owner team and two counts: **Depended on by** (edges p
 **Depends on** (edges leaving it). An entity with stale edges says how many.
 
 - **Search** by name or slug.
-- Narrow the list with the kind chips (**Project**, **Catalog item**, **Consumer**, **Connector**,
+- Narrow the list with the kind chips (**Project**, **Catalog item**, **Consumer**, **API source**,
   **MCP server**, **Repository**), the **Owner** team, and the provenance chips (**Declared**,
   **Derived**, **Runtime**).
 - **Click “Show”** on a row to open its dependencies below the list. The address changes to
@@ -68,14 +68,14 @@ An edge goes *from* one node *to* another and has a kind:
 | `converted_from` | Project → catalog item | Converting a catalog item into a Project |
 | `identity_of` | Project or catalog item → identity group | Linking APIs that are the same API in different formats |
 | `built_from` | MCP endpoint → MCP source | Linking a source artifact to an MCP endpoint |
-| `deployed_on` | Project or catalog item → gateway config | A [connector](../bring-in/connectors.mdx) sync that found the API in a gateway environment — see [Environments](../bring-in/connectors.mdx#environments-gateway-configs) |
+| `deployed_on` | Project or catalog item → gateway config | An [API source](../bring-in/api-sources.mdx) sync that found the API in a gateway environment — see [Environments](../bring-in/api-sources.mdx#environments-gateway-configs) |
 | `served_by` | Project or catalog item → repository | A repository import, or a draft bound to a repository branch |
 | `depends_on` | Project or catalog item → what it depends on | A [declared dependency](#declare-dependencies). A Backstage `consumesApis` entry is a declared `consumes` edge. |
 | `runtime_calls` | consumer → Project or catalog item | Calls the [usage index](./runtime-usage.mdx) attributed to the consumer. One edge per operation it called. See [Runtime edges](#runtime-edges). |
 | `includes` | API product → Project, catalog item or MCP endpoint | A member of an [API product](../ship/api-products.mdx). One edge per member; deleting the product makes its edges stale. |
 
 Node kinds are `project`, `catalog_item`, `consumer`, `connector`, `mcp_endpoint`, `mcp_source`,
-`repository`, `identity_group`, `gateway_config` (one per connector environment) and `api_product`
+`repository`, `identity_group`, `gateway_config` (one per API source environment) and `api_product`
 (an [API product](../ship/api-products.mdx), drawn with the letter **A**). A Project that is not yet publishable is a `catalog_item`.
 
 ## Provenance
@@ -97,7 +97,7 @@ Edges follow their records:
 
 - **When the record changes.** Saving a consumer contract, converting an item, binding a draft or
   removing a repository updates that kind of edge in the same save. Identity links, MCP sources and
-  connector syncs update their edges right after they finish.
+  API source syncs update their edges right after they finish.
 - **Every night.** A repair pass re-derives every edge kind for every workspace. It catches anything
   a save missed.
 

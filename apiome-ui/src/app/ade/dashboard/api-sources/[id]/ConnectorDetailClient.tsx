@@ -52,7 +52,7 @@ import {
 import { EMPTY_PAGE_INFO, formatTotal, hasMoreAfter, type PageInfo } from '@lib/cursor-pages';
 
 /**
- * One connector — `/ade/dashboard/connectors/[id]` (CDG-1.7, #5958).
+ * One connector — `/ade/dashboard/api-sources/[id]` (CDG-1.7, #5958).
  *
  * **Items** is the inventory: every API the connector has seen, its environment and revision, and a
  * link to its catalog item — or, for an MCP registry (CDG-4.4), to the MCP server it added and the reason
@@ -61,7 +61,7 @@ import { EMPTY_PAGE_INFO, formatTotal, hasMoreAfter, type PageInfo } from '@lib/
  * syncs, replaces the credential, and deletes the connector (its catalog items stay).
  */
 
-const CONNECTORS_ROUTE = '/ade/dashboard/connectors';
+const CONNECTORS_ROUTE = '/ade/dashboard/api-sources';
 
 /**
  * The connector page.
@@ -96,7 +96,7 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
       setItemPage(page.page);
       setError(null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'The connector could not be read. Try again.');
+      setError(e instanceof Error ? e.message : 'The API source could not be read. Try again.');
     }
   }, [connectorId]);
 
@@ -146,11 +146,11 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
   const remove = async () => {
     if (!connector) return;
     const confirmed = await confirm({
-      title: `Delete connector "${connector.name}"?`,
+      title: `Delete API source "${connector.name}"?`,
       message: 'Scheduled syncs stop and the stored credential is destroyed.',
       consequence: 'The catalog items it imported stay in the catalog.',
       variant: 'danger',
-      confirmLabel: 'Delete connector',
+      confirmLabel: 'Delete API source',
       perform: async () => {
         await deleteConnector(connector.id);
       },
@@ -161,7 +161,7 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
   if (error && !connector) {
     return (
       <Page>
-        <PageHeader breadcrumb={[{ label: 'Connectors', href: CONNECTORS_ROUTE }, { label: 'Connector' }]} title="Connector" />
+        <PageHeader breadcrumb={[{ label: 'API Sources', href: CONNECTORS_ROUTE }, { label: 'API source' }]} title="API source" />
         <PageBody>
           <Alert
             variant="error"
@@ -184,11 +184,11 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
         <PageHeader
           breadcrumb={[
             { label: 'Home', href: '/ade/dashboard' },
-            { label: 'Connectors', href: CONNECTORS_ROUTE },
-            { label: connector?.name ?? 'Connector' },
+            { label: 'API Sources', href: CONNECTORS_ROUTE },
+            { label: connector?.name ?? 'API source' },
           ]}
-          title={connector?.name ?? 'Connector'}
-          description={connector ? `${connectorKindLabel(connector.kind)} connector.` : undefined}
+          title={connector?.name ?? 'API source'}
+          description={connector ? `${connectorKindLabel(connector.kind)} API source.` : undefined}
           actions={
             <Button onClick={() => void sync()} disabled={!connector?.syncable || syncing} data-testid="connector-sync">
               <RefreshCw aria-hidden />
@@ -227,7 +227,7 @@ export default function ConnectorDetailClient({ connectorId }: { connectorId: st
               <span className="hive-meta">{connector.hasCredentials ? 'Credential stored' : 'No stored credential'}</span>
             </div>
           ) : (
-            <p className="cnx-note">Reading the connector…</p>
+            <p className="cnx-note">Reading the API source…</p>
           )}
 
           <TabsContent value="items" data-testid="connector-items">
@@ -457,7 +457,7 @@ function ConnectorSettings({
                   refreshIntervalSeconds: cadenceSeconds(cadence),
                   conflictPolicy: policy,
                 },
-                'The connector was saved.'
+                'The API source was saved.'
               )
             }
             disabled={saving || !name.trim()}
@@ -521,7 +521,7 @@ function ConnectorSettings({
 
       <section className="cnx-panel cnx-panel--danger">
         <h2 className="cnx-section-title">Delete</h2>
-        <p className="cnx-note">The catalog items this connector imported stay in the catalog.</p>
+        <p className="cnx-note">The catalog items this API source imported stay in the catalog.</p>
         <div className="cnx-panel__actions">
           <Button variant="danger" onClick={onDelete} data-testid="connector-settings-delete">
             Delete connector

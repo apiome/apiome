@@ -161,7 +161,7 @@ export const CONNECTOR_KINDS: readonly ConnectorKind[] = [
     kind: 'url',
     label: 'Specification URL',
     description:
-      'A specification published at a URL, checked for changes on the connector cadence. Leave the base URL empty ' +
+      'A specification published at a URL, checked for changes on the cadence of the API source. Leave the base URL empty ' +
       'to refresh every catalog item imported from a URL.',
     baseUrl: 'optional',
     baseUrlHelp:

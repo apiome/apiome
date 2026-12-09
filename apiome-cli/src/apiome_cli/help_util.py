@@ -36,7 +36,13 @@ def _first_help_line(help_text: str | None) -> str:
 
 
 def build_command_directory(app: AppType | None = None) -> str:
-    """Build a nested catalog of all registered CLI commands and summaries."""
+    """Build a nested catalog of the registered CLI commands and their summaries.
+
+    Hidden commands (such as the deprecated ``connectors`` alias of ``api-sources``) are left out.
+
+    :param app: The Typer app to describe; the ``apiome`` root app when omitted.
+    :returns: The ``Commands:`` block, one indented line per command.
+    """
     if app is None:
         from apiome_cli.main import app as root_app
 
@@ -54,6 +60,8 @@ def build_command_directory(app: AppType | None = None) -> str:
 
     for name in sorted(root.commands):
         cmd = root.commands[name]
+        if cmd.hidden:
+            continue
         if isinstance(cmd, click.Group) and cmd.commands:
             append_entry(name, cmd, depth=1)
             for sub_name in sorted(cmd.commands):

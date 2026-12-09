@@ -118,7 +118,7 @@ Apiome cannot provision yet, and **1 member does not match** marks an auth misma
    `50000` per day. Each window takes one limit, and a count must be a whole number of at least 1.
    Optionally set **Concurrency**, the requests in flight at once.
 5. Under **Environments**, tick the gateway environments the plan is provisioned to — for example
-   **Kong · prod-cp**. They are the environments your gateway connectors report under **Bring in → Connectors** (see
+   **Kong · prod-cp**. They are the environments your gateway API sources report under **Bring in → API Sources** (see
    [gateway configs](../reference/rest/gateway-configs.md)).
 6. Under **Terms**, optionally enter a **Terms URL** (`https://example.com/terms`), a **Pricing
    note** shown to consumers (*$49 a month*) and a **Billing reference** for your billing system. The
@@ -130,9 +130,9 @@ one, **click “Delete”** and confirm with **“Delete plan”**; its handle b
 
 ### Declared only
 
-Apiome provisions a plan onto a gateway through that gateway's connector. Until a connector can
+Apiome provisions a plan onto a gateway through that gateway's API source. Until an API source can
 provision, a plan whose environments belong to it is saved as **Declared only**, with a notice in the
-editor — *Declared only: kong-prod-cp cannot be provisioned yet (its connector has no provisioning),
+editor — *Declared only: kong-prod-cp cannot be provisioned yet (its API source has no provisioning),
 so Apiome records the plan but changes nothing on the gateway.* A plan with no environment is declared
 only too. The plan, its limits and its terms are still recorded, exported and shown to consumers.
 

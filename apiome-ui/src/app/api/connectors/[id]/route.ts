@@ -12,7 +12,7 @@ export const dynamic = 'force-dynamic';
 type Params = { params: Promise<{ id: string }> };
 
 function path(id: string): string {
-  return `connectors/${encodeURIComponent(id)}`;
+  return `api-sources/${encodeURIComponent(id)}`;
 }
 
 export async function GET(_request: NextRequest, { params }: Params) {

@@ -12,7 +12,7 @@ export async function POST(_request: NextRequest, { params }: { params: Promise<
   const { id } = await params;
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
-  return forwardConnectorRequest(tenantUrl(resolved.slug, `connectors/${encodeURIComponent(id)}/sync`), {
+  return forwardConnectorRequest(tenantUrl(resolved.slug, `api-sources/${encodeURIComponent(id)}/sync`), {
     method: 'POST',
     user: resolved.user,
   });

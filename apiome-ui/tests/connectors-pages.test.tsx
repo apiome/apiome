@@ -25,7 +25,7 @@ jest.mock('next/link', () => ({
 const mockPush = jest.fn();
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn(), refresh: jest.fn() }),
-  usePathname: () => '/ade/dashboard/connectors',
+  usePathname: () => '/ade/dashboard/api-sources',
   useSearchParams: () => new URLSearchParams(),
 }));
 
@@ -41,9 +41,9 @@ jest.mock('@/app/components/providers/DialogProvider', () => ({
   useDialog: () => ({ confirm: (options: unknown) => mockConfirm(options), alert: jest.fn() }),
 }));
 
-import ConnectorsClient, { scheduleLabel } from '../src/app/ade/dashboard/connectors/ConnectorsClient';
-import AddConnectorClient from '../src/app/ade/dashboard/connectors/new/AddConnectorClient';
-import ConnectorDetailClient from '../src/app/ade/dashboard/connectors/[id]/ConnectorDetailClient';
+import ConnectorsClient, { scheduleLabel } from '../src/app/ade/dashboard/api-sources/ConnectorsClient';
+import AddConnectorClient from '../src/app/ade/dashboard/api-sources/new/AddConnectorClient';
+import ConnectorDetailClient from '../src/app/ade/dashboard/api-sources/[id]/ConnectorDetailClient';
 import { RefreshRunsLedger } from '../src/app/components/ade/connectors/RefreshRunsLedger';
 import type { Connector, RefreshRun } from '../lib/connectors-api';
 import { liveMarkup, writeA11yFixture } from './helpers/a11y-fixture-dump';
@@ -183,7 +183,7 @@ describe('Connectors list', () => {
   it('shows each connector with its health, last run and schedule', async () => {
     render(<ConnectorsClient />);
     const row = await screen.findByTestId('connector-row-c1');
-    expect(within(row).getByRole('link', { name: 'Prod Kong' })).toHaveAttribute('href', '/ade/dashboard/connectors/c1');
+    expect(within(row).getByRole('link', { name: 'Prod Kong' })).toHaveAttribute('href', '/ade/dashboard/api-sources/c1');
     expect(within(row).getByText('Kong Gateway (Admin API)')).toBeInTheDocument();
     expect(within(row).getByText('active')).toBeInTheDocument();
     expect(within(row).getByText(scheduleLabel(86400))).toBeInTheDocument();
@@ -302,7 +302,7 @@ describe('Add connector wizard', () => {
     expect(screen.getByTestId('connector-step-schedule')).toBeInTheDocument();
     await user.type(screen.getByTestId('connector-name'), 'Prod Kong');
     await user.click(screen.getByTestId('connector-save'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/connectors/c9'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-sources/c9'));
     const created = calls.find((call) => call.url === '/api/connectors' && call.method === 'POST');
     expect(created?.body).toMatchObject({ kind: 'kong-admin', name: 'Prod Kong', conflictPolicy: 'hold-for-review' });
     expect(JSON.stringify(created?.body)).not.toContain('kong-secret');
@@ -586,7 +586,7 @@ describe('Connector detail', () => {
     expect(calls.find((call) => call.method === 'PATCH')?.body).toMatchObject({ name: 'Edge Kong' });
 
     await user.click(screen.getByTestId('connector-settings-delete'));
-    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/connectors'));
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith('/ade/dashboard/api-sources'));
     expect(calls.some((call) => call.method === 'DELETE' && call.url === '/api/connectors/c1')).toBe(true);
   });
 });
@@ -596,9 +596,9 @@ describe('Refresh runs ledger', () => {
     render(<RefreshRunsLedger />);
     const conn = await screen.findByTestId('refresh-run-r-conn');
     const git = screen.getByTestId('refresh-run-r-git');
-    expect(within(conn).getByTestId('refresh-run-source')).toHaveTextContent('Connector');
+    expect(within(conn).getByTestId('refresh-run-source')).toHaveTextContent('API source');
     expect(within(git).getByTestId('refresh-run-source')).toHaveTextContent('Git');
-    expect(within(conn).getByRole('link', { name: 'Prod Kong' })).toHaveAttribute('href', '/ade/dashboard/connectors/c1');
+    expect(within(conn).getByRole('link', { name: 'Prod Kong' })).toHaveAttribute('href', '/ade/dashboard/api-sources/c1');
     expect(within(git).getByText(/acme\/apis/)).toBeInTheDocument();
     expect(within(conn).getByText('Imported 2 of 3')).toBeInTheDocument();
     expect(calls.find((call) => call.url.startsWith('/api/refresh-runs'))?.url).toBe(

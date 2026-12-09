@@ -29,7 +29,7 @@ Format metadata is one open record per version. Each importer adds what its form
 format never needs a database change. It can hold:
 
 - **Where the source came from** — its name or URL, how it arrived (file, URL, pasted, git,
-  connector, live discovery) and, for a repository or connector, the commit or remote revision.
+  API source, live discovery) and, for a repository or API source, the commit or remote revision.
 - **Why it landed where it did** — the routing reason the **Provenance** tab shows.
 - **The source's fingerprint** and, where the source was kept, the **source document itself**, which
   [conversion](./convert-to-openapi.md) and export read back. A source that held credentials is
@@ -44,7 +44,7 @@ format never needs a database change. It can hold:
 
 Every import keeps the document it read as the version's **original**, in the
 [document store](../admin/document-store.mdx#originals-of-imports). This applies to every way in:
-the import wizards, a file, a URL, pasted text, a repository, a connector, a refresh, the CLI and
+the import wizards, a file, a URL, pasted text, a repository, an API source, a refresh, the CLI and
 the REST API.
 
 - **What is kept is the text after the secret scrub.** Under an enforcing policy, each credential

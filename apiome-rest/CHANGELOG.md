@@ -6,6 +6,15 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.0.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 
+## [1.956.1] - 2026-12-08
+
+### Changed
+- **Connectors are now API Sources (ENF-1.3, #7989).** OpenAPI 1.775.13. Every connector endpoint is served under
+  `/v1/tenants/{tenant_slug}/api-sources…` with the tag `api-sources`; the original `/connectors…` paths remain as
+  deprecated aliases of the same handlers, so existing clients keep working. Error messages, audit labels and the
+  catalog entity label say "API source". The shadow-API report, refresh-run and Avro / schema-registry push
+  operations move to the `api-sources` tag. No request or response schema changed.
+
 ## [1.956.0] - 2026-12-08
 
 ### Added

@@ -25,7 +25,7 @@ same rules a Confluent Schema Registry uses.
 | --- | --- | --- |
 | **Import** an `.avsc` or `.avdl` file, or a file set | **Import to catalog** → **Avro**, or `apiome import avro` | [Import it](#import-it) |
 | **Read** one schema from a schema registry | **URL Import** with a registry URL, or `apiome import avro --registry` | [Import from a schema registry](#import-from-a-schema-registry) |
-| **Mirror** a whole registry, every subject and version | A `schema-registry` connector | [Schema registry connector](./schema-registry-connector.md) |
+| **Mirror** a whole registry, every subject and version | A `schema-registry` API source | [Schema registry API source](./schema-registry-connector.md) |
 | **See** what the schema became: types, unions, logical types | The catalog item | [What the catalog item holds](#what-the-catalog-item-holds) |
 | **Fingerprint** each type by Parsing Canonical Form | Automatic on every import | [Fingerprints](#fingerprints) |
 | **Compare** two versions by the Avro schema resolution rules | Tick two versions on the catalog item's **Versions** tab, or `apiome registry compat` | [Compatibility between versions](#compatibility-between-versions) |

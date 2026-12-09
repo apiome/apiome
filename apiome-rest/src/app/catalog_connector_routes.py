@@ -58,7 +58,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Callable, Dict, Mapping, Optional, TypeVar
 from uuid import UUID
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Response
@@ -137,7 +137,7 @@ __all__ = [
     "router",
 ]
 
-router = APIRouter(prefix="/v1/tenants", tags=["connectors"], route_class=RedactedValidationRoute)
+router = APIRouter(prefix="/v1/tenants", tags=["api-sources"], route_class=RedactedValidationRoute)
 
 #: Workflow-audit actions this module writes (the sync engine writes ``repository.connector.sync``).
 AUDIT_CREATE = "repository.connector.created"
@@ -148,7 +148,36 @@ AUDIT_ITEM_LINKED = "repository.connector.item_linked"
 AUDIT_ITEM_IGNORED = "repository.connector.item_ignored"
 AUDIT_ITEM_UNIGNORED = "repository.connector.item_unignored"
 
-_BASE = "/{tenant_slug}/connectors"
+#: The feature is called API Sources (ENF-1.3, #7989). Every endpoint lives under ``/api-sources``;
+#: the original ``/connectors`` paths stay as deprecated aliases so existing clients keep working.
+_BASE = "/{tenant_slug}/api-sources"
+_LEGACY_BASE = "/{tenant_slug}/connectors"
+
+F = TypeVar("F", bound=Callable[..., Any])
+
+
+def _both_paths(method: str, suffix: str, **kwargs: Any) -> Callable[[F], F]:
+    """Register one endpoint under ``/api-sources`` and, marked deprecated, under ``/connectors``.
+
+    Args:
+        method: The router method to register with (``"get"``, ``"post"``, ``"put"``, ``"patch"``
+            or ``"delete"``).
+        suffix: The path after the collection base, for example ``"/{connector_id}/runs"``; empty for
+            the collection itself.
+        **kwargs: Keyword arguments passed unchanged to both registrations (``response_model``,
+            ``status_code`` and so on).
+
+    Returns:
+        A decorator that registers the function twice and returns it unchanged.
+    """
+
+    def decorate(func: F) -> F:
+        register = getattr(router, method)
+        register(_BASE + suffix, **kwargs)(func)
+        register(_LEGACY_BASE + suffix, deprecated=True, **kwargs)(func)
+        return func
+
+    return decorate
 
 #: HTTP status per refusal code; anything else is a 422.
 _STATUS_BY_CODE = {
@@ -181,7 +210,7 @@ def _tenant_id(auth_data: Mapping[str, Any]) -> str:
     """The authenticated tenant id, or a 403."""
     tenant_id = auth_data.get("tenant_id")
     if not tenant_id:
-        raise HTTPException(status_code=403, detail="No tenant context for this connector.")
+        raise HTTPException(status_code=403, detail="No tenant context for this API source.")
     return str(tenant_id)
 
 
@@ -263,7 +292,7 @@ def _audit(tenant_id: str, action: str, actor_id: Optional[str], detail: Dict[st
     db.insert_workflow_audit(tenant_id, None, None, action, "success", actor_id, detail)
 
 
-@router.get(_BASE, response_model=ConnectorListResponse, response_model_by_alias=True)
+@_both_paths("get", "", response_model=ConnectorListResponse, response_model_by_alias=True)
 def list_connectors(
     tenant_slug: str,
     limit: int = limit_query(MAX_REVISION_PAGE_LIMIT, maximum=MAX_REVISION_PAGE_LIMIT),
@@ -291,7 +320,7 @@ def list_connectors(
     )
 
 
-@router.post(_BASE + "/dry-run", response_model=ConnectorDryRunOut, response_model_by_alias=True)
+@_both_paths("post", "/dry-run", response_model=ConnectorDryRunOut, response_model_by_alias=True)
 async def dry_run_connector_route(
     tenant_slug: str,
     body: ConnectorDryRunRequest,
@@ -424,7 +453,7 @@ def _ledger_out(row: Mapping[str, Any]) -> RefreshRunOut:
     )
 
 
-@router.post(_BASE, response_model=ConnectorOut, response_model_by_alias=True, status_code=201)
+@_both_paths("post", "", response_model=ConnectorOut, response_model_by_alias=True, status_code=201)
 async def create_connector(
     tenant_slug: str,
     body: ConnectorCreate,
@@ -468,7 +497,7 @@ async def create_connector(
     return _connector_out(row)
 
 
-@router.get(_BASE + "/{connector_id}", response_model=ConnectorOut, response_model_by_alias=True)
+@_both_paths("get", "/{connector_id}", response_model=ConnectorOut, response_model_by_alias=True)
 def get_connector(
     tenant_slug: str,
     connector_id: UUID,
@@ -481,7 +510,7 @@ def get_connector(
     return _connector_out(_require_connector(tenant_id, connector_id))
 
 
-@router.patch(_BASE + "/{connector_id}", response_model=ConnectorOut, response_model_by_alias=True)
+@_both_paths("patch", "/{connector_id}", response_model=ConnectorOut, response_model_by_alias=True)
 async def update_connector(
     tenant_slug: str,
     connector_id: UUID,
@@ -541,7 +570,7 @@ async def update_connector(
     return _connector_out(row)
 
 
-@router.delete(_BASE + "/{connector_id}", status_code=204)
+@_both_paths("delete", "/{connector_id}", status_code=204)
 def delete_connector(
     tenant_slug: str,
     connector_id: UUID,
@@ -562,7 +591,7 @@ def delete_connector(
     return Response(status_code=204)
 
 
-@router.post(_BASE + "/{connector_id}/sync", response_model=ConnectorRunOut, response_model_by_alias=True)
+@_both_paths("post", "/{connector_id}/sync", response_model=ConnectorRunOut, response_model_by_alias=True)
 async def sync_connector(
     tenant_slug: str,
     connector_id: UUID,
@@ -594,7 +623,7 @@ async def sync_connector(
     return _run_out(run)
 
 
-@router.get(_BASE + "/{connector_id}/items", response_model=ConnectorItemPage, response_model_by_alias=True)
+@_both_paths("get", "/{connector_id}/items", response_model=ConnectorItemPage, response_model_by_alias=True)
 def list_connector_items(
     tenant_slug: str,
     connector_id: UUID,
@@ -642,7 +671,7 @@ def list_connector_items(
     )
 
 
-@router.get(_BASE + "/{connector_id}/runs", response_model=ConnectorRunPage, response_model_by_alias=True)
+@_both_paths("get", "/{connector_id}/runs", response_model=ConnectorRunPage, response_model_by_alias=True)
 def list_connector_runs(
     tenant_slug: str,
     connector_id: UUID,
@@ -684,8 +713,9 @@ def list_connector_runs(
     )
 
 
-@router.put(
-    _BASE + "/{connector_id}/credentials",
+@_both_paths(
+    "put",
+    "/{connector_id}/credentials",
     response_model=ConnectorCredentialsOut,
     response_model_by_alias=True,
 )
@@ -767,8 +797,9 @@ def _reload_item(tenant_id: str, connector_id: UUID, item_id: UUID) -> Connector
     return _item_out(_require_item(tenant_id, connector_id, item_id))
 
 
-@router.post(
-    _BASE + "/{connector_id}/items/{item_id}/link", response_model=ConnectorItemOut, response_model_by_alias=True
+@_both_paths(
+    "post",
+    "/{connector_id}/items/{item_id}/link", response_model=ConnectorItemOut, response_model_by_alias=True
 )
 def link_connector_item(
     tenant_slug: str,
@@ -807,8 +838,9 @@ def link_connector_item(
     return _reload_item(tenant_id, connector_id, item_id)
 
 
-@router.post(
-    _BASE + "/{connector_id}/items/{item_id}/ignore", response_model=ConnectorItemOut, response_model_by_alias=True
+@_both_paths(
+    "post",
+    "/{connector_id}/items/{item_id}/ignore", response_model=ConnectorItemOut, response_model_by_alias=True
 )
 def ignore_connector_item(
     tenant_slug: str,
@@ -841,8 +873,9 @@ def ignore_connector_item(
     return _reload_item(tenant_id, connector_id, item_id)
 
 
-@router.post(
-    _BASE + "/{connector_id}/items/{item_id}/unignore", response_model=ConnectorItemOut, response_model_by_alias=True
+@_both_paths(
+    "post",
+    "/{connector_id}/items/{item_id}/unignore", response_model=ConnectorItemOut, response_model_by_alias=True
 )
 def unignore_connector_item(
     tenant_slug: str,
@@ -866,8 +899,9 @@ def unignore_connector_item(
     return _reload_item(tenant_id, connector_id, item_id)
 
 
-@router.post(
-    _BASE + "/{connector_id}/items/{item_id}/import", response_model=ConnectorRunOut, response_model_by_alias=True
+@_both_paths(
+    "post",
+    "/{connector_id}/items/{item_id}/import", response_model=ConnectorRunOut, response_model_by_alias=True
 )
 async def import_connector_item(
     tenant_slug: str,

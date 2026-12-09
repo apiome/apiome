@@ -3083,12 +3083,12 @@ export const UNRELEASED_GUIDE_ENTRIES: readonly GuideEntry[] = [
     keywords: ['bundle', 'members', 'latest', 'portal', 'visibility', 'owner team', 'apx'],
   },
   {
-    id: 'connectors',
-    title: 'Connectors',
+    id: 'api-sources',
+    title: 'API Sources',
     summary: 'Register API gateways and registries whose APIs sync into the catalog.',
-    page: 'apiome-docs/unreleased/docs/bring-in/connectors.mdx',
+    page: 'apiome-docs/unreleased/docs/bring-in/api-sources.mdx',
     section: 'reference',
-    keywords: ['kong', 'aws', 'azure', 'api management', 'sync', 'inventory', 'credentials', 'environment', 'gateway config', 'push back'],
+    keywords: ['api sources', 'connectors', 'kong', 'aws', 'azure', 'api management', 'sync', 'inventory', 'credentials', 'environment', 'gateway config', 'push back'],
   },
   {
     id: 'shadow-apis',

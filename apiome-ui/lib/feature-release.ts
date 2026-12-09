@@ -28,11 +28,11 @@
 export const UNRELEASED_FEATURE_IDS = [
   // Each id is released by its own "Enable" project: when every item in the project is Done,
   // delete the id here, delete the route's layout.tsx gate and restore its docs page.
-  // Planned order: Dependency graph, Schema registry, Connectors, Shadow APIs, Products.
+  // Planned order: Dependency graph, Schema registry, API Sources, Shadow APIs, Products.
   'dependency-graph', // Enable: Dependency graph — https://github.com/orgs/apiome/projects/127
   'schema-registry', //  Enable: Schema registry   — https://github.com/orgs/apiome/projects/128
-  'connectors', //       Enable: Connectors        — https://github.com/orgs/apiome/projects/129
-  'shadow-apis', //      Enable: Shadow APIs       — https://github.com/orgs/apiome/projects/130 (needs connectors)
+  'api-sources', //      Enable: API Sources       — https://github.com/orgs/apiome/projects/129
+  'shadow-apis', //      Enable: Shadow APIs       — https://github.com/orgs/apiome/projects/130 (needs api-sources)
   'products', //         Enable: Products          — https://github.com/orgs/apiome/projects/131
 ] as const;
 
@@ -46,7 +46,7 @@ export type UnreleasedFeatureId = (typeof UNRELEASED_FEATURE_IDS)[number];
 export const ENABLE_PROJECTS: Readonly<Record<UnreleasedFeatureId, { label: string; url: string }>> = {
   'dependency-graph': { label: 'Dependency graph', url: 'https://github.com/orgs/apiome/projects/127' },
   'schema-registry': { label: 'Schema registry', url: 'https://github.com/orgs/apiome/projects/128' },
-  connectors: { label: 'Connectors', url: 'https://github.com/orgs/apiome/projects/129' },
+  'api-sources': { label: 'API Sources', url: 'https://github.com/orgs/apiome/projects/129' },
   'shadow-apis': { label: 'Shadow APIs', url: 'https://github.com/orgs/apiome/projects/130' },
   products: { label: 'Products', url: 'https://github.com/orgs/apiome/projects/131' },
 };

@@ -194,7 +194,7 @@ export function environmentsOf(report: ShadowReport | null): string[] {
  */
 export function emptySectionCopy(section: ShadowSectionKey, staleCount: number): string {
   if (staleCount > 0 && section !== 'undeployed' && section !== 'ignored') {
-    return 'Nothing here in the last inventory we have, but it is stale. Fix the failing connector, then refresh.';
+    return 'Nothing here in the last inventory we have, but it is stale. Fix the failing API source, then refresh.';
   }
   switch (section) {
     case 'shadow':

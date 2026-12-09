@@ -47,6 +47,18 @@ const nextConfig: NextConfig = {
     cpus: 4,
     memoryBasedWorkersCount: true,
   },
+  /**
+   * Permanent redirects for renamed screens. ENF-1.3 (#7989): Connectors became API Sources, so
+   * bookmarks and links to `/ade/dashboard/connectors…` land on the matching `/ade/dashboard/api-sources…` page.
+   *
+   * @returns The redirect rules Next applies before routing.
+   */
+  async redirects() {
+    return [
+      { source: "/ade/dashboard/connectors", destination: "/ade/dashboard/api-sources", permanent: true },
+      { source: "/ade/dashboard/connectors/:path*", destination: "/ade/dashboard/api-sources/:path*", permanent: true },
+    ];
+  },
 };
 
 export default nextConfig;

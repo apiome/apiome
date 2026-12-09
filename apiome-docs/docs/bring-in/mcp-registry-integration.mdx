@@ -30,7 +30,7 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
 | --- | --- | --- |
 | **MCP servers → Add MCP server → From a registry** | Import a registry's servers, optionally only those matching a search | [Import from a registry](./mcp-servers.mdx#import-from-a-registry) |
 | A server's page (`/ade/dashboard/mcp/<id>`) | See it came from a registry: **Added via**, **Sources** and **Registry metadata** | [Servers from a registry](./mcp-servers.mdx#servers-from-a-registry) |
-| **Bring in → Connectors** (`mcp-registry` kind) | Change the sync cadence, sync now, read each sync's **Runs** and **Items** | [Connectors → MCP registry](/reference/rest/connectors) |
+| **Bring in → API Sources** (`mcp-registry` kind) | Change the sync cadence, sync now, read each sync's **Runs** and **Items** | [API sources → MCP registry](/reference/rest/api-sources) |
 | **Browse**, the public portal (`/mcp/search`) | Tick **Include MCP Registry** to list registry servers after the catalog's | [Search MCP servers](../ship/browse-published-specs.md#search-mcp-servers) |
 | **REST API** (`GET /v1/mcp/{tenant}/search?include_registry=true`) | The same federated search from a script | [Search your catalog and the registry together](./mcp-servers.mdx#search-your-catalog-and-the-registry-together) |
 | Server settings | Point sync and search at another registry, change the hourly default | [Operating Apiome](../admin/operating-apiome.mdx#mcp-registry-sync) |
@@ -51,7 +51,7 @@ same way, because they all serve the same MCP Registry API (`v0.1`).
 - **One client, one API version.** Import, sync and search all read the registry through the same
   client, pinned to `/v0.1/`. The API is still a preview, so unknown fields are kept and older entry
   shapes are read like current ones.
-- **A connector per import.** **From a registry** registers an `mcp-registry` connector. It re-syncs
+- **An API source per import.** **From a registry** registers an `mcp-registry` API source. It re-syncs
   **hourly**, imports again only the entries that changed, and records every sync on its **Runs** tab.
 - **Only reachable remotes become servers.** An entry with a `streamable-http` or `sse` remote becomes
   a private, unpublished server in your catalog. An entry that only ships packages, or whose remote

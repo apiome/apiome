@@ -93,7 +93,7 @@ export function RefreshRunsLedger({
       ) : null}
       {runs && runs.length === 0 ? (
         <p className="cnx-note" data-testid="refresh-runs-empty">
-          {connectorId ? 'This connector has not synced. Click “Sync now” to run it.' : 'Nothing has refreshed in this workspace.'}
+          {connectorId ? 'This API source has not synced. Click “Sync now” to run it.' : 'Nothing has refreshed in this workspace.'}
         </p>
       ) : null}
       {runs && runs.length > 0 ? (
@@ -113,13 +113,13 @@ export function RefreshRunsLedger({
                 <tr key={run.id} data-testid={`refresh-run-${run.id}`}>
                   <td>
                     <Badge variant={run.source === 'connector' ? 'violet' : 'neutral'} data-testid="refresh-run-source">
-                      {run.source === 'connector' ? 'Connector' : 'Git'}
+                      {run.source === 'connector' ? 'API source' : 'Git'}
                     </Badge>
                   </td>
                   <td>
                     {run.source === 'connector' ? (
                       <>
-                        <Link href={`/ade/dashboard/connectors/${encodeURIComponent(run.connectorId ?? '')}`} className="cnx-link">
+                        <Link href={`/ade/dashboard/api-sources/${encodeURIComponent(run.connectorId ?? '')}`} className="cnx-link">
                           {run.connectorName ?? run.connectorId}
                         </Link>
                         <span className="hive-meta">

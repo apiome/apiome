@@ -10,19 +10,19 @@ A Confluent-compatible schema registry holds three kinds of schema: **Avro**, **
 on the registry under its **subject**, the name the registry files it under. It works with Confluent
 Platform or Cloud, Karapace, or Apicurio Registry's compatibility API.
 
-A push goes through a [schema registry connector](../bring-in/schema-registry-connector.md) you
-have already added. It uses that connector's URL and stored credentials, so the push needs no
-credentials of its own. It is protected against internal addresses in the same way the connector's
+A push goes through a [schema registry API source](../bring-in/schema-registry-connector.md) you
+have already added. It uses that API source's URL and stored credentials, so the push needs no
+credentials of its own. It is protected against internal addresses in the same way the API source's
 syncs are. Pushing is available from the REST API only.
 
 ## Before you push
 
-- **A connector.** Add a `schema-registry` connector for the registry. See
-  [Add the connector](../bring-in/schema-registry-connector.md#add-the-connector). Its credentials
+- **An API source.** Add a `schema-registry` API source for the registry. See
+  [Add the API source](../bring-in/schema-registry-connector.md#add-the-api-source). Its credentials
   must be allowed to register schemas, not only to read them. To set compatibility levels, they must
   be allowed to change subject configuration too.
-- **Permission.** A push uses the connector's credentials to write to the registry, so you need
-  `imports:edit`: the same permission as changing the connector. A dry run needs it too.
+- **Permission.** A push uses the API source's credentials to write to the registry, so you need
+  `imports:edit`: the same permission as changing the API source. A dry run needs it too.
 - **A Confluent-compatible registry.** The Buf Schema Registry (BSR) is not supported. To publish a
   Protobuf export there, download the export and run `buf push` on its files.
 
@@ -150,9 +150,9 @@ These refusals happen before anything is sent to the registry:
 
 | Code | Why | What to do |
 | --- | --- | --- |
-| `REGISTRY_PUSH_CONNECTOR_NOT_FOUND` (404) | No such connector in this workspace. | Check the connector id with `apiome connectors list`. |
-| `REGISTRY_PUSH_CONNECTOR_KIND` | The connector is not a `schema-registry` connector. | Use the registry's connector. |
-| `REGISTRY_PUSH_CREDENTIALS_UNREADABLE` | The connector's stored credential can't be opened. | Replace it with `PUT …/credentials`. |
+| `REGISTRY_PUSH_CONNECTOR_NOT_FOUND` (404) | No such API source in this workspace. | Check the API source id with `apiome api-sources list`. |
+| `REGISTRY_PUSH_CONNECTOR_KIND` | The API source is not a `schema-registry` API source. | Use the registry's API source. |
+| `REGISTRY_PUSH_CREDENTIALS_UNREADABLE` | The API source's stored credential can't be opened. | Replace it with `PUT …/credentials`. |
 | `REGISTRY_PUSH_NOT_AVSC` | Avro with `output_syntax: avdl`; a registry holds `.avsc` schemas. | Leave `output_syntax` out. |
 | `REGISTRY_PUSH_SUBJECT_OPTIONS` | Avro `options` name the subjects. | Move `subject_naming`, `topic` and `subject_role` to the request. |
 | `REGISTRY_PUSH_NOT_JSON_SCHEMA` | JSON Schema with `mode: jtd`, or a document that is not JSON. | Leave `mode` out. |

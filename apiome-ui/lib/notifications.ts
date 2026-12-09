@@ -103,7 +103,7 @@ export const NOTIFICATION_TYPE_LABELS: Readonly<Record<NotificationType, string>
   owner_gate_blocked: 'Blocked deploy gates',
   owner_trust_drift: 'MCP trust drift',
   owner_shadow_api: 'Shadow APIs',
-  owner_sync_failed: 'Failed connector syncs',
+  owner_sync_failed: 'Failed API source syncs',
   document_store_unavailable: 'Document bucket outages',
 };
 
@@ -129,8 +129,8 @@ export const NOTIFICATION_TYPE_DESCRIPTIONS: Readonly<Record<NotificationType, s
   owner_verification_drift: 'When verification finds drift, or a contract verdict changes, on something your team owns.',
   owner_gate_blocked: 'When the deploy gate fails for a project your team owns.',
   owner_trust_drift: 'When an MCP endpoint your team owns drifts from its trust baseline.',
-  owner_shadow_api: 'When a connector your team owns finds APIs the catalog does not describe.',
-  owner_sync_failed: 'When a connector your team owns fails to sync.',
+  owner_shadow_api: 'When an API source your team owns finds APIs the catalog does not describe.',
+  owner_sync_failed: 'When an API source your team owns fails to sync.',
   document_store_unavailable:
     "When your workspace's own document bucket stops answering (workspace owners and administrators).",
 };
@@ -395,8 +395,8 @@ const OWNER_FALLBACK_SENTENCES: Readonly<Record<OwnerNotificationType, string>> 
   owner_verification_drift: 'Verification found drift',
   owner_gate_blocked: 'The deploy gate failed',
   owner_trust_drift: 'An MCP endpoint drifted from its trust baseline',
-  owner_shadow_api: 'A connector found shadow APIs',
-  owner_sync_failed: 'A connector sync failed',
+  owner_shadow_api: 'An API source found shadow APIs',
+  owner_sync_failed: 'An API source sync failed',
 };
 
 /** How an owner finding names the kind of entity when it carries no name. */
@@ -405,7 +405,7 @@ const ENTITY_KIND_LABELS: Readonly<Record<string, string>> = {
   catalog_item: 'Catalog item',
   mcp_endpoint: 'MCP endpoint',
   consumer: 'Consumer',
-  connector: 'Connector',
+  connector: 'API source',
 };
 
 /**

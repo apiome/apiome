@@ -39,9 +39,9 @@ ladders are available.
 | `owner.contactable` | That team has an on-call or chat link (not applicable without an owner) | The team |
 | `consumers.declared` | At least one consumer is registered for the API — for an agent, it consumes at least one API | The consumers |
 | `dependencies.declared` | At least one [declared dependency](/reference/rest/graph) | The dependencies |
-| `refresh.fresh` | The entity's source last refreshed successfully within **twice** its cadence: the repository or connector it was imported from, an MCP server's discovery, a connector's syncs, a gateway environment's sync. Not applicable when nothing refreshes it; not assessed when the source is paused. The detail also gives the last revision's date. | The repository, connector or server |
+| `refresh.fresh` | The entity's source last refreshed successfully within **twice** its cadence: the repository or API source it was imported from, an MCP server's discovery, an API source's syncs, a gateway environment's sync. Not applicable when nothing refreshes it; not assessed when the source is paused. The detail also gives the last revision's date. | The repository, API source or server |
 | `deployment.known` | The API is deployed on at least one gateway environment — for a gateway environment, it serves at least one API | The [graph](/reference/rest/graph) |
-| `shadow.none` | The shadow-API report for the connector (or the environment) lists none; not assessed while its inventory is stale | Shadow APIs |
+| `shadow.none` | The shadow-API report for the API source (or the environment) lists none; not assessed while its inventory is stale | Shadow APIs |
 | `registry.level-set` | Every [schema-registry subject](/reference/rest/schema-registry) the catalog item backs has its own compatibility level | The item's **Subjects** tab |
 | `mcp.baseline-approved` | The MCP server has an approved trust baseline | The MCP server |
 | `agent.readiness` | Not assessed yet — agent readiness scoring is still to come | — |
@@ -53,7 +53,7 @@ ladders are available.
 | Project | owner, consumers, dependencies, freshness, deployment |
 | Catalog item | owner, consumers, dependencies, freshness, deployment, registry level |
 | MCP server | owner, dependencies, freshness, trust baseline |
-| Connector | owner, dependencies, freshness, shadow APIs |
+| API source | owner, dependencies, freshness, shadow APIs |
 | Gateway config | owner, freshness, deployment, shadow APIs |
 | Agent | owner, consumers, agent readiness |
 | Model | owner |
@@ -67,7 +67,7 @@ Teams carry no facts.
 | --- | --- |
 | Catalog item | **Overview** tab — see [An item's page](../bring-in/catalog.mdx#facts) |
 | Project, MCP server | Through the REST API (`GET …/facts`); the **Dependencies** tab is not available yet |
-| Connector | **Facts** tab |
+| API source | **Facts** tab |
 | Gateway config, agent | **Overview** tab |
 | Model | On the page |
 

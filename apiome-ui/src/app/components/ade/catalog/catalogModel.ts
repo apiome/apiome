@@ -502,7 +502,7 @@ const ALL_CATALOG_SOURCE_OPTIONS: readonly CatalogFilterOption[] = [
   { value: 'url', label: 'Source URL' },
   { value: 'paste', label: 'Pasted content' },
   { value: 'discovery', label: 'Live discovery' },
-  { value: 'connector', label: 'Catalog connector' },
+  { value: 'connector', label: 'Catalog API source' },
 ] as const;
 
 /**
@@ -513,7 +513,7 @@ const ALL_CATALOG_SOURCE_OPTIONS: readonly CatalogFilterOption[] = [
  * @returns The options, in order.
  */
 export function catalogSourceOptions(): readonly CatalogFilterOption[] {
-  return isFeatureReleased('connectors')
+  return isFeatureReleased('api-sources')
     ? ALL_CATALOG_SOURCE_OPTIONS
     : ALL_CATALOG_SOURCE_OPTIONS.filter((option) => option.value !== 'connector');
 }

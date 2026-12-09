@@ -86,14 +86,14 @@ export const CATALOG_CALLOUTS: readonly CalloutDefinition[] = [
   {
     key: 'stale',
     label: 'Stale',
-    description: 'Connectors and MCP servers not refreshed within twice their cadence',
-    href: '/ade/dashboard/connectors',
+    description: 'API sources and MCP servers not refreshed within twice their cadence',
+    href: '/ade/dashboard/api-sources',
   },
   {
     key: 'shadow',
     label: 'Shadow',
     description: 'Gateway APIs with no catalog entry',
-    href: '/ade/dashboard/connectors/shadow',
+    href: '/ade/dashboard/api-sources/shadow',
   },
 ];
 

@@ -328,7 +328,7 @@ class UrlConnectorSource(ConnectorRefreshSource):
         self.findings.append(
             {
                 "code": FINDING_DUPLICATE_WORKSPACE,
-                "detail": "Another url connector with no base URL already refreshes this workspace's "
+                "detail": "Another url API source with no base URL already refreshes this workspace's "
                 "URL-sourced catalog items.",
             }
         )
@@ -487,7 +487,7 @@ def validate_url_scope(scope: Mapping[str, Any], base_url: Optional[str]) -> Non
     if scope:
         raise ConnectorError(
             CODE_INVALID,
-            "A url connector takes no scope: give a specification URL as the base URL, or none to "
+            "A url API source takes no scope: give a specification URL as the base URL, or none to "
             "refresh every catalog item imported from a URL.",
         )
 

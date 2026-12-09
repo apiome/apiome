@@ -8,5 +8,5 @@ import UnreleasedFeatureGate from '@/app/components/shell/UnreleasedFeatureGate'
  * leaves the unreleased set, which happens when its Enable project is complete.
  */
 export default function Layout({ children }: Readonly<{ children: React.ReactNode }>) {
-  return <UnreleasedFeatureGate feature="connectors">{children}</UnreleasedFeatureGate>;
+  return <UnreleasedFeatureGate feature="api-sources">{children}</UnreleasedFeatureGate>;
 }

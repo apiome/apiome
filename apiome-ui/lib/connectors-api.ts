@@ -114,7 +114,7 @@ async function call<T>(url: string, init?: { method?: string; body?: unknown }):
       cache: 'no-store',
     });
   } catch {
-    throw new ConnectorApiError('The connector API did not answer. Check your connection and try again.', 0);
+    throw new ConnectorApiError('The API Sources service did not answer. Check your connection and try again.', 0);
   }
   const body = await response.json().catch(() => ({}));
   if (!response.ok) {

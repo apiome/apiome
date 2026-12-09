@@ -33,9 +33,9 @@ scanned or by name, and switch between **Grid** and **List**. A row's menu has *
 
 <Screenshot id="repositories-cards" alt="Repositories in Grid view, one card per repository with its health and scan state" />
 
-**Recent runs**, below the list, shows the latest Git refreshes and [connector](/reference/rest/connectors)
-runs together, newest first. A **Git** or **Connector** badge says which each one is, and a
-connector run links to its connector.
+**Recent runs**, below the list, shows the latest Git refreshes and [API source](/reference/rest/api-sources)
+runs together, newest first. A **Git** or **API source** badge says which each one is, and an
+API source run links to its API source.
 
 ## Add a repository
 
@@ -110,7 +110,7 @@ as cards. Five tabs follow:
   and can be shared. A file's menu has **View details**, **Import…**, **Open on provider** and
   **Copy path**.
 - **Specs** — the specs imported from this repository; **“Refresh now”** re-reads them. A
-  repository is one kind of refresh source; [connectors](/reference/rest/connectors) are the other, and both
+  repository is one kind of refresh source; [API sources](/reference/rest/api-sources) are the other, and both
   are refreshed by the same engine on the same cadence vocabulary.
 - **Imports** — the import history, and the repository's **Sync history**: every merge, conflict
   and replacement its files took part in (see [Merge history and conflicts](#merge-history-and-conflicts)).
@@ -474,8 +474,8 @@ refreshes on its next scheduled check. Without webhooks, **Scan cadence** works 
 
 Repositories are polled within an hourly quota. **Quota & rate limits** shows how much of it this
 workspace uses — polls, repositories and files deferred, and content scanned — over **7d**, **30d**
-or **90d**. [Connectors](/reference/rest/connectors) share the same quota: every document a connector
-fetches counts as a poll, and connector syncs deferred by the quota count as deferrals.
+or **90d**. [API sources](/reference/rest/api-sources) share the same quota: every document an API source
+fetches counts as a poll, and API source syncs deferred by the quota count as deferrals.
 
 <Screenshot id="repositories-telemetry" alt="Quota & rate limits: polling quota, polls, deferrals and bytes scanned" />
 
@@ -512,7 +512,7 @@ change it.
   `GET /v1/tenants/{tenant}/projects/{project}/pr-back/repositories` and
   `POST …/projects/{project}/pr-back` (`dryRun: true` previews without writing) — see
   [PR-back](../reference/rest/pr-back.md).
-  The repository audit export (`GET …/repository-audit-export`) also lists connector changes and
+  The repository audit export (`GET …/repository-audit-export`) also lists API source changes and
   runs (`repository.connector.*`).
 
 ## Where next
@@ -520,4 +520,4 @@ change it.
 - [Keep imports up to date](./keep-imports-fresh.mdx) — how every import source stays current
 - [Import wizard](./import-wizard.mdx)
 - [Versions](../build/versions.mdx)
-- [Connectors](/reference/rest/connectors)
+- [API sources](/reference/rest/api-sources)

@@ -104,7 +104,7 @@ export default function McpRegistryImportFields({ form, onChange }: McpRegistryI
             label={form.credentialType === 'token' ? 'Bearer token' : 'API key'}
             htmlFor="mcp-registry-credential"
             required
-            helperText="Stored encrypted with the connector; it is never shown again."
+            helperText="Stored encrypted with the API source; it is never shown again."
           >
             <Input
               id="mcp-registry-credential"
@@ -129,7 +129,7 @@ export default function McpRegistryImportFields({ form, onChange }: McpRegistryI
           Keep these servers in sync
           <span className="block text-xs text-fg-muted">
             Re-sync hourly. Only servers whose registry entry changed are imported again. Change the cadence
-            later under Bring in → Connectors.
+            later under Bring in → API Sources.
           </span>
         </span>
       </label>

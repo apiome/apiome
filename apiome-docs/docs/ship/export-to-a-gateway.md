@@ -39,9 +39,9 @@ not what it carries, so schemas are declared losses.
    conversion to continue.
 4. **Click “Export”** and download the result.
 
-From a gateway config imported by a connector, **click “Push back”** on one of its APIs to export
-it to that gateway's own format: Kong for a Kong connector, **AWS API Gateway**, **Azure API
-Management** or **Apigee API proxy** for theirs (see [Connectors](/reference/rest/connectors)).
+From a gateway config imported by an API source, **click “Push back”** on one of its APIs to export
+it to that gateway's own format: Kong for a Kong API source, **AWS API Gateway**, **Azure API
+Management** or **Apigee API proxy** for theirs (see [API sources](/reference/rest/api-sources)).
 
 With the API, use the target key with `POST /v1/export/{tenant}/preview` and the export job
 endpoints — see [Export a specification](./export-a-spec.md).

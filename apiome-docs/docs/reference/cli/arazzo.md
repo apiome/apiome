@@ -1,7 +1,7 @@
 ---
 title: "apiome arazzo"
 description: "List, show, validate and run the Arazzo workflows a revision stores."
-sidebar_position: 2
+sidebar_position: 3
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
 ---

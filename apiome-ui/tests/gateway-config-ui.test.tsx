@@ -35,7 +35,7 @@ jest.mock('next/link', () => ({
 jest.mock('next/navigation', () => ({
   useRouter: () => ({ push: mockPush, replace: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
-  usePathname: () => '/ade/dashboard/connectors/environments/kong-konnect-prod',
+  usePathname: () => '/ade/dashboard/api-sources/environments/kong-konnect-prod',
 }));
 
 jest.mock('@lib/auth/session-client', () => ({
@@ -47,7 +47,7 @@ jest.mock('@lib/feature-release', () => ({
   isFeatureReleased: (id: string) => (id === 'export-studio' ? mockReleased : true),
 }));
 
-import GatewayConfigClient from '../src/app/ade/dashboard/connectors/environments/[slug]/GatewayConfigClient';
+import GatewayConfigClient from '../src/app/ade/dashboard/api-sources/environments/[slug]/GatewayConfigClient';
 import { ConnectorEnvironments } from '../src/app/components/ade/gatewayConfigs/ConnectorEnvironments';
 import ExportDialog from '../src/app/components/ade/dashboard/export/ExportDialog';
 import {
@@ -295,7 +295,7 @@ describe('the connector Environments tab', () => {
     const row = await screen.findByTestId('connector-environment-kong-konnect-prod');
     expect(within(row).getByRole('link', { name: 'prod' })).toHaveAttribute(
       'href',
-      '/ade/dashboard/connectors/environments/kong-konnect-prod',
+      '/ade/dashboard/api-sources/environments/kong-konnect-prod',
     );
     expect(row).toHaveTextContent('apiKey, oauth2');
     expect(calls[0]).toBe(`/api/gateway-configs?connector=${CONNECTOR}`);

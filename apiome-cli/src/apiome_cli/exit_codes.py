@@ -92,7 +92,7 @@ EXIT_SNAPSHOT_DOWNLOADED = 6
 #: failure verdict. Another per-command use of 6.
 EXIT_BREAKING_CHANGES = 6
 
-#: ``apiome connectors shadow-report --fail-on`` (CDG-1.6): at least one report category named in
+#: ``apiome api-sources shadow-report --fail-on`` (CDG-1.6): at least one report category named in
 #: ``--fail-on`` (``shadow``, ``possible-matches``, ``undeployed``, ``drift``) has a row. Only the
 #: named categories count; an unnamed one never fails the command. Another per-command use of 6.
 EXIT_SHADOW_FOUND = 6
@@ -178,7 +178,7 @@ EXIT_CHECK_PENDING = 8
 #: per-command use of 8.
 EXIT_COMPAT_UNAVAILABLE = 8
 
-#: ``apiome connectors sync --wait`` (CDG-1.7): the sync **ran and failed** — the provider refused
+#: ``apiome api-sources sync --wait`` (CDG-1.7): the sync **ran and failed** — the provider refused
 #: or the import broke; the run is printed with its error class. Distinct from :data:`EXIT_ERROR`
 #: (Apiome could not be reached) and :data:`EXIT_USAGE` (a rejected request) so a pipeline can
 #: gate on the run's outcome. Another per-command use of 7.

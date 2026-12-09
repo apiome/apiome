@@ -688,7 +688,7 @@ class KongKonnectSource(_KongSource):
         token = self._token()
         if token is None:
             raise RefreshSourceError(
-                "A Konnect connector needs a personal or system access token; store it with "
+                "A Konnect API source needs a personal or system access token; store it with "
                 "PUT …/credentials as {\"token\": \"…\"}.",
                 error_class=ERROR_CLASS_INVALID_CONFIGURATION,
             )
@@ -753,7 +753,7 @@ class KongAdminSource(_KongSource):
         base_url = self.connector.get("base_url")
         if not base_url:
             raise RefreshSourceError(
-                "A Kong Admin API connector needs a base URL (the Admin API address).",
+                "A Kong Admin API source needs a base URL (the Admin API address).",
                 error_class=ERROR_CLASS_INVALID_CONFIGURATION,
             )
         token = self._token()

@@ -44,7 +44,7 @@ export const OWNER_ENTITY_KIND_LABELS: Readonly<Record<OwnerEntityKind, string>>
   catalog_item: 'Catalog items',
   mcp_endpoint: 'MCP servers',
   consumer: 'Consumers',
-  connector: 'Connectors',
+  connector: 'API sources',
   agent: 'Agents',
   model: 'Models',
   gateway_config: 'Gateway configs',
@@ -223,13 +223,13 @@ export function ownedEntityHref(entity: Pick<OwnedEntity, 'kind' | 'id'>): strin
     case 'mcp_endpoint':
       return `/ade/dashboard/mcp/${id}`;
     case 'connector':
-      return `/ade/dashboard/connectors/${id}`;
+      return `/ade/dashboard/api-sources/${id}`;
     case 'agent':
       return `/ade/dashboard/catalog/agents/${id}`;
     case 'model':
       return `/ade/dashboard/catalog/models/${id}`;
     case 'gateway_config':
-      return `/ade/dashboard/connectors/environments/${id}`;
+      return `/ade/dashboard/api-sources/environments/${id}`;
     case 'component':
       return `/ade/dashboard/catalog/components/${id}`;
     case 'pacticipant':

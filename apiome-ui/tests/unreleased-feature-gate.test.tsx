@@ -13,7 +13,7 @@ import UnreleasedFeatureGate from '../src/app/components/shell/UnreleasedFeature
 import { UNRELEASED_FEATURE_IDS } from '../lib/feature-release';
 
 jest.mock('next/navigation', () => ({
-  usePathname: () => '/ade/dashboard/connectors',
+  usePathname: () => '/ade/dashboard/api-sources',
   useRouter: () => ({ push: jest.fn(), replace: jest.fn(), prefetch: jest.fn() }),
   useSearchParams: () => new URLSearchParams(),
 }));
@@ -26,16 +26,16 @@ afterEach(() => {
 describe('UnreleasedFeatureGate', () => {
   it('withholds the feature and points the reader at Projects', () => {
     render(
-      <UnreleasedFeatureGate feature="connectors">
+      <UnreleasedFeatureGate feature="api-sources">
         <p>feature body</p>
       </UnreleasedFeatureGate>
     );
 
     expect(screen.queryByText('feature body')).not.toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 1, name: 'Connectors' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 1, name: 'API Sources' })).toBeInTheDocument();
     const gate = screen.getByTestId('unreleased-feature-gate');
     expect(gate).toHaveTextContent('Not available yet');
-    expect(gate).toHaveTextContent('Connectors opens in a later release, once it is finished.');
+    expect(gate).toHaveTextContent('API Sources opens in a later release, once it is finished.');
     expect(screen.getByRole('link', { name: 'Go to Projects' })).toHaveAttribute(
       'href',
       '/ade/dashboard/projects'
@@ -43,9 +43,9 @@ describe('UnreleasedFeatureGate', () => {
   });
 
   it('renders the feature once the preview override re-opens it', () => {
-    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'connectors';
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'api-sources';
     render(
-      <UnreleasedFeatureGate feature="connectors">
+      <UnreleasedFeatureGate feature="api-sources">
         <p>feature body</p>
       </UnreleasedFeatureGate>
     );
@@ -60,8 +60,8 @@ describe('route layouts', () => {
   const ROUTES: Record<string, string> = {
     'dependency-graph': 'graph',
     'schema-registry': 'schema-registry',
-    connectors: 'connectors',
-    'shadow-apis': 'connectors/shadow',
+    'api-sources': 'api-sources',
+    'shadow-apis': 'api-sources/shadow',
     products: 'products',
   };
 

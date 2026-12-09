@@ -564,7 +564,7 @@ const SOURCE_KIND_VIEW: Readonly<
   url: { label: 'Fetched from URL', icon: 'url' },
   paste: { label: 'Pasted content', icon: 'paste' },
   discovery: { label: 'Discovered endpoint', icon: 'discovery' },
-  connector: { label: 'Synced by a connector', icon: 'connector' },
+  connector: { label: 'Synced by an API source', icon: 'connector' },
   unknown: { label: 'Unknown intake', icon: 'file' },
 };
 
@@ -592,7 +592,7 @@ export function catalogConnectorRows(
   const rows: CatalogConnectorRow[] = [];
   const name = connector.connectorName?.trim() || connector.connectorId;
   rows.push({
-    term: 'Connector',
+    term: 'API source',
     value: connector.connectorKind ? `${name} (${connector.connectorKind})` : name,
     mono: !connector.connectorName,
   });

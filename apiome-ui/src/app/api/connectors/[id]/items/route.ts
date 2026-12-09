@@ -18,7 +18,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
     if (value) query.set(key, value);
   }
   const suffix = query.toString() ? `?${query.toString()}` : '';
-  return forwardConnectorRequest(tenantUrl(resolved.slug, `connectors/${encodeURIComponent(id)}/items${suffix}`), {
+  return forwardConnectorRequest(tenantUrl(resolved.slug, `api-sources/${encodeURIComponent(id)}/items${suffix}`), {
     method: 'GET',
     user: resolved.user,
   });

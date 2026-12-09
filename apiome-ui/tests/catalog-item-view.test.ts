@@ -376,7 +376,7 @@ describe('the Overview pane', () => {
     expect(catalogSourceKindView('url').label).toBe('Fetched from URL');
     expect(catalogSourceKindView('paste').label).toBe('Pasted content');
     expect(catalogSourceKindView('discovery').label).toBe('Discovered endpoint');
-    expect(catalogSourceKindView('connector')).toEqual({ label: 'Synced by a connector', icon: 'connector' });
+    expect(catalogSourceKindView('connector')).toEqual({ label: 'Synced by an API source', icon: 'connector' });
     expect(catalogSourceKindView(null).label).toBe('Unknown intake');
   });
 
@@ -582,7 +582,7 @@ describe('the connector block (CDG-1.1)', () => {
 
   it('names the connector, the remote API and the revision', () => {
     expect(catalogConnectorRows(connector)).toEqual([
-      { term: 'Connector', value: 'Prod gateway (kong-konnect)', mono: false },
+      { term: 'API source', value: 'Prod gateway (kong-konnect)', mono: false },
       { term: 'Remote API', value: 'Orders · svc-42', mono: false },
       { term: 'Remote revision', value: 'r7', mono: true },
     ]);
@@ -598,7 +598,7 @@ describe('the connector block (CDG-1.1)', () => {
         remoteRevision: null,
       })
     ).toEqual([
-      { term: 'Connector', value: 'c-1', mono: true },
+      { term: 'API source', value: 'c-1', mono: true },
       { term: 'Remote API', value: 'svc-42', mono: true },
       { term: 'Remote revision', value: 'Not reported by the remote', mono: false },
     ]);
