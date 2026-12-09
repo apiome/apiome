@@ -97,6 +97,8 @@ describe("buildScaleSteps", () => {
       "usage_daily",
       "workflow_audit",
       "access_audit",
+      "jobs",
+      "job_schedules",
       "version_content_counts",
       "version_publish_counts",
       "mcp_version_facts",

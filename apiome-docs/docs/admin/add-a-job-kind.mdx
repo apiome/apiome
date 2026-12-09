@@ -58,6 +58,14 @@ job, created = queue.enqueue(
 - **`tenant_id`** is the tenant the work is for, so the worker can share capacity fairly. Leave it
   out only for installation-wide work.
 
+### Periodic work
+
+Work that runs on a timetable is a schedule row as well as a kind: add a row to
+`apiome.job_schedule` in a database migration, with a stable **name**, either a `run_interval` or a
+`cron_expression` (UTC), and the first `next_run_at`. The scheduler enqueues one job per due slot,
+keyed by the schedule name and the slot, so a slot runs once even with two schedulers. See
+[Schedules](./background-jobs.mdx#schedules).
+
 ## 3. Write the handler
 
 A handler gets the claimed job, does the work, and finishes it exactly once:

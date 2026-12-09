@@ -1183,6 +1183,117 @@
         "scale:tenant:0",
         26
       ]
+    },
+    {
+      "name": "job.claim",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.claim (JOB-1.1 #7899; V496 idx_job_claim, JOB-1.2 #7900): a worker that knows three kinds takes 10 jobs, at most 1 per tenant",
+      "sql": "WITH known AS (SELECT * FROM unnest($1::text[], $2::int[], $3::int[], $4::int[]) AS k(kind, min_version, max_version, lease_seconds)), candidates AS (SELECT j.id, j.tenant_id, j.priority, j.retry_at, j.created_at FROM apiome.job j JOIN known k ON k.kind = j.kind AND j.payload_version BETWEEN k.min_version AND k.max_version WHERE j.state = 'queued' AND j.retry_at <= now() AND (j.tenant_id IS NULL OR NOT (j.tenant_id = ANY($5::uuid[]))) ORDER BY j.priority, j.retry_at, j.created_at, j.id LIMIT $6 FOR UPDATE OF j SKIP LOCKED), picked AS (SELECT ranked.id FROM (SELECT c.*, row_number() OVER (PARTITION BY c.tenant_id ORDER BY c.priority, c.retry_at, c.created_at, c.id) AS tenant_rank FROM candidates c) ranked WHERE ranked.tenant_rank <= $7 ORDER BY ranked.priority, ranked.retry_at, ranked.created_at, ranked.id LIMIT $8) UPDATE apiome.job j SET state = 'running', attempts = j.attempts + 1, leased_by = $9, leased_until = now() + make_interval(secs => k.lease_seconds), started_at = COALESCE(j.started_at, now()), updated_at = now() FROM picked p, known k WHERE j.id = p.id AND k.kind = j.kind RETURNING j.id, j.kind, j.state, j.tenant_id, j.priority, j.payload, j.payload_version, j.idempotency_key, j.attempts, j.max_attempts, j.retry_at, j.leased_by, j.leased_until, j.cancel_requested, j.last_error, j.result, j.result_ref, j.created_at, j.finished_at",
+      "params": [
+        [
+          "export.run",
+          "spec.import",
+          "sdk.regen"
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1
+        ],
+        [
+          300,
+          300,
+          300
+        ],
+        [],
+        80,
+        1,
+        10,
+        "plan-check-worker"
+      ]
+    },
+    {
+      "name": "job.claim_all_kinds_skip_large_tenant",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.claim (JOB-1.1 #7899; V496 idx_job_claim, JOB-1.2 #7900): a worker that knows every seeded kind, already running its share of the large tenant's jobs, takes 50 jobs at most 2 per tenant",
+      "sql": "WITH known AS (SELECT * FROM unnest($1::text[], $2::int[], $3::int[], $4::int[]) AS k(kind, min_version, max_version, lease_seconds)), candidates AS (SELECT j.id, j.tenant_id, j.priority, j.retry_at, j.created_at FROM apiome.job j JOIN known k ON k.kind = j.kind AND j.payload_version BETWEEN k.min_version AND k.max_version WHERE j.state = 'queued' AND j.retry_at <= now() AND (j.tenant_id IS NULL OR NOT (j.tenant_id = ANY($5::uuid[]))) ORDER BY j.priority, j.retry_at, j.created_at, j.id LIMIT $6 FOR UPDATE OF j SKIP LOCKED), picked AS (SELECT ranked.id FROM (SELECT c.*, row_number() OVER (PARTITION BY c.tenant_id ORDER BY c.priority, c.retry_at, c.created_at, c.id) AS tenant_rank FROM candidates c) ranked WHERE ranked.tenant_rank <= $7 ORDER BY ranked.priority, ranked.retry_at, ranked.created_at, ranked.id LIMIT $8) UPDATE apiome.job j SET state = 'running', attempts = j.attempts + 1, leased_by = $9, leased_until = now() + make_interval(secs => k.lease_seconds), started_at = COALESCE(j.started_at, now()), updated_at = now() FROM picked p, known k WHERE j.id = p.id AND k.kind = j.kind RETURNING j.id, j.kind, j.state, j.tenant_id, j.priority, j.payload, j.payload_version, j.idempotency_key, j.attempts, j.max_attempts, j.retry_at, j.leased_by, j.leased_until, j.cancel_requested, j.last_error, j.result, j.result_ref, j.created_at, j.finished_at",
+      "params": [
+        [
+          "export.run",
+          "spec.import",
+          "sdk.regen",
+          "contract.run",
+          "mcp.discovery",
+          "repository.refresh",
+          "webhook.push_delivery",
+          "sweep.retention"
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1,
+          1
+        ],
+        [
+          300,
+          300,
+          300,
+          300,
+          300,
+          300,
+          300,
+          300
+        ],
+        "scale-ids:tenant:0-0",
+        400,
+        2,
+        50,
+        "plan-check-worker"
+      ]
+    },
+    {
+      "name": "job.recover_expired_leases",
+      "source": "apiome-rest/src/app/job_queue_pg.py PostgresJobQueue.recover_expired_leases, the stuck-job rule (JOB-1.1 #7899; V496 idx_job_lease_expiry, JOB-1.2 #7900)",
+      "sql": "WITH expired AS (SELECT id FROM apiome.job WHERE state = 'running' AND leased_until < now() ORDER BY leased_until LIMIT $1 FOR UPDATE SKIP LOCKED) UPDATE apiome.job j SET state = CASE WHEN j.cancel_requested THEN 'cancelled' WHEN j.attempts >= j.max_attempts THEN 'failed' ELSE 'queued' END, last_error = CASE WHEN j.cancel_requested THEN j.last_error ELSE $2 END, retry_at = CASE WHEN j.cancel_requested OR j.attempts >= j.max_attempts THEN j.retry_at ELSE now() END, finished_at = CASE WHEN j.cancel_requested OR j.attempts >= j.max_attempts THEN now() ELSE NULL END, leased_by = NULL, leased_until = NULL, updated_at = now() FROM expired e WHERE j.id = e.id RETURNING j.id",
+      "params": [
+        500,
+        "lease expired"
+      ]
+    },
+    {
+      "name": "job.schedule_due",
+      "source": "The scheduler's due scan over apiome.job_schedule (V496 idx_job_schedule_due, JOB-1.2 #7900; the scheduler role is JOB-1.4 #7902)",
+      "sql": "SELECT name, run_interval, cron_expression, next_run_at, last_run_at FROM apiome.job_schedule WHERE enabled AND next_run_at <= now() ORDER BY next_run_at LIMIT $1 FOR UPDATE SKIP LOCKED",
+      "params": [
+        100
+      ]
+    },
+    {
+      "name": "job.prune_finished",
+      "source": "apiome.prune_finished_jobs (V496 idx_job_finished / idx_job_history_finished, JOB-1.2 #7900): retention of finished jobs, one batch of 1,000",
+      "sql": "SELECT jobs_deleted, history_pruned FROM apiome.prune_finished_jobs($1::interval, $2::interval, $3)",
+      "params": [
+        "30 days",
+        "90 days",
+        1000
+      ]
     }
   ]
 }

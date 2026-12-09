@@ -16,10 +16,11 @@ The contract is implemented by `app.job_contract` in `apiome-rest`, with a Postg
 work, follow [Add a job kind](./add-a-job-kind.mdx).
 
 :::note Rolling out in RC10
-The contract and its module ship first. The shared job table, and the `worker` and `scheduler`
-roles that run jobs outside the API process, follow in the next steps of the job-handling work
-(#7898). Until then the API process still runs today's sweeps and queues; the
-[table below](#how-todays-queues-map-onto-the-contract) says how each one moves over.
+The contract, its module and the shared job table (database migration `V496`) have shipped. The
+`worker` and `scheduler` roles that run jobs outside the API process follow in the next steps of the
+job-handling work (#7898). Until then nothing writes to the job table, and the API process still
+runs today's sweeps and queues; the [table below](#how-todays-queues-map-onto-the-contract) says how
+each one moves over.
 :::
 
 ## Decisions
@@ -140,11 +141,37 @@ Inserting jobs sends a `NOTIFY` on the `apiome_jobs` channel with the job kind. 
 and claim at once; a slow periodic scan is the safety net, so a lost notification only delays a
 job.
 
+The notification comes from a statement trigger on the job table (`trg_job_notify`), so an insert
+of many jobs sends **one notification per kind**, not one per row. An enqueue that finds its
+idempotency key already taken inserts nothing and sends nothing. A job that becomes due later — a
+retry after its back-off, or a lease that expired — sends nothing either: the periodic scan picks
+it up.
+
+### Schedules
+
+Periodic work is a row of `apiome.job_schedule`: a **name**, either a fixed **interval**
+(`run_interval`) or a **cron expression** (`cron_expression`, in UTC) — exactly one of them —
+`next_run_at`, `last_run_at` and **enabled**. The scheduler takes the enabled rows that are due with
+`FOR UPDATE SKIP LOCKED`, enqueues one job for each with the schedule slot in its idempotency key,
+and moves `next_run_at` on. A disabled schedule is never due. Two schedulers can run side by side:
+a slot is enqueued once whichever of them takes it.
+
+### Retention
+
+Finished jobs do not stay in the queue. `apiome.prune_finished_jobs(keep, history_keep, limit, kind)`
+takes up to `limit` jobs (1,000 by default) that finished more than `keep` ago, writes a short
+summary of each to `apiome.job_history` — kind, tenant, final state, attempts, times, `last_error`
+and `result_ref`, never the payload or the result — and deletes them. It then deletes history older
+than `history_keep`. A `NULL` window keeps everything; `kind` limits both steps to one job kind, so
+kinds can keep their jobs for different times. Rows locked by another run are skipped, so the
+scheduler can call it on a schedule from any number of processes.
+
+Deleting a tenant deletes its jobs and their history.
+
 ## The job row
 
-These are the columns the queue reads and writes. The shared table is created by the database
-migration for the job-handling work; until then the test suite builds this exact table in a
-scratch schema.
+These are the columns the queue reads and writes. Database migration `V496` creates the table
+(with the indexes below); the queue's test suite builds the same columns in a scratch schema.
 
 ```sql
 CREATE TABLE apiome.job (
@@ -152,7 +179,7 @@ CREATE TABLE apiome.job (
     kind             text NOT NULL,
     state            text NOT NULL
                      CHECK (state IN ('queued', 'running', 'succeeded', 'failed', 'cancelled')),
-    tenant_id        uuid,                       -- NULL for installation-wide work
+    tenant_id        uuid REFERENCES apiome.tenants (id) ON DELETE CASCADE,  -- NULL: installation-wide
     priority         integer NOT NULL DEFAULT 100,
     payload          jsonb NOT NULL DEFAULT '{}'::jsonb,
     payload_version  integer NOT NULL DEFAULT 1,
@@ -170,9 +197,26 @@ CREATE TABLE apiome.job (
     updated_at       timestamptz NOT NULL DEFAULT now(),
     started_at       timestamptz,
     finished_at      timestamptz,
-    UNIQUE (kind, idempotency_key)
+    UNIQUE (kind, idempotency_key),
+    CHECK (attempts >= 0 AND max_attempts >= 1 AND payload_version >= 1),
+    -- A running job has a lease, and only a running job has one.
+    CHECK ((state = 'running') = (leased_by IS NOT NULL AND leased_until IS NOT NULL)),
+    -- finished_at is set exactly when the job is in a terminal state.
+    CHECK ((state IN ('succeeded', 'failed', 'cancelled')) = (finished_at IS NOT NULL))
 );
 ```
+
+| Index | Columns | Serves |
+| --- | --- | --- |
+| `idx_job_claim` | `priority, retry_at, created_at, id` where `state = 'queued'` | The claim, in claim order |
+| `idx_job_lease_expiry` | `leased_until` where `state = 'running'` | The stuck-job rule |
+| `idx_job_finished` | `finished_at` where the state is terminal | Retention |
+| `idx_job_tenant_created` | `tenant_id, created_at DESC` where `tenant_id` is set | A tenant's jobs, newest first |
+| `idx_job_schedule_due` | `job_schedule (next_run_at)` where `enabled` | The scheduler's due scan |
+
+The claim, the stuck-job rule, the scheduler's due scan and retention are in `apiome-db`'s plan
+check, and the scale profile seeds 300,000 jobs and 1,000 schedules for them (see
+[Benchmark against a large database](./operating-apiome.mdx#benchmark-against-a-large-database)).
 
 ## The interface
 
@@ -203,7 +247,7 @@ Each queue table that exists today moves onto the contract in one of three ways:
 
 | Queue table | States today | Recovery today | Under the contract |
 | --- | --- | --- | --- |
-| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | None — the API instance that started a job runs it, and the row is only its shared status | **Migrate.** Becomes, or moves into, the shared job table; `completed` → `succeeded`, `canceled` → `cancelled`. The bespoke retention sweep is replaced by the shared retention. |
+| `async_job` (spec import and export status) | `queued`, `running`, `completed`, `failed`, `canceled`, with `cancel_requested` | None — the API instance that started a job runs it, and the row is only its shared status | **Migrate.** Moves into the shared job table when spec import and export run as jobs (#7904); `completed` → `succeeded`, `canceled` → `cancelled`. Until then `async_job` keeps its own retention sweep, which the shared retention then replaces. |
 | `contract_run_queue` | `queued`, `running`, `done`, `skipped`, `error` | None | **Migrate** to kind `contract.run`; the run id goes in the payload. `skipped` is `succeeded` with a result that says so; `error` is `failed`. |
 | `mcp_discovery_jobs` | `queued`, `running`, `completed`, `failed` | None — a stuck row blocks its endpoint (#7539) | **Wrap.** The rows stay as the endpoint's discovery history; each discovery runs as kind `mcp.discovery`, keyed by the row id. |
 | `tenant_repository_refresh_jobs` | `queued`, `running`, `succeeded`, `failed` | None | **Migrate** to kind `repository.refresh`; the idempotency key replaces the one-queued-per-repository index. |
