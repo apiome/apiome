@@ -766,6 +766,11 @@ for imports, exports, deliveries and runs. RC10 moves that work under one
 of a stopped process to the queue, and retries with back-off — and then into separate `worker` and
 `scheduler` roles. The contract page lists how each of today's queues moves over.
 
+The database already holds the shared job table (`apiome.job`), the scheduler's table
+(`apiome.job_schedule`) and the history of finished jobs (`apiome.job_history`), from migration
+`V496`. Nothing writes to them until the worker and scheduler roles arrive. Inserting jobs sends a
+`NOTIFY` on the `apiome_jobs` channel.
+
 ## Runbooks
 
 | Runbook | Use it to |
@@ -1526,7 +1531,9 @@ live one:
    asks you to confirm the database it names (pass `--yes` without a terminal) and refuses a
    database that holds other tenants unless you pass `--i-know-this-is-a-scratch-database`. It
    writes 20,000 projects, 200,000 versions, 1,000,000 classes and 3,100,000 class properties,
-   with one tenant of 5,000 projects and one version of 20,000 classes. Expect a few minutes.
+   with one tenant of 5,000 projects and one version of 20,000 classes, and 300,000 background
+   jobs (mostly finished, with a backlog of queued and running ones) and 1,000 schedules. Expect a
+   few minutes.
    `--scale-factor 0.1` builds a tenth. The rows are the same on every run, and a second run skips
    the steps that are complete.
 3. **Check the plans**: `apiome-db plan-check --database-url <scratch-url>`. It runs every query in

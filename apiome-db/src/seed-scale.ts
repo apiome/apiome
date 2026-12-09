@@ -26,6 +26,7 @@
  * | mcp_endpoints / versions / capability items | 2,000 / 10,000 / 200,000 |                    |
  * | usage_source / usage_daily  | 5,000 / 500,000 | the large tenant's projects             |
  * | workflow_audit / access_audit | 500,000 / 200,000 |                                       |
+ * | job / job_schedule          | 300,000 / 1,000 | shared job queue (V496): 3 % queued, 1 % running |
  * | version_content_counts      | 200,000   | Home's count rollup (V423), one row per version |
  * | versions (publish counts)   | 180,000   | operation_count / schema_count (V424), updated  |
  * | mcp_endpoint_versions (facts) | 10,000  | derived facts (V425), updated                   |
@@ -62,6 +63,10 @@ export type ScaleParams = {
   usageRows: number;
   workflowAuditRows: number;
   accessAuditRows: number;
+  /** Rows of the shared job table (V496); see {@link jobStateSql} for the mix of states. */
+  jobs: number;
+  /** Scheduler entries (V496): a fifth due, a twentieth disabled. */
+  jobSchedules: number;
 };
 
 /** The audit's volume (`--scale-factor 1`). */
@@ -82,6 +87,8 @@ export const DEFAULT_SCALE_PARAMS: Readonly<ScaleParams> = Object.freeze({
   usageRows: 500_000,
   workflowAuditRows: 500_000,
   accessAuditRows: 200_000,
+  jobs: 300_000,
+  jobSchedules: 1_000,
 });
 
 /** Sizes (per-parent multipliers) that a scale factor leaves alone. */
@@ -105,12 +112,39 @@ const BYPASS_TRIGGER_STEPS: ReadonlySet<string> = new Set([
   "usage_daily",
   "workflow_audit",
   "access_audit",
+  // The tenant foreign key's RI check and the wake-up trigger: the rows are consistent by
+  // construction, and nobody listens to a seed.
+  "jobs",
   // An UPDATE of every published revision; the content-stamp trigger would compare each row.
   "version_publish_counts",
 ]);
 
 /** JSON Schema types of each project's library properties (`properties` rows), in order. */
 const PROPERTY_TYPES = ["string", "integer", "boolean"] as const;
+
+/** Job kinds given to seeded jobs, in order (names in the contract's `<area>.<action>` style). */
+const JOB_KINDS = [
+  "export.run",
+  "spec.import",
+  "sdk.regen",
+  "contract.run",
+  "mcp.discovery",
+  "repository.refresh",
+  "webhook.push_delivery",
+  "sweep.retention",
+] as const;
+
+/**
+ * The state of seeded job `n` (an SQL expression), by `n % 100`: 90 % succeeded, 4 % failed,
+ * 2 % cancelled, 2 % queued and due, 1 % queued with a retry far in the future, 1 % running. One
+ * running job in ten has a lease that already ran out, so the lease-expiry scan finds work.
+ */
+export function jobStateSql(n: string): string {
+  return (
+    `(CASE WHEN ${n} % 100 < 90 THEN 'succeeded' WHEN ${n} % 100 < 94 THEN 'failed' ` +
+    `WHEN ${n} % 100 < 96 THEN 'cancelled' WHEN ${n} % 100 < 99 THEN 'queued' ELSE 'running' END)`
+  );
+}
 
 /** HTTP methods given to a path's operations, in order. */
 const METHODS = ["GET", "POST", "PUT", "PATCH", "DELETE"] as const;
@@ -218,6 +252,8 @@ export function buildScaleSteps(params: ScaleParams): ScaleStep[] {
   const libraryProperties = params.projects * PROPERTY_TYPES.length;
   const ownerOf = (tenantIndex: string): string => id("user", tenantIndex);
   const series = (count: number): string => `generate_series(0, ${count - 1}) AS g(n)`;
+  // A third of the tenant-owned jobs belong to tenant 0, the large tenant; the rest spread evenly.
+  const jobTenant = T === 1 ? "0" : `(CASE WHEN n % 3 = 0 THEN 0 ELSE 1 + n % ${T - 1} END)`;
 
   const step = (name: string, table: string, rows: number, kind: string, sql: string): ScaleStep => ({
     name,
@@ -387,6 +423,51 @@ export function buildScaleSteps(params: ScaleParams): ScaleStep[] {
              timestamptz '2026-01-01' + n * interval '30 seconds'
         FROM ${series(params.accessAuditRows)}
       ON CONFLICT DO NOTHING`),
+    // The shared job queue (V496, JOB-1.2 #7900): a long finished history with a backlog of
+    // queued work and running jobs on top, so the claim, lease-expiry and retention plans are
+    // measured against the rows they must skip. Timestamps are fixed: due rows sit in 2026 and
+    // future ones in 2100, so `now()` in the queries splits them the same way on every run.
+    step("jobs", "apiome.job", params.jobs, `job:${params.jobs - 1}`, `
+      INSERT INTO apiome.job (id, kind, state, tenant_id, priority, payload, idempotency_key, attempts,
+                              max_attempts, retry_at, leased_by, leased_until, last_error, created_at,
+                              updated_at, started_at, finished_at)
+      SELECT ${id("job", "n")}, (ARRAY[${JOB_KINDS.map((k) => `'${k}'`).join(", ")}])[1 + (n / 100) % ${JOB_KINDS.length}],
+             s.state,
+             CASE WHEN n % 50 = 0 THEN NULL ELSE ${id("tenant", jobTenant)} END,
+             (ARRAY[0, 100, 100, 200])[1 + (n / 7) % 4],
+             jsonb_build_object('seq', n), 'scale-job-' || n,
+             CASE WHEN s.state = 'queued' AND n % 100 < 98 THEN 0 ELSE 1 END, 5,
+             CASE WHEN s.state = 'queued' AND n % 100 = 98 THEN timestamptz '2100-01-01'
+                  ELSE timestamptz '2026-01-01' + n * interval '10 seconds' END,
+             CASE WHEN s.state = 'running' THEN 'scale-worker-' || n % 16 END,
+             CASE WHEN s.state <> 'running' THEN NULL
+                  WHEN n % 1000 = 999 THEN timestamptz '2026-01-01' + n * interval '10 seconds' + interval '5 minutes'
+                  ELSE timestamptz '2100-01-01' END,
+             CASE WHEN s.state = 'failed' THEN 'scale seed: simulated failure' END,
+             timestamptz '2026-01-01' + n * interval '10 seconds',
+             timestamptz '2026-01-01' + n * interval '10 seconds' + interval '1 minute',
+             CASE WHEN s.state IN ('running', 'succeeded', 'failed') THEN timestamptz '2026-01-01' + n * interval '10 seconds' END,
+             CASE WHEN s.state IN ('succeeded', 'failed', 'cancelled')
+                  THEN timestamptz '2026-01-01' + n * interval '10 seconds' + interval '1 minute' END
+        FROM ${series(params.jobs)}
+        CROSS JOIN LATERAL (SELECT ${jobStateSql("n")} AS state) AS s
+      ON CONFLICT DO NOTHING`),
+    {
+      ...step("job_schedules", "apiome.job_schedule", params.jobSchedules, "", `
+      INSERT INTO apiome.job_schedule (name, run_interval, cron_expression, next_run_at, last_run_at, enabled)
+      SELECT 'scale-schedule-' || n,
+             CASE WHEN n % 2 = 0 THEN (1 + n % 12) * interval '5 minutes' END,
+             CASE WHEN n % 2 = 1 THEN '*/15 * * * *' END,
+             CASE WHEN n % 10 < 2 THEN timestamptz '2026-01-01' + n * interval '1 minute'
+                  ELSE timestamptz '2100-01-01' + n * interval '1 minute' END,
+             timestamptz '2026-01-01',
+             n % 20 <> 19
+        FROM ${series(params.jobSchedules)}
+      ON CONFLICT DO NOTHING`),
+      doneSql:
+        "SELECT EXISTS (SELECT 1 FROM apiome.job_schedule " +
+        `WHERE name = 'scale-schedule-${params.jobSchedules - 1}') AS done`,
+    },
     // Home's per-revision count rollup (V423, DBP-1.15 #7198), filled the way a busy deployment
     // has it: every revision counted at its current content stamp. Without it the first plan-check
     // run of the dashboard refresh would recount the whole large tenant.
