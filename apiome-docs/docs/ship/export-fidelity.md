@@ -633,7 +633,7 @@ All routes are tenant-scoped and require an in-scope API key (`X-API-Key`).
 - [Export studio](./export-studio.mdx) — the same evidence, step by step in the UI
 - [Export catalog items](./export-catalog-items.mdx) — every target's fidelity tier for typical sources
 - [OpenAPI construct matrix](../reference/openapi-construct-matrix.md) — which OpenAPI constructs survive import and export, per version
-- [Push a catalog item back to the gateway](/reference/rest/connectors) — the same report, before exporting to a gateway's own format
+- [Push a catalog item back to the gateway](/reference/rest/api-sources) — the same report, before exporting to a gateway's own format
 - [Export from the CLI](./export-from-the-cli.md) — export to any format and gate CI on fidelity
 - [CLI quick-start](../reference/cli-quickstart.md) — CLI setup and command groups
 - [`apiome export`](../reference/cli/export.md) — full `export` flag reference

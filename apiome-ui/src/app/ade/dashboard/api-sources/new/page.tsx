@@ -1,7 +1,7 @@
 import AddConnectorClient from './AddConnectorClient';
 
 /**
- * `/ade/dashboard/connectors/new` — the add-connector wizard (CDG-1.7, #5958).
+ * `/ade/dashboard/api-sources/new` — the add-connector wizard (CDG-1.7, #5958).
  *
  * @returns The wizard page.
  */

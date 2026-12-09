@@ -1,4 +1,4 @@
-"""Pure helpers for ``apiome connectors`` (CDG-1.7, #5958).
+"""Pure helpers for ``apiome api-sources`` (CDG-1.7, #5958).
 
 Request shaping (scope and credential files), refusal messages, run outcomes and table rows —
 kept free of I/O against Apiome so they are unit-testable on their own. The command module owns the
@@ -24,10 +24,10 @@ CODE_SYNC_RUNNING = "connector-sync-running"
 #: Conflict policies REST accepts (shared with Git repositories).
 CONFLICT_POLICIES = ("overwrite", "hold-for-review", "new-branch")
 
-#: Ledger sources ``connectors runs --source`` accepts.
+#: Ledger sources ``api-sources runs --source`` accepts.
 RUN_SOURCES = ("git", "connector")
 
-#: Item statuses ``connectors items --status`` accepts.
+#: Item statuses ``api-sources items --status`` accepts.
 ITEM_STATUSES = ("discovered", "imported", "ignored", "missing")
 
 
@@ -166,7 +166,7 @@ def run_outcome(run: dict[str, Any]) -> str:
 
 
 def connector_rows(connectors: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rows for the ``connectors list`` table."""
+    """Rows for the ``api-sources list`` table."""
     return [
         {
             "id": c.get("id"),
@@ -191,7 +191,7 @@ def schedule_label(seconds: int | None) -> str:
 
 
 def run_rows(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rows for the ``connectors runs`` table (Git and connector runs interleaved)."""
+    """Rows for the ``api-sources runs`` table (Git and connector runs interleaved)."""
     rows = []
     for run in runs:
         if run.get("source") == "git":
@@ -220,7 +220,7 @@ def run_rows(runs: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def item_rows(items: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """Rows for the ``connectors items`` table."""
+    """Rows for the ``api-sources items`` table."""
     return [
         {
             "remote_id": item.get("remoteId"),

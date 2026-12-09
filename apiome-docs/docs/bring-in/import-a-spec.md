@@ -523,7 +523,7 @@ workflow exports back unchanged.
 
 ## The same result in the catalog
 
-An OpenAPI or Arazzo document can also land in the **catalog**: a connector sync, an Arazzo
+An OpenAPI or Arazzo document can also land in the **catalog**: an API source sync, an Arazzo
 fileset import, or an OpenAPI item you later convert with **“Convert to Project”**. The catalog
 reads the document with the server's importer instead of the Projects importer. Both read the
 OpenAPI 3.2 and Arazzo constructs on this page the same way:

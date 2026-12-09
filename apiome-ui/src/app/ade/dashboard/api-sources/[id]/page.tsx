@@ -1,7 +1,7 @@
 import ConnectorDetailClient from './ConnectorDetailClient';
 
 /**
- * `/ade/dashboard/connectors/[id]` — one connector's Items, Runs and Settings (CDG-1.7, #5958).
+ * `/ade/dashboard/api-sources/[id]` — one connector's Items, Runs and Settings (CDG-1.7, #5958).
  *
  * The `shadow` sibling is a static segment (the shadow-API report), which Next.js matches first.
  *

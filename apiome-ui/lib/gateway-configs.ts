@@ -65,7 +65,7 @@ export interface GatewayConfig {
 
 /** The page of one gateway config. */
 export function gatewayConfigHref(slug: string): string {
-  return `/ade/dashboard/connectors/environments/${encodeURIComponent(slug)}`;
+  return `/ade/dashboard/api-sources/environments/${encodeURIComponent(slug)}`;
 }
 
 /**
@@ -75,7 +75,7 @@ export function gatewayConfigHref(slug: string): string {
  */
 export function pushBackUnavailable(pushBack: GatewayPushBack): string | null {
   if (pushBack.target) return null;
-  return 'This connector has no gateway format to push back to.';
+  return 'This API source has no gateway format to push back to.';
 }
 
 /** Where a served API lives in the app, or `null` when it was not imported. */

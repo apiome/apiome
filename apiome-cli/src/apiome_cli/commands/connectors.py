@@ -1,12 +1,12 @@
-"""Catalog connectors from the command line — CDG-1.6 (#5957), CDG-1.7 (#5958).
+"""API sources (formerly connectors) from the command line — CDG-1.6 (#5957), CDG-1.7 (#5958).
 
-``apiome connectors list|add|show|sync|runs|items|remove`` manage the connectors that sync
-gateway and registry APIs into the catalog — the same calls the Connectors pages make, under the
+``apiome api-sources list|add|show|sync|runs|items|remove`` manage the API sources that sync
+gateway and registry APIs into the catalog — the same calls the API Sources pages make, under the
 ``imports`` permission. ``add`` asks the provider once (a dry run) and stores nothing unless it
 answers; ``sync --wait`` exits with the run's outcome (``0`` succeeded, ``7`` failed), so a
 pipeline can gate on it. ``--format json`` (or the global ``--json``) prints the API response.
 
-``apiome connectors shadow-report`` prints the shadow-API report: what connected gateways serve
+``apiome api-sources shadow-report`` prints the shadow-API report: what connected gateways serve
 that the catalog does not describe (**shadow**), served APIs that look like a catalog item
 (**possible-matches**), described APIs no gateway serves (**undeployed**) and linked APIs whose
 deployed revision the catalog does not have (**drift**). ``--fail-on shadow,drift`` turns it into
@@ -62,8 +62,8 @@ from apiome_cli.output import emit_json, emit_list_table, json_mode_from_context
 from apiome_cli.terminal import confirm_action
 
 app = typer.Typer(
-    name="connectors",
-    help="Catalog connectors: sync gateway APIs into the catalog and compare what they serve.",
+    name="api-sources",
+    help="API sources: sync gateway APIs into the catalog and compare what they serve.",
     context_settings={"help_option_names": ["-h", "--help"]},
     add_completion=False,
 )
@@ -71,7 +71,7 @@ app = typer.Typer(
 _COLUMNS = (
     ("Category", "category", None),
     ("API", "api", None),
-    ("Connector", "connector", None),
+    ("API source", "connector", None),
     ("Environment", "environment", None),
     ("Served at", "served_at", None),
     ("Match / detail", "detail", None),
@@ -80,7 +80,7 @@ _COLUMNS = (
 
 @app.callback(invoke_without_command=True)
 def connectors_group(ctx: typer.Context) -> None:
-    """Catalog connectors command group."""
+    """API sources command group (``apiome api-sources``; ``apiome api-sources`` is a deprecated alias)."""
     group_callback_without_subcommand(ctx)
 
 
@@ -88,7 +88,7 @@ def connectors_group(ctx: typer.Context) -> None:
 def shadow_report(
     ctx: typer.Context,
     connector: str | None = typer.Option(
-        None, "--connector", help="Only this connector's inventory (connector id)."
+        None, "--connector", help="Only this API source's inventory (API source id)."
     ),
     environment: str | None = typer.Option(
         None, "--environment", help="Only gateway APIs found in this environment."
@@ -107,10 +107,10 @@ def shadow_report(
 ) -> None:
     """Print the shadow-API report (GET …/shadow-report).
 
-    A connector whose last sync failed is reported as stale on stderr, so an empty report is
+    An API source whose last sync failed is reported as stale on stderr, so an empty report is
     never mistaken for a clean one. Exit codes: 0 report printed (and no ``--fail-on`` category
     has a row), 6 a ``--fail-on`` category has a row, 1 unreachable, 2 rejected (auth, unknown
-    connector, bad option).
+    API source, bad option).
     """
     fmt = (output_format or "table").strip().lower()
     if json_mode_from_context(ctx):
@@ -231,7 +231,7 @@ def list_connectors(
     ctx: typer.Context,
     output_format: str = _format_option(),
 ) -> None:
-    """List the workspace's connectors with their health and last run (GET …/connectors)."""
+    """List the workspace's API sources with their health and last run (GET …/api-sources)."""
     fmt = _format(ctx, output_format)
     client, tenant = tenant_scoped_client(ctx)
     body = _expect(client.get_raw(api_paths.connectors(tenant))).json()
@@ -241,7 +241,7 @@ def list_connectors(
     emit_list_table(
         connector_rows(body.get("connectors") or []),
         _CONNECTOR_COLUMNS,
-        empty_message="No connectors. Add one with: apiome connectors add",
+        empty_message="No API sources. Add one with: apiome api-sources add",
         min_width=120,
     )
 
@@ -253,8 +253,8 @@ def add_connector(
         ...,
         "--kind",
         help=(
-            "Connector kind: kong-konnect, kong-admin, aws-apigateway, azure-apim, apigee, "
-            "url, schema-registry, mcp-registry, registry. A registry connector crawls a "
+            "Source kind: kong-konnect, kong-admin, aws-apigateway, azure-apim, apigee, "
+            "url, schema-registry, mcp-registry, registry. A registry API source crawls a "
             'registry; its --scope names the crawl: \'{"protocol": "a2a-registry"}\', '
             "xregistry or fhir-metadata."
         ),
@@ -268,7 +268,7 @@ def add_connector(
         "--scope",
         help=(
             'What to sync, as a JSON object or @file (for example \'{"region": "eu"}\'). A schema-registry or '
-            "registry connector's scope may set its crawl budget: requestsPerSecond, maxRequests, maxPages, "
+            "registry API source's scope may set its crawl budget: requestsPerSecond, maxRequests, maxPages, "
             "maxBytes (schema-registry also fullPassHours)."
         ),
     ),
@@ -295,11 +295,11 @@ def add_connector(
     ),
     output_format: str = _format_option(),
 ) -> None:
-    """Register a connector (POST …/connectors), after a dry run of it.
+    """Register an API source (POST …/api-sources), after a dry run of it.
 
     The dry run calls the provider once and prints how many APIs it would sync; nothing is stored
     until it answers. A refused dry run prints the provider's reason and exits 2. The credential,
-    when given, is stored encrypted after the connector is created and is never printed.
+    when given, is stored encrypted after the API source is created and is never printed.
     """
     fmt = _format(ctx, output_format)
     if conflict_policy not in CONFLICT_POLICIES:
@@ -346,8 +346,8 @@ def add_connector(
         if not stored.is_success:
             message, _code = refusal(stored)
             typer.echo(
-                f"Error: connector {created['id']} was created but its credential was not "
-                f"stored: {message}. Retry in the Connectors page Settings tab.",
+                f"Error: API source {created['id']} was created but its credential was not "
+                f"stored: {message}. Retry in the API Sources page Settings tab.",
                 err=True,
             )
             raise typer.Exit(http_exit_code(stored.status_code))
@@ -355,16 +355,16 @@ def add_connector(
     if fmt == "json":
         emit_json(created)
     else:
-        typer.echo(f"Added connector {created.get('name')} ({created.get('id')}).")
+        typer.echo(f"Added API source {created.get('name')} ({created.get('id')}).")
 
 
 @app.command("show")
 def show_connector(
     ctx: typer.Context,
-    connector_id: str = typer.Argument(..., help="Connector id."),
+    connector_id: str = typer.Argument(..., help="API source id."),
     output_format: str = _format_option(),
 ) -> None:
-    """Show one connector (GET …/connectors/{id}); never its credential."""
+    """Show one API source (GET …/api-sources/{id}); never its credential."""
     fmt = _format(ctx, output_format)
     client, tenant = tenant_scoped_client(ctx)
     body = _expect(client.get_raw(api_paths.connector(tenant, connector_id))).json()
@@ -377,7 +377,7 @@ def show_connector(
 def _wait_for_running(
     client: RestClient, tenant: str, connector_id: str, timeout: float
 ) -> dict[str, Any]:
-    """Poll a connector's newest run until it finishes, or exit 1 after ``timeout`` seconds."""
+    """Poll an API source's newest run until it finishes, or exit 1 after ``timeout`` seconds."""
     deadline = time.monotonic() + timeout
     path = api_paths.connector_runs(tenant, connector_id) + "?limit=1"
     while True:
@@ -395,7 +395,7 @@ def _wait_for_running(
 @app.command("sync")
 def sync_connector(
     ctx: typer.Context,
-    connector_id: str = typer.Argument(..., help="Connector id."),
+    connector_id: str = typer.Argument(..., help="API source id."),
     wait: bool = typer.Option(
         False,
         "--wait",
@@ -412,7 +412,7 @@ def sync_connector(
     ),
     output_format: str = _format_option(),
 ) -> None:
-    """Sync a connector now (POST …/sync) and print the finished run.
+    """Sync an API source now (POST …/sync) and print the finished run.
 
     A provider failure is a ``failed`` run, not an HTTP error: without ``--wait`` the command
     exits 0 once the run is recorded; with ``--wait`` it exits 7. A sync already running is
@@ -443,10 +443,10 @@ def sync_connector(
 def list_runs(
     ctx: typer.Context,
     connector_id: str | None = typer.Argument(
-        None, help="Only this connector's runs (default: every Git and connector run)."
+        None, help="Only this API source's runs (default: every Git and API source run)."
     ),
     source: str | None = typer.Option(
-        None, "--source", help="Only git or connector runs."
+        None, "--source", help="Only git or connector (API source) runs."
     ),
     limit: int = typer.Option(
         25, "--limit", min=1, max=200, help="At most this many runs."
@@ -454,7 +454,7 @@ def list_runs(
     offset: int = typer.Option(0, "--offset", min=0, help="Skip this many runs."),
     output_format: str = _format_option(),
 ) -> None:
-    """List refresh runs, newest first: Git refreshes and connector syncs interleaved."""
+    """List refresh runs, newest first: Git refreshes and API source syncs interleaved."""
     fmt = _format(ctx, output_format)
     if source is not None and source not in RUN_SOURCES:
         raise typer.BadParameter("must be git or connector", param_hint="--source")
@@ -483,7 +483,7 @@ def list_runs(
 @app.command("items")
 def list_items(
     ctx: typer.Context,
-    connector_id: str = typer.Argument(..., help="Connector id."),
+    connector_id: str = typer.Argument(..., help="API source id."),
     status: str | None = typer.Option(
         None, "--status", help="Only discovered, imported, ignored or missing APIs."
     ),
@@ -493,7 +493,7 @@ def list_items(
     offset: int = typer.Option(0, "--offset", min=0, help="Skip this many APIs."),
     output_format: str = _format_option(),
 ) -> None:
-    """List a connector's inventory and the catalog item each imported API became."""
+    """List an API source's inventory and the catalog item each imported API became."""
     fmt = _format(ctx, output_format)
     if status is not None and status not in ITEM_STATUSES:
         raise typer.BadParameter(
@@ -511,7 +511,7 @@ def list_items(
         item_rows(body.get("items") or []),
         _ITEM_COLUMNS,
         total=body.get("total"),
-        empty_message="No APIs seen yet. Run: apiome connectors sync <id>",
+        empty_message="No APIs seen yet. Run: apiome api-sources sync <id>",
         min_width=120,
     )
 
@@ -519,10 +519,10 @@ def list_items(
 @app.command("remove")
 def remove_connector(
     ctx: typer.Context,
-    connector_id: str = typer.Argument(..., help="Connector id."),
+    connector_id: str = typer.Argument(..., help="API source id."),
     yes: bool = typer.Option(False, "--yes", "-y", help="Do not ask for confirmation."),
 ) -> None:
-    """Delete a connector (DELETE …/connectors/{id}).
+    """Delete an API source (DELETE …/api-sources/{id}).
 
     Scheduled syncs stop and the stored credential is destroyed; the catalog items it imported
     stay. Asks first unless ``--yes`` is passed (required when not interactive).

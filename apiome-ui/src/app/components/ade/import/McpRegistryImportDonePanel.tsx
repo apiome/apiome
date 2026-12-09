@@ -63,7 +63,7 @@ export function registryImportHeadline(summary: RegistryImportSummary): { title:
 
 export function McpRegistryImportDonePanel({ connectorId, summary, onNavigate }: McpRegistryImportDonePanelProps) {
   const { title, description } = registryImportHeadline(summary);
-  const connectorsReleased = isFeatureReleased('connectors');
+  const connectorsReleased = isFeatureReleased('api-sources');
   return (
     <div className="flex flex-col gap-4" data-testid="mcp-registry-done">
       <EmptyState
@@ -81,8 +81,8 @@ export function McpRegistryImportDonePanel({ connectorId, summary, onNavigate }:
             </Button>
             {connectorsReleased ? (
               <Button asChild variant="link" size="sm">
-                <Link href={`/ade/dashboard/connectors/${encodeURIComponent(connectorId)}`} onClick={onNavigate}>
-                  Open the connector
+                <Link href={`/ade/dashboard/api-sources/${encodeURIComponent(connectorId)}`} onClick={onNavigate}>
+                  Open the API source
                   <ArrowRight className="size-[var(--icon-dense)]" aria-hidden />
                 </Link>
               </Button>

@@ -522,12 +522,12 @@ def validate_registry_scope(scope: Mapping[str, Any], base_url: Optional[str]) -
             unknown key or an out-of-range rate.
     """
     if not (base_url or "").strip():
-        raise _scope_error("A registry connector needs a base URL: the registry root.")
+        raise _scope_error("A registry API source needs a base URL: the registry root.")
     protocol = scope.get("protocol")
     crawl = get_registry_crawl(protocol) if isinstance(protocol, str) else None
     if crawl is None:
         raise _scope_error(
-            "A registry connector's scope needs protocol: one of " + ", ".join(registry_crawl_protocols()) + "."
+            "A registry API source's scope needs protocol: one of " + ", ".join(registry_crawl_protocols()) + "."
         )
     unknown = sorted(set(scope) - set(COMMON_SCOPE_KEYS) - set(crawl.scope_keys))
     if unknown:
@@ -633,7 +633,7 @@ class RegistryConnectorSource(ConnectorRefreshSource):
         """
         if not self.base_url:
             raise RefreshSourceError(
-                "A registry connector needs a base URL (the registry root).",
+                "A registry API source needs a base URL (the registry root).",
                 error_class=ERROR_CLASS_INVALID_CONFIGURATION,
             )
         crawl = self.crawl()

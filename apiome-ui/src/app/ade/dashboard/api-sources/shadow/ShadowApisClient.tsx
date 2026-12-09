@@ -38,7 +38,7 @@ import {
 import { useShadowReport } from '@/app/hooks/useShadowReport';
 
 /**
- * Govern → Shadow APIs — `/ade/dashboard/connectors/shadow` (CDG-1.6, #5957).
+ * Govern → Shadow APIs — `/ade/dashboard/api-sources/shadow` (CDG-1.6, #5957).
  *
  * What connected gateways serve, against what the catalog describes. The chips pick one section of
  * the report (Shadow, Possible matches, Drift, Undeployed, Ignored); the selects narrow it to one
@@ -107,7 +107,7 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
       }
       const run = result.body as { status?: string; errorMessage?: string | null } | undefined;
       if (run?.status === 'succeeded') toast.success(`${item.name ?? 'The API'} was imported into the catalog.`);
-      else toast.error(run?.errorMessage ?? 'The import ran but did not succeed. Open the connector runs for details.');
+      else toast.error(run?.errorMessage ?? 'The import ran but did not succeed. Open the runs of the API source for details.');
     },
     [act]
   );
@@ -141,13 +141,13 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
       <PageBody>
         <div className="shd-filters" data-testid="shadow-filters">
           <div className="shd-filters__selects">
-            <FormField label="Connector" htmlFor="shadow-connector">
+            <FormField label="API source" htmlFor="shadow-connector">
               <Select value={connector ?? ALL} onValueChange={(value) => setConnector(value === ALL ? null : value)}>
                 <SelectTrigger id="shadow-connector" data-testid="shadow-connector">
-                  <SelectValue placeholder="All connectors" />
+                  <SelectValue placeholder="All API sources" />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value={ALL}>All connectors</SelectItem>
+                  <SelectItem value={ALL}>All API sources</SelectItem>
                   {(report?.connectors ?? []).map((candidate) => (
                     <SelectItem key={candidate.id} value={candidate.id}>
                       {candidate.name ?? candidate.id}
@@ -220,7 +220,7 @@ export default function ShadowApisClient({ initialConnector }: { initialConnecto
           <div className="shd-empty" data-testid="shadow-no-connectors">
             <p className="shd-empty__title">Connect a gateway to see what it serves</p>
             <p className="shd-empty__body">
-              Register a connector for Kong, AWS API Gateway or Azure API Management, then sync it. Its APIs
+              Register an API source for Kong, AWS API Gateway or Azure API Management, then sync it. Its APIs
               are compared with the catalog here.
             </p>
           </div>

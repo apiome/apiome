@@ -34,7 +34,7 @@ pytestmark = pytest.mark.usefixtures("api_key_env")
 runner = CliRunner()
 
 _BASE = "http://localhost:8000/v1/tenants/acme-corp"
-_CONNECTORS = f"{_BASE}/connectors"
+_CONNECTORS = f"{_BASE}/api-sources"
 
 
 @pytest.fixture
@@ -166,13 +166,13 @@ def test_run_rows_name_git_and_connector_runs() -> None:
 def test_list_table_and_json(httpx_mock: HTTPXMock) -> None:
     body = {"connectors": [_connector()], "kinds": [], "syncableKinds": []}
     httpx_mock.add_response(url=_CONNECTORS, json=body)
-    result = runner.invoke(app, ["connectors", "list"])
+    result = runner.invoke(app, ["api-sources", "list"])
     assert result.exit_code == EXIT_SUCCESS, result.output
     out = strip_ansi(result.output)
     assert "Prod Kong" in out and "every 1d" in out
 
     httpx_mock.add_response(url=_CONNECTORS, json=body)
-    result = runner.invoke(app, ["connectors", "list", "--format", "json"])
+    result = runner.invoke(app, ["api-sources", "list", "--format", "json"])
     assert json.loads(result.stdout) == body
 
 
@@ -195,7 +195,7 @@ def test_add_dry_runs_then_creates_and_stores_credentials(
     result = runner.invoke(
         app,
         [
-            "connectors",
+            "api-sources",
             "add",
             "--kind",
             "kong-admin",
@@ -248,7 +248,7 @@ def test_add_a_registry_crawl_connector(httpx_mock: HTTPXMock) -> None:
     result = runner.invoke(
         app,
         [
-            "connectors",
+            "api-sources",
             "add",
             "--kind",
             "registry",
@@ -283,7 +283,7 @@ def test_add_failing_dry_run_saves_nothing(httpx_mock: HTTPXMock) -> None:
     )
     result = runner.invoke(
         app,
-        ["connectors", "add", "--kind", "kong-konnect", "--name", "K", "--scope", "{}"],
+        ["api-sources", "add", "--kind", "kong-konnect", "--name", "K", "--scope", "{}"],
     )
     assert result.exit_code == EXIT_USAGE
     assert "The dry run failed (auth, HTTP 401): invalid token" in result.stderr
@@ -292,12 +292,12 @@ def test_add_failing_dry_run_saves_nothing(httpx_mock: HTTPXMock) -> None:
 
 def test_add_rejects_bad_options_before_calling() -> None:
     result = runner.invoke(
-        app, ["connectors", "add", "--kind", "url", "--name", "x", "--scope", "[]"]
+        app, ["api-sources", "add", "--kind", "url", "--name", "x", "--scope", "[]"]
     )
     assert result.exit_code == EXIT_USAGE
     result = runner.invoke(
         app,
-        ["connectors", "add", "--kind", "url", "--name", "x", "--conflict-policy", "x"],
+        ["api-sources", "add", "--kind", "url", "--name", "x", "--conflict-policy", "x"],
     )
     assert result.exit_code == EXIT_USAGE
 
@@ -308,15 +308,15 @@ def test_add_without_dry_run(httpx_mock: HTTPXMock) -> None:
     )
     result = runner.invoke(
         app,
-        ["connectors", "add", "--kind", "kong-admin", "--name", "P", "--no-dry-run"],
+        ["api-sources", "add", "--kind", "kong-admin", "--name", "P", "--no-dry-run"],
     )
     assert result.exit_code == EXIT_SUCCESS, result.output
-    assert "Added connector Prod Kong (c1)." in result.stdout
+    assert "Added API source Prod Kong (c1)." in result.stdout
 
 
 def test_show(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(url=f"{_CONNECTORS}/c1", json=_connector())
-    result = runner.invoke(app, ["connectors", "show", "c1", "--format", "json"])
+    result = runner.invoke(app, ["api-sources", "show", "c1", "--format", "json"])
     assert json.loads(result.stdout)["id"] == "c1"
 
 
@@ -326,7 +326,7 @@ def test_show_unknown_connector(httpx_mock: HTTPXMock) -> None:
         status_code=404,
         json={"detail": {"code": "connector-not-found", "message": "No such."}},
     )
-    result = runner.invoke(app, ["connectors", "show", "nope"])
+    result = runner.invoke(app, ["api-sources", "show", "nope"])
     assert result.exit_code == EXIT_USAGE
     assert "No such." in result.stderr
 
@@ -347,7 +347,7 @@ def test_sync_exit_code_follows_the_run_with_wait(
         method="POST",
         json=_run(status, errorClass="auth" if status == "failed" else None),
     )
-    args = ["connectors", "sync", "c1"] + (["--wait"] if wait else [])
+    args = ["api-sources", "sync", "c1"] + (["--wait"] if wait else [])
     result = runner.invoke(app, args)
     assert result.exit_code == expected, result.output
 
@@ -367,7 +367,7 @@ def test_sync_wait_follows_a_running_sync(
     httpx_mock.add_response(
         url=runs_url, json={"runs": [_run("failed", errorClass="timeout")]}
     )
-    result = runner.invoke(app, ["connectors", "sync", "c1", "--wait"])
+    result = runner.invoke(app, ["api-sources", "sync", "c1", "--wait"])
     assert result.exit_code == EXIT_SYNC_FAILED, result.output
     assert "Failed: timeout" in result.stdout
 
@@ -379,7 +379,7 @@ def test_sync_running_without_wait_is_refused(httpx_mock: HTTPXMock) -> None:
         status_code=409,
         json={"detail": {"code": "connector-sync-running", "message": "Running."}},
     )
-    result = runner.invoke(app, ["connectors", "sync", "c1"])
+    result = runner.invoke(app, ["api-sources", "sync", "c1"])
     assert result.exit_code == EXIT_USAGE
     assert "Running." in result.stderr
 
@@ -401,7 +401,7 @@ def test_sync_wait_times_out(
         url=runs_url, json={"runs": [_run("running")]}, is_reusable=True
     )
     result = runner.invoke(
-        app, ["connectors", "sync", "c1", "--wait", "--timeout", "2"]
+        app, ["api-sources", "sync", "c1", "--wait", "--timeout", "2"]
     )
     assert result.exit_code == EXIT_ERROR
     assert "did not finish within 2s" in result.stderr
@@ -414,14 +414,14 @@ def test_runs_ledger_with_filters(httpx_mock: HTTPXMock) -> None:
     )
     result = runner.invoke(
         app,
-        ["connectors", "runs", "c1", "--source", "connector", "--limit", "10"],
+        ["api-sources", "runs", "c1", "--source", "connector", "--limit", "10"],
     )
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert "r1" in strip_ansi(result.output)
 
 
 def test_runs_rejects_unknown_source() -> None:
-    result = runner.invoke(app, ["connectors", "runs", "--source", "svn"])
+    result = runner.invoke(app, ["api-sources", "runs", "--source", "svn"])
     assert result.exit_code == EXIT_USAGE
 
 
@@ -440,19 +440,19 @@ def test_items(httpx_mock: HTTPXMock) -> None:
             "total": 1,
         },
     )
-    result = runner.invoke(app, ["connectors", "items", "c1", "--status", "imported"])
+    result = runner.invoke(app, ["api-sources", "items", "c1", "--status", "imported"])
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert "cat-1" in strip_ansi(result.output)
 
 
 def test_remove_needs_yes_when_not_interactive() -> None:
-    result = runner.invoke(app, ["connectors", "remove", "c1"])
+    result = runner.invoke(app, ["api-sources", "remove", "c1"])
     assert result.exit_code != EXIT_SUCCESS
     assert "--yes" in result.output
 
 
 def test_remove(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(url=f"{_CONNECTORS}/c1", method="DELETE", status_code=204)
-    result = runner.invoke(app, ["connectors", "remove", "c1", "--yes"])
+    result = runner.invoke(app, ["api-sources", "remove", "c1", "--yes"])
     assert result.exit_code == EXIT_SUCCESS, result.output
     assert "Removed connector c1." in result.output

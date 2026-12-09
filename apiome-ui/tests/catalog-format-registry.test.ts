@@ -326,8 +326,8 @@ describe('catalog-format-registry — source material', () => {
     });
     expect(resolveCatalogSource({ inputKind: 'connector' }, null)).toEqual({
       kind: 'connector',
-      label: 'Catalog connector',
-      title: 'Catalog connector',
+      label: 'Catalog API source',
+      title: 'Catalog API source',
     });
   });
 

@@ -72,7 +72,7 @@ describe('team page helpers', () => {
 
   test('links each kind to its page, and a consumer nowhere', () => {
     expect(owned.map(ownedEntityHref)).toEqual([
-      '/ade/dashboard/connectors/n',
+      '/ade/dashboard/api-sources/n',
       '/ade/dashboard/versions?projectId=p',
       null,
     ]);

@@ -529,9 +529,9 @@ describe('the Provenance pane', () => {
       },
     });
     const intake = screen.getByTestId('catalog-detail-stage-intake');
-    expect(intake).toHaveTextContent('Synced by a connector');
+    expect(intake).toHaveTextContent('Synced by an API source');
     const block = within(intake).getByTestId('catalog-detail-connector-source');
-    expect(block).toHaveTextContent('ConnectorProd gateway (kong-konnect)');
+    expect(block).toHaveTextContent('API sourceProd gateway (kong-konnect)');
     expect(block).toHaveTextContent('Remote APIOrders · svc-42');
     expect(block).toHaveTextContent('Remote revisionr7');
   });

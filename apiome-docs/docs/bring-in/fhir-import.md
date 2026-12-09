@@ -80,11 +80,11 @@ server /metadata** in **Discover with**, and enter the server's base URL (for ex
 `https://fhir.example.com/r4`). Apiome reads `<base>/metadata` and adds a version when the server's
 API changed. See [Keep a catalog item fresh](./catalog-refresh.mdx).
 
-To import every profile a server declares as well, add a `registry` connector whose scope names
+To import every profile a server declares as well, add a `registry` API source whose scope names
 the `fhir-metadata` crawl, with `"includeProfiles": true` — for example
-`apiome connectors add --kind registry --name lab-fhir --base-url https://fhir.example.com/r4 --scope '{"protocol": "fhir-metadata", "includeProfiles": true}'`
-(see [`apiome connectors`](../reference/cli/connectors.md) and the
-[Connectors](/reference/rest/connectors)).
+`apiome api-sources add --kind registry --name lab-fhir --base-url https://fhir.example.com/r4 --scope '{"protocol": "fhir-metadata", "includeProfiles": true}'`
+(see [`apiome api-sources`](../reference/cli/api-sources.md) and the
+[API sources](/reference/rest/api-sources)).
 
 ## Lint
 

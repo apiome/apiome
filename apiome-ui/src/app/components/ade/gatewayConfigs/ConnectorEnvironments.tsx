@@ -76,7 +76,7 @@ export function ConnectorEnvironments({ connectorId, active }: ConnectorEnvironm
   return (
     <div className="gwc-table-wrap" data-testid="connector-environments">
       <table className="gwc-table">
-        <caption className="sr-only">Gateway environments of this connector</caption>
+        <caption className="sr-only">Gateway environments of this API source</caption>
         <thead>
           <tr>
             <th scope="col">Environment</th>

@@ -352,7 +352,7 @@ def _registry_options(request: RegistryPushRequest) -> Optional[Dict[str, Any]]:
 @router.post(
     "/{tenant_slug}/schema-registry/push",
     response_model=RegistryPushResponse,
-    summary="Register an Avro, JSON Schema or Protobuf export on a schema registry through a connector",
+    summary="Register an Avro, JSON Schema or Protobuf export on a schema registry through an API source",
     description=(
         "MFX-19.6: export one version to ``avro`` (``.avsc``), ``json-schema`` (one document per type by "
         "default) or ``protobuf`` (one ``.proto`` per package), validate it, then push each schema to the "

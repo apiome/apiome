@@ -194,7 +194,7 @@ def validate_schema_registry_scope(scope: Mapping[str, Any], base_url: Optional[
     if not (base_url or "").strip():
         raise ConnectorError(
             CODE_INVALID,
-            "A schema registry connector needs a base URL: the registry's REST address, for example "
+            "A schema registry API source needs a base URL: the registry's REST address, for example "
             "https://psrc-123.eu-west-1.aws.confluent.cloud or https://apicurio.example.com/apis/ccompat/v7.",
         )
     unknown = sorted(set(scope) - set(SCOPE_KEYS))
@@ -553,7 +553,7 @@ class SchemaRegistrySource(ConnectorRefreshSource):
         """
         if not self.registry_url:
             raise RefreshSourceError(
-                "A schema registry connector needs a base URL.", error_class=ERROR_CLASS_INVALID_CONFIGURATION
+                "A schema registry API source needs a base URL.", error_class=ERROR_CLASS_INVALID_CONFIGURATION
             )
         self.findings = []
         self._choose_mode()

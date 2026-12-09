@@ -35,7 +35,7 @@ export async function resolveConnectorTenant(): Promise<
  * The REST URL of one path below `/v1/tenants/{slug}`.
  *
  * @param slug - Tenant slug.
- * @param path - Path below the tenant, e.g. `shadow-report` or `connectors/{id}/items/{itemId}/link`.
+ * @param path - Path below the tenant, e.g. `shadow-report` or `api-sources/{id}/items/{itemId}/link`.
  */
 export function tenantUrl(slug: string, path: string): string {
   return `${REST_API_BASE_URL}/tenants/${encodeURIComponent(slug)}/${path}`;
@@ -84,7 +84,7 @@ export async function forwardConnectorRequest(
       {
         success: false,
         error:
-          init.unavailable ?? 'The connector API is unavailable (apiome-rest not reachable). Try again shortly.',
+          init.unavailable ?? 'The API Sources service is unavailable (apiome-rest not reachable). Try again shortly.',
       },
       { status: 503 }
     );

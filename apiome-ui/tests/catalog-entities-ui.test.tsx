@@ -75,7 +75,7 @@ const SUMMARY: CatalogEntitySummary = {
     { kind: 'spec', label: 'Catalog item', pluralLabel: 'Catalog items', count: 48, ownerSupport: true, graphKind: 'catalog_item', listHref: '/ade/dashboard/catalog' },
     { kind: 'mcp_server', label: 'MCP server', pluralLabel: 'MCP servers', count: 5, ownerSupport: true, graphKind: 'mcp_endpoint', listHref: '/ade/dashboard/mcp' },
     { kind: 'consumer', label: 'Consumer', pluralLabel: 'Consumers', count: 9, ownerSupport: true, graphKind: 'consumer', listHref: null },
-    { kind: 'connector', label: 'Connector', pluralLabel: 'Connectors', count: 3, ownerSupport: true, graphKind: 'connector', listHref: '/ade/dashboard/connectors' },
+    { kind: 'connector', label: 'Connector', pluralLabel: 'Connectors', count: 3, ownerSupport: true, graphKind: 'connector', listHref: '/ade/dashboard/api-sources' },
     { kind: 'team', label: 'Team', pluralLabel: 'Teams', count: 4, ownerSupport: false, graphKind: null, listHref: '/ade/dashboard/teams' },
   ],
   callouts: { unowned: 7, stale: 2, shadow: 0 },
@@ -103,7 +103,7 @@ const PAGE_ONE: CatalogEntity[] = [
   entity(2, { kind: 'mcp_server', name: 'Docs MCP', href: '/ade/dashboard/mcp/2', graphNode: { kind: 'mcp_endpoint', id: '2' } }),
   entity(3, { kind: 'team', name: 'Payments', slug: 'payments', href: '/ade/dashboard/teams/payments', graphNode: null, description: 'Card rails and refunds.' }),
 ];
-const PAGE_TWO: CatalogEntity[] = [entity(4, { kind: 'connector', name: 'Kong prod', slug: null, href: '/ade/dashboard/connectors/4', graphNode: { kind: 'connector', id: '4' } })];
+const PAGE_TWO: CatalogEntity[] = [entity(4, { kind: 'connector', name: 'Kong prod', slug: null, href: '/ade/dashboard/api-sources/4', graphNode: { kind: 'connector', id: '4' } })];
 
 const res = (body: unknown, status = 200) =>
   ({ ok: status >= 200 && status < 300, status, statusText: 'OK', json: async () => body }) as unknown as Response;
@@ -187,8 +187,8 @@ describe('the kinds panel', () => {
   it('links each callout to the page that acts on it', () => {
     render(<CatalogKindsPanel summary={SUMMARY} selected="spec" onSelect={jest.fn()} />);
     expect(screen.getByTestId('catalog-callout-unowned')).toHaveAttribute('href', '/ade/dashboard/teams#tm-drift');
-    expect(screen.getByTestId('catalog-callout-stale')).toHaveAttribute('href', '/ade/dashboard/connectors');
-    expect(screen.getByTestId('catalog-callout-shadow')).toHaveAttribute('href', '/ade/dashboard/connectors/shadow');
+    expect(screen.getByTestId('catalog-callout-stale')).toHaveAttribute('href', '/ade/dashboard/api-sources');
+    expect(screen.getByTestId('catalog-callout-shadow')).toHaveAttribute('href', '/ade/dashboard/api-sources/shadow');
     expect(screen.getByTestId('catalog-callout-unowned')).toHaveAttribute('data-attention');
     expect(screen.getByTestId('catalog-callout-shadow')).not.toHaveAttribute('data-attention');
     expect(screen.getByTestId('catalog-callout-unowned')).toHaveTextContent('7Unowned');

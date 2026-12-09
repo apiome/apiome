@@ -1,7 +1,7 @@
 ---
-title: "Connectors"
-description: "REST endpoints tagged connectors: 16 operations."
-sidebar_position: 29
+title: "API sources"
+description: "REST endpoints tagged api-sources: 30 operations."
+sidebar_position: 12
 tags: [rest, reference]
 generated: apiome-rest/scripts/generate_rest_reference_docs.py
 ---
@@ -9,13 +9,454 @@ generated: apiome-rest/scripts/generate_rest_reference_docs.py
 <!-- GENERATED FILE — do not edit by hand.
      Regenerate with: cd apiome-rest && uv run python scripts/generate_rest_reference_docs.py -->
 
-Generated from `apiome-rest/openapi.yaml` (API version **1.775.12**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
+Generated from `apiome-rest/openapi.yaml` (API version **1.775.13**) — do not edit by hand. How to authenticate is on the [REST API reference](./index.mdx#authentication).
 
-Tag: `connectors` · 16 operations
+Tag: `api-sources` · 30 operations
+
+## `GET /v1/tenants/{tenant_slug}/api-sources` {#list-connectors-v1-tenants-tenant-slug-api-sources-get}
+
+**List Connectors**
+
+List the tenant's catalog connectors (``imports:view``).
+
+Also returns every connector kind and the kinds this deployment can sync. By name, at most
+1,000 a page: pass the previous page's ``nextCursor`` as ``cursor`` until ``hasMore`` is false;
+a malformed cursor is a 400.
+
+Operation id: `list_connectors_v1_tenants__tenant_slug__api_sources_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `limit` | query | integer | no | Page size. At most 1000. |
+| `cursor` | query | string or null | no | Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor` header). Omit for the first page. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list connectors. | `application/json` [`ConnectorListResponse`](#schema-connectorlistresponse) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources` {#create-connector-v1-tenants-tenant-slug-api-sources-post}
+
+**Create Connector**
+
+Register a catalog connector (``imports:create``).
+
+The base URL, when given, must pass the SSRF rule: a private-range URL is a 422 with
+``detail.reason = "private-address"`` unless the operator allowlisted the range. Credentials
+are not accepted here; store them with ``PUT …/credentials``.
+
+Operation id: `create_connector_v1_tenants__tenant_slug__api_sources_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for create connector.
+
+- `application/json` — [`ConnectorCreate`](#schema-connectorcreate)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 201 | Successful response for create connector. | `application/json` [`ConnectorOut`](#schema-connectorout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/dry-run` {#dry-run-connector-route-v1-tenants-tenant-slug-api-sources-dry-run-post}
+
+**Dry Run Connector Route**
+
+Ask the provider once what a connector would sync, storing nothing (``imports:create``).
+
+The add-connector flow calls this before saving: the kind, base URL, scope and credentials are
+checked exactly as on create, then the source lists its inventory and the answer is the item
+count, a sample of up to 20 items and the source's findings. The credentials are used for this
+call only — never stored, logged or returned. A provider refusal is a 422
+``connector-check-failed`` whose ``reason`` is the error class (``auth``, ``not-found``, …) and whose
+message is the provider's; a kind with no source on this deployment is a 409.
+
+Operation id: `dry_run_connector_route_v1_tenants__tenant_slug__api_sources_dry_run_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for dry run connector route.
+
+- `application/json` — [`ConnectorDryRunRequest`](#schema-connectordryrunrequest)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for dry run connector route. | `application/json` [`ConnectorDryRunOut`](#schema-connectordryrunout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/api-sources/{connector_id}` {#get-connector-v1-tenants-tenant-slug-api-sources-connector-id-get}
+
+**Get Connector**
+
+Read one connector (``imports:view``). ``hasCredentials`` says whether one is stored.
+
+Operation id: `get_connector_v1_tenants__tenant_slug__api_sources__connector_id__get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for get connector. | `application/json` [`ConnectorOut`](#schema-connectorout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PATCH /v1/tenants/{tenant_slug}/api-sources/{connector_id}` {#update-connector-v1-tenants-tenant-slug-api-sources-connector-id-patch}
+
+**Update Connector**
+
+Update a connector (``imports:edit``). The kind cannot change.
+
+``status`` takes ``active`` or ``paused``; ``failing`` is set by runs only. Setting
+``baseUrl`` re-runs the SSRF check.
+
+Operation id: `update_connector_v1_tenants__tenant_slug__api_sources__connector_id__patch`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for update connector.
+
+- `application/json` — [`ConnectorUpdate`](#schema-connectorupdate)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for update connector. | `application/json` [`ConnectorOut`](#schema-connectorout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `DELETE /v1/tenants/{tenant_slug}/api-sources/{connector_id}` {#delete-connector-v1-tenants-tenant-slug-api-sources-connector-id-delete}
+
+**Delete Connector**
+
+Delete a connector (``imports:delete``).
+
+The connector stops syncing and its credential is destroyed. Its inventory, its runs and the
+catalog items it imported are kept.
+
+Operation id: `delete_connector_v1_tenants__tenant_slug__api_sources__connector_id__delete`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 204 | Successful response for delete connector. | — |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `PUT /v1/tenants/{tenant_slug}/api-sources/{connector_id}/credentials` {#put-connector-credentials-v1-tenants-tenant-slug-api-sources-connector-id-credentials-put}
+
+**Put Connector Credentials**
+
+Store or replace a connector's credential (``imports:edit``).
+
+The fields are sealed on arrival and the previous credential, if any, is replaced as a whole;
+there is no partial edit. The response names the stored fields and never their values. A 503
+means this deployment has no credential encryption key (``APIOME_MCP_CREDENTIAL_ENCRYPTION_KEYS``).
+
+Operation id: `put_connector_credentials_v1_tenants__tenant_slug__api_sources__connector_id__credentials_put`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for put connector credentials.
+
+- `application/json` — [`ConnectorCredentialsPut`](#schema-connectorcredentialsput)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for put connector credentials. | `application/json` [`ConnectorCredentialsOut`](#schema-connectorcredentialsout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items` {#list-connector-items-v1-tenants-tenant-slug-api-sources-connector-id-items-get}
+
+**List Connector Items**
+
+List the remote APIs a connector has seen (``imports:view``).
+
+``catalogItemId`` links an imported API to its catalog item. An API that left the inventory
+is ``missing``; it is never deleted.
+
+Pages by ``cursor``: pass the previous page's ``nextCursor`` until ``hasMore`` is false. The
+``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).
+
+Operation id: `list_connector_items_v1_tenants__tenant_slug__api_sources__connector_id__items_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `status` | query | string or null | no | discovered \| imported \| ignored \| missing |
+| `limit` | query | integer | no | Page size. At most 200. |
+| `cursor` | query | string or null | no | Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor` header). Omit for the first page. |
+| `include_total` | query | boolean | no | Also count the matching rows. Off by default because counting reads every match; the count stops at 10,000. |
+| `offset` | query | integer | no | Rows to skip. Deprecated: page with `cursor` instead. At most 10,000. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list connector items. | `application/json` [`ConnectorItemPage`](#schema-connectoritempage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/ignore` {#ignore-connector-item-v1-tenants-tenant-slug-api-sources-connector-id-items-item-id-ignore-post}
+
+**Ignore Connector Item**
+
+Ignore an inventory row, with a reason (``imports:edit``).
+
+An ignored row is never fetched by a sync and leaves the report's Shadow and Possible-matches
+sections. Its reason is kept, with the hosts and base path it had: when the gateway serves it
+somewhere else, the report shows it again with the reason beside it.
+
+Operation id: `ignore_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__ignore_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for ignore connector item.
+
+- `application/json` — [`ConnectorItemIgnore`](#schema-connectoritemignore)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for ignore connector item. | `application/json` [`ConnectorItemOut`](#schema-connectoritemout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/import` {#import-connector-item-v1-tenants-tenant-slug-api-sources-connector-id-items-item-id-import-post}
+
+**Import Connector Item**
+
+Import one inventory row now (``imports:edit``) and return the finished run.
+
+The connector syncs with only this API selected: its inventory is listed as usual, and this
+API is fetched and imported even when it is ignored, not newer than its last import, or a
+revision the connector would not import by default. A kind with no source on this deployment,
+or a sync already running, is a 409.
+
+Operation id: `import_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__import_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for import connector item. | `application/json` [`ConnectorRunOut`](#schema-connectorrunout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/link` {#link-connector-item-v1-tenants-tenant-slug-api-sources-connector-id-items-item-id-link-post}
+
+**Link Connector Item**
+
+Link an inventory row to a catalog item or Project (``imports:edit``).
+
+The row becomes ``imported``, and the gateway's current revision becomes its freshness anchor,
+so drift is measured from now. The target must be a live catalog item or Project of the tenant
+(404 otherwise). Linking is always a person's decision: the shadow-API report only suggests.
+
+Operation id: `link_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__link_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Request body** (required)
+
+Request body for link connector item.
+
+- `application/json` — [`ConnectorItemLink`](#schema-connectoritemlink)
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for link connector item. | `application/json` [`ConnectorItemOut`](#schema-connectoritemout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/{connector_id}/items/{item_id}/unignore` {#unignore-connector-item-v1-tenants-tenant-slug-api-sources-connector-id-items-item-id-unignore-post}
+
+**Unignore Connector Item**
+
+Stop ignoring an inventory row (``imports:edit``); its reason is cleared.
+
+Operation id: `unignore_connector_item_v1_tenants__tenant_slug__api_sources__connector_id__items__item_id__unignore_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `item_id` | path | string (uuid) | yes | Catalog item identifier. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for unignore connector item. | `application/json` [`ConnectorItemOut`](#schema-connectoritemout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `GET /v1/tenants/{tenant_slug}/api-sources/{connector_id}/runs` {#list-connector-runs-v1-tenants-tenant-slug-api-sources-connector-id-runs-get}
+
+**List Connector Runs**
+
+List a connector's sync runs, newest first (``imports:view``).
+
+Runs are rows of the same refresh ledger Git refresh jobs use (``refreshSource:
+"connector"``), and their pulls count against the same tenant quota.
+
+Pages by ``cursor``: pass the previous page's ``nextCursor`` until ``hasMore`` is false. The
+``total`` is counted, up to 10,000, only when ``include_total`` is set (#7196).
+
+Operation id: `list_connector_runs_v1_tenants__tenant_slug__api_sources__connector_id__runs_get`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `limit` | query | integer | no | Page size. At most 200. |
+| `cursor` | query | string or null | no | Opaque cursor from the previous page (`next_cursor`, or the `X-Next-Cursor` header). Omit for the first page. |
+| `include_total` | query | boolean | no | Also count the matching rows. Off by default because counting reads every match; the count stops at 10,000. |
+| `offset` | query | integer | no | Rows to skip. Deprecated: page with `cursor` instead. At most 10,000. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for list connector runs. | `application/json` [`ConnectorRunPage`](#schema-connectorrunpage) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
+
+## `POST /v1/tenants/{tenant_slug}/api-sources/{connector_id}/sync` {#sync-connector-v1-tenants-tenant-slug-api-sources-connector-id-sync-post}
+
+**Sync Connector**
+
+Sync a connector now (``imports:edit``) and return the finished run.
+
+A manual sync runs even when the connector is paused and is not limited by the tenant quota
+(like Git "Refresh now"), but its pulls still count against it. A provider failure is not an
+HTTP error: the run comes back ``failed`` with ``errorClass`` and ``httpStatus``. A kind with
+no source on this deployment, or a sync already running, is a 409.
+
+Operation id: `sync_connector_v1_tenants__tenant_slug__api_sources__connector_id__sync_post`
+
+**Parameters**
+
+| Name | In | Type | Required | Description |
+| --- | --- | --- | --- | --- |
+| `tenant_slug` | path | string | yes | URL-safe tenant slug that scopes the request. |
+| `connector_id` | path | string (uuid) | yes | Path parameter identifying the connector id segment. |
+| `authorization` | header | string or null | no | JWT bearer token for authenticated access (``Authorization: Bearer <token>``). |
+| `X-API-Key` | header | string or null | no | Tenant-scoped API key used as an alternative to JWT bearer authentication. |
+
+**Responses**
+
+| Status | Description | Body |
+| --- | --- | --- |
+| 200 | Successful response for sync connector. | `application/json` [`ConnectorRunOut`](#schema-connectorrunout) |
+| 422 | Validation Error | `application/json` [`HTTPValidationError`](#schema-httpvalidationerror) |
 
 ## `GET /v1/tenants/{tenant_slug}/connectors` {#list-connectors-v1-tenants-tenant-slug-connectors-get}
 
 **List Connectors**
+
+**Deprecated.**
 
 List the tenant's catalog connectors (``imports:view``).
 
@@ -45,6 +486,8 @@ Operation id: `list_connectors_v1_tenants__tenant_slug__connectors_get`
 ## `POST /v1/tenants/{tenant_slug}/connectors` {#create-connector-v1-tenants-tenant-slug-connectors-post}
 
 **Create Connector**
+
+**Deprecated.**
 
 Register a catalog connector (``imports:create``).
 
@@ -78,6 +521,8 @@ Request body for create connector.
 ## `POST /v1/tenants/{tenant_slug}/connectors/dry-run` {#dry-run-connector-route-v1-tenants-tenant-slug-connectors-dry-run-post}
 
 **Dry Run Connector Route**
+
+**Deprecated.**
 
 Ask the provider once what a connector would sync, storing nothing (``imports:create``).
 
@@ -115,6 +560,8 @@ Request body for dry run connector route.
 
 **Get Connector**
 
+**Deprecated.**
+
 Read one connector (``imports:view``). ``hasCredentials`` says whether one is stored.
 
 Operation id: `get_connector_v1_tenants__tenant_slug__connectors__connector_id__get`
@@ -138,6 +585,8 @@ Operation id: `get_connector_v1_tenants__tenant_slug__connectors__connector_id__
 ## `PATCH /v1/tenants/{tenant_slug}/connectors/{connector_id}` {#update-connector-v1-tenants-tenant-slug-connectors-connector-id-patch}
 
 **Update Connector**
+
+**Deprecated.**
 
 Update a connector (``imports:edit``). The kind cannot change.
 
@@ -172,6 +621,8 @@ Request body for update connector.
 
 **Delete Connector**
 
+**Deprecated.**
+
 Delete a connector (``imports:delete``).
 
 The connector stops syncing and its credential is destroyed. Its inventory, its runs and the
@@ -198,6 +649,8 @@ Operation id: `delete_connector_v1_tenants__tenant_slug__connectors__connector_i
 ## `PUT /v1/tenants/{tenant_slug}/connectors/{connector_id}/credentials` {#put-connector-credentials-v1-tenants-tenant-slug-connectors-connector-id-credentials-put}
 
 **Put Connector Credentials**
+
+**Deprecated.**
 
 Store or replace a connector's credential (``imports:edit``).
 
@@ -232,6 +685,8 @@ Request body for put connector credentials.
 ## `GET /v1/tenants/{tenant_slug}/connectors/{connector_id}/items` {#list-connector-items-v1-tenants-tenant-slug-connectors-connector-id-items-get}
 
 **List Connector Items**
+
+**Deprecated.**
 
 List the remote APIs a connector has seen (``imports:view``).
 
@@ -268,6 +723,8 @@ Operation id: `list_connector_items_v1_tenants__tenant_slug__connectors__connect
 
 **Ignore Connector Item**
 
+**Deprecated.**
+
 Ignore an inventory row, with a reason (``imports:edit``).
 
 An ignored row is never fetched by a sync and leaves the report's Shadow and Possible-matches
@@ -303,6 +760,8 @@ Request body for ignore connector item.
 
 **Import Connector Item**
 
+**Deprecated.**
+
 Import one inventory row now (``imports:edit``) and return the finished run.
 
 The connector syncs with only this API selected: its inventory is listed as usual, and this
@@ -332,6 +791,8 @@ Operation id: `import_connector_item_v1_tenants__tenant_slug__connectors__connec
 ## `POST /v1/tenants/{tenant_slug}/connectors/{connector_id}/items/{item_id}/link` {#link-connector-item-v1-tenants-tenant-slug-connectors-connector-id-items-item-id-link-post}
 
 **Link Connector Item**
+
+**Deprecated.**
 
 Link an inventory row to a catalog item or Project (``imports:edit``).
 
@@ -368,6 +829,8 @@ Request body for link connector item.
 
 **Unignore Connector Item**
 
+**Deprecated.**
+
 Stop ignoring an inventory row (``imports:edit``); its reason is cleared.
 
 Operation id: `unignore_connector_item_v1_tenants__tenant_slug__connectors__connector_id__items__item_id__unignore_post`
@@ -392,6 +855,8 @@ Operation id: `unignore_connector_item_v1_tenants__tenant_slug__connectors__conn
 ## `GET /v1/tenants/{tenant_slug}/connectors/{connector_id}/runs` {#list-connector-runs-v1-tenants-tenant-slug-connectors-connector-id-runs-get}
 
 **List Connector Runs**
+
+**Deprecated.**
 
 List a connector's sync runs, newest first (``imports:view``).
 
@@ -426,6 +891,8 @@ Operation id: `list_connector_runs_v1_tenants__tenant_slug__connectors__connecto
 ## `POST /v1/tenants/{tenant_slug}/connectors/{connector_id}/sync` {#sync-connector-v1-tenants-tenant-slug-connectors-connector-id-sync-post}
 
 **Sync Connector**
+
+**Deprecated.**
 
 Sync a connector now (``imports:edit``) and return the finished run.
 

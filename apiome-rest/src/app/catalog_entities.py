@@ -143,8 +143,8 @@ REGISTRY: Tuple[EntityKind, ...] = (
     ),
     EntityKind(
         key="connector",
-        label="Connector",
-        plural_label="Connectors",
+        label="API source",
+        plural_label="API sources",
         table="apiome.catalog_connectors",
         live_where="e.deleted_at IS NULL",
         slug_sql="NULL::text",

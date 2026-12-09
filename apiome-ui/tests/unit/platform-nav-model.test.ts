@@ -91,7 +91,7 @@ describe('platform-nav model — shape', () => {
     expect(byGroup).toEqual({
       home: ['home'],
       build: ['projects', 'primitives'],
-      'bring-in': ['catalog', 'repositories', 'connectors', 'mcp'],
+      'bring-in': ['catalog', 'repositories', 'api-sources', 'mcp'],
       ship: ['published', 'products', 'contracts', 'pacts', 'agreements', 'sunset-timeline', 'export-studio'],
       govern: ['style-guides', 'lint-workspace', 'shadow-apis', 'dependency-graph', 'audit'],
       workspace: ['members', 'roles', 'teams', 'sso', 'api-keys', 'schema-registry'],
@@ -109,7 +109,7 @@ describe('platform-nav model — shape', () => {
       'Primitives & types',
       'Catalog',
       'Repositories',
-      'Connectors',
+      'API Sources',
       'MCP servers',
       'Published',
       'Products',
@@ -225,10 +225,10 @@ describe('platform-nav model — active-state resolution', () => {
     ['/ade/dashboard/lint-workspace', 'lint-workspace'],
     ['/ade/dashboard/lint-workspace/findings', 'lint-workspace'],
     ['/ade/dashboard/audit', 'audit'],
-    ['/ade/dashboard/connectors', 'connectors'],
-    ['/ade/dashboard/connectors/new', 'connectors'],
-    ['/ade/dashboard/connectors/3f1c', 'connectors'],
-    ['/ade/dashboard/connectors/shadow', 'shadow-apis'],
+    ['/ade/dashboard/api-sources', 'api-sources'],
+    ['/ade/dashboard/api-sources/new', 'api-sources'],
+    ['/ade/dashboard/api-sources/3f1c', 'api-sources'],
+    ['/ade/dashboard/api-sources/shadow', 'shadow-apis'],
     ['/ade/dashboard/graph', 'dependency-graph'],
     ['/ade/dashboard/members', 'members'],
     ['/ade/dashboard/roles', 'roles'],
@@ -303,7 +303,7 @@ describe('platform-nav model — workspace gating', () => {
     'primitives',
     'catalog',
     'repositories',
-    'connectors',
+    'api-sources',
     'mcp',
     'published',
     'products',
@@ -501,7 +501,7 @@ describe('platform-nav model — release gate', () => {
       .filter((id) => !shown.has(id));
   }
 
-  const HELD_BACK = ['dependency-graph', 'schema-registry', 'connectors', 'shadow-apis', 'products'];
+  const HELD_BACK = ['dependency-graph', 'schema-registry', 'api-sources', 'shadow-apis', 'products'];
 
   it('holds back exactly the five features RC8 releases one at a time', () => {
     delete process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES;
@@ -533,8 +533,8 @@ describe('platform-nav model — release gate', () => {
     expect(isFeatureReleased('audit', '')).toBe(true);
     process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'ALL';
     expect(hiddenWithTenant()).toEqual([]);
-    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'connectors';
-    expect(isFeatureReleased('connectors')).toBe(true);
+    process.env.NEXT_PUBLIC_APIOME_PREVIEW_FEATURES = 'api-sources';
+    expect(isFeatureReleased('api-sources')).toBe(true);
     expect(isFeatureReleased('shadow-apis')).toBe(false);
   });
 

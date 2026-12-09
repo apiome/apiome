@@ -89,21 +89,21 @@ export function RegistryPushPanel({ source, connectorsHref }: RegistryPushPanelP
       </div>
       {connectors.length === 0 ? (
         <p className="xdlv-quiet" data-testid="registry-empty">
-          No schema registry connected. Add a <strong>Schema registry</strong> connector on{' '}
-          <a href={connectorsHref}>Connectors</a> to register this export&rsquo;s schemas there.
+          No schema registry connected. Add a <strong>Schema registry</strong> API source on{' '}
+          <a href={connectorsHref}>API Sources</a> to register this export&rsquo;s schemas there.
         </p>
       ) : (
         <>
           <div className="xdlv-registry__form">
             <label className="xdlv-field">
-              <span className="xdlv-field__label">Connector</span>
+              <span className="xdlv-field__label">API source</span>
               <select
                 className="hive-control xdlv-select"
                 data-testid="registry-connector"
                 value={draft.connectorId}
                 onChange={(event) => update({ connectorId: event.target.value })}
               >
-                <option value="">Choose a connector…</option>
+                <option value="">Choose an API source…</option>
                 {connectors.map((connector) => (
                   <option key={connector.id} value={connector.id}>
                     {connector.name}

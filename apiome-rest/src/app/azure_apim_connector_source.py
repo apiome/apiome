@@ -152,7 +152,7 @@ def validate_azure_scope(scope: Mapping[str, Any], base_url: Optional[str]) -> N
             key, a malformed id, resource group or service name, or an unknown ``authMethod``.
     """
     if base_url:
-        raise ConnectorError(CODE_INVALID, "An azure-apim connector takes no base URL; Azure endpoints are fixed.")
+        raise ConnectorError(CODE_INVALID, "An azure-apim API source takes no base URL; Azure endpoints are fixed.")
     unknown = sorted(set(scope) - _SCOPE_KEYS)
     if unknown:
         raise ConnectorError(CODE_INVALID, f"Unknown azure-apim scope key(s): {', '.join(unknown)}.")
@@ -260,7 +260,7 @@ def _token_error(response: httpx.Response) -> RefreshSourceError:
     match = _AADSTS.search(description)
     code = match.group(0) if match else str(body.get("error") or f"HTTP {response.status_code}")
     return RefreshSourceError(
-        f"Microsoft Entra ID refused the connector's credentials ({code}): {description}",
+        f"Microsoft Entra ID refused the API source's credentials ({code}): {description}",
         http_status=response.status_code,
         error_class=ERROR_CLASS_AUTH,
     )
@@ -333,7 +333,7 @@ class _Arm:
             secret = self.credentials.get("clientSecret")
             if not secret:
                 raise RefreshSourceError(
-                    "No client secret is stored for this connector; set it with PUT …/credentials "
+                    "No client secret is stored for this API source; set it with PUT …/credentials "
                     '({"clientSecret": "…"}).',
                     error_class=ERROR_CLASS_INVALID_CONFIGURATION,
                 )

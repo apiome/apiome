@@ -187,7 +187,7 @@ def create_connector(
         )
     except psycopg2.Error as exc:
         if _name_taken(exc):
-            raise ConnectorError(CODE_NAME_TAKEN, f"A connector named {name!r} already exists.") from exc
+            raise ConnectorError(CODE_NAME_TAKEN, f"An API source named {name!r} already exists.") from exc
         raise
     return get_connector(db, tenant_id, str(rows[0]["id"]))  # type: ignore[return-value]
 
@@ -229,7 +229,7 @@ def update_connector(
         )
     except psycopg2.Error as exc:
         if _name_taken(exc):
-            raise ConnectorError(CODE_NAME_TAKEN, f"A connector named {changes.get('name')!r} already exists.") from exc
+            raise ConnectorError(CODE_NAME_TAKEN, f"An API source named {changes.get('name')!r} already exists.") from exc
         raise
     if not rows:
         return None

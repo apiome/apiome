@@ -1856,14 +1856,14 @@ mcp health sweep: probed=12 recorded=12
 
 ### MCP registry sync
 
-An [MCP registry connector](../bring-in/mcp-servers.mdx#servers-from-a-registry) re-syncs on the
-connector sweep, with every other connector. A registry connector with no cadence of its own
+An [MCP registry API source](../bring-in/mcp-servers.mdx#servers-from-a-registry) re-syncs on the
+API source sweep, with every other API source. A registry API source with no cadence of its own
 re-syncs hourly; one with a cadence keeps it. `APIOME_REFRESH_ENABLED=false` stops it with the rest,
 and `APIOME_REFRESH_MIN_INTERVAL` is still the shortest cadence.
 
 | Setting | Default | Means |
 | --- | --- | --- |
-| `APIOME_MCP_REGISTRY_SYNC_INTERVAL` | `3600` | Seconds between syncs of an `mcp-registry` connector with no cadence of its own (at least `60`) |
+| `APIOME_MCP_REGISTRY_SYNC_INTERVAL` | `3600` | Seconds between syncs of an `mcp-registry` API source with no cadence of its own (at least `60`) |
 
 ### MCP registry search
 
@@ -1873,7 +1873,7 @@ results, without the servers already in the catalog: over the REST API with
 app with **Include MCP Registry** ([details](../ship/browse-published-specs.md#search-mcp-servers)).
 Both use the official registry unless you set another. Set the URL to an empty value to turn
 registry search off. The registry's host must be reachable from the server, and the REST call goes
-through the same private-address guard as connectors.
+through the same private-address guard as API sources.
 
 | Setting | Where | Default | Means |
 | --- | --- | --- | --- |

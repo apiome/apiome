@@ -1,7 +1,7 @@
 ---
-title: "apiome connectors"
-description: "Catalog connectors: sync gateway APIs into the catalog and compare what they serve."
-sidebar_position: 10
+title: "apiome api-sources"
+description: "API sources: sync gateway APIs into the catalog and compare what they serve."
+sidebar_position: 2
 tags: [cli, reference]
 generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
 ---
@@ -10,53 +10,53 @@ generated: "apiome-cli/scripts/generate_cli_reference_docs.py"
 
 Global options such as `--base-url`, `--tenant` and `--json` go before the command — see [CLI reference](./index.mdx#global-options). Exit codes are listed in [Exit codes](./exit-codes.md).
 
-## apiome connectors {#connectors}
+## apiome api-sources {#api-sources}
 
-Catalog connectors: sync gateway APIs into the catalog and compare what they serve.
+API sources: sync gateway APIs into the catalog and compare what they serve.
 
 ```text
-apiome connectors [OPTIONS] COMMAND [ARGS]...
+apiome api-sources [OPTIONS] COMMAND [ARGS]...
 ```
 
-Subcommands: [`add`](#connectors-add), [`items`](#connectors-items), [`list`](#connectors-list), [`remove`](#connectors-remove), [`runs`](#connectors-runs), [`shadow-report`](#connectors-shadow-report), [`show`](#connectors-show), [`sync`](#connectors-sync).
+Subcommands: [`add`](#api-sources-add), [`items`](#api-sources-items), [`list`](#api-sources-list), [`remove`](#api-sources-remove), [`runs`](#api-sources-runs), [`shadow-report`](#api-sources-shadow-report), [`show`](#api-sources-show), [`sync`](#api-sources-sync).
 
-## apiome connectors add {#connectors-add}
+## apiome api-sources add {#api-sources-add}
 
-Register a connector (POST …/connectors), after a dry run of it.
+Register an API source (POST …/api-sources), after a dry run of it.
 
-The dry run calls the provider once and prints how many APIs it would sync; nothing is stored until it answers. A refused dry run prints the provider's reason and exits 2. The credential, when given, is stored encrypted after the connector is created and is never printed.
+The dry run calls the provider once and prints how many APIs it would sync; nothing is stored until it answers. A refused dry run prints the provider's reason and exits 2. The credential, when given, is stored encrypted after the API source is created and is never printed.
 
 ```text
-apiome connectors add [OPTIONS]
+apiome api-sources add [OPTIONS]
 ```
 
 **Options**
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--kind` | text |  | yes | Connector kind: kong-konnect, kong-admin, aws-apigateway, azure-apim, apigee, url, schema-registry, mcp-registry, registry. A registry connector crawls a registry; its --scope names the crawl: '{"protocol": "a2a-registry"}', xregistry or fhir-metadata. |
+| `--kind` | text |  | yes | Source kind: kong-konnect, kong-admin, aws-apigateway, azure-apim, apigee, url, schema-registry, mcp-registry, registry. A registry API source crawls a registry; its --scope names the crawl: '{"protocol": "a2a-registry"}', xregistry or fhir-metadata. |
 | `--name` | text |  | yes | A name unique in the workspace. |
 | `--base-url` | text |  |  | The provider's URL, for kinds that take one. |
-| `--scope` | text |  |  | What to sync, as a JSON object or @file (for example '{"region": "eu"}'). A schema-registry or registry connector's scope may set its crawl budget: requestsPerSecond, maxRequests, maxPages, maxBytes (schema-registry also fullPassHours). |
+| `--scope` | text |  |  | What to sync, as a JSON object or @file (for example '{"region": "eu"}'). A schema-registry or registry API source's scope may set its crawl budget: requestsPerSecond, maxRequests, maxPages, maxBytes (schema-registry also fullPassHours). |
 | `--credentials-file` | text |  |  | JSON object of the kind's credential fields, or - for stdin. Never echoed. |
 | `--refresh-interval` | integer range |  |  | Seconds between scheduled syncs (default: the deployment's). |
 | `--conflict-policy` | text | `hold-for-review` |  | When a synced API changed in Apiome: overwrite, hold-for-review, new-branch. |
 | `--dry-run` / `--no-dry-run` | flag | `--dry-run` |  | Ask the provider once before saving; a failing dry run saves nothing. |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
-## apiome connectors items {#connectors-items}
+## apiome api-sources items {#api-sources-items}
 
-List a connector's inventory and the catalog item each imported API became.
+List an API source's inventory and the catalog item each imported API became.
 
 ```text
-apiome connectors items [OPTIONS] CONNECTOR_ID
+apiome api-sources items [OPTIONS] CONNECTOR_ID
 ```
 
 **Arguments**
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `CONNECTOR_ID` | text | yes | Connector id. |
+| `CONNECTOR_ID` | text | yes | API source id. |
 
 **Options**
 
@@ -67,12 +67,12 @@ apiome connectors items [OPTIONS] CONNECTOR_ID
 | `--offset` | integer range | `0` |  | Skip this many APIs. |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
-## apiome connectors list {#connectors-list}
+## apiome api-sources list {#api-sources-list}
 
-List the workspace's connectors with their health and last run (GET …/connectors).
+List the workspace's API sources with their health and last run (GET …/api-sources).
 
 ```text
-apiome connectors list [OPTIONS]
+apiome api-sources list [OPTIONS]
 ```
 
 **Options**
@@ -81,21 +81,21 @@ apiome connectors list [OPTIONS]
 | --- | --- | --- | --- | --- |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
-## apiome connectors remove {#connectors-remove}
+## apiome api-sources remove {#api-sources-remove}
 
-Delete a connector (DELETE …/connectors/{id}).
+Delete an API source (DELETE …/api-sources/{id}).
 
 Scheduled syncs stop and the stored credential is destroyed; the catalog items it imported stay. Asks first unless ``--yes`` is passed (required when not interactive).
 
 ```text
-apiome connectors remove [OPTIONS] CONNECTOR_ID
+apiome api-sources remove [OPTIONS] CONNECTOR_ID
 ```
 
 **Arguments**
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `CONNECTOR_ID` | text | yes | Connector id. |
+| `CONNECTOR_ID` | text | yes | API source id. |
 
 **Options**
 
@@ -103,61 +103,61 @@ apiome connectors remove [OPTIONS] CONNECTOR_ID
 | --- | --- | --- | --- | --- |
 | `--yes`, `-y` | flag |  |  | Do not ask for confirmation. |
 
-## apiome connectors runs {#connectors-runs}
+## apiome api-sources runs {#api-sources-runs}
 
-List refresh runs, newest first: Git refreshes and connector syncs interleaved.
+List refresh runs, newest first: Git refreshes and API source syncs interleaved.
 
 ```text
-apiome connectors runs [OPTIONS] [CONNECTOR_ID]
+apiome api-sources runs [OPTIONS] [CONNECTOR_ID]
 ```
 
 **Arguments**
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `CONNECTOR_ID` | text |  | Only this connector's runs (default: every Git and connector run). |
+| `CONNECTOR_ID` | text |  | Only this API source's runs (default: every Git and API source run). |
 
 **Options**
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--source` | text |  |  | Only git or connector runs. |
+| `--source` | text |  |  | Only git or connector (API source) runs. |
 | `--limit` | integer range | `25` |  | At most this many runs. |
 | `--offset` | integer range | `0` |  | Skip this many runs. |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
-## apiome connectors shadow-report {#connectors-shadow-report}
+## apiome api-sources shadow-report {#api-sources-shadow-report}
 
 Print the shadow-API report (GET …/shadow-report).
 
-A connector whose last sync failed is reported as stale on stderr, so an empty report is never mistaken for a clean one. Exit codes: 0 report printed (and no ``--fail-on`` category has a row), 6 a ``--fail-on`` category has a row, 1 unreachable, 2 rejected (auth, unknown connector, bad option).
+An API source whose last sync failed is reported as stale on stderr, so an empty report is never mistaken for a clean one. Exit codes: 0 report printed (and no ``--fail-on`` category has a row), 6 a ``--fail-on`` category has a row, 1 unreachable, 2 rejected (auth, unknown API source, bad option).
 
 ```text
-apiome connectors shadow-report [OPTIONS]
+apiome api-sources shadow-report [OPTIONS]
 ```
 
 **Options**
 
 | Option | Type | Default | Required | Description |
 | --- | --- | --- | --- | --- |
-| `--connector` | text |  |  | Only this connector's inventory (connector id). |
+| `--connector` | text |  |  | Only this API source's inventory (API source id). |
 | `--environment` | text |  |  | Only gateway APIs found in this environment. |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 | `--fail-on` | text |  |  | Comma-separated categories that fail the command (exit 6) when they have a row: shadow, possible-matches, undeployed, drift. |
 
-## apiome connectors show {#connectors-show}
+## apiome api-sources show {#api-sources-show}
 
-Show one connector (GET …/connectors/{id}); never its credential.
+Show one API source (GET …/api-sources/{id}); never its credential.
 
 ```text
-apiome connectors show [OPTIONS] CONNECTOR_ID
+apiome api-sources show [OPTIONS] CONNECTOR_ID
 ```
 
 **Arguments**
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `CONNECTOR_ID` | text | yes | Connector id. |
+| `CONNECTOR_ID` | text | yes | API source id. |
 
 **Options**
 
@@ -165,21 +165,21 @@ apiome connectors show [OPTIONS] CONNECTOR_ID
 | --- | --- | --- | --- | --- |
 | `--format` | text | `table` |  | Output: table (default) or json (the API response). |
 
-## apiome connectors sync {#connectors-sync}
+## apiome api-sources sync {#api-sources-sync}
 
-Sync a connector now (POST …/sync) and print the finished run.
+Sync an API source now (POST …/sync) and print the finished run.
 
 A provider failure is a ``failed`` run, not an HTTP error: without ``--wait`` the command exits 0 once the run is recorded; with ``--wait`` it exits 7. A sync already running is refused (exit 2) unless ``--wait`` is passed.
 
 ```text
-apiome connectors sync [OPTIONS] CONNECTOR_ID
+apiome api-sources sync [OPTIONS] CONNECTOR_ID
 ```
 
 **Arguments**
 
 | Argument | Type | Required | Description |
 | --- | --- | --- | --- |
-| `CONNECTOR_ID` | text | yes | Connector id. |
+| `CONNECTOR_ID` | text | yes | API source id. |
 
 **Options**
 

@@ -37,10 +37,10 @@ catalog items:
 | **Catalog items** | Imported specs in other formats (this page's list) | `spec` |
 | **MCP servers** | MCP endpoints Apiome discovers and grades (**Bring in → MCP servers**) | `mcp_server` |
 | **Consumers** | Applications registered as consumers of a project | `consumer` |
-| **Connectors** | Gateway and registry [connectors](/reference/rest/connectors) | `connector` |
+| **API sources** | Gateway and registry [API sources](/reference/rest/api-sources) | `connector` |
 | **Agents** | AI agents and the keys they call with — see [Agents and models](./agents-and-models.mdx) | `agent` |
 | **Models** | The models agents run on | `model` |
-| **Gateway configs** | One per connector environment — see [Environments](/reference/rest/connectors) | `gateway_config` |
+| **Gateway configs** | One per API source environment — see [Environments](/reference/rest/api-sources) | `gateway_config` |
 | **Components** | Backstage or Compass components, systems and domains you accepted — see [Migrate from Backstage or Compass](./migrate-from-backstage-or-compass.mdx) | `component` |
 | **Teams** | The [teams](../workspace/teams.mdx) that own the rest | `team` |
 
@@ -61,7 +61,7 @@ In a window narrower than about 1,200 px, the tiles sit on **one row** that scro
 the first items stay in view. A fade at the row's edge means more tiles are past it: **scroll the
 row** (or press <Kbd keys="Tab"/> through it) to reach them.
 
-<Screenshot id="catalog-kinds" alt="The catalog home with kind tiles (All kinds, Projects, Catalog items, MCP servers, Consumers, Connectors, Teams), the Unowned, Stale and Shadow callouts, and All kinds listed in one table" />
+<Screenshot id="catalog-kinds" alt="The catalog home with kind tiles (All kinds, Projects, Catalog items, MCP servers, Consumers, API sources, Teams), the Unowned, Stale and Shadow callouts, and All kinds listed in one table" />
 
 ### Home callouts
 
@@ -70,8 +70,8 @@ deals with it:
 
 | Callout | Counts | Opens |
 | --- | --- | --- |
-| **Unowned** | Projects, catalog items, MCP servers, consumers, connectors, agents and models with no confirmed owner team | **Ownership drift** on the [Teams](../workspace/teams.mdx) page |
-| **Stale** | Connectors (not paused) and MCP servers whose last successful refresh is older than **twice** their refresh or discovery cadence | **Connectors** |
+| **Unowned** | Projects, catalog items, MCP servers, consumers, API sources, agents and models with no confirmed owner team | **Ownership drift** on the [Teams](../workspace/teams.mdx) page |
+| **Stale** | API sources (not paused) and MCP servers whose last successful refresh is older than **twice** their refresh or discovery cadence | **API Sources** |
 | **Shadow** | APIs a gateway serves that have no catalog entry | Shadow APIs |
 
 A callout you may not see — for example **Shadow** without permission to view imports — is left out.
@@ -96,7 +96,7 @@ list on [Supported formats](./supported-formats.md).
 - **Search** by name, slug, format or protocol in the search box (press <Kbd keys="/"/> to jump to
   it; it also matches the description and tags), then narrow by **Formats**, protocol
   (**REST**, **RPC**, **Event**, **Graph**, **Data Schema**, **Agent**), source (**Uploaded
-  file**, **Source URL**, **Pasted content**, **Live discovery**, **Catalog connector**), grade, **domain** and
+  file**, **Source URL**, **Pasted content**, **Live discovery**, **Catalog API source**), grade, **domain** and
   **tag**. The domain and tag menus list only what your catalog uses, plus **No domain** /
   **No tags** for the items without one — see [Categorize an item](#categorize-an-item). Each
   appears once an item carries a domain or a tag, so an uncategorized catalog keeps a shorter row.
@@ -195,10 +195,10 @@ On **Provenance**, an item imported before the import recorded its fingerprint a
 shows **Fingerprint: Not recorded**, and a **Routing** sentence worked out from the item's format,
 marked *Derived from the format*.
 
-An item synced by a connector shows **Synced by a connector** on the
-**Source intake** step. Below it are the **Connector** that synced it (name and kind), the
+An item synced by an API source shows **Synced by an API source** on the
+**Source intake** step. Below it are the **API source** that synced it (name and kind), the
 **Remote API** it came from, and the **Remote revision** imported. Its **Routing** note says that
-connector syncs always land in the catalog, even OpenAPI; convert the item to make a Project.
+API source syncs always land in the catalog, even OpenAPI; convert the item to make a Project.
 An OpenAPI 3.2 or Arazzo document reads the same in the catalog as in a Project: streaming
 `itemSchema`, `query` and custom methods, the tag hierarchy, `$self` references and Arazzo step
 targets. [The same result in the catalog](./import-a-spec.md#the-same-result-in-the-catalog) lists
@@ -283,7 +283,7 @@ new version of the item. See [Upgrade a spec](../build/upgrade-a-spec.mdx).
 
 ## Owner
 
-Each item can have an owner team. Connectors, CODEOWNERS files and the document's own
+Each item can have an owner team. API sources, CODEOWNERS files and the document's own
 `x-apiome-owner` extension *suggest* one, and a suggestion becomes the owner only when someone
 confirms it.
 

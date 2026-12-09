@@ -308,13 +308,13 @@ workspace's [registry endpoint](../ship/mcp-registry.mdx).
 
    The credential is stored encrypted and never shown again.
 5. Leave **Keep these servers in sync** ticked to re-sync hourly. Only servers whose registry entry
-   changed are imported again. Untick it to sync only when you ask: the connector is registered
+   changed are imported again. Untick it to sync only when you ask: the API source is registered
    **paused**.
 6. **Click “Import servers →”.**
 
 <Screenshot id="mcp-servers-import-registry" alt="Add an MCP server, From a registry: the registry URL, a search of io.github.acme, no credential and Keep these servers in sync ticked to re-sync hourly" />
 
-Apiome registers an [MCP registry connector](/reference/rest/connectors) for the registry and runs
+Apiome registers an [MCP registry API source](/reference/rest/api-sources) for the registry and runs
 its first sync. Each server with a reachable `streamable-http` or `sse` remote is added here,
 discovered, linted and graded. The dialog then shows:
 - how many servers the registry listed;
@@ -332,8 +332,8 @@ discovered, linted and graded. The dialog then shows:
 | `registry-deleted` | The registry marks the server deleted; see [Registry status](#registry-status) |
 
 A registry URL that resolves to a private address, or a registry that refuses the request, imports
-nothing: the dialog shows the reason and creates no connector. Every sync is recorded with its counts on
-the connector's **Runs** tab. Change its cadence, or sync it again, over the [REST API](../reference/rest/connectors.md).
+nothing: the dialog shows the reason and creates no API source. Every sync is recorded with its counts on
+the API source's **Runs** tab. Change its cadence, or sync it again, over the [REST API](../reference/rest/api-sources.md).
 
 ## An endpoint's page
 
@@ -614,10 +614,10 @@ latency. Pick the servers and **click “Compare”**.
 
 ## Servers from a registry
 
-An [MCP registry connector](/reference/rest/connectors) keeps servers from an upstream
+An [MCP registry API source](/reference/rest/api-sources) keeps servers from an upstream
 registry — the official registry, Azure API Center, a Kong registry or another Apiome workspace — in
 your catalog. [Import from a registry](#import-from-a-registry) creates one for you; manage it over the
-[REST API](../reference/rest/connectors.md#create-connector-v1-tenants-tenant-slug-connectors-post)
+[REST API](../reference/rest/api-sources.md#create-connector-v1-tenants-tenant-slug-api-sources-post)
 with the `mcp-registry` kind.
 
 Each server the registry lists with a reachable `streamable-http` or `sse` remote is added here,
@@ -627,25 +627,25 @@ tell it apart by its source:
 - **Added via** reads **Imported from a registry** (`added_via: registry` in the API), and its
   discovery runs are labelled **Registry refresh**.
 - **Sources** lists what the registry declared, each with the provenance **registry published**
-  and the connector that linked it: the registry entry (`io.github.acme/weather`), the repository,
+  and the API source that linked it: the registry entry (`io.github.acme/weather`), the repository,
   and the npm, PyPI, NuGet, Cargo or OCI packages. A package is pinned only when the registry names
   an exact version.
 
 - **Registry metadata** (`registry_metadata` on the server in the API) records the entry's server
   name, version, website, the registry's status (`active`, `deprecated` or `deleted`) and dates, and the
   remote Apiome calls with the headers it declares. Secret header values are never stored. See
-  the [connector items API](../reference/rest/connectors.md#list-connector-items-v1-tenants-tenant-slug-connectors-connector-id-items-get).
+  the [API source items API](../reference/rest/api-sources.md#list-connector-items-v1-tenants-tenant-slug-api-sources-connector-id-items-get).
 
 Each sync refreshes the server's name, URL, transport, description and registry metadata from the
 registry, and retires a source link the registry no longer lists. Links you added yourself stay. A server that only ships
 packages, or whose remote resolves to a private address, is not added. A server whose remote does not
-answer is added, but its row on the connector stays **discovered** until it does. The connector's
+answer is added, but its row on the API source stays **discovered** until it does. The API source's
 **Items** tab says why.
 
 ### Sync cadence
 
-A registry connector re-syncs **hourly**. For another schedule, set the connector's
-`refreshIntervalSeconds`. To sync now, call `POST …/connectors/{id}/sync`. A **paused** connector
+A registry API source re-syncs **hourly**. For another schedule, set the API source's
+`refreshIntervalSeconds`. To sync now, call `POST …/api-sources/{id}/sync`. A **paused** API source
 syncs only when you ask. An operator can change the hourly default with `APIOME_MCP_REGISTRY_SYNC_INTERVAL`
 (see [Operating Apiome](../admin/operating-apiome.mdx#mcp-registry-sync)).
 
@@ -655,7 +655,7 @@ A registry names each server with a reverse-DNS namespace: the owner's domain wr
 a `/`, then the server — `io.github.acme/weather`, `com.example/orders`. That name is the server's
 identity in your workspace:
 
-- **One name, one server.** A name already in your catalog is never added twice. A second connector
+- **One name, one server.** A name already in your catalog is never added twice. A second API source
   on the same registry (another search, say) refreshes the server the first one added. The same name
   from a different registry stays **discovered** with `duplicate-name`, and the reason names the
   registry that has it.
@@ -668,7 +668,7 @@ identity in your workspace:
 
 Each sync reads the status the registry gives an entry (`_meta`), records it in the server's
 **Registry metadata**, and lists every entry that is not active in the run's findings
-(`mcp-registry-deprecated`, `mcp-registry-deleted`) on the connector's **Runs** tab.
+(`mcp-registry-deprecated`, `mcp-registry-deleted`) on the API source's **Runs** tab.
 
 | Status | What the sync does |
 | --- | --- |

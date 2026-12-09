@@ -553,7 +553,7 @@ describe('the docs fixtures', () => {
       ownerRow('o4', {
         type: 'owner_sync_failed',
         project_id: null,
-        payload: { entity_kind: 'connector', entity_name: 'Prod Kong', team, summary: 'Prod Kong failed to sync (auth)', link: '/ade/dashboard/connectors/c-1?tab=runs' },
+        payload: { entity_kind: 'connector', entity_name: 'Prod Kong', team, summary: 'Prod Kong failed to sync (auth)', link: '/ade/dashboard/api-sources/c-1?tab=runs' },
         read_at: at(14, 18),
         created_at: at(14, 17),
       }),

@@ -14,7 +14,7 @@ export async function POST(request: NextRequest) {
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   const body = await request.json().catch(() => ({}));
-  return forwardConnectorRequest(tenantUrl(resolved.slug, 'connectors/dry-run'), {
+  return forwardConnectorRequest(tenantUrl(resolved.slug, 'api-sources/dry-run'), {
     method: 'POST',
     user: resolved.user,
     body,

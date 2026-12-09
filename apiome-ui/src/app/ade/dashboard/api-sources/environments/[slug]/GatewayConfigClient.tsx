@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * Bring in → Connectors → one environment — `/ade/dashboard/connectors/environments/[slug]`
+ * Bring in → Connectors → one environment — `/ade/dashboard/api-sources/environments/[slug]`
  * (CDG-5.3, #5981).
  *
  * A **gateway config** is one (connector, environment), refreshed by every sync of its connector.
@@ -38,7 +38,7 @@ import {
 } from '@lib/gateway-configs';
 
 const HOME_ROUTE = '/ade/dashboard';
-const CONNECTORS_ROUTE = '/ade/dashboard/connectors';
+const CONNECTORS_ROUTE = '/ade/dashboard/api-sources';
 
 /** Props for {@link GatewayConfigClient}. */
 export interface GatewayConfigClientProps {
@@ -101,7 +101,7 @@ export default function GatewayConfigClient({ slug }: GatewayConfigClientProps) 
         breadcrumb={[
           { label: 'Home', href: HOME_ROUTE },
           { label: 'Bring in' },
-          { label: 'Connectors', href: CONNECTORS_ROUTE },
+          { label: 'API Sources', href: CONNECTORS_ROUTE },
           ...(config ? [{ label: config.connector.name, href: `${CONNECTORS_ROUTE}/${encodeURIComponent(config.connector.id)}` }] : []),
           { label: config?.environment || 'Environment' },
         ]}
@@ -131,7 +131,7 @@ export default function GatewayConfigClient({ slug }: GatewayConfigClientProps) 
           <div className="gwc-page" data-testid="gateway-config-detail">
             <dl className="gwc-facts">
               <div>
-                <dt>Connector</dt>
+                <dt>API source</dt>
                 <dd>
                   <Link className="gwc-link" href={`${CONNECTORS_ROUTE}/${encodeURIComponent(config.connector.id)}`}>
                     {config.connector.name}

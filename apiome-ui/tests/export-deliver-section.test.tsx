@@ -185,7 +185,7 @@ describe('registry model', () => {
   });
 
   it('needs a connector, and a topic for the topic strategies', () => {
-    expect(registryDraftProblem(EMPTY_REGISTRY_DRAFT)).toBe('Choose a schema registry connector.');
+    expect(registryDraftProblem(EMPTY_REGISTRY_DRAFT)).toBe('Choose a schema registry API source.');
     const chosen = { ...EMPTY_REGISTRY_DRAFT, connectorId: 'c1' };
     expect(registryDraftProblem(chosen)).toBeNull();
     expect(registryDraftProblem({ ...chosen, subjectNaming: 'topic_name' })).toMatch(/topic/);
@@ -310,9 +310,9 @@ describe('Deliver section', () => {
 
   it('says where to add a schema registry when the workspace has none', async () => {
     mockFetch({ connectors: [] });
-    panel({ registry: AVRO, connectorsHref: '/ade/dashboard/connectors' });
+    panel({ registry: AVRO, connectorsHref: '/ade/dashboard/api-sources' });
     const empty = await screen.findByTestId('registry-empty');
-    expect(within(empty).getByRole('link', { name: 'Connectors' })).toHaveAttribute('href', '/ade/dashboard/connectors');
+    expect(within(empty).getByRole('link', { name: 'API Sources' })).toHaveAttribute('href', '/ade/dashboard/api-sources');
   });
 
   it('shows a refused push as an alert', async () => {

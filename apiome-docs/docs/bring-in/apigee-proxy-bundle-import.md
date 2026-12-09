@@ -78,6 +78,6 @@ verbatim) and steps whose policy file is missing are all listed in the import's 
 ## Related
 
 - [Supported formats](./supported-formats.md): the versions this importer reads.
-- [Connectors](/reference/rest/connectors): sync every deployed proxy of an Apigee organization automatically.
+- [API sources](/reference/rest/api-sources): sync every deployed proxy of an Apigee organization automatically.
 - [Import an AWS API Gateway export](./aws-api-gateway-import.md) and
   [Import an Azure API Management API](./azure-api-management-import.md): the same idea for the other gateways.

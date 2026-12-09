@@ -55,7 +55,7 @@ test('the runs ledger shows each run behind a visible source badge', async ({ pa
   await mount(page, 'connector-runs');
   const badges = page.getByTestId('refresh-run-source');
   await expect(badges.first()).toBeVisible();
-  await expect(page.getByTestId('refresh-runs-ledger')).toContainText('Connector');
+  await expect(page.getByTestId('refresh-runs-ledger')).toContainText('API source');
 });
 
 test('the wizard shows the dry run inventory before the save', async ({ page }) => {

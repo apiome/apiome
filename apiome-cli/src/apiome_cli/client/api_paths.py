@@ -951,8 +951,8 @@ def shadow_report(tenant_slug: str) -> str:
 
 
 def connectors(tenant_slug: str) -> str:
-    """GET / POST the tenant's catalog connectors (CDG-1.1, CDG-1.7)."""
-    return f"{V1}/tenants/{tenant_slug}/connectors"
+    """GET / POST the tenant's API sources (CDG-1.1, CDG-1.7; renamed from connectors in ENF-1.3, #7989)."""
+    return f"{V1}/tenants/{tenant_slug}/api-sources"
 
 
 def connector(tenant_slug: str, connector_id: str) -> str:

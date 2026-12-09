@@ -5,18 +5,18 @@ sidebar_position: 1.3
 tags: [governance, connectors, catalog]
 ---
 
-<Route path="/ade/dashboard/connectors/shadow" />
+<Route path="/ade/dashboard/api-sources/shadow" />
 
 **Shadow APIs** compares what your connected gateways serve with what the catalog describes. A
 gateway API that nobody has described is a *shadow* API: it runs, but nobody can find it, review it
 or govern it. **Go to Govern → Shadow APIs.**
 
-The report is built from the inventory of your [connectors](../bring-in/connectors.mdx) (Kong, AWS
-API Gateway, Azure API Management). Register and sync a connector first. MCP registry and schema
-registry connectors are not part of it: they list MCP servers and schema subjects, not APIs a
+The report is built from the inventory of your [API sources](../bring-in/api-sources.mdx) (Kong, AWS
+API Gateway, Azure API Management). Register and sync an API source first. MCP registry and schema
+registry API sources are not part of it: they list MCP servers and schema subjects, not APIs a
 gateway serves.
 
-<Screenshot id="shadow-apis" alt="Shadow APIs: connector and environment filters, section chips with counts, and the Shadow section listing two gateway APIs with Import and Ignore actions" />
+<Screenshot id="shadow-apis" alt="Shadow APIs: API source and environment filters, section chips with counts, and the Shadow section listing two gateway APIs with Import and Ignore actions" />
 
 ## The sections
 
@@ -30,7 +30,7 @@ Pick a section with the chips under the filters. Each chip shows how many rows i
 | **Undeployed** | Catalog items and published Projects that declare an HTTP server, but that no connected gateway serves |
 | **Ignored** | APIs someone ignored, with their reason |
 
-Use **Connector** and **Environment** to narrow the report to one connector or one environment.
+Use **API source** and **Environment** to narrow the report to one API source or one environment.
 
 ### How a possible match is found
 
@@ -61,43 +61,43 @@ your earlier reason beside it.
 
 ## When an inventory is stale
 
-If a connector's last sync failed, the report shows **Inventory stale since** with the time of its
+If an API source's last sync failed, the report shows **Inventory stale since** with the time of its
 last successful sync. Its rows come from that older inventory, so an empty section is not a clean
-result. Fix the connector (its runs show the error), sync it, then click **Refresh**.
+result. Fix the API source (its runs show the error), sync it, then click **Refresh**.
 
 ## Notifications
 
 When a sync finds an API it has never seen before and that matches nothing in the catalog, Apiome
 sends a `catalog.connector.shadow_api_detected` event to your workspace's webhook channels. A Slack
-incoming webhook gets a Slack message. At most one event is sent per connector per hour. The event
-links to this page, filtered to the connector.
+incoming webhook gets a Slack message. At most one event is sent per API source per hour. The event
+links to this page, filtered to the API source.
 
 ## In CI
 
-`apiome connectors shadow-report` prints the same report. With `--fail-on`, it fails a pipeline
+`apiome api-sources shadow-report` prints the same report. With `--fail-on`, it fails a pipeline
 when a category you name has rows:
 
 ```bash
-apiome connectors shadow-report --format table --fail-on shadow,drift
+apiome api-sources shadow-report --format table --fail-on shadow,drift
 ```
 
 It exits `6` only when one of the named categories (`shadow`, `possible-matches`, `undeployed`,
 `drift`) has a row, and `0` otherwise. A stale inventory is printed as a warning. See
-[apiome connectors](../reference/cli/connectors.md) and [Exit codes](../reference/cli/exit-codes.md).
+[apiome api-sources](../reference/cli/api-sources.md) and [Exit codes](../reference/cli/exit-codes.md).
 
 ## API
 
 | Method and path | What it does |
 | --- | --- |
 | `GET /v1/tenants/{tenant}/shadow-report?connector=&environment=` | The report |
-| `POST …/connectors/{id}/items/{itemId}/link` | Link a row: `{"catalogItemId": "…"}` |
-| `POST …/connectors/{id}/items/{itemId}/ignore` | Ignore a row: `{"reason": "…"}` |
-| `POST …/connectors/{id}/items/{itemId}/unignore` | Stop ignoring a row |
-| `POST …/connectors/{id}/items/{itemId}/import` | Import a row now; returns the run |
+| `POST …/api-sources/{id}/items/{itemId}/link` | Link a row: `{"catalogItemId": "…"}` |
+| `POST …/api-sources/{id}/items/{itemId}/ignore` | Ignore a row: `{"reason": "…"}` |
+| `POST …/api-sources/{id}/items/{itemId}/unignore` | Stop ignoring a row |
+| `POST …/api-sources/{id}/items/{itemId}/import` | Import a row now; returns the run |
 
 Reading the report needs the **Imports: View** permission; the actions need **Imports: Edit**.
 
 ## Related
 
-- [Connectors](../bring-in/connectors.mdx): register and sync the gateways the report reads.
+- [API sources](../bring-in/api-sources.mdx): register and sync the gateways the report reads.
 - [Catalog](../bring-in/catalog.mdx): where imported and linked APIs live.

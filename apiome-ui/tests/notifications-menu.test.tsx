@@ -379,7 +379,7 @@ describe('deep links', () => {
           entity_kind: 'connector',
           entity_name: 'Prod Kong',
           summary: 'Prod Kong failed to sync (auth)',
-          link: '/ade/dashboard/connectors/c-1?tab=runs',
+          link: '/ade/dashboard/api-sources/c-1?tab=runs',
           team: { slug: 'payments', name: 'Payments' },
         },
       }),
@@ -387,7 +387,7 @@ describe('deep links', () => {
     renderBell();
     await openMenu(user);
     const item = await screen.findByTestId('notification-n1');
-    expect(item).toHaveAttribute('href', '/ade/dashboard/connectors/c-1?tab=runs');
+    expect(item).toHaveAttribute('href', '/ade/dashboard/api-sources/c-1?tab=runs');
     expect(item).toHaveTextContent('Prod Kong failed to sync (auth)');
   });
 

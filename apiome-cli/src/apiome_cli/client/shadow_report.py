@@ -1,4 +1,4 @@
-"""Shadow-API report helpers for ``apiome connectors shadow-report`` (CDG-1.6).
+"""Shadow-API report helpers for ``apiome api-sources shadow-report`` (CDG-1.6).
 
 The report is computed server-side (``GET /v1/tenants/{t}/shadow-report``); this module parses the
 ``--fail-on`` list, decides which named categories have rows, and lays the report out as table

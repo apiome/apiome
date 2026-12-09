@@ -233,7 +233,7 @@ describe('a team page', () => {
     ).toHaveAttribute('href', '/ade/dashboard/versions?projectId=p-1');
     expect(within(events).queryByRole('link', { name: 'Prod Kong failed to sync (auth)' })).not.toBeInTheDocument();
     expect(within(events).getByText('Breaking changes')).toBeInTheDocument();
-    expect(within(events).getByText('Failed connector syncs')).toBeInTheDocument();
+    expect(within(events).getByText('Failed API source syncs')).toBeInTheDocument();
 
     expect(await axe(container)).toHaveNoViolations();
     writeA11yFixture('team-detail', (document.querySelector('.page') ?? container.firstElementChild)!.outerHTML);

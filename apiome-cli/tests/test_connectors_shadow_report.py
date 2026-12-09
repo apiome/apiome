@@ -82,7 +82,7 @@ def _report(**overrides: object) -> dict:
 
 def test_the_table_lists_every_section_and_exits_zero(httpx_mock: HTTPXMock) -> None:
     httpx_mock.add_response(method="GET", url=_URL, json=_report())
-    result = runner.invoke(app, ["connectors", "shadow-report"])
+    result = runner.invoke(app, ["api-sources", "shadow-report"])
     assert result.exit_code == EXIT_SUCCESS, result.output
     out = strip_ansi(result.output)
     assert (
@@ -100,7 +100,7 @@ def test_filters_are_sent_as_query_parameters(httpx_mock: HTTPXMock) -> None:
     result = runner.invoke(
         app,
         [
-            "connectors",
+            "api-sources",
             "shadow-report",
             "--connector",
             "c1",
@@ -129,14 +129,14 @@ def test_fail_on_exits_non_zero_only_for_named_categories(
 ) -> None:
     httpx_mock.add_response(method="GET", url=_URL, json=_report())
     result = runner.invoke(
-        app, ["connectors", "shadow-report", "--format", "json", "--fail-on", fail_on]
+        app, ["api-sources", "shadow-report", "--format", "json", "--fail-on", fail_on]
     )
     assert result.exit_code == code, result.output
 
 
 def test_an_unknown_fail_on_category_is_a_usage_error() -> None:
     result = runner.invoke(
-        app, ["connectors", "shadow-report", "--fail-on", "shadow,ghosts"]
+        app, ["api-sources", "shadow-report", "--fail-on", "shadow,ghosts"]
     )
     assert result.exit_code == EXIT_USAGE
     assert "ghosts" in strip_ansi(result.output)
@@ -156,7 +156,7 @@ def test_a_stale_inventory_is_reported_on_stderr(httpx_mock: HTTPXMock) -> None:
             stale=stale, shadow=[], summary={"shadow": 0, "possibleMatches": 0}
         ),
     )
-    result = runner.invoke(app, ["connectors", "shadow-report", "--fail-on", "shadow"])
+    result = runner.invoke(app, ["api-sources", "shadow-report", "--fail-on", "shadow"])
     assert result.exit_code == EXIT_SUCCESS
     assert "warning: Inventory stale since 2026-10-17T09:30:00Z" in strip_ansi(
         result.output
@@ -170,7 +170,7 @@ def test_a_rejected_request_exits_with_usage(httpx_mock: HTTPXMock) -> None:
         status_code=404,
         json={"detail": {"code": "connector-not-found"}},
     )
-    result = runner.invoke(app, ["connectors", "shadow-report", "--connector", "nope"])
+    result = runner.invoke(app, ["api-sources", "shadow-report", "--connector", "nope"])
     assert result.exit_code == EXIT_USAGE
 
 
@@ -201,3 +201,14 @@ def test_helpers() -> None:
     assert by_api["Idle"]["detail"] == "Project"
     assert by_api["pay"]["detail"] == "deployed r9 vs catalog r8"
     assert by_api["quiet"]["detail"] == "Health check"
+
+
+def test_the_connectors_alias_still_works_and_is_hidden(httpx_mock: HTTPXMock) -> None:
+    """``apiome connectors …`` is a deprecated, hidden alias of ``apiome api-sources …`` (ENF-1.3, #7989)."""
+    httpx_mock.add_response(method="GET", url=_URL, json=_report())
+    result = runner.invoke(app, ["connectors", "shadow-report"])
+    assert result.exit_code == EXIT_SUCCESS, result.output
+    assert "deprecated" in strip_ansi(result.output).lower()
+    help_text = strip_ansi(runner.invoke(app, ["--help"]).output)
+    assert "api-sources" in help_text
+    assert " connectors " not in help_text

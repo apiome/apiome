@@ -220,7 +220,7 @@ def validate_mcp_registry_scope(scope: Mapping[str, Any], base_url: Optional[str
     """
     if not (base_url or "").strip():
         raise _scope_error(
-            "An MCP registry connector needs a base URL: the registry root, for example "
+            "An MCP registry API source needs a base URL: the registry root, for example "
             "https://registry.modelcontextprotocol.io."
         )
     unknown = sorted(set(scope) - set(SCOPE_KEYS))
@@ -596,7 +596,7 @@ class McpRegistrySource(ConnectorRefreshSource):
         """
         if not self.registry_url:
             raise RefreshSourceError(
-                "An MCP registry connector needs a base URL (the registry root).",
+                "An MCP registry API source needs a base URL (the registry root).",
                 error_class=ERROR_CLASS_INVALID_CONFIGURATION,
             )
         search = self.scope.get("search")
@@ -794,7 +794,7 @@ class McpRegistrySource(ConnectorRefreshSource):
         creator = actor_id or self.connector.get("created_by")
         if not creator:
             raise RefreshSourceError(
-                "The connector has no creator to own the MCP servers it adds; run the sync as a member.",
+                "The API source has no creator to own the MCP servers it adds; run the sync as a member.",
                 error_class=ERROR_CLASS_INVALID_CONFIGURATION,
             )
         return db.insert_mcp_endpoint(

@@ -553,8 +553,8 @@ export default function RepositoriesClient() {
             )}
 
             {/* CDG-1.7: the shared refresh ledger — Git refreshes and connector runs, interleaved.
-                Held back with Connectors (lib/feature-release.ts). */}
-            {isFeatureReleased('connectors') ? <RefreshRunsLedger limit={10} /> : null}
+                Held back with API Sources (lib/feature-release.ts). */}
+            {isFeatureReleased('api-sources') ? <RefreshRunsLedger limit={10} /> : null}
           </>
         )}
       </PageBody>

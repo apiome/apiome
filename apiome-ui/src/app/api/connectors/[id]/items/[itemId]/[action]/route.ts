@@ -26,6 +26,6 @@ export async function POST(
   const resolved = await resolveConnectorTenant();
   if ('error' in resolved) return resolved.error;
   const body = action === 'link' || action === 'ignore' ? await request.json().catch(() => ({})) : undefined;
-  const path = `connectors/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/${action}`;
+  const path = `api-sources/${encodeURIComponent(id)}/items/${encodeURIComponent(itemId)}/${action}`;
   return forwardConnectorRequest(tenantUrl(resolved.slug, path), { method: 'POST', user: resolved.user, body });
 }

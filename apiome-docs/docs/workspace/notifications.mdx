@@ -116,7 +116,7 @@ the same reason.
 
 ## Owner findings
 
-When something goes wrong on a project, catalog item, MCP endpoint or connector that has an
+When something goes wrong on a project, catalog item, MCP endpoint or API source that has an
 [owner team](./teams.mdx#ownership), every member of that team gets a notification, and the team's
 **chat channel** (its `chat_url`) gets one message:
 
@@ -127,11 +127,11 @@ When something goes wrong on a project, catalog item, MCP endpoint or connector 
 | **Verification drift** | a verification schedule finds drift, a [saved contract's verdict changes](../ship/contracts/contracts-gates.mdx#who-is-told), a [Pact verification fails](../ship/pact-broker/verification-console.mdx#who-is-told-about-a-failure), or a [re-publish request](../ship/pact-broker/stale-pacts.mdx#who-is-told) opens or expires | *Nightly prod check found drift (2 operations)* |
 | **Blocked deploy gates** | the deploy gate fails | *Deploy gate failed for orders-service 1.9.0: …* |
 | **MCP trust drift** | an MCP endpoint drifts from its trust baseline | *Tools drifted from its trust baseline (…)* |
-| **Shadow APIs** | a connector finds APIs the catalog does not describe | *2 new shadow APIs on Prod Kong* |
-| **Failed connector syncs** | a connector sync fails | *Prod Kong failed to sync (auth)* |
+| **Shadow APIs** | an API source finds APIs the catalog does not describe | *2 new shadow APIs on Prod Kong* |
+| **Failed API source syncs** | an API source sync fails | *Prod Kong failed to sync (auth)* |
 
 The second line names the team and the entity — *Payments · Payments API* — and clicking the row
-opens the finding: the item's **Lint** tab, the project's versions, the connector's **Runs**, or the
+opens the finding: the item's **Lint** tab, the project's versions, the API source's **Runs**, or the
 shadow-API report.
 
 <Screenshot id="notifications-owner-finding" alt="The Notifications page listing owner findings for the Payments team: a breaking change, new lint findings, verification drift, a failed sync and a failed deploy gate" />

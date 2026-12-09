@@ -33,7 +33,7 @@ import {
 import { createConnector, dryRunConnector, listConnectors, type DryRunResult } from '@lib/connectors-api';
 
 /**
- * Bring in → Connectors → Add — `/ade/dashboard/connectors/new` (CDG-1.7, #5958).
+ * Bring in → Connectors → Add — `/ade/dashboard/api-sources/new` (CDG-1.7, #5958).
  *
  * Five steps: **Kind** → **Credentials** → **Scope** → **Dry run** → **Schedule**. The dry run asks the
  * provider once, with the credentials entered here, how many APIs the connector would sync — before
@@ -54,7 +54,7 @@ export const ADD_CONNECTOR_STEPS = [
 type StepId = (typeof ADD_CONNECTOR_STEPS)[number]['id'];
 
 /** Where the breadcrumb goes. */
-const CONNECTORS_ROUTE = '/ade/dashboard/connectors';
+const CONNECTORS_ROUTE = '/ade/dashboard/api-sources';
 
 /**
  * The add-connector wizard.
@@ -129,7 +129,7 @@ export default function AddConnectorClient() {
       );
       router.push(`${CONNECTORS_ROUTE}/${encodeURIComponent(created.id)}`);
     } catch (e) {
-      setSaveError(e instanceof Error ? e.message : 'The connector was not saved. Try again.');
+      setSaveError(e instanceof Error ? e.message : 'The API source was not saved. Try again.');
       setSaving(false);
     }
   };
@@ -147,14 +147,14 @@ export default function AddConnectorClient() {
       <PageHeader
         breadcrumb={[
           { label: 'Home', href: '/ade/dashboard' },
-          { label: 'Connectors', href: CONNECTORS_ROUTE },
+          { label: 'API Sources', href: CONNECTORS_ROUTE },
           { label: 'Add' },
         ]}
-        title="Add a connector"
+        title="Add an API source"
         description="Point Apiome at a gateway; check what it serves before you save."
       />
       <PageBody>
-        <Stepper steps={ADD_CONNECTOR_STEPS} current={step} aria-label="Add a connector" />
+        <Stepper steps={ADD_CONNECTOR_STEPS} current={step} aria-label="Add an API source" />
 
         <section className="cnx-step" aria-labelledby="cnx-step-title" data-testid={`connector-step-${step}`}>
           <h2 id="cnx-step-title" className="cnx-section-title">
@@ -162,7 +162,7 @@ export default function AddConnectorClient() {
           </h2>
 
           {step === 'kind' ? (
-            <div className="cnx-kinds" role="radiogroup" aria-label="Connector kind">
+            <div className="cnx-kinds" role="radiogroup" aria-label="Source kind">
               {CONNECTOR_KINDS.map((candidate) => {
                 const available = syncable === null || syncable.includes(candidate.kind);
                 return (
@@ -361,7 +361,7 @@ export default function AddConnectorClient() {
           )}
           {step === 'schedule' ? (
             <Button onClick={() => void save()} disabled={saving || !dryRun || !name.trim()} data-testid="connector-save">
-              {saving ? 'Saving…' : 'Save connector'}
+              {saving ? 'Saving…' : 'Save API source'}
             </Button>
           ) : (
             <Button onClick={() => go(1)} disabled={!canContinue} data-testid="connector-next">

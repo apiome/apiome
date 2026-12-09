@@ -76,7 +76,7 @@ export function ExportJobDeliveryPanel({
   manageHref,
   downloadHint = null,
   registry = null,
-  connectorsHref = '/ade/dashboard/connectors',
+  connectorsHref = '/ade/dashboard/api-sources',
 }: ExportJobDeliveryPanelProps) {
   const [profiles, setProfiles] = useState<DeliveryProfile[] | null>(null);
   const [attempts, setAttempts] = useState<DeliveryAttempt[]>([]);

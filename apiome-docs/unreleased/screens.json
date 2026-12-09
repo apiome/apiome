@@ -90,18 +90,18 @@
     },
     {
       "id": "gateway-config-entity",
-      "route": "/ade/dashboard/connectors/environments/kong-konnect-prod",
+      "route": "/ade/dashboard/api-sources/environments/kong-konnect-prod",
       "waitFor": "[data-testid=\"gateway-config-detail\"]",
       "data": "fixture:hive-a11y/gateway-config-entity.html",
       "sources": [
-        "apiome-ui/src/app/ade/dashboard/connectors/environments",
+        "apiome-ui/src/app/ade/dashboard/api-sources/environments",
         "apiome-ui/src/app/components/ade/catalogAgents/EntityOwnerSection.tsx",
         "apiome-ui/lib/gateway-configs.ts"
       ]
     },
     {
       "id": "export-studio-gateway",
-      "route": "/ade/dashboard/connectors/environments/kong-konnect-prod",
+      "route": "/ade/dashboard/api-sources/environments/kong-konnect-prod",
       "waitFor": "[data-testid=\"export-preserved-percent\"]",
       "data": "fixture:hive-a11y/export-studio-gateway.html",
       "sources": [
@@ -141,55 +141,55 @@
     },
     {
       "id": "shadow-apis",
-      "route": "/ade/dashboard/connectors/shadow",
+      "route": "/ade/dashboard/api-sources/shadow",
       "waitFor": "[data-testid=\"page-header\"]",
       "data": "fixture:hive-a11y/shadow-apis.html"
     },
     {
       "id": "shadow-apis-link",
-      "route": "/ade/dashboard/connectors/shadow",
+      "route": "/ade/dashboard/api-sources/shadow",
       "waitFor": "[data-testid=\"shadow-link-dialog\"]",
       "data": "fixture:hive-a11y/shadow-apis-link.html"
     },
     {
-      "id": "connectors",
-      "route": "/ade/dashboard/connectors",
+      "id": "api-sources",
+      "route": "/ade/dashboard/api-sources",
       "waitFor": "[data-testid=\"connectors-table\"]",
       "data": "fixture:hive-a11y/connectors.html"
     },
     {
-      "id": "connector-add",
-      "route": "/ade/dashboard/connectors/new",
+      "id": "api-source-add",
+      "route": "/ade/dashboard/api-sources/new",
       "waitFor": "[data-testid=\"connector-dry-run-result\"]",
       "data": "fixture:hive-a11y/connector-add.html"
     },
     {
-      "id": "connector-add-mcp-registry",
-      "route": "/ade/dashboard/connectors/new",
+      "id": "api-source-add-mcp-registry",
+      "route": "/ade/dashboard/api-sources/new",
       "waitFor": "[data-testid=\"connector-step-scope\"]",
       "data": "fixture:hive-a11y/connector-add-mcp-registry.html"
     },
     {
-      "id": "connector-add-registry",
-      "route": "/ade/dashboard/connectors/new",
+      "id": "api-source-add-registry",
+      "route": "/ade/dashboard/api-sources/new",
       "waitFor": "[data-testid=\"connector-step-scope\"]",
       "data": "fixture:hive-a11y/connector-add-registry.html"
     },
     {
-      "id": "connector-add-schema-registry",
-      "route": "/ade/dashboard/connectors/new",
+      "id": "api-source-add-schema-registry",
+      "route": "/ade/dashboard/api-sources/new",
       "waitFor": "[data-testid=\"connector-step-credentials\"]",
       "data": "fixture:hive-a11y/connector-add-schema-registry.html"
     },
     {
-      "id": "connector-detail",
-      "route": "/ade/dashboard/connectors/c1",
+      "id": "api-source-detail",
+      "route": "/ade/dashboard/api-sources/c1",
       "waitFor": "[data-testid=\"connector-items\"]",
       "data": "fixture:hive-a11y/connector-detail.html"
     },
     {
-      "id": "connector-runs",
-      "route": "/ade/dashboard/connectors/c1",
+      "id": "api-source-runs",
+      "route": "/ade/dashboard/api-sources/c1",
       "waitFor": "[data-testid=\"refresh-runs-ledger\"]",
       "data": "fixture:hive-a11y/connector-runs.html"
     }
