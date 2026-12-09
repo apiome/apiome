@@ -44,13 +44,10 @@ declare -a JOBS=(
   "browser:tenant-home.html:index.html:version-viewer.html:compare.html:playground.html"
   "code-gen:studio.html:index.html:client-sdk.html:server-stubs.html:mock-data.html"
   "collaboration:workspace.html:index.html:comments.html:diff-viewer.html:approvals.html"
-  "connect:dashboard.html:index.html:mapping-editor.html:event-router.html:marketplace.html"
   "contracts:dashboard.html:index.html:terms-editor.html:billing.html:consent.html"
   "data-insights:dashboard-builder.html:index.html:health-score.html:funnels.html:revenue.html"
   "data-shield:dashboard.html:index.html:firewall.html:anomalies.html:vault.html"
-  "data-transform:dashboard.html:index.html:rule-editor.html:migration-plan-detail.html:spark-jobs.html"
   "db:dashboard.html:index.html:nl-query.html:relationship-graph.html:vector-search.html"
-  "detective:dashboard.html:index.html:lineage-graph.html:investigations.html:reconciliation.html"
   "import:dashboard.html:index.html:multi-source.html:transforms.html:approvals.html"
   "linting:quality-score.html:index.html:editor-validation.html:rule-config.html:breaking-changes.html"
 )

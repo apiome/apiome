@@ -240,10 +240,7 @@ Generate validator functions or classes from JSON Schema definitions.
 ### 4. API Testing
 Use schemas with testing frameworks to validate API responses.
 
-### 5. Data Transformation
-Use schemas to guide data mapping and transformation operations.
-
-### 6. Configuration Validation
+### 5. Configuration Validation
 Validate configuration files against schema specifications.
 
 ## Integration with Other Endpoints
